@@ -207,6 +207,28 @@ describe('maps from Client.txt', () => {
     expect(kept[0]).toMatchObject({ enteredAt: 1000, mapMs: 90_000, deaths: 1 })
   })
 
+  // The log's tail is read again after an app restart: from the last saved
+  // map's end, vaults not counted (they aren't in the recent list).
+  it('a visit saved before adds nothing when the log is read again; a new one does', () => {
+    const lines = [
+      area('21:01:00', 'MapWorldsStrand', '11'),
+      area('21:05:00', 'MapWorldsMemoryVault2', '20'),
+      area('21:07:00', 'MapWorldsStrand', '11'),
+      area('21:09:00', 'MapWorldsMemoryVault2', '20'),
+      slain('21:10:00'),
+      area('21:12:00', 'MapWorldsStrand', '11')
+    ]
+    const mins = (list: MapRecord[]) => Object.fromEntries(list.map(m => [m.name, [m.mapMs / 60_000, m.deaths]]))
+    const saved = follow(lines).done.reduce(keepMap, [] as MapRecord[])
+    expect(mins(saved)).toEqual({ 'Strand': [6, 0], "Zealot's Vault": [5, 1] })
+    // Restarted during the third Strand visit: the second vault visit is read again.
+    const again = follow([...lines.slice(3), area('21:15:00', 'MapWorldsCemetery', '12')]).done
+    expect(mins(again.reduce(keepMap, saved))).toEqual({ 'Strand': [9, 0], "Zealot's Vault": [5, 1] })
+    // A true third visit to the vault still counts.
+    const third = follow([area('21:20:00', 'MapWorldsMemoryVault2', '20'), area('21:21:00', 'MapWorldsAtoll', '14')]).done
+    expect(mins(third.reduce(keepMap, saved))["Zealot's Vault"]).toEqual([6, 1])
+  })
+
   it("compares a map with the same map's last hour and with the run before", () => {
     const M = 60_000
     const rec = (name: string, at: number, ms: number, extra: Partial<MapRecord> = {}) =>

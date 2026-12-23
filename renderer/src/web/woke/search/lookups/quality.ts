@@ -50,7 +50,7 @@ export function poe2Quality (stackables: Record<string, { text?: string }>): Qua
   for (const [name, s] of Object.entries(stackables)) {
     const text = s.text ?? ''
     const enh = /^Adds quality that enhances (.+?) modifiers on (.+?)(?: Replaces|$)/.exec(text)
-    const imp = /^Improves the quality of (.+?)(?:,|$)/.exec(text)
+    const imp = /^Improves the quality of (.+?)(?:, exceeding|$)/.exec(text)
     if (enh) out.push({ name, does: `${enh[1]} modifiers`, on: classesIn(enh[2]) })
     else if (imp && !/^Vaal /.test(name)) out.push({ name, does: `${imp[1].replace(/^an? /, '')} quality`, on: classesIn(imp[1]) })
   }

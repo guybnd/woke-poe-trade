@@ -201,7 +201,7 @@ describe('PoE 1', () => {
 
   it('4: a PoE 1 essence on a full rare still reforges it (no removal list)', () => {
     const pool = new ModPool('poe1', 'Rings', poe1File)
-    const ess = pool.essences[0]
+    const ess = pool.essences.find(e => e.essence.startsWith('Deafening'))!
     const item = made('poe1', 'Rings', 'rare', rolled([...pick(pool, 'prefix', 3), ...pick(pool, 'suffix', 3)]))
     const out = essenceOutcome(item, pool, ess, ESSENCE('poe1', ess))
     expect(out.ok).toBe(true)

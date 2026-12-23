@@ -7,7 +7,9 @@
 import type { Presets } from './presets'
 import { defaultPresets, normalizePresets } from './presets'
 import type { CurrencySettings } from './currency-settings'
-import { ALL_CATEGORIES, RECIPES, kindOf, slotFollows } from './currency-weights'
+import { ALL_CATEGORIES, RECIPES, divReset, kindOf, slotFollows } from './currency-weights'
+import { isPoe2Loot } from './loot-game'
+import { POE2_LOOT } from './loot-numbers2'
 
 export const SHARE_PARTS = [
   { key: 'loot', label: 'All loot: ruler, steps, bias' },
@@ -85,9 +87,20 @@ function perSlot (c: CurrencySettings, strictness: string | null): CurrencySetti
   slotFollows(out, strictness)
   return out
 }
+// PoE 2: which unit the prices are in (divV) goes with every page that holds
+// prices, not with All loot. Without it the store took a merged page for old
+// prices and reset it (divReset). Codes that left All loot out never said;
+// theirs are today's when the steps beside them are.
+function inChaos (c: CurrencySettings): CurrencySettings {
+  if (!isPoe2Loot() || c.divV === 2) return c
+  const out = clone(c)
+  if (c.divV == null && c.from.every((v, i) => v === POE2_LOOT.from[i])) out.divV = 2
+  else divReset(out)
+  return out
+}
 function mergeCurrency (base0: CurrencySettings, from0: CurrencySettings, parts: ReadonlySet<SharePart>, catOf: CatOf, strictness: string | null): CurrencySettings {
-  const base = perSlot(base0, strictness)
-  const from = perSlot(from0, strictness)
+  const base = perSlot(inChaos(base0), strictness)
+  const from = perSlot(inChaos(from0), strictness)
   const b = base as unknown as Record<string, unknown>
   const f = from as unknown as Record<string, unknown>
   const out: Record<string, unknown> = {}
@@ -156,7 +169,7 @@ export function partCounts (p: Presets, catOf: CatOf, changes = 0): Record<Share
   const c = p.currency as unknown as Record<string, unknown>
   const dc = d.currency as unknown as Record<string, unknown>
   for (const k of Object.keys(c)) {
-    if (SKIP_FIELDS.has(k)) continue
+    if (SKIP_FIELDS.has(k) || k === 'divV') continue
     if (k === 'items') {
       for (const n of Object.keys(p.currency.items)) counts[partOfKey(catOf(n) ?? '')]++
       continue

@@ -57,7 +57,7 @@
               <span class="w-num" :class="tone(c.chaos)">{{ c.chaos ? signed(toUnit(c.chaos)) : '—' }}</span>
             </div>
           </template>
-          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : 'Shows from the second sync on.' }}</div>
+          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : nw.points.value.length > 1 ? 'Shows once two syncs in a row cover the same items.' : 'Shows from the second sync on.' }}</div>
         </div>
         <div>
           <div v-if="recentSales.length" data-poe2-sold>
@@ -146,6 +146,7 @@ import HideChip from './HideChip.vue'
 import ItemTable from './ItemTable.vue'
 import LedgerChart from './LedgerChart.vue'
 import { inRange, saleName, totals } from './sales'
+import { useSaleLines } from './sale-lines'
 import { saleTip } from './sale-tip'
 import { rates as saleRates, sales, saleUnit } from './sales-store'
 import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
@@ -210,11 +211,12 @@ const ownTip = (l: ValuedLine): ItemTipRef | null => { const i = firstOf(l.key);
 const startToday = computed(() => { const d = new Date(Math.max(nowMinute.value, Date.now())); d.setHours(0, 0, 0, 0); return d.getTime() })
 // Since the last sync before today (or today's first, on a first day).
 const today = computed(() => {
-  const pts = props.nw.points.value
-  const before = [...pts].reverse().find(p => p.at < startToday.value) ?? pts.find(p => p.at >= startToday.value)
-  return before ? toUnit(props.nw.ledger.value.chaos - before.chaos) : null
+  const gain = props.nw.gainSince(startToday.value)
+  return gain == null ? null : toUnit(gain)
 })
-const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), saleRates.value))
+// Sales you left out stay out, as on the dock card and in the Sales view.
+const { isOut } = useSaleLines()
+const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), saleRates.value))
 // Items with a price note (the Listed view), at poe.ninja's price.
 const priced = computed(() => {
   const lines = new Map(props.nw.ledger.value.lines.map(l => [l.key, l]))

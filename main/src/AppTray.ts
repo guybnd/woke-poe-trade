@@ -1,20 +1,45 @@
+// The icon by the clock and its menu: what the app is doing, and what a player
+// needs when the overlay itself can't be reached.
 import path from 'path'
-import { app, Tray, Menu, shell, nativeImage, dialog } from 'electron'
+import { app, dialog, Menu, nativeImage, shell, Tray, type MenuItemConstructorOptions } from 'electron'
 import type { ServerEvents } from './server'
 import { appIconFile } from './woke/app-icon'
 import { appPrefs, canRestartApp, onAppPrefsChange, restartApp, setAppPrefs } from './woke/app-prefs'
 import { canOffer, knownRights, probeRights, restartAsAdmin } from './woke/run-as-admin'
 
-// woke: the overlay can't be seen until it's attached, so the tray says.
+// The overlay can't be seen until it's attached, so the tray says.
 export type TrayStatus = 'waiting' | 'attached' | 'needs-admin'
 export const DEFAULT_OVERLAY_KEY = 'Shift + Space'
 
+// The longest tooltip Windows takes.
+const MAX_TIP = 127
+
 export class AppTray {
+  /** Where the page is; known once the server has started. */
+  serverPort = 0
+
+  private readonly tray: Tray
   private _overlayKey = DEFAULT_OVERLAY_KEY
   private status: TrayStatus = 'waiting'
-  // woke: a way back when the overlay key doesn't work.
+
+  // A way back when the overlay key doesn't work.
   onResetOverlayKey?: () => void
-  private tray: Tray
+  // Opens the first-run setup window.
+  onRunSetup?: () => void
+  // "Go back to X" (AppUpdater.trayRollbackItem).
+  rollbackItem?: () => { label: string, click: () => void } | null
+
+  constructor (server: ServerEvents) {
+    this.tray = new Tray(this.loadImage())
+    this.rebuildMenu()
+    onAppPrefsChange(() => { this.rebuildMenu() })
+    // The page's own Quit.
+    server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {
+      if (action === 'quit') app.quit()
+    })
+  }
+
+  // ---------- What it says ----------
 
   get overlayKey () { return this._overlayKey }
   set overlayKey (key: string) {
@@ -27,7 +52,7 @@ export class AppTray {
     if (status === this.status) return
     this.status = status
     this.rebuildMenu()
-    // woke: the admin items need to know if this account can elevate.
+    // The admin items need to know if this account can elevate.
     if (status === 'needs-admin') void probeRights().then(() => { this.rebuildMenu() })
   }
 
@@ -37,50 +62,54 @@ export class AppTray {
     return 'Waiting for Path of Exile'
   }
 
+  // A dev copy says so, to tell it apart from the installed app.
+  private tip () {
+    return process.env.VITE_DEV_SERVER_URL
+      ? `Woke PoE Trade DEV (${process.env.WOKE_DEV_BRANCH ?? 'no launcher'})`
+      : `Woke PoE Trade v${app.getVersion()}: ${this.statusText()}`
+  }
+
   notify (title: string, content: string) {
     if (process.platform !== 'win32') return
     this.tray.displayBalloon({ iconType: 'info', title, content })
   }
-  serverPort = 0
-  // woke: opens the first-run setup window.
-  onRunSetup?: () => void
-  // woke: "Go back to X" (AppUpdater.trayRollbackItem).
-  rollbackItem?: () => { label: string, click: () => void } | null
+
+  // A second launch quits at once; say why, or it just looks broken.
+  notifyAlreadyRunning () {
+    this.notify('Woke PoE Trade is already running', `It's in the tray. Press ${this.overlayKey} in game to open it.`)
+  }
+
+  // ---------- The icon ----------
 
   private loadImage () {
     const image = nativeImage.createFromPath(appIconFile(process.platform === 'win32' ? 'ico' : 'png'))
-    // Mac image size needs to be smaller, or else it looks huge. Size
-    // guideline is from https://iconhandbook.co.uk/reference/chart/osx/
+    // The size a Mac's menu bar asks for; the others scale it themselves.
     return process.platform === 'darwin' ? image.resize({ width: 22, height: 22 }) : image
   }
 
-  // woke: the player picked another icon.
+  // The player picked another icon.
   refreshIcon () {
     const image = this.loadImage()
     if (!image.isEmpty()) this.tray.setImage(image)
   }
 
-  constructor (server: ServerEvents) {
-    this.tray = new Tray(this.loadImage())
-    // woke: its tooltip also makes a dev copy easy to tell apart.
-    this.rebuildMenu()
-    onAppPrefsChange(() => { this.rebuildMenu() })
+  // ---------- The menu ----------
 
-    server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {
-      if (action === 'quit') {
-        app.quit()
-      }
-    })
+  rebuildMenu () {
+    this.tray.setToolTip(this.tip().slice(0, MAX_TIP))
+    this.tray.setContextMenu(Menu.buildFromTemplate([
+      { label: this.statusText(), enabled: false },
+      ...this.adminItems(),
+      { type: 'separator' },
+      ...this.overlayItems(),
+      { type: 'separator' },
+      ...this.appItems()
+    ]))
   }
 
-  // woke: a second launch quits at once; say why, or it just looks broken.
-  notifyAlreadyRunning () {
-    this.notify('Woke PoE Trade is already running', `It's in the tray. Press ${this.overlayKey} in game to open it.`)
-  }
-
-  // woke: only for a player whose game runs as admin, or who already chose
+  // Only for a player whose game runs as admin, or who already chose
   // to start as admin (so they can turn it off again).
-  private adminItems (): Electron.MenuItemConstructorOptions[] {
+  private adminItems (): MenuItemConstructorOptions[] {
     const needs = this.status === 'needs-admin'
     if (!needs && !appPrefs().alwaysAdmin) return []
     const offer = canOffer(knownRights())
@@ -96,28 +125,21 @@ export class AppTray {
     ]
   }
 
-  rebuildMenu () {
-    this.tray.setToolTip(process.env.VITE_DEV_SERVER_URL
-      ? `Woke PoE Trade DEV (${process.env.WOKE_DEV_BRANCH ?? 'no launcher'})`.slice(0, 127)
-      : `Woke PoE Trade v${app.getVersion()}: ${this.statusText()}`.slice(0, 127))
-    const contextMenu = Menu.buildFromTemplate([
-      { label: this.statusText(), enabled: false },
-      ...this.adminItems(),
-      { type: 'separator' },
+  private overlayItems (): MenuItemConstructorOptions[] {
+    return [
+      // Settings live in the overlay, so this only says how to get there.
       {
         label: 'Settings/League',
         click: () => {
-          dialog.showMessageBox({
+          void dialog.showMessageBox({
             title: 'Settings',
-            message: `Open Path of Exile and press "${this.overlayKey}". Click on the button with cog icon there.`
+            message: `Open Path of Exile and press "${this._overlayKey}". Click on the button with cog icon there.`
           })
         }
       },
       {
         label: 'Open in Browser',
-        click: () => {
-          shell.openExternal(`http://localhost:${this.serverPort}`)
-        }
+        click: () => { void shell.openExternal(`http://localhost:${this.serverPort}`) }
       },
       {
         label: `Reset overlay key to ${DEFAULT_OVERLAY_KEY}`,
@@ -126,9 +148,14 @@ export class AppTray {
       {
         label: 'Run setup again',
         click: () => { this.onRunSetup?.() }
-      },
-      { type: 'separator' },
-      // woke: also here, because a black overlay (see app-prefs gpuDrawing)
+      }
+    ]
+  }
+
+  private appItems (): MenuItemConstructorOptions[] {
+    const rollback = this.rollbackItem?.()
+    return [
+      // Also here, because a black overlay (see app-prefs gpuDrawing)
       // can't be used to switch it back.
       {
         label: 'Draw with the graphics card (restarts)',
@@ -139,21 +166,15 @@ export class AppTray {
           if (canRestartApp()) restartApp()
         }
       },
-      ...((item) => item ? [item] : [])(this.rollbackItem?.() ?? null),
+      ...(rollback ? [rollback] : []),
       {
         label: 'Open config folder',
-        click: () => {
-          shell.openPath(path.join(app.getPath('userData'), 'apt-data'))
-        }
+        click: () => { void shell.openPath(path.join(app.getPath('userData'), 'apt-data')) }
       },
       {
         label: 'Quit',
-        click: () => {
-          app.quit()
-        }
+        click: () => { app.quit() }
       }
-    ])
-
-    this.tray.setContextMenu(contextMenu)
+    ]
   }
 }

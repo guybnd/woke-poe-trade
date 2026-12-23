@@ -186,7 +186,7 @@
       <template v-if="openDays[d.day]">
         <div v-if="!dayRows[d.day]" :class="$style.note" class="text-xs w-dim">Loading...</div>
         <div v-for="(m, i) in dayRows[d.day] ?? []" :key="`${m.k}|${m.at}|${i}`" :class="[$style.logRow, { [$style.keptRow]: m.w === 'kept' }]" data-price-log-row>
-          <WItemRow :item="logTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc">{{ m.n }}</span></WItemRow>
+          <WItemRow :item="logTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': lootItems.get(m.k)?.type === 'uniques' }">{{ m.n }}</span></WItemRow>
           <span :class="$style.steps">
             <StepTag :step="m.f" :cat="m.c" :c="config.presets.currency" />
             <template v-if="m.w === 'kept'"><span class="text-xs w-dim">stayed</span></template>

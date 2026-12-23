@@ -1,11 +1,13 @@
+// The settings file. The page owns what's in it; here it is only read, saved
+// and kept safe.
+import { promises as fs } from 'fs'
+import path from 'path'
+import { app } from 'electron'
 import type { ServerEvents } from '../server'
 import type { Logger } from '../RemoteLogger'
 import type { ConfigNotice } from '../../../ipc/types'
-import { app } from 'electron'
-import fs from 'fs/promises'
-import path from 'path'
 
-// woke: the last good copy is refreshed on the first write of a run (so it holds
+// The last good copy is refreshed on the first write of a run (so it holds
 // the settings from before any upgrade) and then at most this often, so a bad
 // change doesn't overwrite it straight away.
 const BACKUP_EVERY_MS = 30 * 60 * 1000
@@ -22,8 +24,9 @@ function isConfigText (text: string): boolean {
 }
 
 export class ConfigStore {
-  private isTmpFile = false
   private cfgPath = path.join(app.getPath('userData'), 'apt-data', 'config.json')
+  // This run's saves go to a file of their own, and the real one stays as it is.
+  private isTmpFile = false
   private lastBackupAt = 0
   private firstLoad: Promise<string | null> | null = null
   notice: ConfigNotice | null = null
@@ -31,13 +34,10 @@ export class ConfigStore {
   constructor (server: ServerEvents, private logger?: Pick<Logger, 'write'>) {
     server.onEventAnyClient('CLIENT->MAIN::save-config', (cfg) => {
       this.save(cfg.contents, cfg.isTemporary)
-      // woke: a quiet save only reaches the disk. The echo would swap the page's
+      // A quiet save only reaches the disk. The echo would swap the page's
       // config and close Settings, which is what it's saving from.
       if (cfg.quiet) return
-      server.sendEventTo('broadcast', {
-        name: 'MAIN->CLIENT::config-changed',
-        payload: { contents: cfg.contents }
-      })
+      server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::config-changed', payload: { contents: cfg.contents } })
     })
   }
 
@@ -52,7 +52,7 @@ export class ConfigStore {
 
   private get backupPath () { return path.join(path.dirname(this.cfgPath), 'config.backup.json') }
 
-  // woke: a file we can't use is never a reason to lose settings. A damaged one
+  // A file we can't use is never a reason to lose settings. A damaged one
   // is moved aside and the backup takes over. One we can't read right now
   // (antivirus, a sync tool) is left alone, and this run's saves go elsewhere.
   async load (): Promise<string | null> {
@@ -148,8 +148,7 @@ export class ConfigStore {
     this.cfgPath += '.tmp'
     this.isTmpFile = true
   }
-
-  // woke: saves come in bursts (the run timer catching up on Client.txt saves
+  // Saves come in bursts (the run timer catching up on Client.txt saves
   // once per line). Overlapping fs.writeFile calls on one file could leave it
   // as a mix of two saves, invalid JSON, and the next start then fell back to
   // default settings. Writes now run one at a time, newest contents only, and
@@ -168,7 +167,7 @@ export class ConfigStore {
   }
 
   private save (contents: string, tmp: boolean) {
-    // woke: scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
+    // Scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
     // settings. A plain `npm run dev` still can't touch them.
     if (process.env.VITE_DEV_SERVER_URL && !process.env.WOKE_DEV_SAVE_CONFIG) return
 
@@ -221,7 +220,7 @@ export class ConfigStore {
       await this.backUp(target)
       await this.writeSynced(target, contents)
     } catch (e) {
-      // woke: used to quit the app. The next save tries again.
+      // Used to quit the app. The next save tries again.
       this.logger?.write(`error [ConfigStore] Couldn't save settings: ${String(e)}`)
     }
   }

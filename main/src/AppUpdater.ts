@@ -1,8 +1,8 @@
 import { app, BrowserWindow, net } from 'electron'
 import { autoUpdater } from 'electron-updater'
-import type { ServerEvents } from './server'
-import type { Logger } from './RemoteLogger'
 import type { UpdateInfo } from '../../ipc/types'
+import type { Logger } from './RemoteLogger'
+import type { ServerEvents } from './server'
 import type { GameWindow } from './windowing/GameWindow'
 import { appPrefs, canRestartApp, onPlainQuit, onRestartWithUpdate } from './woke/app-prefs'
 import {
@@ -19,71 +19,72 @@ import { checkLatestRelease, fromUpdaterInfo } from './woke/update-check'
 interface UpdaterInternals { installerPath?: string | null, quitAndInstallCalled?: boolean }
 const internals = () => autoUpdater as unknown as UpdaterInternals
 
+/** Finds, downloads and installs new versions, and tells the pages how far it is. */
 export class AppUpdater {
-  private _checkedAtStartup = false
-  private isRestarting = false
   private _info: UpdateInfo = { state: 'initial' }
-  // woke: what the updater was doing, and towards which version, for the log.
+  private isRestarting = false
+  private checkedAtStartup = false
+  // What the updater was doing, and towards which version, for the log.
   private stage = 'checking for updates'
   private target: string | null = null
-  // woke: installing while the game is closed (update-install.ts).
+  // Installing while the game is closed (update-install.ts).
   private gameAttached = false
   private gameSeenAt = Date.now()
   private recheck: ReturnType<typeof setInterval> | undefined
   private lastVerdict: InstallVerdict | 'blocked' | 'failed-before' | null = null
-  // woke: the version downloaded and waiting to install. Kept apart from
+  // The version downloaded and waiting to install. Kept apart from
   // info, so a later failed check doesn't hide it (afterEvent).
   private downloaded: string | null = null
-  // woke: an install has started and the app is quitting for it.
+  // An install has started and the app is quitting for it.
   private quitPending = false
-  // woke: an installer failed to start last run: install on quit only.
+  // An installer failed to start last run: install on quit only.
   private autoInstallBlocked = process.argv.includes(NO_AUTO_INSTALL_ARG)
-  // woke: the player's automatic updates (setup, --no-updates, portable).
+  // The player's automatic updates (setup, --no-updates, portable).
   // autoUpdater.autoDownload is this, except while a version is skipped:
   // then each newer version is downloaded by hand (onAvailable).
   private autoWanted = false
   private loggedSkip: string | null = null
-  // woke: a plain restart was chosen; nothing installs on this quit.
+  // A plain restart was chosen; nothing installs on this quit.
   private plainRestart = false
-  // woke: when the startup check began: an update ready soon after installs
+  // When the startup check began: an update ready soon after installs
   // straight away, before the overlay is used (restartVerdict).
   private launchAt: number | null = null
-  // woke: a version installed by itself last run that didn't take: not
+  // A version installed by itself last run that didn't take: not
   // installed by itself again this run (else every start would try it).
   private failedAuto: string | null = null
-  // woke: going back to the previous release (rollback.ts).
+  // Going back to the previous release (rollback.ts).
   readonly rollback: Rollback
-  // woke: the tray's notifications and menu (set in main.ts).
+  // The tray's notifications and menu (set in main.ts).
   notify: (title: string, body: string) => void = () => {}
   onTrayChange: () => void = () => {}
-  // woke: the overlay has the mouse or keyboard (set in main.ts).
+  // The overlay has the mouse or keyboard (set in main.ts).
   overlayInUse: () => boolean = () => false
 
   public noAutoUpdatesReason:
-    Extract<UpdateInfo, { state: 'update-available' }>['noDownloadReason'] = null
+    // This copy can't replace itself (portable, Mac).
+    | 'not-supported'
+    // Turned off: --no-updates, or in setup.
+    | 'disabled-by-flag'
+    | null = null
 
   get info () { return this._info }
-  set info (info: UpdateInfo) {
+  private set info (info: UpdateInfo) {
     this._info = info
-    this.server.sendEventTo('broadcast', {
-      name: 'MAIN->CLIENT::updater-state',
-      payload: info
-    })
+    this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::updater-state', payload: info })
   }
 
   constructor (
     private server: ServerEvents,
     private logger: Logger
   ) {
-    // woke: every 6 hours (APT: 16); the feed is this fork's GitHub releases
+    // Every 6 hours; the feed is this fork's GitHub releases
     // (publish settings in electron-builder.yml).
-    setInterval(this.check, 6 * 60 * 60 * 1000)
-
-    this.server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {
+    setInterval(() => { void this.check() }, 6 * 60 * 60 * 1000)
+    server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {
       if (action === 'check-for-update') {
-        this.check()
+        void this.check()
       } else if (action === 'update-and-restart') {
-        // woke: quitting now waits for a save, so a second click can land before
+        // Quitting now waits for a save, so a second click can land before
         // it's done, and would start the installer twice.
         if (!this.downloaded || !this.gate('update')) return
         if (!this.installerOk()) return
@@ -93,7 +94,7 @@ export class AppUpdater {
       }
     })
 
-    // woke: electron-updater's own steps (feed, download, installer) in the
+    // Electron-updater's own steps (feed, download, installer) in the
     // app's log. Its errors come with the stack.
     autoUpdater.logger = {
       info: (m?: unknown) => {
@@ -105,17 +106,16 @@ export class AppUpdater {
       debug: () => {}
     }
 
-    // https://www.electron.build/configuration/nsis.html#portable
+    // Who updates by itself.
     this.autoWanted = !process.env.PORTABLE_EXECUTABLE_DIR
 
     if (!this.autoWanted || process.platform === 'darwin') {
       this.noAutoUpdatesReason = 'not-supported'
     } else if (process.argv.includes('--no-updates') || !appPrefs().autoUpdate) {
-      // woke: also off when the player turned automatic updates off in setup.
+      // Also off when the player turned automatic updates off in setup.
       this.autoWanted = false
       this.noAutoUpdatesReason = 'disabled-by-flag'
     }
-
     this.rollback = new Rollback(
       (line) => { this.logger.write(line) },
       () => { this.rollbackChanged() },
@@ -136,8 +136,8 @@ export class AppUpdater {
       this.stage = 'checking for updates'
       this.info = { state: 'checking-for-update' }
     })
-    autoUpdater.on('update-available', (info: { version: string }) => {
-      // woke: the version gone back from (and older) stays skipped.
+    autoUpdater.on('update-available', (info) => {
+      // The version gone back from (and older) stays skipped.
       const skip = this.rollback.skipped
       if (isSkipped(info.version, skip)) {
         if (this.loggedSkip !== info.version) {
@@ -150,6 +150,7 @@ export class AppUpdater {
       if (!this.apply({ type: 'available', version: info.version })) return
       this.target = info.version
       if (this.autoWanted) this.stage = 'downloading'
+      // No progress while it downloads: electron-builder reports none (its issue 2521).
       this.info = { state: 'update-available', version: info.version, noDownloadReason: this.noAutoUpdatesReason }
       // Newer than the skipped version: downloads as usual, started here
       // since autoDownload is off while skipping.
@@ -170,7 +171,7 @@ export class AppUpdater {
       }
       this.info = { state: 'error', checkedAt: Date.now() }
     })
-    autoUpdater.on('update-downloaded', (info: { version: string }) => {
+    autoUpdater.on('update-downloaded', (info) => {
       this.downloaded = info.version
       // On while electron-updater registers its quit handler, right after
       // this event; then settled (off while a rollback is under way). The
@@ -229,10 +230,8 @@ export class AppUpdater {
       this.plainRestart = true
       this.syncQuitInstall()
     })
-    // on('download-progress') https://github.com/electron-userland/electron-builder/issues/2521
   }
-
-  // woke: the setup window's "Install updates automatically" switch.
+  // The setup window's "Install updates automatically" switch.
   setAutoDownload (on: boolean) {
     if (this.noAutoUpdatesReason === 'not-supported' || process.argv.includes('--no-updates')) return
     this.autoWanted = on
@@ -241,7 +240,7 @@ export class AppUpdater {
     this.refreshDownloaded()
   }
 
-  // woke: Settings' "Restart to update while playing" changed.
+  // Settings' "Restart to update while playing" changed.
   refreshDownloaded () {
     if (this.downloaded && this._info.state === 'update-downloaded') this.info = this.downloadedInfo(this.downloaded)
     if (this.downloaded && this.selfInstall(this.downloaded)) this.waitForGameClosed()
@@ -288,7 +287,7 @@ export class AppUpdater {
     autoUpdater.autoDownload = this.autoWanted && !this.rollback.skipped
   }
 
-  // woke: update notice E. Once, on the first start after an update that
+  // Update notice E. Once, on the first start after an update that
   // installed by itself.
   showUpdateNote () {
     const { shown, failed } = takeUpdateNote(app.getVersion())
@@ -324,7 +323,7 @@ export class AppUpdater {
 
   undoSkip (): WokeRollbackState {
     this.rollback.undoSkip()
-    this.check()
+    void this.check()
     return this.rollback.state
   }
 
@@ -371,7 +370,7 @@ export class AppUpdater {
     return false
   }
 
-  // woke: the game window, the quick signal that the game is open. The process
+  // The game window, the quick signal that the game is open. The process
   // check below still runs, since the window is only found by its title.
   watchGame (poeWindow: GameWindow) {
     poeWindow.onAttach(() => {
@@ -563,15 +562,16 @@ export class AppUpdater {
     this.logger.write(`info [AppUpdater] ${what}: ${text}.`)
   }
 
+  /** The page has loaded. It says so with every change of settings: only the first counts. */
   checkAtStartup () {
-    if (!this._checkedAtStartup) {
-      this._checkedAtStartup = true
+    if (!this.checkedAtStartup) {
+      this.checkedAtStartup = true
       this.launchAt = Date.now()
-      this.check()
+      void this.check()
     }
   }
 
-  // woke: "Check for updates". An installed build asks electron-updater now
+  // "Check for updates". An installed build asks electron-updater now
   // (its events set info); a portable or development build, which updates by
   // hand, asks GitHub for the latest release.
   async checkNow (): Promise<WokeUpdateCheck> {
@@ -585,13 +585,10 @@ export class AppUpdater {
     return fromUpdaterInfo(this._info, current, skipped)
   }
 
-  private check = async () => {
-    try {
-      await autoUpdater.checkForUpdates()
-    } catch {
-      // handled by event
-    }
-    // woke: what "Go back to X" offers.
+  private readonly check = async () => {
+    // A check that fails also comes as an 'error' event, which says so.
+    try { await autoUpdater.checkForUpdates() } catch {}
+    // What "Go back to X" offers.
     await this.rollback.refresh(true)
   }
 }

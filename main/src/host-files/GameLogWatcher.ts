@@ -3,11 +3,11 @@ import { execFile } from 'child_process'
 import path from 'path'
 import { app } from 'electron'
 import { findGameLogs } from '../woke/game-log-finder'
-import { ServerEvents } from '../server'
-import { Logger } from '../RemoteLogger'
+import type { Logger } from '../RemoteLogger'
+import type { ServerEvents } from '../server'
 import { activeGame, GAMES, gameOfPath, isOtherGamePath, logOfExe, type Game } from '../woke/game'
 
-// woke: in the active game's folder (game.ts), so PoE 2 looks in its own.
+// In the active game's folder (game.ts), so PoE 2 looks in its own.
 export function possibleLogPaths (game: Game = activeGame()): string[] {
   const { folder } = GAMES[game]
   return (process.platform === 'win32') ? [
@@ -22,7 +22,7 @@ export function possibleLogPaths (game: Game = activeGame()): string[] {
   ) : []
 }
 
-// woke: the game can be installed anywhere (another Steam library, another
+// The game can be installed anywhere (another Steam library, another
 // drive), so ask the running game where it is. Runs once at startup and once
 // each time the game window appears, never on a timer.
 export function runningGameLog (): Promise<string | null> {
@@ -31,7 +31,7 @@ export function runningGameLog (): Promise<string | null> {
     execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command',
       '(Get-Process PathOfExile* -ErrorAction SilentlyContinue).Path'
     ], { windowsHide: true, timeout: 10_000 }, (err, stdout) => {
-      // woke: both games' exes are PathOfExile*: the active game's first,
+      // Both games' exes are PathOfExile*: the active game's first,
       // else one in a folder of the player's own naming.
       const exes = err ? [] : stdout.split(/\r?\n/).map(l => l.trim()).filter(l => l && !isOtherGamePath(l))
       const exe = exes.find(l => gameOfPath(l) === activeGame()) ?? exes[0]
@@ -55,30 +55,38 @@ export function startOffset (now: { ino: number, size: number }, lastIno: number
   return now.size > NEW_LOG_MAX_BYTES ? now.size : 0
 }
 
+// Asked again and again, instead of waiting for Windows to tell of a change.
+const LOOK_EVERY_MS = 450
+const READ_BYTES = 64 * 1024
+
+/** Follows Client.txt as the game writes it, and sends each new line to the pages. */
 export class GameLogWatcher {
+  // The path from settings, '' to find it. null: not wanted at all.
   private _wantedPath: string | null = null
-  // woke: the running game's log, once gameStarted has chosen it.
+  // The running game's log, once gameStarted has chosen it.
   private _runningLog: string | null = null
-  // woke: main-side listener for new lines (the personal stash reader's
+  // Main-side listener for new lines (the personal stash reader's
   // hideout check). Unset unless that feature is on.
   onLines: ((lines: string[]) => void) | null = null
-  get actualPath () { return this._state?.path ?? null }
+  // The log being followed; null when there is none.
   private _state: {
-    offset: number
     path: string
     // null: the file was deleted, and we're waiting for a new one.
     file: fs.FileHandle | null
     ino: number
+    // How far it has been read.
+    offset: number
     isReading: boolean
     readBuff: Buffer
   } | null = null
 
-  constructor (
-    private server: ServerEvents,
-    private logger: Logger,
-  ) {}
+  constructor (private readonly server: ServerEvents, private readonly logger: Logger) {}
 
-  // woke: stop tailing when no enabled module reads the log.
+  get actualPath (): string | null { return this._state?.path ?? null }
+
+  private readonly look = (curr: Stats) => { this.handleFileChange(curr) }
+
+  // Stop tailing when no enabled module reads the log.
   async stop () {
     this._wantedPath = null
     await this.close()
@@ -89,9 +97,8 @@ export class GameLogWatcher {
     this._wantedPath = logFile
     this._runningLog = null
     await this.close()
-
-    if (!logFile.length) {
-      // woke: an old install's Client.txt used to win for good when the app
+    if (logFile === '') {
+      // An old install's Client.txt used to win for good when the app
       // started before the game. Now the newest one on this PC is only a
       // stand-in until the game starts (gameStarted).
       const guessedPath = await runningGameLog() ?? (await findGameLogs({ quick: true }))[0]?.path ?? null
@@ -103,7 +110,7 @@ export class GameLogWatcher {
     await this.open(logFile)
   }
 
-  // woke: the game window appeared. With the path left on auto, follow the
+  // The game window appeared. With the path left on auto, follow the
   // running game's own Client.txt if it isn't the one being read.
   async gameStarted () {
     if (this._wantedPath !== '') return
@@ -118,14 +125,14 @@ export class GameLogWatcher {
 
   private async close () {
     if (!this._state) return
-    unwatchFile(this._state.path)
+    unwatchFile(this._state.path, this.look)
     const { file } = this._state
     this._state = null
     await file?.close()
   }
 
   private async open (logFile: string) {
-    // woke: restart, stop and gameStarted can overlap. A file opened for a
+    // Restart, stop and gameStarted can overlap. A file opened for a
     // path that is no longer wanted is closed again, and one open landing
     // after another replaces it instead of leaking its handle and watcher.
     const wanted = this._wantedPath
@@ -141,34 +148,37 @@ export class GameLogWatcher {
         await file.close()
         return
       }
-      watchFile(logFile, { interval: 450 }, this.handleFileChange.bind(this))
-      this._state = {
+      this.follow({
         path: logFile,
-        file: file,
+        file,
         ino: stats.ino,
         offset: stats.size,
         isReading: false,
-        readBuff: Buffer.allocUnsafe(64 * 1024),
-      }
+        readBuff: Buffer.allocUnsafe(READ_BYTES)
+      })
       this.announce(logFile)
     } catch {
-      this.logger.write('error [GameLogWatcher] Failed to watch file.')
-      // woke: not there yet (a set path, before the game first runs). Same as
+      // Not there yet (a set path, before the game first runs). Same as
       // a deleted log: wait for it.
       if (this._state || this._wantedPath !== wanted) return
-      watchFile(logFile, { interval: 450 }, this.handleFileChange.bind(this))
-      this._state = {
+      this.logger.write('error [GameLogWatcher] Failed to watch file.')
+      this.follow({
         path: logFile,
         file: null,
         ino: NEVER_READ,
         offset: 0,
         isReading: false,
-        readBuff: Buffer.allocUnsafe(64 * 1024),
-      }
+        readBuff: Buffer.allocUnsafe(READ_BYTES)
+      })
     }
   }
 
-  // woke: the overlay stops asking after a few seconds, so say when there's a
+  private follow (state: NonNullable<GameLogWatcher['_state']>) {
+    this._state = state
+    watchFile(state.path, { interval: LOOK_EVERY_MS }, this.look)
+  }
+
+  // The overlay stops asking after a few seconds, so say when there's a
   // log to read. Before any lines from it, so they arrive after this.
   private announce (path: string) {
     this.server.sendEventTo('broadcast', {
@@ -181,7 +191,7 @@ export class GameLogWatcher {
     const state = this._state
     if (!state) return
 
-    // woke: a stale handle reads nothing forever, so the log appeared to stop
+    // A stale handle reads nothing forever, so the log appeared to stop
     // until a restart. Deleted (or a failed stat, which looks the same): let go
     // of it so the game can make a new one. Looks cleared or swapped: reopen,
     // and reopen decides where to read from.
@@ -198,7 +208,7 @@ export class GameLogWatcher {
 
     if (!state.isReading) {
       state.isReading = true
-      this.readToEOF()
+      void this.readToEOF()
     }
   }
 
@@ -224,7 +234,7 @@ export class GameLogWatcher {
       next.file = file
       next.ino = stats.ino
       this.announce(next.path)
-      this.readToEOF()
+      void this.readToEOF()
     }).catch(() => {
       opened?.close().catch(() => {})
       // Gone again already. The next change tries again.
@@ -232,7 +242,7 @@ export class GameLogWatcher {
     })
   }
 
-  private async readToEOF () {
+  private async readToEOF (): Promise<void> {
     const state = this._state
     if (!state) return
 
@@ -245,14 +255,13 @@ export class GameLogWatcher {
     try {
       ({ bytesRead } = await file.read(readBuff, 0, readBuff.length, offset))
     } catch {
-      // woke: the file was closed meanwhile (switched to the running game's log).
+      // The file was closed meanwhile (switched to the running game's log).
       state.isReading = false
       return
     }
     if (this._state !== state) return
-
-    if (bytesRead) {
-      // woke: only whole lines. A chunk can end mid-line (or mid-character);
+    if (bytesRead > 0) {
+      // Only whole lines. A chunk can end mid-line (or mid-character);
       // the rest is read with the next chunk instead of arriving as a broken line.
       let used = readBuff.lastIndexOf(10, bytesRead - 1) + 1
       if (used === 0) {
@@ -264,14 +273,14 @@ export class GameLogWatcher {
         used = bytesRead
       }
       const str = readBuff.toString('utf8', 0, used)
-      const lines = str.split('\n').map(line => line.trim()).filter(line => line.length)
+      const lines = str.split('\n').map(line => line.trim()).filter(line => line !== '')
       this.server.sendEventTo('broadcast', {
         name: 'MAIN->CLIENT::game-log',
         payload: { lines }
       })
       try { this.onLines?.(lines) } catch {}
       state.offset += used
-      this.readToEOF()
+      await this.readToEOF()
     } else {
       state.isReading = false
     }

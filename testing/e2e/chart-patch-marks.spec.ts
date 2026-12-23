@@ -54,7 +54,7 @@ test('PoE 1: the Prices lines carry a thin mark at a game patch, named on hover'
   await expect(mark).toHaveCount(1)
   await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
   // The hover reaches the mark, also low down where the price line's area is.
-  expect(await hoverMark(overlay, mark)).toBe('seen 3.30.9')
+  await expect.poll(() => hoverMark(overlay, mark)).toBe('seen 3.30.9')
   // Inside the line: between its two ends.
   const box = await mark.boundingBox()
   const spark = await row.locator('svg').first().boundingBox()
@@ -90,7 +90,7 @@ test("PoE 1: the price check's Price history marks a game patch, the version bes
   await expect(mark.locator('text')).toHaveText('seen 3.30.9')
   await expect(mark.locator('title')).toHaveText(/^Patch 3\.30\.9, seen /)
   // The hover reaches the mark, also low down where the price line's area is.
-  expect(await hoverMark(overlay, mark)).toBe('seen 3.30.9')
+  await expect.poll(() => hoverMark(overlay, mark)).toBe('seen 3.30.9')
   await chart.scrollIntoViewIfNeeded()
   await overlay.snap('price history patch mark')
   expect(overlay.errors).toEqual([])
@@ -123,7 +123,7 @@ test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', 
   const marked = row.locator('[data-patch="seen 0.5.9"]')
   await expect(marked).toBeAttached({ timeout: 20_000 })
   await expect(panel.locator('[data-patch="seen 3.30.8"]')).toHaveCount(0)
-  expect(await hoverMark(overlay, marked)).toBe('seen 0.5.9')
+  await expect.poll(() => hoverMark(overlay, marked)).toBe('seen 0.5.9')
   await marked.scrollIntoViewIfNeeded()
   await overlay.snap('poe2 prices line patch mark')
   expect(overlay.errors).toEqual([])

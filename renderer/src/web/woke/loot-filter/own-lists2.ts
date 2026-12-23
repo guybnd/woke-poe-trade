@@ -27,6 +27,7 @@ const CLASS_OF: Record<string, string> = {
   VaultKey: 'Vault Keys',
   ExpeditionLogbook: 'Expedition Logbooks',
   BrequelFruit: 'Wombgifts',
+  Incubator: 'Incubators',
   Jewel: 'Jewels',
   Relic: 'Relics'
 }
@@ -60,6 +61,8 @@ export function category2 (cat: string, name: string): string | null {
       if (/(Collarbone|Jawbone|Rib|Cranium|Vertebrae|Finger)$/.test(name)) return 'abyss2'
       if (/(Orb|Shard)$|Orb of |^Mirror of Kalandra$|^Scroll of Wisdom$|Scrap$|Whetstone$|Bauble$|Prism$|Etcher$/.test(name)) return 'orbs2'
       return 'currother2'
+    // Vaal Siphoner, the one PoE 2 has.
+    case 'Incubator': return 'currother2'
     case 'Omen': return /^Omen of /.test(name) ? 'omens2' : 'keys2'
     case 'SoulCore':
       if (/^Legacy of /.test(name)) return 'legacy2'

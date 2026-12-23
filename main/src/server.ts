@@ -1,19 +1,25 @@
-import { WebSocketServer, type WebSocket } from 'ws'
-import { type AddressInfo } from 'net'
-import { createServer, type IncomingMessage, type ServerResponse } from 'http'
+// The local server the pages load from and talk to main through. The overlay
+// is one of those pages, a browser tab on this PC can be another.
 import { EventEmitter } from 'events'
+import { createServer, type IncomingMessage, type ServerResponse } from 'http'
+import type { AddressInfo } from 'net'
 import { networkInterfaces } from 'os'
-import * as path from 'path'
 import { app } from 'electron'
-import { IpcEvent, IpcEventPayload, HostState } from '../../ipc/types'
-import { ConfigStore } from './host-files/ConfigStore'
-import { addFileUploadRoutes } from './host-files/file-uploads'
-import { isOwnPageRequest, sendFile } from './host-files/request-guard'
-import { liveDataRoot } from './woke/live-data'
+import { WebSocketServer } from 'ws'
+import type { HostState } from '../../ipc/types'
 import type { AppUpdater } from './AppUpdater'
 import type { Logger } from './RemoteLogger'
+import { ConfigStore } from './host-files/ConfigStore'
+import { addFileUploadRoutes } from './host-files/file-uploads'
+import { isOwnPageRequest } from './host-files/request-guard'
+import { addPage, eventPipe, offEventAnyClient, onEventAnyClient, sendEventTo } from './server-events'
+import { serveLiveData, servePage } from './server-files'
 
-// woke: every route hangs off this, so none can be reached without the check.
+export { eventPipe, onEventAnyClient, sendEventTo, type ServerEvents } from './server-events'
+
+// ---------- Who may talk to it ----------
+
+// Every route hangs off this, so none can be reached without the check.
 export const httpRoutes = new EventEmitter()
 const listenOpt = process.argv.find(arg => arg.startsWith('--listen'))
 
@@ -37,25 +43,43 @@ export const server = createServer((req, res) => {
   }
   httpRoutes.emit('request', req, res)
 })
-const websocketServer = new WebSocketServer({ noServer: true })
-let lastActiveClient: WebSocket | undefined
+
+addFileUploadRoutes(httpRoutes)
+serveLiveData(httpRoutes)
+// In development the page comes from Vite. Installed, it lies beside main.js.
+if (!process.env.VITE_DEV_SERVER_URL) servePage(httpRoutes, __dirname)
+
+function acceptPages (logger: Logger) {
+  const sockets = new WebSocketServer({ noServer: true })
+  server.on('upgrade', (req, socket, head) => {
+    const isSetupWindow = req.url === '/events?role=setup'
+    if ((req.url !== '/events' && !isSetupWindow) || !isOwnPageRequest(req.headers, extraHosts())) {
+      socket.destroy()
+      return
+    }
+    sockets.handleUpgrade(req, socket, head, (page) => { addPage(page, isSetupWindow, logger) })
+  })
+}
+
+// ---------- The settings ----------
+
 let configStore: ConfigStore | undefined
 let portWasBusy = false
 
-// woke: resolves once every save asked for so far is on disk.
+// Resolves once every save asked for so far is on disk.
 export async function configFlushed () {
   await configStore?.flushed()
 }
 
-// woke: the settings as they are now, for the setup window to merge its picks
+// The settings as they are now, for the setup window to merge its picks
 // into. The overlay first saves what it holds (the same step as quitting;
 // a page that doesn't answer within `waitMs` is skipped), then the file is
 // read once every save is on disk.
 export async function freshConfig (waitMs = 3000): Promise<string | null> {
   await new Promise<void>((resolve) => {
-    const done = () => { clearTimeout(timer); evBus.off('CLIENT->MAIN::config-flushed', done); resolve() }
+    const done = () => { clearTimeout(timer); offEventAnyClient('CLIENT->MAIN::config-flushed', done); resolve() }
     const timer = setTimeout(done, Math.min(Math.max(0, waitMs), 10_000))
-    evBus.on('CLIENT->MAIN::config-flushed', done)
+    onEventAnyClient('CLIENT->MAIN::config-flushed', done)
     sendEventTo('broadcast', { name: 'MAIN->CLIENT::config-flush', payload: undefined })
   })
   if (!configStore) return null
@@ -67,153 +91,56 @@ export function startConfigOver () {
   configStore?.startOver()
 }
 
-addFileUploadRoutes(httpRoutes)
-
-// woke: item and stat data downloaded since the last release.
-httpRoutes.addListener('request', (req: IncomingMessage, res: ServerResponse) => {
-  if (req.method !== 'GET' || !req.url?.startsWith('/live-data/')) return
-  sendFile(liveDataRoot(), req.url.slice('/live-data'.length), res)
-})
-
-if (!process.env.VITE_DEV_SERVER_URL) {
-  httpRoutes.addListener('request', (req: IncomingMessage, res: ServerResponse) => {
-    if (req.url?.startsWith('/config') || req.url?.startsWith('/uploads') || req.url?.startsWith('/proxy') || req.url?.startsWith('/live-data/')) return
-
-    const urlPath = req.url!.split(/[?#]/, 1)[0]
-    const filePath = (urlPath === '/') ? '/index.html' : urlPath
-    switch (path.extname(filePath)) {
-      case '.html': res.setHeader('content-type', 'text/html'); break;
-      case '.js': res.setHeader('content-type', 'text/javascript'); break;
-      case '.json': res.setHeader('content-type', 'application/json'); break;
-      case '.svg': res.setHeader('content-type', 'image/svg+xml'); break;
-    }
-
-    sendFile(__dirname, filePath, res)
-  })
-}
-
-const evBus = new EventEmitter()
-
-export function onEventAnyClient<Name extends IpcEvent['name']> (
-  name: Name,
-  cb: (payload: IpcEventPayload<Name>) => void
-) {
-  evBus.on(name, cb)
-}
-
-export function sendEventTo (
-  target: 'last-active' | 'any' | 'broadcast',
-  event: IpcEvent
-) {
-  const msg = JSON.stringify(event)
-  if (target === 'broadcast') {
-    for (const client of websocketServer.clients) {
-      client.send(msg)
-    }
-  } else {
-    // woke: a hotkey can fire before the page has connected.
-    lastActiveClient?.send(msg)
-  }
-}
-
-export interface ServerEvents {
-  onEventAnyClient: typeof onEventAnyClient
-  sendEventTo: typeof sendEventTo
-}
-export const eventPipe = {
-  onEventAnyClient,
-  sendEventTo
-}
-
-server.on('upgrade', (req, socket, head) => {
-  if ((req.url !== '/events' && req.url !== '/events?role=setup') || !isOwnPageRequest(req.headers, extraHosts())) {
-    return req.destroy()
-  }
-  websocketServer.handleUpgrade(req, socket, head, (ws) => {
-    websocketServer.emit('connection', ws, req)
-  })
-})
-
-export async function startServer (
-  appUpdater: AppUpdater,
-  logger: Logger
-): Promise<number> {
-  const store = new ConfigStore(eventPipe, logger)
-  configStore = store
-
-  websocketServer.on('connection', (socket, req) => {
-    // woke: the setup window is never where item checks should go.
-    const isSetupWindow = Boolean((req as { url?: string } | undefined)?.url?.includes('role=setup'))
-    if (!isSetupWindow || !lastActiveClient) lastActiveClient = socket
-    socket.on('message', (bytes) => {
-      let event: IpcEvent
-      try {
-        event = JSON.parse(bytes.toString('utf-8')) as IpcEvent
-      } catch {
-        event = null as unknown as IpcEvent
-      }
-      // 'error' is special on an EventEmitter: it throws with no listener.
-      if (typeof event?.name !== 'string' || event.name as string === 'error') {
-        logger.write('warn [server] Ignored a message it couldn\'t read.')
-        return
-      }
-      if (event.name === 'CLIENT->MAIN::used-recently') {
-        lastActiveClient = socket
-      }
-      evBus.emit(event.name, event.payload)
-    })
-    socket.on('close', () => {
-      const clients = websocketServer.clients
-      if (clients.size === 1) {
-        lastActiveClient = clients.values().next().value!
-        evBus.emit('CLIENT->MAIN::used-recently', { isOverlay: true })
-      }
-    })
-    socket.send(JSON.stringify({
-      name: 'MAIN->CLIENT::log-entry',
-      payload: { message: logger.history }
-    } satisfies IpcEvent))
-  })
-
-  httpRoutes.addListener('request', async (req: IncomingMessage, res: ServerResponse) => {
-    if (req.url === '/config') {
-      res.setHeader('content-type', 'application/json')
-      const resBody: HostState = {
+// The first thing a page asks for.
+function serveConfig (store: ConfigStore, appUpdater: AppUpdater) {
+  httpRoutes.on('request', (req: IncomingMessage, res: ServerResponse) => {
+    if (req.method !== 'GET' || req.url !== '/config') return
+    void store.load().then((contents) => {
+      const state: HostState = {
         version: app.getVersion(),
         updater: appUpdater.info,
-        contents: await store.load(),
+        contents,
         configNotice: store.notice ?? (portWasBusy ? 'port-busy' : null)
       }
-      res.end(JSON.stringify(resBody))
-    }
-  })
-
-  // woke: a fixed port, because the overlay's saved data (market history) is
-  // tied to its address. Falls back to any free port if something else has it.
-  let port = (process.env.VITE_DEV_SERVER_URL) ? 8584 : 8585
-  let host = '127.0.0.1'
-  // --listen=[host][:port]
-  if (listenOpt) {
-    const [hostArg, portArg] = listenOpt.split('=')[1].split(':')
-    if (hostArg) host = hostArg
-    if (portArg) port = parseInt(portArg, 10)
-  }
-
-  return new Promise((resolve, reject) => {
-    server.once('listening', () => {
-      resolve((server.address() as AddressInfo).port)
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify(state))
     })
+  })
+}
+
+// ---------- Starting ----------
+
+// A fixed port, because the overlay's saved data (market history) is tied to
+// its address. --listen=[host][:port] changes either part.
+function listenAddress (): { host: string, port: number } {
+  const [host, port] = (listenOpt?.split('=')[1] ?? '').split(':')
+  return {
+    host: host || '127.0.0.1',
+    port: port ? Number(port) : process.env.VITE_DEV_SERVER_URL ? 8584 : 8585
+  }
+}
+
+/** Resolves with the port it got. */
+export async function startServer (appUpdater: AppUpdater, logger: Logger): Promise<number> {
+  configStore = new ConfigStore(eventPipe, logger)
+  acceptPages(logger)
+  serveConfig(configStore, appUpdater)
+
+  const address = listenAddress()
+  return await new Promise<number>((resolve, reject) => {
+    server.once('listening', () => { resolve((server.address() as AddressInfo).port) })
     server.on('error', (err: NodeJS.ErrnoException) => {
-      if (err.code === 'EADDRINUSE' && !listenOpt && !process.env.VITE_DEV_SERVER_URL && port !== 0) {
-        // woke: browser storage belongs to the address, so it looks empty on another port.
+      // Something else has our port: any free one will do.
+      if (err.code === 'EADDRINUSE' && !listenOpt && !process.env.VITE_DEV_SERVER_URL && address.port !== 0) {
+        // Browser storage belongs to the address, so it looks empty on another port.
         logger.write('warn [server] Port 8585 is in use, so saved window settings will look reset this run.')
         portWasBusy = true
-        port = 0
-        server.listen({ port, host })
+        address.port = 0
+        server.listen(address)
       } else {
         reject(err)
       }
     })
-    server.listen({ port, host })
+    server.listen(address)
   })
 }

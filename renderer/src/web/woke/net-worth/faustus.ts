@@ -11,10 +11,11 @@
 // when the run started is from before: no profit of the run, so once its
 // currency is collected it comes off profit.
 // Pure: no Vue, no IO.
-import { NINJA_CURRENCY, saleChaos } from './sales'
+import { NINJA_CURRENCY, saleChaos, saleMods } from './sales'
 import type { Rates, Sale } from './sales'
 import { isRolledMap, mapBase } from './valuation'
 import type { StashDiff } from './valuation'
+import { kindlessKey } from '../shared/unique-mod-variant'
 
 // A merchant tab listing, in the sales' shape (its tooltip, name and price
 // work the same). `at` is when it was listed.
@@ -163,25 +164,18 @@ export function isBefore (run: OutsideRun, s: Sale): boolean {
 }
 
 const nameOf = (s: Sale) => s.name || s.typeLine
-// The mod lines a listing or sale kept (its tooltip data): a 3.30 map's Elder
-// guardian or conqueror is only there, and its base is named by it (mapBase).
-export function saleMods (o: Pick<Sale, 'tip'>): string[] {
-  const out: string[] = []
-  for (const k of ['implicitMods', 'explicitMods']) {
-    const list = o.tip?.[k]
-    if (!Array.isArray(list)) continue
-    for (const m of list) {
-      const text = typeof m === 'string' ? m : m && typeof m === 'object' && typeof (m as { description?: unknown }).description === 'string' ? (m as { description: string }).description : null
-      if (text) out.push(text)
-    }
-  }
-  return out
-}
 // A listing or sale of a held item: a rolled map by its base, else by name.
 const isHeld = (o: Sale, item: HeldItem) => item.base
   ? isRolledMap({ frame: o.frameType, mapTier: o.mapTier, baseType: o.baseType }) && mapBase({ ...o, mods: saleMods(o) }) === item.base &&
     (item.mapTier == null || o.mapTier == null || o.mapTier === item.mapTier)
   : nameOf(o) === item.name
+
+// How many of a held item's key the run's reads saw come in. One held before a
+// mod-priced unique's kinds had their own keys (valuation.ts modKind) is any kind.
+function tallied (run: OutsideRun, key: string): number {
+  if (kindlessKey(key) !== key) return run.tally?.[key]?.added ?? 0
+  return Object.entries(run.tally ?? {}).reduce((n, [k, t]) => kindlessKey(k) === key ? n + t.added : n, 0)
+}
 
 // What's left of each held item: a stash read that saw its key come in after
 // it was added, or a listing or sale of the same name after it, takes it.
@@ -191,14 +185,25 @@ export function heldLeft (run: OutsideRun, listings: readonly Sale[], sales: rea
   const stashUsed = new Map<string, number>()
   const others = [...listings, ...sales].sort((a, b) => a.at - b.at)
   const all = [...(run.carried ?? []).map(item => ({ item, carried: true })), ...(run.held ?? []).map(item => ({ item, carried: false }))]
-  const rows = all.map(({ item, carried }) => {
-    let left = item.count
+  const stashedOf = new Map<HeldItem, number>()
+  // Taken by holds that know their kind, by the key without it.
+  const kindsTook = new Map<string, number>()
+  // One held without its kind takes any kind's, so the others take theirs first.
+  const anyKind = (i: HeldItem) => kindlessKey(i.key) === i.key
+  for (const { item, carried } of [...all.filter(a => !anyKind(a.item)), ...all.filter(a => anyKind(a.item))]) {
     // What came in after it was added, less what earlier holds of the key took.
     const prior = stashUsed.get(item.key) ?? 0
-    const came = Math.max(0, (run.tally?.[item.key]?.added ?? 0) - (carried ? prior : Math.max(item.tallyAdded, prior)))
-    const stashed = Math.min(left, came)
-    stashUsed.set(item.key, (carried ? prior : Math.max(item.tallyAdded, prior)) + stashed)
-    left -= stashed
+    const from = carried ? prior : Math.max(item.tallyAdded, prior)
+    const took = anyKind(item) ? kindsTook.get(item.key) ?? 0 : 0
+    const stashed = Math.min(item.count, Math.max(0, tallied(run, item.key) - took - from))
+    stashUsed.set(item.key, from + stashed)
+    stashedOf.set(item, stashed)
+    const family = kindlessKey(item.key)
+    if (family != null && !anyKind(item)) kindsTook.set(family, (kindsTook.get(family) ?? 0) + stashed)
+  }
+  const rows = all.map(({ item, carried }) => {
+    const stashed = stashedOf.get(item) ?? 0
+    let left = item.count - stashed
     for (const o of others) {
       if (left <= 0) break
       if (used.has(o.id) || !isHeld(o, item) || (!carried && o.at <= item.at)) continue

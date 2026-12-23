@@ -72,6 +72,7 @@ describe('PoE 2', () => {
     expect(r.item.mods.length).toBe(4)
     const added = r.item.mods.find(m => m.crafted)!
     expect(added.gen).toBe('prefix')
+    expect(r.item.fractured).toBe(false)
     // The old Attack Damage went: one of it on the jewel.
     expect(r.item.mods.filter(m => /increased Attack Damage$/.test(m.lines[0]))).toEqual([added])
     const n = Number(/^(\d+)% increased Attack Damage$/.exec(added.lines[0])?.[1])
@@ -95,12 +96,27 @@ describe('PoE 2', () => {
       const r = pressEssence(simItemOf(item, 0, []), pool, hold, ACTION, [], seeded(s))!
       const added = r.item.mods.find(m => m.crafted)!
       expect(added.fractured).toBe(true)
+      // The jewel is a fractured item from then on, as after a Fracturing Orb.
+      expect(item.fractured).toBe(false)
+      expect(r.item.fractured).toBe(true)
       sides.add(added.lines[0])
       const room = limitsFor(r.item)
       expect(room.prefix + room.suffix).toBe(5)
       expect(r.odds).toMatch(/which of its two: not published/)
     }
     expect(sides.size).toBe(2)
+  })
+
+  it('a copied jewel with an emotion\'s mod can\'t get a second of it, on either side', () => {
+    const text = fixture('poe2/RareRubyInstilled.txt')
+    const raw = readCraftItem('poe2', text, parseItem(text), poe2File, poe2KindOf)
+    const pool = new ModPool('poe2', raw.kind!, poe2File)
+    const item = matchMods(raw, pool)
+    const had = item.mods.find(m => m.crafted)!
+    expect(had.lines).toEqual(['51(40-60)% increased Effect of Suffixes'])
+    const hold = emotionHold(emotionRows(emotions, item.kind, pool).find(r => r.name === 'Potent Liquid Ferocity')!)!
+    // Only taking that one off leaves room for Ferocity's.
+    expect(essenceOutcome(item, pool, hold, ACTION).removes.map(r => r.mod)).toEqual([had])
   })
 
   it('two Delirium mods that share a name don\'t block a third: each keeps the game\'s own family', () => {

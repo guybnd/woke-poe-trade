@@ -18,7 +18,7 @@ vi.mock('electron', async () => {
   Object.assign(h, { app, power })
   return { app, powerMonitor: power, session: { defaultSession: {} }, shell: { openExternal () {} } }
 })
-vi.mock('../../../main/node_modules/uiohook-napi/dist/index.js', async () => {
+vi.mock('../../../main/native/uiohook', async () => {
   const { W } = await import('./world')
   return { uIOhook: { start () { W.rec('hook start'); if (h.hookFails > 0) { h.hookFails--; throw new Error('no hook') } }, stop () { W.rec('hook stop') } } }
 })

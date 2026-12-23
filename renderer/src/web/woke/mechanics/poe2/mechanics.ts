@@ -129,8 +129,7 @@ export const POE2_MECHANICS: Mechanic[] = [
       'Sinistral Necromancy makes a bone add a prefix, Dextral a suffix; Omen of Light makes an Annulment take off a Desecrated modifier.',
       'Preserved and Ancient bones are worth taking; Gnawed ones sell for little.'
     ],
-    // Not the Infinite Abyss Hideout (HideoutBlankAbyss), by id or name.
-    zone: /^(?!.*Hideout).*Abyss/i
+    zone: /Abyss/i
   },
   {
     id: 'ultimatum',

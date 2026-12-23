@@ -2,7 +2,7 @@
 // so its type and saved fields keep that name). One tab per jewel:
 // Megalomaniac in both games, Forbidden Flame and Flesh in PoE 1 (its own
 // saved state stays in the old Forbidden window's config), Pale Sovereign's
-// Demand in PoE 2, Rare jewels in both. No app imports here: Config.ts
+// Demand in PoE 2, Rare jewels in both, Timeless in PoE 1. No app imports here: Config.ts
 // adds the window to old configs, and the tests load it on its own.
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { popupAnchor } from '../ui/window-anchor'
@@ -12,7 +12,7 @@ export const MEGALO_TYPE = 'woke-megalo'
 
 export type MegaloSource = 'pob' | 'character' | 'none'
 
-export type JewelTab = 'megalo' | 'forbidden' | 'pale' | 'rare'
+export type JewelTab = 'megalo' | 'forbidden' | 'pale' | 'rare' | 'timeless'
 
 // The Pale Sovereign tab: picked tags, ticked Affinities ("Moderate|Crushing"),
 // and the search rule ('tier': one of your ticks per tier; 'any': at least `need`).
@@ -33,6 +33,21 @@ export interface RareState {
 // A filter you named and saved, kept with the build (key: "<game>|<buildKey>").
 export interface SavedRare { name: string, state: RareState }
 export interface RareConfig { poe1: RareState, poe2: RareState, saved: Record<string, SavedRare[]> }
+
+// The Timeless tab (timeless/TimelessTab.vue), PoE 1 only. Null follows your
+// build: the Timeless jewel in it, its conqueror and its socket.
+export interface TimelessWant { key: string, weight: number, must?: boolean }
+export interface TimelessConfig {
+  jewel: string | null
+  // A conqueror's trade id, or 'any'.
+  conqueror: string | null
+  socket: number | null
+  // Every passive in reach, not just the ones your build takes.
+  whole: boolean
+  maxDiv: number | null
+  // The stats wanted, kept for each jewel.
+  wants: Record<string, TimelessWant[]>
+}
 
 export function initRareState (): RareState {
   return { pool: 'jewels', tags: null, picks: {}, mode: 'weight', need: 2, minWeight: null, maxDiv: null }
@@ -59,6 +74,7 @@ export type MegaloWidget = Widget & {
   tab: JewelTab
   pale: PaleConfig
   rare: RareConfig
+  timeless: TimelessConfig
 }
 
 export function initMegaloWidget (wmId: number): MegaloWidget {
@@ -79,13 +95,14 @@ export function initMegaloWidget (wmId: number): MegaloWidget {
     maxDiv: null,
     tab: 'megalo',
     pale: { tags: [], picks: [], mode: 'tier', need: 2, maxDiv: null },
-    rare: { poe1: initRareState(), poe2: initRareState(), saved: {} }
+    rare: { poe1: initRareState(), poe2: initRareState(), saved: {} },
+    timeless: { jewel: null, conqueror: null, socket: null, whole: false, maxDiv: null, wants: {} }
   }
 }
 
 // The tabs each game has.
 export function jewelTabs (poe2: boolean): JewelTab[] {
-  return poe2 ? ['megalo', 'pale', 'rare'] : ['megalo', 'forbidden', 'rare']
+  return poe2 ? ['megalo', 'pale', 'rare'] : ['megalo', 'forbidden', 'rare', 'timeless']
 }
 
 export function buildKey (source: MegaloSource, id: string): string {

@@ -2,6 +2,8 @@
 // in a file of its own, safe to play on for weeks without woke running. And
 // the startup check that the saved filter's prices aren't days old.
 
+import { LEVEL_NAMES } from './strictness'
+
 // Not WOKE_MARK: the editor reads files with that mark as its own output.
 export const NO_APP_MARK = '# WOKE-NO-APP-COPY'
 
@@ -44,11 +46,13 @@ export function dayLabel (ts: number): string {
   return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+const COUNT = ['', 'one', 'two']
 export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null }): string[] {
+  const looser = o.from ? LEVEL_NAMES.indexOf(o.from) - LEVEL_NAMES.indexOf(o.level) : 0
   return [
     NO_APP_MARK,
     `# Offline copy, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
-    o.from ? `# ${o.level}: one looser than your ${o.from}.` : `# ${o.level}.`,
+    o.from ? `# ${o.level}: ${COUNT[looser] ?? looser} looser than your ${o.from}.` : `# ${o.level}.`,
     o.pricesAt ? `# Prices from ${dayLabel(o.pricesAt)}. Make a new one in woke when you can.` : '# Made without prices. Make a new one in woke when you can.',
     '# woke never writes to this file again; your woke filter is a separate file.',
     ''

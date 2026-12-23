@@ -329,6 +329,8 @@ export class ScreenScanner {
   // that wait wins: these let the waiting start tell.
   private stopCount = 0
   private startSeq = 0
+  // The newest start() still waiting came from autoStart.
+  private autoPending = false
   // A frame is being read; lookSoon: the next one comes quickly (quickHide).
   private inFrame = false
   private lookSoon = false
@@ -360,6 +362,8 @@ export class ScreenScanner {
   // Town or hideout: stops only a scan that autoStart began.
   autoStop (): { running: boolean } {
     if (this.running && this.auto) this.stop()
+    // Still waiting for the worker: that start stays off.
+    else if (!this.running && this.autoPending) this.stopCount++
     return { running: this.running }
   }
   get name () { return this.kind.name }
@@ -402,7 +406,8 @@ export class ScreenScanner {
       this.emitState()
       return { running: this.running, rolling: false }
     }
-    await this.start()
+    // Stopped while the worker loaded: nothing to roll with.
+    if (!(await this.start()).running) return { running: false, rolling: false }
     this.rolling = true
     this.lock = null
     this.lockAt = null
@@ -422,6 +427,7 @@ export class ScreenScanner {
     const pressedAt = performance.now()
     const seq = ++this.startSeq
     const stops = this.stopCount
+    this.autoPending = auto
     // May download the OCR files first (a few seconds, once).
     const check = await ensureOcr()
     // Stopped or superseded while downloading: no worker, no error.
@@ -435,9 +441,13 @@ export class ScreenScanner {
       throw err
     }
     // Stopped while waiting (portal out before the worker was up): stay off.
-    if (this.stopCount !== stops) return { running: this.running }
     // A newer start (hotkey during an auto start) decides, auto flag and all.
-    if (seq !== this.startSeq) return { running: this.running }
+    if (this.stopCount !== stops || seq !== this.startSeq) {
+      // getWorker called off the idle shutdown; this start won't use the worker.
+      releaseWorker()
+      return { running: this.running }
+    }
+    this.autoPending = false
     this.auto = auto
     if (this.kind.warmPool) warmLinePool()
     if (!this.running) {

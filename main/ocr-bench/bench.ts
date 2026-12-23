@@ -105,7 +105,7 @@ async function main () {
   const limit = Number(arg('limit', '100000'))
 
   await Bindings.init(ocrDir, true)
-  // changeLanguage only knows en/ru; load any traineddata by file name.
+  // changeLanguage only knows en; load any traineddata by file name.
   await loadModel(ocrDir, model)
   const matcher = new TooltipMatcher(areaMods(stats))
   if (outDir) fs.mkdirSync(outDir, { recursive: true })

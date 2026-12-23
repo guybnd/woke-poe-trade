@@ -130,7 +130,7 @@ const treeData = shallowRef<Map<number, TreeNode> | null>(null)
 watch(nextTree, (t) => {
   if (t && piece.value === 'next') loadPassiveTree().then(data => { treeData.value = data }, () => {})
 }, { immediate: true })
-const nextTreeDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value)))
+const nextTreeDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value), { className: details.value?.className, ascendancy: nextTree.value?.ascendancy }))
 const nextGems = computed(() => {
   const from = skillSet.value
   const to = details.value ? nextSet(skillSetsOf(details.value), from) : null

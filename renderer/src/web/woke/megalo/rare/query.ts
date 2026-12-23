@@ -79,10 +79,26 @@ export function searchBase (ticked: readonly RareMod[], pool: RarePool): string 
 
 /** Ticked mods that no single jewel can carry together. */
 export function noJewelFits (ticked: readonly RareMod[], pool: RarePool): boolean {
+  // Diamond rolls every column.
+  if (pool.alsoRolls) return false
   return ticked.length > 0 && !pool.cols.some(c => ticked.every(m => m.kinds.includes(c.kind)))
 }
 
-/** The weighted sum a jewel with the top roll of every ticked mod reaches. */
-export function bestTotal (ticked: ReadonlyArray<{ hi: number | null, weight: number }>): number {
-  return Math.round(ticked.reduce((n, m) => n + (m.hi ?? 0) * m.weight, 0))
+// A rare jewel holds 2 prefixes and 2 suffixes.
+const PER_SIDE = 2
+type Weighted = Pick<RareMod, 'gen' | 'hi' | 'kinds'> & { weight: number, must?: boolean }
+
+/** The highest weighted sum one jewel reaches: its 2 best ticked prefixes and
+ *  2 best suffixes at their top rolls, Musts first. */
+export function bestTotal (ticked: readonly Weighted[], pool: RarePool): number {
+  const value = (m: Weighted) => (m.hi ?? 0) * m.weight
+  const side = (mods: readonly Weighted[], gen: Weighted['gen']) => mods.filter(m => m.gen === gen)
+    .sort((a, b) => Number(b.must ?? false) - Number(a.must ?? false) || value(b) - value(a))
+    .slice(0, PER_SIDE).reduce((n, m) => n + value(m), 0)
+  const total = (mods: readonly Weighted[]) => side(mods, 'prefix') + side(mods, 'suffix')
+  // Only a jewel that can roll every Must counts.
+  const cols = pool.cols.map(c => ticked.filter(m => m.kinds.includes(c.kind)))
+    .filter(mods => ticked.every(m => !m.must || mods.includes(m)))
+  const best = pool.alsoRolls ? total(ticked) : Math.max(0, ...cols.map(total))
+  return Math.round(best)
 }

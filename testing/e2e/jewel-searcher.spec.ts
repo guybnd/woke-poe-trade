@@ -97,7 +97,7 @@ test('PoE 1: the Jewel searcher has Megalomaniac and Forbidden Flame and Flesh, 
   // The config always has a Jewel searcher window too, so find the shown one by its tabs.
   const win = overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
   const tabs = win.getByRole('tablist')
-  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Forbidden Flame and Flesh', 'Rare jewels'], SLOW)
+  await expect(tabs.getByRole('tab')).toHaveText(['Megalomaniac', 'Forbidden Flame and Flesh', 'Rare jewels', 'Timeless'], SLOW)
   await expect(win.locator('[data-qa="megalo"]')).toBeVisible()
   await tabs.getByRole('tab', { name: 'Forbidden Flame and Flesh' }).click()
   await expect(win.locator('[data-qa="forbidden"]')).toBeAttached(SLOW)

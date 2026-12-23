@@ -3,6 +3,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { pinFlags, reopensOnMiss } from '@/web/price-check/pin'
 import { hotkeyFields } from '@/web/woke/settings/hotkey-fields'
+import { PRICE_PIN_TARGET } from '@/web/price-check/pin'
+import { filterAptShortcuts } from '@/web/woke/modules'
 import type { Config } from '@/web/Config'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [] }), saveConfig: () => {}, pushHostConfig: () => {} }))
@@ -38,6 +40,19 @@ describe('pinned price check', () => {
     expect(field.get()).toBeNull()
     field.set('Alt + P')
     expect(hotkeyFields(c).find(f => f.id === 'pc-pin')!.get()).toBe('Alt + P')
+  })
+})
+
+describe('the pin key with Price check switched off', () => {
+  const actions = [
+    { shortcut: 'Alt + D', action: { type: 'copy-item', target: 'price-check', focusOverlay: true } },
+    { shortcut: 'Alt + P', action: { type: 'trigger-event', target: PRICE_PIN_TARGET } }
+  ] as unknown as Parameters<typeof filterAptShortcuts>[1]
+  const keys = (off: string[]) => filterAptShortcuts({ woke: { setupDone: true, off }, widgets: [] } as unknown as Parameters<typeof filterAptShortcuts>[0], actions).map(a => a.shortcut)
+
+  it('is registered with the module on, and free with it off', () => {
+    expect(keys([])).toEqual(['Alt + D', 'Alt + P'])
+    expect(keys(['apt-price-check'])).toEqual([])
   })
 })
 

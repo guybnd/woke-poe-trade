@@ -5,7 +5,7 @@ import { on, pin } from './pin'
 import { W } from './world'
 
 vi.mock('electron', async (orig) => ({ ...await orig<object>(), ...(await import('./world')).electronParts }))
-vi.mock('../../../main/node_modules/uiohook-napi/dist/index.js', async () => (await import('./world')).uiohookModule)
+vi.mock('../../../main/native/uiohook', async () => (await import('./world')).uiohookModule)
 const { HostClipboard } = await import('../../../main/src/shortcuts/HostClipboard')
 const { stashSearch, typeInChat } = await import('../../../main/src/shortcuts/text-box')
 
