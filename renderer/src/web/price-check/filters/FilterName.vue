@@ -660,9 +660,10 @@ export default defineComponent({
 #price-window .filter-name-level .w-num-swap {
   flex: none;
   padding: 0 3px;
-  font-size: calc(9px * var(--w-text-scale, 1));
   color: var(--w-faint);
 }
+/* On the icon: three boxes set the size of everything in them. */
+#price-window .filter-name-level .w-num-swap i { font-size: calc(9px * var(--w-text-scale, 1)); }
 #price-window .filter-name-level .w-num-swap:hover { color: var(--w-gold-hi); }
 /* poe.ninja's mark in the title bar: the bar's button padding would squash it. */
 #price-window [data-pc-title-ninja] button {
