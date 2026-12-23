@@ -33,7 +33,7 @@
  "item-pickers-1": {"from": "defaults/price-check-item-pickers--poe1-thread-of-hope-ring-picker", "crop": "check", "css": "no results"},
  "item-pickers-2": {"from": "defaults/price-check-item-pickers--poe2-prism-of-belief-skill-picker", "crop": "check", "css": "no results"},
  "catalyst-1": {"from": "defaults/catalyst-slider--poe-catalyst-slider", "crop": "check"},
- "catalyst-2": {"from": "defaults/landing-scenes--poe2-catalyst-slider", "crop": "check"},
+ "catalyst-2": {"from": "defaults/landing-scenes--poe2-catalyst-slider", "crop": "check", "maxHeight": 676},
  "cluster-1": {"from": "defaults/cluster-type--cluster-type-open-poe", "crop": "check"},
  "harvest-swap-1": {"from": "defaults/harvest-swap--harvest-swap-pick-results", "crop": "check"},
  "imbue-1": {"from": "defaults/imbue-chip--imbue-card", "crop": "check+"},
