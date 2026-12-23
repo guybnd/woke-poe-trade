@@ -137,6 +137,7 @@
               <span :class="$style.pickedName">
                 <span v-item-tip="{ name: action.name }">{{ action.name }}</span>
                 <span v-if="action.minLevel" :class="[$style.chip, $style.badge]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
+                <span v-if="outcome.ok && outcome.says.length" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)" :title="outcome.notes.join('\n')" data-craft-says>{{ outcome.says.join(', ') }}</span>
                 <i v-if="outcome.notes.length" :class="$style.help" :title="outcome.notes.join('\n')" data-craft-notes>?</i>
               </span>
               <!-- Omens keep their tooltips while a currency is held: you pick them with it in hand. -->
@@ -571,6 +572,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, stillF
 import { upgradeOf, type SpecialData } from './special'
 import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
+import { keptMods } from './metamods'
 import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, secondEnchants, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, essenceRowOpen, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
@@ -1480,7 +1482,11 @@ const OUTCOME_WORD: Record<string, string> = { 'none': 'same', 'enchant': 'encha
 const OUTCOME_TONE: Record<string, string> = { 'none': '#8a8070', 'enchant': '#b88ad8', 'headhunter': '#b88ad8', 'arch-enchant': '#b88ad8', 'implicit': '#b88ad8', 'reroll': '#d0a050', 'brick': '#d0a050', 'multiply': '#d0a050', 'socket': '#7ab0d8', 'sockets': '#7ab0d8', 'quality': '#8888ff', 'to-rare': '#e8e070', 'arch-destroy': '#c0503a' }
 const glow = computed<'all' | ItemMod[] | null>(() => {
   const h = hoverOutcome.value
-  if (h === 'reroll' || h === 'multiply' || h === 'brick') return 'all'
+  if (h === 'brick' && item.value) {
+    const kept = keptMods(item.value)
+    return item.value.mods.filter(m => !kept.includes(m))
+  }
+  if (h === 'reroll' || h === 'multiply') return 'all'
   // Hovering Use: what the held orb can take off.
   if (useHover.value && outcome.value?.removes.length) return outcome.value.removes.map(r => r.mod)
   return null
