@@ -124,7 +124,7 @@
       <FootCue v-if="nw.ledger.value.ignored" icon="fas fa-ban" :text="`${nw.ledger.value.ignored} left out`" :tip="`Left out of the total by you. Click to ${showIgnored ? 'hide them' : 'list them'}`" clickable :on="showIgnored" @click="showIgnored = !showIgnored" />
       <FootCue v-if="unseen" icon="fas fa-eye-slash" :text="`${unseen} not seen`" :tip="rest" data-poe2-unseen />
       <FootCue v-else-if="rest" icon="fas fa-hourglass-half" :text="rest" :tip="rest" />
-      <FootCue v-if="excludedNote" icon="fas fa-filter" :text="excludedNote" :tip="excludedNote" data-poe2-stash-excluded />
+      <FootCue v-if="excludedNote" icon="fas fa-filter" :text="excludedNote" :tip="excludedNote" style="white-space: normal;" data-poe2-stash-excluded />
     </div>
   </div>
 </template>
