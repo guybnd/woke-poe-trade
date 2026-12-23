@@ -348,7 +348,7 @@ impl Panel {
         }
     }
 
-    pub(crate) fn submit(&mut self, cx: &mut Context<Self>) {
+    pub fn submit(&mut self, cx: &mut Context<Self>) {
         self.search(false, false, cx);
     }
 }

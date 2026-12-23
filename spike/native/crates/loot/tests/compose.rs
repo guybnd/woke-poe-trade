@@ -81,7 +81,8 @@ fn run(game: Game, name: &str) {
     let mut failed: Vec<String> = Vec::new();
     let mut shown: Vec<String> = Vec::new();
     let mut hold: Option<StepHold> = None;
-    let mut all = each(&format!("compose-{name}"));
+    let file = format!("compose-{name}");
+    let mut all = each(&file);
     for e in extras {
         let c = all.next().expect("a text for every extra");
         let e: Extra = serde_json::from_str(e.get()).unwrap();

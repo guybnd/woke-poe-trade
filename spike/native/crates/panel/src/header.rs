@@ -210,16 +210,35 @@ impl Panel {
     }
 
     /// Search, and what else can be asked before the first search.
+    /// Going from the filters to Search is enough to search. Old listings sit
+    /// under it, so with those on screen the mouse has to stop there a moment.
+    fn hover_search(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.on_search = on;
+        if !on || self.ninja_holds() { return }
+        let (entered, wait) = (std::time::Instant::now(), if self.is_old() { 150 } else { 20 });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(wait)).await;
+            let _ = this.update(cx, |this, cx| {
+                let near = |t: std::time::Instant| entered.saturating_duration_since(t).max(t.saturating_duration_since(entered)).as_millis() < 80;
+                if this.on_search && this.left.is_some_and(near) && this.can_search() { this.submit(cx) }
+            });
+        }).detach();
+    }
+    /// The Search row is on screen.
+    pub fn can_search(&self) -> bool {
+        !(self.never_searches() || self.has_bulk() || (self.listings.is_some() && !self.is_old()))
+    }
     pub(crate) fn search_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // Current listings bring their own toolbar.
-        if self.never_searches() || self.has_bulk() || (self.listings.is_some() && !self.is_old()) { return None }
+        if !self.can_search() { return None }
         let exchange = self.exchange_button(cx);
         let glow = self.search_glows();
         let matched = self.matched();
         Some(div().flex().items_center().gap(px(4.)).pt(px(8.))
             .child(woke_ui::widgets::button("search").min_w(px(80.)).h(px(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+                .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
-                .on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
+                .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) })))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
@@ -227,6 +246,7 @@ impl Panel {
                 .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
                 .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)
+            .when(!self.by_exchange(), |d| d.child(div().flex_1()).child(self.trade_button(cx)))
             .into_any_element())
     }
 }
