@@ -14,8 +14,8 @@ const ASKS = /\/api\/trade2?\/(search|fetch|exchange)\/|poeprices|\/character-wi
 
 // Each frame after a check: is the window drawn (body, pictures), and how visible.
 const FRAMES = (root: string) => {
-  const w = window as unknown as { __pc?: () => { waited: number, fade: number } }
-  let waited = 0
+  const w = window as unknown as { __pc?: () => { waited: string[], fade: number } }
+  const waited: string[] = []
   let fade = 0
   let seen = false
   const animate = Element.prototype.animate
@@ -28,7 +28,7 @@ const FRAMES = (root: string) => {
     const body = el.querySelector('#price-window')
     const drawn = !!body && body.getBoundingClientRect().height > 80 && [...el.querySelectorAll('img')].every(i => i.complete || i.getBoundingClientRect().top > innerHeight)
     if (parseFloat(getComputedStyle(el).opacity) > 0 && drawn) seen = true
-    if (drawn && !seen) waited++
+    if (drawn && !seen) waited.push(`${Math.round(performance.now())} ${el.style.cssText.slice(-14)} ${fade} ${body!.getBoundingClientRect().height} ${body!.textContent!.length}`)
     if (!seen) requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
@@ -90,11 +90,10 @@ for (const game of ['poe1', 'poe2'] as const) {
       await expect(win).toBeVisible()
       await overlay.motionDone()
       expect(await page.locator(ROOT).evaluate(el => getComputedStyle(el).opacity)).toBe('1')
-      const { waited, fade } = await page.evaluate(() => (window as unknown as { __pc: () => { waited: number, fade: number } }).__pc())
-      expect(waited, 'frames it was drawn but held back').toBeLessThanOrEqual(2)
+      const { waited, fade } = await page.evaluate(() => (window as unknown as { __pc: () => { waited: string[], fade: number } }).__pc())
+      expect({ loaded, heldBack: waited.length > 2 ? waited : [] }, 'code the first check loaded, and frames it was drawn but held back').toEqual({ loaded: [], heldBack: [] })
       expect(fade, 'fades in').toBeGreaterThanOrEqual(50)
       expect(fade).toBeLessThanOrEqual(120)
-      expect(loaded, 'code loaded by the first check').toEqual([])
       // It's the player's item now, not a sample.
       await expect(win).not.toContainText(/Twilight Regalia|Soldier Cuirass/)
     })
