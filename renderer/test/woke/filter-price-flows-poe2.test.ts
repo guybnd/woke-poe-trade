@@ -399,3 +399,22 @@ describe('PoE 2: an offline copy in a league\'s first days', () => {
     expect(host.files.get(COPY)).toContain('# Very strict.')
   })
 })
+
+// Guy, 2026-12-23, first save on a new PC with PoE 2 running: Save + reload,
+// then again on another Strictness, and the game said "Failed to load Item
+// Filter". Its list only has the files it found at start-up or on a refresh.
+describe('a filter file the game has not listed yet', () => {
+  it('saving again does not send the command; Reload now, after the refresh, does', async () => {
+    host.reportCreated = true
+    const { store } = await opened()
+    await store.save({ reloadNow: true })
+    host.reportCreated = false
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    expect(sent.toasts.filter(t => t.includes('refresh button'))).toHaveLength(2)
+    expect(store.pendingReload.value).toBe(true)
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    expect(store.pendingReload.value).toBe(false)
+  })
+})
