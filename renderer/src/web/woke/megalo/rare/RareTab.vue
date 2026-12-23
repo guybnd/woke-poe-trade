@@ -160,15 +160,16 @@ function loadFile () {
   if (files[g] || loading) return
   failed.value = false
   const read = <T>(file: string) => fetch(dataFileUrl(file)).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> })
-  loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null,
+  const mine: Promise<void> = loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null,
     g === 'poe2' && !jewelIds.value ? loadExplicitPools().then(p => explicitPool(p, ItemCategory.Jewel) ?? null).catch(() => null) : null])
-    .then(([f, e, ids]) => { if (e) emotions.value = e; if (ids) jewelIds.value = ids; files[g] = f })
-    .catch(() => { failed.value = true })
+    .then(([f, e, ids]) => { if (loading !== mine) return; if (e) emotions.value = e; if (ids) jewelIds.value = ids; files[g] = f })
+    .catch(() => { if (loading === mine) failed.value = true })
     // A game switch while reading reads the other game's list; a failure waits for Try again.
-    .finally(() => { loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
+    .finally(() => { if (loading !== mine) return; loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
 }
 watch([() => props.shown, game], ([open]) => { if (open) loadFile() }, { immediate: true })
-onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2; emotions.value = null; jewelIds.value = null; if (props.shown) loadFile() }))
+// A read still running brings the old file: dropped.
+onBeforeUnmount(onSharedDataChange(() => { loading = null; delete files.poe1; delete files.poe2; emotions.value = null; jewelIds.value = null; if (props.shown) loadFile() }))
 
 const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value, game.value === 'poe2' ? emotions.value : null) : [] })
 // Picks are kept per pool: the PoE 1 pools share some wordings (resistances,
