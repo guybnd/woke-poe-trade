@@ -414,7 +414,7 @@ const keys = computed(() => {
   if (STEPS[step.value].id !== 'ready') return []
   const fields = hotkeyFields(AppConfig()).filter(f => !f.off && fieldKey(f))
   const out: Array<{ key: string, label: string }> = [{ key: AppConfig().overlayKey, label: 'Open or close the overlay' }]
-  const pc = fields.find(f => f.id === 'pc')
+  const pc = fields.find(f => f.id === 'pc') ?? fields.find(f => f.id === 'pc-locked')
   if (pc) out.push({ key: fieldKey(pc)!, label: 'Price check the item under your cursor' })
   // Then the toolkit's own keys (fields of a placed widget: "<wmId>-…").
   for (const f of fields) {

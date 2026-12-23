@@ -21,6 +21,7 @@ import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
 import { activeGame, setActiveGame, type Game, type GameChoice } from '../../main/src/woke/game'
+import { filterUnlisted, listFilters, writeFilter } from '../../main/src/woke/loot-filter'
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
@@ -74,6 +75,10 @@ export class FakeApp {
   overlayWindow: OverlayWindow | null = null
   // What the 'draw-mode' op answers: false is a start without the graphics card.
   gpuDrawing = true
+  // The game is running and only lists filter files it has seen: a new one
+  // comes back as created, as on Windows with the game open. Reset per boot.
+  newFilterFiles = false
+  readonly unlistedFilters = new Set<string>()
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
@@ -82,6 +87,8 @@ export class FakeApp {
   // Which game the app runs for (main/src/woke/game.ts), set per boot.
   setGame (g: Game) {
     setActiveGame(g)
+    this.newFilterFiles = false
+    this.unlistedFilters.clear()
     this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
   }
 
@@ -359,6 +366,18 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
     app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
   registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
+  registerWokeHandler('filter-write', async (args) => {
+    const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
+    const res = await writeFilter(args)
+    const created = res.created || (app.newFilterFiles && isNew)
+    if (created) app.unlistedFilters.add(res.path.toLowerCase())
+    return { ...res, created }
+  })
+  registerWokeHandler('filter-unlisted', async (args) => {
+    const file = [...app.unlistedFilters].find(f => path.basename(f) === args.name.toLowerCase())
+    if (file && args.listed) app.unlistedFilters.delete(file)
+    return file && !args.listed ? { unlisted: true } : await filterUnlisted(args)
+  })
   // Drawn with the graphics card unless a test says otherwise (app.gpuDrawing),
   // so the motion tests see every motion.
   registerWokeHandler('draw-mode', async () => ({ gpu: app.gpuDrawing }))

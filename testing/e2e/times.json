@@ -74,6 +74,7 @@
  "loot-filter-editor.spec.ts": 120,
  "loot-filter-exceptional.spec.ts": 26,
  "loot-filter-extra-socket.spec.ts": 16,
+ "loot-filter-new-file.spec.ts": 15,
  "loot-filter-noapp.spec.ts": 41,
  "loot-filter-own.spec.ts": 123,
  "loot-filter-pin.spec.ts": 35,

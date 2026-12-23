@@ -46,7 +46,8 @@ defineProps<{ pos: Record<string, string> }>()
 const emit = defineEmits<{ (e: 'done' | 'net-worth' | 'try'): void }>()
 
 const priceKey = computed(() => {
-  const pc = hotkeyFields(AppConfig()).find(f => f.id === 'pc' && !f.off)
+  const set = hotkeyFields(AppConfig()).filter(f => !f.off && fieldKey(f))
+  const pc = set.find(f => f.id === 'pc') ?? set.find(f => f.id === 'pc-locked')
   return pc ? fieldKey(pc) : null
 })
 const searchKey = computed(() => {

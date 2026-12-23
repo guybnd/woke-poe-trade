@@ -32,7 +32,7 @@
     <w-setting-row label="Stand the row on its side">
       <w-toggle v-model="dock.vertical" />
     </w-setting-row>
-    <w-setting-row label="Position" hint="Default: right of the stash, at the top.">
+    <w-setting-row label="Position" hint="Default: the bottom middle of the screen.">
       <w-button size="sm" @click="resetPosition">Move back</w-button>
     </w-setting-row>
     <div :class="$style.table">
@@ -111,6 +111,7 @@ const messageSeconds = computed<string>({
 function resetPosition () {
   dock.value.x = DEFAULT_DOCK.x
   dock.value.y = DEFAULT_DOCK.y
+  dock.value.centred = DEFAULT_DOCK.centred
   dock.value.vertical = false
 }
 </script>
