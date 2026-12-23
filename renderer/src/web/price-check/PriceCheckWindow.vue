@@ -188,9 +188,10 @@ export default defineComponent({
         lockedInitialSearch: true,
         activateStockFilter: false,
         builtinBrowser: false,
-        hotkey: 'D',
+        // The check that stays open; the one that closes on a mouse move has no key (Guy, 2026-12-23).
+        hotkey: null,
         hotkeyHold: 'Ctrl',
-        hotkeyLocked: 'Ctrl + Alt + D',
+        hotkeyLocked: 'Ctrl + D',
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,

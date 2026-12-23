@@ -1,6 +1,6 @@
 <template>
   <div v-if="groups.length || wm.active.value" ref="root" :class="[$style.dock, { [$style.vertical]: cfg.vertical }]"
-    :style="dockSpot(cfg.x, cfg.y, size)" data-w-panel data-dock-row>
+    :style="dockSpot(cfg.x, cfg.y, size, cfg.centred)" data-w-panel data-dock-row>
     <!-- Always takes its space, so the icons don't move when the overlay opens. -->
     <span :class="$style.grip" data-woke-frame :style="{ visibility: wm.active.value ? 'visible' : 'hidden' }" title="Icon row" data-tip-acts="drag:Move|dbl:Stand on its side|right:Dismissed icons"
       @pointerdown="startDrag" @dblclick="flip" @contextmenu="gripMenu"><i class="fas fa-grip-vertical" /></span>
@@ -77,6 +77,7 @@ function startDrag (e: PointerEvent) {
 function onMove (e: PointerEvent) {
   if (!drag) return
   const d = ensureDockConfig()
+  delete d.centred
   d.x = clamp((e.clientX - drag.dx) / window.innerWidth * 100, 0, 97)
   d.y = clamp((e.clientY - drag.dy) / window.innerHeight * 100, 0, 96)
 }

@@ -683,6 +683,16 @@
    "renderer/src/web/woke/market/db.ts",
    "renderer/src/web/woke/net-worth/"
   ],
+  "new-defaults.spec.ts": [
+   "main/src/shortcuts/",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/hotkey-defs.ts",
+   "renderer/src/web/woke/loot-filter/widget.ts",
+   "renderer/src/web/woke/runeshape/widget.ts",
+   "renderer/src/web/woke/settings/"
+  ],
   "net-worth.spec.ts": [
    "main/src/woke/personal/",
    "main/src/woke/stash-digits-data.ts",

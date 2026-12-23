@@ -272,6 +272,9 @@ export class Overlay {
     // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
     if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
+    // And both price check keys: Ctrl + D closes on a mouse move here, Ctrl + Alt + D stays.
+    // The app's default is Ctrl + D for the one that stays (new-defaults.spec.ts).
+    if (priceCheck && !this.appDefaults) Object.assign(priceCheck, { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' })
     opts.patch?.(config)
     // The website's pictures: real PoE 2 prices, a search window that fits a card.
     await siteWorld(this.page, opts.game ?? 'poe1', config)
