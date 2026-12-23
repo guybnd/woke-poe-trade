@@ -209,7 +209,7 @@ impl Render for Levelling {
                 .child(div().num(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).num(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))
             .child(small(note.into()))
-            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v, _, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).child(small(says.into())))
+            .child(div().flex().flex_none().items_center().gap(px(10.)).child(toggle("layer", layer, "Levelling rules", on(move |v: bool, _: &mut Window, cx: &mut App| if gate != 0 { put(&p2, cx, |_, x| lv::set_switch(x, "lvon", Some(v.into()))) })).when(gate == 0, |d| d.opacity(0.45))).child(small(says.into())))
             .child(self.head("Scroll of Wisdom", "Currency while levelling", cx))
             .child(small(format!("At least {} below {}, whatever it's worth. Alt+F on any currency adds it or takes it off.", if two { "Small" } else { "Normal" }, if two { "waystones" } else { "maps" })))
             .child(currency)
