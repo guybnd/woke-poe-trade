@@ -1,6 +1,7 @@
 //! The quiet facts of the header: dust, High roll, Base price, and what each
 //! version of a unique is worth. Worked out when the check opens or changes.
 use super::Panel;
+use super::cards::Special;
 use super::gem_versions::Gem;
 use super::ninja::coin_file;
 use gpui::{AnyElement, Bounds, Context, Div, FontWeight, Pixels, Rgba, SharedString, Stateful, TextRun, Window, anchored, canvas, deferred, div, font, point, prelude::*, px};
@@ -69,6 +70,8 @@ pub(crate) struct Extras {
     asked: Option<(Tag, Option<f64>)>,
     last_read: Option<(f64, usize)>,
     pub gem: Option<Gem>,
+    pub special: Special,
+    pub strips: super::strips::Strips,
     /// The chip whose card is open, and where each chip was drawn.
     pub hover: Option<&'static str>,
     pub spots: HashMap<&'static str, Rc<Cell<Bounds<Pixels>>>>,
@@ -127,7 +130,7 @@ impl Panel {
     /// The open chip's card, over the window.
     pub(crate) fn hover_card(&self) -> Option<AnyElement> {
         let id = self.extras.hover?;
-        let body = match id { "vaal" => self.vaal_card(), _ => None }?;
+        let body = match id { "vaal" => self.vaal_card(), "imbue" => self.extras.special.imbue_card(), _ => None }?;
         let b = self.extras.spots.get(id)?.get();
         Some(deferred(anchored().position(point(b.origin.x, b.origin.y + b.size.height + px(4.))).snap_to_window_with_margin(px(4.)).child(body)).with_priority(5).into_any_element())
     }
@@ -136,14 +139,26 @@ impl Panel {
     pub(crate) fn reroll(&mut self) {
         let on = !self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Unique);
         self.extras.high = if on { unique::high_roll(self.stats(), &self.item) } else { None };
+        self.find_swaps();
     }
     /// The price book, the unit or your own searches changed.
     pub(crate) fn reprice(&mut self) {
-        for id in ["vaal"] { self.extras.spots.entry(id).or_default(); }
+        for id in ["vaal", "imbue"] { self.extras.spots.entry(id).or_default(); }
         self.extras.base = self.base_price();
         self.extras.dust = self.dust_verdict();
         self.price_versions();
         self.price_gem();
+        self.price_special();
+        self.price_strips();
+        self.find_swaps();
+    }
+    pub(crate) fn price_special(&mut self) {
+        self.extras.special = self.parts.as_ref().map(|p| Special::of(&p.about, false)).unwrap_or_default();
+    }
+    /// Asks for the files and prices only this kind of item needs.
+    pub(crate) fn load_chips(&mut self, cx: &mut Context<Self>) {
+        if let Some(p) = &self.parts { Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special()) }
+        self.load_strips(cx);
     }
     /// poe.ninja's row for the item, when the book is of the league searched.
     fn own_query(&self) -> Option<Query> {
@@ -275,7 +290,9 @@ impl Panel {
                 p.text_color(UP).bg(alpha(0.12, UP)).child(picture("dust.png", 14.)).child(format!("Disenchant · {amount} dust/c"))
             } else { p.text_color(DIM).child(format!("{amount} dust/c")) }).tooltip(tip(d.title.clone())).into_any_element());
         }
+        out.extend(x.special.deck_chip().map(|d| d.into_any_element()));
         out.extend(self.vaal_chip(cx));
+        out.extend(x.special.imbue_chip().map(|d| d.child(self.spot("imbue")).on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_on("imbue", *on, cx))).into_any_element()));
         if let Some(h) = &x.high {
             out.push(pill("high-roll").text_color(GOLD_HI).border_color(GOLD_HI).bg(ACCENT_SOFT).cursor_pointer().hover(|s| s.bg(alpha(0.18, GOLD_HI)))
                 .child(format!("High roll {}%", h.pct))
@@ -374,7 +391,7 @@ impl Folds {
 
 impl Panel {
     /// For drawing off screen: `version=6-link`, `versions`, `high`, `gem=21/20c` (`gem=V20/20` for the
-    /// Vaal form), `fold=gem-versions`, `hover=vaal`.
+    /// Vaal form), `fold=gem-versions`, `hover=vaal`, `tier=2` (a Viscera's), `temple`.
     pub(crate) fn chip_step(&mut self, what: &str, text: &str, cx: &mut Context<Self>) -> bool {
         match what {
             "version" => if let Some(tag) = self.extras.premiums.iter().find(|p| p.label == text).map(|p| p.tag) { self.pick_version(tag, cx) },
@@ -382,8 +399,10 @@ impl Panel {
             "high" => self.search_high_roll(cx),
             "gem" => self.search_gem(text, cx),
             "fold" => { self.kit.folds.toggle(text); cx.notify() }
+            "tier" => if let Ok(i) = text.parse() { self.price_version(i, cx) },
+            "temple" => self.tick_my_temple(cx),
             "hover" => if let Some(id) = self.extras.spots.keys().copied().find(|id| *id == text) { self.hover_on(id, true, cx) },
-            _ => return false,
+            _ => return self.swap_step(what, text, cx),
         }
         true
     }

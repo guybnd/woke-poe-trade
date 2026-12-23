@@ -38,11 +38,14 @@ pub struct Kit {
     pub(crate) reads: Reads,
     pub(crate) dust: DustLine,
     pub(crate) folds: Folds,
+    /// Which swaps to show: today's own settings page isn't here, only its file.
+    pub(crate) swap: woke_price::swap::Config,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(),
             reads: Reads::open(kept), dust: DustLine::read(kept), folds: Folds::open(kept),
+            swap: std::fs::read(kept.join("harvest-swap.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
@@ -187,7 +190,8 @@ impl Panel {
     pub(crate) fn split(&mut self, id: RowId, cx: &mut Context<Self>) { self.run(id, &Action::Split, cx) }
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let items = self.act(|p| p.menu(id));
+        let mut items = self.act(|p| p.menu(id));
+        if !items.is_empty() { self.price_as(id, &mut items) }
         if !items.is_empty() { self.menu = Some(Menu::new(id, at, items)); cx.notify() }
     }
     /// Does a menu line's work and closes the menu, or opens the tiers in its place.
@@ -205,6 +209,7 @@ impl Panel {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
             return self.say("Copied", cx);
         }
+        if let Action::PriceAs(mode) = action { return self.run_swap(id, *mode, vec![], cx) }
         match self.act(|p| p.run(id, action)) {
             Ok(false) => self.say("Its mods are already listed on their own.", cx),
             Err(e) => self.say(e.to_string(), cx),

@@ -333,6 +333,13 @@ impl CardChances {
     pub fn chance(&self, card: &str) -> f64 {
         self.0.get(card).copied().unwrap_or(0.0)
     }
+    /// What a deck gives on average; a card with no price counts as 0.
+    pub fn average(&self, price: impl Fn(&str) -> Option<f64>) -> Option<f64> {
+        // In one order, so the sum is the same each time.
+        let mut cards: Vec<_> = self.0.iter().collect();
+        cards.sort_by(|a, b| a.0.cmp(b.0));
+        (!cards.is_empty()).then(|| cards.into_iter().map(|(name, chance)| chance * price(name).unwrap_or(0.0)).sum())
+    }
 }
 
 fn over_cap(chaos: f64, chance: f64, deck: Option<f64>) -> bool {

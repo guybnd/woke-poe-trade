@@ -221,6 +221,7 @@ fn main() {
     // Yesterday's answers would hide a change in what is asked.
     let _ = std::fs::remove_file(kept.join("ninja-daily.json"));
     std::fs::create_dir_all(&kept).unwrap();
+    woke_panel::item_tip::set_data_root(public.clone());
     let one = Arc::new(Shop::new(&public, &fixtures, &kept, false));
     let two = Arc::new(Shop::new(&public, &fixtures, &kept, true));
     let shots = shots(one, two, kept);

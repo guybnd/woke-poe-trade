@@ -7,7 +7,7 @@ use gpui::{prelude::FluentBuilder as _, *};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use woke_core::{Game, GameData, Namespace};
+use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::store::Prices;
@@ -51,7 +51,9 @@ impl Books {
     }
     /// The item text as an open check.
     pub fn check(&self, text: &str, league: &str) -> Result<Check, String> {
-        let item = woke_core::parse(&self.kit.data, text).map_err(|e| e.as_str().to_string())?;
+        self.check_item(woke_core::parse(&self.kit.data, text).map_err(|e| e.as_str().to_string())?, league)
+    }
+    fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> {
         let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &Options::new(league)).map_err(|e| e.to_string())?;
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
         Ok(Check { item: Arc::new(item), presets })
@@ -169,7 +171,7 @@ impl Overlay {
             let told = this.update(cx, |this: &mut Overlay, cx| {
                 match this.open.as_ref().map(|o| &o.shown) {
                     Some(Shown::Window { panel, .. }) => panel.clone().update(cx, |p, cx| p.prices_changed(cx)),
-                    Some(Shown::Card { card, .. }) => card.clone().update(cx, |_, cx| cx.notify()),
+                    Some(Shown::Card { card, .. }) => card.clone().update(cx, |c, cx| c.prices_changed(cx)),
                     None => {}
                 }
             });
@@ -239,8 +241,11 @@ impl Overlay {
     #[allow(clippy::too_many_arguments)]
     fn open_card(&mut self, about: About, text: &str, at: (i32, i32), focus: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         let span = self.span;
-        let card = cx.new(|_| InstantCard::new(about, span, vec![]));
-        let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e { NinjaEvent::Search => this.live(false, w, cx) });
+        let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c });
+        let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e {
+            NinjaEvent::Search => this.live(false, w, cx),
+            NinjaEvent::Check(item) => this.check_named(item, w, cx),
+        });
         let shown = Shown::Card { card, mouse: at, size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
         self.show(shown, events, pressed, copied, window);
         if focus { platform::send(Cmd::OpenOverlay) }
@@ -264,6 +269,14 @@ impl Overlay {
         let now = Instant::now();
         // A click already gave the overlay the mouse; only a key needs the window tracked.
         self.open_window(check, at, focus || !by_key, true, now, Duration::ZERO, window, cx);
+    }
+
+    /// From a card's reward to its own price check.
+    fn check_named(&mut self, item: &Arc<BaseType>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Card { mouse, .. }, .. }) = &self.open else { return };
+        let at = *mouse;
+        let Some(Ok(check)) = self.books.clone().map(|b| b.check_item(ParsedItem::from_info(item.clone()), &self.league)) else { return };
+        self.open_window(check, at, true, false, Instant::now(), Duration::ZERO, window, cx);
     }
 
     fn show(&mut self, shown: Shown, events: Subscription, pressed: Instant, copied: Duration, window: &mut Window) {

@@ -1,6 +1,7 @@
 //! What poe.ninja says an item is worth: its mark in the title bar, the small
 //! card shown instead of a search, the card held above one, and the stack's value.
 use super::Market;
+use super::cards::Special;
 use super::chart::Chart;
 use gpui::{
     AnyElement, Context, Div, Entity, EventEmitter, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
@@ -405,6 +406,8 @@ impl Render for NinjaMark {
 pub enum NinjaEvent {
     /// Search the trade site now.
     Search,
+    /// Price check what a card's set gives.
+    Check(Arc<woke_core::BaseType>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -428,6 +431,10 @@ pub struct InstantCard {
     /// The app's own prices of the last 24 hours, oldest first.
     day: Vec<f64>,
     wheel: f32,
+    special: Special,
+    /// The mouse is on "Imbue", and where that is.
+    imbue: bool,
+    spot: std::rc::Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
 }
 impl EventEmitter<NinjaEvent> for InstantCard {}
 
@@ -467,7 +474,22 @@ impl InstantCard {
     /// `span`: the last one picked, on any card. `day`: the app's own prices of the
     /// last 24 hours, if it keeps them (a Chaos Orb's: `invert_saved`).
     pub fn new(about: About, span: Span, day: Vec<f64>) -> Self {
-        InstantCard { about, span, day, wheel: 0. }
+        let special = Special::of(&about, true);
+        InstantCard { about, span, day, wheel: 0., special, imbue: false, spot: Default::default() }
+    }
+    /// Asks for the files this item needs beside its price. The card shows without them until then.
+    pub fn load(&self, cx: &mut Context<Self>) {
+        Special::load(&self.about, true, cx, |this: &mut Self, _| this.special = Special::of(&this.about, true));
+    }
+    /// The price book changed.
+    pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+        self.special = Special::of(&self.about, true);
+        self.load(cx);
+        cx.notify();
+    }
+    pub fn hover_imbue(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.imbue = on;
+        cx.notify();
     }
     pub fn span(&self) -> Span {
         self.span
@@ -631,9 +653,16 @@ impl Render for InstantCard {
         let edge = Rgba { a: 0.55, ..tint };
         let beast = info.namespace == Namespace::CapturedBeast;
         let ask = beast || found.as_ref().is_none_or(|f| self.about.doubt(f).is_some());
+        let spot = self.spot.clone();
+        let imbue = self.special.imbue_chip().map(|d| d.child(canvas(move |b, _, _| spot.set(b), |_, _, _, _| ()).absolute().size_full())
+            .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_imbue(*on, cx))).into_any_element());
+        let me = cx.entity().downgrade();
+        let check: super::cards::Check = std::rc::Rc::new(move |item, cx| { let _ = me.update(cx, |_, cx| cx.emit(NinjaEvent::Check(item.clone()))); });
+        let b = self.spot.get();
+        let open = self.special.imbue_card().filter(|_| self.imbue).map(|body| gpui::deferred(gpui::anchored().position(point(b.origin.x, b.origin.y + b.size.height + px(4.))).snap_to_window_with_margin(px(4.)).child(body)).with_priority(5));
         let card = div().flex().flex_col().min_w(z(240.)).max_w(z(320.)).border_1().border_color(edge).bg(c(0x060504))
             .shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)]).text_color(DIM).label(z(11.5)).line_height(relative(1.3))
-            .child(self.head(tint, art)).child(self.rates(found.as_ref()))
+            .child(self.head(tint, art)).child(self.rates(found.as_ref())).children(self.special.blocks(&self.about, tint, imbue, check))
             .when(ask, |d| d.child(div().id("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
                 .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
@@ -642,7 +671,7 @@ impl Render for InstantCard {
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))));
         let graph = found.as_ref().map(|f| self.graph(f, cx));
         div().flex().flex_col().gap(z(6.)).occlude().child(card)
-            .child(div().flex().items_start().gap(z(6.)).children(graph).children(self.tenths(found.as_ref())))
+            .child(div().flex().items_start().gap(z(6.)).children(graph).children(self.tenths(found.as_ref()))).children(open)
     }
 }
 

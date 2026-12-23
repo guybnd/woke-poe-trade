@@ -173,6 +173,7 @@ impl Panel {
         };
         market.prices.want();
         self.note_version(&body);
+        self.note_picks();
         let search = match self.listings.take() {
             Some(l) => l.search,
             None => {
@@ -279,16 +280,15 @@ impl Panel {
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
         let settled = l.table.view.result.is_some() && !l.table.view.fetching;
+        let league = l.query.search.league.clone();
+        let starts = wait.is_some() && l.wait.is_none();
         match wait {
-            Some(s) if l.wait.is_none() => {
-                l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64)));
-                self.count_down(cx);
-            }
+            Some(s) if starts => l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64))),
             None => l.wait = None,
             _ => {}
         }
-        let league = l.query.search.league.clone();
-        if settled { self.keep_read(&found, &league, cx) }
+        if starts { self.count_down(cx) }
+        if settled { self.keep_read(&found, &league, cx); self.price_picks(&plain) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         cx.notify();
     }

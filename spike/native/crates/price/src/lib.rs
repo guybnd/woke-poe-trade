@@ -6,7 +6,9 @@ pub mod add;
 pub mod filters;
 pub mod gem;
 pub mod look;
+pub mod swap;
 pub mod tables;
+pub mod temple;
 pub mod trade;
 pub mod unique;
 
