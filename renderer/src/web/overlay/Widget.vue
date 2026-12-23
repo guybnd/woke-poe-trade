@@ -29,7 +29,7 @@ import type { MenuEntry } from '@/web/woke/ui/layer'
 import { fitOffset } from '@/web/woke/ui/panel-fit'
 import { minimizeAnchor, onRestoreRequest, restoreAnchor } from '@/web/woke/ui/window-anchor'
 import type { MinimizedState } from '@/web/woke/ui/window-anchor'
-import { whenIdle } from '@/web/woke/shared/perf'
+import { whenIdle } from '@/web/woke/shared/when-idle'
 
 // After the price check's own warm-up, which goes first.
 const BUILD_IDLE_MS = 8_000
