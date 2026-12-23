@@ -3,7 +3,7 @@
 // currency it loads more pages of the same search, as Bulk does.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const ITEMS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))
@@ -52,7 +52,7 @@ test('currency chip: Chaos, then Divine, filters the loaded listings without a s
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const foot = panel.locator('.w-pc-foot')
   const count = panel.locator('[data-listing-count]')
   const loaded = async (shown: string) => {
@@ -150,7 +150,7 @@ test('only divines on the first pages: later pages load until a chaos listing sh
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   // Pages of ten until r35..r39 arrive: 40 loaded, one search.
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-shown', '40')
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '60')

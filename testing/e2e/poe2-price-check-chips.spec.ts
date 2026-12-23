@@ -4,7 +4,7 @@
 // unidentified unique shows poe.ninja's price before any trade search.
 import path from 'path'
 import type { Page } from '@playwright/test'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, pressSearch } from './harness'
 import type { Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -74,7 +74,7 @@ test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or B
   await expect(panel.locator('[data-roll-presets]')).toHaveCount(0)
   await expect(panel.locator('[data-base-ninja]')).toHaveCount(0)
   await overlay.snap('poe2 rarity chip magic')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches().at(-1)?.query.filters.type_filters?.filters.rarity?.option).toBe('magic')
 })
 

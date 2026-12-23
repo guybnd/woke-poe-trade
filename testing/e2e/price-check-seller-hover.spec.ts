@@ -2,7 +2,7 @@
 // over the time, so no column moves (Guy's pick B).
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -39,7 +39,7 @@ test('pointing at a Listed time names the seller and lights up their rows', asyn
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
 
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
@@ -107,7 +107,7 @@ test('a seller with several listings is marked, and pointing at any of their row
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
   await expect(rows).toHaveCount(3)
@@ -130,7 +130,7 @@ test('PoE 2: a repeat seller is marked and lit from any of their rows', async ({
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
   await expect(rows).toHaveCount(4, { timeout: 20_000 })
   await checkRepeatSeller(rows, [0, 2, 3], 1, 'Vaalborn')

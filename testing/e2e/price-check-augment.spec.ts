@@ -3,7 +3,7 @@
 // leaves out listings with that line; "Add a mod" finds a line by the rune's name.
 // PoE 1 has no augment sockets: its Add a mod offers no Augment kind.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressButton } from './harness'
 
 const lines = (config: any) => {
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
@@ -44,7 +44,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
   await expect(rune).toHaveText('Not54%')
   await overlay.snap('poe2 rune chip excluded')
 
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches().length).toBeGreaterThan(0)
   const groups = searches().at(-1).query.stats as Array<{ type: string, filters: Array<{ id: string }> }>
   expect(groups.find(g => g.type === 'not')?.filters.map(f => f.id)).toContain(AES_RUNE)
@@ -72,7 +72,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
   await expect(row.locator('.w-add-text')).toHaveAttribute('title', /Given by .*Iron Rune/)
 
   const before = searches().length
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches().length).toBe(before + 1)
   expect(searches().at(-1).query.stats[0].filters).toContainEqual(expect.objectContaining({ id: AES_RUNE, value: expect.objectContaining({ min: 16 }) }))
   expect(overlay.errors).toEqual([])

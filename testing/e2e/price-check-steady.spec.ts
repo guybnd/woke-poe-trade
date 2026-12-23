@@ -1,6 +1,6 @@
 // Ticking mods in the price check must not move what you are clicking.
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -45,7 +45,7 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
   const stunBeforeSearch = await top(panel.locator('[data-stat-row]').getByText('18% increased Stun and Block Recovery').first())
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   // Through the first search too: loading, then the verdict arriving.
   expect(await top(panel.locator('[data-stat-row]').getByText('18% increased Stun and Block Recovery').first())).toBe(stunBeforeSearch)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '12')
