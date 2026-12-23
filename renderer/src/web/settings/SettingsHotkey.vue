@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 
 import HotkeyInput from '../settings/HotkeyInput.vue'
 

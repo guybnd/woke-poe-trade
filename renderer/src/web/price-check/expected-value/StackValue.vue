@@ -19,7 +19,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { getDetailsId } from '../trends/getDetailsId'

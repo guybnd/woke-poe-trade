@@ -32,9 +32,9 @@
     <div v-if="showEditingNotification"
       class="widget-default-style p-6 bg-blue-600 mx-auto text-center text-base mt-6"
       style="min-width: 30rem; z-index: 998; width: fit-content; position: absolute; left: 0; right: 0;">
-      <i18n-t keypath="reopen_settings">
+      <I18nT keypath="reopen_settings">
         <span class="bg-blue-800 rounded px-1">{{ overlayKey }}</span>
-      </i18n-t>
+      </I18nT>
     </div>
     <!-- <div v-show="!gameFocused && !active">
       <div style="right: 24px; bottom: 24px; position: absolute;" class="bg-red-500 p-2 rounded">Game window is not active</div>
@@ -44,7 +44,7 @@
 
 <script lang="ts">
 import { defineComponent, provide, shallowRef, watch, readonly, computed, onMounted, nextTick } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 import { Widget, WidgetManager } from './interfaces'
 import type { PriceCheckWidget } from './widgets'
@@ -71,6 +71,7 @@ type WMID = Widget['wmId']
 
 export default defineComponent({
   components: {
+    I18nT,
     LoadingAnimation,
     WokeOverlay
   },

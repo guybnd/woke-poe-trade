@@ -190,7 +190,7 @@ export default { widget: widgetSearchSpec }
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 import { createReusableTemplate } from '@/util/vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import type { Widget as WidgetT } from '@/web/overlay/widgets'
 import Widget from '@/web/overlay/Widget.vue'
