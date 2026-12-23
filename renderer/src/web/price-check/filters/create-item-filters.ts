@@ -177,9 +177,11 @@ export function createFilters (
         baseType: item.info.name,
         baseTypeTrade: t(opts, ITEM_BY_REF('ITEM', 'Map')![0]),
         discriminatorTrade: 'map',
-        sub: {
-          baseType: item.mapArea!.name,
-          baseTypeTrade: item.mapArea!.tradeDisc!,
+        // woke: a copy can come without its area (a white Tier 16): searched as
+        // any blighted map of its tier.
+        sub: item.mapArea && {
+          baseType: item.mapArea.name,
+          baseTypeTrade: item.mapArea.tradeDisc!,
           discriminatorTrade: item.info.tradeDisc!,
           disabled: false
         }

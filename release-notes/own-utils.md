@@ -1,1 +1,0 @@
-- The app's own code is about 650 KB smaller: eight outside packages were replaced by a few small helpers of ours. The poe.ninja price line, item ages and the stopwatch look and work as before.

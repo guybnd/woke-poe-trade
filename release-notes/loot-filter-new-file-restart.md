@@ -1,1 +1,0 @@
-- Loot filter: the reminder to refresh the game's filter list for a new filter now survives an app restart, such as the one that ends the first setup.

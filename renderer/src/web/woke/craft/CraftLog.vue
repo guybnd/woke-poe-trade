@@ -7,12 +7,12 @@
       <WFoldCaret :open="!isShut('log')" />
       <span v-if="pos > 0" :class="$style.lastPress" data-craft-last>
         <WIcon v-if="steps[pos].used" :item="steps[pos].used!" size="sm" fallback="fas fa-circle" title="" /><i v-else class="fas fa-pen" />
-        <span class="min-w-0"><CraftText :text="steps[pos].note" /></span>
-        <i v-if="steps[pos].odds" :class="css.help" :title="steps[pos].odds" @click.stop>?</i>
+        <span class="w-trunc min-w-0"><CraftText :text="steps[pos].note" /></span>
+        <i v-if="steps[pos].odds" :class="[css.help, 'flex-none']" :title="steps[pos].odds" @click.stop>?</i>
       </span>
       <b v-else>Craft log</b>
       <span class="grow" />
-      <span class="w-dim" :class="css.small" data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
+      <span class="w-dim flex-none whitespace-nowrap" :class="css.small" data-craft-spent>{{ steps.length - 1 }} step{{ steps.length === 2 ? '' : 's' }}<template v-if="spent.count"> · <WPrice :chaos="spent.chaos" /></template></span>
     </div>
     <template v-if="!isShut('log')">
       <button

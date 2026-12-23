@@ -181,14 +181,17 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
   }
 }
 
-/** Each item mod with the data's mod it is, where the data has it. */
+/** Each item mod with the data's mod it is, where the data has it, and that
+ *  mod's tier: the card, the lists and the rolls then say the same one (Guy, 24 Dec). */
 export function matchMods (item: CraftItem, pool: ModPool): CraftItem {
   return {
     ...item,
     mods: item.mods.map(m => {
       if (!m.name) return m
-      const mod = pool.find(m.name, m.gen, m.tier, m.lines) ?? pool.essenceMod(m.gen, m.lines)
-      return mod ? { ...m, mod } : m
+      const mod = pool.find(m.name, m.gen, m.tier, m.lines)
+      if (mod) return { ...m, mod, tier: mod.tier }
+      const forced = pool.essenceMod(m.gen, m.lines)
+      return forced ? { ...m, mod: forced } : m
     })
   }
 }
