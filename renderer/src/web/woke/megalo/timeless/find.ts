@@ -13,6 +13,7 @@ export interface StatOption {
   lines: string[]
   // The passives it comes on.
   types: PassiveType[]
+  icon?: number
 }
 
 export interface Want {
@@ -68,7 +69,7 @@ export function statOptions (t: Timeless, jewel: JewelId): StatOption[] {
       if (!row.stats.length || !row.lines.length) continue
       const key = keyOf(t, row)
       const had = out.get(key)
-      if (!had) { out.set(key, { key, name: row.name ?? '', lines: row.lines, types: [type] }); continue }
+      if (!had) { out.set(key, { key, name: row.name ?? '', lines: row.lines, types: [type], icon: row.icon }); continue }
       if (!had.types.includes(type)) had.types.push(type)
       if (had.name !== (row.name ?? '')) had.name = ''
     }

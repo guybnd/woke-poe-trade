@@ -3,9 +3,9 @@
     <JewelLoad v-if="!ready" qa="timeless-data" :failed="failed ? 'Couldn\'t read the Timeless jewel data.' : null" :rows="8" @retry="load" />
     <template v-else>
       <div :class="$style.controls">
-        <span v-item-tip="{ name: item }" data-item-tip><WSelect :model-value="jewel" :options="jewelOptions" aria-label="Timeless jewel" data-qa="timeless-jewel" @update:model-value="pickJewel($event as JewelId)" /></span>
-        <WSelect v-if="lords.length > 1" :model-value="conqueror" :options="lordOptions" aria-label="Conqueror" title="The conqueror sets the keystone. It doesn't change which seeds are good." data-qa="timeless-conqueror" @update:model-value="state.conqueror = $event" />
-        <WSelect :model-value="String(socket)" :options="socketOptions" aria-label="Jewel socket" title="The socket, named after what's in its ring" data-qa="timeless-socket" @update:model-value="state.socket = Number($event)" />
+        <WDropChip v-item-tip="{ name: item }" :class="[$style.pick, $style.jewel]" :model-value="jewel" :options="jewelOptions" title="Timeless jewel" data-item-tip data-qa="timeless-jewel" :data-value="jewel" @update:model-value="pickJewel($event as JewelId)" />
+        <WDropChip v-if="lords.length > 1" v-mod-tip="lordTip" :class="$style.pick" :model-value="conqueror" :options="lordOptions" title="Conqueror's keystone" data-qa="timeless-conqueror" :data-value="conqueror" @update:model-value="state.conqueror = $event" />
+        <WDropChip :class="$style.pick" :model-value="String(socket)" :options="socketOptions" title="Jewel socket, named after what's in its ring" data-qa="timeless-socket" :data-value="socket" @update:model-value="state.socket = Number($event)" />
         <WSegmented :model-value="whole ? 'whole' : 'taken'" :options="scopeOptions" data-qa="timeless-scope" @update:model-value="state.whole = $event === 'whole'" />
       </div>
 
@@ -13,9 +13,9 @@
         <!-- The ring, and what the seed under the mouse gives each passive -->
         <div :class="$style.side">
           <RingView :nodes="tree!" :socket="socket" :taken="taken" :centre="view" :reach="view.reach" :ring="spreads ? null : RING" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
-          <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.5}em` }" data-qa="timeless-key">
+          <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.7}em` }" data-qa="timeless-key">
             <div v-if="!wants.length" :class="$style.dim">Pick the stats you want to see which seeds give them.</div>
-            <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><i :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
+            <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><PassiveIcon v-if="k.node" :node="k.node" :size="16" :class="$style.ringed" /><i v-else :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
           </div>
         </div>
 
@@ -30,6 +30,7 @@
               :title="w.must ? 'Every seed listed has it. Click to make it optional.' : 'Click so every seed listed has it'" data-qa="timeless-must" @click="change(i, { must: !w.must })">
               <i v-if="w.must" class="fas fa-lock" :class="$style.lock" aria-hidden="true" />
             </button>
+            <StatIcon :src="statArt(w.key)" />
             <span v-mod-tip="statTip(w.key)" :class="$style.line">{{ plain(w.key) }}</span>
             <input :class="$style.num" type="number" min="0" step="5" :value="w.weight" :aria-label="`Worth of ${plain(w.key)}`" title="What one passive with this stat is worth. A lower roll counts for less." data-qa="timeless-weight"
               @keydown.stop @change="setWeight(i, $event)">
@@ -39,7 +40,7 @@
             <WSearchField v-model="query" things="stats" placeholder="Add a stat: double damage, life, strength…" data-qa="timeless-add" @focusin="adding = true" @click="adding = true" @keydown="onAddKey" />
             <div v-if="adding" tabindex="-1" :class="$style.options" class="w-scroll" data-qa="timeless-options">
               <button v-for="(o, n) in matches" :key="o.key" type="button" :class="$style.option" :data-first="n === 0 && query.trim() !== '' || undefined" data-qa="timeless-option" @click="add(o)">
-                <span>{{ o.lines.join(', ') }}</span><span v-if="o.name" :class="$style.dim">{{ o.name }}</span>
+                <StatIcon :src="artOf(o.icon)" /><span>{{ o.lines.join(', ') }}</span><span v-if="o.name" :class="$style.dim">{{ o.name }}</span>
               </button>
               <div v-if="!matches.length" :class="$style.dim">Nothing {{ item }} gives has those words.</div>
             </div>
@@ -60,7 +61,7 @@
                 <tr>
                   <th>Seed</th>
                   <th title="Each passive's worth, added up">Score</th>
-                  <th v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }" :title="plain(w.key)"><i :class="$style.dot" /> {{ short(w.key) }}</th>
+                  <th v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }" :title="plain(w.key)"><StatIcon :src="statArt(w.key)" :colour="COLOURS[i]" /> {{ short(w.key) }}</th>
                   <th :class="$style.right">Price</th>
                 </tr>
               </thead>
@@ -113,7 +114,8 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { WButton, WPrice, WSegmented, WSelect, WSkeleton, toast, vItemTip } from '../../ui'
+import { WButton, WDropChip, WPrice, WSegmented, WSkeleton, toast, vItemTip } from '../../ui'
+import { itemArt } from '../../ui/game-icons'
 import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
@@ -121,6 +123,7 @@ import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
 import { useActiveBuild } from '../../pob-builds/active'
 import { loadoutOf } from '../../pob-builds/build-model'
 import { character } from '../../pob-builds/character'
+import PassiveIcon from '../../pob-builds/PassiveIcon.vue'
 import { loadPassiveTree, passiveTreeJewelSlots } from '../../pob-builds/passive-tree'
 import type { TreeNode } from '../../pob-builds/passive-tree'
 import { JEWEL_RADIUS, nodesInRadius } from '../../pob-builds/tree-jewels'
@@ -142,6 +145,7 @@ import { readSeed, seedsPerSearch } from './query'
 import type { Listed, SeedPrice } from './query'
 import RingView from './RingView.vue'
 import SeedDots from './SeedDots.vue'
+import StatIcon from './StatIcon.vue'
 
 const props = defineProps<{
   config: MegaloWidget
@@ -162,6 +166,14 @@ const ROWS = 30
 
 // ---- the data: read when the tab first opens ----
 const tree = shallowRef<Map<number, TreeNode> | null>(null)
+// The game's own passive pictures, by their place in the file's list.
+const art = shallowRef<string[]>([])
+const keystoneArt = shallowRef<Record<string, number>>({})
+function artOf (n: number | undefined): string | undefined { return n != null && art.value[n] ? `/images/timeless/${art.value[n]}.png` : undefined }
+function passiveArt (n: TreeNode | undefined): string | undefined {
+  const name = n?.icon.split('/').pop()!.replace(/\.\w+$/, '').toLowerCase()
+  return name ? artOf(art.value.indexOf(name)) : undefined
+}
 const engine = shallowRef<Timeless | null>(null)
 const failed = shallowRef(false)
 const ready = computed(() => tree.value != null && engine.value != null && sockets.value.length > 0)
@@ -176,6 +188,8 @@ async function load () {
     ])
     if (mine !== reads) return
     engine.value = new Timeless(file)
+    art.value = file.art ?? []
+    keystoneArt.value = file.keystones ?? {}
     tree.value = t
   } catch { if (mine === reads) failed.value = true }
 }
@@ -213,11 +227,19 @@ const own = computed(() => {
 const jewel = computed<JewelId>(() => JEWEL_IDS.find(id => id === state.jewel) ?? own.value?.id ?? 'karui')
 const item = computed(() => JEWELS[jewel.value].item)
 const spreads = computed(() => JEWELS[jewel.value].spreads === true)
-const jewelOptions = JEWEL_IDS.map(id => ({ value: id, label: JEWELS[id].item }))
+const jewelOptions = JEWEL_IDS.map(id => ({ value: id, label: JEWELS[id].item, img: itemArt({ name: JEWELS[id].item }) ?? undefined }))
 function pickJewel (id: JewelId) { state.jewel = id }
 
 const lords = computed<Conqueror[]>(() => TIMELESS[item.value] ?? ABYSS.filter(a => a.jewel === item.value))
-const lordOptions = computed(() => [{ value: 'any', label: 'Any conqueror' }, ...lords.value.map(l => ({ value: l.id, label: l.keystone ? `${l.name}: ${l.keystone.name}` : l.name }))])
+const lordOptions = computed(() => [
+  { value: 'any', label: 'Any conqueror', icon: 'fas fa-users' },
+  ...lords.value.map(l => ({ value: l.id, label: l.keystone ? `${l.keystone.name} (${l.name})` : l.name, short: l.keystone?.name ?? l.name, img: artOf(l.keystone ? keystoneArt.value[l.keystone.name] : undefined) }))
+])
+const lordTip = computed<ModLine>(() => {
+  const k = lords.value.find(l => l.id === conqueror.value)?.keystone
+  const notes = ["The conqueror sets the keystone. It doesn't change which seeds are good."]
+  return k ? { head: k.name, text: k.stats, notes } : { head: 'Any conqueror', text: `${lords.value.map(l => l.name).join(', ')}`, notes }
+})
 const conqueror = computed(() => {
   if (state.conqueror === 'any' || lords.value.some(l => l.id === state.conqueror)) return state.conqueror!
   const worn = own.value?.id === jewel.value ? own.value.item.mods.join(' ') : ''
@@ -236,13 +258,13 @@ const names = computed(() => new Map(sockets.value.map(id => {
   const far = (n: TreeNode) => (n.x - at.x) ** 2 + (n.y - at.y) ** 2
   const keys = ring.filter(n => n.kind === 'key')
   const by = keys.length ? keys : ring.filter(n => n.kind === 'notable').sort((a, b) => far(a) - far(b)).slice(0, 1)
-  return [id, `${keys.length ? '' : 'Near '}${by.map(n => n.name).join(', ')}`]
+  return [id, { name: `${keys.length ? '' : 'Near '}${by.map(n => n.name).join(', ')}`, by: by[0] as TreeNode | undefined }]
 })))
-function socketName (id: number): string { return names.value.get(id) || 'Jewel socket' }
+function socketName (id: number): string { return names.value.get(id)?.name || 'Jewel socket' }
 const socketOptions = computed(() => sockets.value
   .map(id => ({ id, has: taken.value.has(id), own: jewelIn(mine.value.jewels.get(id)) === jewel.value }))
   .sort((a, b) => Number(b.has) - Number(a.has) || socketName(a.id).localeCompare(socketName(b.id)))
-  .map(s => ({ value: String(s.id), label: `${socketName(s.id)}${s.has ? s.own ? ' (yours)' : ' (taken)' : ''}` })))
+  .map(s => ({ value: String(s.id), label: `${socketName(s.id)}${s.has ? s.own ? ' (yours)' : ' (taken)' : ''}`, img: passiveArt(names.value.get(s.id)?.by) })))
 const socket = computed(() => {
   if (state.socket != null && sockets.value.includes(state.socket)) return state.socket
   const held = own.value && sockets.value.includes(own.value.node) ? own.value.node : null
@@ -273,6 +295,7 @@ const options = computed(() => engine.value ? statOptions(engine.value, jewel.va
 const optionOf = computed(() => new Map(options.value.map(o => [o.key, o])))
 // A stat saved before the game changed it is skipped.
 const wants = computed<TimelessWant[]>(() => (state.wants[jewel.value] ?? []).filter(w => optionOf.value.has(w.key)).slice(0, COLOURS.length))
+function statArt (key: string): string | undefined { return artOf(optionOf.value.get(key)?.icon) }
 function plain (key: string): string { return optionOf.value.get(key)?.lines.join(', ') ?? '' }
 // "5% chance to deal Double Damage" as a column's head: "Double Damage".
 function short (key: string): string {
@@ -360,7 +383,7 @@ const current = computed<Seed | null>(() => {
 })
 const circles = computed(() => (current.value?.hits ?? []).map(h => ({ node: h.node, colour: COLOURS[h.want] })))
 const key = computed(() => [...(current.value?.hits ?? [])].sort((a, b) => a.want - b.want).map(h => ({
-  id: `${h.node}|${h.want}`, colour: COLOURS[h.want], name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
+  id: `${h.node}|${h.want}`, colour: COLOURS[h.want], node: tree.value?.get(h.node), name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
 })))
 // Every seed whose passives can be looked at: the rows and yours.
 const lookable = computed(() => ranked.value.mine ? [...rows.value, ranked.value.mine.seed] : rows.value)
@@ -448,11 +471,14 @@ const footTip = computed(() => wants.value.length ? `${item.value} seeds for ${w
 .controls { display: flex; align-items: center; gap: 6px; }
 .controls > * { flex: 0 1 auto; min-width: 0; }
 .controls > :last-child { flex: none; }
-.controls select { width: 100%; max-width: 12.5rem; }
+.controls .pick { flex: 0 1 auto; max-width: 13rem; }
+.pick > span { overflow: hidden; text-overflow: ellipsis; }
+.jewel > img { border-radius: 0; box-shadow: none; object-fit: contain; width: 1.5em; height: 1.5em; }
 .cols { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 12px; align-items: start; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; position: sticky; top: 0; }
-.key { display: grid; align-content: start; gap: 2px; overflow-y: auto; }
+.key { display: grid; align-content: start; gap: 5px; padding: 2px 0 2px 2px; overflow-y: auto; }
 .keyRow { display: flex; gap: 6px; align-items: baseline; line-height: 1.35; }
+.keyRow .ringed { align-self: flex-start; margin-top: 1px; box-shadow: 0 0 0 1.5px var(--c); }
 .passive { font-weight: 400; color: var(--w-fg); }
 .keyRow span { color: var(--w-r-magic, #8888ff); }
 .dot { display: inline-block; flex: none; width: 0.65em; height: 0.65em; border-radius: 50%; background: var(--c); }
@@ -470,7 +496,8 @@ const footTip = computed(() => wants.value.length ? `${item.value} seeds for ${w
 .drop:hover { color: var(--w-fg); }
 .add { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .options { max-height: 13rem; overflow-y: auto; border: 1px solid var(--w-line); border-radius: 2px; background: var(--w-well); display: grid; align-content: start; }
-.option { display: flex; justify-content: space-between; gap: 8px; border: 0; background: none; font: inherit; color: var(--w-r-magic, #8888ff); text-align: left; padding: 3px 6px; cursor: pointer; }
+.option { display: flex; align-items: center; gap: 8px; border: 0; background: none; font: inherit; color: var(--w-r-magic, #8888ff); text-align: left; padding: 3px 6px; cursor: pointer; }
+.option > span:first-of-type { flex: 1; min-width: 0; }
 .option:hover, .option:focus-visible, .option[data-first] { background: var(--w-hover, rgba(255, 255, 255, 0.06)); }
 .note { display: flex; align-items: center; gap: 8px; color: var(--w-dim); padding: 8px 0; }
 .table { width: 100%; border-collapse: collapse; margin-top: 4px; }

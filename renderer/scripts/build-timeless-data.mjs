@@ -8,14 +8,22 @@
 // skills: a passive's replacements. adds: the stats a jewel adds to one.
 // nodes: every passive as [id, type, spread weight, linked ids], the links in
 // the game's own order, since an Abyss jewel's random spread depends on it.
-import { readFileSync, writeFileSync } from 'node:fs'
+// art: the pictures in public/images/timeless, one per passive picture used:
+// each stat's (a row's `icon` is its place in the list), the conquerors'
+// keystones and the passives sockets are named after.
+import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openGame } from '../../scripts/game-data/game-data.mjs'
 import { unmark } from '../../scripts/game-data/poe2-mods.mjs'
 import { statText } from '../../scripts/game-data/stat-text.mjs'
+import { decodeDds, encodePng, resize } from './build-poe2-game-art.mjs'
+import { bcFormat, decodeBcDds } from './dds-bc.mjs'
 
 const TREE = join(dirname(fileURLToPath(import.meta.url)), '../public/data/tree')
+const ART = join(dirname(fileURLToPath(import.meta.url)), '../public/images/timeless')
+// Drawn 16 to 20 px, up to twice that with the window's size.
+const ART_PX = 40
 const steam = process.argv.indexOf('--steam')
 const game = await openGame('poe1', steam > 0 ? { steam: process.argv[steam + 1] } : {})
 const text = await statText(game, 'passive_skill_stat_descriptions')
@@ -43,7 +51,8 @@ function row (r, name, rolls, add) {
 }
 // A keystone becomes the conqueror's whatever the seed, so there is nothing to look up.
 const ours = r => jewelOf.has(r.AlternateTreeVersionsKey) && !r.PassiveType.every(t => t === 4)
-const skills = (await game.table('AlternatePassiveSkills')).filter(ours).map(r => row(r, r.Name.trim(),
+const alternates = await game.table('AlternatePassiveSkills')
+const skills = alternates.filter(ours).map(r => row(r, r.Name.trim(),
   [1, 2, 3, 4].map(n => [r[`Stat${n}Min`], r[`Stat${n}Max`]]), r.RandomMin || r.RandomMax ? [r.RandomMin, r.RandomMax] : null))
 // The second stat's roll sits in two columns dat-schema hasn't named.
 const adds = (await game.table('AlternatePassiveAdditions', ['Id', 'AlternateTreeVersionsKey', 'SpawnWeight', 'StatsKeys', 'Stat1Min', 'Stat1Max', '_6', '_7', 'PassiveType'])).filter(ours)
@@ -82,7 +91,8 @@ for (const [a, to] of graph) for (const b of to) link(b, a)
 for (const [a, to] of graph) for (const b of to) link(a, b)
 
 const passives = new Map((await game.table('PassiveSkills')).map(p => [p.PassiveSkillGraphId, p]))
-const onTree = new Set(JSON.parse(readFileSync(join(TREE, 'passive-tree.json'), 'utf8')).nodes.map(n => n[0]))
+const treeNodes = JSON.parse(readFileSync(join(TREE, 'passive-tree.json'), 'utf8')).nodes
+const onTree = new Set(treeNodes.map(n => n[0]))
 const ATTRIBUTES = new Set(['base_strength', 'base_dexterity', 'base_intelligence'])
 const oneAttribute = p => p.Stats.length === 1 && ATTRIBUTES.has(statIds[p.Stats[0]])
 
@@ -110,5 +120,69 @@ const nodes = [...links].filter(([id]) => passives.has(id)).map(([id, to]) => {
 const taken = new Set(nodes.filter(n => n[2]).map(n => n[0]))
 for (const n of nodes) n[3] = n[3].filter(id => taken.has(id))
 
-writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, skills, adds, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
+// ---- pictures ----
+// A stat wears the picture of the tree's own passives with it: the one most of
+// them have, small passives with nothing else first.
+const kindOf = new Map(treeNodes.map(n => [n[0], n[3]]))
+const worn = new Map()
+for (const p of passives.values()) {
+  const kind = kindOf.get(p.PassiveSkillGraphId)
+  if (kind !== 'small' && kind !== 'notable') continue
+  for (const k of p.Stats) {
+    const m = worn.get(statIds[k]) ?? worn.set(statIds[k], new Map()).get(statIds[k])
+    m.set(p.Icon_DDSFile, (m.get(p.Icon_DDSFile) ?? 0) + (p.Stats.length === 1 ? 100 : 1) + (kind === 'small' ? 10 : 0))
+  }
+}
+const pictureOf = id => [...(worn.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0]
+// Stats no passive on the tree has: the nearest one that a passive does.
+const LIKE = [
+  [/^minion_.*(attack_and_cast|_speed)/, 'minion_attack_speed_+%'], [/^minion_.*life/, 'minion_maximum_life_+%'], [/^minion_/, 'minion_damage_+%'],
+  [/spell_block|block_spells/, 'base_spell_block_%'], [/block/, 'dual_wield_or_shield_block_%'],
+  [/critical_strike_multiplier/, 'base_critical_strike_multiplier_+'], [/critical_strike_chance/, 'critical_strike_chance_+%'],
+  [/^cast_speed/, 'base_cast_speed_+%'], [/^attack_speed/, 'attack_speed_+%'], [/movement_speed/, 'base_movement_velocity_+%'], [/cooldown/, 'movement_skills_cooldown_speed_+%'],
+  [/evasion/, 'evasion_rating_+%'], [/energy_shield/, 'maximum_energy_shield_+%'], [/mana_regen/, 'mana_regeneration_rate_+%'], [/life_regen/, 'life_regeneration_rate_per_minute_%'],
+  [/intimidate/, 'attacks_intimidate_on_hit_%'], [/blind/, 'attacks_chance_to_blind_on_hit_%'], [/taunt/, 'taunted_enemies_by_warcry_damage_taken_+%'], [/hinder|curse/, 'curse_effect_+%'], [/wither/, 'withered_effect_+%'],
+  [/strength/, 'base_strength'], [/dexterity/, 'base_dexterity'], [/intelligence/, 'base_intelligence'],
+  [/burn|fire_damage/, 'fire_damage_+%'], [/poison/, 'base_poison_damage_+%'], [/cold_damage/, 'cold_damage_+%'], [/lightning_damage/, 'lightning_damage_+%'],
+  [/chaos_damage/, 'chaos_damage_+%'], [/physical_damage/, 'physical_damage_+%'], [/flask/, 'charges_gained_+%'],
+  [/stun/, 'base_stun_threshold_reduction_+%'], [/onslaught/, 'attack_and_cast_speed_+%'], [/damage_over_time|damage_taken_over_time/, 'damage_over_time_+%'],
+  [/elemental_resistance/, 'base_attack_damage_penetrates_elemental_resist_%'], [/^damage_\+%/, 'damage_+%']
+]
+const art = []
+const nameOf = dds => dds.split('/').pop().replace(/\.(dds|png)$/i, '').toLowerCase()
+const files = new Map()
+function use (dds) {
+  const name = nameOf(dds)
+  if (!files.has(name)) { files.set(name, dds.replace(/\.png$/i, '.dds')); art.push(name) }
+  return art.indexOf(name)
+}
+const own = new Map(alternates.map(r => [r.Id, r.DDSIcon]))
+// Devotion and Ward are on the jewels' own passives only.
+const alone = new Map(alternates.filter(r => r.StatsKeys.length === 1).map(r => [statIds[r.StatsKeys[0]], r.DDSIcon]))
+const plain = []
+for (const r of [...skills, ...adds]) {
+  const ids = r.stats.map(s => stats[s[0]])
+  const like = LIKE.find(([is]) => ids.some(id => is.test(id)))?.[1]
+  const dds = ids.map(pictureOf).find(Boolean) ?? (like && pictureOf(like)) ?? (skills.includes(r) ? own.get(r.id) : alone.get(ids[0]))
+  if (dds) r.icon = use(dds)
+  else plain.push(ids.join('+'))
+}
+// By name, as the app's own list of conquerors has them.
+const keystones = Object.fromEntries(alternates.filter(r => jewelOf.has(r.AlternateTreeVersionsKey) && r.PassiveType.includes(4)).map(r => [r.Name.trim(), use(r.DDSIcon)]))
+// What a socket is named after: the keystones, and the notable nearest each.
+for (const n of treeNodes) if (n[3] === 'key' && n[7]) use(n[7])
+for (const s of treeNodes.filter(n => n[3] === 'jewel' && n[4])) {
+  const far = n => Math.hypot(n[1] - s[1], n[2] - s[2])
+  const near = treeNodes.filter(n => n[3] === 'notable' && n[0] < 0x10000).sort((a, b) => far(a) - far(b))[0]
+  if (near?.[7]) use(near[7])
+}
+mkdirSync(ART, { recursive: true })
+for (const f of readdirSync(ART)) if (!files.has(f.replace(/\.png$/, ''))) unlinkSync(join(ART, f))
+for (const [name, dds] of files) {
+  const b = Buffer.from(await game.file(dds))
+  writeFileSync(join(ART, `${name}.png`), encodePng(resize(bcFormat(b) ? decodeBcDds(b) : decodeDds(b), ART_PX, ART_PX)))
+}
+
+writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, art, keystones, skills, adds, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
 console.log(`${skills.length} replacements, ${adds.length} additions, ${nodes.length} passives (patch ${game.version})`)
+console.log(`${art.length} pictures; no picture: ${[...new Set(plain)].join(', ') || 'none'}`)

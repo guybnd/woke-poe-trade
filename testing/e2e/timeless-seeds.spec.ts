@@ -75,6 +75,13 @@ async function routeTrade (overlay: Overlay) {
 
 const windowOf = (overlay: Overlay) => overlay.page.locator('[data-w-panel]').filter({ has: overlay.page.getByRole('tab', { name: 'Megalomaniac' }) })
 
+// Opens one of the tab's dropdowns and clicks a line. Every line has its picture.
+async function pick (overlay: Overlay, qa: string, label: string) {
+  await windowOf(overlay).locator(`[data-qa="${qa}"]`).click(SLOW)
+  await overlay.page.getByRole('menu').getByText(label, { exact: true }).click()
+  await expect(overlay.page.getByRole('menu')).toHaveCount(0)
+}
+
 test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, and prices them in one search', async ({ overlay }) => {
   const searches = await routeTrade(overlay)
   const opened = await catchOpens(overlay)
@@ -84,13 +91,28 @@ test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, an
   await win.getByRole('tab', { name: 'Timeless' }).click()
   const tab = win.locator('[data-qa="timeless"]')
   // Opens on the jewel you have, its conqueror and its socket.
-  await expect(tab.locator('[data-qa="timeless-jewel"]')).toHaveValue('karui', SLOW)
-  await expect(tab.locator('[data-qa="timeless-conqueror"]')).toHaveValue('kaom', SLOW)
-  await expect(tab.locator('[data-qa="timeless-socket"]')).toHaveValue(String(SOCKET))
+  await expect(tab.locator('[data-qa="timeless-jewel"]')).toHaveAttribute('data-value', 'karui', SLOW)
+  await expect(tab.locator('[data-qa="timeless-conqueror"]')).toHaveAttribute('data-value', 'kaom', SLOW)
+  await expect(tab.locator('[data-qa="timeless-socket"]')).toHaveAttribute('data-value', String(SOCKET))
   await expect(tab.locator('[data-qa="timeless-ring"] canvas')).toBeVisible()
+
+  // The dropdowns show the game's own art, on the button and in the list.
+  for (const [qa, least] of [['timeless-jewel', 10], ['timeless-conqueror', 3], ['timeless-socket', 15]] as const) {
+    await expect(tab.locator(`[data-qa="${qa}"] img`)).toBeVisible()
+    await tab.locator(`[data-qa="${qa}"]`).click()
+    const art = overlay.page.getByRole('menu').locator('img')
+    await expect.poll(() => art.count()).toBeGreaterThanOrEqual(least)
+    if (qa !== 'timeless-jewel') await expect.poll(() => art.evaluateAll(els => els.filter(e => !(e as HTMLImageElement).naturalWidth).length)).toBe(0)
+    await overlay.snap(`${qa} menu`)
+    await overlay.page.keyboard.press('Escape')
+    await expect(overlay.page.getByRole('menu')).toHaveCount(0)
+  }
 
   // Type a stat, Enter adds it.
   const add = tab.locator('[data-qa="timeless-add"] input, input[data-qa="timeless-add"]').first()
+  await add.fill('damage')
+  await expect(tab.locator('[data-qa="timeless-option"] img').first()).toBeVisible()
+  await overlay.snap('timeless stat list')
   await add.fill('double damage')
   await add.press('Enter')
   await add.fill('to strength')
@@ -150,7 +172,7 @@ test('PoE 1: an Abyss jewel, no build: every passive its seed reaches counts', a
   const win = windowOf(overlay)
   await win.getByRole('tab', { name: 'Timeless' }).click()
   const tab = win.locator('[data-qa="timeless"]')
-  await tab.locator('[data-qa="timeless-jewel"]').selectOption('amanamu', SLOW)
+  await pick(overlay, 'timeless-jewel', 'Destructive Aspiration')
   const add = tab.locator('[data-qa="timeless-add"] input, input[data-qa="timeless-add"]').first()
   await add.fill('maximum life')
   await add.press('Enter')
@@ -163,7 +185,7 @@ test('PoE 1: picks still save after Settings replaced the whole config', async (
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show', tab: 'timeless' }] })
   const jewel = windowOf(overlay).locator('[data-qa="timeless-jewel"]')
-  await jewel.selectOption('templar', SLOW)
+  await pick(overlay, 'timeless-jewel', 'Militant Faith')
   const saved = async () => {
     overlay.app.clearReceived()
     await overlay.page.evaluate(() => window.dispatchEvent(new Event('blur')))
@@ -175,9 +197,9 @@ test('PoE 1: picks still save after Settings replaced the whole config', async (
   // Another page's save: the same settings, taken in as a new config.
   overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: `${first} ` } } as never)
   await overlay.page.waitForTimeout(500)
-  await expect(jewel).toHaveValue('templar', SLOW)
-  await jewel.selectOption('vaal')
-  await expect(jewel).toHaveValue('vaal')
+  await expect(jewel).toHaveAttribute('data-value', 'templar', SLOW)
+  await pick(overlay, 'timeless-jewel', 'Glorious Vanity')
+  await expect(jewel).toHaveAttribute('data-value', 'vaal')
   expect(chosen(await saved())).toEqual(['vaal'])
 })
 
