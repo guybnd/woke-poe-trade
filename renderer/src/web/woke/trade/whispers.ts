@@ -1,6 +1,7 @@
 // Reads the Client.txt lines the trade assistant cares about: trade whispers
 // (in and out), people joining or leaving your area, and trade results.
 // English client lines only, like the other log readers.
+import { afkIn } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
 import { parseChatLine } from '@/web/client-log/parse-chat'
 import type { LogEntry } from '@/web/client-log/parse-chat'
@@ -209,9 +210,8 @@ function parsePoe1TradeLine (line: string, fallbackAt: number, language: string)
   if (text === ': Trade accepted.') return { kind: 'trade-accepted', at }
   if (text === ': Trade cancelled.') return { kind: 'trade-cancelled', at }
   if (text === ': That character is not online.') return { kind: 'offline', at }
-  if (text.startsWith(': AFK mode is now ON')) return { kind: 'afk', at, on: true }
-  if (text.startsWith(': AFK mode is now OFF')) return { kind: 'afk', at, on: false }
-  return null
+  const on = afkIn(line)
+  return on != null ? { kind: 'afk', at, on } : null
 }
 
 // What the offer is for, short: "Headhunter Leather Belt", "10 × Divine Orb".

@@ -36,6 +36,15 @@ describe('Client.txt lines', () => {
     expect(parseLogLine('2026/11/04 20:04:10 300250000 cff94598 [INFO Client 21088] @From TradeBot: Hi, is now level 99')).toBeNull()
   })
 
+  it('reads game starts, AFK and deaths, never from chat', () => {
+    const info = (text: string) => parseLogLine(`2026/11/04 20:04:10 300250000 cff94598 [INFO Client 21088] ${text}`)
+    expect(parseLogLine('2026/11/04 18:12:58 ***** LOG FILE OPENING *****')).toEqual({ kind: 'opening' })
+    expect(info(': AFK mode is now ON. Autoreply "This player is AFK."')).toEqual({ kind: 'afk', on: true })
+    expect(info(': AFK mode is now OFF.')).toEqual({ kind: 'afk', on: false })
+    expect(info(': WokeTester has been slain.')).toEqual({ kind: 'death', charName: 'WokeTester' })
+    for (const chat of ['#Someone: AFK mode is now ON', '@From Someone: AFK mode is now OFF.', '#Someone: bob has been slain.', ': DND mode is now ON.', ': WokeTester has committed suicide.']) expect(info(chat), chat).toBeNull()
+  })
+
   it('area ids', () => {
     expect(actFromAreaId('1_1_7_1')).toBe(1)
     expect(actFromAreaId('2_6_town')).toBe(6)

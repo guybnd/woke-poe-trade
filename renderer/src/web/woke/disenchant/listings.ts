@@ -2,8 +2,8 @@
 // panel): three poe.ninja requests, then nothing until you ask again. The
 // price download the app already makes has no counts.
 import { shallowRef } from 'vue'
-import { Host } from '@/web/background/IPC'
 import { dataUniqueName } from '../shared/item-identity'
+import { ninjaGet, overviewUrl } from '../shared/ninja-overview'
 
 const TYPES = ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory']
 // Under this many listings, a cheap price may be one or two lucky listings.
@@ -47,11 +47,7 @@ export async function loadListingCounts (league: string): Promise<void> {
   listingsLoading.value = true
   listingsError.value = null
   try {
-    const pages = await Promise.all(TYPES.map(async type => {
-      const res = await Host.proxy(`poe.ninja/poe1/api/economy/stash/current/item/overview?league=${encodeURIComponent(league)}&type=${type}`)
-      if (!res.ok) throw new Error(`poe.ninja answered ${res.status}`)
-      return await res.json() as { lines?: Line[] }
-    }))
+    const pages = await Promise.all(TYPES.map(type => ninjaGet<{ lines?: Line[] }>(overviewUrl('stash', league, type))))
     if (mine !== seq) return
     listingCounts.value = { league, ts: Date.now(), counts: readCounts(pages) }
     recountTooSoon.value = true

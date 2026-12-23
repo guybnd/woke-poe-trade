@@ -18,6 +18,7 @@ import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
+import { fillDefaults } from '../shared/fill-defaults'
 import { WATCHERS_EYE_TYPE, initWatchersEyeWidget } from './widget'
 import type { WatchersEyeWidget } from './widget'
 
@@ -27,17 +28,7 @@ const props = defineProps<{
   config: WatchersEyeWidget
 }>()
 
-// One made from the tool list starts bare, and a config can lack fields added
-// later: fill in whatever is missing, keeping what's there.
-{
-  const c = props.config as unknown as Record<string, unknown>
-  const defaults = initWatchersEyeWidget(props.config.wmId) as unknown as Record<string, unknown>
-  const fresh = !Array.isArray(c.wmFlags) || (c.wmFlags as string[]).includes('uninitialized')
-  for (const [k, v] of Object.entries(defaults)) {
-    if (k === 'wmId' || k === 'wmType' || k === 'wmWants' || k === 'wmZorder') continue
-    if (c[k] == null || (fresh && (k === 'wmFlags' || k === 'wmTitle'))) c[k] = v
-  }
-}
+fillDefaults(props.config, initWatchersEyeWidget)
 
 const wm = inject<WidgetManager>('wm')!
 

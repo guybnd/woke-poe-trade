@@ -56,6 +56,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots, watch } from 'vue'
 import { usePanelHold } from './panel-hold'
 import { releaseWebviewsForDrag } from './drag'
+import { followPointer } from './pointer-drag'
 import { anchorShare, edgeSlack, heightCap, resizeAxis, unzoom } from './panel-fit'
 import type { Box, ResizeSide } from './panel-fit'
 import WIcon from './WIcon.vue'
@@ -238,6 +239,9 @@ function uiScale () {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
 }
 
+let stopDrag: (() => void) | undefined
+onBeforeUnmount(() => stopDrag?.())
+
 // Drags one or two edges; the edges opposite stay where they are. The widget's
 // anchor moves to make that so: by the rule when it can be worked out, which
 // also lifts the widget's max-size in time, then by measuring, for panels whose
@@ -322,17 +326,10 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
     if (hSide) anchor().x += (xFixed - (hSide === 'start' ? now.right : now.left)) / W * 100
     if (vSide) anchor().y += (yFixed - (vSide === 'start' ? now.bottom : now.top)) / H * 100
   }
-  // Losing focus mid-drag can swallow the mouseup: the resize ends there too.
-  function onUp () {
+  stopDrag = followPointer(onMove, () => {
     restoreWebviews()
-    document.removeEventListener('mousemove', onMove)
-    document.removeEventListener('mouseup', onUp)
-    window.removeEventListener('blur', onUp)
     stopResize?.()
-  }
-  document.addEventListener('mousemove', onMove)
-  document.addEventListener('mouseup', onUp)
-  window.addEventListener('blur', onUp)
+  })
 }
 
 // What a double-click on the title does: the word, then the double-click glyph
