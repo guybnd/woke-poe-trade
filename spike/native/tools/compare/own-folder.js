@@ -14,5 +14,8 @@
   net.Server.prototype.listen = function (o, ...rest) { return listen.call(this, o && typeof o === 'object' && Number(o.port) === 8585 ? { ...o, port } : o, ...rest) }
   const set = app.setPath.bind(app)
   app.setPath = (name, dir) => { if (!inside(dir)) process.exit(4); set(name, dir) }
+  // A first start only saves its settings when it quits by itself.
+  const quit = Number(process.env.WOKE_QUIT_AFTER)
+  if (quit) setTimeout(() => app.quit(), quit)
   process.nextTick(() => { for (const name of ['appData', 'documents', 'userData', 'sessionData']) if (!inside(app.getPath(name))) process.exit(4) })
 })();

@@ -53,7 +53,7 @@ To pick the filter up: merge `native-spike` into `native-spike-loot-rules`, push
 
 ## Build and test
 
-- On GitHub: push to a `native-spike*` branch. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
+- On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
 - On Windows: `source env.sh` in Git Bash, then `cargo build --release -p woke-app`. The paths in it are the laptop's: `C:\GitHub\woke\tools`. Rust 1.100.1 `x86_64-pc-windows-gnullvm` with llvm-mingw, no admin needed. One build at a time, and none while PoE is open.
 - Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel`. The goldens they read are written by the scripts in `goldens/`.
 

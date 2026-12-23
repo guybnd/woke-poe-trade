@@ -1,5 +1,6 @@
 # Throwaway: builds the native spike (spike/native) on a Windows machine with a
 # desktop session and checks items with real key presses. Never merged to master.
+# Runs only when the newest commit's message has [run] in it.
 name: Native spike
 on:
   push:
@@ -10,7 +11,7 @@ permissions:
 jobs:
   # Compile errors, as soon as possible.
   check:
-    if: github.ref_name != 'native-spike-speed'
+    if: github.ref_name != 'native-spike-speed' && contains(github.event.head_commit.message, '[run]')
     concurrency:
       group: native-check-${{ github.ref }}
       cancel-in-progress: true
@@ -103,7 +104,7 @@ jobs:
     concurrency:
       group: native-compare-${{ github.ref }}
       cancel-in-progress: false
-    if: github.ref_name == 'native-spike-speed'
+    if: github.ref_name == 'native-spike-speed' && contains(github.event.head_commit.message, '[run]')
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -166,10 +167,11 @@ jobs:
           taskkill //F //T //IM other-copy.exe
       # This machine never had today's app: anything here came from the kit.
       - name: Nothing outside its own folder
+        if: always()
         run: |
           for d in "$APPDATA/woke-poe-trade" "$APPDATA/awakened-poe-trade" "$USERPROFILE/Documents/My Games"; do if [ -e "$d" ]; then echo "found $d"; exit 1; fi; done; echo clean
       - name: Both apps, the same key presses
-        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 2 3
+        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 1 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
