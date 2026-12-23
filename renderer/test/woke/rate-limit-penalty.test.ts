@@ -60,6 +60,11 @@ describe('rate limit penalties', () => {
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(90_000)
   })
 
+  it('a count past the limit leaves nothing queued', () => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers(RESTRICTED))
+    expect(Array.from(RATE_LIMIT_RULES.SEARCH, l => [l.max, l.stack.length, l.queue.value])).toEqual([[5, 5, 0], [15, 6, 0], [30, 6, 0]])
+  })
+
   it('ignores a normal response', () => {
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({
       'x-rate-limit-rules': 'Ip',

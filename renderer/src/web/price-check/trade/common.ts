@@ -171,7 +171,9 @@ function _adjustRateLimits (clientLimits: Set<RateLimiter>, limitStr: string, st
     clientLimits.add(rl)
     DEBUG && console.log('Add', rl.toString())
 
-    for (let i = 0; i < serverLimit.state; ++i) {
+    // Over the limit the site can count past max: a wait() too many would queue for nothing,
+    // count a request nobody sent, and throw unhandled if this one is replaced.
+    for (let i = 0; i < Math.min(serverLimit.state, serverLimit.max); ++i) {
       rl.wait()
     }
   }
