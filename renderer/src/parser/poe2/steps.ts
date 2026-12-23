@@ -1,7 +1,7 @@
-// PoE 2's item reader (WOKEPOET-731): the steps both games share
-// (parser/poe1-steps.ts), with PoE 2's own where its copies differ. A shared
-// step that needs to work differently gets its own PoE 2 copy in this folder.
-// Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
+// PoE 2's item reader: the steps both games share (parser/poe1-steps.ts),
+// with PoE 2's own where its copies differ. A shared step that needs to work
+// differently gets its own PoE 2 copy in this folder. Loaded only when the
+// overlay runs for PoE 2 (web/woke/game.ts).
 import { CLIENT_STRINGS as _$, ITEM_BY_REF, ITEM_BY_TRANSLATED, type BaseType } from '@/assets/data'
 import { ItemCategory, JEWELLERY } from '../meta'
 import { ModifierMechanic, ModifierType } from '../modifiers'

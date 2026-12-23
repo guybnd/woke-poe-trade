@@ -149,8 +149,8 @@ describe('build-card-drops', () => {
   })
 })
 
-// Guy's pick (veteran review, 2026-11-24): the chance a card drop in a map is
-// the card, from drop weights, and what a card drop there is worth.
+// The chance a card drop in a map is the card, from drop weights, and what a
+// card drop there is worth.
 describe('card chance per map', () => {
   it('counts only the map\'s own weighted cards', () => {
     // Burial Chambers: The Doctor and The Summoner. The Incantation has no
@@ -190,8 +190,8 @@ describe('card chance per map', () => {
   })
 })
 
-// Guy's pick c1 (2026-12-20): the long source line became two source chips,
-// and "1 in N" explains itself on each map's number.
+// The long source line became two source chips, and "1 in N" explains
+// itself on each map's number.
 describe('card drop sources and the 1 in N tip', () => {
   it('names the map in the 1 in N tip, short enough for a hover', () => {
     const t = chanceWords(2140, 'Tropical Island')

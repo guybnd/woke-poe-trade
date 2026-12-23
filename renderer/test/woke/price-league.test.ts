@@ -93,8 +93,8 @@ describe('isOwnAccount', () => {
   })
 })
 
-// A friend's PoE 2 sceptre (14 Dec): all four listings in divines, no divine
-// rate, every row greyed out though there was nothing to convert.
+// A friend's PoE 2 sceptre: all four listings in divines, no divine rate,
+// every row greyed out though there was nothing to convert.
 describe('every listing in one currency with no rate', () => {
   const opts = { divine: undefined, now: NOW }
   const sceptre = [row('a', 10, 'divine'), row('b', 15, 'divine'), row('c', 20, 'divine'), row('d', 800, 'divine')]

@@ -1,12 +1,11 @@
-// The farming goal for map price checks (Guy's pick, veteran review 2026-11-24):
-// which of a map's numbers matter for what you farm. In 3.30 Atlas Drops raises
-// Maps, Threads and league resources found, not currency; Item Rarity decides
-// how good a monster's currency drop is (and a map's Atlas Drops count as
-// rarity too). So currency maps want Rarity, Pack size and More Currency, and
-// map / Thread farming wants Atlas Drops, More Maps and More Threads.
-// Checked against poedb's 3.30.0 patch notes.
-// The words and the strip's rings; which numbers start on is goal-chips.ts.
-// Reading and saving the goal is goal-config.ts.
+// The farming goal for map price checks (veteran review 2026-11-24): which of a
+// map's numbers matter for what you farm. In 3.30 Atlas Drops raises Maps,
+// Threads and league resources found, not currency; Item Rarity decides how good
+// a monster's currency drop is (and a map's Atlas Drops count as rarity too). So
+// currency maps want Rarity, Pack size and More Currency, and map / Thread
+// farming wants Atlas Drops, More Maps and More Threads. Checked against poedb's
+// 3.30.0 patch notes. The words and the strip's rings; which numbers start on is
+// goal-chips.ts. Reading and saving the goal is goal-config.ts.
 
 import type { FarmGoal } from './goal-chips'
 export type { FarmGoal } from './goal-chips'

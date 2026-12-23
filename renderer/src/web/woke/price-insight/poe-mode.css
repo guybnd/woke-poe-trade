@@ -198,8 +198,8 @@
 /* ItemModifierText's own greys and fonts give way to the line's colour. */
 #price-window.w-poe .w-pc-modtext,
 #price-window.w-poe .w-pc-modtext > span { color: inherit !important; font-family: inherit; font-weight: inherit; }
-/* A unique's ranges, as the game's Alt view shows them (pick C, WOKEPOET-420):
-   the range faint and smaller, the numbers gold when the line rolled near the top. */
+/* A unique's ranges, as the game's Alt view shows them: the range faint and smaller,
+   the numbers gold when the line rolled near the top. */
 #price-window.w-poe .w-pc-modtext > span.w-roll-range { color: var(--w-faint) !important; font-size: 0.85em; }
 #price-window.w-poe .w-pc-modtext > span.w-roll-top { color: var(--w-gold-hi) !important; }
 
@@ -363,23 +363,23 @@
 #price-window.w-poe .w-poe-row > div > div:first-child > div:last-child { grid-column: 3; justify-self: end; }
 
 /* The bar over the listings in the window's own label font, not the web font; its count reads
-   first and the rest steps back (Guy's compact pick A, Dec 12). */
+   first and the rest steps back. */
 #price-window.w-poe .w-pc-toolbar,
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn { font-family: var(--w-label); letter-spacing: .02em; }
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn:not(.w-warn) { color: var(--w-dim); }
 #price-window.w-poe .w-pc-toolbar .w-pc-matched b { font-family: var(--w-num, inherit); }
 
-/* woke: the mod lines are centred, so the "Add a mod to search for"
-   line is centred with them (Guy, 2026-12-16). The + stays at the left edge. */
+/* woke: the mod lines are centred, so the "Add a mod to search for" line is
+   centred with them. The + stays at the left edge. */
 #price-window.w-poe .w-add-main-search .w-add-input { text-align: center; padding-right: 20px; }
 
 /* woke: a picked row shows its slider and Any / Near / Top on a second line, always, inside
-   its frame; the rows under it sit below (Guy, 2026-12-17). Nothing opens on hover: a hover
-   never moves or covers the list. Clicking the text unticks the row, as before. */
+   its frame; the rows under it sit below. Nothing opens on hover: a hover never moves or
+   covers the list. Clicking the text unticks the row, as before. */
 #price-window.w-poe .w-poe-row .w-poe-more { margin-top: 3px; }
 
 /* Ctrl held (ui/ctrl-held.ts): a mod line or picked row shows a lens, as Ctrl+click
-   searches that mod alone (WOKEPOET-1039). Our own drawing. */
+   searches that mod alone. Our own drawing. */
 html.w-ctrl #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) { cursor: zoom-in !important; }
 html.w-ctrl[data-woke-art] #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='12' r='8' fill='%2315120e' fill-opacity='.55' stroke='%23e2c07a' stroke-width='2.6'/%3E%3Cpath d='M18 18 L28 28' stroke='%23e2c07a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M8 12 h8 M12 8 v8' stroke='%23fff1c9' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, zoom-in !important;

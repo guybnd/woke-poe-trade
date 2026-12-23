@@ -1,7 +1,7 @@
-// The price check's defence area reads cleanly in both games (Guy's PoE 2 screenshot, 12 Dec):
-// a "+#" mod keeps its plus, the quality note is words spaced off the number, the min/max
-// boxes say what they are on hover, the roll picks read Any / Near / Top, and a picked
-// header number doesn't draw the same range bar its row draws right under it.
+// The price check's defence area reads cleanly in both games: a "+#" mod keeps its plus, the
+// quality note is words spaced off the number, the min/max boxes say what they are on hover,
+// the roll picks read Any / Near / Top, and a picked header number doesn't draw the same range
+// bar its row draws right under it.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -34,7 +34,7 @@ for (const c of CASES) {
     // A picked header number keeps its range bar (DPS is always picked).
     await expect(es.locator('[data-track]')).toHaveCSS('visibility', 'visible')
 
-    // Guy's pick B: a small Q20 tag, the words on hover.
+    // A small Q20 tag, the words on hover.
     const q20 = row.locator('[data-q20-tag]')
     await expect(q20).toHaveText('Q20')
     await expect(q20).toHaveAttribute('title', 'Compared at 20% quality, as the trade site does.')

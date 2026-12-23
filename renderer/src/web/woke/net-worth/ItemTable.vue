@@ -33,7 +33,7 @@
         <td v-else class="w-num" :class="l.mine ? '' : 'w-dim'">
           <i v-if="!l.mine && l.heldSince != null" class="fas fa-pause-circle" :class="$style.held" /><WLineNum :mine="l.mine" :out="l.state === 'ignored'" :title="unitTitle(l)" :label="`${l.mine ? 'Change my' : 'Set my'} price for one ${l.name}`" data-nw-price @edit="startEdit(l)">{{ l.state === 'unpriced' ? '—' : show('unit', l.unitChaos) }}</WLineNum>
         </td>
-        <!-- Share is a hairline under Total (Guy's pick A, 2026-12-19): inside the row's own height, its % in the hover. -->
+        <!-- Share is a hairline under Total: inside the row's own height, its % in the hover. -->
         <td class="w-num" :class="[$style.totalCell, { [$style.struck]: l.state === 'ignored' }]" :title="totalTitle(l)" data-nw-total>{{ l.state === 'unpriced' ? '—' : show('chaos', l.chaos) }}<i v-if="!l.state" :class="$style.shareLine" :style="{ width: `calc((100% - 12px) * ${Math.min(1, Math.max(0.02, share(l.chaos))).toFixed(3)})` }" :data-nw-share="shareText(l.chaos)" aria-hidden="true" /></td>
         <td class="w-num" :class="tone(changes.get(l.key))">{{ pct(changes.get(l.key)) }}</td>
         <td v-if="week" class="w-num" :class="tone(week.get(l.key))" data-nw-week>{{ pct(week.get(l.key)) }}</td>
@@ -144,8 +144,8 @@ const sorted = computed(() => {
     }
   }
   const dir = desc.value ? -1 : 1
-  // Unpriced rows stay under the rest; left-out ones keep their place (pick S1).
-  // No 24h change ("—") sorts last either way.
+  // Unpriced rows stay under the rest; left-out ones keep their place. No 24h
+  // change ("—") sorts last either way.
   const missing = (x: number | string) => typeof x === 'number' && Number.isNaN(x)
   return [...props.lines].sort((a, b) => {
     const ua = a.state === 'unpriced'
@@ -181,7 +181,7 @@ function shareText (chaos: number) {
 const { div } = useMoney(() => props.divine)
 const qty = (n: number) => formatAmount(n)
 const pct = (c: number | null | undefined) => c == null ? '—' : formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-// Coloured only when it moved 2% or more: small moves stay dim (Guy's pick A, 2026-12-19).
+// Coloured only when it moved 2% or more: small moves stay dim.
 const MOVE_SHOWN = 0.02
 const tone = (c: number | null | undefined) => moneyTone(c, 'w-dim', MOVE_SHOWN)
 

@@ -1,7 +1,7 @@
-// The Mageblood lookup (filters/poe2/mageblood.ts, Guy's picks 21 Dec 2026):
-// tick legacies, ask for extra copies of them (or of any legacy). Real belts:
-// the 422 div Topaz x2 + Bismuth x2 listing (21 Dec) and the plain fixture.
-// PoE 1's Mageblood has no legacies and gets no lookup.
+// The Mageblood lookup (filters/poe2/mageblood.ts): tick legacies, ask for
+// extra copies of them (or of any legacy). Real belts: the 422 div Topaz x2 +
+// Bismuth x2 listing and the plain fixture. PoE 1's Mageblood has no legacies
+// and gets no lookup.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

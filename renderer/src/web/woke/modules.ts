@@ -319,8 +319,8 @@ export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, p
   config.woke.off = [...kept, ...presetOff(preset)]
 }
 
-// A fresh config starts on this preset (Guy, 2026-12-23; Mapper before): setup's "Which tools do you want?" opens on it, and so does
-// anyone who skips setup. Configs that already have a module choice keep it.
+// A fresh config starts on this preset (Mapper before): setup's "Which tools do you want?" opens on it, and so does anyone who skips
+// setup. Configs that already have a module choice keep it.
 export const FIRST_PRESET = 'everything'
 
 export function setModuleOn (config: ConfigLike & { woke: WokeModulesConfig }, id: string, on: boolean) {

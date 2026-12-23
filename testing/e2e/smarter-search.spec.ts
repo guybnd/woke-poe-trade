@@ -1,6 +1,6 @@
-// Smarter searching (Guy's picks, 21 Dec) in both games: Add a mod's list
-// before anything is typed, a PoE 2 tablet's Uses box, affix names and max
-// level in Ctrl+Space, and Trade searches' ready-made Levelling folder.
+// Smarter searching in both games: Add a mod's list before anything is
+// typed, a PoE 2 tablet's Uses box, affix names and max level in
+// Ctrl+Space, and Trade searches' ready-made Levelling folder.
 import path from 'path'
 import { test, expect, pressSearch, FIXTURES } from './harness'
 import type { Overlay } from './harness'

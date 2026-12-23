@@ -25,10 +25,10 @@
 
         <!-- The item as the game shows it, and the held currency's box under it -->
         <div ref="leftEl" :class="$style.left" data-craft-left>
-          <!-- Undo, redo, and every step so far: atop the left column, so the right side starts at the top (Guy, 17 Dec). -->
+          <!-- Undo, redo, and every step so far: atop the left column, so the right side starts at the top. -->
           <div :class="$style.bar">
-            <!-- History (Guy, 17 Dec, pick A): arrows, then the steps themselves.
-                 The flag is your item; steps ahead of you dim until you press anew. -->
+            <!-- History: arrows, then the steps themselves. The flag is your item;
+                 steps ahead of you dim until you press anew. -->
             <span :class="$style.arrows">
               <button class="w-icon-btn" :disabled="pos === 0" title="Undo (Ctrl+Z or the mouse's Back button)" aria-label="Undo" data-craft-undo @click="go(pos - 1)"><i class="fas fa-undo" /></button>
               <button class="w-icon-btn" :disabled="pos >= steps.length - 1" title="Redo (Ctrl+Y, Ctrl+Shift+Z or the mouse's Forward button)" aria-label="Redo" data-craft-redo @click="go(pos + 1)"><i class="fas fa-redo" /></button>
@@ -68,7 +68,7 @@
               @menu="openMenu"
               @roll="setRoll" />
           </div>
-          <!-- The held currency: always this box, so nothing under it moves (Guy, 24 Dec, layout A). -->
+          <!-- The held currency: always this box, so nothing under it moves (layout A). -->
           <CraftPicked
             :action="action" :outcome="outcome" :item="item" :slots="slots" :grades="rail.find(o => o.on)?.grades ?? []"
             :omens="omenChoices" :on="config.omens" :chaos="action ? price(action.name) : null" :can-use="canUse" :tall="game === 'poe2'"
@@ -118,7 +118,7 @@
             @pick="pickEmotion" @fold="flip('emo')" />
         </div>
 
-        <!-- Drag to give the left side or the lists more room; double-click goes back to the default (Guy, 20 Dec). -->
+        <!-- Drag to give the left side or the lists more room; double-click goes back to the default. -->
         <div :class="[$style.split, dragging && $style.dragging]" role="separator" aria-orientation="vertical" title="Drag to resize. Double-click to reset." data-craft-split @pointerdown="splitDown" @dblclick="config.leftW = null" />
 
         <!-- Every mod there is -->
@@ -126,13 +126,13 @@
 
           <div v-if="!stacked || dataSource" :class="$style.tabRow">
             <WTabs v-if="!stacked" :model-value="view" :options="tabs" data-craft-tabs @update:model-value="t => tab = t as Tab" />
-              <!-- Search and its filters in one box (Guy, 17 Dec, pick A); each side's heading shows its slots. -->
+              <!-- Search and its filters in one box; each side's heading shows its slots. -->
               <div v-if="!stacked" :class="$style.searchBox" :title="slotText" data-tab-still data-craft-slots :data-craft-slots-text="slotText">
                 <i class="fas fa-search" :class="$style.searchIcon" />
                 <input v-model="modQuery" :class="$style.searchInput" placeholder="Search mods or essences…" data-craft-mod-search>
                 <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="[$style.inChip, { on: filter === f.value }]" :data-craft-filter="f.value" @click="filterTo(f.value)">{{ f.label }}</button>
               </div>
-              <!-- Where the mod data comes from, on hover only (Guy, 19 Dec) -->
+              <!-- Where the mod data comes from, on hover only -->
               <i v-if="dataSource" :class="[css.help, $style.dataInfo]" :title="`Data: ${dataSource}`" data-tab-still data-craft-data-source>i</i>
           </div>
 
@@ -143,7 +143,7 @@
             <span v-else class="w-faint">none</span>
           </div>
 
-          <!-- Two boxes that never move (Guy, 24 Dec, layout A): Prefixes and Suffixes, or what the held currency does. -->
+          <!-- Two boxes that never move (layout A): Prefixes and Suffixes, or what the held currency does. -->
           <div v-if="!stacked" :class="$style.sides" data-craft-boxes>
             <CraftHeldBoxes
               v-if="view !== 'mods'" :corrupting="view === 'held' ? corrupting : null" :lit="hoverOutcome" :matches="matches"
@@ -151,7 +151,7 @@
             <template v-else>
               <div v-for="side in SIDES" :key="side" data-craft-box :class="[css.side, css.box, isShut(`side|${side}`) && css.shut, slots[side].full && css.sideFull]" :data-craft-side="side">
                 <div :class="css.sideHead" data-craft-fold @click="flip(`side|${side}`)"><span><span :class="css.fold"><WFoldCaret :open="!isShut(`side|${side}`)" /></span>{{ side === 'prefix' ? 'Prefixes' : 'Suffixes' }}</span><span v-if="listOf(side).length" :class="$style.listNote" class="w-dim" data-craft-list-note><span v-if="!pool?.weighted && !hasChances(outcome)" :class="[css.chip, css.badge]" style="--tone: var(--w-text-dim)" title="No spawn weights are known for this kind of item, so Craft can't say how likely each mod is. Every mod that fits can still roll." data-craft-odds-unknown>odds unknown</span><template v-else>{{ hasChances(outcome) ? `chance per ${shortName(action!)}` : 'share of the pool' }} <i v-if="!hasChances(outcome)" :class="css.help" title="Each mod's spawn weight against every mod this item can roll. Open a row for its tiers; click a tier to add it while the item has room." @click.stop>?</i></template></span><span v-if="sideChance[side]" :class="css.chance" :data-craft-side-chance="side">{{ pct(sideChance[side]!) }}</span><span :class="[css.pips, slots[side].full && css.pipsFull]" :title="`${side === 'prefix' ? 'Prefixes' : 'Suffixes'} ${slots[side].text}`" :data-craft-side-use="slots[side].text"><i v-if="slots[side].full" class="fas fa-lock" :class="$style.sideLock" /><b v-for="n in slots[side].limit" :key="n" :class="n > slots[side].used && css.pipEmpty" /></span></div>
-                <!-- One list per side (Guy, 16 Dec): the item's mods green in place, a lock where a mod can't roll now, essence-only mods in purple -->
+                <!-- One list per side: the item's mods green in place, a lock where a mod can't roll now, essence-only mods in purple -->
                 <section v-if="listOf(side).length" :class="[css.group, isShut(`m|${side}`) && css.shut, isLit(`m|${side}`) && $style.lit]" :style="{ '--row-cols': layoutCols(layouts[side]) }" data-craft-list :data-craft-group="side" :data-craft-cols="layoutCols(layouts[side])">
                   <div
                     v-for="r in listOf(side)" :key="r.key"
@@ -176,7 +176,7 @@
                         style="--tone: #c98bff"
                         :data-craft-row-essence="r.badge === 'Alloy' ? 'Alloy' : 'Essence'"
                         :aria-label="r.badge === 'Alloy' ? 'Alloy' : 'Essence'"><WIcon :item="essenceOf(r)!" size="sm" fallback="fas fa-flask" title="" /></span>
-                      <!-- The item's own mods keep their green tier box; the rest show their tiers as quiet text, T kept (Guy, 19 Dec). -->
+                      <!-- The item's own mods keep their green tier box; the rest show their tiers as quiet text, T kept. -->
                       <span v-else-if="r.state === 'on'" :class="[css.badge, css.chip]" style="--tone: var(--w-up)">{{ tierLabel(r) }}</span>
                       <span v-else :class="[css.badge, $style.tierText]" data-craft-tier-text>{{ tierLabel(r) }}</span>
                       </template>
@@ -198,8 +198,8 @@
                         data-craft-on-note
                         :data-craft-remove="removable(r) ? '' : undefined"
                         @click="removable(r) && removeRowMod(r, $event)"><span :class="css.onWord">on item</span><span v-if="removable(r)" :class="css.rmWord"><i class="fas fa-xmark" /> remove</span></span>
-                      <!-- Why it can't roll (Guy, 19 Dec, pick A): a full side fades its rows and keeps their odds;
-                           a mod group on the item is a link, a too-low item level its level, a too-high grade the grade. -->
+                      <!-- Why it can't roll: a full side fades its rows and keeps their odds; a mod group on the item is a
+                           link, a too-low item level its level, a too-high grade the grade. -->
                       <span v-else-if="lockOf(r) && markOf(r) !== 'full'" :class="$style.lock" :title="lockOf(r)!" data-craft-lock :data-craft-lock-kind="markOf(r)">
                         <i v-if="markOf(r) === 'group'" class="fas fa-link" />
                         <template v-else-if="markOf(r) === 'level'">ilvl {{ r.needLevel }}</template>
@@ -278,8 +278,8 @@
           </div>
           <CraftRolls v-if="stacked" :stats="divineStats" :rolls="rolls" />
           <CraftSockets v-if="game === 'poe2' && (item.sockets || (runes.length && canSocket(item.itemClass)))" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :max="Math.max(MAX_SOCKETS, steps[0].item.sockets)" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" @sockets="by => push(socketStep(item!, by))" @unsocket="takeRune" @empty="push(emptySocketsStep(item!))" />
-          <!-- A unique in one view (Guy, 20 Dec, pick A): Implicits, Rolls, Socketed, then what corrupting it can do;
-               a corrupting orb in hand lights its own part. -->
+          <!-- A unique in one view: Implicits, Rolls, Socketed, then what corrupting it can do; a corrupting orb in
+               hand lights its own part. -->
           <div v-if="stacked && corruptBlocks.length" :class="[css.side, isShut('vaal') && css.shut]" data-craft-unique-vaal>
             <div :class="css.sideHead" data-craft-fold @click="flip('vaal')"><span><span :class="css.fold"><WFoldCaret :open="!isShut('vaal')" /></span>Corruption</span><span :class="css.use">{{ item.corrupted ? 'Corrupted' : '' }}</span></div>
             <div v-if="!corruptBlocks.some(b => b.outcomes.length)" class="w-dim" :class="css.small" data-craft-vaal-none>{{ corruptBlocks[0].note }}</div>
@@ -478,9 +478,9 @@ function begin (first: SimItem, label: string, note: string) {
   drop()
 }
 
-// The item setup (Guy, 16 Dec)
-// Each base's level, weapon numbers and implicits, for the base list and a
-// base started from scratch (PoE 1: the tooltip files; PoE 2: base-drops.json).
+// The item setup Each base's level, weapon numbers and implicits, for the base
+// list and a base started from scratch (PoE 1: the tooltip files; PoE 2:
+// base-drops.json).
 const statsOf = shallowRef<StatsOf | undefined>(undefined)
 async function loadStats () {
   try {
@@ -549,7 +549,7 @@ function ownImplicits (base: string, text = copy.value) {
   const own = implicitLines(text)
   return own.length ? own : statsOf.value?.(base)?.implicits?.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$2')) ?? []
 }
-// The item to set a rarity on: uncorrupted, or a unique's white base (Guy, 24 Dec).
+// The item to set a rarity on: uncorrupted, or a unique's white base.
 const cleanItem = computed<SimItem | null>(() => {
   const now = item.value
   if (!now) return null
@@ -565,8 +565,8 @@ function uncorrupt () {
   const i = item.value
   if (i?.corrupted) push(uncorruptStep(i, ownImplicits(i.base)))
 }
-// Quality (Guy, 17 Dec): weapons and armour, where it changes the numbers.
-// A scratch item and Back to white start at 20%; a hovered item keeps its own.
+// Quality: weapons and armour, where it changes the numbers. A scratch item
+// and Back to white start at 20%; a hovered item keeps its own.
 const hasQuality = computed(() => !!baseNumbers.value.weapon || !!baseNumbers.value.defence)
 function setQuality (q: number) {
   const i = item.value
@@ -614,7 +614,7 @@ async function loadPoe2Extras (itemClass: string) {
 }
 
 // Anoint (PoE 1, three oils) or Instil (PoE 2, three Distilled Emotions) an
-// amulet (Guy, 18 Dec, pick A). The recipes load once an amulet shows.
+// amulet. The recipes load once an amulet shows.
 const anointList = shallowRef<AnointRecipe[] | null>(null)
 let anointAsked = false
 // Asked again on the next item after a failed load.
@@ -742,7 +742,7 @@ const held = shallowRef(false)
 const fx = shallowRef<{ x: number, y: number, key: number, name: string } | null>(null)
 const scale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
 // Clicking the picked orb again lets it go: no longer held, lit, or filtering
-// the lists (Guy, 17 Dec: putting it down left it lit and still in use).
+// the lists (putting it down left it lit and still in use).
 function letGo () {
   drop()
   // What it did goes with it: the mods again.
@@ -992,8 +992,8 @@ const rolls = computed(() => item.value ? rollRows(item.value) : [])
 const divineStats = computed(() => showRolls.value && item.value ? divineOutcome(item.value, i => totalsOf(i, baseNumbers.value, runes.value), Math.random).filter(s => s.best - s.worst > 0.05) : [])
 const implicits = computed(() => item.value?.implicits ?? (copy.value ? implicitLines(copy.value) : []))
 
-// Hovering an outcome (Guy, 17 Dec, pick A): the card lights the lines it can
-// hit, and a dashed line shows where an added one lands. Nothing moves.
+// Hovering an outcome: the card lights the lines it can hit, and a dashed
+// line shows where an added one lands. Nothing moves.
 const hoverOutcome = shallowRef<string | null>(null)
 const useHover = shallowRef(false)
 const glow = computed<'all' | ItemMod[] | null>(() => {
@@ -1076,9 +1076,9 @@ const takesEssence = (e: EssenceMod) => {
   const p = pool.value
   return !!i && !!p && essenceOutcome(i, p, e, essenceActionOf(e)).ok
 }
-// One list per side (Guy, 16 Dec): every mod in one steady order (by spawn
-// weight), the item's own in place, essence-only ones last. A filter chip, the
-// search and, while a Bloodvial or a lord's bone is held, its own list narrow it.
+// One list per side: every mod in one steady order (by spawn weight), the item's
+// own in place, essence-only ones last. A filter chip, the search and, while a
+// Bloodvial or a lord's bone is held, its own list narrow it.
 const lists = computed(() => bySide(side => rowsOf.value[side]
   .filter(r => (filter.value === 'all' || r.state === filter.value) && matches(r.text) && inFocus(rowKey(r)))
   .sort((a, b) => Number(a.key.includes('|essence|')) - Number(b.key.includes('|essence|')) || (b.weight ?? 0) - (a.weight ?? 0))))
@@ -1118,7 +1118,7 @@ const corrupting = computed(() => heldCorrupting(action.value?.op, item.value, c
 const corruptList = computed(() => corrupting.value.outcomes)
 const corruptBlocks = computed(() => item.value && stacked.value ? uniqueBlocks(item.value, corruptWith.value) : [])
 
-// A unique has no mod list: one stacked view, no tabs (Guy, 20 Dec, pick A).
+// A unique has no mod list: one stacked view, no tabs.
 const stacked = computed(() => item.value?.rarity === 'unique')
 const showRolls = computed(() => tab.value === 'rolls' || stacked.value)
 // What the two boxes show. Nothing corrupting in hand any more, or no rolls: the mods.
@@ -1165,7 +1165,7 @@ const corruptHeld = computed(() => corrupts(action.value?.op))
 
 // What the picked currency touches: those sections light up and unfold.
 const lit = computed(() => litBy(action.value, essence.value, outcome.value))
-// Held, what it can't touch fades and keeps its place (Guy, 24 Dec, pick B).
+// Held, what it can't touch fades and keeps its place.
 const focusKeys = computed(() => {
   const o = outcome.value
   if (!held.value || !o || essence.value) return null
@@ -1187,18 +1187,18 @@ const isLit = (k: string) => isLitBy(lit.value, k) || (!!hoverRune.value?.effect
 function unfoldLit () {
   nextTick(() => { for (const k of lit.value.flatMap(foldsOver)) shut[k] = false })
 }
-// The essence grid under the card (Guy, 17 Dec, pick A); the rail button folds it.
+// The essence grid under the card; the rail button folds it.
 const essencesOpen = computed(() => !isShut('ess'))
 const essenceList = computed(() => [...pool.value?.essences ?? []].sort((a, b) => a.family.localeCompare(b.family) || b.level - a.level || a.essence.localeCompare(b.essence)))
 // The search box narrows the grid too.
 const essenceShown = computed(() => essenceList.value.filter(e => matches(`${e.essence} ${e.text}`)))
-// The rail's Essence button shows a real essence (Guy, 17 Dec, pick A): the
-// held one, else the best this item takes.
+// The rail's Essence button shows a real essence: the held one, else the
+// best this item takes.
 const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.value?.essence) ??
   [...essenceList.value].filter(e => !e.alloy).sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
   essenceList.value.find(e => !e.alloy)?.essence ?? 'Essence of Greed')
 
-// Click a line to put it on the item, while its side has room, or would on a Magic or Rare one (Guy, 24 Dec).
+// Click a line to put it on the item, while its side has room, or would on a Magic or Rare one.
 const roomFor = (g: Gen, rare = false) => !!item.value && !item.value.corrupted && !!rarityFor(item.value, g, rare)
 const fits = (r: ModRow) => r.state === 'can' || (r.state === 'blocked' && r.lock === 'full')
 const addable = (r: ModRow) => fits(r) && roomFor(r.gen) && (!!r.mod || r.tiers.filter(t => !t.tooHigh).length === 1)
@@ -1208,8 +1208,8 @@ function rowClick (r: ModRow) {
   else if (r.tiers.length > 1) toggle(r.key)
   else if (addable(r)) addMod(r.mod ?? r.tiers.find(t => !t.tooHigh)!.mod)
 }
-// A mod on the item comes off by hand from its row (Guy, 18 Dec), as the card's
-// right-click Remove does; a fractured one stays, as in the game.
+// A mod on the item comes off by hand from its row, as the card's right-click
+// Remove does; a fractured one stays, as in the game.
 const removable = (r: ModRow) => r.state === 'on' && !!r.onMod && !r.onMod.fractured && !!item.value?.mods.includes(r.onMod)
 function removeRowMod (r: ModRow, e: MouseEvent) {
   e.stopPropagation()
@@ -1240,14 +1240,14 @@ watch(() => props.press, (p) => { if (p) { craftKeys.own(); read(p) } }, { immed
 .flagStep { color: var(--w-gold, #d9b25a); }
 .link { width: 8px; height: 1px; flex: none; background: var(--w-frame, var(--w-border)); }
 .stepOn { border-color: var(--w-frame-lit, var(--w-accent)); background: var(--w-chip-on, transparent); box-shadow: 0 0 0 1px var(--w-frame-lit, var(--w-accent)), 0 0 8px rgba(227, 183, 95, 0.35); }
-/* The left column a little narrower (Guy, 17 Dec): the mod rows get the room. */
+/* The left column a little narrower: the mod rows get the room. */
 .layout { display: grid; grid-template-columns: auto var(--left-w, minmax(18rem, 22rem)) minmax(0, 1fr); gap: var(--w-s3); flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 /* The resize bar sits in the gap left of the lists, the full height of the layout. */
 .layout > .main { grid-row: 1; grid-column: 3; }
 .split { grid-row: 1; grid-column: 3; align-self: stretch; justify-self: start; width: var(--w-s3); margin-left: calc(-1 * var(--w-s3)); cursor: col-resize; touch-action: none; position: relative; z-index: 1; }
 .split::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); border-radius: 1px; background: transparent; transition: background 0.12s; }
 .split:hover::after, .split.dragging::after { background: var(--w-gold, #d9b25a); opacity: 0.6; }
-/* The window keeps one height; the left column and each box on the right scroll on their own (Guy, 24 Dec, layout A). */
+/* The window keeps one height; the left column and each box on the right scroll on their own (layout A). */
 .left { display: flex; flex-direction: column; gap: var(--w-s2); min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
 .left > * { flex: none; }
 .tierText { justify-self: start; align-self: center; color: var(--w-text-faint, #6a6256); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-family: var(--w-num-face, inherit); }
@@ -1288,10 +1288,10 @@ watch(() => props.press, (p) => { if (p) { craftKeys.own(); read(p) } }, { immed
 .main > .sides { flex: 1 0 20rem; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--w-s2); }
 /* The runes under the boxes: folded they are a heading; open, a box of one height too. */
 .main > .sockets { max-height: 40%; }
-/* Side by side from 36rem (Guy, 17 Dec): the essences left this column, so its rows are short. */
+/* Side by side from 36rem: the essences left this column, so its rows are short. */
 @container (min-width: 36rem) { .main > .sides { flex-basis: 10rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } }
 .pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }
-/* Lists whose rows never fold drop the caret column (Guy, 20 Dec, pick A). */
+/* Lists whose rows never fold drop the caret column. */
 /* A held bone's own mods come right under the side's heading, over the mods it shares with the item. */
 .first { order: -1; }
 :has(> .first) > [data-craft-fold]:first-child { order: -2; }

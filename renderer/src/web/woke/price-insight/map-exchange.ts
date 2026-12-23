@@ -1,10 +1,10 @@
-// woke: the bulk exchange entry a map trades under (WOKEPOET-523). Maps have no
-// exchange tag in APT's data, so the price check only ever searched the 100
-// cheapest single listings. The exchange lists each seller once with their stock
-// (Covens, 2026-11-24: the Memory-Influenced T16 entry had sellers with 1,000+
-// maps at 50-70c, past every listing the trade search showed).
-// Ids from https://www.pathofexile.com/api/trade/data/static, "Maps" and
-// "Shaper, Conqueror & Elder Maps".
+// woke: the bulk exchange entry a map trades under. Maps have no exchange tag in
+// APT's data, so the price check only ever searched the 100 cheapest single
+// listings. The exchange lists each seller once with their stock (Covens,
+// 2026-11-24: the Memory-Influenced T16 entry had sellers with 1,000+ maps at
+// 50-70c, past every listing the trade search showed). Ids from
+// https://www.pathofexile.com/api/trade/data/static, "Maps" and "Shaper,
+// Conqueror & Elder Maps".
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'

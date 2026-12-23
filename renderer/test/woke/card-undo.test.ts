@@ -101,9 +101,9 @@ describe('Alt+F card Undo', () => {
     scope.stop()
   })
 
-  // CI on a slow runner (2026-12-02): a bias reset and a typed price within
-  // the editor's half second of gathering made one step, so the reset never
-  // cancelled the bias and the card read "Unsaved · 3 changes" for one.
+  // CI on a slow runner: a bias reset and a typed price within the editor's
+  // half second of gathering made one step, so the reset never cancelled
+  // the bias and the card read "Unsaved · 3 changes" for one.
   it('a change put back just before the next one still cancels out', async () => {
     const f = fakeStore()
     const scope = effectScope()

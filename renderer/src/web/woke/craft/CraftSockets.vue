@@ -59,7 +59,7 @@ const GROUPS: Array<[RuneGroup, string, string]> = [
   ['core', 'Soul cores', ''],
   ['other', 'Idols and others', '']
 ]
-// On a unique, runes that only change crafting fold away at the end (Guy, 20 Dec, pick B).
+// On a unique, runes that only change crafting fold away at the end.
 const groups = computed(() => {
   const away = props.item.rarity === 'unique' ? props.runes.filter(craftOnly) : []
   const kept = props.runes.filter(r => !away.includes(r))

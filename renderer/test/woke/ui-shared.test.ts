@@ -191,7 +191,7 @@ describe('net worth on the shared pieces', () => {
   it('folds its sections with WFoldHead and its lists with WFoldCaret', () => {
     const s = src('net-worth/NetWorthPanel.vue')
     expect(s).not.toMatch(/fa-chevron-(down|right)/)
-    // No hand-made fold button; the side column's sections fold by their chips (pick A).
+    // No hand-made fold button; the side column's sections fold by their chips.
     expect(s).not.toMatch(/<button[^>]*@click="flipFold\(/)
     expect(s).toContain('@click="flipFold(c.id)"')
     // Chart and Per hour (folded and open), Session, Details.

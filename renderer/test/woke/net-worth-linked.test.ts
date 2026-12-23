@@ -1,7 +1,7 @@
 // Net worth: a unique with 5 or 6 links takes poe.ninja's row for that many,
-// on real Covens prices (2026-12-01). Those rows name the base first
-// ("Imperial Bow, 6L"), so they were never found: a 6-linked Wing of the
-// Wyvern counted as an unlinked one, 35.9c for 522c.
+// on real Covens prices. Those rows name the base first ("Imperial Bow,
+// 6L"), so they were never found: a 6-linked Wing of the Wyvern counted as
+// an unlinked one, 35.9c for 522c.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import * as Data from '@/assets/data'

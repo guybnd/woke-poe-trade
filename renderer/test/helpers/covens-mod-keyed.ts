@@ -1,5 +1,5 @@
-// Real poe.ninja rows (Covens, 2026-12-20) for the uniques it prices only by
-// a mod: Mageblood by flask count, Grand Spectrum by kind, Forbidden jewels by
+// Real poe.ninja rows (Covens) for the uniques it prices only by a mod:
+// Mageblood by flask count, Grand Spectrum by kind, Forbidden jewels by
 // notable (ForbiddenJewel), Coven Queen's Crown by effect. A lookup that
 // answers like Prices.ts findPriceByQuery / findPricesByName, by namespace.
 import { readFileSync } from 'node:fs'

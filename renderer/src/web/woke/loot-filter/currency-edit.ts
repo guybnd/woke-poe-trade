@@ -77,7 +77,7 @@ export function setItemStep (c: Has<'items'>, name: string, step: CStep | null) 
   setItemField(c, name, 'step', step)
 }
 
-// Collecting (Guy's star N): at least Normal, at any stack.
+// Collecting: at least Normal, at any stack.
 export function toggleCollect (c: Has<'items'>, name: string) {
   setItemField(c, name, 'min', c.items[name]?.min ? null : 2)
 }

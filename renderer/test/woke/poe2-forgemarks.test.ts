@@ -1,14 +1,14 @@
-// Guy's price check of Crimson Leather (PoE 2 1.0, 2026-12-12) showed only the
-// bulk sellers: poe.ninja files 1.0's Forgemarks & Bloodmarks in a category we
-// didn't ask for then, so the item had no poe.ninja price, and with none the price
-// check skips its currency view (poe.ninja card, chart, held search). The trade
-// site's exchange groups now name the categories (poe2/exchange-groups.ts). The whole
-// path a price check takes, on a real copy of the item: its row, Prices.ts's
-// lookup, and the hold that shows poe.ninja's card instead of searching.
-// Patch 1.0.1 (2026-12-17) renamed it Sanguar Thread; poe.ninja's reply (the
-// fixture, as on 1.0's first day) still names it Crimson Leather, so the row is
-// priced under the game's new name (poe2/ninja.ts NINJA_RENAMED).
-// PoE 1: a currency still prices from its one dense overview, no PoE 2 asks.
+// Guy's price check of Crimson Leather (PoE 2 1.0) showed only the bulk sellers:
+// poe.ninja files 1.0's Forgemarks & Bloodmarks in a category we didn't ask for then,
+// so the item had no poe.ninja price, and with none the price check skips its
+// currency view (poe.ninja card, chart, held search). The trade site's exchange
+// groups now name the categories (poe2/exchange-groups.ts). The whole path a price
+// check takes, on a real copy of the item: its row, Prices.ts's lookup, and the hold
+// that shows poe.ninja's card instead of searching. Patch 1.0.1 renamed it Sanguar
+// Thread; poe.ninja's reply (the fixture, as on 1.0's first day) still names it
+// Crimson Leather, so the row is priced under the game's new name (poe2/ninja.ts
+// NINJA_RENAMED). PoE 1: a currency still prices from its one dense overview, no PoE
+// 2 asks.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 import * as Data from '@/assets/data'

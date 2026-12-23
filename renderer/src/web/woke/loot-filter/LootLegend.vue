@@ -1,7 +1,7 @@
 <template>
-  <!-- One legend for everything (Guy 2026-11-29, idea 7): each class's
-       sections from Small to Tink with their map icon, from your own Loot
-       settings; Rare gear has its own legend. -->
+  <!-- One legend for everything (idea 7): each class's sections from Small
+       to Tink with their map icon, from your own Loot settings; Rare gear
+       has its own legend. -->
   <div :class="$style.wrap" data-loot-legend>
     <div :class="$style.tabs" role="tablist">
       <button v-for="k in KINDS" :key="k.id" type="button" role="tab" :aria-selected="kind === k.id" :class="[$style.tab, { [$style.on]: kind === k.id }]" :data-legend-kind="k.id" @click="kind = k.id">

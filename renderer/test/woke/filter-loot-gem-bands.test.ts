@@ -1,4 +1,4 @@
-// Gem folds split by level and quality, corrupted first (Guy 2026-11-28: "these sections very dense").
+// Gem folds split by level and quality, corrupted first ("these sections very dense").
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import type { CStep, ItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import { gemBaseName } from '@/web/woke/loot-filter/gem-bases'

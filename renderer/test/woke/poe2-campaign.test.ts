@@ -79,7 +79,7 @@ describe('PoE 2 campaign route', () => {
     const under = poe2LevelPill(1, 3, 'G1_5', false)
     expect(under.band).toBe('edge')
     expect(under.label).toBe('−2 · 2–4')
-    // The square chip says the range (pick C4); the gap stays in the label and hover.
+    // The square chip says the range; the gap stays in the label and hover.
     expect(under.chip).toBe('2–4')
     expect(poe2LevelPill(4, 3, 'G1_5', false).band).toBe('safe')
     // No suggestion for a town: the gap only.

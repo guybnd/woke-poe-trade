@@ -1,5 +1,5 @@
-// "Show mods" says each mod under a total is a prefix or suffix: the heading
-// names the side, not only "Explicit" (affix audit, Dec 21). Real items, both games.
+// "Show mods" says each mod under a total is a prefix or suffix: the heading names
+// the side, not only "Explicit" (affix audit). Real items, both games.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { resolve } from 'path'

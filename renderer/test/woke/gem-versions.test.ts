@@ -125,7 +125,7 @@ describe('gem versions', () => {
   })
 })
 
-// The folded line's range bar and the table's marks (Guy's pick A, 2026-12-20).
+// The folded line's range bar and the table's marks.
 describe('gem versions range and rows', () => {
   const own = { vaal: false, level: 21, quality: 20, corrupted: true }
 

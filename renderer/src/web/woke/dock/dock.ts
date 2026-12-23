@@ -167,7 +167,7 @@ export interface DockConfig {
 }
 
 export const DEFAULT_DOCK: DockConfig = {
-  // Bottom middle, above the experience bar, between flasks and skills (Guy, 2026-12-23).
+  // Bottom middle, above the experience bar, between flasks and skills.
   x: 50,
   y: 92,
   centred: true,
@@ -208,7 +208,7 @@ export function closeTip (id: string) {
   saveDock()
 }
 
-// Guy's pick (21 Dec 2026): a message counts down for 30 seconds, unless closed.
+// A message counts down for 30 seconds, unless closed.
 export const DEFAULT_MESSAGE_SECONDS = 30
 export function messageMs (): number {
   return (dockConfig().messageSeconds ?? DEFAULT_MESSAGE_SECONDS) * 1000

@@ -1,5 +1,5 @@
 // A catalysed row's slider stripes the part only catalysed items reach, and says so
-// once the min leaves out every item without catalyst quality (Guy's pick B).
+// once the min leaves out every item without catalyst quality.
 import { test, expect, pickedMod } from './harness'
 import { CATALYSED_RING, poe2League, routePoe2 } from './poe2-world'
 

@@ -136,7 +136,7 @@ function topRows (item: ParsedItem, opts: PresetOptions, base: boolean): StatFil
   const rows: StatFilter[] = []
   if (item.spirit && !base) rows.push(spiritRow(item, ctx))
   // Gear with no sockets gets the row too, at 0 and off, so a search can ask
-  // for sockets the item hasn't got (Guy's pick A, 22 Dec): the Sockets box.
+  // for sockets the item hasn't got: the Sockets box.
   if (item.runeSockets || takesRuneSockets(item)) {
     const n = item.runeSockets ?? 0
     const extra = n > usualRuneSockets(item)

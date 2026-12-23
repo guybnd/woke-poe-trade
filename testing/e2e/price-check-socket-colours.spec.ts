@@ -1,5 +1,5 @@
-// Socket colour tiles (Guy's pick B): a Skin of the Lords searches its colours by default,
-// listings show their colours as dots, and right-click on Links offers the tiles on any linked item.
+// Socket colour tiles: a Skin of the Lords searches its colours by default, listings show their
+// colours as dots, and right-click on Links offers the tiles on any linked item.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 

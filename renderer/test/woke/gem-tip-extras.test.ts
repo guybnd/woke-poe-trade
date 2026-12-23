@@ -1,4 +1,4 @@
-// A gem tooltip's version prices and where to get it (tooltip audit pick I5).
+// A gem tooltip's version prices and where to get it.
 import { describe, expect, it } from 'vitest'
 import { gemLadder, gemSource } from '@/web/woke/ui/tooltip/gem-tip-extras'
 import table from '@/web/woke/pob-builds/gem-sources.json'

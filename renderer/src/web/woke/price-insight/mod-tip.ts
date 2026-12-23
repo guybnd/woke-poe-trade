@@ -1,7 +1,7 @@
 // The hover tooltip of a price check mod row (Guy's picks G5 and I1 in the
-// tooltip audit, 2026-11-25): every tier of the row's mod on this item class,
-// with the item level each needs and the row's own lit, and the crafting
-// bench's version of the same line. From public/data/mod-tiers.json and
+// tooltip audit): every tier of the row's mod on this item class, with the
+// item level each needs and the row's own lit, and the crafting bench's
+// version of the same line. From public/data/mod-tiers.json and
 // public/data/craft-data.json; no trade search. Loaded on the first hover.
 import type { ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -226,7 +226,7 @@ async function eldritchTip (item: ParsedItem, f: StatFilter): Promise<ModTip | n
   }
 }
 
-/** How high a price check roll box's wheel may go (WOKEPOET-1039): the top of
+/** How high a price check roll box's wheel may go: the top of
  *  the mod's best tier, never below the copy's own bound. Null when there's
  *  nothing to raise: no range, a negated roll, or no tiers for the mod. The
  *  tooltip gives the tier list 1.5 s; the wheel waits for it (PoE 2's is bigger). */

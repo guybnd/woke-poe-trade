@@ -7,7 +7,7 @@
       @click="pick(opt.value)">
       <i v-if="opt.icon" :class="[opt.icon, $style.icon]" aria-hidden="true" />{{ opt.label }}<WKbd v-if="opt.keys" :keys="opt.keys" :class="$style.keys" /><span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
-    <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked (pick C, 22 Dec). -->
+    <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked. -->
     <span class="w-tab-lit" :data-glide="glide ? '' : undefined" :style="marker ?? undefined" aria-hidden="true" />
   </div>
 </template>
@@ -26,14 +26,14 @@ const props = defineProps<{
   // glyph before the name (FA classes). keys: the tab's hotkey as key caps after it.
   options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef, icon?: string, keys?: string | null }>
   // Counts as a small gold badge instead of faint text (the Loot filter's
-  // tabs, Guy's pick, WOKEPOET-1093): something waiting, not a figure.
+  // tabs): something waiting, not a figure.
   badges?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 
 const bar = shallowRef<HTMLElement | null>(null)
 
-// A click on another tab slides its page in from that tab's side (pick C, 22 Dec).
+// A click on another tab slides its page in from that tab's side.
 function pick (value: string) {
   const from = props.options.findIndex(o => o.value === props.modelValue)
   const to = props.options.findIndex(o => o.value === value)

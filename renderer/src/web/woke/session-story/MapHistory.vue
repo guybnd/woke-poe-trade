@@ -8,7 +8,7 @@
     <GhostRows v-else-if="!inView.length && !looseDeaths.length" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Run a map"
       tip="Maps show here as you run them. They're read from the game's log." />
     <template v-else>
-      <!-- Four fixed cells (Guy's pick a2 A); the range is the switch above, named in the Maps tip. -->
+      <!-- Four fixed cells; the range is the switch above, named in the Maps tip. -->
       <div class="flex items-center gap-2">
         <div :class="$style.cells" class="w-num" data-history-summary>
           <div data-cell="maps" :title="`Maps ${rangeText}`"><span :class="$style.k">Maps</span><b>{{ mapCount }}</b></div>

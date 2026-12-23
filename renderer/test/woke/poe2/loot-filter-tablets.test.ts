@@ -1,7 +1,7 @@
 // Precursor tablets (PoE 2) show at every strictness, priced or not. poe.ninja
 // prices no plain tablet, and since PR 1557 the day-one table guesses none, so
-// nothing about a tablet's price may hide it (Guy, 15 Dec: are tablets always
-// shown?). Our PoE 2 filter, real tablets.
+// nothing about a tablet's price may hide it (are tablets always shown?). Our
+// PoE 2 filter, real tablets.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { LEVEL_IDS } from '@/web/woke/loot-filter/strictness'
 import { fixture } from '../../helpers/game-data'

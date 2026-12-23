@@ -1,7 +1,7 @@
-// Disenchant's filter chips (Guy's polish pick A, 2026-12-20): one row of
-// chips with game art instead of a sentence of boxes. Each chip shows its
-// number, or "any" when it limits nothing, and turns into a number box when
-// clicked. These read what was typed the way the old boxes did.
+// Disenchant's filter chips: one row of chips with game art instead of a
+// sentence of boxes. Each chip shows its number, or "any" when it limits
+// nothing, and turns into a number box when clicked. These read what was
+// typed the way the old boxes did.
 
 export type ChipKind = 'floor' | 'limit'
 

@@ -24,8 +24,8 @@ const store = useDeckStore()
 const { price, deckChaos, divine } = useDeckPrices()
 watch(isDeck, (on) => { if (on) store.load() }, { immediate: true })
 
-// The fact, not a verdict word (Guy's pick D1, 2026-11-30): what your opens were worth.
-// The colour says open (green), only with a big hit (amber) or sell (grey); the why is in the hover.
+// The fact, not a verdict word: what your opens were worth. The colour says open (green), only with
+// a big hit (amber) or sell (grey); the why is in the hover.
 
 const v = computed(() => {
   if (!isDeck.value || deckChaos.value == null) return null

@@ -1,9 +1,9 @@
-// Farming templates (Guy's pick F, 2026-11-24): what you farm, saved from the
-// map strip's current picks and offered as a Farming button beside Currency,
-// Maps & Threads and Any. A template keeps which number tiles are on, how close
-// each min sits to the map's own value, the map kind, and the mods set to Not.
-// Saved on the Map mods window's config; the last one picked is used for the
-// next maps, like the built-in goals (goal-config.ts).
+// Farming templates: what you farm, saved from the map strip's current picks
+// and offered as a Farming button beside Currency, Maps & Threads and Any. A
+// template keeps which number tiles are on, how close each min sits to the
+// map's own value, the map kind, and the mods set to Not. Saved on the Map mods
+// window's config; the last one picked is used for the next maps, like the
+// built-in goals (goal-config.ts).
 import { AppConfig } from '@/web/Config'
 import { STAT_BY_REF_V2 } from '@/assets/data'
 import type { TemplateNotMod } from '@/web/price-check/filters/interfaces'
@@ -18,8 +18,8 @@ export interface FarmTemplate {
   minPct?: Record<string, number>
   // The min for numbers the map hasn't got (added with +).
   extraMin?: Record<string, number>
-  // 2: saved after the goals stopped turning More X numbers on by themselves
-  // (2026-11-27), so every extraMin is one you added with +.
+  // 2: saved after the goals stopped turning More X numbers on by
+  // themselves, so every extraMin is one you added with +.
   extraV?: 2
   // The kind menu's choice: 'own' (the map's own kind), 'any', or a choice key.
   kind?: string

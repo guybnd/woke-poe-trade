@@ -198,6 +198,6 @@ test('price check of a Stacked Deck says whether to open or sell', async ({ over
   await overlay.copyItem('items/currency-stacked-deck.txt')
   const chip = overlay.widget('price-check').locator('[data-deck="verdict"]')
   await expect(chip).toBeVisible({ timeout: 15_000 })
-  // What your opens were worth, or the drop rates' guess before you have 100 (Guy's pick D1).
+  // What your opens were worth, or the drop rates' guess before you have 100.
   await expect(chip).toContainText(/(Your opens: |Drop rates: ~).+ avg/)
 })

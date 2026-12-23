@@ -1,6 +1,6 @@
-// Craft bug hunt (16 Dec), both games: the held currency's cursor follows the
-// currency picked; undo leaves presses another window took alone; a mod's menu
-// closes on undo; an unidentified copy asks to be identified.
+// Craft bug hunt, both games: the held currency's cursor follows the currency
+// picked; undo leaves presses another window took alone; a mod's menu closes
+// on undo; an unidentified copy asks to be identified.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }

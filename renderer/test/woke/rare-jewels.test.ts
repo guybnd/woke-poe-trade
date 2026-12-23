@@ -1,7 +1,7 @@
-// The Jewel searcher's Rare jewels tab (WOKEPOET-1066), PoE 1 side: the mod
-// list from public/data/jewel-mods.json, tags, the trade search, and a real
-// Cobalt Jewel's lines mapping to the trade ids the price check uses.
-// PoE 2: poe2/rare-jewels.test.ts.
+// The Jewel searcher's Rare jewels tab, PoE 1 side: the mod list from
+// public/data/jewel-mods.json, tags, the trade search, and a real Cobalt
+// Jewel's lines mapping to the trade ids the price check uses. PoE 2:
+// poe2/rare-jewels.test.ts.
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'

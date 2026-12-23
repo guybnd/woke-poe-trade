@@ -1,8 +1,8 @@
 <template>
-  <!-- A Map mods list waiting on its data file (Guy's pick A, map mods polish
-       2026-12-19): dim rows at the real row height while it loads, so nothing
-       jumps when the list arrives; after a failed read, the warning and a Try
-       again button, the same on every tab in PoE 1 and PoE 2. -->
+  <!-- A Map mods list waiting on its data file: dim rows at the real row
+       height while it loads, so nothing jumps when the list arrives; after a
+       failed read, the warning and a Try again button, the same on every tab
+       in PoE 1 and PoE 2. -->
   <WEmpty v-if="failed" icon="fas fa-exclamation-triangle" data-testid="map-mods-load-failed">
     Couldn't load {{ what }}.
     <template #actions><WButton size="sm" icon="fas fa-redo" @click="emit('retry')">Try again</WButton></template>

@@ -15,8 +15,8 @@
           <template v-else>From {{ when(startAt) }} <i class="fas fa-info-circle" :class="$style.info" title="The last stash read. To start earlier, click a point on the chart." /></template>
         </span>
       </div>
-      <!-- The kit (pick K1): last time's per-map costs for this name, priced
-           live where they came from the stash or poe.ninja. -->
+      <!-- The kit: last time's per-map costs for this name, priced live
+           where they came from the stash or poe.ninja. -->
       <div v-if="lastCosts.length && !craft" :class="$style.kit" data-run-kit>
         <div :class="$style.kitHead"><span :class="$style.caps">Kit, per map</span><span class="w-dim w-num text-xs">{{ amount(kitPerMap) }}<Coin :chaos="!divine" /> a map · from your last {{ name.trim() || 'Run' }} run</span></div>
         <!-- Each a shared profit line (ui/line-item.ts): ⊘ leaves it out of
@@ -31,7 +31,7 @@
       </div>
     </section>
 
-    <!-- The run going now, or a finished one you opened (pick L1: in and out side by side). -->
+    <!-- The run going now, or a finished one you opened (in and out side by side). -->
     <section v-if="shownRun && totals" :class="$style.card" data-run-card>
       <div :class="$style.head">
         <!-- A finished run you opened: back to the runs (and the mouse's back button). -->
@@ -55,7 +55,7 @@
       </div>
       <RunTimeBar :start-at="shownRun.startAt" :end="timeEnd" :maps="totals.runs" :unit="unit" :kept="shownRun.final?.time" @spent="spent = $event" />
 
-      <!-- A stopped run's summary (pick W1 + T1): opens on Stop. -->
+      <!-- A stopped run's summary: opens on Stop. -->
       <RunSummary v-if="showSummary && totals" :key="shownRun.id" :run="shownRun" :done="doc.done" :totals="totals" :per-hour="perHour" :spent="spent" :tips="tips" :divine="divine" :map-cost-keys="mapCostKeys" :league="league" @details="summaryId = null"
         @drop-price="dropPrice" @drop-out="(d, on) => leaveOut(rowKey.tally(d.key), on, d.name)" @drop-remove="d => d.manualId && removeManual(d.manualId)" />
       <div v-if="!showSummary && changedCount" :class="$style.changedBar">
@@ -143,7 +143,7 @@
       <div v-if="shownRun.tallyPartial" class="w-dim text-xs">Started in the past: small items before Start may be missing <i class="fas fa-info-circle" :class="$style.info" title="Reads before you pressed Start keep only their biggest changes." /></div>
     </section>
 
-    <!-- Finished runs compared (pick C2): one row a run, or by strategy. -->
+    <!-- Finished runs compared: one row a run, or by strategy. -->
     <section v-if="doc.done.length" :class="$style.past" data-past-runs data-goto-spot="past-runs">
       <div :class="$style.head">
         <span :class="$style.caps">Past runs</span>
@@ -184,9 +184,9 @@
 </template>
 
 <script setup lang="ts">
-// Strategy runs (WOKEPOET-515), the Runs view of Net worth: start a run from
-// the last read or a chart point, see profit since then with what got used
-// up, and look back at finished runs.
+// Strategy runs, the Runs view of Net worth: start a run from the last read
+// or a chart point, see profit since then with what got used up, and look
+// back at finished runs.
 import { computed, defineAsyncComponent, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { WButton, WChip, WLineActs, WSegmented, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
@@ -240,7 +240,7 @@ const live = computed(() => doc.value.live?.league === props.league ? doc.value.
 const opened = shallowRef<string | null>(null)
 const shownRun = computed<Run | null>(() => (opened.value ? doc.value.done.find(r => r.id === opened.value) : null) ?? live.value)
 watch(() => [shownRun.value?.id, shownRun.value?.stoppedAt], () => { refreshRunMaps(shownRun.value).catch(() => {}) }, { immediate: true })
-// The summary (pick W1): its own chunk, loaded when a run stops or you ask.
+// The summary: its own chunk, loaded when a run stops or you ask.
 const RunSummary = defineAsyncComponent(() => import('./RunSummary.vue'))
 const summaryId = shallowRef<string | null>(null)
 // The two views of a stopped run; data-* hooks for the e2e specs.
@@ -411,7 +411,7 @@ const totals = computed(() => {
   return runTotals(r, props.points, { maps, fights: shownFights(r, spent.value) }, now, mapCostKeys.value, outsideSums(outside.value))
 })
 const unit = computed(() => totals.value ? unitOf(totals.value.maps, totals.value.fights) : 'map')
-// Small sample (pick S1): few maps, or one drop over half the profit.
+// Small sample: few maps, or one drop over half the profit.
 const top = computed(() => shownRun.value ? topDrop(shownRun.value) : null)
 const sample = computed(() => totals.value ? smallSample(totals.value.runs, totals.value.profitChaos, top.value) : null)
 function sampleTextOf (runs: number, profit: number, t: TopDrop | null, s: SmallSample, one: string = unit.value): string {
@@ -461,7 +461,7 @@ const cameRaw = (r: TallyRow) => Math.abs(isOut(rowKey.tally(r.key)) ? r.netChao
 const cameTaken = (r: TallyRow) => Math.min(cameRaw(r), preOf(r)?.chaos ?? 0)
 const cameVal = (r: TallyRow) => cameRaw(r) - cameTaken(r)
 // The row shows the run's own part; how many is the stash's count less the
-// pre-run listings' (Guy's pick: "9 × Divine Orb +9.1", then the 16 crossed).
+// pre-run listings' ("9 × Divine Orb +9.1", then the 16 crossed).
 const cameCount = (r: TallyRow) => {
   const n = tallyCount(r)
   return preOf(r) ? Math.max(0, Math.round((n - preCount(r, true)) * 100) / 100) : n
@@ -493,15 +493,15 @@ watch(() => shownRun.value?.id, () => { usedShown.value = 8; cameShown.value = 8
 
 // ---------- start ----------
 const name = shallowRef('')
-// Start a crafting session (pick B) instead of a map run.
+// Start a crafting session instead of a map run.
 const craft = shallowRef(false)
 const pastNames = computed(() => [...new Set(doc.value.done.map(r => r.name))].filter(n => n !== 'Run').slice(0, 6))
 const lastPoint = computed(() => props.points[props.points.length - 1]?.at ?? null)
 const startAt = computed(() => props.from ?? lastPoint.value)
 const startTitle = 'Reads your Faustus listings (one trade search): what is listed now is from before the run'
 
-// The kit (pick K1): the costs typed for the same name last time come along,
-// less the ones you take off before Start.
+// The kit: the costs typed for the same name last time come along, less the
+// ones you take off before Start.
 const lastCosts = computed<CostLine[]>(() => lastCostsOf(name.value))
 const dropped = shallowRef<string[]>([])
 watch(name, () => { dropped.value = [] })
@@ -583,7 +583,7 @@ function removeId (id: string) {
   toast(`Deleted ${r.name}`)
 }
 
-// ---------- past runs compared (pick C2) ----------
+// ---------- past runs compared ----------
 const COLUMNS: Array<{ id: CompareSort, label: string, tip: string }> = [
   { id: 'new', label: 'Run', tip: 'Newest first' },
   { id: 'maps', label: 'Maps', tip: 'Most maps and boss fights first' },
@@ -666,8 +666,8 @@ function removeOnce (id: string) {
 .changedBar { display: flex; justify-content: flex-end; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--w-s2) calc(var(--w-s3) * 1.5); align-items: start; }
 /* One grid per column: every row (RunRow) and the head share its value
-   column (subgrid), so the totals and values line up (Guy, 2026-11-24). The
-   hover actions lie over the row and take no room. */
+   column (subgrid), so the totals and values line up. The hover actions lie
+   over the row and take no room. */
 .col { display: grid; grid-template-columns: 18px minmax(0, 1fr) max-content; column-gap: 6px; row-gap: 2px; align-content: start; min-width: 0; }
 .col > * { grid-column: 1 / -1; min-width: 0; }
 .col > [data-run-row], .col > .colHead { display: grid; grid-template-columns: subgrid; }

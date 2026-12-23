@@ -9,8 +9,8 @@
       <WButton v-if="view !== 'sales' && view !== 'listed'" size="sm" variant="ghost" icon="fas fa-layer-group" title="Choose which tabs to read" aria-label="Choose which tabs to read" :disabled="!status?.account || status?.running" @click="picking = true" />
       <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" title="Sections to show" aria-label="Sections to show" @click="openSections" />
     </template>
-    <!-- Your stash or your sales (pick C), as window tabs: in the title bar the
-         switch ran under the game look's title plaque. -->
+    <!-- Your stash or your sales, as window tabs: in the title bar the switch
+         ran under the game look's title plaque. -->
     <template #tabs>
       <WTabs v-model="view" :options="VIEW_OPTIONS" />
     </template>
@@ -21,7 +21,7 @@
       <WBanner :tone="status?.error?.kind === 'rate-limited' ? 'warn' : 'error'">{{ errorLine }}</WBanner>
     </template>
 
-    <!-- Listed at Faustus and not sold yet (pending.ts, pick B). -->
+    <!-- Listed at Faustus and not sold yet (pending.ts). -->
     <div v-if="view === 'listed'" :class="$style.body">
       <WEmpty v-if="!salesLeague" icon="fas fa-store">Pick a league under Settings › Game & league.</WEmpty>
       <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see your Faustus listings." />
@@ -44,7 +44,7 @@
       <RunsView :league="runLeague" :divine="divine" :points="ledger.points" :diffs="ledger.diffs" :lines="v.lines" :tips="tips" :from="runFrom" @clear-from="runFrom = null" />
     </div>
     <TabPicker v-else-if="showPicker" :key="status?.league ?? ''" :can-cancel="!needsPick" :remove-only="status?.skipped ?? 0" :running="status?.running === true" @done="onPicked" />
-    <!-- The first read: tab by tab (polish pick A). -->
+    <!-- The first read: tab by tab. -->
     <ReadProgress v-else-if="!v && status?.running" label="Reading your tabs" :done="status.progress?.done" :total="status.progress?.total" />
     <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see what your stash is worth." />
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
@@ -103,7 +103,7 @@
                 <template v-else>no ETA yet</template>
               </span>
               <span :class="$style.chartRight">
-                <!-- Maps behind the line (pick D): off until switched on. -->
+                <!-- Maps behind the line: off until switched on. -->
                 <button v-if="chartMode === 'total' && farming?.runs.length" type="button" :class="[$style.mapsBtn, { [$style.mapsOn]: mapsOn }]" :aria-pressed="mapsOn"
                   :title="mapsOn ? 'Hide your maps behind the line' : 'Show your maps behind the line'" data-chart-maps @click="config.chartMaps = !mapsOn">Maps</button>
                 <WSegmented v-model="range" :options="RANGE_OPTIONS" title="How far back the chart goes" data-time-window />
@@ -113,7 +113,7 @@
             <div v-if="chartMode === 'category' && !fold.chart" :class="$style.legend">
               <span v-for="c in CATEGORIES" :key="c.id"><i :style="{ background: CAT_COLOUR[c.id] }" />{{ c.label }}</span>
             </div>
-            <!-- What each mark on the line is (Guy, 2026-11-24). -->
+            <!-- What each mark on the line is. -->
             <div v-if="chartMode === 'total' && !fold.chart && chartLegend.length" :class="$style.legend" data-chart-legend>
               <span v-for="l in chartLegend" :key="l.id" :title="l.tip"><i :class="[$style.key, $style['key-' + l.id]]" />{{ l.label }}</span>
             </div>
@@ -205,8 +205,8 @@
             </div>
           </div>
           <div v-if="showSide" :class="$style.sideCol">
-            <!-- One chip per section (pick A): shows or hides it, so every
-                 section is in view even when the open ones fill the column. -->
+            <!-- One chip per section: shows or hides it, so every section is in
+                 view even when the open ones fill the column. -->
             <div :class="$style.sideChips" data-side-chips>
               <WChip v-for="c in sideChips" :key="c.id" clickable :active="!fold[c.id]" :aria-pressed="!fold[c.id]" :data-side-chip="c.id" @click="flipFold(c.id)">{{ c.label }}<span v-if="c.count" class="w-num" :class="$style.chipCount">{{ c.count }}</span></WChip>
             </div>
@@ -274,8 +274,8 @@
       <section :class="$style.chips">
         <WSearchField v-model="query" things="items" :class="$style.search" />
         <WChip v-if="changedCount" clickable :active="onlyChanged" :title="onlyChanged ? 'Show every item' : 'Only the items you priced yourself or left out'" data-nw-changed @click="onlyChanged = !onlyChanged; onlyFalling = false">Changed {{ changedCount }}</WChip>
-        <!-- Worth selling (pick B, rule R1): what you hold 1 div or more of
-             that has been falling all week (ledger.ts worthSelling). -->
+        <!-- Worth selling (rule R1): what you hold 1 div or more of that
+             has been falling all week (ledger.ts worthSelling). -->
         <WChip v-if="selling.length || sellRevealed" clickable :active="onlyFalling" :title="fallingTitle" data-goto-spot="worth-selling" data-nw-falling @click="onlyFalling = !onlyFalling; onlyChanged = false">Falling {{ selling.length }}</WChip>
         <WChip v-if="cat !== 'all'" clickable active :title="`Only ${catLabel}. Click to show every category`" @click="cat = 'all'">{{ catLabel }} ×</WChip>
         <HideChip v-if="divine" :value="hideBelow" :on="config.hideDivOn === true" :idle="floor.limiting === 'chaos'"
@@ -294,8 +294,8 @@
       <WTableKeys v-if="tableLines.length" data-goto-spot="table-keys" :time="detailsOpen && anyDetails && shown.chart && !fold.chart" />
 
       <AllowanceMeter variant="meter" data-goto-spot="trade-allowance" />
-      <!-- Icon cues, as PoE 2's (polish pick A): the counts click to list
-           those rows, their explanation is in the hover. -->
+      <!-- Icon cues, as PoE 2's: the counts click to list those rows, their
+           explanation is in the hover. -->
       <div :class="$style.foot" data-nw-foot>
         <span :class="$style.cues">
           <FootCue icon="fas fa-layer-group" :text="`${status?.listed ? `${status.chosen}/${status.listed}` : sum?.tabs} tabs`" :tip="status?.listed ? `${status.chosen} of your ${status.listed} tabs are read. The layers button picks them` : 'Tabs read'" />
@@ -320,7 +320,7 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { usePoeninja } from '@/web/background/Prices'
 import { WBanner, WButton, WChip, WEmpty, WKbd, WLineActs, WPanel, WSpark, WTabs, lineToast, openMenu, toast, vItemTip } from '../ui'
 import { lineTip, tipFor, tipIndex } from './tips'
-// Headline figures roll when they change (pick C, 22 Dec).
+// Headline figures roll when they change.
 import { vRoll } from '../ui/motion'
 import { agoPhrase, formatAmount, nowMinute, formatSigned, formatTimeOfDay, formatDuration } from '../ui/format'
 import { hostRequest } from '../shared/host'
@@ -420,7 +420,7 @@ const CAT_COLOUR: Record<Category, string> = {
 const MODE_OPTIONS = [{ value: 'total', label: 'Total' }, { value: 'category', label: 'By category' }]
 const RANGE_OPTIONS = [{ value: '3h', label: '3h' }, { value: '24h', label: '24h' }, { value: '7d', label: '7d' }, { value: 'league', label: 'League' }]
 
-// ---------- the tab picker (WOKEPOET-209) ----------
+// ---------- the tab picker ----------
 const picking = shallowRef(false)
 const picked = shallowRef(false)
 const needsPick = computed(() => {
@@ -519,8 +519,8 @@ const inflationLines = computed(() => [
   `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. The **Loot / + Inflation** switch in Per hour's chip changes it`,
   ...(basket.value ? [basketLine(basket.value, basket.value.span)] : [])
 ])
-// A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line,
-// then bullets, not a wall of text (Guy, Dec 3: the old title "doesn't fit our protocol").
+// A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line, then
+// bullets, not a wall of text (the old title "doesn't fit our protocol").
 function helpText (lead: string, bullets: string[]): string {
   const rows = bullets.filter(Boolean)
   return rows.length ? `${lead}\n\n${rows.map(x => `- ${x}`).join('\n')}` : lead
@@ -599,7 +599,7 @@ function openSections (e: MouseEvent) {
 const showMoves = computed(() => shown.value.moves && moves.value.length > 0)
 const showSold = computed(() => shown.value.sold && recentSales.value.length > 0)
 const showSide = computed(() => shown.value.where || showMoves.value || showSold.value)
-// The side column's chips (pick A), in the order the sections show.
+// The side column's chips, in the order the sections show.
 const sideChips = computed(() => [
   ...(showSold.value ? [{ id: 'sold' as const, label: 'Sold', count: recentSales.value.length }] : []),
   ...(shown.value.where ? [{ id: 'where' as const, label: 'Where it is', count: 0 }] : []),
@@ -924,7 +924,7 @@ watch(tabValues, (list) => {
 // Unpriced and ignored items, shown dimmed under the rest from the footer.
 const showUnpriced = shallowRef(false)
 const showIgnored = shallowRef(false)
-// Left out from the table just now: stays in place, dimmed (pick S1).
+// Left out from the table just now: stays in place, dimmed.
 const justOut = shallowRef<ReadonlySet<string>>(new Set())
 // The Changed chip: only your own prices and what you left out.
 const onlyChanged = shallowRef(false)
@@ -975,7 +975,7 @@ function onIgnore (key: string, name: string, on: boolean) {
   lineToast(on ? 'out' : 'in', name, () => { if (setIgnored(key, !on) && !on) keep() })
 }
 
-// ---------- sales (pick A: Sold section, sale lines, chart dots; pick C: the Sales view) ----------
+// ---------- sales (Sold section, sale lines, chart dots; pick C: the Sales view) ----------
 // Labels shared with What's new's Show me (tab-bar/goto.ts).
 const VIEW_OPTIONS = (['holdings', 'sales', 'listed', 'runs'] as const).map(value => ({ value, label: GOTO_TARGETS['woke-net-worth'][value] }))
 const view = computed<string>({
@@ -983,7 +983,7 @@ const view = computed<string>({
   set: (x) => { props.config.view = x === 'sales' || x === 'runs' || x === 'listed' ? x : 'holdings' }
 })
 
-// ---------- strategy runs (runs.ts, WOKEPOET-515) ----------
+// ---------- strategy runs (runs.ts) ----------
 // A chart point's "Start a run from here": the Runs view starts from it.
 const runFrom = shallowRef<number | null>(null)
 function onChartRun (at: number) {
@@ -1024,9 +1024,9 @@ function refreshListed () {
   // Sales that came in since drop their listings off.
   loadSales(league).catch(() => {})
 }
-// Your listings count in your net worth (pick E2): at poe.ninja's price where
-// it can be trusted, else the ask. The chart and per hour stay the stash's.
-// Listings you left out (line-out-store.ts) don't count, as in the Listed view.
+// Your listings count in your net worth: at poe.ninja's price where it can be
+// trusted, else the ask. The chart and per hour stay the stash's. Listings you
+// left out (line-out-store.ts) don't count, as in the Listed view.
 watch(salesLeague, (l) => { if (l) { loadPending(l).catch(() => {}); loadLineOut(l).catch(() => {}) } }, { immediate: true })
 const listedRows = computed(() => {
   const d = pendingDoc.value
@@ -1050,7 +1050,7 @@ watch(listedRows, (rows) => {
 })
 const countListed = computed(() => props.config.countListed !== false)
 const listedWorth = computed(() => countListed.value ? listed.value.worthChaos : 0)
-// The two summary hovers, in the help card: a lead line, then bullets (Guy's pick A, 2026-12-19).
+// The two summary hovers, in the help card: a lead line, then bullets.
 const totalTitle = computed(() => {
   const stash = v.value?.chaos ?? 0
   return helpText(`**${div(stash + listedWorth.value)} ${unit.value}** · ${inChaos(stash + listedWorth.value)}`, [
@@ -1105,8 +1105,8 @@ const chartSales = computed<ChartSale[]>(() => sales.value.map(s => {
   const c = saleChaosOf(s)
   return { at: s.at, text: saleBaseName(s), tip: saleTip(s), price: `${salePrice(s)}${c == null ? '' : ` ${unit.value}`}`, icon: s.icon || undefined, colour: saleColour(s.frameType), fact: saleFact(s) || undefined, name: saleName(s), div: c == null ? null : toDiv(c), ...(saleOut(s) ? { out: true } : {}) }
 }))
-// The chart's Faustus band (pick A), when listings count in your total: what
-// each refresh saved, else rebuilt from the listings and sales (listedAt).
+// The chart's Faustus band, when listings count in your total: what each
+// refresh saved, else rebuilt from the listings and sales (listedAt).
 const chartListed = computed(() => {
   if (!countListed.value || chartMode.value !== 'total') return undefined
   const s = series.value
@@ -1130,7 +1130,7 @@ const chartLegend = computed(() => {
   if (chartMaps.value?.some(m => m.to > t0 && m.from < t1)) out.push({ id: 'maps', label: 'Maps', tip: 'Your maps this session' })
   return out
 })
-// Your maps behind the line (pick D), each with what the refreshes after it added.
+// Your maps behind the line, each with what the refreshes after it added.
 const mapsOn = computed(() => props.config.chartMaps === true)
 const chartMaps = computed<ChartMap[] | undefined>(() => {
   const f = farming.value

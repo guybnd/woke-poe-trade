@@ -9,9 +9,9 @@ import { POE2_LOOT } from './loot-numbers2'
 
 const cond = (key: string, values: string[]): FilterCondition => ({ key, op: '==', values } as FilterCondition)
 
-// Early league (Guy's pick, 2026-11-28): a base whose uniques sold for this
-// many times their usual price in last league's first days, and for at
-// least EARLY_MIN chaos (PoE 2: loot-numbers2.ts).
+// Early league: a base whose uniques sold for this many times their usual
+// price in last league's first days, and for at least EARLY_MIN chaos (PoE
+// 2: loot-numbers2.ts).
 export const EARLY_RATIO = 3
 export const EARLY_MIN = 5
 const earlyMin = () => isPoe2Loot() ? POE2_LOOT.earlyMin : EARLY_MIN
@@ -64,17 +64,17 @@ export function ownUniqueBlocks (t: OwnTables, find: (base: string) => number | 
 
 // Items the game data still lists that no longer drop: no row unless priced
 // (sextants, nets, Blessings, prophecies, Bestiary orbs, seals, coins, the
-// legacy Eternal Orb and its Imprint). Guy's price audit (2026-11-28) added
-// the old league items with no poe.ninja line this league or last: Harbinger
-// orbs and shards, Incursion vials, Kirac's scouting reports, the sized
-// Expedition artifacts, recombinators, Sentinel power cores, Necropolis
-// coffins, Affliction wisps and retired Delirium orbs. Any of them that turns
-// out to drop still shows, by the fallback rule.
-// Guy's no-longer-drops review (2026-11-29): rows with no poe.ninja price
-// this league or last that poewiki lists as removed or not drop-enabled
-// (old tattoos, Breachstones and their splinters, old Maven's Invitations,
-// Mercenary and Settlers leftovers), plus game-data entries that were never
-// real drops. Divination cards stay (they come back in later leagues).
+// legacy Eternal Orb and its Imprint). Guy's price audit added the old league
+// items with no poe.ninja line this league or last: Harbinger orbs and
+// shards, Incursion vials, Kirac's scouting reports, the sized Expedition
+// artifacts, recombinators, Sentinel power cores, Necropolis coffins,
+// Affliction wisps and retired Delirium orbs. Any of them that turns out to
+// drop still shows, by the fallback rule. Guy's no-longer-drops review: rows
+// with no poe.ninja price this league or last that poewiki lists as removed
+// or not drop-enabled (old tattoos, Breachstones and their splinters, old
+// Maven's Invitations, Mercenary and Settlers leftovers), plus game-data
+// entries that were never real drops. Divination cards stay (they come back
+// in later leagues).
 const RETIRED_NAMES = [
   // Currency
   'Annulment Shard', 'Augmentation Implant', 'Bound Rune', 'Bounty Rune',
@@ -192,10 +192,10 @@ export function ownBlocks (t: OwnTables, find: (type: string, name: string) => n
   for (const [name, cls, art] of t.lists) {
     const type = (t.typeOf ?? ownType)(name, cls, art)
     if (!type) continue
-    // Every item the game data has gets a row (Guy 2026-11-28: one with no
-    // price this league or last fell to our fallback rule, so Alt+F showed
-    // the old card), but the ones that no longer drop.
-    // (A card named like one, Blessing of God, still drops.)
+    // Every item the game data has gets a row (one with no price this
+    // league or last fell to our fallback rule, so Alt+F showed the old
+    // card), but the ones that no longer drop. (A card named like one,
+    // Blessing of God, still drops.)
     if (!t.typeOf && cls !== 'Divination Cards' && RETIRED.test(name) && !ALWAYS.has(name) && !listed.has(name) && !(find(type, name) ?? 0) && !t.guesses.has(name)) continue
     const key = `${type}|${cls}`
     const g = by.get(key) ?? { type, cls, names: [] }

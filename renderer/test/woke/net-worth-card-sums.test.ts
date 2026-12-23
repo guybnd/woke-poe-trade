@@ -1,6 +1,6 @@
-// The Per hour box's numbers add up (Guy, 2026-12-01): Client.txt is read back
-// to where the first read in the windows began (marksFrom), and Played / Net
-// say what they're made of (hub-row.ts playedTip, netTip).
+// The Per hour box's numbers add up: Client.txt is read back to where the
+// first read in the windows began (marksFrom), and Played / Net say what
+// they're made of (hub-row.ts playedTip, netTip).
 import { describe, it, expect } from 'vitest'
 import { marksFrom, playRate, startOfDay } from '@/web/woke/net-worth/play-time'
 import { netTip, playedTip } from '@/web/woke/net-worth/hub-row'

@@ -3,9 +3,9 @@
   <div :class="$style.rail" data-craft-rail>
     <!-- Grades as the game counts them, I / II / III, in the orb's corner;
          the chips to switch are in the held currency's box, and the mouse
-         wheel over any orb changes its grade (Guy, 17 Dec). -->
+         wheel over any orb changes its grade. -->
     <div v-for="(o, i) in orbs" :key="o.id" :class="$style.railItem">
-      <!-- A thin line where one kind of currency ends (Guy, 19 Dec, pick B). -->
+      <!-- A thin line where one kind of currency ends. -->
       <span v-if="i && o.group !== orbs[i - 1].group" :class="$style.railGap" data-craft-rail-gap />
       <button
         v-item-tip="{ name: o.name, delay: 500 }"
@@ -51,7 +51,7 @@ const emit = defineEmits<{ pick: [string], wheel: [string, WheelEvent], essences
 .rail { display: flex; flex-direction: column; gap: var(--w-s1); margin: -8px -10px -8px -8px; padding: 8px 2px 8px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
 .rail > * { flex: none; }
 .railItem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* The grade as a small framed numeral, I / II / III (Guy, 17 Dec, pick A). */
+/* The grade as a small framed numeral, I / II / III. */
 .gradeMark { position: absolute; right: 1px; bottom: 1px; min-width: 13px; padding: 1px 2px; text-align: center; font-family: var(--w-head); font-size: calc(11px * var(--w-text-scale, 1)); font-weight: 700; line-height: 1; color: var(--w-gold-hi, #ffe2a0); background: rgba(10, 8, 5, 0.88); border: 1px solid var(--w-frame, #6b5a3a); border-radius: 2px; pointer-events: none; }
 .off { opacity: 0.35; }
 </style>

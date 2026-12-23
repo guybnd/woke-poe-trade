@@ -197,7 +197,7 @@ export interface ParkedTip {
   // A skill's tab it was kept on (TipSections.vue).
   tab?: number
   // Stays up over the game when the overlay closes: click-through, Alt to
-  // move or close it (Guy's pick, 20 Dec).
+  // move or close it.
   overGame?: boolean
   // Snapped beside another kept one to compare: that one's id.
   pair?: number

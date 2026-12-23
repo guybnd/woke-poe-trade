@@ -33,7 +33,7 @@
             </div>
           </div>
           <div v-for="n in dockNotes" :key="n.id" class="text-xs" :style="n.warn ? 'color: var(--w-warn)' : ''">{{ n.text }}</div>
-          <!-- The saved file's prices, days old or another league's (WOKEPOET-861). -->
+          <!-- The saved file's prices, days old or another league's. -->
           <div v-if="fileNoteShown" class="w-actions" data-filter-prices-old>
             <WButton size="sm" variant="primary" :disabled="store.saving.value" @click="rebuild">{{ fileNote?.league ? `Rebuild for ${fileNote.league}` : 'Rebuild' }}</WButton>
             <WButton size="sm" variant="ghost" @click="otherLeague">Other league</WButton>
@@ -42,7 +42,7 @@
             <WButton size="sm" variant="primary" @click="switchBack">Switch back</WButton>
           </div>
           <div v-if="updateNoteShown" class="w-actions" data-filter-update-waits>
-            <!-- Guy 2026-12-23: "why not give me a reload button here?" -->
+            <!-- "why not give me a reload button here?" -->
             <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-update-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}</WButton>
             <WButton size="sm" variant="ghost" @click="openUnsaved">Open editor</WButton>
           </div>
@@ -387,7 +387,7 @@ const allNotes = computed<Notice[]>(() => {
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes does nothing in this filter.' : `${store.failed.value.length} of your changes do nothing in this filter.` })
-  // Guy's pick N1: an update's changes wait for yours, until you save or undo.
+  // An update's changes wait for yours, until you save or undo.
   if (store.updateWaits.value) out.push({ id: 'update-waits', value: 1, passing: true, tab: 'changes', text: 'An update changed your filter. Save your changes to put it in game.' })
   return out
 })
@@ -410,8 +410,8 @@ function openUnsaved () {
   ensureLoaded()
 }
 
-// ---- the saved file's prices (WOKEPOET-861) ----
-// Guy: on startup, when the saved filter's prices are over 3 days old, suggest
+// ---- the saved file's prices ----
+// On startup, when the saved filter's prices are over 3 days old, suggest
 // a rebuild, and confirm the league is the right one. Every save stamps the
 // prices it used (store.saveNow), so a rebuild clears it.
 const fileNow = ref(Date.now())
@@ -491,8 +491,8 @@ const reloadWaiting = computed(() => props.config.reloadViaChat && (store.pendin
 const dockReadouts = computed(() => reloadWaiting.value ? [{ id: 'reload', text: 'Reload', tone: 'up' as const }] : undefined)
 // While you play, only when there's something to apply: a reload waiting or a
 // note that needs you. With the overlay open it stays, for the strictness
-// picker (Guy, 2026-11-24: no strictness chip on screen all the time).
-// A card you pinned stays too.
+// picker (no strictness chip on screen all the time). A card you pinned stays
+// too.
 const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value) &&
   (dockNotes.value.length > 0 || (levelsOn(props.config) &&
     (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))))
@@ -524,8 +524,8 @@ const cardAnchor = computed(() => {
       : ((width - poePanelWidth) / width) * 100
   }
 })
-// The card drags by its title bar (Guy 2026-12-12: "why cant i move it
-// around"): once moved, it opens where you left it.
+// The card drags by its title bar ("why cant i move it around"): once
+// moved, it opens where you left it.
 const cardPlace = reactive<Anchor>({ pos: 'cl', x: 0, y: 50 })
 const cardMoved = ref(false)
 watchEffect(() => {

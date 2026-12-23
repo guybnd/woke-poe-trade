@@ -1,9 +1,8 @@
-// Price review's hold, ticks and the Prices tab (bug hunt 2026-12-15,
-// WOKEPOET-1010): a league switch keeps each league's Keeps and waits, the
-// Loot tab marks only what review held, a Keep is for the move you kept, Undo
-// stays in its league, default ticks follow the row, a folded list's ticks
-// count, and each price notice opens its own tab. Run with a PoE 1 card and
-// a PoE 2 omen.
+// Price review's hold, ticks and the Prices tab: a league switch keeps each
+// league's Keeps and waits, the Loot tab marks only what review held, a Keep
+// is for the move you kept, Undo stays in its league, default ticks follow
+// the row, a folded list's ticks count, and each price notice opens its own
+// tab. Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'

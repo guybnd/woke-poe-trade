@@ -1,7 +1,7 @@
-// Price text in the player's unit (Guy's picks where A and listings A,
-// 2026-12-19): the shared helpers that hand-written "c / ex / div" texts now
-// use, the poe.ninja card's unit, the one "worth a divine" cutoff, and the
-// dimmed price beside a trade listing, in PoE 1 and PoE 2.
+// Price text in the player's unit (Guy's picks where A and listings A): the
+// shared helpers that hand-written "c / ex / div" texts now use, the
+// poe.ninja card's unit, the one "worth a divine" cutoff, and the dimmed
+// price beside a trade listing, in PoE 1 and PoE 2.
 import { afterEach, describe, expect, it } from 'vitest'
 import { setDivineRate, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'
 import { formatPrice } from '@/web/woke/ui/format'

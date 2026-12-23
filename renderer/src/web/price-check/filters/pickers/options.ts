@@ -189,7 +189,7 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
     case 'keystone': {
       const opts = statOptions(STATS_ITERATOR('can be Allocated'), s => /^Passive(s| Skills) in Radius of .+ can be Allocated/.test(s.ref),
         (_s, text) => /Radius of (.+?) can be/.exec(text)?.[1] ?? text).sort(byLabel)
-      // Each keystone's icon and lines from the tree (Guy's art pick): the option is its node.
+      // Each keystone's icon and lines from the tree: the option is its node.
       const tree = await loadTree()
       return plain(opts.map(o => {
         const id = Number(/[#|](\d+)$/.exec(o.key)?.[1])

@@ -42,13 +42,13 @@ export interface NetWorthWidget extends Widget {
   rateWithHub?: boolean
   // Section sizes dragged under Details (layout.ts).
   layout?: PanelLayout
-  // What the window shows: your stash (default) or your sales (pick C), and
-  // the Sales view's range.
+  // What the window shows: your stash (default) or your sales, and the
+  // Sales view's range.
   view?: 'holdings' | 'sales' | 'listed' | 'runs'
   salesRange?: SaleRange
   // The Sales table's sort (default When, newest first).
   salesSort?: SaleSort
-  // PoE 2's Sales-only window: totals in divines or chaos (pick B; default divines).
+  // PoE 2's Sales-only window: totals in divines or chaos (default divines).
   salesUnit?: 'd' | 'c'
   // PoE 2 with stash sync on: the Stash (public tabs), Listed (their priced
   // items) or Sales view.
@@ -66,7 +66,7 @@ export interface NetWorthWidget extends Widget {
   listedAuto?: boolean
   // Your Faustus listings count in the total (undefined: yes).
   countListed?: boolean
-  // Your maps as columns behind the chart's line (pick D; undefined: off).
+  // Your maps as columns behind the chart's line (undefined: off).
   chartMaps?: boolean
 }
 

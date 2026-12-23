@@ -1,4 +1,4 @@
-// Passive lists in Ctrl+Space (Guy's picks, 17 Dec), PoE 1 and PoE 2:
+// Passive lists in Ctrl+Space, PoE 1 and PoE 2:
 //   "keystones": every keystone, one line each.
 //   "necromancer", "infernalist": that ascendancy's notables.
 //   "witch ascendancies": the class's ascendancies, each a search.

@@ -103,7 +103,7 @@ export function canNegate (text: string): boolean {
   return !/[\s"]/.test(t)
 }
 
-// Typos the game reads differently from what was meant (WOKEPOET-91).
+// Typos the game reads differently from what was meant.
 export function regexLint (text: string): string[] {
   const out: string[] = []
   if ((text.match(/"/g) ?? []).length % 2) out.push('Unbalanced quote: the game reads everything after it as one term.')
@@ -120,10 +120,10 @@ export function effectiveText (entry: { text: string, negate?: boolean }): strin
   return inner.startsWith('!') ? `"${inner}"` : `"!${inner}"`
 }
 
-/** From this length a row shows a thin meter under its string (Guy's pick A, 2026-12-19). */
+/** From this length a row shows a thin meter under its string. */
 export const LENGTH_METER_FROM = 200
 
-/** A row's markers (Guy's pick A, 2026-12-19): each a chip explained by its hover. */
+/** A row's markers: each a chip explained by its hover. */
 export interface RowMarks {
   /** The patch it was saved in, when that isn't the game's: the clock chip. */
   oldPatch: string | null

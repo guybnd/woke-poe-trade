@@ -1,6 +1,6 @@
-// Settings search: the current value of a setting a result names, shown on
-// the right of its row (settings polish pick A). Labels with no value here show
-// none; module pages show On or Off from SettingsShell.
+// Settings search: the current value of a setting a result names, shown on the
+// right of its row. Labels with no value here show none; module pages show On
+// or Off from SettingsShell.
 import type { Config } from '@/web/Config'
 import type { Game } from '../game-profile'
 import { priceUnitFor, priceUnitOptions } from '../ui/price-unit'

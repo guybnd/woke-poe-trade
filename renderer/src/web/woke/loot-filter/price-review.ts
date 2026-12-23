@@ -1,6 +1,6 @@
-// The Prices tab's review list (Guy's picks, 2026-12-15): what each waiting
-// price move says about the market, and how the tab groups and orders them.
-// The moves themselves come from step-hold.ts.
+// The Prices tab's review list: what each waiting price move says about the
+// market, and how the tab groups and orders them. The moves themselves come
+// from step-hold.ts.
 import type { PriceReview } from './step-hold'
 import { bigJump } from './step-hold'
 import type { CurrencyItem } from './loot-item'
@@ -34,8 +34,8 @@ export function movePct (m: Pick<PriceReview, 'ref' | 'live'>): number {
   return m.ref > 0 ? Math.round((m.live / m.ref - 1) * 100) : 0
 }
 
-// The change chip (Guy's pick, 2026-12-15): ×N from three times the old
-// price up ("×85", "×1,300"), a % below that ("+190%", "−64%").
+// The change chip: ×N from three times the old price up ("×85", "×1,300"),
+// a % below that ("+190%", "−64%").
 export function changeText (m: Pick<PriceReview, 'ref' | 'live'>): string {
   if (!(m.ref > 0)) return ''
   const r = m.live / m.ref
@@ -47,8 +47,8 @@ export function changeText (m: Pick<PriceReview, 'ref' | 'live'>): string {
 // The steps a move jumps: Small → Tink is 4, Decent → Big is 1.
 export const stepsJumped = (m: Pick<PriceReview, 'from' | 'to'>): number => Math.abs(m.to - m.from)
 
-// Going up and Going down (Guy's pick group=A, 2026-12-15): the moves that
-// change what you see most on top (most steps jumped), then biggest price.
+// Going up and Going down: the moves that change what you see most on top
+// (most steps jumped), then biggest price.
 export function byJump (a: Pick<PriceReview, 'from' | 'to' | 'live' | 'name'>, b: Pick<PriceReview, 'from' | 'to' | 'live' | 'name'>): number {
   return stepsJumped(b) - stepsJumped(a) || byWorth(a, b)
 }
@@ -81,14 +81,13 @@ function doubtOfRow (row: NinjaRow): NinjaDoubt | null {
   return ninjaDoubt({ chaos: row.chaos, graph: row.graph, vol: row.vol, est: row.est, days: row.days, category: row.category })
 }
 
-// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a move whose
-// new price rests on fewer listings than this, shows a fake-price sign, or
-// rises 10x or more never moves an item by itself (a 10x drop to a
-// well-traded price does: Guy's pick doubt=A, WOKEPOET-1002). In Automatic
-// it waits until the price has held 3 days; on the Prices tab it waits in
-// its own fold, unticked and left out of the Going up fold's Apply all. Launch
-// week's Runemastered Hunting Shoes went 1.2 ex → 1,586 ex that way.
-// The jump and the 3 days live in step-hold.ts, which holds the moves.
+// Needs a second look: a move whose new price rests on fewer listings than
+// this, shows a fake-price sign, or rises 10x or more never moves an item by
+// itself (a 10x drop to a well-traded price does: Guy's pick doubt=A). In
+// Automatic it waits until the price has held 3 days; on the Prices tab it
+// waits in its own fold, unticked and left out of the Going up fold's Apply
+// all. Launch week's Runemastered Hunting Shoes went 1.2 ex → 1,586 ex that
+// way. The jump and the 3 days live in step-hold.ts, which holds the moves.
 export const SURE_LISTINGS = 5
 
 // Why an item's new price is doubtful on its own (the jump aside), or null.
@@ -110,11 +109,11 @@ export function itemDoubt (find: NinjaFind): (it: CurrencyItem) => boolean {
   }
 }
 
-// The poe.ninja row whose 7-day line the move's row draws (Guy's pick,
-// 2026-12-15: a line on every row). The price's own row, or for a unique
-// base priced by its average, its top unique's: the one that moves it most.
-// `at`: the top unique's price in the Loot tab's unit (exalts in PoE 2), the
-// line's today; poe.ninja's own row is in chaos.
+// The poe.ninja row whose 7-day line the move's row draws (a line on every
+// row). The price's own row, or for a unique base priced by its average, its
+// top unique's: the one that moves it most. `at`: the top unique's price in
+// the Loot tab's unit (exalts in PoE 2), the line's today; poe.ninja's own
+// row is in chaos.
 export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFind): { row: NinjaRow, of?: string, at?: number } | null {
   const row = ninjaRowOf(m, find)
   if (row) return { row }
@@ -126,8 +125,8 @@ export function weekRowOf (m: Pick<PriceReview, 'name' | 'item'>, find: NinjaFin
   return own ? { row: own, of: top.name, at: top.chaos } : null
 }
 
-// The unique a unique base's row names (Guy 2026-12-15): the one whose
-// price it carries, or for a base priced by its average drop, that average.
+// The unique a unique base's row names: the one whose price it carries, or
+// for a base priced by its average drop, that average.
 export function topUniqueOf (it: CurrencyItem | undefined): { name: string, avg?: true, of?: number } | null {
   if (it?.type !== 'uniques') return null
   if (it.avg && (it.of ?? 0) > 1) return { name: it.name, avg: true, of: it.of }
@@ -200,15 +199,15 @@ export function daysAgo (at: number, now = Date.now()): string {
   return d < 1 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
 }
 
-// Why a move needs a second look, in a few words (Guy's pick reason=B, the
-// ! after the name): the new price's own doubt, else the rise (rounded the
-// way the change chip is, so the two never disagree).
+// Why a move needs a second look, in a few words (the ! after the name):
+// the new price's own doubt, else the rise (rounded the way the change chip
+// is, so the two never disagree).
 export function doubtWhy (m: Pick<PriceReview, 'ref' | 'live'>, row: NinjaRow | null, d: NinjaDoubt | null): string {
   return rowDoubt(row) ?? (bigJump(m) ? `${changeText(m)} jump` : d ? doubtLabel(d) : 'price moved')
 }
 
-// Section chips on one line (Guy's pick chips=A): All, the biggest few, and
-// More for the rest. A section picked from More takes a spot on the line.
+// Section chips on one line: All, the biggest few, and More for the rest. A
+// section picked from More takes a spot on the line.
 export function chipLine<T extends { id: string }> (cats: readonly T[], picked: string | null, top = 5): { line: T[], more: T[] } {
   const line = cats.slice(0, top)
   const p = picked != null && !line.some(c => c.id === picked) ? cats.find(c => c.id === picked) : undefined
@@ -225,8 +224,8 @@ export function weekRunsAgainst (week: readonly number[], m: { ref: number, live
 }
 
 // Whether a move starts ticked on the Prices tab: not when its price is
-// doubtful, and not when it would hide the item (Guy, 2026-12-15): you look
-// at those before they go. A fold's tick box or Select ticks them in one go.
+// doubtful, and not when it would hide the item: you look at those before
+// they go. A fold's tick box or Select ticks them in one go.
 export function startsTicked (m: Pick<PriceReview, 'to'>, doubtful: boolean): boolean {
   return !doubtful && m.to > 0
 }

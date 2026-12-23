@@ -1,7 +1,7 @@
-// Two follow-ups to the Prices tab (Guy, 2026-12-15): the Loot tab's hover
-// on a held price says 3 days when the build holds it 3 days (it said "a
-// day"), and the Prices tab's week line turns amber when it runs against
-// the move. PoE 1 card rows and a PoE 2 unique base.
+// Two follow-ups to the Prices tab: the Loot tab's hover on a held price
+// says 3 days when the build holds it 3 days (it said "a day"), and the
+// Prices tab's week line turns amber when it runs against the move. PoE 1
+// card rows and a PoE 2 unique base.
 import { describe, it, expect } from 'vitest'
 import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { heldTitle, holdKey, withHold } from '@/web/woke/loot-filter/step-hold'

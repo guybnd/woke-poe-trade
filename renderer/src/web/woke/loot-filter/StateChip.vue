@@ -1,8 +1,8 @@
 <template>
-  <!-- One quiet chip per row in place of a row of plates (Guy's S1, W1, X1,
-       L2, R1, 2026-11-28): a dot and the state's word; a click opens a small
-       menu with each choice and what it does, and, where the row has one, a
-       Price bias slider (Penalty / none / Bonus) applied on release. -->
+  <!-- One quiet chip per row in place of a row of plates: a dot and the
+       state's word; a click opens a small menu with each choice and what it
+       does, and, where the row has one, a Price bias slider (Penalty / none
+       / Bonus) applied on release. -->
   <span :class="$style.wrap" @click.stop @keydown.stop>
     <button ref="btn" type="button" :class="[$style.chip, { [$style.moved]: moved }]" class="w-focusable"
       :aria-label="`${title}: ${cur?.label ?? ''}${biasText ? `, price bias ${biasText}` : ''}`" aria-haspopup="menu" :aria-expanded="open"

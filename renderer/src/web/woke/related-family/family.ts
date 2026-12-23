@@ -43,7 +43,7 @@ const RULES: Rule[] = [
   endsWith(' Enshrouding Crystal', 'Enshrouding Crystals'),
   endsWith(' Crystallised Lifeforce', 'Lifeforce'),
   endsWith("'s Ducat", 'Ducats'),
-  // Every kind of an orb, beside the plain one (Guy: "show all the exalts").
+  // Every kind of an orb, beside the plain one ("show all the exalts").
   endsWith(' Exalted Orb', 'Exalted Orbs', ['Exalted Orb', "Awakener's Orb", 'Orb of Dominance'], true),
   endsWith(' Chaos Orb', 'Chaos Orbs', ['Chaos Orb'], true),
   endsWith(' Orb of Annulment', 'Orbs of Annulment', ['Orb of Annulment'], true),

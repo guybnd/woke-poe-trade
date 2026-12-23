@@ -1,5 +1,5 @@
 <template>
-  <!-- Guy's pick "glyph + six pips": the altar's glyph, then a pip per tier up to Perfect. -->
+  <!-- The altar's glyph, then a pip per tier up to Perfect. -->
   <span :class="[$style.mark, $style[source]]" :title="label">
     <span :class="$style.glyph" />
     <span :class="$style.pips"><i v-for="i in 6" :key="i" :class="{ [$style.on]: i <= rank }" /></span>

@@ -2,8 +2,8 @@
   <!-- The verdict for an exchange item before any search: poe.ninja's cached price (ninja-first.ts). -->
   <div v-if="info || gamble" :class="$style.card" data-testid="ninja-verdict">
     <!-- A rolled unique, unidentified (Forbidden Flame, Watcher's Eye...): poe.ninja's one price
-         is a guess at a hidden roll, so the unid trade price leads, saved for every window
-         (Guy's pick A1, 2026-11-24). Never searched without a click. -->
+         is a guess at a hidden roll, so the unid trade price leads, saved for every window.
+         Never searched without a click. -->
     <div v-if="gamble" :class="$style.unid" data-testid="ninja-verdict-unid" data-goto-spot="unid-price">
       <div v-if="unidQuote" :class="$style.value" data-unid-trade>
         <span :class="$style.headline" data-testid="ninja-verdict-price"><w-price-text :text="fmt(unidQuote.chaos)" /></span>
@@ -41,10 +41,10 @@
         <span :class="$style.headline" data-testid="ninja-verdict-price" v-roll="price?.main" @contextmenu="offerPriceMenu"><w-price-text :text="price?.main" /></span>
         <span :class="$style.each"><template v-if="price?.each">each</template><template v-if="stack">{{ price?.each ? ' · ' : '' }}<w-price-text :text="stack" /> for your {{ have }}</template><template v-if="price?.sub"> · <w-price-text :text="price.sub" /></template></span>
       </div>
-      <!-- How sure poe.ninja's price is (ninja-trust.ts, WOKEPOET-534). -->
+      <!-- How sure poe.ninja's price is (ninja-trust.ts). -->
       <div v-if="doubtLine" :class="$style.doubt" data-testid="ninja-verdict-doubt" :data-doubt="doubt?.kind"><w-price-text :text="doubtLine" /></div>
     </template>
-    <!-- A Chaos Orb never searches the trade site (CheckedItem noLiveSearch, WOKEPOET-768). -->
+    <!-- A Chaos Orb never searches the trade site (CheckedItem noLiveSearch). -->
     <div v-if="isChaos" :class="$style.row" data-testid="ninja-verdict-exchange"><span class="w-dim">Chaos for divines trades in the game's Currency Exchange</span></div>
     <div v-else :class="$style.row">
       <button type="button" class="btn w-pc-primary" :class="[$style.live, { 'w-pc-glow': doubt && doubt.kind !== 'thin' }]" data-testid="ninja-verdict-live" @click="search">
@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-// The price rolls when it changes in place (pick C, 22 Dec).
+// The price rolls when it changes in place.
 import { vRoll } from '../ui/motion'
 import type { ParsedItem } from '@/parser'
 import type { ItemFilters } from '@/web/price-check/filters/interfaces'
@@ -92,7 +92,7 @@ const info = computed(() => {
 const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
 const isChaos = computed(() => chaosOrbRow(props.item, xchgRate.value) != null)
 const have = computed(() => props.filters.stackSize?.value ?? 1)
-// PoE 2: under a divine in exalts (small-unit.ts, pick P1 A); unset in PoE 1.
+// PoE 2: under a divine in exalts (small-unit.ts); unset in PoE 1.
 const exalt = computed(() => exaltFor(props.item.info.refName, exaltRate.value))
 const price = computed(() => info.value ? ninjaPrice(info.value.chaos, xchgRate.value, isDivine.value, cheapUnit(), exalt.value) : null)
 const stack = computed(() => info.value && have.value > 1 ? ninjaTotal(info.value.chaos * have.value, isDivine.value ? undefined : xchgRate.value, exalt.value) : null)

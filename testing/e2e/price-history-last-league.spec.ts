@@ -1,7 +1,7 @@
-// Same day, last league (WOKEPOET-912): the price check's League chart draws
-// last league's poe.ninja price as a faint dashed line, lined up by league
-// day, with "day N" at the end of this league's line. PoE 2: exchange items
-// only; a unique asks for nothing and draws no line.
+// Same day, last league: the price check's League chart draws last league's
+// poe.ninja price as a faint dashed line, lined up by league day, with "day
+// N" at the end of this league's line. PoE 2: exchange items only; a unique
+// asks for nothing and draws no line.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
@@ -84,7 +84,7 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9$/)
   expect(asked).toHaveLength(1)
   expect(asked[0]).toContain('/stash/current/item/details?league=Allflame&type=UniqueAccessory&id=headhunter-leather-belt')
-  // No legend: the hover names each line (Guy, Dec 3).
+  // No legend: the hover names each line.
   await expect(panel.locator('[data-chart-legend]')).toHaveCount(0)
   // Last league runs on past today: this league's line ends mid-chart.
   const chart = (await panel.locator('svg[aria-label="Price history, League"]').boundingBox())!
@@ -142,7 +142,7 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(panel.locator('[data-league-day]')).toHaveCount(0)
   await expect(panel.locator('[data-chart-legend]')).toHaveCount(0)
   // No two-league card here: the hover reads the point under the mouse, its
-  // date and its price in divines and chaos (Guy, 14 Dec).
+  // date and its price in divines and chaos.
   const week = (await panel.locator('svg[aria-label="Price history, 7 days"]').boundingBox())!
   await overlay.page.mouse.move(week.x + week.width / 2, week.y + week.height / 2)
   await expect(panel.locator('[data-chart-guide]')).toHaveCount(1)

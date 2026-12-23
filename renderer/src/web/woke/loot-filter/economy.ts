@@ -16,8 +16,8 @@ export interface EconomyGroup {
   foulborn?: boolean
   // Uniques priced by their Replica lines (Replica Headhunter on Leather Belt).
   replica?: boolean
-  // A special roll (Guy's spec A, 2026-11-28): its best line counts, thin or
-  // not; `links`: only the 6-link lines.
+  // A special roll: its best line counts, thin or not; `links`: only the
+  // 6-link lines.
   special?: boolean
   links?: boolean
 }
@@ -78,7 +78,7 @@ export interface PricePoint {
   // replica only): the Loot tab puts it with the boss drops.
   noWorld?: true
   // It has world uniques and also a unique only a boss drops: the Loot tab's
-  // "Boss drops, also world drops" (Guy 2026-11-30).
+  // "Boss drops, also world drops".
   boss?: true
   drop?: { of: number, chase: Array<{ name: string, chaos: number }>, uniques: DropUnique[] }
 }
@@ -214,11 +214,11 @@ export function priceSwing (i: { chaos: number, d1?: number, d7?: number }): Pri
 
 // How often a unique turns up, by its drop tier (T0 rarest .. T5 most
 // common). No real odds exist; each tier counts about half to a third of the
-// one above (Guy's pick A, 2026-11-28). A unique with no tier counts as T4.
+// one above. A unique with no tier counts as T4.
 export const DROP_WEIGHT = [1, 3, 8, 20, 45, 100]
 const NO_TIER_WEIGHT = 45
-// A T0 unique (the rarest) is a chase, whatever it's worth (Guy 2026-11-28:
-// "we want just t0").
+// A T0 unique (the rarest) is a chase, whatever it's worth ("we want just
+// t0").
 export const CHASE_TIER = 0
 
 export function dropWeight (tiers: Record<string, number> | null, name: string): number {
@@ -226,34 +226,32 @@ export function dropWeight (tiers: Record<string, number> | null, name: string):
   return t == null ? NO_TIER_WEIGHT : DROP_WEIGHT[t] ?? NO_TIER_WEIGHT
 }
 
-// The Loot tab's unique prices (Guy's picks A + K1, 2026-11-28): a base is
-// worth what an average drop on it is worth, each unique counted by how often
-// it turns up. A chase unique (T0) doesn't count; it's listed instead, and the
-// base goes to Chase uniques. A base whose uniques are all chases is worth
-// their average, and is a chase base too.
-// Everything that isn't a plain unique base (Foulborn, special rolls) is
-// priced by its best line, as before.
-// `noDrop`: a boss or special unique on the base that never drops at random,
-// listed so the Alt+F card shows everything the base can be (Guy 2026-11-28),
-// never in the average.
-// `boss`: only a boss drops it; `bossIn`: you count it in anyway (bossIn).
+// The Loot tab's unique prices: a base is worth what an average drop on it is
+// worth, each unique counted by how often it turns up. A chase unique (T0)
+// doesn't count; it's listed instead, and the base goes to Chase uniques. A
+// base whose uniques are all chases is worth their average, and is a chase
+// base too. Everything that isn't a plain unique base (Foulborn, special
+// rolls) is priced by its best line, as before. `noDrop`: a boss or special
+// unique on the base that never drops at random, listed so the Alt+F card
+// shows everything the base can be, never in the average. `boss`: only a boss
+// drops it; `bossIn`: you count it in anyway (bossIn).
 export interface DropUnique { name: string, chaos: number, tier: number | null, counted: boolean, chase: boolean, out: boolean, noDrop?: boolean, boss?: boolean, bossIn?: boolean }
 
 export function dropLookup (
   items: PriceItem[],
   uniquesOnBase: (base: string) => string[],
   tiers: Record<string, number> | null,
-  // Uniques you left out of the average (Guy 2026-11-28: Precursor's Emblem,
-  // a special drop). A base whose uniques are all left out counts them all.
+  // Uniques you left out of the average (Precursor's Emblem, a special
+  // drop). A base whose uniques are all left out counts them all.
   notAvg: ReadonlySet<string> = new Set(),
   // Every unique on the base, boss and special ones too: a base with no
   // world drop is worth its best one, since that's what lies on the ground
-  // (Guy 2026-11-28: a unique Large Cluster Jewel is Voices, ~1200c).
+  // (a unique Large Cluster Jewel is Voices, ~1200c).
   allOnBase: (base: string) => string[] = uniquesOnBase,
   // A unique only a boss drops (the wiki's drop data).
   isBoss: (name: string) => boolean = () => false,
-  // Boss uniques you count in their base's average anyway (Guy 2026-11-30:
-  // farming that boss), ticked on the Alt+F card. Off by default.
+  // Boss uniques you count in their base's average anyway (farming that
+  // boss), ticked on the Alt+F card. Off by default.
   bossIn: ReadonlySet<string> = new Set()
 ): PriceLookup {
   const max = priceLookup(items, uniquesOnBase, 'drop')

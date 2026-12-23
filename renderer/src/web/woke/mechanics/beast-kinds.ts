@@ -1,6 +1,6 @@
 // Captured beasts' Bestiary group and family, from the game's monster data
-// (poedb monster pages, 2026-11-20). Every group sits in one family. poedb's
-// genus field doesn't match the wiki's, so genus is left out.
+// (poedb monster pages). Every group sits in one family. poedb's genus field
+// doesn't match the wiki's, so genus is left out.
 
 export type BeastFamily = 'The Wilds' | 'The Sands' | 'The Caverns' | 'The Deep'
 

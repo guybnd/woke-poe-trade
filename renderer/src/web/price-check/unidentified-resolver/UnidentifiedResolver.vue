@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: the guess from the art, with a way to change it (WOKEPOET-481). -->
-  <!-- One slim line: the unique's name, a * whose hover says it was guessed (Guy, 2026-11-24), and Change. -->
+  <!-- woke: the guess from the art, with a way to change it. -->
+  <!-- One slim line: the unique's name, a * whose hover says it was guessed, and Change. -->
   <div v-if="strip" :class="$style.strip" data-testid="unid-guess">
     <img :src="strip.icon" :class="$style.stripIcon" alt="" />
     <span v-item-tip="{ name: strip.refName }" :class="$style.stripName">{{ strip.name }}</span>

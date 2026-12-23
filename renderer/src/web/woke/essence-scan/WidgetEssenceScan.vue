@@ -6,8 +6,8 @@
       :wm-id="config.wmId" card-width="18rem" @open-change="onCard">
       <template #card>
         <div v-if="message" class="w-warn text-xs px-3 pt-2">{{ message }}</div>
-        <!-- One state line (Guy's pick ess-off A): light, state, the
-             "Auto in maps" chip, then the key and the click. -->
+        <!-- One state line: light, state, the "Auto in maps" chip, then the
+             key and the click. -->
         <div v-else :class="$style.state" data-ess-state>
           <span :class="[$style.led, $style[state.led]]" />
           <b :title="paused ? 'Paused while another scan runs. It resumes when that stops.' : undefined">{{ state.word }}</b>
@@ -60,7 +60,7 @@
             <span v-item-tip="{ name: r.essence.name, type: 'Essence' }" :class="{ [$style.flagged]: r.flagged }">{{ shortEssenceName(r.essence) }}</span>
             <WPrice :chaos="r.chaos" :divine="divine" :class="{ 'w-dim': !r.flagged }" />
           </div>
-          <!-- Guy's pick ess-card A: now → Vaal Orb → best, with the gain. -->
+          <!-- Now → Vaal Orb → best, with the gain. -->
           <div v-if="current.rated.estimate" :class="$style.strip" :title="estimateTitle(current.rated)" data-ess-strip>
             <span class="w-faint">now</span>
             <WPrice :chaos="current.rated.estimate.now" :divine="divine" />

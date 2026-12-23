@@ -1,11 +1,11 @@
 <template>
-  <!-- Guy's mock pick A (2026-12-03): a row per room worth naming, poe.ninja's price for a
-       Chronicle with it, and a Search button that opens that room's trade search (WOKEPOET-908).
-       Each row's tick box is the price check's own filter for the room (Guy, 2026-12-03: pick
-       several rooms and price that exact temple): the ticked rooms are searched together. -->
+  <!-- Guy's mock pick A: a row per room worth naming, poe.ninja's price for a Chronicle with it,
+       and a Search button that opens that room's trade search. Each row's tick box is the price
+       check's own filter for the room (pick several rooms and price that exact temple): the
+       ticked rooms are searched together. -->
   <div v-if="rooms.length" :class="$style.strip" data-woke-temple data-goto-spot="temple-rooms"
     title="Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.">
-    <!-- Pick A (2026-12-19): the rule in the hover, the rooms it ticks in the round badge. -->
+    <!-- Pick A: the rule in the hover, the rooms it ticks in the round badge. -->
     <label v-if="myState" :class="[$style.room, $style.mine]" data-temple-mine
       :title="`My temple ticks Tier 3 rooms, the Apex and any room poe.ninja prices at twice a usual Chronicle or more (${importantCount} here). Untick to clear them.`">
       <input type="checkbox" :class="$style.tick" :checked="myState === 'on'" :indeterminate="myState === 'mixed'" data-temple-mine-tick @change="tickMine">

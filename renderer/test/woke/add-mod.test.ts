@@ -82,9 +82,9 @@ describe('Add a mod', () => {
   })
 })
 
-// Guy's pick: a stat with a local and a global version takes the one the item
-// type uses. Before, "+# to maximum Energy Shield" on a body armour searched the
-// global stat and found nothing.
+// A stat with a local and a global version takes the one the item type uses.
+// Before, "+# to maximum Energy Shield" on a body armour searched the global
+// stat and found nothing.
 describe('Add a mod: local or global by item type', () => {
   let index: AddEntry[]
   beforeAll(async () => {
@@ -124,7 +124,7 @@ describe('Add a mod: local or global by item type', () => {
   })
 })
 
-// Guy (2026-11-24): on a map, Add a mod offers map mods only, never item mods.
+// On a map, Add a mod offers map mods only, never item mods.
 describe('Add a mod on a map', () => {
   let map: AddEntry[]
   beforeAll(async () => {

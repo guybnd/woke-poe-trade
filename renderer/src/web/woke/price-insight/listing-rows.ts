@@ -1,8 +1,8 @@
-// Turns the flat list of trade listings into table rows:
-// one row per seller and price, with a count, an age range and how stale the row looks.
-// Only one seller's listings share a row (Guy's rule): a row is one place to travel
-// to, and listings from different sellers can't be bought together.
-// Pure functions, no Vue, so the grouping rules can be checked in isolation.
+// Turns the flat list of trade listings into table rows: one row per seller and price,
+// with a count, an age range and how stale the row looks. Only one seller's listings
+// share a row: a row is one place to travel to, and listings from different sellers
+// can't be bought together. Pure functions, no Vue, so the grouping rules can be
+// checked in isolation.
 import { DROP_LABEL, DropReason } from './insight'
 
 export interface RowListing {

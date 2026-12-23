@@ -1,5 +1,5 @@
-// The Uniques page's Exceptional uniques boxes (WOKEPOET-1026): a multiplier
-// set by hand is saved, checked, and the PoE 2 filter uses it.
+// The Uniques page's Exceptional uniques boxes: a multiplier set by hand is
+// saved, checked, and the PoE 2 filter uses it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -44,8 +44,8 @@ describe('exceptional unique multipliers set by hand', () => {
     expect(high.note).toMatch(/extra socket \(×500\)/)
   })
 
-  // Guy's corrupted 3-socket Briskwrap (2026-12-17) hid at 0.75 ex: a
-  // corrupted extra socket counts ×12, an uncorrupted one ×25.
+  // Guy's corrupted 3-socket Briskwrap hid at 0.75 ex: a corrupted extra
+  // socket counts ×12, an uncorrupted one ×25.
   it('a corrupted extra socket counts ×12 and shows through Uber strict', () => {
     const lines = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/UniqueBriskwrapCorrupted3Sockets.txt'), 'utf8').replace(/\r\n/g, '\n').trimEnd().split('\n')
     for (const lv of ['3-STRICT', '5-UBER-STRICT']) {

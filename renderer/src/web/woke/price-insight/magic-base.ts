@@ -1,10 +1,10 @@
-// Magic gear: start the search on its base type or its category (Guy's pick,
-// 2026-12-15, WOKEPOET-1006). Clicking the price check's name (⇄) switches the
-// two, as before, and on magic gear it also remembers the side per item group.
-// Right-clicking the name sets every group at once (Never base / Always base)
-// or one group at a time (magic-base-menu.ts, loaded on the first click).
-// Nothing saved: today's start, the category. Rares, fractured items and the
-// exact searches keep their own start.
+// Magic gear: start the search on its base type or its category. Clicking the
+// price check's name (⇄) switches the two, as before, and on magic gear it
+// also remembers the side per item group. Right-clicking the name sets every
+// group at once (Never base / Always base) or one group at a time
+// (magic-base-menu.ts, loaded on the first click). Nothing saved: today's
+// start, the category. Rares, fractured items and the exact searches keep
+// their own start.
 
 import { AppConfig } from '@/web/Config'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'

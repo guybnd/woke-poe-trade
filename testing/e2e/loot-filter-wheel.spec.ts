@@ -1,7 +1,7 @@
 // Equipment › Rare gear: the mouse wheel on a clicked-into points number saves
-// on its own (Guy, 2026-12-15: it changed on screen but nothing applied until
-// Enter). Over a number not clicked into, the wheel scrolls the page and
-// leaves the number alone. PoE 1 and PoE 2 (its own item level bands).
+// on its own (it changed on screen but nothing applied until Enter). Over a
+// number not clicked into, the wheel scrolls the page and leaves the number
+// alone. PoE 1 and PoE 2 (its own item level bands).
 import { test, expect, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'

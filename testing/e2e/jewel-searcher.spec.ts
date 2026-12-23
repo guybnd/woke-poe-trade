@@ -1,14 +1,14 @@
-// The Jewel searcher (it was the Megalomaniac searcher): a tab per jewel.
-// PoE 2: Megalomaniac and Pale Sovereign's Demand, whose tab lists the
-// Affinities by tag with L / M / G boxes and searches trade2 with one count
-// group per tier. PoE 1: Megalomaniac and Forbidden Flame and Flesh. Both:
-// Rare jewels (WOKEPOET-1066), a weighted search built from jewel mods by tag.
+// The Jewel searcher (it was the Megalomaniac searcher): a tab per jewel. PoE
+// 2: Megalomaniac and Pale Sovereign's Demand, whose tab lists the Affinities
+// by tag with L / M / G boxes and searches trade2 with one count group per
+// tier. PoE 1: Megalomaniac and Forbidden Flame and Flesh. Both: Rare jewels,
+// a weighted search built from jewel mods by tag.
 import { test, expect } from './harness'
 import { POE2_LEAGUE, catchOpens, poe2League, routePoe2 } from './poe2-world'
 
 const SLOW = { timeout: 20_000 }
 
-// A tag's icon is its passive art from the loaded game's tree (tag icons, Guy's pick B): the file it names loads.
+// A tag's icon is its passive art from the loaded game's tree (tag icons): the file it names loads.
 async function expectTagArt (overlay: { page: import('@playwright/test').Page }, icon: import('@playwright/test').Locator, file: string) {
   await expect(icon).toHaveCSS('background-image', new RegExp(file.replace(/[/.]/g, '\\$&')))
   expect(await overlay.page.evaluate(async (u) => (await fetch(u)).ok, file)).toBe(true)
@@ -111,7 +111,7 @@ test('PoE 1: the Jewel searcher has Megalomaniac and Forbidden Flame and Flesh, 
   await overlay.snap('jewel searcher poe1 forbidden tab')
 })
 
-// ---- Rare jewels (WOKEPOET-1066) ----
+// ---- Rare jewels ----
 const rareRow = (rare: import('@playwright/test').Locator, text: RegExp) => rare.locator('[data-qa="rare-row"]').filter({ hasText: text }).first()
 
 test('PoE 2: Rare jewels lights a tag, ticks Want and Must with a Min and a weight, saves and searches trade2', async ({ overlay }) => {

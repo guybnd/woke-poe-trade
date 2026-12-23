@@ -410,8 +410,8 @@ export function townSec (visits: ZoneVisit[]): number {
   return visits.reduce((s, v) => s + (v.town ? v.dur ?? 0 : 0), 0)
 }
 
-// The line under the Timeline's bars when no block is pointed at (pick R3):
-// the run's own totals, "22 zones · 3:10 in town · ☠ 2".
+// The line under the Timeline's bars when no block is pointed at: the run's
+// own totals, "22 zones · 3:10 in town · ☠ 2".
 export function idleSummary (visits: ZoneVisit[] | null, deaths: number | null): string {
   if (!visits) return ''
   const zones = new Set(visits.filter(v => !v.town).map(v => v.areaId)).size

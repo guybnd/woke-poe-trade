@@ -72,9 +72,9 @@ describe('PoE 2 sale currencies', () => {
   })
 })
 
-// MONEY-3 (bug hunt 2026-12-12): Ctrl+Space's "sold" and sale rows priced only
-// PoE 1's tags, so a PoE 2 sale in a Greater Exalted Orb showed no value and
-// was left out of Today and Last 7 days, while Net worth counted it.
+// MONEY-3: Ctrl+Space's "sold" and sale rows priced only PoE 1's tags, so a
+// PoE 2 sale in a Greater Exalted Orb showed no value and was left out of
+// Today and Last 7 days, while Net worth counted it.
 describe('PoE 2 sales in Ctrl+Space', () => {
   const NOW = Date.parse('2026-12-12T10:00:00Z')
   const sale = (id: string, amount: number, currency: string) => ({

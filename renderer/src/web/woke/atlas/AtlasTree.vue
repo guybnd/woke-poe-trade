@@ -47,7 +47,7 @@
       <canvas ref="base" :class="$style.layer" role="img" aria-label="Atlas passive tree" />
       <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
         @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" @contextmenu.prevent />
-      <!-- The mechanics (pick A): click to light a mechanic's passives in its own colour. -->
+      <!-- The mechanics: click to light a mechanic's passives in its own colour. -->
       <div v-if="listOpen" :class="[$style.mechs, { [$style.belowStamp]: dirty }]" @wheel.stop>
         <div :class="$style.mechsHead">
           <span>Mechanics</span>
@@ -65,8 +65,8 @@
           </button>
         </div>
       </div>
-      <!-- Unsaved edits (pick U2): the window gets a gold frame, and a label
-           with Save and Discard sits in the tree's corner; nothing moves. -->
+      <!-- Unsaved edits: the window gets a gold frame, and a label with Save
+           and Discard sits in the tree's corner; nothing moves. -->
       <div v-if="dirty" :class="$style.unsaved" role="status" title="The tree has changes you haven't saved">
         <span :class="$style.dot" />
         <span :class="$style.stamp">Unsaved</span>
@@ -621,8 +621,8 @@ function click (e: MouseEvent, button: number) {
     emit('update:pointsAt', null)
     return
   }
-  // A notable with types (Guy's pick T1): its types open at it, to take it
-  // with one, change it, or refund it.
+  // A notable with types: its types open at it, to take it with one, change
+  // it, or refund it.
   if (choices) {
     if (taken || pathTo(props.model, alloc.value.nodes, n.id).length) variantMenu(e, n, choices, taken)
     return

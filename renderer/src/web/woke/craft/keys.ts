@@ -46,8 +46,8 @@ export function useCraftKeys (on: CraftKeys) {
     on.step(by)
     e.preventDefault()
   }
-  // Keys 1 to 9 pick up the rail's orbs in order (again: let it go), Space uses
-  // the held one (Guy, 19 Dec, pick B). Never while typing, nor for another window.
+  // Keys 1 to 9 pick up the rail's orbs in order (again: let it go), Space uses the
+  // held one. Never while typing, nor for another window.
   function railKeys (e: KeyboardEvent) {
     const t = e.target
     if (typing(t) || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return
@@ -88,7 +88,7 @@ export function useCraftKeys (on: CraftKeys) {
   })
   return {
     /** Opened from the game by its key: the keys are Craft's until a click elsewhere
-     *  (Guy, 20 Dec: 1 or 2 right after Alt + C started a search instead). */
+     *  (1 or 2 right after Alt + C started a search instead). */
     own () { lastDownInCraft = true }
   }
 }

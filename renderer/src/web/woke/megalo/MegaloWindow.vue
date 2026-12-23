@@ -288,8 +288,8 @@ function useActive () { config.pobPath = null; forbiddenConfig().pobPath = null 
 
 // ---- the build strip ----
 const sourceOptions = computed<SourceOption[]>(() => poe2.value ? [SOURCES[2]] : SOURCES)
-// PoB build and Character are the window's (Guy's pick: one build for every
-// tab): the Forbidden tab follows them, unless it's on Pick a class.
+// PoB build and Character are the window's (one build for every tab): the
+// Forbidden tab follows them, unless it's on Pick a class.
 function setSource (v: BuildSourceId) {
   if (poe2.value) return
   config.source = v

@@ -1,6 +1,6 @@
 <template>
-  <!-- One footer cue (polish pick A): an icon and a short count, its
-       explanation in the hover. Clickable cues show or hide those rows. -->
+  <!-- One footer cue: an icon and a short count, its explanation in the
+       hover. Clickable cues show or hide those rows. -->
   <button v-if="clickable" type="button" :class="[$style.cue, $style.click, { [$style.on]: on }]" :aria-pressed="on" :title="tip" data-foot-cue @click="emit('click')">
     <i :class="[icon, $style.icon]" />{{ text }}
   </button>

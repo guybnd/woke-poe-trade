@@ -37,8 +37,8 @@ export function itemRows (prices: SearchPrices, itemsListed: () => boolean): Sea
         .filter(g => !listed.has(groupKey(g)))
       const shownBases = new Set(bases.map(b => b.refName))
       // Those with no price row still show, after the priced ones: a new league's
-      // unpriced ones, and all of PoE 2's (Guy, 12 Dec: "Blood Price only showed
-      // once I picked the base").
+      // unpriced ones, and all of PoE 2's ("Blood Price only showed once I picked
+      // the base").
       const unpriced = otherUniquesOnBase(prices, priceRows, bases).filter(e => !other.some(o => o.id === e.id))
       return {
         items: [
@@ -77,10 +77,10 @@ function otherUniquesOnBase (prices: SearchPrices, rows: readonly PriceItem[], b
   return out.sort((a, b) => b.chaos - a.chaos || a.entry.name.localeCompare(b.entry.name)).map(o => o.entry)
 }
 
-// A base's uniques go right under the base's own row, wherever it is (a
-// price row, an item row, PoE 2's item card), indented (Guy's pick B, 12 Dec:
-// "I have to pick the base and scroll down to see it"). A base with no row
-// keeps them in the "Uniques on" group.
+// A base's uniques go right under the base's own row, wherever it is (a price
+// row, an item row, PoE 2's item card), indented ("I have to pick the base
+// and scroll down to see it"). A base with no row keeps them in the "Uniques
+// on" group.
 export function tuckUnderBases (bases: ReadonlyArray<Pick<BaseType, 'refName'>>, sections: Found[]): Found[] {
   const pool = sections.find(s => s.label.startsWith('Uniques on '))
   if (!pool || !bases.length) return sections

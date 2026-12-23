@@ -1,8 +1,8 @@
 <template>
-  <!-- A number to click and type over (Guy 2026-11-30: the app's dotted
-       underline, not a box): Enter or leaving saves, Esc puts it back. Once
-       clicked into, the wheel steps it and saves on its own; over a number
-       not clicked into, the wheel scrolls the page. -->
+  <!-- A number to click and type over (the app's dotted underline, not a
+       box): Enter or leaving saves, Esc puts it back. Once clicked into,
+       the wheel steps it and saves on its own; over a number not clicked
+       into, the wheel scrolls the page. -->
   <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="shown()" :placeholder="mixed ? 'mixed' : undefined" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${mixed ? 5.5 : Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
     @input="typed" @wheel="wheel" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
 </template>

@@ -1,5 +1,5 @@
 // PoE 2's II/III marks on Greater/Perfect orbs show on every row with the
-// item's art, not only the instant card (Guy's pick P12 A, 2026-12-01).
+// item's art, not only the instant card.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import type { Component } from 'vue'

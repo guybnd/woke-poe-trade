@@ -1,6 +1,5 @@
-// The Alt+F card's head (Guy 2026-12-16, WOKEPOET-1027): the item's art and
-// name in its rarity's colour with its base under it. Then a rare's base rank
-// from the card's step keys.
+// The Alt+F card's head: the item's art and name in its rarity's colour with
+// its base under it. Then a rare's base rank from the card's step keys.
 import fs from 'fs'
 import { test, expect, tempDir } from './harness'
 import { lootFilter } from './loot-filter-kit'
@@ -43,8 +42,8 @@ test('Alt+F head in PoE 2: unique name over its base, art', async ({ overlay, fa
   await overlay.snap('alt f head poe2 unique')
 })
 
-// Guy 2026-12-16: "D should definitely allow me to change the RANK". A step
-// key ranks the rare's base for that step.
+// "D should definitely allow me to change the RANK". A step key ranks the
+// rare's base for that step.
 async function rankFromRare (overlay: Overlay, itemName: string, shot: string, scored = true) {
   const page = overlay.page
   await expect(page.locator('[data-altf-name]')).toHaveText(itemName, { timeout: 30_000 })

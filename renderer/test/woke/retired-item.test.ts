@@ -1,8 +1,8 @@
 // PoE 1 exchange items the trade site no longer lists (3.30 dropped every
 // scarab, the Sacrifice and Mortal fragments, three astrolabes, Maven's Chisel
 // of Scarabs and the Skittering Delirium Orb from its data/static list: 136
-// ids). Guy's pick B (2026-12-20): the price check says the item is retired
-// instead of searching. The flag is data (items.ndjson tradeRetired, kept by
+// ids). Guy's pick B: the price check says the item is retired instead of
+// searching. The flag is data (items.ndjson tradeRetired, kept by
 // scripts/trade-retired.mjs); the item reads as before everywhere else.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

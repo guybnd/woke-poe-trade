@@ -18,7 +18,7 @@ describe('rounding at a unit boundary', () => {
 })
 
 // A Mirror at 90000c read "90000" in Market Prices: big numbers get separators,
-// like the rest of the app (Guy, Dec 3). The plain text still parses as a number.
+// like the rest of the app. The plain text still parses as a number.
 describe('thousands separators', () => {
   it('groups 4+ digit amounts for display only', async () => {
     const { formatAmount, groupAmount } = await import('@/web/woke/ui/format')

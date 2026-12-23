@@ -1,5 +1,5 @@
-// A gem gets the instant poe.ninja card by the item, as currency does
-// (WOKEPOET-916): its price. Nothing is searched until Space opens the window.
+// A gem gets the instant poe.ninja card by the item, as currency does: its
+// price. Nothing is searched until Space opens the window.
 import fs from 'fs'
 import path from 'path'
 import type { Page } from '@playwright/test'

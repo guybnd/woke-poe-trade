@@ -1,11 +1,11 @@
-// NeverSink retirement M8 (WOKEPOET-721): proof that our own filter, with no
-// NeverSink rules underneath, handles each item class the
-// way NeverSink 8.21 Very strict does, or better. Every base, unique, gem,
-// map and stackable the game data knows, plus one item made from each of
-// NeverSink's rules, goes through both filters at several area levels and
-// under real prices (the day-1 table) and none at all (a fresh install);
-// the full report (WOKE_PROOF_OUT) adds hostile ones (everything nearly
-// worthless) and two more area levels.
+// NeverSink retirement M8: proof that our own filter, with no NeverSink
+// rules underneath, handles each item class the way NeverSink 8.21 Very
+// strict does, or better. Every base, unique, gem, map and stackable the
+// game data knows, plus one item made from each of NeverSink's rules, goes
+// through both filters at several area levels and under real prices (the
+// day-1 table) and none at all (a fresh install); the full report
+// (WOKE_PROOF_OUT) adds hostile ones (everything nearly worthless) and two
+// more area levels.
 //
 // No item falls to the pink catch-all, whatever its class or stack size.
 //
@@ -191,17 +191,17 @@ describe('our own filter against NeverSink Very strict', () => {
       const base = /\(unique ([^,)]+)/i.exec(r.label)?.[1]
       return base != null && r.ours.rule === 'woke->currency/s0' && (drop(uniques, base)?.chaos ?? 0) < VALUABLE
     }
-    // Cluster jewels start By price (Guy 2026-11-30): white bases our cluster
-    // rows price under the line (ilvl 68-83 Large 9-12 passives, Small under
-    // 75; PR 1112's 84 breakpoint) hide, where NeverSink's clustereco t2 shows
-    // them. On purpose, flagged to Guy.
+    // Cluster jewels start By price: white bases our cluster rows price under
+    // the line (ilvl 68-83 Large 9-12 passives, Small under 75; PR 1112's 84
+    // breakpoint) hide, where NeverSink's clustereco t2 shows them. On
+    // purpose, flagged to Guy.
     const clusterLine = (r: Row) => /^jewels->clustereco\/n(12|9|3|2)_i68_t2$/.test(r.ns.rule) && r.ours.rule === 'woke->currency/s0' && /Normal (Large|Small) Cluster Jewel/.test(r.label)
     // From Very strict, plain life, mana and hybrid flasks (identified magic
-    // ones too) and small gold piles hide (Guy 2026-11-30). On purpose.
+    // ones too) and small gold piles hide. On purpose.
     const guyHides = (r: Row) => r.ours.rule === 'woke->rest/plainflasks' || (/Gold/.test(r.label) && r.ours.rule === 'woke->currency/s0')
-    // While levelling, gear past its step's level hides (Guy 2026-12-02:
-    // Very strict isn't for the campaign; only 5- and 6-links still show
-    // there, movement speed boots and 4-links through Strict). On purpose.
+    // While levelling, gear past its step's level hides (Very strict isn't
+    // for the campaign; only 5- and 6-links still show there, movement
+    // speed boots and 4-links through Strict). On purpose.
     const lvPast = (r: Row) => r.ours.rule === 'woke->levelling/s0' && r.area < 68
     // Rares, flasks and tinctures go by the Equipment tab's score, not by what
     // NeverSink gives a sound (filter-weights.test.ts holds what it hides).
@@ -212,7 +212,7 @@ describe('our own filter against NeverSink Very strict', () => {
     expect(lost).toEqual([])
   })
 
-  // The Loot tab's map floor hides plain maps only (reviewer, 2026-11-28).
+  // The Loot tab's map floor hides plain maps only.
   it('keeps unique and blighted maps under the map floor', () => {
     const doc = ours('real', 12)
     const map = (f: Partial<ProofItem['facts']>) => matchItem(doc, facts({ itemClass: 'Maps', baseType: 'Map (Tier 5)', mapTier: 5, width: 1, height: 1, ...f })).visibility
@@ -223,7 +223,7 @@ describe('our own filter against NeverSink Very strict', () => {
   })
 
   // Fractured jewels of any kind and over-quality life and mana flasks always
-  // show (Guy 2026-11-28), even when every price says they're worthless.
+  // show, even when every price says they're worthless.
   it.each(KINDS)('always shows fractured jewels and over-quality flasks (%s prices)', kind => {
     const hidden = rows[kind].filter(r => r.group === 'Over-quality and fractured' && /fractured|(Life|Mana|Hybrid) Flask/.test(r.label) && !r.ours.shown).map(show)
     expect(hidden).toEqual([])
@@ -252,17 +252,17 @@ describe('our own filter against NeverSink Very strict', () => {
   })
 
   // Every flask and tincture base has a rule of its own in maps, not the
-  // plain catch-all (Guy's walk: a magic Aquamarine Flask, item level 84).
+  // plain catch-all (a magic Aquamarine Flask, item level 84).
   it.each(['real', 'none'] as Prices[])('gives every flask and tincture base a real rule in maps (%s prices)', kind => {
     const plain = rows[kind].filter(r => r.area >= 68 && /Flasks$|^Tinctures$/.test(r.group) && r.ours.rule === `${OWN_REST_TYPE}/other`).map(show)
     expect(plain).toEqual([])
   })
 
   // Every real drop with real prices gets a Loot row (or a rule of its own),
-  // not one of the skeleton's plain class looks (Guy's walk: Boundless
-  // Realms, unpriced). Not: what no longer drops (scarabs, RETIRED), bases
-  // that only drop as uniques, and the rules the skeleton owns on purpose
-  // (rares the weights leave, maps with no tier).
+  // not one of the skeleton's plain class looks (Boundless Realms,
+  // unpriced). Not: what no longer drops (scarabs, RETIRED), bases that only
+  // drop as uniques, and the rules the skeleton owns on purpose (rares the
+  // weights leave, maps with no tier).
   it('gives every real drop a Loot row of its own (real prices)', () => {
     const plain = new Set(['gold', 'wombgifts', 'currency', 'cards', 'gems', 'other', 'unknown'])
     const lists = new Map((ownTables.value?.lists ?? []).map(r => [r[0], r]))
@@ -280,8 +280,8 @@ describe('our own filter against NeverSink Very strict', () => {
   })
 
   // Pink is for an item no rule of ours knows. Every class the game data or
-  // NeverSink's file names has one, at every stack size (Guy's walk,
-  // 2026-11-28: 6 Alchemy Shards, 16 Gold, a Wombgift, an unpriced card).
+  // NeverSink's file names has one, at every stack size (6 Alchemy Shards,
+  // 16 Gold, a Wombgift, an unpriced card).
   it.each(['real', 'none'] as Prices[])('has a rule of its own for every item (%s prices)', kind => {
     const pink = [...rows[kind], ...ruleRows[kind]].filter(r => r.unknown).map(show)
     expect(pink).toEqual([])

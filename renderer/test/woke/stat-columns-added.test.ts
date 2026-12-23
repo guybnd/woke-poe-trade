@@ -1,9 +1,9 @@
-// Bug report (Guy, 2026-12-22): a PoE 2 price check with "#% increased Attack Speed"
-// added under "Add a mod to search for" showed no Attack Speed column in the
-// listings. Columns came only from the item's own rows, never the added mods.
-// Every kind of searched mod is checked here, on real items from each game:
-// added mods (each kind, each group type), ticked rune rows, pseudo totals,
-// fractured and desecrated listing mods, hybrid lines, and local against global wording.
+// Bug report: a PoE 2 price check with "#% increased Attack Speed" added under "Add a
+// mod to search for" showed no Attack Speed column in the listings. Columns came only
+// from the item's own rows, never the added mods. Every kind of searched mod is checked
+// here, on real items from each game: added mods (each kind, each group type), ticked
+// rune rows, pseudo totals, fractured and desecrated listing mods, hybrid lines, and
+// local against global wording.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'

@@ -1,8 +1,8 @@
-// Bug report (2026-12-06): a Twilight Regalia with a fractured +47% to Fire
-// Resistance and 41% from its other res mods showed "+41% total Elemental
-// Resistance": the fractured mod was left out of the number. The total now
-// counts it (88%), like the trade site's pseudo total, and the fractured mod
-// still leads on its own row. Checked on a PoE 1 and a PoE 2 item.
+// Bug report: a Twilight Regalia with a fractured +47% to Fire Resistance
+// and 41% from its other res mods showed "+41% total Elemental Resistance":
+// the fractured mod was left out of the number. The total now counts it
+// (88%), like the trade site's pseudo total, and the fractured mod still
+// leads on its own row. Checked on a PoE 1 and a PoE 2 item.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'

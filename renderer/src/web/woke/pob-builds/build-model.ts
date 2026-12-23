@@ -640,7 +640,7 @@ export interface StatCell {
 }
 
 // The detail's stat strip: what PoB saved, Life and ES in their colours and
-// each resist in its element's (Guy's round 2 pick). Both games.
+// each resist in its element's. Both games.
 export function statCellsOf (st: PobStats | undefined): StatCell[] {
   if (!st) return []
   const cells: StatCell[] = []

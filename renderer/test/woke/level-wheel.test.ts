@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { levelWheel } from '@/web/woke/ui/tooltip/level-wheel'
 import type { LevelWheel } from '@/web/woke/ui/tooltip/level-wheel'
 
-// Guy (12 Dec): a gem tooltip's level moves with the mouse wheel.
+// A gem tooltip's level moves with the mouse wheel.
 describe('gem level wheel', () => {
   const range = { min: 13, max: 40 }
   it('steps one level per mouse notch, up raises it', () => {
@@ -11,7 +11,7 @@ describe('gem level wheel', () => {
     expect(levelWheel(s, { deltaY: 100, deltaMode: 0 }, 14, range)).toEqual({ take: true, at: 13 })
     expect(levelWheel(s, { deltaY: -3, deltaMode: 1 }, 20, range)).toEqual({ take: true, at: 21 })
   })
-  // Review (12 Dec): at the end of the range the list must still scroll.
+  // Review: at the end of the range the list must still scroll.
   it("doesn't take the wheel at either end", () => {
     const s: LevelWheel = { px: 0, dir: 0 }
     expect(levelWheel(s, { deltaY: 100, deltaMode: 0 }, 13, range).take).toBe(false)

@@ -1,5 +1,5 @@
-// Disenchant's filter chips (polish pick A): what a typed number sets, and
-// what the chip shows. PoE 1 only: Disenchant has no PoE 2 (no dust there).
+// Disenchant's filter chips: what a typed number sets, and what the chip
+// shows. PoE 1 only: Disenchant has no PoE 2 (no dust there).
 import { describe, it, expect } from 'vitest'
 import { chipText, chipUnset, chipValue } from '@/web/woke/disenchant/filter-chips'
 

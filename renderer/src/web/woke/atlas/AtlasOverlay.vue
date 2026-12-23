@@ -43,7 +43,7 @@ const shown = shallowRef(false)
 const left = shallowRef<number | null>(null)
 const refundLeft = shallowRef(0)
 const title = shallowRef('')
-// Guy's pick C: the plan in its mechanics' colours, named under the count.
+// The plan in its mechanics' colours, named under the count.
 const legend = shallowRef<Array<{ name: string, colour: string }>>([])
 let colourOf = new Map<string, string>()
 

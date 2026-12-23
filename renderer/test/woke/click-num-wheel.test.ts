@@ -10,7 +10,7 @@ describe('ClickNum wheel', () => {
   afterEach(() => { vi.useRealTimers() })
 
   it('up adds a step, down takes one away; points go below zero, prices stay above it', () => {
-    // Item level 65 to 74 at -2 (Guy's screenshot): up is -1, down is -3.
+    // Item level 65 to 74 at -2: up is -1, down is -3.
     expect(wheelNext(-2, -100, { step: 1, min: 0.01, signed: true })).toBe(-1)
     expect(wheelNext(-2, 100, { step: 1, min: 0.01, signed: true })).toBe(-3)
     expect(wheelNext(1, 100, { step: 1, min: 1, signed: false })).toBe(1)

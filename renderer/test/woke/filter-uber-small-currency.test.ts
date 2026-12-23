@@ -1,6 +1,6 @@
-// From Uber no currency shows Small, in both games and both tunings (Guy
-// 2026-12-23: "uber should hide 'small' currency"). Louder currency, other
-// sections and an item you set yourself stay.
+// From Uber no currency shows Small, in both games and both tunings ("uber
+// should hide 'small' currency"). Louder currency, other sections and an
+// item you set yourself stay.
 import { afterEach, describe, expect, it } from 'vitest'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'

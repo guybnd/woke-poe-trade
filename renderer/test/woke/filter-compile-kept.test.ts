@@ -1,7 +1,7 @@
-// Gear page perf (2026-12-01): every edit rebuilds the whole filter, and the
-// Loot tab's compiles are reused when what goes in is the same (an edit on
-// the Gear page). The reused rules must be exactly the fresh ones, and each
-// rebuild gets its own copy (later steps change blocks in place).
+// Gear page perf: every edit rebuilds the whole filter, and the Loot tab's
+// compiles are reused when what goes in is the same (an edit on the Gear
+// page). The reused rules must be exactly the fresh ones, and each rebuild
+// gets its own copy (later steps change blocks in place).
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'

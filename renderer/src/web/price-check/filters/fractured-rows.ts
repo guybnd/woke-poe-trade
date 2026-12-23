@@ -13,10 +13,10 @@ export const isFracturedCalc = (calc: StatCalculated) => allFractured(calc.sourc
 
 // The trade site's pseudo totals add up every mod, the fractured one too, and
 // so does the number a player reads: a +47% fractured fire res with 41% from
-// the rest reads 88% total, not 41% (bug report, 2026-12-06). Each total made
-// from the other mods swaps to its twin made from all of them, keeping the
-// first one's ticked state. Hidden comes from the twin: two attribute totals
-// level without the fractured mod may not be with it.
+// the rest reads 88% total, not 41% (bug report). Each total made from the
+// other mods swaps to its twin made from all of them, keeping the first one's
+// ticked state. Hidden comes from the twin: two attribute totals level
+// without the fractured mod may not be with it.
 export function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilter[], allStats: StatCalculated[]) {
   const full: FiltersCreationContext = { ...ctx, filters: [], groups: [], statsByType: allStats }
   filterPseudo(full)
@@ -30,10 +30,9 @@ export function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilt
   }
 }
 
-// Guy's pick (2026-11-14): on a fractured item the fractured mod leads.
-// Its rows (one per stat line, a local one too) move to the top under the
-// properties, ticked, searching the fractured copy; the row's "Fractured only"
-// switches a row back to any copy.
+// On a fractured item the fractured mod leads. Its rows (one per stat line, a
+// local one too) move to the top under the properties, ticked, searching the
+// fractured copy; the row's "Fractured only" switches a row back to any copy.
 export function promoteFractured (ctx: FiltersCreationContext) {
   const { item } = ctx
   if (!item.isFractured) return
@@ -60,10 +59,10 @@ export function promoteFractured (ctx: FiltersCreationContext) {
   ctx.filters = [...props, ...rows, ...rest.filter(f => f.tag !== FilterTag.Property)]
 }
 
-// It's bought for its fractured mod on that base (Guy, 2026-11-19), so its
-// search starts as just those: the base (create-item-filters) and the leading
-// fractured rows. Every other mod, total and property starts unticked. A
-// cluster jewel's base is its enchant and passive count, so those stay as set.
+// It's bought for its fractured mod on that base, so its search starts as just
+// those: the base (create-item-filters) and the leading fractured rows. Every
+// other mod, total and property starts unticked. A cluster jewel's base is its
+// enchant and passive count, so those stay as set.
 export function untickBesideFractured (ctx: FiltersCreationContext) {
   const { item } = ctx
   if (!item.isFractured) return

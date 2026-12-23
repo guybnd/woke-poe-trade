@@ -1,6 +1,6 @@
 // The price window's rows are drawn by their own chunk. When it can't load, the
 // window says so and offers a reload, instead of an empty title bar, in both
-// games (WOKEPOET-1015: seen on the dev copy after a restart).
+// games (seen on the dev copy after a restart).
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

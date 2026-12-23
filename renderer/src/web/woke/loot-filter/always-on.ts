@@ -1,8 +1,8 @@
-// The Always on page (Guy's pick A1, 2026-11-29): everything Strictness and
-// prices don't decide, in one list. Sections set Always, rows that always
-// show (a step, a Collecting star or a supply stack set by hand, a floor
-// like 6-links at Big), and on its second tab what's hidden by hand.
-// Shown by page with a reason icon per row (Guy's tidy-up C, 2026-11-30).
+// The Always on page: everything Strictness and prices don't decide, in one
+// list. Sections set Always, rows that always show (a step, a Collecting
+// star or a supply stack set by hand, a floor like 6-links at Big), and on
+// its second tab what's hidden by hand. Shown by page with a reason icon
+// per row.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { setItemField, withKey } from './currency-edit'
@@ -83,7 +83,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   // Floors a row has of its own (6-linked uniques at Big, fractured jewels
   // at Decent), one row per section: they hold until you set its price, step
   // or Collecting, or turn the section Off. Named by the row it floors when
-  // there's one (Guy: "Cluster jewels" read like every cluster jewel).
+  // there's one ("Cluster jewels" read like every cluster jewel).
   const floorBy = new Map<string, { step: CStep, rows: CurrencyItem[] }>()
   for (const it of items) {
     const e = c.items?.[it.name]
@@ -175,8 +175,8 @@ export const mineCount = (l: { shown: readonly AlwaysGroup[], hidden: readonly A
 // What you set yourself on one tab (K2: the tab's gold "yours" part).
 export const mineIn = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => a + g.rows.filter(r => r.mine).length, 0)
 
-// Inline changes (Guy's 2C, 2026-11-30): a section's mode, or an item's own
-// step, set from the Always on page. Back to the default drops the entry.
+// Inline changes: a section's mode, or an item's own step, set from the
+// Always on page. Back to the default drops the entry.
 export { setItemStep, setSectionMode } from './currency-edit'
 export const isSection = (r: AlwaysRow) => r.key.startsWith('sec:')
 export const isStepRow = (r: AlwaysRow) => r.key.startsWith('step:') || r.key.startsWith('hid:')

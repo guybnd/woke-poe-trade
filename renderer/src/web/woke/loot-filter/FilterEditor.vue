@@ -3,7 +3,7 @@
     :busy="store.loading.value && !!store.doc.value" :hotkey="config.editorHotkey ?? undefined">
     <template #actions>
       <ProfileSwitcher :config="config" :store="store" />
-      <!-- How the filter works (Guy's pick C): lit until first opened. -->
+      <!-- How the filter works: lit until first opened. -->
       <button v-if="store.doc.value" type="button" :class="[$style.helpBtn, { [$style.helpLit]: helpLit }]" :aria-pressed="helpOpen" title="How the filter works"
         aria-label="How the filter works" :data-lit="helpLit ? '' : undefined" data-filter-help-btn data-goto-spot="filter-help" @click="toggleHelp">?</button>
     </template>
@@ -106,7 +106,7 @@
            Save, because changes do nothing in game until they're saved. -->
       <div class="flex items-center gap-2" :class="unsaved ? $style.unsavedRow : 'w-full'" data-goto-spot="editor-footer">
         <template v-if="unsaved"><span :class="$style.unsavedDot" /><span :class="$style.unsavedStamp" role="status">Unsaved</span></template>
-        <!-- Short (Guy 2026-11-29): what's unsaved, hover for the list. -->
+        <!-- Short: what's unsaved, hover for the list. -->
         <span v-if="unsaved && store.unsavedSteps.value.length" ref="chgEl" :class="[$style.chg, 'text-xs']" tabindex="0" data-filter-unsaved-count
           @mouseenter="openChg" @mouseleave="closeChgSoon" @focus="openChg" @blur="closeChgSoon">{{ countOf(store.unsavedSteps.value.length, 'change') }}</span>
         <Teleport to="body">
@@ -216,9 +216,9 @@ function onSearchPaste (e: ClipboardEvent) {
 const tabFocus = ref<string | null>(null)
 // The tab a jump's focus is for. Kept until another tab opens: the Loot tab
 // is a lazy chunk that mounts after the next tick, so a focus cleared then
-// never reached it (Guy 2026-11-28: Go to rule opened Currency, not Gems).
+// never reached it (Go to rule opened Currency, not Gems).
 let focusTab: string | null = null
-// Loot, Gear, Style, Preview and History (Guy's layout A, 2026-11-28).
+// Loot, Gear, Style, Preview and History.
 const tab = ref<'preview' | 'legend' | 'currency' | 'weights' | 'style' | 'prices' | 'changes'>('currency')
 // Base ranks is a section of the Gear tab.
 function openRanks () {
@@ -230,8 +230,8 @@ function openRanks () {
 }
 watch(gearRanksAsk, () => { if (takeRanksAsk('tab')) openRanks() }, { immediate: true })
 const search = ref('')
-// The Loot tab's pages filter their rows by this one field (Guy's pick A,
-// WOKEPOET-1093): no second search box on the page.
+// The Loot tab's pages filter their rows by this one field: no second
+// search box on the page.
 provide('lootSearch', search)
 // The search box shows items as they drop where you are now.
 const searchAreaLevel = computed(() => props.store.areaLevel.value ?? props.config.fallbackAreaLevel)
@@ -333,8 +333,8 @@ const windowKeys = useWindowKeys(() => panel.value?.el, {
   }
 }, { shown: () => props.config.wmWants === 'show', undoAnywhere: true })
 
-// The footer's "N changes": hover lists them (Guy 2026-11-29), above the
-// footer, outside the panel so nothing clips it.
+// The footer's "N changes": hover lists them, above the footer, outside the
+// panel so nothing clips it.
 const chgEl = ref<HTMLElement | null>(null)
 const chgOpen = ref(false)
 onBeforeUnmount(closeOnHide(() => { chgOpen.value = false }))
@@ -354,7 +354,7 @@ function closeChgSoon () {
 }
 onUnmounted(() => clearTimeout(chgTimer))
 
-// Discard (Guy's F1, 2026-11-29): back to the last save at once, with Undo.
+// Discard: back to the last save at once, with Undo.
 function discard () {
   const n = props.store.unsavedSteps.value.length
   const undo = props.store.discardUnsaved()
@@ -376,8 +376,8 @@ watch(() => props.focus, (f) => {
 }, { immediate: true })
 
 // A Loot or Gear rule opens on its tab. The rule's tier says which page (Alt+F's
-// "Open on the Loot tab"); once, so opening the tab later starts where it
-// always does. Special gear's rows are on the Gear tab (Guy's pick B).
+// "Open on the Loot tab"); once, so opening the tab later starts where it always
+// does. Special gear's rows are on the Gear tab.
 function openOnTab (f: { type: string, tier: string | null }): boolean {
   if (f.type !== WEIGHT_TYPE && f.type !== CURRENCY_TYPE) return false
   const at = f.tier || null
@@ -390,11 +390,11 @@ function openOnTab (f: { type: string, tier: string | null }): boolean {
   return true
 }
 
-// Where a rule opens (Guy's pick A, WOKEPOET-763): every jump lands on the tab
-// that owns the item: a Loot step rule on the item's own row, as Alt+F's Go to
-// rule does, levelling on Loot › Levelling, your rules on Your rules, the
-// look on Style. A rule with no page of its own says so and stays put.
-// A newer jump wins over one still loading the Loot row lookup.
+// Where a rule opens: every jump lands on the tab that owns the item: a Loot
+// step rule on the item's own row, as Alt+F's Go to rule does, levelling on
+// Loot › Levelling, your rules on Your rules, the look on Style. A rule with
+// no page of its own says so and stays put. A newer jump wins over one still
+// loading the Loot row lookup.
 let jumpSeq = 0
 async function openOwn (r: RuleJump, remember = false) {
   const seq = ++jumpSeq
@@ -415,14 +415,14 @@ async function openOwn (r: RuleJump, remember = false) {
   if (type === OWN_REST_TYPE && PLAIN_GEAR.test(tier ?? '')) { type = WEIGHT_TYPE; tier = 'weights' }
   if (type === RULE_TYPE) { type = CURRENCY_TYPE; tier = 'own' }
   const lands = type === LOOK_RULE_TYPE || type === WEIGHT_TYPE || type === CURRENCY_TYPE
-  // Back and a cleared search only when it goes somewhere.
-  // A jump from the Loot tab to another Loot page: the Loot tab keeps that
-  // step itself, so mouse back has no dead press (reviewer 2026-11-30).
+  // Back and a cleared search only when it goes somewhere. A jump from the
+  // Loot tab to another Loot page: the Loot tab keeps that step itself, so
+  // mouse back has no dead press.
   if (lands) { if (remember && !(type === CURRENCY_TYPE && tab.value === 'currency')) rememberPlace(); search.value = '' }
   if (type === LOOK_RULE_TYPE) { tab.value = 'style'; return }
   if (openOnTab({ type, tier })) {
-    // The page opens at its top; the reason a levelling gear rule hides an
-    // item is its class's tile in Your build (Guy 13 Dec: "generic filter window").
+    // The page opens at its top; the reason a levelling gear rule hides an item is
+    // its class's tile in Your build ("generic filter window").
     const cls = r.itemClass ?? r.facts?.itemClass
     if (r.type === 'woke->levelling' && cls) flashLevellingSpot(cls)
     return
@@ -527,15 +527,15 @@ function openFolder () {
 }
 
 // The no-app copy (noapp.ts): the footer says what it wrote, with Use it now,
-// for a little while.
-// The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
+// for a little while. The "i" beside No-app copy ("what does it actually
+// mean").
 const NO_APP_HELP = `A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.
 - Keeps your changes, build rules and the safety net at today's prices.
 - Pick its Strictness as you save it: yours, or looser for weeks off as prices drift. League start's looser rules aren't in it.
 - Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.`
 const noAppDone = shallowRef<{ name: string, level: number, created: boolean, leagueStart: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
-// Pick the copy's Strictness first (Guy's pick C).
+// Pick the copy's Strictness first.
 function pickNoApp (e: MouseEvent) {
   const from = props.config.neversink.level
   openMenu(e, copyChoices(from).map(c => ({ label: choiceLabel(c, LEVEL_NAMES[c.level]), icon: 'fas fa-file-export', action: () => { exportNoApp(c.level).catch(() => {}) } })))

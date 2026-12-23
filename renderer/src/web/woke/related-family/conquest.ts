@@ -2,7 +2,7 @@
 // Timeless jewel's conqueror always turns keystones in its ring into the same
 // keystone, whatever the jewel's number (the number only picks the notables).
 // The Abyss conquest jewels (Eye jewels) have one lord each, so one keystone.
-// Names and stat lines from poedb.tw (2026-11-25).
+// Names and stat lines from poedb.tw.
 import { conquerorIdOf } from './conquest-pick'
 export { CONQUEST_TRADE_PREFIX } from './conquest-pick'
 

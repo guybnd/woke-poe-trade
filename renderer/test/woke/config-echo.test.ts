@@ -1,5 +1,5 @@
-// A page drops the echo of its own config save (WOKEPOET-215), unless another
-// page's save landed in between.
+// A page drops the echo of its own config save, unless another page's save
+// landed in between.
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 
 // Just enough of a browser for Config.ts and what it imports.

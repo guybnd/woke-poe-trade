@@ -1,6 +1,6 @@
 // The Loot tab's sections for what NeverSink still decided (NeverSink
-// retirement M4a, 2026-11-28): replicas, unique maps, cluster jewel bases,
-// heist gear, corpses, life and mana flasks.
+// retirement M4a): replicas, unique maps, cluster jewel bases, heist gear,
+// corpses, life and mana flasks.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -58,7 +58,7 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(), lookup)
     const hit = matchItem(doc, { ...facts('Map (Tier 16)', 'Maps', 'Unique', 83), mapTier: 16 })
-    // 4c is Decent, but never under a plain T16's Big (Guy's pick A, 2026-12-01).
+    // 4c is Decent, but never under a plain T16's Big.
     expect(hit.final?.block).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Show', tier: 's4' })
   })
 
@@ -130,10 +130,10 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
     applyCurrency(doc, on(), () => null)
     const step = (f: ItemFacts) => matchItem(doc, { corrupted: false, mirrored: false, quality: 0, ...f })
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 30 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
-    // Any flask over 20% shows at least Decent (Guy 2026-11-28).
+    // Any flask over 20% shows at least Decent.
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 23 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
-    // A white top base is our row's, and Off in maps by default (Guy's pick,
-    // 2026-12-13: it sells for little; a step or price of your own shows it).
+    // A white top base is our row's, and Off in maps by default (it sells for
+    // little; a step or price of your own shows it).
     const white = step(facts('Eternal Mana Flask', 'Mana Flasks', 'Normal', 84, { quality: 5 })).final?.block
     expect(white).toMatchObject({ type: CURRENCY_TYPE })
     expect(white?.visibility).toBe('Hide')

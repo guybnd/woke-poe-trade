@@ -1,6 +1,5 @@
-// Loading states hold their final size (Guy's pick A, 2026-12-20): nothing in the
-// price check moves when something finishes loading: the unid picker's note keeps its line whether it says something or not,
-// so the tiles never jump under the mouse (PoE 1 and PoE 2).
+// Loading states hold their final size: nothing in the price check moves when something finishes loading: the unid picker's
+// note keeps its line whether it says something or not, so the tiles never jump under the mouse (PoE 1 and PoE 2).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, effectScope, h, nextTick, reactive, ssrContextKey, type Component, type Ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'

@@ -1,8 +1,8 @@
-// woke: the price check's cluster jewel picker (Guy's pick C, WOKEPOET-366). Picking a
-// size and type rewrites the search the way a different jewel would: base type,
-// enchant row, passive count. Notables belong to the old type, so they are unticked.
-// Picking the copied jewel's own size and type puts everything back.
-// Nothing here searches: the price check's Search button runs it.
+// woke: the price check's cluster jewel picker. Picking a size and type rewrites the
+// search the way a different jewel would: base type, enchant row, passive count.
+// Notables belong to the old type, so they are unticked. Picking the copied jewel's
+// own size and type puts everything back. Nothing here searches: the price check's
+// Search button runs it.
 import { ITEM_BY_REF, STAT_BY_REF_V2, type Stat } from '@/assets/data'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { CLUSTER_TYPES, type ClusterSize } from './types'

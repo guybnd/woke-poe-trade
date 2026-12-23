@@ -1,6 +1,6 @@
 // Right-click on any price: "Prices in" Exalted / Chaos / Divines (PoE 1:
 // Chaos / Divines). A pick here is the same as Settings > General's: it is
-// saved, and every window switches (Guy's pick "where" A, 2026-12-19).
+// saved, and every window switches.
 import { AppConfig, saveConfig, saveConfigQuietly } from '@/web/Config'
 import { activeGame } from '../game'
 import { coinSrc } from './coins'

@@ -1,7 +1,7 @@
-// The screen-scan tools share one key (Guy, 2026-12-17): Alt + V turns on
-// whichever scan the game has, Expedition Solver in PoE 2 and Essence scan in
-// PoE 1. They never run in the same game, so they don't clash, and seeding one
-// doesn't count the other's keys as taken.
+// The screen-scan tools share one key: Alt + V turns on whichever scan the
+// game has, Expedition Solver in PoE 2 and Essence scan in PoE 1. They never
+// run in the same game, so they don't clash, and seeding one doesn't count the
+// other's keys as taken.
 
 export const SCAN_KEY = 'Alt + V'
 export const SCAN_TYPES: readonly string[] = ['woke-essence-scan', 'woke-runeshape-scan']

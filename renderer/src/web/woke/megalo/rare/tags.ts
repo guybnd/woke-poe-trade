@@ -1,10 +1,8 @@
-// The Rare jewels tab's mod tags: each mod line gets the tags its words name
-// ("increased Fire Damage with Spells" is Fire and Caster). Every tag has an
-// icon and a colour (Guy's pick: "more character", so a tag's mods are easy to
-// spot). The icon is the matching passive skill's art from the loaded game's
-// own tree (Guy's pick B, tag icons, 2026-12-20): `art` names a file in
-// public/images/tag-icons/<poe1|poe2>/, drawn by ui/TagIcon.vue. Fire, cold, lightning and chaos use the price check's colours
-// (price-insight/stat-header.ts COLORS). No app imports: the tests load it alone.
+// The Rare jewels tab's mod tags: each mod line gets the tags its words name ("increased Fire Damage with Spells" is Fire and
+// Caster). Every tag has an icon and a colour ("more character", so a tag's mods are easy to spot). The icon is the matching
+// passive skill's art from the loaded game's own tree (tag icons): `art` names a file in public/images/tag-icons/<poe1|poe2>/,
+// drawn by ui/TagIcon.vue. Fire, cold, lightning and chaos use the price check's colours (price-insight/stat-header.ts
+// COLORS). No app imports: the tests load it alone.
 
 export interface RareTag {
   id: string
@@ -86,9 +84,9 @@ export interface TagLook { id: string, art: string | null, colour: string, only?
 
 // Names that get their own icon though no Rare jewels tag is theirs: Pale
 // Sovereign's defence and curse/aura tags, the Loot build type's Bow, and the
-// Megalomaniac skill kinds that have a passive of their own.
-// Before, Armour, Evasion and Resistance all drew Defence's icon and Curse and
-// Aura one icon; each now has its own (Guy's pick, tag icons).
+// Megalomaniac skill kinds that have a passive of their own. Before, Armour,
+// Evasion and Resistance all drew Defence's icon and Curse and Aura one icon;
+// each now has its own (tag icons).
 const OWN_LOOKS: ReadonlyArray<TagLook & { names: readonly string[] }> = [
   { id: 'Armour', art: 'armour', colour: '#c9c4ba', names: ['armour'] },
   { id: 'Evasion', art: 'evasion', colour: '#6fbf73', names: ['evasion'] },

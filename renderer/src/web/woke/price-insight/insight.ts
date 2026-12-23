@@ -64,7 +64,7 @@ export interface Insight {
   floor?: number
   /**
    * The cheapest trusted instant buyout at or above the floor: a price anyone
-   * can buy at right now. Leads the verdict when listings are thin (pick B1).
+   * can buy at right now. Leads the verdict when listings are thin.
    */
   buyout?: number
   /** Price to list at to sell fast (just under the floor) and when patient (the fair price). */
@@ -91,9 +91,9 @@ const OLD_MS = 7 * 24 * 60 * 60 * 1000
 const WINDOW = 6
 const FIXER_RATIO = 0.5
 const THIN_FIXER_RATIO = 0.25
-// A whisper listing under this share of the cheapest instant buyout is bait
-// (WOKEPOET-541): anyone can buy the buyouts now, so a real seller asks about
-// that. Needs buyouts from at least 2 sellers, so one odd buyout sets nothing.
+// A whisper listing under this share of the cheapest instant buyout is bait:
+// anyone can buy the buyouts now, so a real seller asks about that. Needs
+// buyouts from at least 2 sellers, so one odd buyout sets nothing.
 const UNDER_BUYOUT_RATIO = 0.6
 const UNDER_BUYOUT_SELLERS = 2
 const MAX_ROWS_PER_SELLER = 2
@@ -120,7 +120,7 @@ export function toChaos (amount: number, currency: string, opts: InsightOptions)
 
 // A listing's price in the player's unit (small-unit.ts), or null when it
 // already reads in it or can't be valued: listings stay as listed, with this
-// dimmed beside them (Guy's pick listings A, 2026-12-19).
+// dimmed beside them.
 const LISTED_UNIT: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
 export function yourUnitText (amount: number, currency: string, opts: InsightOptions): string | null {
   const chaos = toChaos(amount, currency, opts)

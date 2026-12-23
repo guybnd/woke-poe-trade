@@ -1,5 +1,5 @@
-// A card tooltip's set against its reward and its likeliest maps (tooltip
-// audit pick I4), on the real tooltip and card drop data.
+// A card tooltip's set against its reward and its likeliest maps, on the
+// real tooltip and card drop data.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

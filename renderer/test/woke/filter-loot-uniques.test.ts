@@ -1,7 +1,7 @@
-// Uniques on the Loot tab (Guy's picks, 2026-11-27): a base is priced by the
-// most valuable unique that drops on it, folded by NeverSink's tier kinds,
-// with NeverSink's special rules (corrupted implicits, links) kept above the
-// priced ones and boss-only bases Always.
+// Uniques on the Loot tab: a base is priced by the most valuable unique that
+// drops on it, folded by NeverSink's tier kinds, with NeverSink's special
+// rules (corrupted implicits, links) kept above the priced ones and
+// boss-only bases Always.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

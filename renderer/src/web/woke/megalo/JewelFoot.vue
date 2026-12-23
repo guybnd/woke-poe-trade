@@ -24,8 +24,8 @@
 </template>
 
 <script setup lang="ts">
-// One search bar for every jewel tool (Guy's pick, jewel polish 1): the tab's
-// own switches, the rule as one chip ("lock 1 + 1 of 6", its sentence in the
+// One search bar for every jewel tool (jewel polish 1): the tab's own
+// switches, the rule as one chip ("lock 1 + 1 of 6", its sentence in the
 // hover), the max price box with the coin, then Clear, Save and Search in the
 // same place on every tab and in both games.
 import { computed } from 'vue'

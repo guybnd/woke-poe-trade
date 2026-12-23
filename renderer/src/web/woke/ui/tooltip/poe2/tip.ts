@@ -77,7 +77,7 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
     name,
     frame: 'currency',
     sections: present([
-      // A gear group before a line ("Daggers: ...") as a tag (gear-groups.ts, Guy's pick 5C).
+      // A gear group before a line ("Daggers: ...") as a tag (gear-groups.ts).
       (s.stats ?? []).flatMap(t => orVaries(t, 'mod', [poe2SlotLine(t, 'mod')])),
       augment ? augment.stats.map(t => poe2SlotLine(t, 'mod')) : [],
       augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => poe2SlotLine(t, 'mod'))] : [],

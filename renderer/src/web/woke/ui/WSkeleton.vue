@@ -8,9 +8,9 @@
 </template>
 
 <script setup lang="ts">
-// Grey rows in the final layout while data loads for the first time (pick L2),
-// so nothing jumps when it lands (P12). Refreshes keep the old rows instead and
-// set WPanel's `busy`.
+// Grey rows in the final layout while data loads for the first time, so nothing
+// jumps when it lands (P12). Refreshes keep the old rows instead and set
+// WPanel's `busy`.
 withDefaults(defineProps<{ rows?: number, value?: boolean }>(), { rows: 4, value: true })
 const widths = [58, 44, 51, 36, 62, 47]
 </script>

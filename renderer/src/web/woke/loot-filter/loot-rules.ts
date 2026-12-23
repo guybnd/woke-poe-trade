@@ -92,7 +92,7 @@ export function block (step: CStep, conds: FilterCondition[], note: string, look
     added: true
   } as FilterBlock
   if (look && step > 0 && Object.keys(look).length) applyStyle(b, look)
-  // A gold pile with no gold sound plays no drop sound either (Guy 2026-11-30).
+  // A gold pile with no gold sound plays no drop sound either.
   if (cat === 'gold' && step > 0 && !b.actions.some(x => x.key.includes('AlertSound') || x.key === 'DisableDropSound')) b.actions = [...b.actions, act('DisableDropSound', 'True')]
   if (cat) catOf.set(b, cat)
   if (ownColour) ownText.add(b)
@@ -111,7 +111,7 @@ function rarityText (blocks: FilterBlock[], cfg: Pick<CurrencySettings, 'cats'> 
 
 // A step turned off hides its piles, but they keep that step's colours and
 // size, quiet (no sound, beam or map icon), so holding Alt shows them
-// labelled as they would be (Guy 2026-11-28). No extra rules.
+// labelled as they would be. No extra rules.
 function offBlock (step: CStep, conds: FilterCondition[], note: string, look: StylePatch): FilterBlock {
   const b = block(0, conds, note)
   applyStyle(b, { fontSize: readStyle(currencyActions(step)).fontSize, ...look, sound: null, effect: null, icon: null })
@@ -282,10 +282,10 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
   }
   // Floors (gems at 20% quality, transfigured gems): above the line.
   blocks.push(...(opts.floors ?? []))
-  // Under the line: Faint in the category colour (Guy's T1, X1) while it's
-  // on, except what was hidden by hand; otherwise hidden.
-  // A list whose items all carry the same extra conditions (Foulborn True)
-  // keeps them, so it never catches the plain items on those bases.
+  // Under the line: Faint in the category colour while it's on, except what
+  // was hidden by hand; otherwise hidden. A list whose items all carry the
+  // same extra conditions (Foulborn True) keeps them, so it never catches
+  // the plain items on those bases.
   const shared = (list: CurrencyItem[]) => list.every(it => it.conds && condKey(it) === condKey(list[0])) ? list[0].conds! : []
   if (opts.faint) {
     const byCat = new Map<string, CurrencyItem[]>()

@@ -424,7 +424,7 @@ export function priceGroup (group: PriceGroup, items: PriceItem[], leaveOut?: (i
     return { item, chaos: item.chaos * unit, unit, tag: group.tag?.(item), kind: group.itemIcons ? undefined : group.kinds?.find(k => k.id === kind), rowName: group.rowName?.(item) }
   })
   // Live prices first: a league-start estimate (day1) is last league's price,
-  // often far above today's, so it goes under them (Guy, 12 Dec).
+  // often far above today's, so it goes under them.
   rows.sort((a, b) => Number(Boolean(a.item.day1)) - Number(Boolean(b.item.day1)) || b.chaos - a.chaos)
   return rows.slice(0, group.limit ?? 20)
 }

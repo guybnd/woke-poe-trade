@@ -125,9 +125,9 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   if (await searchButton.isVisible()) await pressButton(searchButton)
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   // The cheapest real ask is 4 exalted (the 3 ex one is bait). Your 1 regal
-  // already asks less than both, now that PoE 2's own orbs have a rate (bug
-  // hunt 11 Dec): no "Set 4 ex (match)" or "Set 3 ex (under)" button to lower
-  // it to. (Before, a regal had no rate and both showed.)
+  // already asks less than both, now that PoE 2's own orbs have a rate: no
+  // "Set 4 ex (match)" or "Set 3 ex (under)" button to lower it to. (Before,
+  // a regal had no rate and both showed.)
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)
   await expect(bar.locator('[data-listed-bar-match]')).toHaveCount(0)
   await expect(bar.locator('[data-listed-bar-under]')).toHaveCount(0)

@@ -1,5 +1,5 @@
-// PoE 2 parity with PoE 1's loot filter (WOKEPOET-952, the parity table Guy
-// picked on 2026-12-12): each ported rule, on real PoE 2 items.
+// PoE 2 parity with PoE 1's loot filter (the parity table Guy picked on
+// 2026-12-12): each ported rule, on real PoE 2 items.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -57,8 +57,8 @@ describe('jewels in PoE 2', () => {
   })
 })
 
-// Guy 2026-12-12: bases new in 1.0 are at least rank 3 until each gets a
-// real rank, so nothing hides them by accident.
+// Bases new in 1.0 are at least rank 3 until each gets a real rank, so
+// nothing hides them by accident.
 describe('new 1.0 bases in PoE 2', () => {
   it('an unranked new base is rank 3 (Runeforged and Runemastered are left to their own ranks)', async () => {
     const { baseRankTable } = await import('@/web/woke/loot-filter/base-ranks')
@@ -68,8 +68,8 @@ describe('new 1.0 bases in PoE 2', () => {
   })
 })
 
-// Guy 2026-12-12: check the other PoE 2 pages against PoE 1. Waystones had
-// only a floor and three tier bands, the same at every Strictness.
+// Check the other PoE 2 pages against PoE 1. Waystones had only a floor and
+// three tier bands, the same at every Strictness.
 describe('waystones in PoE 2', () => {
   const way = (t: number, rarity = 'Normal', extra: string[] = []) => ['Item Class: Waystones', `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Dark Path'] : []), `Waystone (Tier ${t})`, '--------', `Waystone Tier: ${t}`, '--------', 'Item Level: 75', ...extra]
   it('an upgrade (tier above the map you are in) shows louder than the same tier at its own level', () => {
@@ -102,14 +102,14 @@ describe('waystones in PoE 2', () => {
 })
 
 describe('levelling in PoE 2', () => {
-  // Guy 2026-12-12: a soul core showed quieter than the crafting orbs the
-  // levelling list lifts. Guy 2026-12-14: that floor is Small in PoE 2 ("under
-  // ex stuff should be small"); a pricier one keeps its own louder step.
+  // A soul core showed quieter than the crafting orbs the levelling list
+  // lifts. That floor is Small in PoE 2 ("under ex stuff should be small"); a
+  // pricier one keeps its own louder step.
   it('soul cores and runes show at least Small below maps, even at Uber strict, and follow their price in maps', () => {
     const aug = (n: string) => ['Item Class: Augment', 'Rarity: Currency', n, '--------', 'Stack Size: 1/10']
     const uber = poe2Filter('5-UBER-STRICT')
     for (const n of ['Soul Core of Opiloti', 'Lesser Iron Rune', 'Lesser Mind Rune']) {
-      // One with no price now or last league shows from its own row (Guy 18 Dec).
+      // One with no price now or last league shows from its own row.
       const v = verdict(uber, aug(n), 30)
       // At least Small; one worth currency's Normal (0.25c) shows Normal.
       expect(v).toMatchObject({ visibility: 'Show' })
@@ -118,7 +118,7 @@ describe('levelling in PoE 2', () => {
       expect(verdict(uber, aug(n), 75).note).not.toMatch(/levelling/)
     }
     // A pricier one keeps its own louder step: 10.5c is Tink on currency's
-    // own steps (Tink from 10c, Guy 2026-12-19).
+    // own steps (Tink from 10c).
     expect(verdict(uber, aug("Xipocado's Soul Core of Dominion"), 30).tier).toBe('s5')
   })
   it('flask sizes and their drop levels are the game\'s', () => {
@@ -135,7 +135,7 @@ describe('levelling in PoE 2', () => {
     expect(at('Medium Mana Flask', 20)).toMatchObject({ visibility: 'Hide', type: 'woke->levelling' })
     expect(at('Grand Mana Flask', 20)).toMatchObject({ visibility: 'Show', tier: 's3' })
     // Its map icon is a small grey raindrop, not the gear hexagon, and it has
-    // no sound (Guy's picks, 2026-12-14).
+    // no sound.
     expect(at('Grand Mana Flask', 20).block?.actions.some(x => x.key === 'PlayAlertSound')).toBe(false)
     expect(at('Grand Mana Flask', 20).block?.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['2', 'Grey', 'Raindrop'])
     expect(verdict(doc, gear('Life Flasks', 'Magic', 'Lesser Life Flask'), 2).block?.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['2', 'Grey', 'Raindrop'])
@@ -167,11 +167,11 @@ describe('levelling in PoE 2', () => {
     expect(verdict(poe2Filter('5-UBER-STRICT'), stack('Orb of Augmentation'), 10)).toMatchObject({ visibility: 'Show', tier: 's1', note: 'small: levelling: orbs2' })
     const wis = verdict(doc, stack('Scroll of Wisdom'), 10)
     expect(wis.note).not.toMatch(/levelling/)
-    // Guy 2026-12-15: from Strict PoE 2's currency goes by price, from 1 exalted a slot.
+    // From Strict PoE 2's currency goes by price, from 1 exalted a slot.
     expect(wis.visibility).toBe('Hide')
     expect(verdict(poe2Filter('2-SEMI-STRICT'), stack('Scroll of Wisdom'), 10)).toMatchObject({ visibility: 'Show', tier: 's1' })
-    // Guy 2026-12-12: "wisdom scroll should not be normal! small maximum",
-    // at every strictness, area and stack size.
+    // "wisdom scroll should not be normal! small maximum", at every
+    // strictness, area and stack size.
     for (const lv of ['1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT']) {
       const d = poe2Filter(lv)
       for (const area of [2, 10, 40, 64, 65, 80]) {
@@ -202,8 +202,8 @@ describe('the Gear tab in PoE 2', () => {
     const w = doc.blocks.filter(b => b.type === WEIGHT_TYPE)
     expect(w.length).toBeGreaterThan(20)
     // Sane size: PoE 1 writes thousands with links and influence. ~5,100 since
-    // magic's drop tiers count like rare's and Strict splits ranks by drop tier
-    // (Guy's PoE 2 defaults and rule, 2026-12-15).
+    // magic's drop tiers count like rare's and Strict splits ranks by drop
+    // tier.
     expect(w.length).toBeLessThan(6000)
     const bad = w.flatMap(b => b.conditions.filter(c => !poe2ConditionOk(c)).map(c => `${b.tier}: ${c.key}`))
     expect(bad).toEqual([])
@@ -331,8 +331,8 @@ describe('over-socketed gear in PoE 2 (pick oversock2 A, 13 Dec)', () => {
     `Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === 'Rare' ? ['Grim Song'] : []), name, '--------',
     `Sockets: ${Array(sockets).fill('S').join(' ')}`, '--------', 'Item Level: 80', ...(corrupted ? ['--------', 'Corrupted'] : [])]
   it('one-slot classes show from 2 sockets, two-slot classes and traps from 3, above the gear rows', () => {
-    // Rare weights off: the fixed red rule. On (Guy 2026-12-15), their Extra
-    // socket row scores it, pinned, so it still shows at Uber strict.
+    // Rare weights off: the fixed red rule. On, their Extra socket row
+    // scores it, pinned, so it still shows at Uber strict.
     const fixed = poe2Filter('5-UBER-STRICT', p => { p.weights.on = false })
     const doc = poe2Filter('5-UBER-STRICT')
     // A white Covert Hood with 2 sockets in a waystone (the pick page's example).

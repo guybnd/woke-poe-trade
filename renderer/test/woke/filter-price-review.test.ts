@@ -1,6 +1,6 @@
-// Review price moves (step-hold.ts, Guy 2026-12-15): an optional mode where a
-// price that would move a Loot item to other steps waits on the Prices tab
-// until you Apply or Keep it. Run with a PoE 1 card and a PoE 2 omen.
+// Review price moves (step-hold.ts): an optional mode where a price that
+// would move a Loot item to other steps waits on the Prices tab until you
+// Apply or Keep it. Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
 import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { scaled } from '@/web/woke/loot-filter/loot-strictness'

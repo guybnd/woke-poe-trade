@@ -1,5 +1,5 @@
-// Sticky steps (step-hold.ts, WOKEPOET-858): an item changes step only once
-// its price clears the line by 20% up or 50% down and stays there a day.
+// Sticky steps (step-hold.ts): an item changes step only once its price
+// clears the line by 20% up or 50% down and stays there a day.
 import { describe, it, expect } from 'vitest'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { scaled } from '@/web/woke/loot-filter/loot-strictness'
@@ -89,7 +89,7 @@ describe('sticky steps', () => {
     expect(r3.items[0].held).toBeUndefined()
   })
 
-  // Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex while its uniques sold for 2 ex.
+  // A PoE 2 unique base held at 0.28 ex while its uniques sold for 2 ex.
   it('a price three times higher or lower is a move, not a wobble: it applies at once', () => {
     const hold0 = run(line * 0.9, null, T0).next
     const up = run(line * 0.9 * 3, hold0, T0 + 3_600_000)

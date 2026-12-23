@@ -1,4 +1,4 @@
-// The mouse's Back button closes the top window (WOKEPOET-1039), like Esc.
+// The mouse's Back button closes the top window, like Esc.
 //
 // A window that steps back itself (the loot filter's folders, Craft's undo:
 // useMouseNav, CraftWindow) keeps the button: it calls preventDefault(), and

@@ -1,6 +1,6 @@
-// The first save of a filter while the game runs (Guy, 2026-12-23): the game
-// can't load a file it hasn't listed, so a pop-up gives the steps in its
-// options. It shows at each save until "I've done it", which loads the filter.
+// The first save of a filter while the game runs: the game can't load a file
+// it hasn't listed, so a pop-up gives the steps in its options. It shows at
+// each save until "I've done it", which loads the filter.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, tempDir } from './harness'

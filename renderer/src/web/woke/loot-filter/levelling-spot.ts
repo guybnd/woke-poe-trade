@@ -1,10 +1,10 @@
 // Where Go to rule lands for a levelling gear rule (price check chip, Alt+F):
 // the Loot › Levelling page opens at its top, while the reason an item hides
-// ("white and blue gear for other builds") is down in Your build. Guy, 13 Dec:
-// a hidden magic sceptre's Go to rule "brings me to generic filter window".
-// So the jump scrolls to and flashes the tile for the item's class: its
-// weapon, its off-hand kind or the armour defences. Any other class (levelling
-// currency, jewellery) keeps the page's top, as before.
+// ("white and blue gear for other builds") is down in Your build. A hidden
+// magic sceptre's Go to rule "brings me to generic filter window". So the jump
+// scrolls to and flashes the tile for the item's class: its weapon, its
+// off-hand kind or the armour defences. Any other class (levelling currency,
+// jewellery) keeps the page's top, as before.
 import { offHandKinds } from './levelling-gear'
 import { flashAt } from '../tab-bar/goto-flash'
 

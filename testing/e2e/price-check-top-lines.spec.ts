@@ -1,4 +1,4 @@
-// The price check's top, three lines with one job each (WOKEPOET-933, Guy's picks A + N1):
+// The price check's top, three lines with one job each:
 // 1. the item's name, and poe.ninja's mark at the right, icon only (price and change in its hover);
 // 2. the search's switches on the left, its numbers as small chips on the right;
 // 3. quiet facts about the item (dust, filter warning, Vaal it?), only when there are some.
@@ -22,11 +22,11 @@ async function noPriceRow (panel: Locator) {
   await expect(panel.getByTitle('Show more detail and what drives the price')).toHaveCount(0)
 }
 
-// A number chip, by its label: its box holds the value. The boxes stack at the right of both lines (Guy's pick C, 22 Dec).
+// A number chip, by its label: its box holds the value. The boxes stack at the right of both lines.
 const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles').getByLabel(label, { exact: true })
 
 // Slim boxes in one column, right of the name and switches, inside the height of those two
-// lines: no third row (Guy: "3 high, filling the two row height").
+// lines: no third row ("3 high, filling the two row height").
 async function numbersBesideLines (panel: Locator, count: number) {
   // Again until it holds: a late chip or price moves the header for a moment.
   await expect(async () => { await numbersBesideLinesNow(panel, count) }).toPass({ timeout: 8000 })
@@ -59,7 +59,7 @@ async function numbersBesideLinesNow (panel: Locator, count: number) {
   // They fit in the lines' own height: taller boxes would stretch the name's line.
   expect((lines[0].bottom - lines[0].y) - (title.bottom - title.y)).toBeLessThanOrEqual(2)
   if (count < 3) {
-    // One or two keep the switches' size (Guy, 23 Dec: "a normal chip size"), the last level with them.
+    // One or two keep the switches' size ("a normal chip size"), the last level with them.
     for (const b of boxes) expect(Math.abs((b.bottom - b.y) - (chip.bottom - chip.y))).toBeLessThanOrEqual(1)
     expect(Math.abs(boxes[count - 1].bottom - chip.bottom)).toBeLessThanOrEqual(1)
     return
@@ -100,7 +100,7 @@ async function linesInOrder (panel: Locator) {
   const b1 = (await l1.boundingBox())!
   const b2 = (await l2.boundingBox())!
   expect(b2.y).toBeGreaterThanOrEqual(b1.y + b1.height - 1)
-  // The facts ride line 2, after the switches (Guy's compact pick A, Dec 12): no third line.
+  // The facts ride line 2, after the switches: no third line.
   const facts = l2.locator('.filter-name-facts')
   await expect(head.locator('.filter-name-facts')).toHaveCount(1)
   return { l1, l2, facts }
@@ -149,7 +149,7 @@ test("PoE 2: Mageblood: poe.ninja's mark in the title bar, icon only, opens the 
   const { l1, l2 } = await linesInOrder(panel)
   await expect(l1).toContainText('Mageblood')
   await expect(l2).toContainText('Not Catalysed')
-  // The filter's verdict ends the line at the right, level with the switches (Guy, 23 Dec).
+  // The filter's verdict ends the line at the right, level with the switches.
   const end = await l2.evaluate(el => {
     const mid = (r: DOMRect) => r.y + r.height / 2
     const chip = el.querySelector('[data-corrupted-chip]')!.getBoundingClientRect()
@@ -158,7 +158,7 @@ test("PoE 2: Mageblood: poe.ninja's mark in the title bar, icon only, opens the 
   })
   expect(Math.abs(end.gap)).toBeLessThanOrEqual(1)
   expect(end.off).toBeLessThanOrEqual(2)
-  // In the title bar, out of the header (Guy, 22 Dec).
+  // In the title bar, out of the header.
   const mark = panel.locator('[data-price-title]').getByTestId('price-ninja-chip')
   await expect(mark).toBeVisible()
   await expect(panel.locator('.filter-name').getByTestId('price-ninja-chip')).toHaveCount(0)
@@ -166,7 +166,7 @@ test("PoE 2: Mageblood: poe.ninja's mark in the title bar, icon only, opens the 
   const at = (await mark.boundingBox())!
   expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
   expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
-  // The league is one word (Guy, 23 Dec), its full name on hover.
+  // The league is one word, its full name on hover.
   await expect(panel.locator('[data-price-title-text]')).toHaveText('Dawn')
   await expect(panel.locator('[data-price-title-text]')).toHaveAttribute('title', 'Dawn of the Hunt')
   // Clear of the league's name and of Craft.

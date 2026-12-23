@@ -63,7 +63,7 @@ test('disenchant: uniques ranked by dust per chaos, listing counts on request, t
   // The gold fee ranking asks what gold is worth.
   await panel.getByRole('button', { name: 'With gold' }).click()
   await expect(panel.getByRole('button', { name: /^10k gold is worth/ })).toBeVisible()
-  // Filters are chips: click one to type in place (polish pick A).
+  // Filters are chips: click one to type in place.
   await panel.getByPlaceholder('Unique or base').fill("Speaker's Wreath")
   const wreath = rows.filter({ hasText: "Speaker's Wreath" })
   await expect(wreath).toHaveCount(1)

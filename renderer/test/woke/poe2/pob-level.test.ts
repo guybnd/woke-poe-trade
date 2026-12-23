@@ -1,6 +1,5 @@
-// PoB builds in PoE 2 follows your level (Guy's pick B, bug hunt page): the
-// quest passive points come from PoE 2's own Client.txt line, not PoE 1's
-// table by act.
+// PoB builds in PoE 2 follows your level (bug hunt page): the quest passive
+// points come from PoE 2's own Client.txt line, not PoE 1's table by act.
 import { afterEach, describe, expect, it } from 'vitest'
 import { POE2_ACT_START_LEVEL, POE2_QUEST_POINTS, loadoutOf, pickStage, pointsBy, treeAhead, useActStarts, useQuestPoints } from '@/web/woke/pob-builds/build-model'
 import { questPointsIn } from '@/web/woke/campaign/log-parse'

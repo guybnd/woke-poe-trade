@@ -1,5 +1,5 @@
-// Ctrl+Space in PoE 2: every tool's answers come in through here (WOKEPOET-803).
-// PoE 1's palette is untouched; this is PoE 2's alone.
+// Ctrl+Space in PoE 2: every tool's answers come in through here. PoE 1's
+// palette is untouched; this is PoE 2's alone.
 //
 // To feed a PoE 2 tool's info into Ctrl+Space, put a module that exports
 // `provider: Poe2SearchProvider` at `<tool>/poe2/search.ts`, or in this folder.

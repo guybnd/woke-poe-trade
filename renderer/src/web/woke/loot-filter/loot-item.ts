@@ -21,16 +21,15 @@ export interface CurrencyItem {
   own?: boolean
   // An odd item poe.ninja has no price for at all (Facetor's Lens, Imprint,
   // Scrying Orb): it counts as 1c, so it shows at least Small while 1c clears
-  // the line (Guy 2026-11-30; it always showed before).
+  // the line (it always showed before).
   free?: boolean
   // Hides from this strictness level up until you set a step or price.
   offFrom?: number
   // Off by default whatever its price from Regular up (Soft still shows it),
-  // never Faint either (offByDefault; white top flasks: Guy's pick,
-  // 2026-12-13).
+  // never Faint either (offByDefault; white top flasks: Guy's pick).
   off?: true
   // No price now or last league: `chaos` is only a placeholder, shown as
-  // "no price" (Guy's price audit, 2026-11-28).
+  // "no price".
   none?: true
   // Where an est. price comes from, when not a plain guess ("Its cheapest
   // base on poe.ninja; quality not counted").
@@ -89,7 +88,7 @@ export const SHARD_OF: Record<string, string> = {
   "Harbinger's Shard": "Harbinger's Orb",
   'Ancient Shard': 'Ancient Orb',
   'Scroll Fragment': 'Scroll of Wisdom'
-  // Not Mirror Shard: it often sells above a twentieth of a mirror (Guy).
+  // Not Mirror Shard: it often sells above a twentieth of a mirror.
 }
 
 // A row with your own price and Price bias on top.

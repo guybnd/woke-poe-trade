@@ -1,6 +1,6 @@
-// When the price check window shows (Guy, 23 Dec: drawn within 150 ms of the
-// key press, fade included): on the first frame it's drawn, never earlier, with
-// a fade that takes the time that's left.
+// When the price check window shows (drawn within 150 ms of the key press, fade
+// included): on the first frame it's drawn, never earlier, with a fade that
+// takes the time that's left.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 

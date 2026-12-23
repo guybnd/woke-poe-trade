@@ -1,4 +1,4 @@
-// The Blood Altar keep chance, read from a real copy and real trade listings (Covens, 2026-12-02).
+// The Blood Altar keep chance, read from a real copy and real trade listings (Covens).
 import { readFileSync } from 'fs'
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'

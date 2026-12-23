@@ -1,5 +1,5 @@
-// Pins (WOKEPOET-207): a dock card stays on screen while you play, where you drag it, as see-through as you set it, with its
-// own spot in hideouts and in maps.
+// Pins: a dock card stays on screen while you play, where you drag it, as see-through as you set it, with its own spot in
+// hideouts and in maps.
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
 
@@ -49,7 +49,7 @@ test('a dock card pins off the dock, drags, fades, and keeps a spot per place', 
   await expect.poll(() => pin.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
 
   // The head's controls fade in with the mouse on the pin, in place: the
-  // head keeps its size (polish round 2, pick A).
+  // head keeps its size (polish round 2).
   const fade = pin.locator('[data-pin-fade]')
   await expect.poll(() => fade.evaluate(el => getComputedStyle(el).opacity)).toBe('1')
   const headBox = (await head.boundingBox())!

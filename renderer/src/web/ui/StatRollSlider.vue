@@ -1,7 +1,7 @@
 <template>
   <!-- The whole strip takes a click, not only the 10 px bar: the numbers and the
        space around the bar too, so a right-click for the max never misses into the
-       row's menu (Guy, 2026-12-17). -->
+       row's menu. -->
   <div :class="[$style.root, $style[state.mode]]" data-roll-slider
     :data-min="shown[0] ?? ''" :data-max="shown[1] ?? ''"
     @mousedown="handleMousedown" @contextmenu.prevent>
@@ -14,8 +14,8 @@
         :style="{ '--left': `${state.percentLeft}%`, '--right': `${state.percentRight}%` }"
       />
       <div :class="$style.tick" :style="{ left: `${percentRoll}%` }" />
-      <!-- Grab handles on both ends (Guy's pick B, 2026-12-17): drag either with the
-           left button. An end not set waits, dimmed, at its end of the bar. -->
+      <!-- Grab handles on both ends: drag either with the left button. An end not
+           set waits, dimmed, at its end of the bar. -->
       <div v-for="end in (['min', 'max'] as const)" :key="end" :data-end="end"
         :class="[$style.handle, { [$style.unset]: typeof shown[end === 'min' ? 0 : 1] !== 'number' }]"
         :style="{ left: `${handles[end] * 100}%` }" />
@@ -157,7 +157,7 @@ export default defineComponent({
         dragging = true
         if (end === 'max') document.addEventListener('contextmenu', swallowMenu, true)
         editing.value = end
-        // The game's ↔ arrow for the whole drag, wherever the mouse goes (Guy, 2026-12-17).
+        // The game's ↔ arrow for the whole drag, wherever the mouse goes.
         document.documentElement.classList.add('w-drag-ew')
         handleMousemove(e)
         document.addEventListener('mousemove', handleMousemove)

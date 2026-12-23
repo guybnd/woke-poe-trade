@@ -204,7 +204,7 @@ export const EDITOR_GROUPS: Record<string, string> = {
   'woke->weights': 'Rare weights',
   'woke->currency': 'Currency weights',
   // Our own filter's skeleton (own-base.ts OWN_REST_TYPE): read "Woke › The
-  // rest" on Alt+F, the code's name (Guy 2026-12-15).
+  // rest" on Alt+F, the code's name.
   'woke->rest': 'Everything else'
 }
 

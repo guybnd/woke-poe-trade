@@ -161,15 +161,15 @@ describe('PoE 2 item search', () => {
     const i = card.sections.findIndex(s => s.label === 'By level')
     const table = card.sections[i].table!
     expect(table.numeric).toBe(true)
-    // A line's column is headed by the game's own wording, the lines sharing it on hover (Guy, 13 Dec, pick B).
+    // A line's column is headed by the game's own wording, the lines sharing it on hover.
     expect(table.head).toEqual(['Level', 'Char level', 'Int', 'Mana', { text: 'Deals # to # Fire Damage', title: 'Deals # to # Fire Damage · Explosion: Deals # to # Fire Damage · Firebolts: Deals # to # Fire Damage' }])
-    // From its uncut tier (Fireball: 3) to level 40 (Guy, 12 Dec).
+    // From its uncut tier (Fireball: 3) to level 40.
     expect(table.rows.map(r => r.cells[0])).toEqual(Array.from({ length: 38 }, (_, n) => String(n + 3)))
     const texts = (lvl: number) => table.rows[lvl - 3].cells.map(c => typeof c === 'string' ? c : c.text)
     expect(texts(20)).toEqual(['20', '90', '157', '104', '266–399'])
     expect(texts(40)).toEqual(['40', '90', '157', '629', '3561–5342'])
-    // Int by character level, as the game shows it (Guy, 13 Dec: "what about
-    // stat requirement?"): Fireball needs 14 Int at 3, 65 at 10.
+    // Int by character level, as the game shows it ("what about stat
+    // requirement?"): Fireball needs 14 Int at 3, 65 at 10.
     expect([3, 10].map(l => texts(l)[2])).toEqual(['14', '65'])
     // A number that changes every level isn't lit: only a stepping one is.
     expect(table.rows[1].cells[2]).not.toHaveProperty('hi')
@@ -178,7 +178,7 @@ describe('PoE 2 item search', () => {
     expect(table.rows[table.fold!].level).toBe(21)
     expect(table.foldLabel).toBe('Levels 21 to 40')
     expect(card.sections[i + 1]?.text?.join('') ?? '').not.toMatch(/^#/)
-    // GGG's recommended supports are gone (Guy: redundant).
+    // GGG's recommended supports are gone (redundant).
     expect(card.sections.some(s => s.label === 'Recommended supports')).toBe(false)
     // The tooltip above the table moves level with the mouse wheel.
     const tipSection = card.sections.find(s => s.tip)!
@@ -188,8 +188,8 @@ describe('PoE 2 item search', () => {
     // A gem cut only from a level 13 uncut gem starts its table there.
     const fb = search('flameblast', { wiki: WIKI, gemLevels: n => ({ ...file.gems[n], requires: file.gems[n].requires ?? file.requires }) }).find(c => c.name === 'Flameblast')!
     expect(fb.sections.find(s => s.label === 'By level')!.table!.rows[0].cells[0]).toBe('13')
-    // A line whose wording moves with its number is one column (review, 12 Dec):
-    // Disengage's "a Frenzy Charge" is 1 of "# Frenzy Charges".
+    // A line whose wording moves with its number is one column: Disengage's "a
+    // Frenzy Charge" is 1 of "# Frenzy Charges".
     const dis = gemLevelSections({ levels: { 1: { lines: ['Grants a Frenzy Charge on Parried Consumption'] }, 2: { lines: ['Grants 2 Frenzy Charges on Parried Consumption'] } } })
     expect(dis[0].table!.rows.map(r => r.cells.map(c => typeof c === 'string' ? c : c.text))).toEqual([['1', '1'], ['2', '2']])
     expect(dis[0].table!.head[1]).toEqual({ text: 'Grants # Frenzy Charges on Parried Consumption', title: 'Grants # Frenzy Charges on Parried Consumption' })
@@ -218,8 +218,8 @@ describe('PoE 2 item search', () => {
     expect(Object.values(file.gems).flatMap(g => [...g.static ?? [], ...Object.values(g.levels ?? {}).flatMap(r => r.lines ?? [])]).filter(l => !l.trim())).toEqual([])
     // A second set's lines carry its label.
     expect(fireball.static).toContain('Explosion: Explosion radius is 1.7 metres')
-    // Breakpoints (Guy, 13 Dec): Entangle's fissure limit is 4, 4, 4, 4, then 5
-    // at 5, 6 at 9: lit only where it steps, its header naming those levels.
+    // Breakpoints: Entangle's fissure limit is 4, 4, 4, 4, then 5 at 5, 6 at 9:
+    // lit only where it steps, its header naming those levels.
     const ent = gemLevelSections({ ...file.gems.Entangle, requires: file.gems.Entangle.requires ?? file.requires })[0].table!
     const col = ent.head.findIndex(h => typeof h !== 'string' && h.title === 'Limit # Fissures')
     expect(ent.head[col]).toEqual({ text: 'Limit # Fissures', title: 'Limit # Fissures', sub: 'steps at 5 9 13 17' })
@@ -298,7 +298,7 @@ describe('PoE 2 cards with the wiki text', () => {
   })
   it("shows a gem's own tooltip, with no bare labels", () => {
     const card = wikiSearch('spark').find(c => c.name === 'Spark')!
-    // Its tooltip in place of rows of labels (Guy: "why not show the actual gem tooltip").
+    // Its tooltip in place of rows of labels ("why not show the actual gem tooltip").
     const tip = card.sections.find(s => s.tip)!.tip!
     // The header says what kind of skill it is, as the game's does; the other tags are the first line.
     expect(tip).toMatchObject({ name: 'Spark', base: 'Spell', frame: 'gem-b', left: [0] })
@@ -354,7 +354,7 @@ describe('what a PoE 2 base can roll', () => {
     ])
     expect(rows[0].table!.rows.map(r => r.cells)).toEqual([['+(80-90) to maximum Life', '3', '60'], ['+(5-9) to maximum Mana', '1', '5']])
   })
-  // Guy (12 Dec): "where we show affixes we should allow dropdown to see tiers".
+  // Guy: "where we show affixes we should allow dropdown to see tiers".
   it('opens each affix to every tier: values, item level and weight', () => {
     const rows = modTierSections([
       { name: 'a', gen: 'prefix', family: 'Life', level: 1, text: '+(10-20) to maximum Life', weight: 1000, tier: 3, tiers: 3 },
@@ -369,8 +369,8 @@ describe('what a PoE 2 base can roll', () => {
     ])
     expect(rows[1].ladder![0].text).toBe('39–42 / 33–39')
   })
-  // Review (12 Dec): "an additional Projectile" and "2 additional Projectiles"
-  // are one affix, and a fixed number beside a range stays.
+  // Review: "an additional Projectile" and "2 additional Projectiles" are one
+  // affix, and a fixed number beside a range stays.
   it('keeps one ladder across singular and plural wording, and fixed numbers', () => {
     const rows = modTierSections([
       { name: 'a', gen: 'prefix', family: 'AdditionalProjectiles', level: 80, text: 'Fires 2 additional Projectiles', weight: 10, tier: 1, tiers: 2 },

@@ -46,7 +46,7 @@ describe('fixedPriceItem', () => {
   it('leaves out fixed items whose price follows their text', () => {
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Forbidden Tome' }, areaLevel: 70 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: "Facetor's Lens" }, storedExperience: 5e9 })).toBe(false)
-    // A PoE 1 Scrying Orb is priced by its map area now (getDetailsId; pick A, 2026-12-20).
+    // A PoE 1 Scrying Orb is priced by its map area now (getDetailsId).
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Scrying Orb' }, mapArea: {} })).toBe(true)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Decaying Reliquary Key' }, itemLevel: 84 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Ancient Wombgift' }, itemLevel: 84 })).toBe(true)
@@ -132,7 +132,7 @@ describe('ninjaRates', () => {
     expect(ninjaRates(34, undefined).map(t)).toEqual(['1 item = 34 c'])
     expect(ninjaRates(0, 180)).toEqual([])
   })
-  // PoE 2 (Forbidden Rites, 2026-11-30): a divine 14c, an exalt 1/29c.
+  // PoE 2 (Forbidden Rites): a divine 14c, an exalt 1/29c.
   it('in PoE 2, prices against an Exalted Orb first, but not an exalt against itself', () => {
     const ex = 14.05 / 404.3
     expect(ninjaRates(1 / 30.9, 14.05, null, ex).map(t)).toEqual(['1 ex = 1.1 item', '1 c = 30.9 item', '1 div = 434 item'])

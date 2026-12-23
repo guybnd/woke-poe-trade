@@ -1,7 +1,7 @@
-// The Jewels page's sample pile (Guy's Jewels A, 2026-11-28): abyss jewels and
-// Cobalt, Crimson and Viridian jewels of every rarity and item level band,
-// corrupted ones, cluster jewels and a few unique jewels. Each is an
-// ItemFacts the matcher runs through the filter as it is now.
+// The Jewels page's sample pile: abyss jewels and Cobalt, Crimson and Viridian
+// jewels of every rarity and item level band, corrupted ones, cluster jewels
+// and a few unique jewels. Each is an ItemFacts the matcher runs through the
+// filter as it is now.
 import type { FilterRarity, ItemFacts } from './item-facts'
 import type { MapDrop } from './map-pile'
 import { ABYSS_BASES, PLAIN_BASES } from './jewel-classes'

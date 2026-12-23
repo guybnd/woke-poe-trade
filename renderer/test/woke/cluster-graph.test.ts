@@ -1,5 +1,5 @@
-// Cluster jewel subtrees (WOKEPOET-205), laid out the way Path of Building
-// does. The data is the shipped tree file; the jewels are real ones.
+// Cluster jewel subtrees, laid out the way Path of Building does. The data
+// is the shipped tree file; the jewels are real ones.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

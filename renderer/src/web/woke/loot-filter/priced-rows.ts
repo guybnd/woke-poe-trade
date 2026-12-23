@@ -101,9 +101,9 @@ function sizeOf (base: string): { size?: string } {
   return b ? { size: `${b.w ?? 1}x${b.h ?? 1}` } : {}
 }
 
-// Cheap cards and stackables NeverSink keeps loud for their stack (Guy
-// 2026-12-01, the NeverSink diff's pick page): even one shows at least
-// Small up to Very strict, however low its price.
+// Cheap cards and stackables NeverSink keeps loud for their stack (the
+// NeverSink diff's pick page): even one shows at least Small up to Very
+// strict, however low its price.
 export const STACK_CARDS = new Set(['Rain of Chaos', 'The Catalyst', 'Loyalty', "The Flora's Gift", "The Saint's Treasure", 'Glimmer of Hope', 'Jack in the Box'])
 export const STACK_SINGLES = new Set(['Primal Crystallised Lifeforce', 'Vivid Crystallised Lifeforce', 'Wild Crystallised Lifeforce', 'Timeless Karui Splinter', 'Timeless Vaal Splinter', 'Timeless Eternal Empire Splinter', 'Clear Oil', 'Sepia Oil', 'Instilling Orb', "Rogue's Marker"])
 const STACK_CARDS_TO = 4
@@ -171,14 +171,14 @@ function pricedRows (src: Source): CurrencyItem[] {
   goldRow(r)
   mapRows(r)
   replicaRows(r)
-  // Abyss and plain jewels (Guy's Jewels A, 2026-11-28): a row per rarity and
-  // item level band; most have a fixed step (no price can judge them), the
-  // low abyss bands a guess you set the step or price of.
+  // Abyss and plain jewels: a row per rarity and item level band; most have a
+  // fixed step (no price can judge them), the low abyss bands a guess you set
+  // the step or price of.
   if (r.has(b => b.type != null && JEWEL_TYPE.test(b.type))) for (const j of JEWEL_ROWS) setRow(r, j, 'jewels', j.bts[0])
   clusterRows(r)
   flaskRows(r)
-  // Corpses (M4a) and Wombgifts (Guy 2026-11-28: they only had our fallback
-  // rule, so Alt+F showed the old card).
+  // Corpses (M4a) and Wombgifts (they only had our fallback rule, so Alt+F
+  // showed the old card).
   nameRows(r, 'Corpses', 'lgcorpse', 'corpses', corpseGuess, [])
   nameRows(r, 'Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
   // Special gear (special-gear.ts): a row per thing a filter can see (a
@@ -199,16 +199,16 @@ function uniqueRows ({ lookup, lists, seen, add }: Rows, b: FilterBlock, ucat: s
     // else NeverSink's tier guess.
     const last = lists?.rules?.baseGuess(lists, name) ?? null
     const guess = last ? (ucat === 'uniqearly' ? Math.max(last.chaos, last.first) : last.chaos) : uniqueGuess(b.tier)
-    // Guy's S1: a boss base that also drops world uniques is priced by
-    // those (the boss's own unique is left out); a boss-only one stays
-    // Boss drops. A base with a chase unique on it goes to Chase uniques.
-    // A base with no world-drop unique at all (Guy 2026-11-28: Cabalist
-    // Regalia, Fishing Rod...) goes there too, whatever NeverSink's tier.
-    // Guy 2026-11-30: a base with a world unique and a boss-only one
-    // (Onyx Amulet: Astramentis, Yoke of Suffering) goes to Boss drops,
-    // also world drops, from Uniques or High variance; Early league and
-    // Chase uniques keep theirs. NeverSink's boss tier alone used to
-    // decide it, and the Loot tab's own unique lists never use that tier.
+    // A boss base that also drops world uniques is priced by those (the
+    // boss's own unique is left out); a boss-only one stays Boss drops. A
+    // base with a chase unique on it goes to Chase uniques. A base with no
+    // world-drop unique at all (Cabalist Regalia, Fishing Rod...) goes
+    // there too, whatever NeverSink's tier. A base with a world unique and
+    // a boss-only one (Onyx Amulet: Astramentis, Yoke of Suffering) goes to
+    // Boss drops, also world drops, from Uniques or High variance; Early
+    // league and Chase uniques keep theirs. NeverSink's boss tier alone
+    // used to decide it, and the Loot tab's own unique lists never use that
+    // tier.
     const cat = isPoe2Loot() && craftedOnly2(name) ? 'uniqcraft2' : p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
     add({
       name,
@@ -270,7 +270,7 @@ function stackRows ({ lists, cards, seen, add, find }: Rows, b: FilterBlock) {
     const listed = name === 'Chaos Orb' ? { chaos: 1, thin: false } : find(b.type, name)
     // 20 shards make the orb, so a shard is worth at most a twentieth of
     // it. poe.ninja's shard lines are thin and can be far off (Alchemy
-    // Shard at 1.12c, Guy 2026-11-27): the orb's price caps them.
+    // Shard at 1.12c): the orb's price caps them.
     const orb = SHARD_OF[name]
     const whole = orb ? (orb === 'Chaos Orb' ? 1 : find(b.type, orb)?.chaos) : undefined
     const part = whole != null && whole > 0 ? whole / (SHARDS_IN[name] ?? 20) : null
@@ -288,10 +288,9 @@ function stackRows ({ lists, cards, seen, add, find }: Rows, b: FilterBlock) {
       cat,
       ...(none ? { none: true as const } : {}),
       // Odd items with no solid price (none, or a thin one) always show, and
-      // so does one with no price now or last league (Guy 2026-11-28: it
-      // used to fall to our fallback rule, which showed it).
-      // A shard priced from its orb has a price (it showed to Very strict
-      // as an unpriced 1c, Guy 2026-12-02).
+      // so does one with no price now or last league (it used to fall to our
+      // fallback rule, which showed it). A shard priced from its orb has a
+      // price (it showed to Very strict as an unpriced 1c).
       ...(none || (!priced && !card && isFree(name, cat, b.tier)) ? { free: true } : {}),
       // Fragments don't stack: one is the whole pile. A card's pile is at
       // most a set (10 until the sizes are read).
@@ -310,10 +309,10 @@ function gemRows ({ gems, seen, add }: Rows) {
   const names = new Set(gems.map(g => g.name))
   const clsOf = (name: string) => name.endsWith(' Support') ? 'Support Gems' : 'Skill Gems'
   // A thin band (poe.ninja had no price most days) is often a few hand-set
-  // listings: "More Duration Support 21/23c" at 150 div (Guy 2026-11-28).
-  // It counts at most 3× the most valuable solid band of the same gem that
-  // is at least as good (level and quality as high, corrupted or not the
-  // same): a better copy can't be worth less than a worse one.
+  // listings: "More Duration Support 21/23c" at 150 div. It counts at most
+  // 3× the most valuable solid band of the same gem that is at least as
+  // good (level and quality as high, corrupted or not the same): a better
+  // copy can't be worth less than a worse one.
   const solidBands = new Map<string, Array<{ band: GemBand, chaos: number }>>()
   for (const g of gems) {
     const band = gemBand(g.variant)
@@ -338,9 +337,9 @@ function gemRows ({ gems, seen, add }: Rows) {
     add({ name, cls: clsOf(g.name), type: 'gems', tier: null, cat, full: 1, bt: g.name, conds },
       { chaos: g.thin ? Math.min(g.chaos, thinCap(g, band)) : g.chaos, thin: g.thin }, g.chaos, asListed)
   }
-  // A gem poe.ninja has no band for (Guy 2026-11-28: Vaal and Awakened
-  // gems fell to our fallback rule, so Alt+F showed the old card): one
-  // row by name from the game data, shown until it has a price.
+  // A gem poe.ninja has no band for (Vaal and Awakened gems fell to our
+  // fallback rule, so Alt+F showed the old card): one row by name from the
+  // game data, shown until it has a price.
   for (const name of gameNames('"namespace":"GEM"', b => !b.gem?.transfigured)) {
     if (names.has(name) || seen.has(name)) continue
     add({ name, cls: clsOf(name), type: 'gems', tier: null, cat: gemCategoryOf(name, names), free: true, full: 1, bt: name, conds: [cond('TransfiguredGem', '', ['False'])] }, null, 1)
@@ -363,12 +362,11 @@ function specialRollRows ({ doc, lookup, seen, add, find }: Rows) {
     const conds = copyConds(b.conditions.filter(x => x !== bt && x.key !== 'Rarity'))
     const links = conds.some(x => x.key === 'LinkedSockets')
     const group: EconomyGroup = { ...UNIQUE_PAGE, special: true, links }
-    // NeverSink's any-base 6-link rule is one row (Guy's R1, 2026-11-28).
-    // A random 6-linked unique is worth its 20 Fusings, not the best
-    // 6-linked unique there is (Guy 2026-11-28: "any unique 6link should
-    // not be tink"): priced at the Fusings, never below Big, in the
-    // 6-links section's own look. A base whose plain unique is worth more
-    // keeps that price (per).
+    // NeverSink's any-base 6-link rule is one row. A random 6-linked unique
+    // is worth its 20 Fusings, not the best 6-linked unique there is ("any
+    // unique 6link should not be tink"): priced at the Fusings, never below
+    // Big, in the 6-links section's own look. A base whose plain unique is
+    // worth more keeps that price (per).
     if (!bt) {
       const name = `Any unique, ${label}`
       if (seen.has(name)) continue
@@ -400,9 +398,9 @@ function specialRollRows ({ doc, lookup, seen, add, find }: Rows) {
         type: 'uniques',
         tier: b.tier,
         cat: links ? SIXLINK_CAT : 'uniqspec',
-        // A 6-link (Tabula) by its Fusings, or its base's plain unique
-        // when that's worth more, never its 6-link market: late in the
-        // league a 6-link Tabula is near worthless (Guy 2026-11-28).
+        // A 6-link (Tabula) by its Fusings, or its base's plain unique when
+        // that's worth more, never its 6-link market: late in the league a
+        // 6-link Tabula is near worthless.
         ...(links ? { floor: 4 as CStep, link: linkFloor } : {}),
         full: 1,
         bt: base,
@@ -430,8 +428,8 @@ function blightedMapRows ({ doc, lookup, add }: Rows) {
   }
 }
 
-// Gold (Guy 2026-11-28, "we also missing a gold section"): no trade price,
-// so one row, its piles stepped by size on the Gold ruler.
+// Gold ("we also missing a gold section"): no trade price, so one row, its
+// piles stepped by size on the Gold ruler.
 function goldRow ({ seen, has }: Rows) {
   if (!has(b => b.conditions.some(x => x.key === 'BaseType' && x.values.includes('Gold')))) return
   seen.set(GOLD_NAME, { name: GOLD_NAME, cls: '', type: 'gold', tier: null, cat: 'gold', chaos: 0, est: true, full: 1e7, bt: 'Gold' })
@@ -440,8 +438,8 @@ function goldRow ({ seen, has }: Rows) {
 function mapRows ({ lookup, add, has }: Rows) {
   if (!lookup || !has(b => b.type?.startsWith('maps') === true)) return
   const group: EconomyGroup = { type: 'maps', label: 'Maps', ninja: ['Map'] }
-  // Normal maps (Guy's P1): a row per tier, priced by poe.ninja when it
-  // lists the tier, else a guess. They show by the Maps slider, not price.
+  // Normal maps: a row per tier, priced by poe.ninja when it lists the
+  // tier, else a guess. They show by the Maps slider, not price.
   for (let t = 1; t <= 16; t++) {
     const name = `Map (Tier ${t})`
     add({
@@ -455,8 +453,8 @@ function mapRows ({ lookup, add, has }: Rows) {
       conds: [cond('MapTier', '==', [t]), cond('BlightedMap', '', ['False']), cond('UberBlightedMap', '', ['False'])]
     }, lookup(group, name), 0.5, asListed)
   }
-  // Special maps (Guy 2026-11-28): endgame and guardian maps priced by
-  // poe.ninja, the rest from a guess.
+  // Special maps: endgame and guardian maps priced by poe.ninja, the rest
+  // from a guess.
   for (const m of SPECIAL_MAPS) {
     // Unique maps: every one the item data knows, on poe.ninja's
     // UniqueMap page; the cheapest solid line is what any of them sells
@@ -512,9 +510,9 @@ function setRow ({ add }: Rows, r: { name: string, cls: string, cat: string, gue
   }, null, r.guess)
 }
 
-// PoE 2's unique Precursor tablets (Guy 2026-12-18): a row per tablet base
-// with uniques, in Unique tablets (Always show), apart from the plain
-// tablet's row; priced by its uniques, else 1 ex.
+// PoE 2's unique Precursor tablets: a row per tablet base with uniques, in
+// Unique tablets (Always show), apart from the plain tablet's row; priced
+// by its uniques, else 1 ex.
 function uniqueTabletRows (r: Rows) {
   for (const [base] of r.lists?.bases?.() ?? []) {
     if (!TABLET_BASE2.test(base)) continue
@@ -523,8 +521,8 @@ function uniqueTabletRows (r: Rows) {
   }
 }
 
-// Cluster jewels (WOKEPOET-726): band rows at the cheapest cluster jewel
-// of the band on poe.ninja, else a guess, and a row for each money enchant.
+// Cluster jewels: band rows at the cheapest cluster jewel of the band on
+// poe.ninja, else a guess, and a row for each money enchant.
 function clusterRows ({ clusters, add }: Rows) {
   const enchants = clusters?.length ? clusterEnchantRows(clusters) : []
   for (const r of [...enchants, ...CLUSTER_ROWS]) {
@@ -576,8 +574,8 @@ function nameRows ({ doc, lookup, lists, seen, add }: Rows, cls: string, cat: st
   }
 }
 
-// League items (Guy's League A, 2026-11-28): priced sections by name, the
-// rest a row per thing a filter can see, each a guess you can change.
+// League items (Guy's League A): priced sections by name, the rest a row
+// per thing a filter can see, each a guess you can change.
 function leagueRows (r: Rows) {
   const { doc, lookup, lists, seen, add } = r
   const pageOf = (sec: { cat: string, ninja: string[] }): EconomyGroup => ({ type: sec.cat, label: sec.cat, ninja: sec.ninja })
@@ -606,7 +604,7 @@ function leagueRows (r: Rows) {
   }
   // Viscera and Reliquary keys the base filter's tiers didn't list (our own
   // skeleton has none): a row each from the game data, priced by name
-  // (Guy 2026-11-28: every item gets a Loot row, so Alt+F's Loot card).
+  // (every item gets a Loot row, so Alt+F's Loot card).
   if (!lists?.lists.length) return
   for (const sec of LEAGUE_PRICED) {
     nameRows(r, sec.cat === 'lgkeys' ? 'Vault Keys' : sec.cls, sec.cat, pageOf(sec), () => sec.guess(null), sec.cat === 'lgviscera' ? gameNames('"category":"Viscera"') : [])

@@ -1,8 +1,7 @@
 // A unique's base implicit that rolls (Astramentis' +(10-16) to all Attributes)
 // is a row in the price check, unticked, like the unique's own mods; only a
-// fixed one stays hidden. Guy, 22 Dec 2026: "why when i price check
-// astramentis it doesnt include the implicit as well". Both games, a game
-// copy and a unique priced by name.
+// fixed one stays hidden. "why when i price check astramentis it doesnt include
+// the implicit as well". Both games, a game copy and a unique priced by name.
 import { describe, expect, it, vi, beforeAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 

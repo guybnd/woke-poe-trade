@@ -13,7 +13,7 @@ export type WeightKey =
   | 'mt1' | 'mt2' | 'mt3' | 'mt4' | 'mt5'
   | 'i68' | 'i75' | 'i83' | 'i86'
   | 'infl' | 'eld'
-  // Quality per % over 20 (Guy 2026-11-30): 26% can be worth more than 24%.
+  // Quality per % over 20: 26% can be worth more than 24%.
   | 'q21' | 'q22' | 'q23' | 'q24' | 'q25' | 'q26' | 'q27' | 'q28' | 'q29' | 'q30'
   | 'fract' | 'synth' | 'fated' | 'mirr'
   | 'abyss' | 'strand' | 'ench' | 'cruc'
@@ -27,8 +27,8 @@ export type WeightKey =
 export interface WeightRow { key: WeightKey, label: string, dflt: number }
 export interface WeightGroup { key: string, label: string, icon: string, base?: boolean, rows: WeightRow[] }
 
-// The table, in the order the tab shows it. Defaults are Guy's first pass
-// (2026-11-27), to be tuned in the tab's simulator.
+// The table, in the order the tab shows it. Defaults are Guy's first pass,
+// to be tuned in the tab's simulator.
 export const WEIGHT_GROUPS: WeightGroup[] = [
   {
     key: 'rank',
@@ -37,13 +37,13 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     base: true,
     rows: [
       { key: 'x1', label: 'Exotic base, top', dflt: 64 },
-      // Guy 2026-12-01: an exotic base shows to Very strict even as a plain
-      // white at item level 75+ (×56 = 58 points), hides from Uber strict.
+      // An exotic base shows to Very strict even as a plain white at item
+      // level 75+ (×56 = 58 points), hides from Uber strict.
       { key: 'x2', label: 'Exotic base, other', dflt: 56 },
       { key: 'r1', label: 'Rank 1', dflt: 8 },
       { key: 'r2', label: 'Rank 2', dflt: 4 },
       { key: 'r3', label: 'Rank 3', dflt: 2 },
-      // A base no list ranks costs (Guy, 2026-11-28): it isn't a neutral pick.
+      // A base no list ranks costs: it isn't a neutral pick.
       { key: 'r0', label: 'No rank', dflt: 0.5 },
       // Bases you moved down: under the line unless a strong mark lifts them.
       { key: 'rj', label: "Don't care", dflt: 0.1 }
@@ -55,10 +55,9 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     icon: 'fas fa-star',
     rows: [
       { key: 'wr', label: 'Rare', dflt: 1 },
-      // White and magic are worth their base, item level and marks (Guy
-      // 2026-11-28). Plain white crafting bases are many, so they take a cut
-      // (an exotic base or a mark counts in full); magic has its own drop
-      // tier rows instead (Guy 2026-12-01).
+      // White and magic are worth their base, item level and marks. Plain
+      // white crafting bases are many, so they take a cut (an exotic base or
+      // a mark counts in full); magic has its own drop tier rows instead.
       { key: 'wm', label: 'Magic', dflt: 1 },
       { key: 'wn', label: 'White', dflt: 1 },
       { key: 'wc', label: 'Plain crafting base, white', dflt: 0.25 },
@@ -113,7 +112,7 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     ]
   },
   {
-    // Each % over 20 its own row (Guy 2026-11-30), in order; one mark.
+    // Each % over 20 its own row, in order; one mark.
     key: 'quality',
     label: 'Quality',
     icon: 'fas fa-arrow-up',
@@ -141,8 +140,8 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
       { key: 'abyss', label: 'Abyssal socket', dflt: 4 },
       { key: 'strand', label: 'Memory strands 70+', dflt: 3 },
       { key: 'ench', label: 'Enchanted or anointed', dflt: 3 },
-      // PoE 2 only (Guy 2026-12-15): an exceptional base, one socket over
-      // its class. Pinned by default: it always shows, as the red rule did.
+      // PoE 2 only: an exceptional base, one socket over its class. Pinned
+      // by default: it always shows, as the red rule did.
       { key: 'xsock', label: 'Extra socket', dflt: 32 },
       { key: 'cruc', label: 'Crucible tree', dflt: 6 },
       { key: 'mirr', label: 'Mirrored', dflt: 0.5 }
@@ -180,10 +179,10 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     ]
   },
   {
-    // Identified gear (Guy's pick A, 2026-11-28): each mod from the price
-    // check's list of valuable mods adds by its tier, the top 5 of the list
-    // most. Great: a top 5 mod at tier 1. Good: tier 2, or another listed
-    // mod at tier 1. Fair: tier 3, or another at tier 2.
+    // Identified gear: each mod from the price check's list of valuable
+    // mods adds by its tier, the top 5 of the list most. Great: a top 5 mod
+    // at tier 1. Good: tier 2, or another listed mod at tier 1. Fair: tier
+    // 3, or another at tier 2.
     key: 'idmods',
     label: 'Identified mods',
     icon: 'fas fa-scroll',
@@ -206,9 +205,9 @@ export const NEED_MAX = 1024
 
 export interface WeightSettings {
   on: boolean
-  // The weight a rare needs to show at Strict. Strictness moves it (Guy's
-  // A, 2026-11-29): lineAt gives the line in use, ×2 a level like the
-  // stages, so a line dragged off its stage stays a bias over Strictness.
+  // The weight a rare needs to show at Strict. Strictness moves it: lineAt
+  // gives the line in use, ×2 a level like the stages, so a line dragged
+  // off its stage stays a bias over Strictness.
   need: number
   mult: Record<WeightKey, number>
   // Rows whose gear always shows (at least Small), whatever its score.
@@ -224,31 +223,31 @@ export interface WeightSettings {
   look: Record<LookChannel, LookKey[]>
   // Your own rank for a base (by name), over the filter's.
   ranks: Record<string, RankKey>
-  // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
-  // always shows (at least Small) or always hides, whatever its score.
-  // 'never' (Base ranks) hides its white and magic ones too.
+  // A base's own Show it (Guy's R1 Alt+F card): every rare of it always
+  // shows (at least Small) or always hides, whatever its score. 'never'
+  // (Base ranks) hides its white and magic ones too.
   bases: Record<string, BaseMode>
-  // Extra score in points (Guy 2026-12-23), on top of the rank's: by base name,
-  // or by filter class ("One Hand Maces") for every base in it. A base adds its
-  // own to its class's. Missing: none.
+  // Extra score in points, on top of the rank's: by base name, or by filter
+  // class ("One Hand Maces") for every base in it. A base adds its own to its
+  // class's. Missing: none.
   extra?: Record<string, number>
-  // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
-  // rules, any other row counts as nothing (×1). The typed value stays.
+  // Rows turned off (click a row's icon): a mark drops its rules, any other
+  // row counts as nothing (×1). The typed value stays.
   off?: WeightKey[]
-  // Special cases (Guy's S5, 2026-11-30): Special gear's rows score points on
-  // Rare gear's line. By row name: points, turned off (no rule), always shown.
+  // Special cases: Special gear's rows score points on Rare gear's line. By
+  // row name: points, turned off (no rule), always shown.
   cases?: Record<string, number>
   caseOff?: string[]
   caseAlways?: string[]
-  // The score a utility flask needs to show (Guy's flasks A, 2026-11-28):
-  // its own, since rares' line is set for scores in the hundreds.
+  // The score a utility flask needs to show: its own, since rares' line is
+  // set for scores in the hundreds.
   flaskLine: number
-  // Flasks and Tinctures, each its own page (Guy's F3, 2026-11-30): points
-  // like Rare gear, their line follows Strictness. flaskLine is the old one.
+  // Flasks and Tinctures, each its own page: points like Rare gear, their
+  // line follows Strictness. flaskLine is the old one.
   flasks?: Record<FlaskSetKey, FlaskSettings>
-  // 1: `need` is the line at Strict (Guy's A, 2026-11-29); 0: saved before,
-  // it's the line itself, until useLootFilter moves it once (lineFollows).
-  // Kept apart from `v`, so an old share code or undo step moves too.
+  // 1: `need` is the line at Strict; 0: saved before, it's the line itself,
+  // until useLootFilter moves it once (lineFollows). Kept apart from `v`,
+  // so an old share code or undo step moves too.
   lineV: number
   // Settings version: 1 moved No rank and Large to their penalties once.
   v: number
@@ -278,9 +277,9 @@ export interface FlaskSettings {
   // Rows turned off: 'r1'..'rj', 'q20'..'q30', 'i85'.
   off: string[]
 }
-// Guy's F3 (2026-11-30): Rank 1 +30, Rank 2 +20, Rank 3 +10, Don't care -33;
-// quality +5 at 20% and +3 a % to +35 at 30%; item level 85+ +10; the line
-// +20 at Strict, Normal, Big and Beam 10, 20 and 30 points over it.
+// Rank 1 +30, Rank 2 +20, Rank 3 +10, Don't care -33; quality +5 at 20% and
+// +3 a % to +35 at 30%; item level 85+ +10; the line +20 at Strict, Normal,
+// Big and Beam 10, 20 and 30 points over it.
 export const FLASK_Q_DEFAULT = Array.from({ length: 11 }, (_, i) => Number(Math.pow(2, (5 + 3 * i) / 10).toFixed(2)))
 export function defaultFlaskSet (rank?: Partial<Record<FlaskRank, number>>, need = 4): FlaskSettings {
   return { rank: { r1: 8, r2: 4, r3: 2, rj: 0.1, ...rank }, q: [...FLASK_Q_DEFAULT], i85: 2, need, loud: [2, 4, 8], off: [] }
@@ -304,8 +303,8 @@ export type LookChannel = 'border' | 'bg' | 'text'
 export type LookKey =
   | 'xsock' | 'qual' | 'synth' | 'fract' | 'infl' | 'eld' | 'abyss' | 'ench' | 'l6' | 'cruc' | 'strand' | 'l5' | 'fated' | 'mirr'
   | 'corr' | 'tier' | 'i86' | 'exotic' | 'rarity' | 'score'
-  // Valuable exotic bases' Tink look (Guy, 2026-11-28): always first in
-  // every channel, never on the tab's lists (weights.ts withTop).
+  // Valuable exotic bases' Tink look: always first in every channel, never
+  // on the tab's lists (weights.ts withTop).
   | 'exotop'
 export const LOOK_CHANNELS: Array<{ key: LookChannel, label: string, job: string }> = [
   { key: 'border', label: 'Border', job: 'The best special mark' },
@@ -336,15 +335,15 @@ export const LOOK_LABEL: Record<LookKey, string> = {
   exotop: 'Valuable exotic'
 }
 export const LOOK_KEYS = (Object.keys(LOOK_LABEL) as LookKey[]).filter(k => k !== 'exotop')
-// Guy's order (look channels page, 2026-11-27). Corrupted is an edge under
-// the marks, keeping the step's ground, and drop tier a gold edge under that
-// (Guy 2026-11-29: corrupted "looks all too samey" on a red ground).
+// Guy's order (look channels page). Corrupted is an edge under the marks,
+// keeping the step's ground, and drop tier a gold edge under that (corrupted
+// "looks all too samey" on a red ground).
 export const LOOK_DEFAULT: Readonly<Record<LookChannel, readonly LookKey[]>> = {
   // Extra socket first (PoE 2 only): the red the fixed rule gave it.
   border: ['xsock', 'qual', 'synth', 'fract', 'infl', 'eld', 'abyss', 'ench', 'l6', 'cruc', 'strand', 'l5', 'fated', 'mirr', 'corr', 'tier'],
   bg: ['score'],
-  // Item level 86 first (Guy 2026-11-29): the base name already tells the
-  // rank, nothing on the label tells 86.
+  // Item level 86 first: the base name already tells the rank, nothing on
+  // the label tells 86.
   text: ['i86', 'exotic', 'rarity']
 }
 const lookDefault = (): Record<LookChannel, LookKey[]> => ({ border: [...LOOK_DEFAULT.border], bg: [...LOOK_DEFAULT.bg], text: [...LOOK_DEFAULT.text] })
@@ -368,10 +367,10 @@ export function normalizeLook (v: unknown): Record<LookChannel, LookKey[]> {
 // +40, +60, +80.
 export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
-// PoE 2's own defaults over the rows' (Guy 2026-12-15): white at -10, and
-// magic's drop tiers the same as rare's. PoE 1 keeps the rows'.
-// Base ranks and item levels are Guy's own tuning (2026-12-23): rank 1 +24,
-// rank 2 +15, rank 3 +3; item level 65 to 74 -8, 75 to 80 -5, 82 +10.
+// PoE 2's own defaults over the rows': white at -10, and magic's drop tiers
+// the same as rare's. PoE 1 keeps the rows'. Base ranks and item levels are
+// Guy's own tuning: rank 1 +24, rank 2 +15, rank 3 +3; item level 65 to 74
+// -8, 75 to 80 -5, 82 +10.
 export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 0.5743, i75: 0.7071, i86: 2, r1: 5.278, r2: 2.828, r3: 1.2 }
 
 export function defaultWeights (): WeightSettings {
@@ -405,7 +404,7 @@ export function lineAt (need: number, level: number): number {
 export function needAt (line: number, level: number): number {
   return clampSaved(line * STAGE_NEED[REF_LEVEL] / stage(level))
 }
-// ---- Rare gear's step ladder (Guy 2026-11-30) ------------------------------
+// ---- Rare gear's step ladder ------------------------------
 // Strictness no longer slides the whole ruler: each level has its own points
 // for Small (the line), Normal, Big and Beam, and from Very strict on Small
 // is gone (the line sits on Normal). Soft to Uber plus. Saved numbers stay
@@ -423,14 +422,13 @@ export const GEAR_LADDER: ReadonlyArray<readonly [number | null, number, number,
 const fromPts = (p: number) => Math.pow(2, p / 10)
 const pts = (x: number) => 10 * Math.log2(x)
 // The active tuning's ladder (tuning.ts); saved numbers stay relative to
-// GEAR_LADDER's Strict rung (REF), so a switch moves no player's drags.
-// PoE 2 has its own ladder, fitted to Guy's rule (2026-12-15) for a 2x2 rare
-// or magic with nothing else, before item level 82's bonus:
-// Strict shows rank 2 and up at any drop tier, rank 3 from Tier 3, any rank
-// at Tier 4 and 5; Very strict (Guy 2026-12-17: the step from Strict was too
-// big) shows rank 1 and up at any tier, rank 2 from Tier 2, rank 3 at Tier 4
-// and 5. Uber starts where Very strict did. Guy 2026-12-23: Very strict's line
-// at 25, with the lower base ranks and item levels in POE2_MULT.
+// GEAR_LADDER's Strict rung (REF), so a switch moves no player's drags. PoE 2
+// has its own ladder, fitted to Guy's rule for a 2x2 rare or magic with
+// nothing else, before item level 82's bonus: Strict shows rank 2 and up at
+// any drop tier, rank 3 from Tier 3, any rank at Tier 4 and 5; Very strict
+// (the step from Strict was too big) shows rank 1 and up at any tier, rank 2
+// from Tier 2, rank 3 at Tier 4 and 5. Uber starts where Very strict did. Very
+// strict's line at 25, with the lower base ranks and item levels in POE2_MULT.
 // rare-stages.test.ts checks it.
 const POE2_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
   [-10, 20, 40, 70],
@@ -531,8 +529,8 @@ export const ID_ROWS: WeightKey[] = ['ig1', 'ig2', 'ig3', 'idr', 'idm']
 // never worth less than a lower one.
 export const ORDERED_ROWS: WeightKey[][] = [['t1', 't2', 't3', 't4', 't5'], ['mt1', 'mt2', 'mt3', 'mt4', 'mt5'], ['i68', 'i75', 'i83', 'i86'], ['ig3', 'ig2', 'ig1'], ['q21', 'q22', 'q23', 'q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']]
 
-// v4 (Guy 2026-11-29): Corrupted moves from the background to the end of
-// the edges, and Drop tier joins the edges last, once.
+// v4: Corrupted moves from the background to the end of the edges, and Drop
+// tier joins the edges last, once.
 function lookV4 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
   if ((v ?? 0) >= 4) return l
   const out = { border: [...l.border], bg: [...l.bg], text: [...l.text] }
@@ -543,12 +541,12 @@ function lookV4 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Reco
   if (![...out.border, ...out.bg, ...out.text].includes('tier')) out.border.push('tier')
   return out
 }
-// v5 (Guy 2026-11-29): Item level 86 joins the text colour first, once.
+// v5: Item level 86 joins the text colour first, once.
 function lookV5 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
   if ((v ?? 0) >= 5 || [...l.border, ...l.bg, ...l.text].includes('i86')) return l
   return { border: [...l.border], bg: [...l.bg], text: ['i86', ...l.text] }
 }
-// v10 (Guy 2026-12-15): Extra socket joins the edges first, once.
+// v10: Extra socket joins the edges first, once.
 function lookV10 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Record<LookChannel, LookKey[]> {
   if ((v ?? 0) >= 10 || [...l.border, ...l.bg, ...l.text].includes('xsock')) return l
   return { border: ['xsock', ...l.border], bg: [...l.bg], text: [...l.text] }
@@ -571,44 +569,44 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
     const v = w?.mult?.[r.key]
     if (ok(v, 0, 1000)) mult[r.key] = v
   }
-  // v1 (Guy's penalty X, 2026-11-28): No rank still at 0 points and Large
-  // at 0 or the old -2 take the new penalties, once.
+  // v1: No rank still at 0 points and Large at 0 or the old -2 take the new
+  // penalties, once.
   if (w?.mult && !((w.v ?? 0) >= 1)) {
     if (mult.r0 === 1) mult.r0 = 0.5
     if (mult.big === 1 || mult.big === 0.85) mult.big = 0.7
   }
-  // v2 (Guy 2026-11-28, NeverSink retirement M8): white and magic at the old
-  // ×0.1 go to ×1 (plain crafting bases take the new row instead), and
-  // identified magic at ×1 to ×1.5, once.
+  // v2 (NeverSink retirement M8): white and magic at the old ×0.1 go to ×1
+  // (plain crafting bases take the new row instead), and identified magic at
+  // ×1 to ×1.5, once.
   if (w?.mult && !((w.v ?? 0) >= 2)) {
     if (mult.wm === 0.1) mult.wm = 1
     if (mult.wn === 0.1) mult.wn = 1
     if (mult.idm === 1) mult.idm = 1.5
   }
-  // v6 (Guy 2026-11-30): Quality 24%+ became a row per %; a moved old row
-  // carries over to 24% and up, once.
+  // v6: Quality 24%+ became a row per %; a moved old row carries over to
+  // 24% and up, once.
   const oldQual = (w?.mult as Record<string, number> | undefined)?.qual
   if (ok(oldQual, 1, 1000) && oldQual !== 8 && !((w?.v ?? 0) >= 6) && w?.mult?.q24 == null) {
     for (const k of ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30'] as WeightKey[]) mult[k] = k === 'q24' ? oldQual : Math.max(oldQual, mult[k])
   }
-  // v8 (Guy 2026-12-01): "Exotic base, other" left at the old ×8 goes to
-  // ×56, once, so exotic bases show to Very strict.
+  // v8: "Exotic base, other" left at the old ×8 goes to ×56, once, so
+  // exotic bases show to Very strict.
   if (w?.mult && !((w.v ?? 0) >= 8) && mult.x2 === 8) mult.x2 = d.mult.x2
-  // v11 (bug hunt 2026-12-15): a PoE 2 config saved before PoE 2 had its own
-  // defaults (POE2_MULT) kept PoE 1's: each of those rows still at PoE 1's
-  // default takes PoE 2's, once. A number you changed stays.
+  // v11: a PoE 2 config saved before PoE 2 had its own defaults (POE2_MULT)
+  // kept PoE 1's: each of those rows still at PoE 1's default takes PoE 2's,
+  // once. A number you changed stays.
   if (isPoe2Loot() && w?.mult && !((w.v ?? 0) >= 11)) {
     for (const k of Object.keys(POE2_MULT) as WeightKey[]) if (mult[k] === POE1_DFLT[k]) mult[k] = POE2_MULT[k]!
   }
-  // v12 (Guy 2026-12-23): Very strict's line went up a point in PoE 2. A line
-  // dragged one point up (+25 there) is that new default, so the drag goes, once.
+  // v12: Very strict's line went up a point in PoE 2. A line dragged one point up
+  // (+25 there) is that new default, so the drag goes, once.
   let need = ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need
   if (isPoe2Loot() && w?.lineV === 1 && !((w.v ?? 0) >= 12) && Math.round(pts(need) - REF[0]) === 1) need = d.need
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
-    // v9 (Guy 2026-12-15): Rare weights on for every saved config, once; it
-    // only decides gear of item level 68 and up (65 in PoE 2), past the campaign.
+    // v9: Rare weights on for every saved config, once; it only decides gear of
+    // item level 68 and up (65 in PoE 2), past the campaign.
     on: typeof w?.on === 'boolean' ? w.on || once(9) : false,
     need,
     mult,
@@ -620,8 +618,8 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
     // so Good flasks show and Low ones show with quality or item level 85+.
     flaskLine: ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? (w.flaskLine === 8 && !((w.v ?? 0) >= 3) ? d.flaskLine : w.flaskLine) : d.flaskLine,
     lineV: w == null || w.lineV === 1 ? 1 : 0,
-    // v7 (Guy's F3): flasks and tinctures get their own settings, from the
-    // ranks' multipliers and the flask line they shared with Rare gear.
+    // v7: flasks and tinctures get their own settings, from the ranks'
+    // multipliers and the flask line they shared with Rare gear.
     flasks: (() => {
       const was = defaultFlaskSet({ r1: mult.r1, r2: mult.r2, r3: mult.r3, rj: mult.rj }, ok(w?.flaskLine, NEED_MIN, NEED_MAX) ? w.flaskLine : 4)
       const fresh = w?.flasks == null && (w?.v ?? 0) >= 7 ? defaultFlaskSet() : was

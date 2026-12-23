@@ -347,7 +347,7 @@ describe('rare weights', () => {
       const compiled = applyWeights(doc, on(x => { x.need = need }))!
       expect(compiled.blocks.length).toBeLessThan(6000)
       const text = serializeFilter(doc)
-      // 6.5 MB since plain magic got its own rules (Guy 2026-12-01).
+      // 6.5 MB since plain magic got its own rules.
       expect(text.length - SEMI.length).toBeLessThan(6_500_000)
       const problems = validateFilter(parseFilter(text)).map(p => p.message)
       expect(problems).toEqual([])
@@ -430,7 +430,7 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
     try {
       const w = defaultWeights()
       expect(w.mult.wn).toBe(0.5)
-      // Guy's own numbers (2026-12-23), in points as the Gear page shows them.
+      // Guy's own numbers, in points as the Gear page shows them.
       const pt = (x: number) => Math.round(10 * Math.log2(x))
       expect((['x1', 'x2', 'r1', 'r2', 'r3', 'r0', 'rj'] as const).map(k => pt(w.mult[k]))).toEqual([60, 58, 24, 15, 3, -10, -33])
       expect((['i68', 'i75', 'i83', 'i86'] as const).map(k => pt(w.mult[k]))).toEqual([-8, -5, 0, 10])

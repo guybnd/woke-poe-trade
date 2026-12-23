@@ -1,7 +1,6 @@
 // The one map tracker (shared/map-runs.ts): every tool that counts maps run
-// from Client.txt (Sessions, its deaths, Net worth) counts
-// the same maps, on real PoE 1 and PoE 2 logs. Map A, map B, back to A is one
-// run of A (WOKEPOET-658).
+// from Client.txt (Sessions, its deaths, Net worth) counts the same maps, on
+// real PoE 1 and PoE 2 logs. Map A, map B, back to A is one run of A.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -103,8 +102,8 @@ describe('map runs', () => {
     expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, deathRecap: 3 })
   })
 
-  // Sessions also counts Expedition logbook runs (Guy's pick B, 2026-12-02,
-  // session-story/logbook-runs.ts): 11 logbook runs that first night, 2 the second.
+  // Sessions also counts Expedition logbook runs (session-story/logbook-runs.ts):
+  // 11 logbook runs that first night, 2 the second.
   it('every tool counts the same maps in two real PoE 2 nights, Sessions its logbook runs too', () => {
     Data.useGameData('poe2')
     useAreaRules(poe2AreaRules(AREAS))

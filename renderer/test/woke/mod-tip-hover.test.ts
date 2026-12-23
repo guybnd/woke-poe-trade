@@ -1,5 +1,5 @@
 // The tier table on a price check mod row: over the tier label ("T2") it opens
-// at once, over the mod's text after a moment (Guy, 2026-12-01).
+// at once, over the mod's text after a moment.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'

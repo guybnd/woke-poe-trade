@@ -1,7 +1,7 @@
-// PoE 2's Mageblood lookup (Guy's picks, 21 Dec 2026): tick the Mage's
-// Legacies you want and how many extra copies, "3 and 1 extra" or "2 and 2
-// extra". Only one copy of a legacy gives its bonus, but the belt's last line
-// makes every duplicate boost all of them, which is why people hunt copies.
+// PoE 2's Mageblood lookup: tick the Mage's Legacies you want and how many
+// extra copies, "3 and 1 extra" or "2 and 2 extra". Only one copy of a legacy
+// gives its bonus, but the belt's last line makes every duplicate boost all
+// of them, which is why people hunt copies.
 //
 // Extra copies are copies of the legacies you ticked, unless you switch them
 // to "any legacy". Both count at least that many, so a belt with more copies

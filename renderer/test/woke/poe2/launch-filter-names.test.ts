@@ -224,9 +224,9 @@ describe('the names file build', () => {
     expect(file.classes).not.toContain('Shields')
   })
 
-  // Patch 1.0.1 (2026-12-17) renamed the Upgrading Forgemarks. NeverSink's
-  // 1.0.0c, still in players' caches, names the old ones, which the game now
-  // refuses; his 1.0.1 names the new ones (both blocks as he wrote them).
+  // Patch 1.0.1 renamed the Upgrading Forgemarks. NeverSink's 1.0.0c, still
+  // in players' caches, names the old ones, which the game now refuses; his
+  // 1.0.1 names the new ones (both blocks as he wrote them).
   it("1.0.1's real names file: a 1.0.0 filter's Crimson Forgemarks become Sanguar ones, and 1.0.1's stay", () => {
     const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/filter-names.json'), 'utf8'))
     const names = readFilterNames(file)!

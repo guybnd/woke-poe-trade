@@ -26,7 +26,7 @@ defineProps<{ parts: Part[], crafts?: readonly string[] }>()
 .logout { color: var(--w-dim); font-style: italic; }
 .trial { color: var(--w-r-gem); }
 .craft { color: var(--w-r-currency); }
-/* The kind's icon in the word's own colour, so the colour has a key (pick C3). */
+/* The kind's icon in the word's own colour, so the colour has a key. */
 .icon { font-size: 0.78em; margin-right: 3px; font-style: normal; }
 .chip {
   margin-left: 4px;

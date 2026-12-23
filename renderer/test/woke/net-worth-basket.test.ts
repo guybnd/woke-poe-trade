@@ -1,7 +1,6 @@
-// Which side moved, the divine or chaos (WOKEPOET-905): a basket of staple
-// currencies priced in chaos and in divines from saved price snapshots.
-// Real snapshots this app saved in the Covens league (PoE 1), and PoE 2
-// reads nothing.
+// Which side moved, the divine or chaos: a basket of staple currencies
+// priced in chaos and in divines from saved price snapshots. Real snapshots
+// this app saved in the Covens league (PoE 1), and PoE 2 reads nothing.
 import fs from 'fs'
 import path from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'

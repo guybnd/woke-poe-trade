@@ -1,10 +1,11 @@
 // PoE 1's stats.ndjson is refreshed by our own script from the game's stat
-// descriptions and the trade site's stat list (scripts/refresh-poe1-stats.mjs,
-// WOKEPOET-890), no longer merged from Awakened PoE Trade's file. Every real
-// PoE 1 copy in testing/fixtures/items* must read the same as it did on the
-// data before: same base, same mods, same trade search. The snapshot
-// (testing/fixtures/poe1-parity/parse.json) was taken on the data before the
-// first refresh; a later refresh that changes how an item reads fails here.
+// descriptions and the trade site's stat list
+// (scripts/refresh-poe1-stats.mjs), no longer merged from Awakened PoE Trade's
+// file. Every real PoE 1 copy in testing/fixtures/items* must read the same as
+// it did on the data before: same base, same mods, same trade search. The
+// snapshot (testing/fixtures/poe1-parity/parse.json) was taken on the data
+// before the first refresh; a later refresh that changes how an item reads
+// fails here.
 //
 // A refresh that rightly changes a read (a new league's wording): look at the
 // diff, then rewrite the snapshot with WOKE_WRITE_PARITY=1 and say why in the PR.

@@ -218,8 +218,8 @@ export function hotkeyUses (fields: HotkeyField[]): Map<string, string[]> {
   return map
 }
 
-// The tools right after the price check on the Hotkeys page (Guy, 2026-12-23).
-// One this game doesn't have, or that's switched off, keeps its place further down.
+// The tools right after the price check on the Hotkeys page. One this game doesn't
+// have, or that's switched off, keeps its place further down.
 const LIFTED = ['Toolkit', 'Craft', 'Loot filter editor', 'Expedition Solver']
 export function liftGroups<G extends { name: string, fields: HotkeyField[] }> (groups: G[]): G[] {
   const up = LIFTED.flatMap(name => groups.filter(g => g.name === name && g.fields.some(f => !f.off)))

@@ -34,7 +34,7 @@ export interface ItemFilters {
   }
   linkedSockets?: FilterNumeric
   whiteSockets?: FilterNumeric
-  // woke: one tile per red, green and blue, each "at least this many" (Guy's pick B).
+  // woke: one tile per red, green and blue, each "at least this many".
   socketColours?: Record<Exclude<keyof SocketColours, 'w'>, FilterNumeric>
   // Jewellery: on, the search asks for no quality (no catalyst).
   notCatalysed?: {
@@ -43,7 +43,7 @@ export interface ItemFilters {
   corrupted?: {
     search: CorruptedSearch
     // The item is twice corrupted: the chip says so. The search still finds
-    // once and twice corrupted items alike (Guy's pick).
+    // once and twice corrupted items alike.
     twice?: true
   }
   fractured?: {

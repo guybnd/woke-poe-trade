@@ -107,8 +107,8 @@ export function worthLine (h: HintsConfig | undefined, ctx?: WorthContext): Wort
 }
 
 // A note split for display: key phrases become key chips, and "Ctrl + Space"
-// becomes the search icon with the player's own search key (Guy's tips
-// review). `searchKey` null (no key set) leaves the words as they are.
+// becomes the search icon with the player's own search key. `searchKey` null
+// (no key set) leaves the words as they are.
 export type NoteBit = string | { kbd: string, search?: true }
 const NOTE_KEYS = /(Ctrl \+ Space|Ctrl \+ Click|Right-click)/
 export function noteBits (note: string, searchKey: string | null | undefined): NoteBit[] {

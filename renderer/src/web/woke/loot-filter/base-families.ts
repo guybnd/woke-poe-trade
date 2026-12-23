@@ -1,7 +1,7 @@
-// Base families (Guy, 2026-11-28): Base ranks folds the bases of one family
-// (Talismans, Runic, Heist gear...) in a column into one row you can drag as
-// a whole, or open to move single bases. The family comes from the item's
-// art (the same in every language), read from its icon URL.
+// Base families: Base ranks folds the bases of one family (Talismans, Runic,
+// Heist gear...) in a column into one row you can drag as a whole, or open
+// to move single bases. The family comes from the item's art (the same in
+// every language), read from its icon URL.
 
 export interface Family { id: string, label: string }
 
@@ -41,8 +41,8 @@ export function familyOf (name: string, icon: string | null | undefined): Family
   if (cache.has(name)) return cache.get(name)!
   const path = artPath(icon)
   // PoE 2's Runemastered and Runeforged bases share their plain base's art,
-  // so they fold by name (Guy 2026-12-12: "all the runeforged stuff under one
-  // line item drilldown").
+  // so they fold by name ("all the runeforged stuff under one line item
+  // drilldown").
   let fam = NAME_RULES.find(([re]) => re.test(name))?.[1] ?? (path ? RULES.find(([re]) => re.test(path))?.[1] ?? null : null)
   // Jet Amulet and an orb share talisman art.
   if (fam?.id === 'talisman' && !/Talisman$/.test(name)) fam = null

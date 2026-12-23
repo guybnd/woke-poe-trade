@@ -1,20 +1,20 @@
-// What a new player sees drop on the way from Act 1 into yellow maps (Guy
-// 2026-12-01: "almost everything we expect to show up for a new player with a
-// new filter going through the campaign"), for the strictness corpus
-// (testing/fixtures/drops/poe1-levels.json). Made from the game data at a
-// few area levels: the supplies and currency that drop there, life, mana and
-// utility flasks of the time, gems, plain, magic, linked and rare gear on
-// the newest bases, jewels, early uniques and cards.
-// WOKE_LEVELS_GEN=1 on filter-strictness-corpus.test.ts writes them into the
-// fixture; the fixture, not this file, is what the test reads.
+// What a new player sees drop on the way from Act 1 into yellow maps ("almost
+// everything we expect to show up for a new player with a new filter going
+// through the campaign"), for the strictness corpus
+// (testing/fixtures/drops/poe1-levels.json). Made from the game data at a few
+// area levels: the supplies and currency that drop there, life, mana and
+// utility flasks of the time, gems, plain, magic, linked and rare gear on the
+// newest bases, jewels, early uniques and cards. WOKE_LEVELS_GEN=1 on
+// filter-strictness-corpus.test.ts writes them into the fixture; the fixture,
+// not this file, is what the test reads.
 import { BASE_FACTS } from '@/web/woke/loot-filter/base-facts'
 import BASE_RANKS from '@/web/woke/loot-filter/base-ranks.json'
 import type { SourceItem } from './drop-corpus'
 import { baseClasses } from './proof-items'
 
-// Act 1, Act 3, Act 5, Act 8, Act 10, white maps (T3), yellow maps (T8).
-// Acts 1, 2, 3, 4, 5, 6, 8, 9, 10; maps T1, T3, T6, T8, T11, T14 (Guy 2026-12-02:
-// more configurations and item levels).
+// Act 1, Act 3, Act 5, Act 8, Act 10, white maps (T3), yellow maps (T8). Acts 1,
+// 2, 3, 4, 5, 6, 8, 9, 10; maps T1, T3, T6, T8, T11, T14 (more configurations and
+// item levels).
 export const CAMPAIGN_AREAS = [5, 14, 23, 32, 41, 50, 57, 62, 66, 68, 70, 73, 75, 78, 81] as const
 
 export interface CampaignDrop { group: string, area: number, item: SourceItem, stack?: number }
@@ -117,9 +117,9 @@ export function campaignDrops (): CampaignDrop[] {
     for (const [name, base, from] of UNIQUES) if (from <= area) add('uniques', item(src, { name, typeLine: base, baseType: base, frame: 3, ilvl: area, size: size(base) }))
     for (const c of CARDS) add('cards', item(src, { baseType: c, frame: 6, stack: 1 }))
   }
-  // What a mapper hopes for, in white, yellow and red maps too (Guy's
-  // comments, 2026-12-02): quality flasks, big gold piles, rares of a good
-  // drop tier or with a mark, cluster jewels.
+  // What a mapper hopes for, in white, yellow and red maps too: quality
+  // flasks, big gold piles, rares of a good drop tier or with a mark,
+  // cluster jewels.
   for (const area of [...CAMPAIGN_AREAS, 83]) {
     const src = `${area < 68 ? 'campaign' : 'maps'} area ${area}`
     const add = (group: string, it: SourceItem, stack?: number) => out.push({ group, area, item: it, ...(stack ? { stack } : {}) })
@@ -152,7 +152,7 @@ export function campaignDrops (): CampaignDrop[] {
       add('gear-marked', rare({ synthesised: true }))
     }
     // Every base rank (exotic, 1, 2, 3) at drop tiers 1, 3 and 5, and magic
-    // and rare gear with a mark (Guy: "chart different ranks and tiers").
+    // and rare gear with a mark ("chart different ranks and tiers").
     for (const cls of ['Body Armours', 'Boots', 'Rings', 'Two Hand Axes']) {
       for (const rank of ['x2', 'r1', 'r2', 'r3'] as const) {
         const b = ofRank(cls, rank, area)
@@ -165,7 +165,7 @@ export function campaignDrops (): CampaignDrop[] {
     }
     add('jewels-marked', item(src, { baseType: 'Cobalt Jewel', frame: 2, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
     add('jewels-marked', item(src, { baseType: 'Viridian Jewel', frame: 1, ilvl: area, size: [1, 1], unidTier: 1, fractured: true }))
-    // Stacks, maps, fragments and gems as mappers find them (Guy 2026-12-02).
+    // Stacks, maps, fragments and gems as mappers find them.
     for (const [n, k] of [['Chaos Orb', 3], ['Chaos Orb', 10], ['Scroll of Wisdom', 10], ['Orb of Transmutation', 5], ['Orb of Alteration', 6], ['Transmutation Shard', 10], ['Alchemy Shard', 20], ['Orb of Augmentation', 4]] as Array<[string, number]>) add('currency-stacks', item(src, { baseType: n, frame: 5, stack: k }), k)
     for (const c of ['Rain of Chaos', 'Her Mask', 'The Lover']) add('cards-stacks', item(src, { baseType: c, frame: 6, stack: 3 }), 3)
     const top = Math.min(16, Math.max(1, area - 67))
@@ -192,17 +192,17 @@ export function campaignDrops (): CampaignDrop[] {
 }
 
 // The strictest level (0 Soft .. 6 Uber plus, -1 never) each group should
-// show at, as recommended on the pick page (2026-12-02), given `now`, where
-// the filter shows it today. Used only when WOKE_LEVELS_GEN=1 writes the
-// fixture; after that the fixture is the source, and Guy's picks edit it.
-// Soft through Strict is the campaign into yellow maps, Very strict red
-// maps, Uber and Uber plus the high end (Guy 2026-12-01).
+// show at, as recommended on the pick page, given `now`, where the filter
+// shows it today. Used only when WOKE_LEVELS_GEN=1 writes the fixture;
+// after that the fixture is the source, and Guy's picks edit it. Soft
+// through Strict is the campaign into yellow maps, Very strict red maps,
+// Uber and Uber plus the high end.
 export function recommend (group: string, area: number, now: number): { show: number, why?: string } {
   const keep = { show: now }
   const atLeast = (lvl: number, why: string) => now >= lvl ? keep : { show: lvl, why }
-  // Currency and fragments stay until Strict, bar single shards (Guy
-  // 2026-12-02). Soft hides white and magic gear and old flasks like Standard
-  // (Guy's pick B, Woke tuned page): those keep whatever the filter does.
+  // Currency and fragments stay until Strict, bar single shards. Soft hides
+  // white and magic gear and old flasks like Standard (Woke tuned page):
+  // those keep whatever the filter does.
   const plain = /^gear-(white|magic|rgb)$/.test(group) || group === 'flask-old'
   if (group === 'currency' || group === 'essences') return area < 68 && now < 3 ? { show: 6, why: 'levelling supply' } : atLeast(3, 'currency shows through Strict')
   if (area < 68) {

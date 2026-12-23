@@ -1,7 +1,7 @@
-// NeverSink's tab is retired (M7, WOKEPOET-720): the Loot and Equipment tabs are
-// on for every filter. New filters and new profiles start with it on; an existing
-// config gets it switched on once (Config.ts, woke.lootOnByDefault), for the
-// profile in use and every stored one.
+// NeverSink's tab is retired: the Loot and Equipment tabs are on for every
+// filter. New filters and new profiles start with it on; an existing config gets
+// it switched on once (Config.ts, woke.lootOnByDefault), for the profile in use
+// and every stored one.
 import { describe, expect, it } from 'vitest'
 import { levelsOn, lootOnForAll, normalizeLootFilterWidget, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
@@ -51,7 +51,7 @@ describe('Loot tab on by default', () => {
   })
 })
 
-// Guy's full cut (2026-11-28): our own filter is the default source.
+// Guy's full cut: our own filter is the default source.
 describe('own filter by default', () => {
   it('a filter nobody set up stays quiet: no strictness keys until it first loads', () => {
     const w = seedLootFilterWidget(1)

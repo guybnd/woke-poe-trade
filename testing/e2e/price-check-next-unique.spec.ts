@@ -1,6 +1,6 @@
-// A second price check replaces the first item. Guy, 2026-12-19: The Taming
-// (PoE 2) checked after The Searing Touch kept the staff's name, skill and
-// mods, with only the base changed to Prismatic Ring.
+// A second price check replaces the first item. The Taming (PoE 2) checked
+// after The Searing Touch kept the staff's name, skill and mods, with only
+// the base changed to Prismatic Ring.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 

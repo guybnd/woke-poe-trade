@@ -81,10 +81,10 @@ describe('our own filter skeleton', () => {
     expect(oldSword.visibility).toBe('Hide')
     const newSword = at({ baseType: 'Footman Sword', dropLevel: 40, itemClass: 'One Hand Swords', rarity: 'Normal' })
     // At Strict a white weapon on a new base hides too: levelling gear's
-    // Normal step shows through Semi-strict (Guy 2026-12-02).
+    // Normal step shows through Semi-strict.
     expect([newSword.final?.block.type, newSword.visibility]).toEqual(['woke->levelling', 'Hide'])
     // A rare of your build on an old base is levelling's Small step, but
-    // Woke tuned keeps your build's rares through Strict (Guy 2026-12-16).
+    // Woke tuned keeps your build's rares through Strict.
     const rare = at({ baseType: 'Iron Hat', dropLevel: 1, itemClass: 'Helmets', rarity: 'Rare', identified: false })
     expect([rare.final?.block.type, rare.visibility]).toEqual(['woke->levelling', 'Show'])
     const oldFlask = at({ baseType: 'Small Life Flask', dropLevel: 1, itemClass: 'Life Flasks', rarity: 'Magic', quality: 0 })

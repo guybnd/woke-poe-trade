@@ -17,7 +17,7 @@
             <w-info v-if="hotkeyHelp(f, config)" :text="hotkeyHelp(f, config)!" />
           </span>
           <span :class="$style.status">
-            <!-- A clash names the other action; a click takes you to it (settings polish pick A). -->
+            <!-- A clash names the other action; a click takes you to it. -->
             <button v-if="clashWith(f).length" type="button" :class="$style.also" :title="problemOf(f) ?? undefined" data-clash-also
               @click="jumpTo(clashWith(f)[0])">
               also {{ clashWith(f)[0] }}<template v-if="clashWith(f).length > 1"> + {{ clashWith(f).length - 1 }} more</template>

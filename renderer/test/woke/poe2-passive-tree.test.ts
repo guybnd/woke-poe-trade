@@ -1,4 +1,4 @@
-// PoE 2's passive tree (data/poe2/passive-tree.json), loaded only in PoE 2 (WOKEPOET-801).
+// PoE 2's passive tree (data/poe2/passive-tree.json), loaded only in PoE 2.
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'

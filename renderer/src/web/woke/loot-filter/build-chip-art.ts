@@ -1,7 +1,7 @@
 // Your build chips (Loot › Levelling): a game base's art on every weapon,
-// off-hand and armour chip, and the weapons grouped by hands (Guy 2026-12-13:
-// "put some icons here and maybe group it more better"). The art is a starter
-// base of each class, looked up in the loaded game's item data (WIcon item=).
+// off-hand and armour chip, and the weapons grouped by hands ("put some icons
+// here and maybe group it more better"). The art is a starter base of each
+// class, looked up in the loaded game's item data (WIcon item=).
 import { isPoe2Loot } from './loot-game'
 
 export type WeaponGroup = 'one' | 'two' | 'ranged'

@@ -117,9 +117,9 @@ describe('pobItemText', () => {
   })
 })
 
-// Affix audit (Dec 21): PoB marks a mod crafted or fractured but not its side, so
-// the text mustn't say "Prefix" for every one (a crafted suffix read as a prefix:
-// "Prefix" in its tip, its tiers among prefixes, grouped under Prefixes).
+// Affix audit: PoB marks a mod crafted or fractured but not its side, so the text
+// mustn't say "Prefix" for every one (a crafted suffix read as a prefix: "Prefix"
+// in its tip, its tiers among prefixes, grouped under Prefixes).
 const sides = (item: ReturnType<typeof read>) =>
   item.newMods.filter(m => m.info.type === 'crafted' || m.info.type === 'fractured').map(m => [m.stats[0].stat.ref, m.info.type, m.info.generation])
 

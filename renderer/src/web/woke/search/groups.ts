@@ -1,7 +1,7 @@
-// Which result groups the search palette shows, and how much of each (Guy's
-// picks): Open shows every row, Folded its top 3 and a "+N more" row, Off
-// leaves it out. Every group starts Folded. Set in the palette's cog and in
-// Settings > Search.
+// Which result groups the search palette shows, and how much of each: Open
+// shows every row, Folded its top 3 and a "+N more" row, Off leaves it out.
+// Every group starts Folded. Set in the palette's cog and in Settings >
+// Search.
 import { matchRank } from './search'
 
 export type GroupMode = 'open' | 'folded' | 'off'
@@ -94,10 +94,9 @@ export interface Shaped<E> {
 // What each section shows. `expanded` groups show everything, even when off.
 // A folded group's top rows put first the ones whose name starts with the
 // query ("chaos" shows Chaos Golem's Core first under Viscera). Off groups
-// come back in `off` with their row counts.
-// A row with `under` is tucked under the row before it (a base's uniques
-// under the base, Guy's pick B, 12 Dec): it moves, counts and folds with
-// that row, never on its own.
+// come back in `off` with their row counts. A row with `under` is tucked
+// under the row before it (a base's uniques under the base): it moves,
+// counts and folds with that row, never on its own.
 export function shapeSections<E extends { name: string, under?: boolean }> (
   query: string,
   sections: ReadonlyArray<Section<E>>,

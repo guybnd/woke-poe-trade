@@ -1,4 +1,4 @@
-// Unique lists in Ctrl+Space, PoE 1 and PoE 2 alike (Guy's picks, 17 Dec):
+// Unique lists in Ctrl+Space, PoE 1 and PoE 2 alike:
 //
 //   "unique crossbow", "boots uniques": every unique of that item class, priciest first.
 //   "chase uniques", "chase weapons": the league's priciest uniques, by kind.

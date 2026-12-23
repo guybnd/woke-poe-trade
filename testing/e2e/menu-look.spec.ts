@@ -1,6 +1,6 @@
-// The shared right-click menu's look (Guy's picks, 2026-12-17): every row's icon in
-// a framed square, gold headings, and the Always / Never tick pair as one
-// three-way switch. And its Search only this. PoE 1 and PoE 2.
+// The shared right-click menu's look: every row's icon in a framed square, gold
+// headings, and the Always / Never tick pair as one three-way switch. And its
+// Search only this. PoE 1 and PoE 2.
 import { test, expect, type Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 

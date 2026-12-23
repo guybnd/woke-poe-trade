@@ -17,8 +17,8 @@
 
 <script setup lang="ts">
 // The league picker, one row of chips, the same in Settings › Game & league and
-// the setup window (settings polish pick A). "+ Private" turns into a name
-// field in place; a private league then shows as its own chip.
+// the setup window. "+ Private" turns into a name field in place; a private
+// league then shows as its own chip.
 import { computed, nextTick, shallowRef } from 'vue'
 // `chipClass`/`chipOnClass`: a window's own chip look (the setup window's); else the app's chips.
 const props = withDefaults(defineProps<{

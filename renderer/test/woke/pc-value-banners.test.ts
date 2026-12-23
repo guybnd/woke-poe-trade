@@ -1,8 +1,8 @@
 // The price check's stack value row and its messages in the game look (Guy's
-// picks 4 A and 6 A, 2026-12-20). The stack value draws its coin in the
-// player's unit, chaos in PoE 1 and exalts in PoE 2, with a real stackable
-// item from each game. The league messages and the related list's failure are
-// one-line banners that keep their texts and buttons.
+// picks 4 A and 6 A). The stack value draws its coin in the player's unit,
+// chaos in PoE 1 and exalts in PoE 2, with a real stackable item from each
+// game. The league messages and the related list's failure are one-line
+// banners that keep their texts and buttons.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'

@@ -1,6 +1,6 @@
-// The price check's weapon/armour stat header (Guy's pick F1): the numbers sit at the top of
-// the filter well; clicking one picks its filter and opens its row under the header,
-// clicking it again unpicks it. Neither spends a search.
+// The price check's weapon/armour stat header: the numbers sit at the top of the filter
+// well; clicking one picks its filter and opens its row under the header, clicking it again
+// unpicks it. Neither spends a search.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -23,7 +23,7 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
   const aps = head.locator('[data-cell="aps"]')
   await aps.click()
   await expect(aps).toHaveClass(/sel/)
-  // Its row is a one-line row in the list (Guy's pick 2026-12-17).
+  // Its row is a one-line row in the list.
   const row = win.locator('.w-poe-row', { hasText: 'Attacks per Second' })
   await expect(row).toBeVisible()
   // Picked by the header: a phys row, hidden by default for its small share.
@@ -50,9 +50,9 @@ test('armour header: one number per defence', async ({ overlay }) => {
   await overlay.snap('stat header armour')
 })
 
-// Bug report (2026-12-13): a 288 DPS weapon (278-347) looked like it had no bar: a
-// low roll left a few pixels of fill. The big numbers' bars mark the value with a lit
-// tick at the fill's end, in both games.
+// Bug report: a 288 DPS weapon (278-347) looked like it had no bar: a low roll left a
+// few pixels of fill. The big numbers' bars mark the value with a lit tick at the
+// fill's end, in both games.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
@@ -77,10 +77,10 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// Guy (2026-12-18): Morior Invictus's armour, evasion and ES boxes took two lines. They
-// read AR / EV / ES with shorter bars now, so all three sit on one line, in both games.
-// Guy picked B (2026-12-18): with three defences the boxes drop their low and high
-// numbers (bar only); the hover still names the range.
+// Morior Invictus's armour, evasion and ES boxes took two lines. They read AR / EV / ES
+// with shorter bars now, so all three sit on one line, in both games. Guy picked B:
+// with three defences the boxes drop their low and high numbers (bar only); the hover
+// still names the range.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-body-armour-ar-ev-es.txt' },
   { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt' }
@@ -106,9 +106,9 @@ for (const c of [
   })
 }
 
-// Guy's picks D and B (23 Dec): the numbers, runes and skills are tiles, damages in one strip.
-// Each picked tile opens a full row in the list under the tiles, like any mod, and the tiles
-// themselves hold no search numbers and never move.
+// The numbers, runes and skills are tiles, damages in one strip. Each picked tile opens a full
+// row in the list under the tiles, like any mod, and the tiles themselves hold no search
+// numbers and never move.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele', 'chaos'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },
   { game: 'poe2' as const, item: 'poe2/ItemAllTheModifierTypes.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },

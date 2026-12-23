@@ -1,6 +1,6 @@
-// Tooltip picks (Guy, 20 Dec): with Alt held, a listing's defence and damage
-// numbers break down into base, flat, increased and quality; two kept
-// tooltips dropped together compare, the lines the other lacks lit. Both games.
+// Tooltip picks: with Alt held, a listing's defence and damage numbers break
+// down into base, flat, increased and quality; two kept tooltips dropped
+// together compare, the lines the other lacks lit. Both games.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'

@@ -1,7 +1,6 @@
-// Prices tab polish (Guy's picks, 2026-12-15): Ask me later, Review drops
-// only, kept drift, rows that only change stacks, and what the tab reads off
-// poe.ninja (the week's line, thin markets). Run with a PoE 1 card and a
-// PoE 2 omen.
+// Prices tab polish: Ask me later, Review drops only, kept drift, rows that
+// only change stacks, and what the tab reads off poe.ninja (the week's line,
+// thin markets). Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
 import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { scaled } from '@/web/woke/loot-filter/loot-strictness'
@@ -199,7 +198,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     expect(thin.doubt?.kind).toBe('thin')
   })
 
-  // WOKEPOET-998 (Guy's picks change=A, trend=A, 2026-12-15).
+  // WOKEPOET-998.
   it('the change chip: ×N from three times up, % below', () => {
     // Launch week's PoE 2 Runemastered Hunting Shoes: 1.2 ex → 1,586 ex.
     expect(changeText(move({ ref: 1.2, live: 1586 }))).toBe('×1,300')
@@ -241,7 +240,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     lootGame.value = 'poe1'
   })
 
-  // WOKEPOET-999 (Guy's picks unit=A, group=A, 2026-12-15).
+  // WOKEPOET-999.
   it('PoE 2: each price in divines once it is worth one; the Loot tab counts in chaos', () => {
     lootGame.value = 'poe2'
     const div = lootDivine(30)

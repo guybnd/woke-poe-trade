@@ -1,7 +1,7 @@
-// The Loot tab's shared frame (Guy's round 1 and 2 picks, 2026-11-27): every
-// section has Off / Weighted / Always, an item's own Off or Always wins over
-// its section's, and the Faint step shows piles under the line small and
-// see-through until the Strictness it's set for.
+// The Loot tab's shared frame: every section has Off / Weighted / Always, an
+// item's own Off or Always wins over its section's, and the Faint step shows
+// piles under the line small and see-through until the Strictness it's set
+// for.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

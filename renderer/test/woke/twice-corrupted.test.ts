@@ -42,7 +42,7 @@ describe('twice-corrupted items', () => {
   it.each([['Corrupted', false], ['Twice Corrupted', true], ['Twice-Corrupted', true]])('marks the "%s" line twice: %s, and the filter still searches both', (line, twice) => {
     const item = parseItem(belt('--------', line as string))
     expect(Boolean(item.isTwiceCorrupted)).toBe(twice)
-    // No twice_corrupted trade filter: the chip only says it (Guy's pick).
+    // No twice_corrupted trade filter: the chip only says it.
     expect(createFilters(item, OPTS).corrupted).toEqual(twice ? { search: 'corrupted', twice: true } : { search: 'corrupted' })
   })
 

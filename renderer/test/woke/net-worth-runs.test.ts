@@ -261,8 +261,8 @@ describe('shownFights', () => {
   })
 })
 
-// Guy's 24 Nov run (2026-11-26): tallied before rows were marked as map
-// costs, its Nightmare Maps never counted and Past runs showed cost 0.00.
+// Guy's 24 Nov run: tallied before rows were marked as map costs, its
+// Nightmare Maps never counted and Past runs showed cost 0.00.
 describe('cost per map of an older run', () => {
   it('a map row with no cost mark counts by its name', () => {
     const tally = { 'R:Nightmare Map': { name: 'Nightmare Map (rare)', icon: '', added: 0, removed: 3, addedChaos: 0, removedChaos: 630 } }

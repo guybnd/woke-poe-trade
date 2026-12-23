@@ -1,7 +1,7 @@
-// What hides at the high strictness levels (Guy 2026-11-30): unpriced items
-// count as 1c, small gold from Very strict, plain flasks from Very strict,
-// plain and rare jewels from Uber strict, and the Drops preview's drops have
-// the quality the game gives them.
+// What hides at the high strictness levels: unpriced items count as 1c,
+// small gold from Very strict, plain flasks from Very strict, plain and rare
+// jewels from Uber strict, and the Drops preview's drops have the quality
+// the game gives them.
 import { describe, it, expect } from 'vitest'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'

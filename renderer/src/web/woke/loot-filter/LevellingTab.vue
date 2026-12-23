@@ -1,7 +1,7 @@
 <template>
-  <!-- Levelling on the Loot tab (Guy's picks, 2026-11-28, levelling.ts):
-       where the Loot rules apply, the levelling layer's switch, and the
-       currency that shows while levelling whatever it's worth. -->
+  <!-- Levelling on the Loot tab (levelling.ts): where the Loot rules apply,
+       the levelling layer's switch, and the currency that shows while
+       levelling whatever it's worth. -->
   <div :class="$style.wrap" class="w-scroll" data-loot-levelling>
     <div :class="$style.top">
       <WToggle v-model="c.on">Prices decide endgame loot</WToggle>
@@ -19,7 +19,7 @@
     </div>
 
     <!-- Levelling currency in both games (PoE 2 since the soul cores and runes
-         switch, bug hunt 13 Dec pick A); the act timeline is PoE 1's. -->
+         switch); the act timeline is PoE 1's. -->
     <h3 :class="$style.head"><WIcon :item="LEVELLING_ICONS.currency" size="sm" />Currency while levelling</h3>
     <p class="text-xs w-dim">At least {{ lvWord }} below {{ poe2 ? 'waystones' : 'maps' }}, whatever it's worth. Alt+F on any currency adds it or takes it off.</p>
     <div :class="$style.grid">
@@ -89,9 +89,9 @@ const layerNote = computed(() => gate.value === 0
   : poe2 ? (layer.value ? 'On: in the campaign your build template decides weapons and armour.' : 'Off: every weapon and armour type shows in the campaign.')
     : layer.value ? 'On: below maps these rules decide.' : 'Off: prices and the filter\'s plain rules decide below maps.')
 
-// "Also below maps" as an act timeline (Guy's pick B, 2026-11-28): one bar
-// per rule across Act 1 to maps, coloured by look; the details on hover.
-// Columns 1-10 are acts, 11 is maps.
+// "Also below maps" as an act timeline: one bar per rule across Act 1 to
+// maps, coloured by look; the details on hover. Columns 1-10 are acts, 11
+// is maps.
 type Look = 'big' | 'decent' | 'normal' | 'small' | 'green'
 interface Seg { from: number, to: number, look: Look, label?: string }
 interface TRow { name: string, art: string, look: string, tip: string, segs: Seg[], sound?: true }

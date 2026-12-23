@@ -1,12 +1,12 @@
 <template>
   <!-- woke: the instant price check for an exchange item poe.ninja prices: a small card by
-       the item instead of the window (WOKEPOET-480). Space opens the window and searches. -->
+       the item instead of the window. Space opens the window and searches. -->
   <div ref="el" :class="[$style.anchor, { [$style.flipped]: flipped, [$style.reach]: reach }]" :style="anchorStyle" data-testid="instant-ninja-card" data-w-window-sized>
-    <!-- The card by the mouse with its graph box under it, the related lists beside
-         them (Guy's pick L2, 2026-11-25); left of the mouse, the lists go on the far side. -->
+    <!-- The card by the mouse with its graph box under it, the related lists beside them; left
+         of the mouse, the lists go on the far side. -->
     <div :class="$style.main" data-main>
-    <!-- The game's own tooltip look (Guy's pick I2, 2026-11-25): its header art and
-         separators, the exchange rates, then what your stack is worth. -->
+    <!-- The game's own tooltip look: its header art and separators, the exchange
+         rates, then what your stack is worth. -->
     <div :class="[$style.card, $style[frame]]" data-card data-goto-spot="ninja-card">
       <header :class="[$style.head, { [$style.art]: headArt }]" :style="headArt">
         <span v-item-tip="{ name: item.info.refName }" :class="$style.name"><TierArt v-if="item.info.icon" :src="item.info.icon" :name="item.info.refName" alt="" :img-class="$style.headIcon" :class="$style.headArt" /><span :class="$style.nameText">{{ item.info.refName }}</span></span>
@@ -20,32 +20,32 @@
         </div>
         <div v-if="!rates.length" :class="[$style.rate, { [$style.none]: !info }]" data-testid="instant-ninja-price">{{ info ? '—' : 'No poe.ninja price yet' }}</div>
         <div v-if="stack" :class="$style.line" data-testid="instant-ninja-stack">Your {{ have }} = <span :class="$style.fg"><w-price-text :text="stack" /></span></div>
-        <!-- How sure poe.ninja's price is: Net worth's fake-price checks (ninja-trust.ts, WOKEPOET-534). -->
+        <!-- How sure poe.ninja's price is: Net worth's fake-price checks (ninja-trust.ts). -->
         <div v-if="doubtLine" :class="$style.doubt" data-testid="instant-ninja-doubt" :data-doubt="doubt?.kind"><w-price-text :text="doubtLine" /></div>
       </section>
       <!-- A clean skill gem: which Soul Core pays on it, the cores and best rolls on
-           hover (Guy's picks C + H3, WOKEPOET-939). PoE 1 only: PoE 2 has no imbuing. -->
+           hover. PoE 1 only: PoE 2 has no imbuing. -->
       <section v-if="imbueOk" :class="[$style.block, $style.imbue]" data-goto-spot="imbue"><ImbueChip :item="item" /></section>
       <!-- The item's own verdict, where it has one (Stacked Deck: open or sell). -->
       <section v-if="$slots.verdict" :class="$style.block"><slot name="verdict" /></section>
       <!-- A divination card: what its full set gives and is worth, then where it drops. -->
       <section v-if="isCard" :class="$style.block"><CardSetLine :name="item.info.refName" :chaos="info?.chaos ?? null" @check="$emit('check', $event)" /></section>
       <section v-if="isCard" :class="$style.block"><CardDrops :name="item.info.refName" compact /></section>
-      <!-- Live offers only add something when poe.ninja's price is in doubt (Guy, 2026-11-25:
-           "not sure price check actually even matters"). Space and the hotkey again always work.
-           A beast always shows it: its Blood Altar list beside the card read as the whole check,
-           and beasts poe.ninja doesn't price open the trade window, so the way there is shown. -->
+      <!-- Live offers only add something when poe.ninja's price is in doubt ("not sure price check
+           actually even matters"). Space and the hotkey again always work. A beast always shows
+           it: its Blood Altar list beside the card read as the whole check, and beasts poe.ninja
+           doesn't price open the trade window, so the way there is shown. -->
       <button v-if="doubt || !info || isBeast" type="button" :class="$style.pc" data-testid="instant-ninja-live" :title="liveTitle" @click="$emit('live')">
         Price check<w-kbd keys="Space" :class="$style.kbd" /><span :class="$style.slash">/</span><svg :class="$style.lmb" viewBox="0 0 12 16" width="11" height="15" aria-label="left click"><rect x="0.75" y="0.75" width="10.5" height="14.5" rx="5.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 0.75 V6.5 H0.75 V6 A5.25 5.25 0 0 1 6 0.75 Z" fill="currentColor" /></svg>
       </button>
     </div>
     <!-- The price over 24h, 3 days or 7 days in its own box under the card: a click on a
-         range or the mouse wheel steps through them (Guy, 2026-11-25). -->
+         range or the mouse wheel steps through them. -->
     <div v-if="info" :class="$style.gbox" data-testid="instant-ninja-graph" :title="hasHistory ? 'Scroll or click: 24h, 3 days, 7 days' : undefined" @wheel="onWheel">
       <div v-if="hasHistory" :class="$style.gtabs">
         <button v-for="r in RANGES" :key="r.id" type="button" tabindex="-1" :class="{ [$style.on]: r.id === range }" :data-testid="`instant-ninja-range-${r.id}`" @mousedown.prevent @click="setRange(r.id)">{{ r.id }}</button>
       </div>
-      <!-- The graph stretches to the box's width, which fills the card's width (Guy, 2026-11-25). -->
+      <!-- The graph stretches to the box's width, which fills the card's width. -->
       <div v-if="spark.length > 1" ref="plot" :class="$style.plot" data-testid="instant-ninja-plot"><w-spark :values="spark" :width="plotSize.w" :height="plotSize.h" /></div>
       <div v-else-if="hasHistory && !(range === '24h' && savedLoading)" :class="$style.nograph">No change yet</div>
       <span v-if="change != null" :class="change >= 0 ? 'w-up' : 'w-down'" :title="changeTitle" data-testid="instant-ninja-change">{{ change >= 0 ? '▲' : '▼' }}{{ Math.abs(change) }}%</span>
@@ -127,8 +127,8 @@ const info = computed(() => {
   return row && row.chaos > 0 ? row : null
 })
 
-// Guy's wording (2026-11-22); the key shows boxed under it (title-tip.ts).
-// A Chaos Orb has no live offers (CheckedItem noLiveSearch): no key to promise.
+// Guy's wording; the key shows boxed under it (title-tip.ts). A Chaos Orb has
+// no live offers (CheckedItem noLiveSearch): no key to promise.
 const badgeTip = computed(() => isChaos.value
   ? "This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."
   : `This is used to provide instant pricing without any delay. For live data, press${props.againKeys ? ' the price check key again' : ''}:`)
@@ -141,8 +141,8 @@ const isDivine = computed(() => props.item.info.refName === 'Divine Orb')
 // A Chaos Orb is 1c: its stack in chaos says nothing.
 const isChaos = computed(() => props.item.info.refName === 'Chaos Orb')
 const have = computed(() => props.item.stackSize?.value ?? 1)
-// PoE 2: an Exalted Orb's price, the everyday unit there (Guy, 2026-11-30),
-// and its small price unit under a divine (small-unit.ts, pick P1 A).
+// PoE 2: an Exalted Orb's price, the everyday unit there, and its small
+// price unit under a divine (small-unit.ts).
 const isExalt = computed(() => props.item.info.refName === 'Exalted Orb')
 const exalt = computed(() => isPoe2Data() ? exaltRate.value : undefined)
 // The unit the item's own prices read in: an Exalted Orb's never in exalts.
@@ -173,8 +173,8 @@ const headArt = computed(() => {
 })
 const doubt = useNinjaDoubt(info)
 const doubtLine = computed(() => doubt.value ? doubtText(doubt.value, c => ninjaTotal(c, xchgRate.value, smallEx.value)) : null)
-// The last day (Guy, 2026-11-23): the prices this app saved about every 30
-// minutes when it was running a day ago, else poe.ninja's last two daily prices.
+// The last day: the prices this app saved about every 30 minutes when it was
+// running a day ago, else poe.ninja's last two daily prices.
 const leagues = useLeagues()
 const saved = shallowRef<Array<number | null> | null>(null)
 // Waiting for the saved prices: the change shows once they're in, or after a
@@ -282,7 +282,7 @@ function place () {
   if (!node) return
   const w = node.offsetWidth
   // Only the card and the graph box under it decide the height, so the card stays
-  // by the mouse (Guy, 2026-11-25); the lists beside fold groups to fit the screen.
+  // by the mouse; the lists beside fold groups to fit the screen.
   const head = node.querySelector('[data-main]')?.getBoundingClientRect().height ?? node.offsetHeight
   const { x, y } = props.at
   const left = x + RIGHT_GAP + w <= window.innerWidth ? x + RIGHT_GAP : Math.max(0, x - LEFT_GAP - w)
@@ -349,8 +349,8 @@ function shownRect (node: HTMLElement): DOMRect | null {
 }
 
 // The lists reach down to the graph box's bottom only when they nearly do on
-// their own (Guy's pick C, 2026-11-29): a short list (a card's few rows) ends
-// after its rows, with no empty box under them.
+// their own: a short list (a card's few rows) ends after its rows, with no
+// empty box under them.
 const REACH_SHARE = 2 / 3
 const reach = shallowRef(false)
 function measureReach () {
@@ -409,11 +409,11 @@ onUnmounted(() => {
 
 <style module>
 /* The card reads at a glance by a stash cell: 40% over the app's UI size
-   (Guy, 2026-11-24, "small and hard to read"). The list beside it follows. */
+   ("small and hard to read"). The list beside it follows. */
 .anchor { --w-instant-scale: 1.4; --w-instant-gap: calc(6px * var(--w-ui-size, 1) * var(--w-instant-scale, 1)); position: absolute; pointer-events: auto; z-index: 5; display: flex; align-items: flex-start; gap: var(--w-instant-gap); max-height: 100%; }
 .flipped { flex-direction: row-reverse; }
-/* No game showing through anywhere on the card or beside it (Guy, 2026-11-25), whatever
-   the panel see-through setting says: it beats theme.css's #overlay-window * rule. */
+/* No game showing through anywhere on the card or beside it, whatever the panel
+   see-through setting says: it beats theme.css's #overlay-window * rule. */
 :global(#overlay-window) .anchor.anchor.anchor, :global(#overlay-window) .anchor.anchor.anchor * {
   --w-panel: var(--w-panel-solid-base);
   --w-panel-solid: var(--w-panel-solid-base);
@@ -421,11 +421,10 @@ onUnmounted(() => {
   --w-pc-well: var(--w-pc-well-base);
   --w-tip-bg: #060504;
 }
-/* The boxes meet edge to edge (Guy, 2026-11-25, "corners all touching"): the lists are
-   as tall as the card and its graph box when they nearly are already (.reach, set by
-   measureReach); a short list ends after its rows (Guy's pick C, 2026-11-29). The card
-   and graph box are as wide as each other. .main keeps its own height, which place()
-   keeps by the mouse. */
+/* The boxes meet edge to edge ("corners all touching"): the lists are as tall as the
+   card and its graph box when they nearly are already (.reach, set by measureReach); a
+   short list ends after its rows. The card and graph box are as wide as each other.
+   .main keeps its own height, which place() keeps by the mouse. */
 .anchor.reach { align-items: stretch; }
 .main { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: var(--w-instant-gap); }
 .flipped .main { align-items: flex-end; }
@@ -515,7 +514,7 @@ onUnmounted(() => {
 .plot > svg { position: absolute; inset: 0; }
 .nograph { font-size: var(--w-fs-xs); padding: 8px 0; }
 .src { font-size: var(--w-fs-xs); opacity: .8; }
-/* One game-style button at the foot (Guy's pick I2). */
+/* One game-style button at the foot. */
 .pc {
   display: flex;
   justify-content: center;

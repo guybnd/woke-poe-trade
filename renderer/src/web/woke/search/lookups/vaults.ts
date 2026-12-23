@@ -1,7 +1,7 @@
 // The 3.30 Templar Vaults in the search: "vault" or a vault's name ("zealot",
 // "arkhon's vault") gives one card with all four vaults' rewards at poe.ninja
-// prices, best typical pick first (Guy's pick B, 2026-11-21). The table loads
-// when the palette opens (woke/vaults).
+// prices, best typical pick first. The table loads when the palette opens
+// (woke/vaults).
 import { matchRank } from '../search'
 import { nightmareMapsFor, OFFERS, shortName, typicalPick, rewardPrice } from '../../vaults/vaults'
 import type { Vault, VaultTable } from '../../vaults/vaults'

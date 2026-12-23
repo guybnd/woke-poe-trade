@@ -1,10 +1,10 @@
 <template>
-  <!-- The item's own controls in one strip (Guy, 17 Dec, polish picks): type and
-       base, rarity as three words, item level on a ticked slider, quality, reset. -->
+  <!-- The item's own controls in one strip (polish picks): type and base, rarity as
+       three words, item level on a ticked slider, quality, reset. -->
   <div :class="$style.strip" data-craft-setup data-layout-ok="the setup strip folds its groups (item, rarity, level, quality) onto a second line in a narrow window, by design">
     <CraftItemPick v-if="item.rarity !== 'unique'" :game="game" :bases="bases" :base="item.base" @pick="b => emit('base', b)" />
     <span v-else :class="$style.lab">Make it</span>
-    <!-- Rarity (pick B): three plain words, the item's own lit in its colour. -->
+    <!-- Rarity: three plain words, the item's own lit in its colour. -->
     <span :class="$style.rarity" role="group" aria-label="Rarity">
       <button
         v-for="r in RARITIES" :key="r"
@@ -19,7 +19,7 @@
     <span :class="$style.dot">·</span>
     <span :class="$style.lab">ilvl</span>
     <input class="w-input" :class="$style.num" type="number" min="1" :max="MAX_LEVEL" :value="shown" title="Type a level, or scroll over it (Shift: 5 at a time)" data-craft-ilvl @change="level(($event.target as HTMLInputElement).value)" @wheel.prevent="wheel">
-    <!-- The slider with the levels where tiers open as ticks under it (pick A). -->
+    <!-- The slider with the levels where tiers open as ticks under it. -->
     <span :class="$style.slider">
       <input type="range" :min="lo" :max="hi" :value="shown" :class="$style.range" title="Drag or scroll (Shift: 5 at a time)" data-craft-ilvl-range @input="slide(($event.target as HTMLInputElement).value)" @wheel.prevent="wheel">
       <span :class="$style.ticks">
@@ -73,7 +73,7 @@ const MAX_Q = 30
 const QUICK = [68, 75, 82, 84, 86]
 const RARITIES: Rarity[] = ['normal', 'magic', 'rare']
 
-// From anything (Guy, 24 Dec): what a click changes besides the rarity, on hover.
+// From anything: what a click changes besides the rarity, on hover.
 function resetTitle (r: Rarity) {
   const i = props.item
   if (r === i.rarity) return undefined

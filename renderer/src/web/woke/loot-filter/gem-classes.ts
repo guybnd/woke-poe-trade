@@ -1,11 +1,11 @@
-// Gems on the Loot tab (Guy's picks, 2026-11-27: Gems A, G2 + G3, L3, build
-// gems always). poe.ninja prices a gem by level, quality and corruption, and
-// the filter can match all three, so each poe.ninja line is a band: "Arc
-// 20/20" matches an Arc of level 20+ and quality 20+. Bands are folded by
-// kind. Exceptional, Awakened and Transfigured gems are Always by default,
-// and any gem at 20% quality shows at least Small (a Gemcutter's Prism at
-// the vendor). Levelling (under area level 68) stays NeverSink's, and gems
-// in your build show above all of this (build rules).
+// Gems on the Loot tab (Gems A, G2 + G3, L3, build gems always). poe.ninja
+// prices a gem by level, quality and corruption, and the filter can match
+// all three, so each poe.ninja line is a band: "Arc 20/20" matches an Arc of
+// level 20+ and quality 20+. Bands are folded by kind. Exceptional, Awakened
+// and Transfigured gems are Always by default, and any gem at 20% quality
+// shows at least Small (a Gemcutter's Prism at the vendor). Levelling (under
+// area level 68) stays NeverSink's, and gems in your build show above all of
+// this (build rules).
 import type { LootCategory } from './fragment-classes'
 import type { SectionMode } from './currency-settings'
 import { isThin } from '../market/types'
@@ -32,20 +32,20 @@ export const GEM_LOOK: Record<string, { text: [number, number, number], color: s
   gemexc: { text: [60, 230, 230], color: 'Cyan', shape: 'Triangle' },
   gemawk: { text: [110, 210, 255], color: 'Cyan', shape: 'Triangle' },
   gemtrans: { text: [120, 240, 200], color: 'Cyan', shape: 'Triangle' },
-  // Not red: red beams and map icons are kept for Tink (Guy 2026-11-27).
+  // Not red: red beams and map icons are kept for Tink.
   gemvaal: { text: [220, 90, 90], color: 'Pink', shape: 'Triangle' },
   gemsup: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
   gemskill: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
   gemskill2: { text: [27, 200, 190], color: 'Cyan', shape: 'Triangle' },
   gemspirit2: { text: [110, 210, 255], color: 'Cyan', shape: 'Triangle' },
   gemsup2: { text: [27, 162, 155], color: 'Cyan', shape: 'Triangle' },
-  // Lineage supports (Guy's picks 2026-12-22, B + note): gem cyan, a star on
-  // the map and a gold edge (LINEAGE_EDGE), so one never reads as a cheap gem.
+  // Lineage supports (B + note): gem cyan, a star on the map and a gold edge
+  // (LINEAGE_EDGE), so one never reads as a cheap gem.
   gemlineage2: { text: [60, 230, 230], color: 'Cyan', shape: 'Star' }
 }
 export const LINEAGE_CAT = 'gemlineage2'
 export const LINEAGE_EDGE: [number, number, number] = [240, 170, 50]
-// At least Decent until you set a price (Guy's pick F2).
+// At least Decent until you set a price.
 export const LINEAGE_FLOOR = 3
 
 // PoE 2's uncut gems are everyone's levelling and crafting: Always by default.

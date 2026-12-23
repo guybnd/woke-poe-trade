@@ -1,10 +1,9 @@
-// Immortal Syndicate safehouse rewards for the current league, checked
-// against Exile-UI's betrayal data (data/english/Betrayal.json, 2026-11-12,
-// 3.30) and the 3.30 patch notes: scarabs are gone, Intervention gives a
-// trapped chest of one class of uniques, the old scarab chests give one
-// Allflame Ember, and Rin's Fortification and Research give Threads.
-// Users can override any slot's text in the widget, so a patch change does not
-// need a release.
+// Immortal Syndicate safehouse rewards for the current league, checked against
+// Exile-UI's betrayal data (data/english/Betrayal.json, 3.30) and the 3.30
+// patch notes: scarabs are gone, Intervention gives a trapped chest of one
+// class of uniques, the old scarab chests give one Allflame Ember, and Rin's
+// Fortification and Research give Threads. Users can override any slot's text
+// in the widget, so a patch change does not need a release.
 
 import type { PriceItem } from '../market/types'
 import { priceGroup } from './data'

@@ -1,4 +1,4 @@
-// The loot filter's tutorial (Guy's picks A + C, F1, 2026-11-28):
+// The loot filter's tutorial:
 // - A: the first time the window opens on our own filter, six cards walk
 //   through it (TourCard.vue), skipping any whose target isn't on screen.
 // - C: the ? in the title bar opens "How the filter works" (FilterHelp.vue),

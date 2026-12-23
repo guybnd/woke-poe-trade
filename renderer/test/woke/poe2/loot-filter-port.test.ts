@@ -1,7 +1,7 @@
-// PoE 1's loot filter running in PoE 2 (WOKEPOET-952 M1): its own settings
-// per game, PoE 2's skeleton and item lists, prices in exalts, and the Alt+F
-// matcher on real PoE 2 items. PoE 1's filter is checked unchanged by its own
-// tests (filter-own-base.test.ts and the rest).
+// PoE 1's loot filter running in PoE 2: its own settings per game, PoE 2's
+// skeleton and item lists, prices in exalts, and the Alt+F matcher on real
+// PoE 2 items. PoE 1's filter is checked unchanged by its own tests
+// (filter-own-base.test.ts and the rest).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -251,7 +251,7 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     expect(p.drop?.uniques.find(u => u.name === 'Veilpiercer')).toMatchObject({ boss: true, counted: false })
   })
 
-  // Guy 2026-12-19: a chase is a Mythic unique (mythic2.ts), never a price test.
+  // A chase is a Mythic unique (mythic2.ts), never a price test.
   it('makes a Mythic unique a chase on a base with one other world unique', () => {
     for (const n of ['Headhunter', 'Waistgate', "Zerphi's Genesis"]) expect(own.bases?.().get('Heavy Belt')).toContain(n)
     const p = prices(UNIQUE_EX).loot(UNIQUE, 'Heavy Belt')!
@@ -485,9 +485,9 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
 })
 
 describe('no PoE 2 drop falls to the unknown look', () => {
-  // A white Pathfinder Coat in Act 2 showed magenta (Guy 2026-12-12): plain
-  // gear below waystones had no rule. Every base the game drops, at each
-  // rarity, in the campaign and in maps, must meet a real rule.
+  // A white Pathfinder Coat in Act 2 showed magenta: plain gear below
+  // waystones had no rule. Every base the game drops, at each rarity, in
+  // the campaign and in maps, must meet a real rule.
   it('every gear and flask base, normal, magic and rare, in Act 2 and at a waystone', () => {
     const bases = items.filter(it => it.namespace === 'ITEM' && !/^\[DNT\]/.test(it.name))
       .map(it => ({ name: it.name, cls: gearClassOf(it.craftable?.category, it.name, (it as { tags?: string[] }).tags ?? []) }))

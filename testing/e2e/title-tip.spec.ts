@@ -161,10 +161,10 @@ test('a title card in Settings is as big as Settings at a bigger Size', async ({
   expect(box.y + box.height).toBeLessThanOrEqual(view.height)
 })
 
-// A chart shape's SVG <title> (patch marks, last league's line): the card shows
-// it and follows what the page writes to it while hovered, as Vue patches it,
-// an empty title too, which then stays empty after (Guy, Dec 3; review of PR 1426).
-// data-native-title on a parent keeps the browser's own tooltip, for SVG too.
+// A chart shape's SVG <title> (patch marks, last league's line): the card shows it
+// and follows what the page writes to it while hovered, as Vue patches it, an empty
+// title too, which then stays empty after (review of PR 1426). data-native-title on
+// a parent keeps the browser's own tooltip, for SVG too.
 async function svgShape (page: import('@playwright/test').Page, id: string, native: boolean) {
   await page.evaluate(([id, native]) => {
     const box = document.createElement('div')

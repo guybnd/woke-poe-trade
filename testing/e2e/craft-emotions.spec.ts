@@ -1,6 +1,6 @@
-// Liquid Emotions on PoE 2 jewels (Guy, 18 Dec, pick A2): a list under a rare
-// jewel's card, one row per emotion with the mod it adds to this jewel; held,
-// a click on the item removes a random mod and adds it, crafted. PoE 1 has none.
+// Liquid Emotions on PoE 2 jewels: a list under a rare jewel's card, one row per
+// emotion with the mod it adds to this jewel; held, a click on the item removes
+// a random mod and adds it, crafted. PoE 1 has none.
 import { test, expect, type Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -20,7 +20,7 @@ test('Liquid Emotions, poe2: a Ruby lists them with its own mods; Paranoia swaps
   const list = win.locator('[data-craft-emotions]')
   await expect(list.locator('[data-craft-emotion]').first()).toBeVisible(SLOW)
   expect(new Set(await list.locator('[data-craft-emotion]').evaluateAll(els => els.map(e => e.getAttribute('data-craft-emotion'))))).toHaveProperty('size', 13)
-  // Grouped by side (Guy, 20 Dec, pick C); Contempt adds to either, so it shows in both.
+  // Grouped by side; Contempt adds to either, so it shows in both.
   await expect(list.locator('[data-craft-emotion-side]')).toHaveText(['PPrefixes', 'SSuffixes'])
   await expect(list.locator('[data-craft-emotion="Potent Liquid Contempt"]')).toHaveCount(2)
   const paranoia = list.locator('[data-craft-emotion="Liquid Paranoia"]')

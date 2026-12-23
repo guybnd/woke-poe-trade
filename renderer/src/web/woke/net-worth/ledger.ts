@@ -51,7 +51,7 @@ export interface LedgerPoint {
   counted?: number
   spent?: number
   // What your unsold Faustus listings were worth at the read, chaos (the
-  // chart's band, pick A). Left out: not known then.
+  // chart's band). Left out: not known then.
   listed?: number
 }
 
@@ -286,8 +286,8 @@ export function change7d (graph: Array<number | null> | undefined): number | nul
 
 export interface SellLine { key: string, name: string, icon: string, count: number, chaos: number, d1: number, d7: number, lostChaos: number }
 
-// Falling (pick R1): down 5% today and 15% over the week, or a sharp 20% today
-// with the week down too. A one-day dip on a steady item isn't a trend.
+// Falling: down 5% today and 15% over the week, or a sharp 20% today with the
+// week down too. A one-day dip on a steady item isn't a trend.
 export const SELL_DAY = -0.05
 export const SELL_WEEK = -0.15
 export const SELL_SHARP = -0.2

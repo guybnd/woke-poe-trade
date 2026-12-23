@@ -1,14 +1,13 @@
-// The one thin-market rule and its one wording (WOKEPOET-906): the price
-// check, the Market tracker and the Market's Prices tab all ask here, and all
-// show the answer the same way, WThin's "!" after the price with thinText on
-// hover. Pure and tiny: no Vue or IO, so startup windows can use it.
+// The one thin-market rule and its one wording: the price check, the Market
+// tracker and the Market's Prices tab all ask here, and all show the answer
+// the same way, WThin's "!" after the price with thinText on hover. Pure and
+// tiny: no Vue or IO, so startup windows can use it.
 //
-// PoE 1: poe.ninja had no price on THIN_GAPS or more of the last 7 days
-// (gaps already scaled to the days the league has prices, market/parse.ts
+// PoE 1: poe.ninja had no price on THIN_GAPS or more of the last 7 days (gaps
+// already scaled to the days the league has prices, market/parse.ts
 // graphGaps). PoE 2: poe.ninja's PoE 2 prices have no 7-day line of their own,
-// so only the traded volume says a market is thin there (Guy's pick P3 A,
-// 2026-12-01): under THIN_VOLUME_DIV divines traded. A PoE 2 row without a
-// volume (stash items) is never thin.
+// so only the traded volume says a market is thin there: under THIN_VOLUME_DIV
+// divines traded. A PoE 2 row without a volume (stash items) is never thin.
 //
 // Gear (uniques, gems) counts here as everywhere the Market, Boss runs, Lab gems
 // and Disenchant judge it: a gappy unique is thin. Only the instant card's doubt

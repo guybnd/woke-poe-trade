@@ -43,8 +43,8 @@ describe('tiersOfMods', () => {
   })
 })
 
-// Affix audit (Dec 21): a line a prefix and a suffix both roll can't say which it is
-// on a headerless item (PoB, Character tab), so it gets no P or S.
+// Affix audit: a line a prefix and a suffix both roll can't say which it is on a
+// headerless item (PoB, Character tab), so it gets no P or S.
 describe('tiersOfMods: lines both sides roll', () => {
   const poe2 = poe2TierData(new Poe2ModTiers(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8'))))
 

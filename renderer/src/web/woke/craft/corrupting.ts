@@ -40,7 +40,7 @@ export function outcomesOf (op: Op | undefined, i: SimItem | null, x: CorruptWit
 
 export interface CorruptBlock { id: string, currency: string, badge: string, note: string, outcomes: CorruptOutcome[] }
 
-/** A unique in one view (Guy, 20 Dec): what each corrupting currency can do to it
+/** A unique in one view: what each corrupting currency can do to it
  *  now, whatever is held. Not corrupted: the Vaal Orb (with Headhunter's and
  *  Strugglescream's own outcomes). Corrupted, PoE 2: the Architect's Orb (once)
  *  and the Vaal Cultivation Orb (a Vaal unique's own pool, else another unique). */

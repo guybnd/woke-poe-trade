@@ -1,8 +1,8 @@
 // The Craft window's item, in a material's tooltip: the lines for that item
 // type ("Belt: ...") move to the top of their list and are lit, the others
 // stay as they are; with none for it, one faint line says so (Guy's picks C
-// with the others undimmed + N1, 2026-12-22). Pure: the tooltip model in, a
-// new one out. Drawn by TipSections.vue (a tag part with `focus`).
+// with the others undimmed + N1). Pure: the tooltip model in, a new one
+// out. Drawn by TipSections.vue (a tag part with `focus`).
 import type { TipLine, TipModel } from './tip-content'
 
 // An item class as the game writes it ("Body Armours", "Staves") to one item type.

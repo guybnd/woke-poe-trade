@@ -1,5 +1,5 @@
-// Craft bug hunt (16 Dec): presses that did the wrong thing, each with a real
-// item from each game it touches and the real mod data.
+// Craft bug hunt: presses that did the wrong thing, each with a real item
+// from each game it touches and the real mod data.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

@@ -1,4 +1,4 @@
-// The Prices tab's extras (round-2 polish, Guy's picks A, 2026-12-20):
+// The Prices tab's extras (round-2 polish):
 // - "Also in": how many hits a typed word has in each other category, read
 //   from the dense chunks APT keeps (names only, once per category per load).
 // - The row's poe.ninja numbers (1 day, 7 days, the picked range, the days it

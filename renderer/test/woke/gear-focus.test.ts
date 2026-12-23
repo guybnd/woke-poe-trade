@@ -1,6 +1,6 @@
 // The Craft window's item type in a material's tooltip (gear-focus.ts): its
-// lines first and lit, the others kept; a faint line when none fits (Guy's
-// picks C + N1, 2026-12-22). Real tooltips from both games.
+// lines first and lit, the others kept; a faint line when none fits. Real
+// tooltips from both games.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

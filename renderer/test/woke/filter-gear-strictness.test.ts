@@ -1,6 +1,6 @@
-// Rare gear's step ladder (Guy 2026-11-30): Strictness no longer slides the
-// whole ruler. Each level has its own Small/Normal/Big/Beam points, Small is
-// gone from Very strict on, and a player's drag is an offset that rides along.
+// Rare gear's step ladder: Strictness no longer slides the whole ruler. Each
+// level has its own Small/Normal/Big/Beam points, Small is gone from Very
+// strict on, and a player's drag is an offset that rides along.
 import { describe, it, expect } from 'vitest'
 import { overrideTuning, setTuning, TUNINGS } from '@/web/woke/loot-filter/tuning'
 import { GEAR_LADDER, GEAR_LOUD_DEFAULT, GEAR_NEED_DEFAULT, lineOf, setLine, setLoud, withLine, lineFollows, loudOf, loudSaved, defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
@@ -17,8 +17,8 @@ function steps (w: ReturnType<typeof defaultWeights>, level: number) {
 
 // The ladder's mechanics on Guy's first ladder (GEAR_LADDER, the one saved
 // numbers are relative to), whose Small is gone from Very strict. Both
-// tunings now use Standard's Small line (Guy's pick B, 2026-12-02), so this
-// file runs a tuning with that first ladder.
+// tunings now use Standard's Small line, so this file runs a tuning with
+// that first ladder.
 const SHIPPED = TUNINGS.woke.gearLadder
 overrideTuning('woke', { ...TUNINGS.woke, gearLadder: GEAR_LADDER.map(r => [...r] as [number | null, number, number, number]) })
 setTuning('woke')

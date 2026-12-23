@@ -1,7 +1,7 @@
 <template>
-  <!-- Flasks and Tinctures (Guy's F3, 2026-11-30): each its own page in Rare
-       gear's words. Base rank, quality per % and item level give points; the
-       line follows Strictness; the chart draws every cell as its label. -->
+  <!-- Flasks and Tinctures: each its own page in Rare gear's words. Base
+       rank, quality per % and item level give points; the line follows
+       Strictness; the chart draws every cell as its label. -->
   <div :class="$style.wrap" class="w-scroll" :data-equip-flasks="set">
     <div :class="$style.top">
       <WToggle v-model="w.on" :title="w.on ? 'Score endgame rares, flasks and tinctures' : 'Off: the filter\'s plain rules decide'" aria-label="Score endgame rares, flasks and tinctures" />
@@ -55,7 +55,7 @@
           <span v-item-tip="{ name: r.name }" :class="$style.name"><WIcon :item="r.name" size="sm" />{{ r.name }}</span>
           <span :class="$style.rank"><StateChip :model-value="r.rank" :options="RANKS" :title="`${r.name} rank`" @update:model-value="v => setBaseRank(r.name, v)" /></span>
           <span v-for="(s, i) in r.steps" :key="i" v-item-tip="{ name: r.name }" :class="$style.cell" :data-flask-cell="r.name" :data-step="s" :title="`${BANDS[i].title}: ${pointsText(r.pts[i])} points, ${STEP_NAMES[s]}`">
-            <!-- The game's label: the full base name (Guy 2026-12-01). -->
+            <!-- The game's label: the full base name. -->
             <LabelPreview :text="r.name" :actions="flaskActions(s as Step, classic)" :visibility="s ? 'Show' : 'Hide'" :default-text="MAGIC" :extras="false" :scale="0.7" />
             <span :class="[$style.pts, { [$style.ptsOff]: !s }]" data-flask-pts>{{ pointsText(r.pts[i]) }}</span>
           </span>
@@ -132,7 +132,7 @@ function setHandle (k: number, p: number) {
 }
 const RANK_COLOUR: Record<FlaskRank, string> = { r1: '#e6c98a', r2: '#b89a68', r3: '#8a7650', rj: '#8a7a6a' }
 function setRank (r: FlaskRank, p: number) { f.value.rank = { ...f.value.rank, [r]: p <= -99 ? 0 : Number(fromPoints(p).toPrecision(4)) } }
-// Quality per %, in order (Guy 2026-11-30): never under the % before.
+// Quality per %, in order: never under the % before.
 function setQ (i: number, p: number) {
   const q = [...f.value.q]
   q[i] = Math.max(1, i ? q[i - 1] : 1, Number(fromPoints(p).toPrecision(4)))
@@ -151,7 +151,7 @@ const RANK_LOOK = [
   { value: 'rj', label: "Don't care", dot: 'var(--w-faint)', hollow: true }
 ] as const
 const RANKS = computed(() => RANK_LOOK.map(r => ({ ...r, desc: `${pointsText(points(f.value.rank[r.value as FlaskRank]))} points.` })))
-// The chart: five samples of quality and item level (Guy's F3).
+// The chart: five samples of quality and item level.
 const BANDS = [
   { label: 'Under 20%', title: `Quality under 20%, item level under ${TOP}`, q: 0, i: 0 },
   { label: '20%', title: `Quality 20%, item level under ${TOP}`, q: 20, i: 0 },

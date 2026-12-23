@@ -1,6 +1,6 @@
-// Craft's lists (Guy, 20 Dec, picks B / C / A): a Time-Lost jewel's radius mods
-// lead with a Notable / Small tag; every list drops the columns that say nothing
-// (T1 on every row, no odds), while gear with real tiers keeps them. Both games.
+// Craft's lists (picks B / C / A): a Time-Lost jewel's radius mods lead with a
+// Notable / Small tag; every list drops the columns that say nothing (T1 on
+// every row, no odds), while gear with real tiers keeps them. Both games.
 import { test, expect, type Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -33,7 +33,7 @@ test('Craft rows, poe2: a Time-Lost Sapphire shows Notable / Small tags and only
   const emo = win.locator('[data-craft-emotions]')
   await expect(emo.locator('[data-craft-emotion-side]').first()).toBeVisible(SLOW)
   await expect(emo.locator('[data-craft-emotion="Ancient Liquid Paranoia"] [data-craft-radius="Notable"]')).toHaveText(/^Notable\s*\(1-2\)% increased Cast Speed$/)
-  // The grade sits under the name, so the mod text gets the room (Guy, 20 Dec: rows wrapped).
+  // The grade sits under the name, so the mod text gets the room (rows wrapped).
   const para = emo.locator('[data-craft-emotion="Ancient Liquid Paranoia"]')
   const name = (await para.locator('[class*="name"]').boundingBox())!
   const grade = (await para.locator('[data-craft-emotion-grade]').boundingBox())!
@@ -47,8 +47,8 @@ test('Craft rows, poe2: a ring keeps its tier column (T1-T8) and odds', async ({
   const suf = win.locator('[data-craft-side="suffix"]')
   await expect(suf.locator('[data-craft-tier-text]').first()).toHaveText(/^T\d/, SLOW)
   await expect(suf.locator('[data-craft-list]')).toHaveAttribute('data-craft-cols', /^1em max\(.+\) minmax\(0, 1fr\) minmax\(2\.6rem, auto\)$/)
-  // No gap left after the widest tier label (Guy, 20 Dec): the mod starts a row gap after it.
-  // Measured on the widest label: the smallest gap of all the rows.
+  // No gap left after the widest tier label: the mod starts a row gap after it. Measured on
+  // the widest label: the smallest gap of all the rows.
   const gap = await suf.evaluate(el => Math.min(...[...el.querySelectorAll('[data-craft-row]')].flatMap(r => {
     const t = r.querySelector('[data-craft-tier-text]'); const x = r.querySelector('[class*="rowText"]')
     return t && x ? [x.getBoundingClientRect().left - t.getBoundingClientRect().right] : []
@@ -69,8 +69,8 @@ test('Craft rows, poe1: a Cobalt Jewel drops the T1 column and keeps its odds', 
   await overlay.snap('craft-rows-cobalt-poe1')
 })
 
-// The bar between the left side and the lists (Guy, 20 Dec): drag it, the left
-// side follows and keeps that width; double-click goes back to the default.
+// The bar between the left side and the lists: drag it, the left side follows
+// and keeps that width; double-click goes back to the default.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`Craft split, ${game}: dragging the bar widens the left side, double-click resets it`, async ({ overlay }) => {
     const win = await open(overlay, game === 'poe2' ? 'poe2/RareTimeLostSapphire.txt' : 'items/rare-jewel-cobalt.txt', game === 'poe2' ? 'poe2' : undefined)
@@ -101,8 +101,8 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// Number keys right after the Craft key, with no click yet (Guy, 20 Dec): the
-// rail's orb, never a search typed with that digit. Past the last orb too.
+// Number keys right after the Craft key, with no click yet: the rail's orb,
+// never a search typed with that digit. Past the last orb too.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`Craft keys, ${game}: 1 after the Craft key picks up the first orb, no search opens`, async ({ overlay }) => {
     const win = await open(overlay, game === 'poe2' ? 'poe2/RareRingResLife.txt' : 'items/rare-jewel-cobalt.txt', game === 'poe2' ? 'poe2' : undefined)
@@ -117,8 +117,8 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// Each essence under the side it adds to (Guy, 21 Dec): on a sceptre, Perfect
-// Essence of Command is a suffix while its lower ranks are prefixes.
+// Each essence under the side it adds to: on a sceptre, Perfect Essence of
+// Command is a suffix while its lower ranks are prefixes.
 test('Craft essences, poe2: Perfect Essence of Command sits under Suffixes on a sceptre', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/MagicOmenSceptre.txt', 'poe2')
   const grid = win.locator('[data-craft-essence-grid]')

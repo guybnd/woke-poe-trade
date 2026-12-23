@@ -1,7 +1,7 @@
-// woke: the weapon/armour stat header at the top of the filter well
-// (Guy's pick F1). StatHeader.vue draws this model; FiltersBlock.vue leaves the
-// header's unpicked property lines out of the list and shows its picked ones
-// as their usual rows under it.
+// woke: the weapon/armour stat header at the top of the filter well.
+// StatHeader.vue draws this model; FiltersBlock.vue leaves the header's
+// unpicked property lines out of the list and shows its picked ones as their
+// usual rows under it.
 import { ARMOUR, WEAPON } from '@/parser/meta'
 import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -272,7 +272,7 @@ function finish (model: HeaderModel, item: ParsedItem): HeaderModel {
   for (const c of [...model.bigs, ...model.chips, ...(model.legend ?? [])]) {
     const f = c.filter
     c.name = f ? (FILTER_NAMES[f.tradeId[0]] ?? 'the chaos damage mod') : (c.key === 'dps' ? 'Total DPS' : c.label)
-    // A unique's fixed number stays clickable (Guy): a corruption, enchant or
+    // A unique's fixed number stays clickable: a corruption, enchant or
     // quality can still raise it, so "at least yours" finds those copies.
     if (f && isFixed(f)) c.fixed = true
     if (c.fixed || !ranges) {

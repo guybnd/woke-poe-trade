@@ -10,7 +10,7 @@ import { filterFolder, lootFilter, openEditor, openLootRow, UNIQUES_HIDDEN } fro
 test.describe.configure({ mode: 'parallel' })
 
 // The price check's filter chip: its menu goes to the rule. It reads
-// "Filter: ✗" or "Filter: ✓" (Guy, 16 Dec).
+// "Filter: ✗" or "Filter: ✓".
 for (const hidden of [true, false]) {
   test(`price check: ${hidden ? 'a hidden' : 'a shown'} item's filter chip says so and goes to its rule`, async ({ overlay }) => {
     test.slow()
@@ -98,7 +98,7 @@ test('profiles: copy the filter as a named profile that saves to its own file, a
   await overlay.boot({ widgets: [lootFilter(folder)] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
-  // One chip in the title bar (Guy's P1): the profile in use, and a menu.
+  // One chip in the title bar: the profile in use, and a menu.
   const chip = page.locator('[data-profile-chip]')
   await expect(chip).toHaveText(/NeverSink/, { timeout: 20_000 })
   await chip.click()
@@ -229,7 +229,7 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
   const page = overlay.page
   const card = await openLootRow(overlay, fakeApp, 'items/currency-chaos.txt')
-  // Guy's M4: the rule path (Loot › Orbs › Chaos Orb) is the level switch.
+  // The rule path (Loot › Orbs › Chaos Orb) is the level switch.
   await expect(card.locator('[data-currency-card-level="sec"]')).toHaveText('Orbs')
   await expect(card.locator('[data-currency-card-level="item"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
@@ -241,14 +241,14 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
   await page.mouse.move(0, 0)
   await expect(card.locator('[data-label-parts]')).toBeHidden()
   for (const n of ['Small', 'Normal', 'Decent', 'Big', 'Tink']) await expect(card.locator('[data-currency-card-ruler]')).toContainText(n)
-  // Guy's U1 (2026-11-30): the bright needle is a full stack, a faint one marks one of it.
-  // Each needle: the item's icon and the count, the chaos icon and the price.
+  // The bright needle is a full stack, a faint one marks one of it. Each needle: the
+  // item's icon and the count, the chaos icon and the price.
   await expect(card.locator('[data-ruler-needle="dim"]')).toHaveCount(1)
   await expect(card.locator('[data-ruler-needle-tag="dim"] [data-needle-count]')).toHaveText('1')
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-count]')).toHaveText('20')
   await expect(card.locator('[data-ruler-needle-tag="main"] [data-needle-price]')).toHaveText(/^[\d.]+k?$/)
-  // A drag from the faint needle (Guy 2026-11-30): it follows the pointer and
-  // the bright one moves with it by the same step, never jumping to the pointer.
+  // A drag from the faint needle: it follows the pointer and the bright one
+  // moves with it by the same step, never jumping to the pointer.
   const dimN = card.locator('[data-ruler-needle="dim"]')
   const mainN = card.locator('[data-ruler-needle="main"]')
   const cx = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width / 2 }
@@ -299,7 +299,7 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
   await page.mouse.up()
   await expect(card.locator('[data-currency-card-pct]')).not.toHaveText('100%')
   await expect(card.locator('[data-currency-card-verdict]')).toHaveAttribute('data-decides', /^Chaos Orb \(/)
-  // A dashed mark keeps the 100% spot (Guy's R1).
+  // A dashed mark keeps the 100% spot.
   await expect(card.locator('[data-ruler-ghost]')).toHaveCount(1)
   await overlay.snap('loot row, price bias')
   await card.locator('[data-currency-card-bias-reset]').click()
@@ -313,7 +313,7 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
   await expect(card.locator('[data-currency-card-now]')).toContainText('Tink')
   await card.locator('[data-currency-card-price-reset]').click()
   await expect(card.locator('[data-currency-card-price]')).not.toContainText('yours')
-  // Show it is one dropdown chip (Guy's M2).
+  // Show it is one dropdown chip.
   const chip = card.locator('[data-currency-card-mode] button')
   const showIt = async (name: RegExp) => {
     await chip.click()
@@ -334,7 +334,7 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
   await showIt(/^Always show(?! ·)/)
   await expect(card.locator('[data-currency-card-now]')).not.toContainText('Hidden')
   await overlay.snap('loot row, section off, item always')
-  // Always show at a step you pick, from the same chip (Guy's F1).
+  // Always show at a step you pick, from the same chip.
   await showIt(/^Always show · Big/)
   await expect(card.locator('[data-currency-card-now]')).toContainText('Big')
   await expect(chip).toContainText('Always show · Big')
@@ -345,9 +345,9 @@ test('Go to rule opens the row: the rule path picks the level, Show it, a typed 
 })
 
 
-// Guy 2026-11-30: with its section on Always show, picking By price estimate
-// on the item did nothing (the item had no way to say "by price" over its
-// section). It now sets the item to go by its price.
+// With its section on Always show, picking By price estimate on the item did
+// nothing (the item had no way to say "by price" over its section). It now
+// sets the item to go by its price.
 test('Currency weights: By price estimate on an item beats the section Always show', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true, catMode: { orbs: 'always' } } } }] })
@@ -364,8 +364,8 @@ test('Currency weights: By price estimate on an item beats the section Always sh
 })
 
 
-// Full section looks (Guy 2026-11-30): with the rule path on the section, the
-// palette edits the section's look in place, for every item in it.
+// Full section looks: with the rule path on the section, the palette edits
+// the section's look in place, for every item in it.
 test('Currency weights: the look box on a section edits the section look', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
@@ -409,10 +409,10 @@ async function expectTiled (ruler: Locator) {
   for (let i = 1; i < r.prices.length; i++) expect(r.prices[i].l).toBeGreaterThanOrEqual(r.prices[i - 1].r - 1)
 }
 
-// Guy 2026-11-30: at Uber plus the All loot ruler showed Faint | Decent |
-// Big | Tink: Strictness's line rose past Small's and Normal's prices and they
-// had no width. Each now keeps its own slot, greyed, and its on/off dot turns
-// it back on (this ruler's line goes down to it); off again is Strictness.
+// At Uber plus the All loot ruler showed Faint | Decent | Big | Tink:
+// Strictness's line rose past Small's and Normal's prices and they had no
+// width. Each now keeps its own slot, greyed, and its on/off dot turns it back
+// on (this ruler's line goes down to it); off again is Strictness.
 test('Currency weights: at Uber plus, Small and Normal stay on the ruler and turn back on', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 6), presets: { currency: { on: true } } }] })
@@ -422,13 +422,13 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   const ruler = page.locator('[data-currency-ruler]').first()
   await expect(ruler.locator('[data-currency-step-squeezed="1"]')).toBeVisible()
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toBeVisible()
-  // The on/off is an eye (Guy's D1), crossed when off; its hover names the level.
+  // The on/off is an eye, crossed when off; its hover names the level.
   await expect(ruler.locator('[data-currency-step-squeezed="2"] [role="switch"]')).toHaveAttribute('title', 'Normal: off at Uber plus · click to turn on')
   await expect(ruler.locator('[data-currency-step-squeezed="2"] .fa-eye-slash')).toHaveCount(1)
   await expect(ruler.locator('[data-currency-step-dot="4"] .fa-eye')).toHaveCount(1)
   await expectTiled(ruler)
   // Faint's zone and the squeezed steps are hatched on the track, each
-  // squeezed step over its own colour (Guy: distinct even when hidden).
+  // squeezed step over its own colour (distinct even when hidden).
   const hatch = (sel: string) => ruler.locator(sel).evaluate(el => getComputedStyle(el).backgroundImage)
   for (const k of [0, 1, 2]) expect(await hatch(`[data-ruler-tile="${k}"]`)).toContain('repeating-linear-gradient')
   expect(await hatch('[data-ruler-tile="1"]')).not.toBe(await hatch('[data-ruler-tile="2"]'))
@@ -436,8 +436,8 @@ test('Currency weights: at Uber plus, Small and Normal stay on the ruler and tur
   // Their tags: the normal label, struck through and faded.
   await expect(ruler.locator('[data-currency-step-squeezed="2"]')).toHaveCSS('text-decoration-line', 'line-through')
   await overlay.snap('uber plus ruler, small and normal squeezed')
-  // A drag sticks (Guy 2026-11-30: it snapped back): Big's handle, dropped a
-  // third of the way to Tink, stays there and saves its price.
+  // A drag sticks (it snapped back): Big's handle, dropped a third of the
+  // way to Tink, stays there and saves its price.
   const big = ruler.locator('[data-ruler-handle="3"]')
   const bigPrice = ruler.getByRole('spinbutton', { name: /Big from this many chaos$/ })
   const before = await bigPrice.inputValue()
@@ -469,8 +469,8 @@ test('Currency weights: Go to rule on an Alt + F card opens that item on its own
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
   const page = overlay.page
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-  // Guy 2026-11-28: a gem opened the Currency page (the Loot tab loads late
-  // and its focus was already gone). Currency last: it's the page it opens on anyway.
+  // A gem opened the Currency page (the Loot tab loads late and its focus was already
+  // gone). Currency last: it's the page it opens on anyway.
   for (const [file, cls] of [['items/gem-transfigured.txt', 'gems'], ['items/card-the-doctor.txt', 'cards'], ['items/essence-deafening-misery.txt', 'currency']]) {
     // Back in the game: Alt + F works there, not in the editor.
     fakeApp.focusGame(true)
@@ -528,11 +528,11 @@ test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to r
   await page.mouse.move(box.x + box.width / 2 + 80, box.y + 6, { steps: 5 })
   await page.mouse.up()
   await expect(line).not.toHaveAttribute('aria-label', before!)
-  // One Strictness (Guy's A): the Gear tab has the same slider, and a dragged line is a bias over it.
+  // One Strictness: the Gear tab has the same slider, and a dragged line is a bias over it.
   const gearStrict = page.locator('[data-gear-strictness]')
   await expect(gearStrict.getByRole('slider', { name: 'Strictness' })).toBeVisible()
   await expect(gearStrict.locator('[data-gear-line-bias]')).toHaveText(/^as Strictness [+-]\d+$/)
-  // Guy's S5: one screen, the competing marks in one box, the drops in a side panel.
+  // One screen, the competing marks in one box, the drops in a side panel.
   await expect(page.locator('[data-gear-marks]')).toContainText('Best one counts')
   await page.waitForTimeout(800)
   await overlay.snap('rare weights tab')
@@ -540,8 +540,8 @@ test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to r
   await expect(page.locator('[data-gear-preview] [data-drop]').first()).toBeVisible()
   await page.locator('[data-gear-preview] [data-drop]').first().hover()
   await overlay.snap('rare weights tab, drops preview')
-  // A test drop's rank chip opens a menu (Guy's pick A); a stray right-click
-  // changes nothing, and the rank changes only once one is picked.
+  // A test drop's rank chip opens a menu; a stray right-click changes
+  // nothing, and the rank changes only once one is picked.
   const chip = page.locator('[data-rank-pick]').first()
   const base = (await chip.getAttribute('title'))!.split(':')[0]
   // Your ranks: a count on Base rank whose hover names them (the list lives on Base ranks).
@@ -559,7 +559,7 @@ test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to r
   await expect(own).toHaveCount(1)
   await page.getByRole('button', { name: /Looks/ }).click()
   await overlay.snap('rare weights tab, looks open')
-  // The Legend (Guy 2026-11-29): every look a rare can get, real bases per rank, and which edge wins.
+  // The Legend: every look a rare can get, real bases per rank, and which edge wins.
   await page.getByRole('button', { name: /Legend/ }).click()
   const legend = page.locator('[data-rare-legend]')
   await expect(legend.locator('[data-rare-legend-order]')).toContainText('Drop tier')
@@ -572,8 +572,8 @@ test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to r
   await qs.getByRole('button', { name: /rank:/ }).click()
   await page.getByRole('menuitemradio', { name: /^Don't care/ }).click()
   await expect(qs.getByRole('button', { name: /rank: Don't care/ })).toBeVisible()
-  // Guy's F3: flasks in Rare gear's words, every chart cell drawn as its label.
-  // A Rank 2 flask shows (Small) with no quality or item level.
+  // Flasks in Rare gear's words, every chart cell drawn as its label. A Rank 2
+  // flask shows (Small) with no quality or item level.
   const ruby = page.locator('[data-equip-flask="Ruby Flask"]')
   await expect(ruby.locator('[data-flask-cell][data-step="1"]').first()).toBeVisible()
   await expect(page.locator('[data-flask-quality]')).toBeVisible()
@@ -589,8 +589,8 @@ test('Rare weights: Alt + F on an unidentified rare shows its score, and Go to r
   await expect(page.locator('[data-equip-ranks] [data-lane="r1"]')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Base ranks/ })).toHaveCount(0)
   await overlay.snap('equipment tab, base ranks')
-  // Special gear is Rare gear's special cases now (Guy's S5): points on the
-  // Gear line, a pin and an off switch per row; no page of its own.
+  // Special gear is Rare gear's special cases now: points on the Gear line,
+  // a pin and an off switch per row; no page of its own.
   await expect(page.locator('[data-equip-class="special"]')).toHaveCount(0)
   await page.locator('[data-equip-class="rares"]').click()
   const league = page.locator('[data-gear-cases="league"]')
@@ -635,8 +635,8 @@ test('Rare weights: Alt + F on a utility flask scores it the same way', async ({
 })
 
 
-// The Legend (Guy 2026-11-29, idea 7): a Loot page header opens every
-// class's looks from Small to Tink, and each section header has its strip.
+// The Legend (idea 7): a Loot page header opens every class's looks from
+// Small to Tink, and each section header has its strip.
 test('Loot legend: the page header opens it, section headers show their ladder', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
@@ -644,17 +644,17 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   const page = overlay.page
   await page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(page.locator('[data-currency-ladder]').first()).toBeVisible()
-  // Guy's R2: each part of a section row sits in a fixed column, so the rows line up.
+  // Each part of a section row sits in a fixed column, so the rows line up.
   const lefts = async (sel: string) => await page.locator(`[data-currency-cat] ${sel}`).evaluateAll(els => els.slice(0, 6).map(e => Math.round(e.getBoundingClientRect().left)))
   for (const sel of ['[data-currency-ladder]', '[data-currency-bar]', '[data-loot-section-mode]']) {
     const xs = await lefts(sel)
     expect(xs.length, sel).toBeGreaterThan(3)
     expect(new Set(xs).size, `${sel} at ${xs.join(', ')}`).toBe(1)
   }
-  // Icon heads, the words on hover (Guy's pick, WOKEPOET-1093).
+  // Icon heads, the words on hover.
   await expect(page.locator('[data-loot-col-head] [aria-label="When they show"]')).toHaveAttribute('title', /^When they show/)
   await expect(page.locator('[data-loot-col-head]')).not.toContainText('Section')
-  // Guy's L2: the swatches name their steps, and hovering shows each look.
+  // The swatches name their steps, and hovering shows each look.
   await expect(page.locator('[data-currency-ladder]').first()).toHaveText('SNDBT')
   await page.locator('[data-currency-ladder]').first().hover()
   await expect(page.locator('[data-currency-ladder-card]')).toContainText('Tink')
@@ -669,7 +669,7 @@ test('Loot legend: the page header opens it, section headers show their ladder',
   await expect(page.locator('[data-currency-cat="orbs"] [data-currency-bar]')).toBeVisible()
   await overlay.snap('loot section rows, wide')
   await page.locator('[data-loot-ground-open]').click()
-  // Its own tab (pick D): the Drops preview's Legend icon opens it on that class (Guy 2026-11-30).
+  // Its own tab: the Drops preview's Legend icon opens it on that class.
   await page.locator('[data-loot-legend-open]').click()
   await expect(page.getByRole('tab', { name: /^Legend/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('[data-loot-legend] [data-legend-cat="orbs"]')).toBeVisible()

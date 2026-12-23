@@ -3,7 +3,7 @@
     <p v-if="config.presets.weights.on" class="w-dim text-xs" :class="$style.over" data-gear-weights-note>
       A move here also sets the base's rank for the score (Gear › Rare gear).
     </p>
-    <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks (Guy 2026-11-30). -->
+    <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks. -->
     <div v-if="ownRanks.length || ownExtra.length" :class="$style.ownRanks" data-gear-own-ranks>
       <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear, and your extra scores"><i class="fas fa-user" /> Your ranks</span>
       <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">{{ r.name }} <b>{{ OWN_RANK_TEXT[r.to] ?? r.to }}</b>
@@ -269,7 +269,7 @@ type Row = { kind: 'base', id: string, base: string, inFam: boolean }
 const openGroups = ref(new Set<string>(['helm']))
 const openFams = ref(new Set<string>())
 function toggleSet (s: Set<string>, k: string) { if (!s.delete(k)) s.add(k) }
-// Families of 3 or more in one rank fold into one row (Guy, 2026-11-28).
+// Families of 3 or more in one rank fold into one row.
 function folded (bases: string[], where: string): Row[] {
   const sorted = sortBases(bases, sortLane, level)
   const byLane = new Map<string, string[]>()
@@ -296,7 +296,7 @@ const cap = ref(300)
 watch([slot, kind, rf, search, def, lvl], () => { cap.value = 300 })
 const shownRows = computed(() => rows.value.slice(0, cap.value))
 // The most rank buttons a listed base has (exotic ones have more), so every
-// row's columns line up (Guy 2026-12-24) and stay put as groups unfold.
+// row's columns line up and stay put as groups unfold.
 const rankCols = computed(() => viewBases.value.some(b => exotics.value.has(b)) ? choicesFor(true).length : choicesFor(false).length)
 // The bases on screen, in order (for shift runs, Ctrl+A and the box).
 const onScreen = computed(() => shownRows.value.flatMap(r => r.kind === 'base' ? [r.base] : r.kind === 'family' && !openFams.value.has(r.key) ? r.bases : []))

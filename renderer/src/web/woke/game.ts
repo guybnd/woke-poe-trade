@@ -27,8 +27,8 @@ export const gameProfile = (): GameProfile => GAME_PROFILES[activeGame.value]
 export const gameCollection = (name: string): string => gameStoreName(name, activeGame.value)
 
 // Each tool lists the games it works in (ModuleDef.games; none = PoE 1 only).
-// A tool joins PoE 2 as it's ported (WOKEPOET-729) by adding 'poe2' there.
-// PoE 1 loses only the PoE 2-only tools (Runeshape scan).
+// A tool joins PoE 2 as it's ported by adding 'poe2' there. PoE 1 loses only
+// the PoE 2-only tools (Runeshape scan).
 export function hideForGame (game: Game) {
   limitModules(m => toolGames(m).includes(game), game !== 'poe1')
   if (game === 'poe2') for (const m of MODULES) m.description = m.poe2Description ?? m.description

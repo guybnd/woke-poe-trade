@@ -56,7 +56,7 @@ export function orderRanges (ranges: Iterable<HistoryRange>): HistoryRange[] {
 }
 
 /**
- * The view the chart opens on, by how old the league is (Guy, 2026-12-03):
+ * The view the chart opens on, by how old the league is:
  * 24h on day 1, 3 days on days 2 and 3, 7 days to day 7, then the whole league.
  * No start date known: 7 days.
  */

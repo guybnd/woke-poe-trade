@@ -42,8 +42,8 @@ test('with the overlay open: Show me opens the tool, dismiss takes a line off, t
   await expect(overlay.page.getByRole('button', { name: TAB_LINE.name, exact: true })).toHaveClass(/open/)
 
   // Not signed in for Net worth: its older lines have nothing to show, so no
-  // Show me (Guy: show it, or don't offer to). The one that says it's there
-  // now opens on the sign-in. Dismiss all takes the icon.
+  // Show me (show it, or don't offer to). The one that says it's there now
+  // opens on the sign-in. Dismiss all takes the icon.
   const netWorth = icon.locator('[data-whats-new-group]').filter({ hasText: 'Net worth' })
   // Opened, if it isn't already (the newest tool's group opens by itself).
   if (await netWorth.first().getAttribute('data-open') === null) await netWorth.locator('[data-whats-new-group-head]').click()

@@ -32,7 +32,7 @@ describe('bulkAmount', () => {
 
 describe('dropJunkAsks', () => {
   it('drops asks over 20× poe.ninja, the stray "1 div per chaos" notes', () => {
-    // Chaos for divines on the trade site (Covens, 2026-11-30): one real offer, the rest notes.
+    // Chaos for divines on the trade site (Covens): one real offer, the rest notes.
     const listed = [offer(2, 240), offer(1, 1), offer(1, 1), offer(2, 1)]
     expect(dropJunkAsks(listed, 1 / 144)).toEqual([listed[0]])
   })

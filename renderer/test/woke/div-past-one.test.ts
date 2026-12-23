@@ -1,7 +1,7 @@
 // A price worth a divine or more reads in divines on every screen, in both
-// games and whatever unit is picked (Guy 2026-12-22: "whats the point of
-// showing prices in like 25k ex"). Under a divine nothing changes, and a
-// Divine Orb is never priced in itself.
+// games and whatever unit is picked ("whats the point of showing prices in
+// like 25k ex"). Under a divine nothing changes, and a Divine Orb is never
+// priced in itself.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -17,8 +17,8 @@ const { lootGame, lootFromShown, lootPriceText, lootToShown, lootUnit } = await 
 const DIV2 = 19.7
 const EX2 = 19.7 / 275
 const DIV1 = 180
-// PoE 2 1.0 Lineage supports on the Loot tab (Guy's screenshot, 22 Dec):
-// Uul-Netol's Embrace 25,298 ex, Xoph's Pyre 4,630 ex; Orb of Annulment 70 ex.
+// PoE 2 1.0 Lineage supports on the Loot tab: Uul-Netol's Embrace 25,298 ex,
+// Xoph's Pyre 4,630 ex; Orb of Annulment 70 ex.
 const UUL = 25298 * EX2
 const XOPH = 4630 * EX2
 const ANNUL = 70 * EX2

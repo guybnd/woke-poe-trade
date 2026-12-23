@@ -1,6 +1,6 @@
 <template>
-  <!-- Profiles as one chip in the title bar (Guy's P1, 2026-11-28): the one in
-       use, ▾ for the others and for new, copy, rename and remove. -->
+  <!-- Profiles as one chip in the title bar: the one in use, ▾ for the others
+       and for new, copy, rename and remove. -->
   <div ref="root" :class="$style.strip" data-goto-spot="profiles">
     <template v-if="naming">
       <input ref="field" v-model="draft" class="w-input" :class="[$style.field, { 'w-input-bad': draft && problem }]" :maxlength="PROFILE_NAME_MAX"

@@ -1,6 +1,6 @@
-// The tier table on every mod row of a Manifold Ring (Guy, 2026-12-01): an
-// "Adds # to #" pair, an unveiled hybrid, a bench craft, and prefixes raised
-// 70% by the ring's magnitude implicit and quality.
+// The tier table on every mod row of a Manifold Ring: an "Adds # to #" pair,
+// an unveiled hybrid, a bench craft, and prefixes raised 70% by the ring's
+// magnitude implicit and quality.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'

@@ -1,6 +1,6 @@
-// Guy's pick C1 (2026-12-21): on a magic or rare item, the rarity chip's Normal
-// step prices its base as a white (mods off, item level and influence on), and
-// stepping on puts the item's own ticks back. PoE 2: poe2/white-route.test.ts.
+// On a magic or rare item, the rarity chip's Normal step prices its base as a
+// white (mods off, item level and influence on), and stepping on puts the
+// item's own ticks back. PoE 2: poe2/white-route.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 

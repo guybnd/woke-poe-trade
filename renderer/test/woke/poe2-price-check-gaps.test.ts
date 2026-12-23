@@ -54,7 +54,7 @@ describe('PoE 2 catalysed jewellery', () => {
 
 describe('Runes column', () => {
   it('lists each augment socket with what is in it', () => {
-    // As trade2's fetch sends it (live, 2026-12-01).
+    // As trade2's fetch sends it (live).
     const item = {
       sockets: [{ group: 0, type: 'rune' }, { group: 1, type: 'rune' }, { group: 2, type: 'rune' }],
       socketedItems: [{ typeLine: 'Storm Rune', baseType: 'Storm Rune', socket: 1, icon: 'https://web.poecdn.com/x.png' }]

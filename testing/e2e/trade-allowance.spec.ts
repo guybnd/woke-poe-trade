@@ -1,9 +1,9 @@
-// The trade allowance (WOKEPOET-942, Guy's picks D2 / A2 / L2 and his item
-// type chart with Exclude): the price check's thin bar past half, its hover
-// card by tool and item type, the lockout error that says why, and in PoE 2
-// the stash sync's Exclude and Pause sync, and the Net worth meter. The
-// fixture proxy stands in for main's own, so the spec feeds the store the
-// trade site's real headers (as of 8 Dec) itself.
+// The trade allowance (Guy's picks D2 / A2 / L2 and his item type chart
+// with Exclude): the price check's thin bar past half, its hover card by
+// tool and item type, the lockout error that says why, and in PoE 2 the
+// stash sync's Exclude and Pause sync, and the Net worth meter. The fixture
+// proxy stands in for main's own, so the spec feeds the store the trade
+// site's real headers (as of 8 Dec) itself.
 import type { Page } from '@playwright/test'
 import { test, expect, type FakeApp, pressSearch, signInStash } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'

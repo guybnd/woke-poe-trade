@@ -10,14 +10,13 @@ import { categoryOf, sectionMode } from './loot-sections'
 import { offSteps, stepStarts } from './loot-steps'
 import type { FilterBlock, FilterCondition } from './parse'
 
-// Vendor recipes (Guy's pick, 2026-11-28: a Recipes fold on the Loot tab):
-// each shows its items in maps at its step, or not at all (0). By default
-// the step is the price of what the vendor gives (Guy 2026-11-28: "auto
-// priced per the value of what it gives"), on the same steps as that
-// currency's own section; a step picked by hand wins. Kept in catMode as
-// `rc<id>`: a number, so the settings that load at startup don't grow.
-// R-G-B at 0 also stops NeverSink's chromatic rules in maps. `dflt`: the
-// step while there are no prices.
+// Vendor recipes (a Recipes fold on the Loot tab): each shows its items in
+// maps at its step, or not at all (0). By default the step is the price of
+// what the vendor gives ("auto priced per the value of what it gives"), on
+// the same steps as that currency's own section; a step picked by hand
+// wins. Kept in catMode as `rc<id>`: a number, so the settings that load at
+// startup don't grow. R-G-B at 0 also stops NeverSink's chromatic rules in
+// maps. `dflt`: the step while there are no prices.
 export const RECIPES = [
   { id: 'link6', name: '6-link', gives: '20 Orbs of Fusing', art: 'Orb of Fusing', count: 20, dflt: 4 },
   { id: 'six', name: '6 sockets', gives: '7 Jeweller\'s Orbs', art: 'Jeweller\'s Orb', count: 7, dflt: 2 },
@@ -87,8 +86,8 @@ export function recipeBlocks (cfg: CurrencySettings, lookup: PriceLookup | null)
 }
 
 // Gems that show at least Small whatever their band says: 20% quality (a
-// Gemcutter's Prism at the vendor, Guy's G2), and the Always sections, which
-// also catch gems poe.ninja doesn't list.
+// Gemcutter's Prism at the vendor), and the Always sections, which also
+// catch gems poe.ninja doesn't list.
 export function gemFloors (cfg: CurrencySettings, lookup: PriceLookup | null): FilterBlock[] {
   const area = gateConds(cfg)
   const cls = cond('Class', '==', ['Skill Gems', 'Support Gems'])
@@ -104,10 +103,10 @@ export function gemFloors (cfg: CurrencySettings, lookup: PriceLookup | null): F
     ['gemskill', cond('Class', '==', ['Skill Gems'])]
   ]
   // Always (Exceptional, Awakened, Transfigured) shows the section's gems
-  // poe.ninja doesn't list too. Off hides its 20% gems, also unlisted ones
-  // (Guy's pick); with an Always section below it, every gem of it, or that
-  // section would catch them. The filter has no "not", so a section above an
-  // Off or Always one settles its own 20% gems first.
+  // poe.ninja doesn't list too. Off hides its 20% gems, also unlisted ones;
+  // with an Always section below it, every gem of it, or that section would
+  // catch them. The filter has no "not", so a section above an Off or Always
+  // one settles its own 20% gems first.
   const ALWAYS = ['gemexc', 'gemawk', 'gemtrans']
   const mode = cats.map(([cat]) => sectionMode(cfg, cat) === 'off' ? 'off' : ALWAYS.includes(cat) && sectionMode(cfg, cat) === 'always' ? 'always' : '')
   const last = Math.max(mode.lastIndexOf('off'), mode.lastIndexOf('always'))

@@ -1,8 +1,8 @@
 // Covens of Umbra (3.30): Wickerman trophies, the boss body parts slotted into
 // the Wickerman's head, torso, upper and lower limb. Names from poedb's Covens
-// page (2026-11-13). Slots there are known for a few; the rest go by the body
-// part the name says, and anything unclear sits under "Other" until a real
-// item copy shows its slot.
+// page. Slots there are known for a few; the rest go by the body part the name
+// says, and anything unclear sits under "Other" until a real item copy shows
+// its slot.
 
 export type TrophySlot = 'Head' | 'Torso' | 'Upper Limb' | 'Lower Limb' | 'Other'
 export const TROPHY_SLOTS: readonly TrophySlot[] = ['Head', 'Torso', 'Upper Limb', 'Lower Limb', 'Other']

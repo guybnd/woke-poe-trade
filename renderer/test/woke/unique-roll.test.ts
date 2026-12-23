@@ -1,5 +1,5 @@
-// Unique roll quality (WOKEPOET-420): each rolling line's % up its range, and
-// the "High roll" chip when the copy beats the average one poe.ninja prices.
+// Unique roll quality: each rolling line's % up its range, and the "High
+// roll" chip when the copy beats the average one poe.ninja prices.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, parseItem } from '../helpers/game-data'
 import { ItemRarity } from '@/parser'

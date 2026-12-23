@@ -1,8 +1,8 @@
 <template>
   <!-- The held currency's box, always there and always the same height, so nothing
-       under it moves when you pick another (Guy, 24 Dec, layout A): the orb, its
-       price and Use; its grades and omens; one short text. What it does to the item
-       is on the right. -->
+       under it moves when you pick another (layout A): the orb, its price and Use;
+       its grades and omens; one short text. What it does to the item is on the
+       right. -->
   <div :class="[$style.slot, tall && $style.tall]" data-craft-slot :data-craft-picked="action && outcome ? '' : undefined">
     <div v-if="!action || !outcome" :class="$style.none" class="w-dim" data-craft-slot-none>
       <span>Nothing held</span>

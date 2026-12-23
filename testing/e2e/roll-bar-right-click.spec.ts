@@ -1,7 +1,7 @@
-// The roll bar (Guy, 2026-12-17). A right-click on it sets the max: the bar is only
-// 10 px tall, so a right-click on its numbers or just off it used to open the
-// row's menu instead. Now the whole strip takes it. Both ends also get a grab
-// handle you drag with the left button (pick B). PoE 1 and PoE 2.
+// The roll bar. A right-click on it sets the max: the bar is only 10 px tall, so a
+// right-click on its numbers or just off it used to open the row's menu instead.
+// Now the whole strip takes it. Both ends also get a grab handle you drag with the
+// left button. PoE 1 and PoE 2.
 import type { Locator } from '@playwright/test'
 import { test, expect, pickedMod, type Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'

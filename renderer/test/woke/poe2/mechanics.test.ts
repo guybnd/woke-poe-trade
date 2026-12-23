@@ -23,7 +23,7 @@ vi.mock('@/assets/data', async (orig) => ({ ...await orig<object>(), isPoe2Data:
 // Each row filed the way the Market reads it back: poe.ninja's PoE 2 category
 // (background/poe2/ninja.ts) through its slug, so "Fragments" lands in Fragment.
 const item = (ninjaType: string, name: string, chaos: number): PriceItem => ({ type: typeForSlug(slugForType(ninjaType)) ?? ninjaType, name, variant: '', chaos })
-// Names as poe.ninja's PoE 2 lists had them (2026-12-01).
+// Names as poe.ninja's PoE 2 lists had them.
 const ITEMS: PriceItem[] = [
   item('Breach', 'Refined Sibilant Catalyst', 2000), item('Breach', 'Xoph\'s Catalyst', 20), item('Breach', 'Breach Splinter', 1), item('Breach', 'Breachstone', 600), item('Breach', 'Revelatory Wombgift', 30),
   item('Delirium', 'Ancient Potent Liquid Contempt', 2100), item('Fragments', 'Simulacrum', 380), item('Fragments', 'Simulacrum Splinter', 1.4),
@@ -76,11 +76,11 @@ describe('PoE 2 league mechanics', () => {
         Abyss_Hub: 'abyss',
         MapAbyss_NoBoss: 'abyss',
         Sanctum_1_Foyer_1: 'ultimatum',
-        // Atlas citadels and the Tower of Origins (Guy, 12 Dec).
+        // Atlas citadels and the Tower of Origins.
         MapUberBoss_CopperCitadel: 'citadels',
         MapUberBoss_StoneCitadel: 'citadels',
         MapUberBoss_Divinity: 'citadels',
-        // The Burning Monolith, where the Crisis fragments go (Guy, 17 Dec).
+        // The Burning Monolith, where the Crisis fragments go.
         MapUberBoss_Monolith: 'citadels',
         // Conquerors of Wraeclast (1.0): acts, Atlas castles, and the two
         // with "Ritual" in their id.
@@ -141,8 +141,8 @@ describe('PoE 2 league mechanics', () => {
     expect(card.actions[0]).toMatchObject({ tool: 'woke-mechanics' })
   })
 
-  // Guy, 12 Dec: the Abyss card listed only bones. poe.ninja's real 1.0 replies
-  // file the Abyss omens under Ritual, which the card never read.
+  // The Abyss card listed only bones. poe.ninja's real 1.0 replies file the
+  // Abyss omens under Ritual, which the card never read.
   it("Abyss lists the Abyss omens, from poe.ninja's Ritual category, ahead of the bones", () => {
     const fixture = (t: string) => JSON.parse(fs.readFileSync(path.join(__dirname, `../../../../testing/fixtures/http/poe.ninja/poe2/1.0-${t}.json`), 'utf8')) as { items: Array<{ id: string, name: string }>, lines: Array<{ id: string, primaryValue: number }> }
     const rows = (t: string) => {
@@ -171,8 +171,8 @@ describe('PoE 2 league mechanics', () => {
     expect(bones).toContain('Preserved Vertebrae')
   })
 
-  // Guy, 12 Dec: Delirium showed 5 emotions. Groups match by the game's own
-  // names, whatever poe.ninja category a row is in.
+  // Delirium showed 5 emotions. Groups match by the game's own names,
+  // whatever poe.ninja category a row is in.
   it('matches the 1.0 game names, in any poe.ninja category', () => {
     const text = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/item-text.json'), 'utf8')).stackables as Record<string, unknown>
     const names = Object.keys(text)
@@ -189,8 +189,8 @@ describe('PoE 2 league mechanics', () => {
     expect(hits('citadels', 'Origin fragments').sort()).toEqual(['Origin Core', 'Origin Cradle', 'Origin Spark'])
     // The Trials card no longer claims the Azmeri or Twilight keys.
     expect(hits('ultimatum', 'Trial of the Sekhemas').some(n => /Azmeri|Twilight/.test(n))).toBe(false)
-    // Guy, 17 Dec: Crisis and Calamity fragments open the Burning Monolith
-    // (their game text), a citadel drop, not a Trial of the Sekhemas one.
+    // Crisis and Calamity fragments open the Burning Monolith (their game
+    // text), a citadel drop, not a Trial of the Sekhemas one.
     const monolith = ['Ancient Crisis Fragment', 'Faded Crisis Fragment', 'Primary Calamity Fragment', 'Secondary Calamity Fragment', 'Tertiary Calamity Fragment', 'Weathered Crisis Fragment']
     expect(hits('citadels', 'Burning Monolith').sort()).toEqual(monolith)
     for (const n of monolith) expect((text[n] as { help: string }).help).toMatch(/Burning Monolith/)
@@ -229,7 +229,7 @@ describe('PoE 2 league mechanics', () => {
       const delirium = POE2_MECHANICS.find(m => m.id === 'delirium')!
       expect(priceGroup(delirium.groups[0], items).map(r => r.item.name)).toEqual(['Liquid Paranoia', 'Ancient Potent Liquid Contempt'])
       expect(priceGroup(delirium.groups[1], items).map(r => r.item.name)).toEqual(['Simulacrum'])
-      // Live prices first, estimates under them, however high (Guy, 12 Dec).
+      // Live prices first, estimates under them, however high.
       expect(priceGroup(delirium.groups[0], items).map(r => r.item.day1 ?? false)).toEqual([false, true])
       // Ctrl+Space tags them too.
       const ctx = { price: () => null, items: [], tools: new Set(), divine: null, now: 0, league: null } as unknown as LookupContext

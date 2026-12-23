@@ -31,8 +31,8 @@
 
 <script setup lang="ts">
 // The Maps chip beside the Loot tab's Strictness slider (NeverSink
-// retirement M3; one Strictness control, H1, 2026-11-28): it folds out the
-// follow-my-maps ladder. The slider itself sets the level.
+// retirement M3; one Strictness control): it folds out the follow-my-maps
+// ladder. The slider itself sets the level.
 import { computed, ref } from 'vue'
 import { WButton, WInfo, WKbd, WSelect, WToggle } from '../ui'
 import type { LootFilterStore } from './store'

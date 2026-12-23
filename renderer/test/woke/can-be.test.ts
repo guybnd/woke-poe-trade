@@ -6,7 +6,7 @@ import type { CStep } from '@/web/woke/loot-filter/currency-settings'
 const u = (name: string, chaos: number, extra: Partial<DropUnique> = {}): DropUnique => ({ name, chaos, tier: 4, counted: true, chase: false, out: false, ...extra })
 const step = (v: number): CStep => v >= 10 ? 4 : v >= 3 ? 3 : v >= 1 ? 2 : 1
 
-// The Can be list the Alt+F card and the row panel share (Guy's layout A).
+// The Can be list the Alt+F card and the row panel share.
 describe('Can be list', () => {
   const list = [u('Machina Mitts', 7), u('Thunderfist', 8), u("Malachai's Mark", 39, { counted: false, noDrop: true, boss: true })]
 

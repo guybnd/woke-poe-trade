@@ -115,7 +115,7 @@ describe('price check by name', () => {
     expect(visceraByName(TABLE, "Eater of Worlds' Head", '#% to Quality of all Skill Gems')?.tier).toBe(1)
     expect(visceraByName(TABLE, "Eater of Worlds' Head")?.tier).toBe(0)
     expect(visceraByName(TABLE, "Greater Eater of Worlds' Head")?.v).toBe(eater)
-    // poe.ninja's row for the Uber version (Guy's screenshot, 2026-11-19).
+    // poe.ninja's row for the Uber version.
     expect(visceraByName(TABLE, "Greater Eater of Worlds' Head", '+#% to Quality of all Skill Gems')?.tier).toBe(1)
     const uber = visceraItemText(eater, 1, "Greater Eater of Worlds' Head")
     expect(parseItem(uber).info.refName).toBe("Eater of Worlds' Head")
@@ -345,7 +345,7 @@ describe('Viscera: price another version', () => {
 
 // Coven Queen's Crown (the Coven Queen's own drop) was missing from the table:
 // no versions, no "dropped by" and no price in the Wickerman window or the
-// Ctrl+Space card. poe.ninja (Covens, 2026-12-20) prices it by version.
+// Ctrl+Space card. poe.ninja (Covens) prices it by version.
 describe("Coven Queen's Crown", () => {
   const ROWS = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../testing/fixtures/ninja-mod-keyed/covens-rows.json'), 'utf8'))
     .blocks.flatMap((b: { lines: Array<{ name: string, variant?: string, chaos: number }> }) => b.lines)

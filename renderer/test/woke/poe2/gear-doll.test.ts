@@ -28,7 +28,7 @@ describe('PoE 2 gear doll', () => {
     expect(catsOf('shield', null)).toEqual(['Shield', 'Buckler', 'Focus'])
     expect(kindLabel('Warstaff')).toBe('Quarterstaves')
   })
-  // Guy 2026-12-12: "put all the runeforged stuff under one line item drilldown".
+  // "put all the runeforged stuff under one line item drilldown".
   it('Runemastered and Runeforged bases fold into one row each', () => {
     const bases = allGearBases().filter(b => /^(Runemastered|Runeforged) /.test(b))
     expect(bases.length).toBeGreaterThan(10)

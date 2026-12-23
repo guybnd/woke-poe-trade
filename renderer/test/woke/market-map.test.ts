@@ -1,7 +1,7 @@
-// The Market window's Map tab (WOKEPOET-913): a squarified treemap of the
-// market, tiles sized by traded value and coloured by the 24h move.
-// PoE 1: the recorded dense prices + poe.ninja's real Scarab exchange overview.
-// PoE 2: poe.ninja's real PoE 2 Currency and Runes replies (testing/fixtures/poe2-ninja).
+// The Market window's Map tab: a squarified treemap of the market, tiles sized by traded
+// value and coloured by the 24h move. PoE 1: the recorded dense prices + poe.ninja's real
+// Scarab exchange overview. PoE 2: poe.ninja's real PoE 2 Currency and Runes replies
+// (testing/fixtures/poe2-ninja).
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'

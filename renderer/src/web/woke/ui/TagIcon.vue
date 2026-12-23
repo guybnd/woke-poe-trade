@@ -1,7 +1,7 @@
 <template>
-  <!-- A tag's icon (Guy's pick B, tag icons, 2026-12-20): the matching passive
-       skill's art from the loaded game's own tree, round in a bronze node rim,
-       like a point on the passive tree. Drawing only: the tag's name is beside it. -->
+  <!-- A tag's icon (tag icons): the matching passive skill's art from the loaded
+       game's own tree, round in a bronze node rim, like a point on the passive tree.
+       Drawing only: the tag's name is beside it. -->
   <span :class="['w-tag-icon', $style.ico, { [$style.blank]: !url, [$style.p2]: g === 'poe2' }]" :style="style" :data-tag-icon="look.id" aria-hidden="true" />
 </template>
 

@@ -1,8 +1,8 @@
 // An update that ships new defaults (base ranks, tuning: defaults-stamp.ts)
-// writes the filter again by itself, keeping what you set (Guy 2026-12-17:
-// "update all that stuff EXCEPT stuff the user set manually"). A saved
-// stamp other than today's stands for a file written by an older version.
-// Same harness as filter-price-flows-poe2.test.ts, in both games.
+// writes the filter again by itself, keeping what you set ("update all that
+// stuff EXCEPT stuff the user set manually"). A saved stamp other than
+// today's stands for a file written by an older version. Same harness as
+// filter-price-flows-poe2.test.ts, in both games.
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
@@ -478,7 +478,7 @@ function cases (game: 'poe1' | 'poe2') {
     await first.load()
     await settled()
     expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
-    // The dock says so (Guy's pick N1) until the change goes.
+    // The dock says so until the change goes.
     expect(first.updateWaits.value).toBe(true)
     first.undoStep()
     await settled()

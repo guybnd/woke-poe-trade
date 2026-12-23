@@ -1,7 +1,7 @@
 // What a unique's tooltip adds under its mods (Guy's picks I2 and I3 in the
-// tooltip audit, 2026-11-25): the mod a Foulborn copy gives up, the Vestigial
-// implicit the unique leaves, and the divination cards that turn into it with
-// the set's cost against the unique's own price. Pure: item-tip.ts passes the
+// tooltip audit): the mod a Foulborn copy gives up, the Vestigial implicit
+// the unique leaves, and the divination cards that turn into it with the
+// set's cost against the unique's own price. Pure: item-tip.ts passes the
 // data and prices. Loaded on the first unique hover, not at startup.
 import { cardsFor } from '../../related-family/recipe'
 import { ABYSS, TIMELESS } from '../../related-family/conquest'
@@ -38,7 +38,7 @@ export function uniqueExtraSections (
   }
 
   // A conquest jewel: the keystone each conqueror gives, whatever the number
-  // (Guy's pick G2; the price check's side list has the same, conquest.ts).
+  // (the price check's side list has the same, conquest.ts).
   const conquerors = (TIMELESS[plain] ?? ABYSS.filter(a => a.jewel === plain)).filter(c => c.keystone)
   if (conquerors.length) {
     out.push([
@@ -66,7 +66,7 @@ export function uniqueExtraSections (
         const worth = c.corrupted ? null : prices.unique
         if (worth != null && worth > 0) {
           const diff = Math.round((1 - set / worth) * 100)
-          // Against buying the unique itself (Guy: "pricier" read as cryptic).
+          // Against buying the unique itself ("pricier" read as cryptic).
           if (diff >= 3) line.push(part(` · ${diff}% less than buying it`, 'label'))
           else if (diff <= -3) line.push(part(` · ${-diff}% more than buying it`, 'label'))
         }

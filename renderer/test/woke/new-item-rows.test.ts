@@ -1,5 +1,5 @@
-// New item search rows (polish pick A): short ages, coins and unit words, and
-// the short note chip. Both games: PoE 2 lists in exalted, PoE 1 in chaos.
+// New item search rows: short ages, coins and unit words, and the short note
+// chip. Both games: PoE 2 lists in exalted, PoE 1 in chaos.
 import { describe, it, expect } from 'vitest'
 import { listingAge, listingCoin, listingUnitWord } from '@/web/woke/new-item/rows'
 import { newItemNoteShort } from '@/web/woke/new-item/query'

@@ -1,4 +1,4 @@
-// Which game the overlay is for: Path of Exile 1 or 2 (WOKEPOET-730).
+// Which game the overlay is for: Path of Exile 1 or 2.
 //
 // Chosen once at start (the overlay attaches to one window title for good)
 // from Settings › Install: PoE 1, PoE 2, or auto (the running game, else the

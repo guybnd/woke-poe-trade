@@ -1,8 +1,8 @@
-// "charms" (and "flasks") in PoE 2's Ctrl+Space (Guy's picks, 17 Dec): every
-// charm with what sets it off, what it does and its level, then the unique
-// charms, priced. From the wiki pack's item text (data/poe2/item-text.json).
-// PoE 1 has no charms; its flasks are the unique list's ("unique flasks").
-// A provider of registry.ts.
+// "charms" (and "flasks") in PoE 2's Ctrl+Space: every charm with what sets
+// it off, what it does and its level, then the unique charms, priced. From
+// the wiki pack's item text (data/poe2/item-text.json). PoE 1 has no charms;
+// its flasks are the unique list's ("unique flasks"). A provider of
+// registry.ts.
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2ItemText } from '@/assets/data/poe2/wiki'

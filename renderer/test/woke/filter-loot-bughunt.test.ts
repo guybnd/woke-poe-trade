@@ -1,4 +1,4 @@
-// Loot tab bugs found in the overnight hunt (2026-11-27), one test each.
+// Loot tab bugs found in the overnight hunt, one test each.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -356,8 +356,8 @@ describe('Alt+F on the Loot tab\'s own rows', () => {
     expect(lootFocus('recipes')?.cls).toBe('recipes')
   })
 
-  // Guy 2026-11-28: Alt+F on a magic Crimson Jewel showed the unique Crimson
-  // Jewel's card. The jewel rows name every plain base, but `bt` only Cobalt.
+  // Alt+F on a magic Crimson Jewel showed the unique Crimson Jewel's card.
+  // The jewel rows name every plain base, but `bt` only Cobalt.
   it('finds a magic or rare jewel row on any of its bases, never the unique of that base', async () => {
     const { itemFor, notItsRarity } = await import('@/web/woke/loot-filter/loot-focus')
     const { JEWEL_ROWS } = await import('@/web/woke/loot-filter/jewel-classes')

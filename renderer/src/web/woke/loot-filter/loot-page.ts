@@ -67,8 +67,8 @@ function rowOf (it: CurrencyItem, c: CurrencySettings, eff: CurrencySettings, fa
   const edit = c.items[it.name]
   const off = offSteps(it, eff)
   const pills = pillsOf(stacks, edit, it, off, c, faintActive)
-  // The stack bar (Guy's C3): gold keeps its size chips; a step or Off set
-  // by hand keeps its words beside the bar.
+  // The stack bar: gold keeps its size chips; a step or Off set by hand
+  // keeps its words beside the bar.
   const segs = it.type === 'gold' ? null : stackSegs(stacks, off, it.full)
   // Words beside the bar when a rule, not the price, decides: a step or
   // Off set by hand, a section off, a row's set step (jewels, special gear).
@@ -86,7 +86,7 @@ export interface LootPage {
   items: ComputedRef<CurrencyItem[]>
   // The settings in force: League start mode's cap on, Strictness worked in.
   eff: ComputedRef<CurrencySettings>
-  // Faint (Guy's T1): on below a Strictness you choose.
+  // Faint: on below a Strictness you choose.
   faintActive: ComputedRef<boolean>
   // Priciest first.
   rows: ComputedRef<LootRow[]>

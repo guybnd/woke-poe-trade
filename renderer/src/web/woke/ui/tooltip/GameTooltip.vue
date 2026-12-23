@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
-      <!-- A kept one can stay up over the game: click-through, Alt to move it (Guy's pick). -->
+      <!-- A kept one can stay up over the game: click-through, Alt to move it. -->
       <button v-if="parked" type="button" :class="[$style.close, $style.keep, { [$style.keepOn]: parked.overGame }]" data-tip-over-game-btn
         :title="parked.overGame ? 'Stays over the game. Click to let it close with the overlay' : 'Keep it over the game while you play (Alt to move or close it there)'"
         :aria-pressed="!!parked.overGame" @click="setParkedOverGame(parked.id, !parked.overGame)"><i class="fas fa-thumbtack" /></button>
@@ -44,7 +44,7 @@
       <template v-else-if="item && listing">
         <section v-if="listing.props.length" :class="$style.block">
           <div v-for="(line, l) in listing.props" :key="l" :class="{ [$style.canBreak]: tipPinned && !!breakdownOf(line) }" @mouseenter="hoverProp = l" @mouseleave="hoverProp = -1"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]"><KwText v-if="p.tone === 'label'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
-            <!-- With Alt held, how the number is made (Guy's pick, 20 Dec). -->
+            <!-- With Alt held, how the number is made. -->
             <div v-if="tipPinned && hoverProp === l && breakdownOf(line)" :class="$style.breakdown" data-tip-breakdown>
               <div v-for="s in breakdownOf(line)" :key="s.label" :class="{ [$style.bdTotal]: s.total }"><span>{{ s.label }}</span><span>{{ s.value }}</span></div>
             </div>
@@ -158,7 +158,7 @@
         <TipSections v-model:tab="tab" :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
-          <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
+          <!-- The base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
           <div class="w-faint" data-uniques-head>Uniques that drop on this base</div>
           <div v-for="u in shownUniques" :key="u.name" :class="[$style.uniqueRow, { [$style.restrictedRow]: u.drop }]">
             <span :class="$style.uniqueCell">
@@ -384,7 +384,7 @@ const tieredMods = computed<ModLine[] | null>(() => {
   // Catalyst quality raises jewellery's rolls past their tiers: none then.
   if (i.catalystQuality) return null
   const found = tiersOfMods(data, key, i.mods)
-  // A line only an Essence adds: an "Essence" tag in place of a tier (pick A, 2026-12-20).
+  // A line only an Essence adds: an "Essence" tag in place of a tier.
   const essence = essenceOnlyLines(data, key, i.mods)
   const lines = i.mods.map((text, n): ModLine => {
     const kind = (i.modKinds?.[n] ?? '') as ModLine['kind']
@@ -485,7 +485,7 @@ const sockets = computed<GemColour[][]>(() => socketGroups(item.value?.sockets ?
   .map(g => g.filter((c): c is GemColour => ['r', 'g', 'b', 'w'].includes(c)))
   .filter(g => g.length))
 
-// "5L · 6S" before the sockets (Guy's pick "count first, then clusters"); "6L" when all are linked.
+// "5L · 6S" before the sockets (then clusters"); "6L" when all are linked.
 const maxLink = computed(() => Math.max(0, ...sockets.value.map(g => g.length)))
 const linkText = computed(() => {
   const total = sockets.value.reduce((n, g) => n + g.length, 0)

@@ -1,9 +1,9 @@
-// PoE 2's Augment lines (socketed runes and soul cores) in the price check (Guy's
-// picks 2026-12-19, WOKEPOET-1101): a rune chip can be excluded (a Not group on the
-// trade site's rune.stat_* line), "Add a mod" offers Augment lines and finds them by
-// the rune's name, and the hover names the runes behind a line. PoE 1 has none of it.
-// Real items: ArmourHighValueRareItem (three Greater Iron Runes, "54% increased
-// Armour, Evasion and Energy Shield (rune)").
+// PoE 2's Augment lines (socketed runes and soul cores) in the price check: a rune
+// chip can be excluded (a Not group on the trade site's rune.stat_* line), "Add a
+// mod" offers Augment lines and finds them by the rune's name, and the hover names
+// the runes behind a line. PoE 1 has none of it. Real items: ArmourHighValueRareItem
+// (three Greater Iron Runes, "54% increased Armour, Evasion and Energy Shield
+// (rune)").
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
@@ -145,9 +145,9 @@ describe('PoE 2: Augment lines', () => {
 
   // Rune lines by the item: the game's "Shields" are bucklers too, and some lines
   // name a shield's kind (Parrying: bucklers + targes; Other: tower + crest).
-  // Each checked on the live trade site (22 Dec 2026): Rune of Vitality's block
-  // line on bucklers (2 listings), Idol of Greust's Deflection on bucklers (44)
-  // and Armour to Elemental on shields (372); a weapon rune line on shields (0).
+  // Each checked on the live trade site: Rune of Vitality's block line on
+  // bucklers (2 listings), Idol of Greust's Deflection on bucklers (44) and
+  // Armour to Elemental on shields (372); a weapon rune line on shields (0).
   describe('Augment lines fit the item', () => {
     const BLOCK = 'rune.stat_1678831767' // Rune of Vitality, Shields
     const ARMOUR_ELE = 'rune.stat_3362812763' // Idol of Greust, tower + crest

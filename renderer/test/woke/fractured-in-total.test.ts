@@ -1,7 +1,7 @@
-// Guy's pick (2026-11-14): on a fractured item the fractured mod leads: its own
-// row sits at the top, ticked, searching fractured. It makes no total of its
-// own, but the totals the other mods make count it, like the trade site's do
-// (bug report 2026-12-06: a +47% fractured fire res read as a 41% total).
+// On a fractured item the fractured mod leads: its own row sits at the top,
+// ticked, searching fractured. It makes no total of its own, but the totals the
+// other mods make count it, like the trade site's do (bug report 2026-12-06: a
+// +47% fractured fire res read as a 41% total).
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'

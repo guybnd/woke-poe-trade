@@ -85,7 +85,7 @@ export function lookups2 (src: Prices2Source): { lookup: PriceLookup, loot: Pric
     if (!world.length) {
       const p: PricePoint = { ...(all.length ? { chaos: all[0].ex, thin: false, note: all[0].n } : { chaos: 0, thin: true }), noWorld: true }
       if (!chase.length) return p
-      // A Mythic one makes it a chase base (Guy 2026-12-19: Rite of Passage).
+      // A Mythic one makes it a chase base (Rite of Passage).
       return {
         ...p,
         drop: {

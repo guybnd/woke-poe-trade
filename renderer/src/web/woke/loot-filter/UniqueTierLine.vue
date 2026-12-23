@@ -1,9 +1,8 @@
 <template>
-  <!-- woke: a unique's tiers (Guy, 2026-11-27): how rare a drop it is, and the
-       tier your loot filter puts it in, in that tier's own label look.
-       Folded: both tiers. Open, two short lines (Guy, 2026-11-28: "holy
-       verbose"): drop rarity, and the drop's look with its rule. The why sits
-       in the "?". -->
+  <!-- woke: a unique's tiers: how rare a drop it is, and the tier your loot
+       filter puts it in, in that tier's own label look. Folded: both tiers.
+       Open, two short lines ("holy verbose"): drop rarity, and the drop's look
+       with its rule. The why sits in the "?". -->
   <template v-if="drop || tier">
     <button type="button" :class="$style.hd" :aria-expanded="open" data-related-head data-goto-spot="unique-tier" data-unique-tier-head @click="open = !open">
       <span :class="[$style.chev, { [$style.open]: open }]">▶</span>

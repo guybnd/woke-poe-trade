@@ -8,9 +8,9 @@ import type { ItemTipRef } from '../ui'
 
 type Breakdown = (group: EconomyGroup, base: string) => PricedName[]
 
-// A Loot tab row's or ground label's tooltip (Guy 2026-11-28: "why unique
-// previews no tooltip?"). A unique base, Foulborn too, lists the uniques that
-// drop on it with their prices; anything else is its own item.
+// A Loot tab row's or ground label's tooltip ("why unique previews no
+// tooltip?"). A unique base, Foulborn too, lists the uniques that drop on it
+// with their prices; anything else is its own item.
 export function lootTipRef (it: CurrencyItem, breakdown: Breakdown | null, line: number): ItemTipRef {
   if (it.cls !== UNIQUE_CLS) return { name: it.bt ?? it.name }
   const foul = it.name.startsWith(FOULBORN_PREFIX)

@@ -1,7 +1,6 @@
-// Own rules, share codes and strictness by waystone tier in PoE 2 (Guy's
-// lf-pages and lf-autostrict picks, 2026-12-01), on our PoE 2 filter and real
-// PoE 2 item text. PoE 1's rules and codes are checked beside them, so neither
-// game breaks the other.
+// Own rules, share codes and strictness by waystone tier in PoE 2, on our PoE
+// 2 filter and real PoE 2 item text. PoE 1's rules and codes are checked
+// beside them, so neither game breaks the other.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

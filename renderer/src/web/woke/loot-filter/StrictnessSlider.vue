@@ -1,9 +1,9 @@
 <template>
   <span :class="$style.lab">Strictness</span>
-  <!-- Seven named notches (Guy's pick A, 2026-12-19, WOKEPOET-1093): the
-       range input sits on top, see-through, so a click on a notch, a drag,
-       the keys and the tests all work as on a plain slider. The current
-       notch reads the level's full name; League start dims the capped ones. -->
+  <!-- Seven named notches: the range input sits on top, see-through, so a click
+       on a notch, a drag, the keys and the tests all work as on a plain slider.
+       The current notch reads the level's full name; League start dims the
+       capped ones. -->
   <span :class="$style.ladder" :style="{ '--n': LEVEL_NAMES.length - 1 }" data-strict-ladder>
     <span v-for="(nm, i) in LEVEL_NAMES" :key="nm" :class="[$style.notch, { [$style.past]: i < shownLvl, [$style.cur]: i === shownLvl, [$style.capped]: start && i > start.cap }]" :style="{ '--i': i }" aria-hidden="true">
       <i />
@@ -14,25 +14,25 @@
       @input="dragLvl = Number(($event.target as HTMLInputElement).value)"
       @change="setLevel(Number(($event.target as HTMLInputElement).value))">
   </span>
-  <!-- The tuning (Guy's picks, 2026-12-02): Standard (about NeverSink's levels, the default) or Woke tuned (Guy's). -->
+  <!-- The tuning: Standard (about NeverSink's levels, the default) or Woke tuned (Guy's). -->
   <span v-if="tune" :class="$style.tune" role="group" aria-label="Tuning" data-filter-tuning>
     <button v-for="t in TUNING_IDS" :key="t" type="button" :class="[$style.tuneBtn, (c.tuning ?? DEFAULT_TUNING) === t && $style.tuneOn]" :aria-pressed="(c.tuning ?? DEFAULT_TUNING) === t" :title="TUNING_TIPS[t]" @click="setTuningPick(t)">{{ TUNING_NAMES[t] }}</button>
   </span>
   <WButton v-if="c.mult != null" size="sm" variant="ghost" icon="fas fa-undo" :title="`Back to the filter's strictness, ${LEVEL_NAMES[level]} now`" @click="c.mult = null">Default</WButton>
-  <!-- League start mode (Guy's pick A, 2026-12-01): days left; hover says what it does, click turns it off for this league. -->
+  <!-- League start mode: days left; hover says what it does, click turns it off for this league. -->
   <button v-if="start" type="button" :class="$style.start" data-league-start :aria-label="`League start mode, ${startLeft} ${startLeft === 1 ? 'day' : 'days'} left. Turn off for this league`" :title="startTip" @click="startOff"><i class="fas fa-flag" aria-hidden="true" /> League start · {{ startLeft }}d</button>
   <StrictnessMenu :store="store" :config="config" />
-  <!-- An icon and a number (Guy 2026-11-30). Custom steps have their own chip beside it: Strictness still moves those. -->
+  <!-- An icon and a number. Custom steps have their own chip beside it: Strictness still moves those. -->
   <button v-if="mine && openAlways" type="button" :class="$style.ov" :aria-label="`${mine} set by hand`" :title="`Set by hand: ${mine} ${mine === 1 ? 'row or section' : 'rows and sections'} Strictness doesn't move (a step, Always or hidden). Click to list them`" data-loot-overrides @click="openAlways()"><i class="fas fa-user" aria-hidden="true" /> {{ mine }}</button>
 </template>
 
 <script setup lang="ts">
-// The one Strictness control (Guy's H1, 2026-11-28), on the Loot tab's All
-// loot card and the Gear tab's Score (Guy's A, 2026-11-29): one value, so
-// it moves Loot's step prices and the Gear line together. With the filter's
-// level ours to set it sets that level (the Maps ladder and the in-game
-// hotkeys step the same one); on a filter file's own level it sets a
-// multiplier the Gear line follows too (store.lineLevel).
+// The one Strictness control, on the Loot tab's All loot card and the Gear
+// tab's Score: one value, so it moves Loot's step prices and the Gear line
+// together. With the filter's level ours to set it sets that level (the
+// Maps ladder and the in-game hotkeys step the same one); on a filter
+// file's own level it sets a multiplier the Gear line follows too
+// (store.lineLevel).
 import { computed, inject, ref } from 'vue'
 import { WButton, toast } from '../ui'
 import { alwaysOf, mineCount } from './always-on'
@@ -64,8 +64,8 @@ const dragLvl = ref<number | null>(null)
 const shownLvl = computed(() => dragLvl.value ?? lvlNow.value)
 // The notches' short names; the current one shows LEVEL_NAMES' full name.
 const SHORT_LEVELS = ['Soft', 'Regular', 'Semi', 'Strict', 'Very', 'Uber', 'Uber+'] as const
-// The overrides chip (Guy's B2): opens the Loot tab's Always on page, where
-// it's offered (not on the Gear tab).
+// The overrides chip: opens the Loot tab's Always on page, where it's
+// offered (not on the Gear tab).
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 // Leaves out custom steps (the Loot tab's sliders chip counts those): Strictness still moves them.
 const mine = computed(() => {
@@ -94,12 +94,12 @@ async function setLevel (n: number) {
   if (n === ns.level) { dragLvl.value = null; return }
   const auto = props.config.strictAuto
   if (auto.on) auto.paused = true
-  // Not saved (Guy 2026-11-30): the editor shows the new level and stays
-  // open; its Unsaved bar has Save + reload and Discard.
+  // Not saved: the editor shows the new level and stays open; its Unsaved
+  // bar has Save + reload and Discard.
   const undo = await props.store.setLevel(n, { hold: true }).catch(() => null)
   dragLvl.value = null
   if (!undo) return
-  // Said once a run (Guy's B2): what you set by hand stays where it is.
+  // Said once a run: what you set by hand stays where it is.
   if (mine.value && openAlways && !runNotes.overrides) {
     runNotes.overrides = true
     toast(`Loot filter: ${LEVEL_NAMES[n]}. What you set by hand (${mine.value}) stays as it is.`)
@@ -119,8 +119,8 @@ function gearLine (n: number) {
   const p = Math.round(10 * Math.log2(lineOf(props.config.presets.weights, n)))
   return p > 0 ? `+${p}` : String(p)
 }
-// What moving it does, as the slider's hover text only (Guy 2026-11-29:
-// the line under it was "sloptext").
+// What moving it does, as the slider's hover text only (the line under it
+// was "sloptext").
 const strictLine = computed(() => {
   // League start mode: the filter uses no stricter than its cap.
   const n = Math.min(dragLvl.value ?? lvlNow.value, start.value?.cap ?? 6)

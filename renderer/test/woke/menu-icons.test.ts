@@ -1,5 +1,5 @@
-// Every right-click menu row gets an icon from its label when it names none
-// (Guy's pick A, 2026-12-17), in the words the UI kit uses everywhere.
+// Every right-click menu row gets an icon from its label when it names
+// none, in the words the UI kit uses everywhere.
 import { describe, it, expect } from 'vitest'
 import { autoIcon, headingIcon } from '@/web/woke/ui/menu-icons'
 

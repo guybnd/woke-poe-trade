@@ -199,9 +199,9 @@ async function iconClick () {
   showWithOverlay(wm, props.config.wmId)
 }
 
-// Your character (character.ts): read by main while the stash reader is on,
-// on Read now (or on area changes, if turned on), kept apart from every build.
-// PoE 2 has no character to read (WOKEPOET-800).
+// Your character (character.ts): read by main while the stash reader is on, on
+// Read now (or on area changes, if turned on), kept apart from every build.
+// PoE 2 has no character to read.
 if (!poe2) startCharacterSync(() => active.charName.value, () => props.config.characterAutoRead === true)
 
 // Each new read is saved as a PoB build of your character (live-pob.ts), once

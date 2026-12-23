@@ -1,7 +1,7 @@
 // PoE 2 listings name their properties "[Critical|Critical Hit] Chance", "[Block] chance"
 // and "[Pack|Pack Size]", not as PoE 1 does: the Crit, Block and Pack columns read "–" on
 // every row, and ticking one after a search hid every loaded listing. The listings are
-// real ones from trade2 (2026-12-23), trimmed.
+// real ones from trade2, trimmed.
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
@@ -86,7 +86,7 @@ describe('PoE 2 property columns on real listings', () => {
     expect(pickStatColumns(preset.stats).find(c => c.label === 'Pack')?.yours).toBe(34)
   })
 
-  // Guy's pick, 23 Dec 2026: a column for each waystone number that is ticked.
+  // A column for each waystone number that is ticked.
   const row = (name: string, preset: ReturnType<typeof presetOf>['preset'], item: ReturnType<typeof presetOf>['item']) => {
     const l = LISTINGS.find(x => x.name === name)!
     return pickStatColumns(preset.stats).map(c => `${c.label} ${formatStatValue(listingStatValue(l, c, item.category), c)}`)

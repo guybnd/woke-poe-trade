@@ -1,7 +1,7 @@
-// PoE 2's Mageblood lookup (filters/poe2/MagebloodLookup.vue, Guy's picks
-// 21 Dec 2026): opens folded to one line of the belt's legacies; open, a 5 by
-// 3 grid of flask art whose last tile holds the extra copies and the "any
-// legacy" switch. A real belt: the Topaz x2 + Bismuth x2 listing.
+// PoE 2's Mageblood lookup (filters/poe2/MagebloodLookup.vue): opens folded
+// to one line of the belt's legacies; open, a 5 by 3 grid of flask art whose
+// last tile holds the extra copies and the "any legacy" switch. A real belt:
+// the Topaz x2 + Bismuth x2 listing.
 import type { Page } from '@playwright/test'
 import { test, expect, pressButton } from './harness'
 import type { Overlay } from './harness'

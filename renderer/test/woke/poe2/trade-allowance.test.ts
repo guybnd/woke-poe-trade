@@ -1,6 +1,6 @@
-// The trade allowance card in PoE 2 (WOKEPOET-942): real PoE 2 items give the
-// price check's item types, and with the stash sync on, its categories show
-// with Exclude, the advice names it, and the lockout's why offers the pause.
+// The trade allowance card in PoE 2: real PoE 2 items give the price check's
+// item types, and with the stash sync on, its categories show with Exclude,
+// the advice names it, and the lockout's why offers the pause.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import type { WokeTradeAllowance } from '@ipc/woke-ops'

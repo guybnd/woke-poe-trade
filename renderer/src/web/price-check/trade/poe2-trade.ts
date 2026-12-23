@@ -1,7 +1,7 @@
-// PoE 2's trade site (WOKEPOET-732): same JSON as PoE 1's, at /trade2 with
-// the "poe2" realm in the path, and a few filter groups laid out differently.
-// Price check builds a PoE 1 request as always; in PoE 2 it is rewritten here
-// just before it is sent. Every function is a no-op in PoE 1.
+// PoE 2's trade site: same JSON as PoE 1's, at /trade2 with the "poe2" realm
+// in the path, and a few filter groups laid out differently. Price check
+// builds a PoE 1 request as always; in PoE 2 it is rewritten here just before
+// it is sent. Every function is a no-op in PoE 1.
 import { isPoe2Data } from '@/assets/data'
 import type { TradeRequest } from './pathofexile-trade'
 
@@ -118,9 +118,8 @@ export function forActiveGame (req: TradeRequest, poe2 = isPoe2Data()): TradeReq
   return poe2 ? toPoe2Request(req) : req
 }
 
-// PoE 2's league for a fresh profile (Guy's pick P11 A, 2026-12-01): the current
-// challenge league (1.0's, GGG's launch FAQ) when the list has it; else none, and the usual rule (the second
-// listed) picks.
+// PoE 2's league for a fresh profile: the current challenge league (1.0's, GGG's launch FAQ) when the list
+// has it; else none, and the usual rule (the second listed) picks.
 export const POE2_FIRST_LEAGUE = 'Conquerors of Wraeclast'
 // When it opened: 11 December 2026, 11 am Pacific (GGG's launch FAQ, pathofexile2.com/news/93).
 export const POE2_FIRST_LEAGUE_AT = Date.UTC(2026, 11, 11, 19)

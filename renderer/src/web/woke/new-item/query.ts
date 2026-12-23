@@ -19,7 +19,7 @@ export interface NewItemQuery {
   vestigial?: true
   // A new transfigured gem ("<Known Gem> of <Something>"): the trade site
   // finds it by its base gem plus a variant the item data doesn't know yet,
-  // so there is nothing to search (Guy's pick: note only, no search).
+  // so there is nothing to search (note only, no search).
   transfigured?: true
 }
 

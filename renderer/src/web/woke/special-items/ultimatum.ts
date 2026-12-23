@@ -1,5 +1,5 @@
 // A PoE 1 Inscribed Ultimatum's deal: what it asks you to sacrifice and what
-// it gives back (WOKEPOET-907). The copy has, in this order:
+// it gives back. The copy has, in this order:
 //   Challenge: Protect the Altar
 //   Area Level: 83
 //   Requires Sacrifice: Gemcutter's Prism x5     (or a unique, "Eclipse Solaris")

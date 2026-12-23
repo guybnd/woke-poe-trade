@@ -1,8 +1,7 @@
-// Sticky steps (Guy's pick A, 2026-12-01, WOKEPOET-858): an item the Loot
-// tab steps by its price only changes step once its price has cleared the
-// step's line by 20% going up or 50% going down, and stayed past it for
-// about a day. A price wobbling around a line then never flips the item's
-// look from one poe.ninja refresh to the next.
+// Sticky steps: an item the Loot tab steps by its price only changes step
+// once its price has cleared the step's line by 20% going up or 50% going
+// down, and stayed past it for about a day. A price wobbling around a line
+// then never flips the item's look from one poe.ninja refresh to the next.
 //
 // It works on the price each item counts at (`p`, before your bias): while a
 // new price would put the item on other steps, but hasn't cleared the line
@@ -18,15 +17,14 @@
 // a level where both prices share a step shows today's but keeps the hold).
 // Guesses (est.) and rows with no price aren't held.
 //
-// Review price moves (Guy 2026-12-15, optional, off by default): a price
-// that would change the step one of an item shows at never moves it by
-// itself, whatever the buffer, the day or a 3x jump say. It waits on the
-// Prices tab until you Apply it (the item takes today's price), Keep it (it
-// stays put until the price moves it to yet another step) or ask for it again
-// tomorrow. A move that only changes stacks (one still shows at the same
-// step) follows the sticky steps as when review is off. "Review drops only"
-// (Guy's pick, 2026-12-15) lets rises follow them too: a rise only makes an
-// item show bigger.
+// Review price moves (optional, off by default): a price that would change
+// the step one of an item shows at never moves it by itself, whatever the
+// buffer, the day or a 3x jump say. It waits on the Prices tab until you
+// Apply it (the item takes today's price), Keep it (it stays put until the
+// price moves it to yet another step) or ask for it again tomorrow. A move
+// that only changes stacks (one still shows at the same step) follows the
+// sticky steps as when review is off. "Review drops only" lets rises follow
+// them too: a rise only makes an item show bigger.
 import type { CurrencyItem } from './loot-item'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
@@ -40,22 +38,21 @@ export type StepsOf = (it: CurrencyItem, cfg: CurrencySettings) => ReadonlyArray
 export const HOLD_UP = 0.2
 export const HOLD_DOWN = 0.5
 export const HOLD_MS = 24 * 3_600_000
-// A price three times higher or lower isn't wobbling on a line: it moved
-// (Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex on launch day while
-// its uniques sold for 2 ex). It applies at once.
+// A price three times higher or lower isn't wobbling on a line: it moved (a
+// PoE 2 unique base held at 0.28 ex on launch day while its uniques sold
+// for 2 ex). It applies at once.
 export const HOLD_JUMP = 3
-// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a rise of 10x
-// or more, or a new price the caller doubts (price-review.ts itemDoubt: under 5
-// listings, a fake-price sign), never moves an item at once. It waits until
-// the new price has held 3 days past the line, and in review mode it always
-// asks, even a rise under "Review drops only".
+// Needs a second look: a rise of 10x or more, or a new price the caller doubts
+// (price-review.ts itemDoubt: under 5 listings, a fake-price sign), never moves
+// an item at once. It waits until the new price has held 3 days past the line,
+// and in review mode it always asks, even a rise under "Review drops only".
 export const DOUBT_JUMP = 10
 export const DOUBT_MS = 3 * HOLD_MS
 
-// A rise of 10x or more. A 10x drop to a well-traded price isn't doubtful
-// (Guy's pick, 2026-12-15, WOKEPOET-1002): launch week's guesses were thin,
-// so a big drop is mostly the market correcting one. It goes to Going down
-// and, in Automatic, waits the normal day (bigDrop) instead of moving at once.
+// A rise of 10x or more. A 10x drop to a well-traded price isn't doubtful:
+// launch week's guesses were thin, so a big drop is mostly the market
+// correcting one. It goes to Going down and, in Automatic, waits the normal
+// day (bigDrop) instead of moving at once.
 export function bigJump (m: { ref: number, live: number }): boolean {
   return m.ref > 0 && m.live > 0 && m.live >= m.ref * DOUBT_JUMP
 }

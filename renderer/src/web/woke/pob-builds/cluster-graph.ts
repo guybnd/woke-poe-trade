@@ -1,8 +1,8 @@
-// Cluster jewels grow small passive trees off the outer jewel sockets
-// (WOKEPOET-205). The game's tree data has no nodes for them: this lays them
-// out the way Path of Building does (PassiveSpec:BuildSubgraph, MIT), with the
-// same node ids PoB saves in a build's allocated list, so a build's points on
-// a cluster light up here as they do in PoB.
+// Cluster jewels grow small passive trees off the outer jewel sockets. The
+// game's tree data has no nodes for them: this lays them out the way Path of
+// Building does (PassiveSpec:BuildSubgraph, MIT), with the same node ids PoB
+// saves in a build's allocated list, so a build's points on a cluster light up
+// here as they do in PoB.
 import type { TreeNode } from './passive-tree'
 import type { PobItem } from './widget'
 

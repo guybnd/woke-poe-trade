@@ -1,6 +1,6 @@
 // An unidentified unique jewel: the price check guesses which unique it is
 // from the art under the mouse (main/src/woke/unid-art.ts), shows poe.ninja's
-// price without a trade search, and the pick can be changed (WOKEPOET-481).
+// price without a trade search, and the pick can be changed.
 import fs from 'fs'
 import path from 'path'
 import { PNG } from 'pngjs'

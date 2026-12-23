@@ -1,7 +1,7 @@
-// Atlas strategies like PoB builds (Guy's pick A): the list with folders, the
-// atlas tree in the middle to click passives on, the loadout on the right
-// (Threads, currency, regexes kept in the Regex library). Uses GGG's live
-// 3.30 atlas export, like the app.
+// Atlas strategies like PoB builds: the list with folders, the atlas tree in
+// the middle to click passives on, the loadout on the right (Threads,
+// currency, regexes kept in the Regex library). Uses GGG's live 3.30 atlas
+// export, like the app.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
@@ -503,8 +503,8 @@ test('screenshots of the atlas tree import as a new strategy (pick B)', async ({
   expect(saved.strategies.find((s: { name: string }) => s.name === 'Shrine start')?.treeUrl).toMatch(/fullscreen-atlas-skill-tree\//)
 })
 
-// Farming is gone (Guy 2026-11-26): a strategy's results come from Net worth's
-// runs of the same name, its saved run board.
+// Farming is gone: a strategy's results come from Net worth's runs of the same
+// name, its saved run board.
 test('a strategy shows what Net worth runs of its name earned', async ({ overlay, fakeApp }) => {
   const dir = path.join(fakeApp.opts.userData, 'woke-docs', 'net-worth')
   fs.mkdirSync(dir, { recursive: true })

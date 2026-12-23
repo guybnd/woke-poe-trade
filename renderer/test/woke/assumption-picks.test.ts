@@ -1,4 +1,4 @@
-// Guy's picks from the assumptions audit (2026-11-26).
+// Guy's picks from the assumptions audit.
 import { describe, expect, it } from 'vitest'
 import { DIVINE_ON, divineOnFrom, saleChaos } from '@/web/woke/net-worth/sales'
 import type { Rates } from '@/web/woke/net-worth/sales'

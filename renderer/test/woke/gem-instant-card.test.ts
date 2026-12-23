@@ -1,5 +1,5 @@
-// Which gems get the instant poe.ninja card (WOKEPOET-916), with real gem
-// copies from PoE 1 and PoE 2.
+// Which gems get the instant poe.ninja card, with real gem copies from PoE
+// 1 and PoE 2.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 vi.mock('@/web/background/IPC', () => ({ Host: { isElectron: false, proxy: async () => new Response('{}'), onEvent: () => {}, sendEvent: () => {} } }))
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ language: 'en', apiLatencySeconds: 2, accountName: '' }), poeWebApi: () => 'www.pathofexile.com', rootFontPx: () => 16 }))

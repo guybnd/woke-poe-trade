@@ -1,6 +1,6 @@
-// PoE 2 Net worth (pick A): the synced tabs valued as PoE 1's window, the
-// per-sync history main keeps (one point per sync, priced here when the
-// overlay sees that sync), and Client.txt's play time for Per hour.
+// PoE 2 Net worth: the synced tabs valued as PoE 1's window, the per-sync
+// history main keeps (one point per sync, priced here when the overlay sees
+// that sync), and Client.txt's play time for Per hour.
 import { computed, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { Host } from '@/web/background/IPC'
@@ -125,7 +125,7 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     return gainToday(points.value, pointOf(Date.now(), ledger.value, null, r ? scopeOf(r) : undefined), startOfDay)
   }
 
-  // Per hour (pick A: PoE 1's box), over the syncs; Client.txt says what time counts.
+  // Per hour (PoE 1's box), over the syncs; Client.txt says what time counts.
   const clock = shallowRef(Date.now())
   const timer = setInterval(() => { clock.value = Date.now() }, 60_000)
   watch([shown, points, clock], ([yes]) => { if (yes) readMarks(Date.now(), points.value.map(p => p.at)).catch(() => {}) }, { immediate: true })

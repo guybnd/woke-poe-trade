@@ -73,7 +73,7 @@ test('side window: a Timeless jewel lists its conquerors\' keystones and the emb
   await expect(side).toBeVisible({ timeout: 20_000 })
   const keys = side.locator('[data-keystone-row]')
   await expect(keys).toHaveText([/The Traitor\s*Balbala/, /Dance with Death\s*Asenath/, /Second Sight\s*Nasima/])
-  // The splinter "recipe" isn't in the game (Guy): the emblems are listed instead.
+  // The splinter "recipe" isn't in the game: the emblems are listed instead.
   await expect(side.getByText('Brutal Restraint recipe')).toHaveCount(0)
   await expect(side.getByText('Drops in Timeless Conflict')).toBeVisible()
   for (const who of ['Karui', 'Maraketh', 'Eternal', 'Templar', 'Vaal']) {
@@ -135,7 +135,7 @@ test('side window: Dawnbreaker drops from the invitation, a click, with the boss
   await expect(side.getByText('Drops from')).toBeVisible()
   // The invitation price checks like any other row.
   await expect(side.locator('button[data-item-row]', { hasText: 'Incandescent Invitation' })).toBeVisible()
-  // What the boss also drops waits behind "N more" (Guy's pick S1).
+  // What the boss also drops waits behind "N more".
   await expect(side.getByText('Also drops', { exact: true })).toHaveCount(0)
   await side.locator('[data-related-more]').first().click()
   await expect(side.getByText('Also drops', { exact: true })).toBeVisible()
@@ -152,7 +152,7 @@ test("instant card: a card's Full set line stands in for the Full stack group, a
   const reward = card.getByTestId('instant-card-set-reward')
   await expect(reward).toHaveText('Headhunter', { timeout: 20_000 })
   await expect(card.getByTestId('instant-card-set-sum')).toContainText('+')
-  // The same numbers aren't said twice beside it (Guy's pick B, 2026-11-29).
+  // The same numbers aren't said twice beside it.
   await expect(card.getByText('Full stack')).toHaveCount(0)
   await reward.click()
   // The reward's own price check takes the card's place.
@@ -166,8 +166,8 @@ test('instant card: the side list ends after its rows, or reaches the graph box 
   const card = overlay.page.getByTestId('instant-ninja-card')
   const side = card.locator('.w-pc-side')
   await expect(side.locator('[data-item-row]').first()).toBeVisible({ timeout: 20_000 })
-  // Guy's pick C (2026-11-29): a short list gets no empty box under it. Folding
-  // every group leaves only their headings: the list must shrink to them.
+  // A short list gets no empty box under it. Folding every group leaves only
+  // their headings: the list must shrink to them.
   const open = side.locator('[data-related-head][aria-expanded="true"]')
   const foldAll = async () => { for (let n = await open.count(); n > 0; n--) await open.first().click() }
   // The folded list is short beside the card, and ends after its headings: only

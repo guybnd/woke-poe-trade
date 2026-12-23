@@ -1,10 +1,9 @@
-// PoE 1 special items on the price check: an Inscribed Ultimatum's deal in
-// one line (WOKEPOET-907), and a Chronicle of Atzoatl's open rooms with
-// poe.ninja's price for each and a button that opens that room's trade search
-// (WOKEPOET-908). Neither adds a trade search to the check's own. PoE 2's Inscribed
-// Ultimatum (a real copy) shows no deal.
-// The Ultimatum copies are rebuilt from live PoE 1 trade listings in the
-// game's wording, not a real Ctrl+C.
+// PoE 1 special items on the price check: an Inscribed Ultimatum's deal in one
+// line, and a Chronicle of Atzoatl's open rooms with poe.ninja's price for each and
+// a button that opens that room's trade search. Neither adds a trade search to the
+// check's own. PoE 2's Inscribed Ultimatum (a real copy) shows no deal. The
+// Ultimatum copies are rebuilt from live PoE 1 trade listings in the game's
+// wording, not a real Ctrl+C.
 import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
@@ -104,7 +103,7 @@ test('Chronicle of Atzoatl: open rooms priced, a room opens its own trade search
   expect(q.query.type).toBe('Chronicle of Atzoatl')
   const stats = q.query.stats.flatMap((g: { filters: unknown[] }) => g.filters)
   expect(stats).toEqual([expect.objectContaining({ id: 'pseudo.pseudo_temple_gem_room_3', value: { option: 1 } })])
-  // Each line ends with one icon only (pick A, 2026-12-19): search the room alone, no text button.
+  // Each line ends with one icon only: search the room alone, no text button.
   await expect(rooms.nth(1).locator('button')).toHaveCount(1)
   await expect(rooms.nth(1).locator('button')).toHaveText([''])
   await expect(rooms.nth(1).locator('[data-temple-trade] .fa-search')).toHaveCount(1)

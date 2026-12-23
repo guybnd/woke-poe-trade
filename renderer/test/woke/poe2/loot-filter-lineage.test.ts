@@ -1,7 +1,7 @@
-// PoE 2 lineage supports on the Loot tab (Guy 2026-12-22: a 4 div one looked
-// like trash). They had no row, so every one fell to the filter's plain gem
-// rule (woke->rest gems). Now each is a priced row in "Lineage supports",
-// on the price ladder like any other loot, and shown when unpriced.
+// PoE 2 lineage supports on the Loot tab (a 4 div one looked like trash).
+// They had no row, so every one fell to the filter's plain gem rule
+// (woke->rest gems). Now each is a priced row in "Lineage supports", on the
+// price ladder like any other loot, and shown when unpriced.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -135,7 +135,7 @@ describe('PoE 2 lineage supports', () => {
     expect(step("Ahn's Citadel")).toBeLessThanOrEqual(4)
     expect(step("Darktongue's Reproach")).toBeLessThanOrEqual(step("Ahn's Citadel"))
     expect(step("Darktongue's Reproach")).toBeLessThan(4)
-    // Never under Decent (Guy's pick F2), even at a fraction of a chaos.
+    // Never under Decent, even at a fraction of a chaos.
     expect(step("Darktongue's Reproach")).toBeGreaterThanOrEqual(3)
     expect(step("Arjun's Medal")).toBe(3)
   })

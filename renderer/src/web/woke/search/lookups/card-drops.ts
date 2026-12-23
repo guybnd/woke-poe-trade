@@ -13,7 +13,7 @@ export function mapCardsCard (data: CardDropData, map: string, ctx: LookupContex
   const cards = cardsInMap(data, map)
     .map(name => ({ name, chaos: price(name) }))
     .sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1) || (a.name < b.name ? -1 : 1))
-  // Each card's share of the map's own cards, and their average value (Guy's pick, veteran review 2026-11-24).
+  // Each card's share of the map's own cards, and their average value (veteran review 2026-11-24).
   const rows: LookupRow[] = cards.map(c => {
     const oneIn = cardChanceIn(data, c.name, map)
     return {

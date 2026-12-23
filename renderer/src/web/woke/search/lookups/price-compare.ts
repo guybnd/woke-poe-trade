@@ -1,4 +1,4 @@
-// Two price answers in Ctrl+Space (Guy's B picks, 17 Dec), PoE 1 and PoE 2:
+// Two price answers in Ctrl+Space, PoE 1 and PoE 2:
 //   "mageblood history": today's price, yesterday's and a week ago, from
 //     poe.ninja's trend (the three points the saved prices keep).
 //   "mageblood vs headhunter": two items side by side: price, base, level,

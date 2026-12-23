@@ -1,12 +1,11 @@
 // PoE 2's areas by the id Client.txt logs ('Generating level 1 area "G1_1"'):
 // acts, interludes, towns, hideouts, waystone maps, boss arenas, trials and
-// league areas, read from
-// data/poe2/areas.json (built by scripts/build-poe2-areas.mjs, WOKEPOET-729 F4).
+// league areas, read from data/poe2/areas.json (built by
+// scripts/build-poe2-areas.mjs).
 //
 // PoE 2 only: the file is fetched the first time a PoE 2 tool asks, never in
 // PoE 1. Import this module dynamically, like the PoE 2 item reader, so PoE 1's
-// startup JS doesn't carry it. The 1.0 swap (WOKEPOET-736) only rebuilds the
-// JSON file.
+// startup JS doesn't carry it. The 1.0 swap only rebuilds the JSON file.
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
 import { isPoe2Data } from '../index'
 

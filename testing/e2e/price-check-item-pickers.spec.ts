@@ -1,6 +1,6 @@
-// Item pickers in the price check (Guy's picks, 21 Dec 2026): a jewel's ring,
-// keystone or notables, picked in one box in place of their rows, and searched
-// as picked. PoE 1 and PoE 2.
+// Item pickers in the price check: a jewel's ring, keystone or notables,
+// picked in one box in place of their rows, and searched as picked. PoE 1 and
+// PoE 2.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'

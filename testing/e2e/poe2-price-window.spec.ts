@@ -1,7 +1,7 @@
-// PoE 2's price check window on 1.0's first day (Guy's Stone of Lazhwar
-// screenshot, 12 Dec 2026): the league's short name in the title bar, every
-// mod read, and a search that finds nothing says so, with one click to search
-// every online seller (Merchant only found no Lazhwar on launch day).
+// PoE 2's price check window on 1.0's first day: the league's short name in
+// the title bar, every mod read, and a search that finds nothing says so,
+// with one click to search every online seller (Merchant only found no
+// Lazhwar on launch day).
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { routePoe2, poe2Item } from './poe2-world'
@@ -30,9 +30,9 @@ test('Stone of Lazhwar in Conquerors: short title, every mod read', async ({ ove
   await expect(title).toHaveAttribute('title', LEAGUE)
   await expect(panel.getByText('Stone of Lazhwar').first()).toBeVisible()
   await expect(panel.getByText('Not recognized modifier')).toHaveCount(0)
-  // Mods header counts the mods on show, also when none are searched (pick C); the
-  // fixed lines sit behind "+2 hidden" (Guy's compact pick A, Dec 12). The rolled
-  // +(10-15) Intelligence implicit is a row of its own (Guy, Dec 22).
+  // Mods header counts the mods on show, also when none are searched; the fixed
+  // lines sit behind "+2 hidden". The rolled +(10-15) Intelligence implicit is a
+  // row of its own.
   await expect(panel.getByText(/^Mods \d+ of 3$/)).toBeVisible()
   await expect(panel.locator('[data-hidden-toggle]')).toHaveText('+2 hidden')
   await expect(panel.getByText('Stats ignored')).toHaveCount(0)

@@ -40,12 +40,12 @@ export interface ModRow {
   onMod?: ItemMod
   // It can roll, but none of its tiers has a known weight (all of PoE 2's
   // jewels, flasks, charms and some weapons; a few mods elsewhere): the list
-  // shows a dash, never an even share (Guy, 18 Dec).
+  // shows a dash, never an even share.
   unknown?: boolean
-  // Why a blocked row can't roll, for its mark (Guy, 19 Dec, pick A): its side
-  // is full (the row fades and keeps its odds), its mod group is on the item
-  // (a link), the item level is too low ("ilvl N"), the held orb's grade is too
-  // high, or something else (a lock).
+  // Why a blocked row can't roll, for its mark: its side is full (the row fades
+  // and keeps its odds), its mod group is on the item (a link), the item level
+  // is too low ("ilvl N"), the held orb's grade is too high, or something else
+  // (a lock).
   lock?: 'full' | 'group' | 'level' | 'grade' | 'other'
   // The item level its lowest tier needs, when that's why it's blocked.
   needLevel?: number
@@ -79,8 +79,8 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   const free = freeOf(item)
   const blocks = blocksOn(item)
   const min = action?.minLevel ?? 0
-  // A full side keeps its odds, faded (Guy, 19 Dec): each mod's share of the
-  // pool as if this side's mods were off the item, while the share of the pool shows.
+  // A full side keeps its odds, faded: each mod's share of the pool as if this side's
+  // mods were off the item, while the share of the pool shows.
   const opened = new Map<CraftMod, number>()
   if (free[side] <= 0 && !hasChances(outcome)) {
     const off = outcomeOf({ ...item, mods: item.mods.filter(m => m.gen !== side || isBlock(m)), rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
@@ -203,7 +203,7 @@ export function boneRows (item: CraftItem, pool: ModPool, side: Gen): ModRow[] {
   const can = choices.flat()
   // Each choice's chance to be among the Well's three: all as likely.
   const share = choices.length ? Math.min(1, 3 / choices.length) : null
-  // The item's own mods the Well can also show (Guy, 20 Dec): after the desecrated ones.
+  // The item's own mods the Well can also show: after the desecrated ones.
   const normal: ModRow[] = choices.filter(c => isNormalChoice(pool, c)).map(tiers => ({
     key: `${side}|well|${tiers[0].family}|${template(tiers[0].text)}`,
     gen: side,
@@ -286,7 +286,7 @@ export const essenceRank = (name: string) => name.slice(0, name.length - essence
 
 export interface EssenceGridRow { type: string, side: Gen, cells: Array<EssenceMod | null> }
 
-/** The essence grid under the card (Guy, 17 Dec): one row per type (per side, when its ranks differ), one
+/** The essence grid under the card: one row per type (per side, when its ranks differ), one
  *  column per rank, low to high; a rank the type lacks is a gap. Only the
  *  ranks some essence here has get a column. Alloys have no ranks: they come
  *  back apart, one each, for a row of their own. */
@@ -298,7 +298,7 @@ export function essenceGrid (list: EssenceMod[], all: EssenceMod[] = list): Esse
   const poe2 = everyNamed.some(e => { const r = essenceRank(e.essence); return !!r && RANKS_POE2.includes(r) })
   const order = poe2 ? RANKS_POE2 : RANKS_POE1
   // Types that come in one rank only (PoE 1's corrupted ones, PoE 2's Abyss,
-  // Hysteria...) share one row of their own (Guy, 19 Dec, pick A).
+  // Hysteria...) share one row of their own.
   const rankCount = new Map<string, Set<string>>()
   for (const e of everyNamed) {
     const t = essenceType(e.essence)
@@ -315,8 +315,8 @@ export function essenceGrid (list: EssenceMod[], all: EssenceMod[] = list): Esse
     const at = ranks.indexOf(x.rank)
     if (at < 0) continue
     // A type's ranks can land on different sides (PoE 2's Perfect Essence of
-    // Command is a suffix on a sceptre, its lower ranks prefixes: Guy, 21 Dec),
-    // so each side gets a row of its own.
+    // Command is a suffix on a sceptre, its lower ranks prefixes: Guy), so each
+    // side gets a row of its own.
     const key = `${x.type}|${x.e.gen}`
     let row = by.get(key)
     if (!row) { row = { type: x.type, side: x.e.gen, cells: ranks.map(() => null) }; by.set(key, row) }
@@ -345,10 +345,10 @@ export interface EssenceGrid {
   alloys: EssenceMod[]
 }
 
-// Which columns a list's rows need (Guy, 20 Dec, pick A): the fold caret only
-// when some row has tiers to open; the tier column only when its labels say
-// something (not "T1" on every row, as on jewels), as wide as the widest
-// label; the odds only when some row has a number. Every list checks its own rows.
+// Which columns a list's rows need: the fold caret only when some row has tiers to
+// open; the tier column only when its labels say something (not "T1" on every row,
+// as on jewels), as wide as the widest label; the odds only when some row has a
+// number. Every list checks its own rows.
 export interface ListLayout { caret: boolean, tier: boolean, tierW: string, odds: boolean }
 // A special row is an essence's own mod: it shows that essence's icon.
 export const tierLabel = (r: ModRow) => r.state === 'special' ? '' : r.state === 'on' ? (r.badge.replace(/^On item /, '') || 'On item') : (r.range || r.badge)
@@ -360,10 +360,10 @@ export function listLayout (rows: readonly ModRow[]): ListLayout {
   const odds = rows.some(r => (r.chance ?? 0) > 0 || (r.open ?? 0) > 0)
   return { caret, tier, tierW: tierWidth(rows, labels, special), odds }
 }
-// The tier column hugs its widest label (Guy, 20 Dec: no gap before the mod).
-// Labels are set small (11px in a 13px row: 0.85 of the row's ch); the item's
-// own tier sits in a chip (6px padding and a border each side); an essence row
-// shows a 20px icon.
+// The tier column hugs its widest label (no gap before the mod). Labels are
+// set small (11px in a 13px row: 0.85 of the row's ch); the item's own tier
+// sits in a chip (6px padding and a border each side); an essence row shows a
+// 20px icon.
 function tierWidth (rows: readonly ModRow[], labels: string[], special: boolean): string {
   const ch = (n: number) => Math.round(n * 0.85 * 100) / 100
   const text = Math.max(0, ...labels.filter((_, i) => rows[i].state !== 'on').map(l => l.length))

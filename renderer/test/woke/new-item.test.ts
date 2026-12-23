@@ -56,8 +56,8 @@ describe('newItemQuery', () => {
   })
 })
 
-// Guy's pick: a new league's transfigured gem gets a note, not a trade search
-// the trade site can't answer.
+// A new league's transfigured gem gets a note, not a trade search the trade
+// site can't answer.
 describe('a new transfigured gem', () => {
   const known = (name: string) => ['Ice Nova', 'Herald of Ash', 'Vaal Rain of Arrows'].includes(name)
   it('is a gem the data lacks named "<known gem> of <something>"', () => {

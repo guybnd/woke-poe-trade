@@ -231,11 +231,11 @@ function exactFirst<E> (query: string, sections: Array<ResultSection<E>>): Array
 }
 
 // The palette's result groups in order. A tool whose name starts with the
-// query (4 letters or more) leads, ahead of prices (Guy's pick B): "watcher"
-// opens the Watcher's Eye finder, "market" Market, not The Marketplace zone.
-// An item named exactly what was typed ("stacked deck") keeps its price first,
-// and "reg" stays Regal Orb. Otherwise prices and items lead and Tools come
-// after the lookup cards.
+// query (4 letters or more) leads, ahead of prices: "watcher" opens the
+// Watcher's Eye finder, "market" Market, not The Marketplace zone. An item
+// named exactly what was typed ("stacked deck") keeps its price first, and
+// "reg" stays Regal Orb. Otherwise prices and items lead and Tools come after
+// the lookup cards.
 export interface ResultSection<E> { label: string, entries: E[], capped?: boolean }
 export function arrangeSections<E> (query: string, parts: {
   answer: Array<ResultSection<E>>
@@ -264,7 +264,7 @@ export function arrangeSections<E> (query: string, parts: {
 
 // ---- a typo's closest name ----
 // When a search finds nothing (only the web rows), the name one or two
-// letters away (Guy's pick, Ctrl+Space polish 19 Dec): "three step asault"
+// letters away (Ctrl+Space polish 19 Dec): "three step asault"
 // finds Three-step Assault, "kaltenhat" Kaltenhalt. Letters only, so a
 // hyphen or a space counts for nothing. Up to 1 letter off for short
 // queries, 2 from 10 letters. A name the query is the start of, with a

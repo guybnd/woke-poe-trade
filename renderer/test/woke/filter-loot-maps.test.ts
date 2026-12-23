@@ -1,5 +1,5 @@
-// Maps on the Loot tab (Guy's Maps A, 2026-11-27): normal maps under the
-// tier slider hide; special maps keep NeverSink's rules above.
+// Maps on the Loot tab: normal maps under the tier slider hide; special
+// maps keep NeverSink's rules above.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -48,7 +48,7 @@ describe('maps on the Loot tab', () => {
     expect(normalizeCurrency({ mapFrom: 40 } as never).mapFrom).toBe(1)
   })
 
-  // Guy's P1: a normal map row of your own beats the slider either way.
+  // A normal map row of your own beats the slider either way.
   it('a tier row set to Always show or Always hide wins over the slider', () => {
     const items = { 'Map (Tier 10)': { supply: 1 }, 'Map (Tier 15)': { step: 0 as const } }
     const doc = parseFilter(REGULAR)
@@ -65,8 +65,8 @@ describe('maps on the Loot tab', () => {
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
   })
 
-  // Normal maps' Show it (Guy 2026-11-30): Always show / Always hide over the
-  // slider, a row set by hand still over that; By price estimate writes no floor.
+  // Normal maps' Show it: Always show / Always hide over the slider, a row set by
+  // hand still over that; By price estimate writes no floor.
   it('Normal maps Show it: Always show, Always hide and By price estimate', () => {
     const base = { ...defaultCurrency(), on: true, mapFrom: 14 }
     const always = parseFilter(REGULAR)

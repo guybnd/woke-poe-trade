@@ -1,5 +1,4 @@
-// Map history's pace (Guy's pick a3 A, 2026-12-20): each map's time against
-// your usual for it (usual.ts).
+// Map history's pace: each map's time against your usual for it (usual.ts).
 import { afterEach, describe, expect, it } from 'vitest'
 import { PACE_EVEN, mapPace } from '@/web/woke/session-story/history-days'
 import { usualFor } from '@/web/woke/session-story/usual'

@@ -111,8 +111,8 @@ function cacheNow (): Map<string, BaseInfo> {
 }
 
 // Bases that only exist as one unique (poewiki: can't drop as a base, the
-// unique can't be bricked into one). They have no art of their own, so
-// they show the unique's (Guy, 2026-12-01).
+// unique can't be bricked into one). They have no art of their own, so they
+// show the unique's.
 export const UNIQUE_ONLY: Readonly<Record<string, string>> = { 'Ring': 'Kalandra\'s Touch', 'Ruby Amulet': 'Star of Wraeclast' }
 
 export function baseInfo (name: string): BaseInfo {

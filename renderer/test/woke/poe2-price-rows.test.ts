@@ -175,9 +175,9 @@ describe('PoE 2 price check rows', () => {
     expect(req(map).query.filters!.map_filters.filters.map_revives).toEqual({ min: expect.any(Number) })
   })
 
-  // Bug hunt follow-up (WOKEPOET-869): the in-game copy reads "+26% to Monster
-  // Critical Damage Bonus", trade2 lists the stat as "Monsters have #% Critical
-  // Damage Bonus". The line was unread, so it could not be searched.
+  // Bug hunt follow-up: the in-game copy reads "+26% to Monster Critical Damage
+  // Bonus", trade2 lists the stat as "Monsters have #% Critical Damage Bonus".
+  // The line was unread, so it could not be searched.
   it("reads a waystone's Monster Critical Damage Bonus line and searches it", () => {
     const { item, stats } = rowsOf('RareMap.txt')
     expect(item.unknownModifiers).toEqual([])

@@ -1,6 +1,6 @@
-// Tag icons (Guy's pick B, 2026-12-20, WOKEPOET-1118): every tag a screen
-// shows draws the matching passive art from the loaded game's own tree, in
-// PoE 1 and PoE 2, and no two tags in one set share an icon.
+// Tag icons: every tag a screen shows draws the matching passive art from
+// the loaded game's own tree, in PoE 1 and PoE 2, and no two tags in one
+// set share an icon.
 import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'

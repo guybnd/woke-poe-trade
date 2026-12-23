@@ -1,6 +1,6 @@
-// Craft's Anoint (PoE 1) / Instil (PoE 2) row on amulets (Guy, 18 Dec, pick A):
-// the copy's notable is on the card; search a notable, see its three oils or
-// emotions, click it to put it on the amulet as a step.
+// Craft's Anoint (PoE 1) / Instil (PoE 2) row on amulets: the copy's notable is
+// on the card; search a notable, see its three oils or emotions, click it to
+// put it on the amulet as a step.
 import { test, expect, type Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

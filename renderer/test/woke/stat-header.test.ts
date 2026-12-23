@@ -1,5 +1,5 @@
-// The weapon/armour stat header (Guy's pick F1): DPS split and total with
-// chaos, roll bar fill, and which filters each number picks.
+// The weapon/armour stat header: DPS split and total with chaos, roll bar
+// fill, and which filters each number picks.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
@@ -119,7 +119,7 @@ describe('buildStatHeader', () => {
     expect(m.bigs[0].filter).toBe(prop('item.physical_dps'))
     // Its hover names what it really searches.
     expect(m.bigs[0].name).toBe('Physical DPS')
-    // One damage type: no legend line repeating the big number (Guy's compact pick A, Dec 12).
+    // One damage type: no legend line repeating the big number.
     expect(m.legend).toEqual([])
     expect(m.bigs[0].fill).not.toBeNull()
   })
@@ -158,7 +158,7 @@ describe('buildStatHeader', () => {
     expect(prop('item.armour')?.hidden).toBe('hide_variable_by_base_percentile_only')
     const m = buildStatHeader(item, stats)!
     const armour = m.bigs.find(c => c.key === 'armour')!
-    // A corruption or enchant can still raise it (Guy's call).
+    // A corruption or enchant can still raise it.
     expect(armour.filter).toBe(prop('item.armour'))
     expect(armour.fixed).toBe(true)
     pickFixed(armour.filter!)

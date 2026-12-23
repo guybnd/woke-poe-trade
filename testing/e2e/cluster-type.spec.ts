@@ -1,5 +1,5 @@
-// A cluster jewel's title picks another size and type to search (WOKEPOET-366).
-// Picking never searches; Search does, once.
+// A cluster jewel's title picks another size and type to search. Picking never
+// searches; Search does, once.
 import { test, expect, fixtureText } from './harness'
 import { poe2League, poe2Item, routePoe2 } from './poe2-world'
 
@@ -25,7 +25,7 @@ test('a cluster jewel title picks a size and type, typed or clicked, and only Se
   const drop = panel.locator('.w-ctp-drop')
   await expect(drop.getByRole('tab', { name: 'Large', selected: true })).toBeVisible()
   await expect(drop.getByRole('option')).toHaveCount(17)
-  // The copied type is marked by a gold dot, not a word (Guy's pick A, jewel polish).
+  // The copied type is marked by a gold dot, not a word (jewel polish).
   const own = drop.getByRole('option', { name: /Fire Damage/ }).locator('[data-cluster-own]')
   await expect(own).toHaveText('•')
   await expect(own).toHaveAttribute('title', "Your jewel's type")

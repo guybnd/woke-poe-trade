@@ -1,6 +1,6 @@
-// A Loot row's stack bar (Guy's pick C3, 2026-11-29): one bar from a single
-// item to a full stack, each piece the step those piles get. It replaces the
-// row of "Hidden 1–4 · Hidden 5+ (Small off)" chips.
+// A Loot row's stack bar: one bar from a single item to a full stack, each
+// piece the step those piles get. It replaces the row of "Hidden 1–4 ·
+// Hidden 5+ (Small off)" chips.
 import type { CStep } from './currency-settings'
 
 // `off`: the piles would get a step that's turned off, so they hide.

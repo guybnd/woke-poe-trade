@@ -1,5 +1,5 @@
-// PoE 2's item reader (parser/poe2/steps.ts, WOKEPOET-731) on real PoE 2
-// copies (testing/fixtures/poe2, from Exiled Exchange 2's tests).
+// PoE 2's item reader (parser/poe2/steps.ts) on real PoE 2 copies
+// (testing/fixtures/poe2, from Exiled Exchange 2's tests).
 import { describe, it, expect, beforeAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'

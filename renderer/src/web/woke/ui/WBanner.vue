@@ -7,9 +7,9 @@
 </template>
 
 <script setup lang="ts">
-// A one-line message above a panel's content (pick E1): what went wrong in
-// plain words, plus one fix button in the `actions` slot. Keep the last good
-// data visible below it, dimmed with `.w-stale`.
+// A one-line message above a panel's content: what went wrong in plain
+// words, plus one fix button in the `actions` slot. Keep the last good data
+// visible below it, dimmed with `.w-stale`.
 import { computed } from 'vue'
 
 const props = withDefaults(defineProps<{ tone?: 'error' | 'warn' | 'info' }>(), { tone: 'error' })

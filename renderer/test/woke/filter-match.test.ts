@@ -21,7 +21,7 @@ function parsedFacts (text: string): ItemFacts {
 const ALL = [...CLASS_ITEMS, ...STATE_ITEMS]
 
 // NeverSink 8.21's 3.30 item tier and Fated mark: no copy shows them until we
-// read them from a real 3.30 copy (WOKEPOET-153), so a rule with them stays open.
+// read them from a real 3.30 copy, so a rule with them stays open.
 const UNREAD_330 = ['UnidentifiedItemTier', 'Fated']
 const undecidedKeys = (m: { uncertain: Array<{ conditions: Array<{ condition: { key: string }, result: boolean | null }> }> }) =>
   m.uncertain.flatMap(u => u.conditions.filter(c => c.result === null).map(c => c.condition.key))

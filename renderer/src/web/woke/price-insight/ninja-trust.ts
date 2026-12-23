@@ -1,10 +1,9 @@
 // How far to trust poe.ninja's price for one item, on the instant card (Ctrl+D)
-// and the price check's cached verdict (WOKEPOET-534). The same checks Net
-// worth uses before it counts a price (net-worth/valuation.ts holdJump), here
-// without a last read to compare with: a price poe.ninja has on one day only
-// (checked against the last saved daily price, not Net worth's last solid
-// read), a sudden step up from the item's usual price, or a thin market.
-// Pure: no Vue or IO.
+// and the price check's cached verdict. The same checks Net worth uses before
+// it counts a price (net-worth/valuation.ts holdJump), here without a last read
+// to compare with: a price poe.ninja has on one day only (checked against the
+// last saved daily price, not Net worth's last solid read), a sudden step up
+// from the item's usual price, or a thin market. Pure: no Vue or IO.
 import { HOLD_RATIO } from '../shared/price-trust'
 import type { NinjaDoubt } from '../shared/price-trust'
 import { thinText } from '../shared/thin-market'

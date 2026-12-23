@@ -1,4 +1,4 @@
-// Guy's compact price check picks (12 Dec, from his PoE 2 Rampart Raptor screenshot):
+// Guy's compact price check picks (from his PoE 2 Rampart Raptor screenshot):
 // - the facts (loot filter mark, dust) ride the switches' row: two lines under the name, not three;
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
@@ -97,7 +97,7 @@ for (const c of CASES) {
       win.evaluate(el => getComputedStyle(el).getPropertyValue('--w-label').trim())
     ])
     if (labelFont) expect(barFont.replace(/["']/g, '')).toContain(labelFont.replace(/["']/g, '').split(',')[0].trim())
-    // Each priced row names its coin in a short word (pick B).
+    // Each priced row names its coin in a short word.
     const word = win.locator('[data-coin-word]').first()
     await expect(word).toBeVisible({ timeout: 15_000 })
     await expect(word).toHaveText(/^(ex|c|div)$/)

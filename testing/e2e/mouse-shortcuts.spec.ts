@@ -1,4 +1,4 @@
-// Mouse shortcuts in the overlay (WOKEPOET-1039), both games:
+// Mouse shortcuts in the overlay, both games:
 // - Ctrl+click a price check mod line searches it alone, and Ctrl shows a lens;
 // - paint to tick: hold on a mod and sweep, the mods glow, release sets them all;
 // - middle-click a listing copies the trade site's whisper;

@@ -7,7 +7,7 @@ export function unknownKeys (m: BlockMatch): string[] {
   return [...new Set(m.conditions.filter(c => c.result === null).map(c => c.condition.key))]
 }
 
-// "If Vaal: 2 earlier rules" (Guy 2026-12-16; it was two lines of "can't tell
+// "If Vaal: 2 earlier rules" (it was two lines of "can't tell
 // HasVaalUniqueMod from the copy").
 const KEY_WORD: Record<string, string> = { HasVaalUniqueMod: 'Vaal', IsVaalUnique: 'Vaal', Corrupted: 'corrupted', Mirrored: 'mirrored', Identified: 'identified', Scourged: 'scourged', Foulborn: 'Foulborn' }
 export function maybeLabel (matches: readonly BlockMatch[]): string {

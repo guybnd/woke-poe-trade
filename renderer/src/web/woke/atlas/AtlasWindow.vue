@@ -104,9 +104,9 @@
           @retry="retryAtlasData(config.dataUrl)" @search="pasteSearch" />
       </template>
 
-      <!-- Closing with unsaved trees (pick W1): ask first. Closing without
-           saving keeps the edits as drafts, like before. On the overlay's
-           layer, so it's on screen whatever the window's size or place. -->
+      <!-- Closing with unsaved trees: ask first. Closing without saving
+           keeps the edits as drafts, like before. On the overlay's layer,
+           so it's on screen whatever the window's size or place. -->
       <Teleport to="body">
         <div v-if="asking && askList.length" :class="$style.scrim" @mousedown.self.stop="keepEditing">
           <div ref="askBox" :class="$style.ask" class="w-surface" role="alertdialog" aria-modal="true" aria-labelledby="atlas-unsaved-title" @keydown="askKeys">
@@ -563,8 +563,8 @@ async function fetchProxied (url: string): Promise<string> {
 
 const shotTray = shallowRef<{ add: (files: Iterable<File>) => boolean, clear: () => void }>()
 const shotRead = shallowRef<ShotRead | null>(null)
-// The imported strategy's name (Guy: "allow to set a name"). Empty: the
-// guide's own name, else "From screenshot" / "Imported tree".
+// The imported strategy's name ("allow to set a name"). Empty: the guide's
+// own name, else "From screenshot" / "Imported tree".
 const importName = shallowRef('')
 watch(importOpen, (on) => { if (!on) { shotRead.value = null; importName.value = '' } })
 

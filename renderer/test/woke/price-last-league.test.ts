@@ -1,7 +1,7 @@
-// Same day, last league on the price history chart (WOKEPOET-912): last
-// league's poe.ninja prices, lined up by league day, on the chart's scale.
-// Real league dates (Allflame 3.29, Covens 3.30), real poe.ninja answers for
-// Allflame (testing/fixtures/ninja-history), real items from both games.
+// Same day, last league on the price history chart: last league's poe.ninja
+// prices, lined up by league day, on the chart's scale. Real league dates
+// (Allflame 3.29, Covens 3.30), real poe.ninja answers for Allflame
+// (testing/fixtures/ninja-history), real items from both games.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as Data from '@/assets/data'
@@ -123,7 +123,7 @@ describe('lined up by league day', () => {
     expect(line.points).toHaveLength(18)
     for (const p of line.points) expect(leagueDay(COVENS, p.ts)).toBeLessThanOrEqual(18)
     expect(leagueDay(COVENS, line.points[0].ts)).toBe(1)
-    // Allflame's day 9 price (2 August) sits on Covens day 9.
+    // Allflame's day 9 price sits on Covens day 9.
     const day9 = line.points.find(p => leagueDay(COVENS, p.ts) === 9)!
     expect(day9.chaos).toBe(11631)
     expect(leagueDay(ALLFLAME, day9.ts - (COVENS - ALLFLAME))).toBe(9)

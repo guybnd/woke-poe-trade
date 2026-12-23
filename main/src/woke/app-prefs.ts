@@ -41,11 +41,11 @@ export interface AppPrefs {
   poe2StashExcludeChosen: boolean
   // Draw the overlay with the graphics card (needs a restart). Off by default
   // again since 22 Dec 2026: with the game holding the graphics card, every
-  // GPU-drawn overlay frame waited ~31 ms to be shown (Guy's RTX 3090 at
-  // 2560x1440: 28 fps drags); drawn without it, the same drag ran at the
-  // monitor's 200 Hz for ~1 CPU core while moving, nothing when still. On
-  // between 1.330.10 and then; some systems also turned the whole game screen
-  // black with it (upstream issue #818). The tray icon's checkbox switches it.
+  // GPU-drawn overlay frame waited ~31 ms to be shown (28 fps drags); drawn
+  // without it, the same drag ran at the monitor's 200 Hz for ~1 CPU core
+  // while moving, nothing when still. On between 1.330.10 and then; some
+  // systems also turned the whole game screen black with it (upstream issue
+  // #818). The tray icon's checkbox switches it.
   gpuDrawing: boolean
   // The player set gpuDrawing themselves. Older files saved every key, so a
   // saved value there (true or false) is an old default, not a choice, and

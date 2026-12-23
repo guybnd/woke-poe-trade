@@ -1,8 +1,7 @@
 // PoE 1 special-item panels on the price check: an Inscribed Ultimatum's deal
-// (WOKEPOET-907) and a Chronicle of Atzoatl's rooms (WOKEPOET-908). The
-// Ultimatum copies are real PoE 1 items from the trade site (2026-12-03), in
-// the game's copy layout. PoE 2's Inscribed Ultimatum (a real copy) has no
-// deal and never gets either panel.
+// and a Chronicle of Atzoatl's rooms. The Ultimatum copies are real PoE 1
+// items from the trade site, in the game's copy layout. PoE 2's Inscribed
+// Ultimatum (a real copy) has no deal and never gets either panel.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { readUltimatum, unitPrice, valueDeal } from '@/web/woke/special-items/ultimatum'

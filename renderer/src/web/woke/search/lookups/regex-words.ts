@@ -1,8 +1,8 @@
-// "regex movement speed 25" in Ctrl+Space (Guy's picks, 17 Dec): a stash or
-// vendor search string for a stat, at or above a number, ready to copy (the
-// game's search box takes up to 50 characters). PoE 1 and PoE 2, each in its
-// own words; PoE 2's strings carry no "+" (the Regex library's starters'
-// rule). Plain functions, so they test without the palette.
+// "regex movement speed 25" in Ctrl+Space: a stash or vendor search string
+// for a stat, at or above a number, ready to copy (the game's search box
+// takes up to 50 characters). PoE 1 and PoE 2, each in its own words; PoE
+// 2's strings carry no "+" (the Regex library's starters' rule). Plain
+// functions, so they test without the palette.
 import type { Lookup } from './types'
 
 export type RegexGame = 'poe1' | 'poe2'

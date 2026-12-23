@@ -1,6 +1,6 @@
 // scripts/game-data/source.mjs: launch-day mode, where the game data builds
 // read a local Steam install. The patch server replies are real captures
-// (2026-12-03) from each game's patch server.
+// from each game's patch server.
 import { describe, expect, it } from 'vitest'
 import * as source from '../../../scripts/game-data/source.mjs'
 

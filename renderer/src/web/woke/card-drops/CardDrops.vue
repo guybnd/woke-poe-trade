@@ -9,8 +9,8 @@
       <span v-if="compact && !maps.length && !facts.other.length" class="w-dim">{{ facts.disabled ? 'no longer drops' : 'no verified source yet' }}</span>
       <!-- One line on the small card: the first source, the rest on hover. -->
       <span v-if="compact && facts.other.length" :class="$style.more" :title="facts.other.join('\n')">{{ compactOther }}</span>
-      <!-- How rare it is, by drop weight (Guy 2026-11-24): the full view has it in its head line. -->
-      <!-- "1 in 178k" and a Stacked Deck: per deck opened, not per card in a map (Guy, 2026-11-29). -->
+      <!-- How rare it is, by drop weight: the full view has it in its head line. -->
+      <!-- "1 in 178k" and a Stacked Deck: per deck opened, not per card in a map. -->
       <span v-if="compact && rarity" :class="[$style.more, $style.rarity]" :title="rarityWords(facts.oneIn!)" data-card-rarity>{{ oneInText(facts.oneIn!) }}<img v-if="deckIcon" :src="deckIcon" alt="stacked decks" :class="$style.deck"><template v-else> stacked decks</template></span>
     </div>
     <template v-if="!compact">
@@ -19,7 +19,7 @@
         {{ facts.disabled ? 'Not in the game right now.' : 'Divcord has no verified source for this card yet.' }}
       </div>
       <div :class="$style.foot">
-        <!-- The sources as chips, what each gives in its tip; "1 in N" is explained on each map's number (Guy's pick c1). -->
+        <!-- The sources as chips, what each gives in its tip; "1 in N" is explained on each map's number. -->
         <span :class="$style.sources"><WChip v-for="s in CARD_DROP_SOURCES" :key="s.name" :title="s.tip" data-card-drop-source>{{ s.name }}</WChip></span>
         <WButton size="sm" icon="fas fa-external-link-alt" title="Open this card on Divcord" @click="open">Divcord</WButton>
       </div>
@@ -63,7 +63,7 @@ const rarity = computed(() => rarityText(facts.value))
 const maps = computed(() => {
   const d = data.value
   if (!d || !facts.value) return []
-  // Likeliest first (Guy's pick, veteran review 2026-11-24).
+  // Likeliest first (veteran review 2026-11-24).
   return mapsByChance(d, props.name, facts.value.maps).map(m => ({ ...m, tip: mapTip(d, m.name, price, chaos => formatChaos(chaos, divine.value)) }))
 })
 

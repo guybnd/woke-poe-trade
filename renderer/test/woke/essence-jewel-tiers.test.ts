@@ -1,4 +1,4 @@
-// PoE 1 tier data gaps (data hunt 2026-12-20, Guy's picks):
+// PoE 1 tier data gaps (data hunt 2026-12-20):
 // - Lines only an Essence adds (Essence of Horror's "Socketed Gems deal #% more
 //   Elemental Damage", Insanity's Onslaught, the Desolation set) matched no
 //   tier row, so a PoB or character item's line showed no tier and no source.

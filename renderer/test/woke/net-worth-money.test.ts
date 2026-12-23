@@ -25,7 +25,7 @@ const { default: NetWorthPanel } = await import('@/web/woke/net-worth/NetWorthPa
 const { default: NetWorthCard } = await import('@/web/woke/net-worth/NetWorthCard.vue')
 const { default: WidgetSalesPoe2 } = await import('@/web/woke/net-worth/WidgetSalesPoe2.vue')
 
-// PoE 1: a divine at 400c. PoE 2 (poe.ninja, 19 Dec): 1 div = 19.7c = 275 ex.
+// PoE 1: a divine at 400c. PoE 2 (poe.ninja): 1 div = 19.7c = 275 ex.
 const DIV1 = 400
 const DIV2 = 19.7
 const EX2 = 19.7 / 275

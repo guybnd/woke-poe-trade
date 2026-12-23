@@ -41,7 +41,7 @@ export interface LookupTableRow {
   cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[], hi?: boolean }>
   chaos?: number | null
   // Every tier of the row's mod, best first: a click on the row opens them
-  // under it (a base's affixes, Guy 12 Dec).
+  // under it (a base's affixes).
   ladder?: LadderRow[]
 }
 

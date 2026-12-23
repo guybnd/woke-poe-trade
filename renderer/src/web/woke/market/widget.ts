@@ -6,7 +6,7 @@ import type { MarketSort } from './browser'
 import type { PriceRange } from './ranges'
 
 export const MARKET_TRACKER_TYPE = 'woke-market-tracker'
-// A separate Market window existed briefly (2026-11-15) before the Prices tab;
+// A separate Market window existed briefly before the Prices tab;
 // foldMarketWindow merges it back.
 
 export type MoverPeriod = '6h' | '24h' | '7d'
@@ -21,10 +21,10 @@ export interface WatchedItem {
   type: string
   name: string
   variant: string
-  // Alert when the price goes above / below these, in divines (Guy's pick
-  // typed A, 2026-12-19): typed in the player's unit, kept in divines so an
-  // alert means the same later in a league. The Divine Orb's own, always 1
-  // div, in chaos (alertScale). null = off.
+  // Alert when the price goes above / below these, in divines: typed in the
+  // player's unit, kept in divines so an alert means the same later in a
+  // league. The Divine Orb's own, always 1 div, in chaos (alertScale). null
+  // = off.
   aboveDiv?: number | null
   belowDiv?: number | null
   // Before: the same in chaos (PoE 1) or exalts (PoE 2; an Exalted Orb's own
@@ -64,7 +64,7 @@ export interface MarketTrackerWidget extends Widget {
   minChaos: number
   typeFilter: string
   watchlist: WatchedItem[]
-  // No longer read (2026-12-19): moves follow the player's unit pick (small-unit.ts).
+  // No longer read: moves follow the player's unit pick (small-unit.ts).
   unit?: 'chaos' | 'div'
   // Show items poe.ninja barely saw trade on.
   showThin?: boolean
@@ -83,9 +83,9 @@ export interface MarketTrackerWidget extends Widget {
   poe2?: MarketGameState
 }
 
-// What each game keeps to itself. minDiv: Movers' lowest price, in divines
-// (2026-12-19). Before, minChaos: chaos in PoE 1, exalts in PoE 2; left
-// behind, so the lowest price starts again at MIN_DIV (Guy's pick move C).
+// What each game keeps to itself. minDiv: Movers' lowest price, in divines.
+// Before, minChaos: chaos in PoE 1, exalts in PoE 2; left behind, so the
+// lowest price starts again at MIN_DIV.
 export interface MarketGameState {
   watchlist: WatchedItem[]
   minChaos: number

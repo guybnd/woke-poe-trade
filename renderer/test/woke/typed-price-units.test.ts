@@ -1,6 +1,5 @@
-// Typed prices in the player's unit, kept in divines (Guy's pick typed A,
-// 2026-12-19): the shared helper, and the Market tracker's alerts and lowest
-// price, in PoE 1 and PoE 2.
+// Typed prices in the player's unit, kept in divines: the shared helper, and
+// the Market tracker's alerts and lowest price, in PoE 1 and PoE 2.
 import { afterEach, describe, expect, it } from 'vitest'
 import { divToTyped, priceText, setDivineRate, setExaltRate, setSmallUnitPick, typedNumber, typedToDiv, typedUnit, typedWord } from '@/web/woke/ui/small-unit'
 import { alertScale, checkAlert, migrateAlerts, MIN_DIV, minDivOf } from '@/web/woke/market/widget'

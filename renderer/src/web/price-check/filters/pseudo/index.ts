@@ -108,9 +108,9 @@ const TOTALS: Total[] = [
   { pseudo: stat('+# total maximum Energy Shield'), stats: [{ ref: stat('+# to maximum Energy Shield') }] },
   { pseudo: stat('+#% total Attack Speed'), stats: [{ ref: stat('#% increased Attack Speed') }] },
   { pseudo: stat('+#% total Cast Speed'), stats: [{ ref: stat('#% increased Cast Speed') }] },
-  // No Movement Speed total (Guy, 2026-12-19): the site's pseudo adds a rune,
-  // enchant or implicit to the mod, so a 35% search listed 30% boots with a
-  // 5% rune. The row searches the boots' own mod instead.
+  // No Movement Speed total: the site's pseudo adds a rune, enchant or
+  // implicit to the mod, so a 35% search listed 30% boots with a 5% rune. The
+  // row searches the boots' own mod instead.
 
   { pseudo: stat('#% total increased Physical Damage'), stats: [{ ref: stat('#% increased Global Physical Damage') }] },
   {

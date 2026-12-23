@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- a component's own setup state */
-// The Craft window's own part of changing an item by hand (Guy, 24 Dec): the
-// base a unique goes back to, and a copied corrupted item's own implicits.
+// The Craft window's own part of changing an item by hand: the base a unique
+// goes back to, and a copied corrupted item's own implicits.
 import { vi, describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { reactive } from 'vue'
 import * as Data from '@/assets/data'

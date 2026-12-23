@@ -1,7 +1,6 @@
 // The currencies the exchange view (TradeBulk.vue) shows offers in, one
 // segment each. PoE 1: chaos and divines. PoE 2 pays in exalts first, then
-// divines, then chaos (Guy's pick P2 A, 2026-12-01), and leads with exalts.
-// Pure, no Vue.
+// divines, then chaos, and leads with exalts. Pure, no Vue.
 import { median } from '../shared/numbers'
 
 export type BulkCurr = 'xchgChaos' | 'xchgStable' | 'xchgExalt'
@@ -81,7 +80,7 @@ export function bulkAmount (value: number): string {
 const JUNK_OVER_NINJA = 20
 
 /**
- * Offers without the junk asks (Guy's pick Z, WOKEPOET-768): a currency tab's
+ * Offers without the junk asks: a currency tab's
  * leftover note asks 1 div for one chaos, and a few of those outvote the real
  * market. Without a poe.ninja price nothing is dropped.
  */
@@ -128,7 +127,7 @@ function sidePrice (offers: readonly BulkOffer[], need: number): { sellers: numb
 /**
  * Which currency's offers to show first: the cheaper, compared in chaos.
  * Sellers asking divines often want "1 div" for items worth a few chaos, so the
- * side with more offers isn't the price (WOKEPOET-487). Without a rate, or
+ * side with more offers isn't the price. Without a rate, or
  * without offers, the side with more offers. Ties go to the side listed first.
  * `need`: how many you hold, so sellers with a handful don't set the price of a stack.
  */

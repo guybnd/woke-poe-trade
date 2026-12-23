@@ -49,8 +49,8 @@
           <div v-if="t17Kept" class="w-warn text-xs w-full">T17 picks are kept but left out of the search. Checking a T17 map still flags them.</div>
         </div>
         <div :class="$style.list" class="w-scroll">
-          <!-- What each mod adds, in columns under the game's art (Guy's pick A,
-               map mods polish 2026-12-19): the numbers line up row to row. -->
+          <!-- What each mod adds, in columns under the game's art: the numbers
+               line up row to row. -->
           <div v-if="showColumns" :class="[$style.row, $style.colHead]" data-testid="map-mods-columns">
             <span class="w-rate" :class="$style.ghost" />
             <span class="flex-1 min-w-0 w-faint">Mod</span>
@@ -98,8 +98,8 @@
           @trim="setSearchOption(profile, mode, { autoTrim: $event })"
           @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
 
-        <!-- Rewards (Guy's pick A, map mods polish 2026-12-19): each stat with its
-             art, the every / any one switch beside the heading, the how-to in the (i). -->
+        <!-- Rewards: each stat with its art, the every / any one switch beside the
+             heading, the how-to in the (i). -->
         <section v-if="mode === 'maps'" ref="rewardsEl" :class="[$style.pane, { [$style.flash]: flash }]" data-testid="map-rewards-table">
           <div class="flex items-center gap-2">
             <span class="w-group-label" style="padding: 0;">Rewards</span>
@@ -189,8 +189,8 @@ const MINS_MODE_OPTIONS = [
   { value: 'any', label: 'Any one' }
 ]
 const MIN_KEYS: MinStat[] = ['quantity', 'rarity', 'packSize', 'currency', 'scarabs', 'maps', 'divCards', 'quality']
-// The hint line that sat above the table lives here now (Guy's pick A, map
-// mods polish 2026-12-19), with the juice score's own help.
+// The hint line that sat above the table lives here now, with the juice
+// score's own help.
 const REWARDS_HELP = 'What you want from a map.\n' +
   '- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n' +
   '- **Must meet every / any one**: all the minimums you set, or just one of them.\n' +
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
 }
 .ghost { visibility: hidden; }
 .modText { line-height: 1.35; }
-/* Fixed columns so the numbers line up row to row (pick A). */
+/* Fixed columns so the numbers line up row to row. */
 .num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
 .moreCol { width: 3.8em; gap: 2px; color: var(--w-accent); font-weight: 600; }
 .nums { display: flex; flex: none; gap: 8px; width: calc(3 * 2.6em + 3.8em + 24px); }

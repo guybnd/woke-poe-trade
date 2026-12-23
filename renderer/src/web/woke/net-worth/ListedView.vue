@@ -1,6 +1,6 @@
 <template>
   <div v-table-keys :class="$style.body" data-listed @table-search="search.onAsk">
-    <!-- The quiet refresh, said where it acts (Guy: "should be clear on the page"). -->
+    <!-- The quiet refresh, said where it acts ("should be clear on the page"). -->
     <section v-if="poe2" :class="$style.autoLine" data-listed-poe2-source>
       <span class="w-dim text-xs" title="Each hourly sync reads priced items again: a reprice shows on the next. A new note on an item already read shows within a day. Listed days are rough">From your public tabs' price notes · synced hourly, so listed days are rough</span>
       <span class="w-dim text-xs">{{ doc ? `Synced ${agoPhrase(doc.readAt)}` : 'Not synced yet' }}</span>
@@ -272,8 +272,8 @@ function checkTitle (r: PendingRow) {
   ]
   return lines.join('\n')
 }
-// Reprice (Guy's R1): the price check opens on the listing, and its foot
-// sets a new price, shown here until a read sees it.
+// Reprice: the price check opens on the listing, and its foot sets a new
+// price, shown here until a read sees it.
 function targetOf (r: PendingRow) {
   const t = checkDoc.value?.targets?.[r.item.id]
   return targetOpen(t, r.item) ? t : null

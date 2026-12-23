@@ -1,7 +1,7 @@
 // The League price chart falls back to poe.ninja's own daily prices when the
-// Market module saved none (WOKEPOET-922). Real poe.ninja answers for the
-// running leagues (testing/fixtures/ninja-history: Covens in PoE 1, Runes of
-// Aldur in PoE 2, saved 2026-12-03) and real items from both games.
+// Market module saved none. Real poe.ninja answers for the running leagues
+// (testing/fixtures/ninja-history: Covens in PoE 1, Runes of Aldur in PoE 2,
+// saved 2026-12-03) and real items from both games.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as Data from '@/assets/data'
@@ -110,7 +110,7 @@ describe('where it asks', () => {
     expect(detailsUrls('Covens', 'DivinationCard', 'the-doctor')[0]).toContain('poe1/api/economy/exchange/current/details')
     const { POE2_EXCHANGE_TYPES } = await import('@/web/background/poe2/ninja')
     expect(detailsUrls('Runes of Aldur', 'UncutGems', 'uncut-skill-gem-level-19', 'poe2', POE2_EXCHANGE_TYPES)).toEqual(['poe.ninja/poe2/api/economy/exchange/current/details?league=Runes%20of%20Aldur&type=UncutGems&id=uncut-skill-gem-level-19'])
-    // poe.ninja's PoE 2 unique pages have no details endpoint (404, 2026-12-03).
+    // poe.ninja's PoE 2 unique pages have no details endpoint (404).
     expect(detailsUrls('Runes of Aldur', 'UniqueAccessory', 'mageblood-heavy-belt', 'poe2', POE2_EXCHANGE_TYPES)).toEqual([])
   })
 })

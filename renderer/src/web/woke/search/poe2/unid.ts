@@ -1,6 +1,6 @@
 // "unid <base>" in PoE 2's Ctrl+Space: every unique an unidentified one on
-// that base can be, with prices, the ones that can't drop last and dim (Guy's
-// pick B: the base list only). A provider of registry.ts.
+// that base can be, with prices, the ones that can't drop last and dim (the
+// base list only). A provider of registry.ts.
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR } from '@/assets/data'

@@ -79,7 +79,7 @@ describe('PoE 2 unique and item prices', () => {
 
   it('puts a unique\'s plain base first, so its name alone never reads a runic copy\'s price', () => {
     // A lookup by name takes the block's first row (Constricting Command's
-    // hover showed a Runemastered Viper Cap's price, 13 Dec).
+    // hover showed a Runemastered Viper Cap's price).
     const block = denseBlock('UniqueWeapon', itemRows('UniqueWeapon', reply('UniqueWeapons'))!)
     const at = block.indexOf('{"name":"Hysseg\'s Claw"')
     expect(JSON.parse(block.slice(at, block.indexOf('}', at) + 1)).variant).toBe('Familial Talisman')
@@ -138,7 +138,7 @@ describe('loading every PoE 2 category', () => {
   })
 
   // The divine rate came only from the Currency reply: when that one failed
-  // and the rest answered, every listing in divines lost its price (14 Dec).
+  // and the rest answered, every listing in divines lost its price.
   it('the Divine and Exalted Orb come from another reply\'s rates when Currency fails', async () => {
     const blob = await loadPoe2Overviews('NoCurrency', server({ Runes: 'Runes' }), memoryStore(), T0)
     expect(JSON.parse(blob).overviews.map((o: { type: string }) => o.type)).toEqual(['Runes', 'Currency'])

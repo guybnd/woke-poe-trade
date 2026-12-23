@@ -15,8 +15,8 @@ test('a new league\'s unique is searched by name until the item data has it', as
   expect(JSON.parse(posted!.body).query).toMatchObject({ name: 'Veilwoven Grasp', type: 'Vaal Gauntlets' })
 })
 
-// Guy's pick: a new transfigured gem gets a note and no trade search, which
-// the trade site can't answer until the item data knows the gem.
+// A new transfigured gem gets a note and no trade search, which the trade
+// site can't answer until the item data knows the gem.
 test('a new transfigured gem shows a note and searches nothing', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items-new-league/gem-transfigured.txt')

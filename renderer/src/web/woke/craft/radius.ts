@@ -1,7 +1,7 @@
 // PoE 2 radius jewels (Time-Lost) repeat "Notable/Small Passive Skills in
 // Radius also grant" on every mod. Craft's lists show a short Notable or Small
-// tag instead, so the part that differs leads (Guy, 20 Dec, pick B); the item
-// card keeps the game's full wording.
+// tag instead, so the part that differs leads; the item card keeps the game's
+// full wording.
 export type RadiusKind = 'Notable' | 'Small'
 export interface RadiusLine { kind: RadiusKind | null, lead: string, rest: string }
 

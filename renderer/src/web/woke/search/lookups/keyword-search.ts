@@ -1,10 +1,10 @@
-// Keyword search in Ctrl+Space (Guy, 19 Dec): type one of the game's tooltip
-// keywords ("onslaught", "blind") and get its card: the game's own definition,
-// then everything that mentions it (uniques, mods, gems, passives, other
-// keywords). A line mentions a keyword where the tooltip would underline it
-// (keywords.ts), so "Blinded" and "Blinds" count for Blind, and a plain word
-// that only looks like it doesn't. PoE 1 and PoE 2: each game's palette hands
-// in its own keywords and sources. Plain functions, tested without the palette.
+// Keyword search in Ctrl+Space: type one of the game's tooltip keywords
+// ("onslaught", "blind") and get its card: the game's own definition, then
+// everything that mentions it (uniques, mods, gems, passives, other keywords).
+// A line mentions a keyword where the tooltip would underline it (keywords.ts),
+// so "Blinded" and "Blinds" count for Blind, and a plain word that only looks
+// like it doesn't. PoE 1 and PoE 2: each game's palette hands in its own
+// keywords and sources. Plain functions, tested without the palette.
 import { shallowRef } from 'vue'
 import type { KeywordInfo, Keywords } from '../../ui/tooltip/keywords'
 import type { Lookup, LookupCard, LookupContext, LookupRow, LookupSection } from './types'

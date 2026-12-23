@@ -1,7 +1,7 @@
-// The summary a run shows when it stops (pick W1 + T1): how it did against
-// your other runs of the same name, the best drops, each map's time with its
-// deaths, what the kit cost against what it kept, and up to three tips that
-// the numbers back. A run with nothing to say gets no tips. Pure: no Vue, no IO.
+// The summary a run shows when it stops: how it did against your other runs of
+// the same name, the best drops, each map's time with its deaths, what the kit
+// cost against what it kept, and up to three tips that the numbers back. A run
+// with nothing to say gets no tips. Pure: no Vue, no IO.
 //
 // Loot can't be pinned to a map (the stash is read every few minutes), so a
 // tip never says which map or scarab paid. Kits are compared across runs,
@@ -85,8 +85,8 @@ export const HIDEOUT_SHARE = 0.25
 export const KIT_COMPARE_MIN = 3
 
 // The things that came in worth showing, currency included, each orb its own
-// tile (Guy's pick, 30 Nov: its count also holds trades and sales). Map-cost
-// items are restocks, but a special map (Nightmare, Valdo...) is a drop.
+// tile (its count also holds trades and sales). Map-cost items are restocks,
+// but a special map (Nightmare, Valdo...) is a drop.
 function dropRows (run: Run, mapCostKeys?: ReadonlySet<string>): SummaryDrop[] {
   const { came } = tallyRows(run)
   const out: SummaryDrop[] = []
@@ -143,7 +143,7 @@ function spending (run: Run, runs: number, mapCostKeys?: ReadonlySet<string>): {
   return { chaos, on }
 }
 
-// ---------- tips (pick T1) ----------
+// ---------- tips ----------
 
 function paceTip (all: readonly SummaryMap[], perHour: number | null, fmt: SummaryInput['fmt']): SummaryTip | null {
   const maps = all.filter(m => m.mapMs > 0)

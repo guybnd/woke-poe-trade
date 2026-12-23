@@ -1,9 +1,9 @@
 <template>
-  <!-- A Valdo map (Valdo's Puzzle Box), laid out like the map strip (MapModStrip.vue, Guy's pick A):
-       Trade search on top with what's skipped, the Reward, then one list of the map's mods, each
-       Any / Has / Not. The trade site searches only the Void mod; the rest filter the listings
-       already loaded (skips.ts), so nothing is searched twice. A Not is saved on the Map mods
-       profile, so each build profile keeps its own; a Has is for this price check only. -->
+  <!-- A Valdo map (Valdo's Puzzle Box), laid out like the map strip (MapModStrip.vue): Trade search
+       on top with what's skipped, the Reward, then one list of the map's mods, each Any / Has / Not.
+       The trade site searches only the Void mod; the rest filter the listings already loaded
+       (skips.ts), so nothing is searched twice. A Not is saved on the Map mods profile, so each
+       build profile keeps its own; a Has is for this price check only. -->
   <section :class="$style.zone" data-valdo-strip data-goto-spot="valdo-strip">
     <button type="button" :class="$style.row" :aria-expanded="open" data-valdo-mods-toggle @click="open = !open">
       <span :class="$style.title">Trade search</span>

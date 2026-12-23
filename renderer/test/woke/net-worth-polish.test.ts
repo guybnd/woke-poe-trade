@@ -1,5 +1,5 @@
-// Net worth polish (WOKEPOET-1095): the time bar's in-segment labels and the
-// one-line basket's arrows. Shared by PoE 1 and PoE 2 (both panels use them).
+// Net worth polish: the time bar's in-segment labels and the one-line
+// basket's arrows. Shared by PoE 1 and PoE 2 (both panels use them).
 import { describe, expect, it } from 'vitest'
 import { fitsIn, splitLabels } from '@/web/woke/net-worth/split-fit'
 import { moveCaret, moveSize } from '@/web/woke/net-worth/basket'

@@ -1,8 +1,7 @@
-// "Where do I get X" in Ctrl+Space (Guy's picks, 17 Dec): a stat people hunt
-// for, typed on its own ("spirit", "crit bonus", "movement speed", "spirit
-// sources"), gives the gear that rolls it (each kind's best tier and the item
-// level it needs) and the bases that have it as an implicit. Only the stats below, so mod words in longer searches
-// ("life boots", "cold res ring") stay with the answers that own them.
+// "Where do I get X" in Ctrl+Space: a stat people hunt for, typed on its own ("spirit", "crit bonus", "movement
+// speed", "spirit sources"), gives the gear that rolls it (each kind's best tier and the item level it needs) and
+// the bases that have it as an implicit. Only the stats below, so mod words in longer searches ("life boots",
+// "cold res ring") stay with the answers that own them.
 import { ModPool } from '../../craft/pool'
 import type { CraftGame, CraftModFile } from '../../craft/pool'
 import type { CraftBase } from '../../craft/setup'

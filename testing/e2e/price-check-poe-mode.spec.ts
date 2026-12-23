@@ -8,7 +8,7 @@ test.describe.configure({ mode: 'parallel' })
 
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  // The window for currency too, not the instant card by the item (WOKEPOET-480).
+  // The window for currency too, not the instant card by the item.
   pc.wokeNinjaInstant = false
 }
 
@@ -23,7 +23,7 @@ test('unpicked mods are tooltip lines, clicking one picks it', async ({ overlay,
   expect(count).toBeGreaterThan(0)
   // The header's gold line or separators between sections, in the filter well.
   await expect(win.locator('.w-poe-well :is(.w-poe-sep, [data-stat-header])').first()).toBeAttached()
-  // No hover card naming the kind: the colour says it (Guy, 2026-12-17).
+  // No hover card naming the kind: the colour says it.
   const first = lines.first()
   expect(await first.getAttribute('title')).toBeNull()
   // Header: the 2x2 grid, numbers as chips.
@@ -155,8 +155,8 @@ test('other items keep their features', async ({ overlay }) => {
 })
 
 // At a big window and text size (20px, 115%), the "+N hidden" button and Mod details in the
-// header each keep their label on one line. No bar under the list:
-// the header's arrow is the one collapse (Guy's compact pick A, Dec 12).
+// header each keep their label on one line. No bar under the list: the header's arrow is
+// the one collapse.
 test('+N hidden and Mod details stay on one line at a big size', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({
@@ -239,7 +239,7 @@ test('a foulborn mod shows in its own colour among the explicit mods', async ({ 
   const foul = win.locator('.w-poe-k-foulborn', { hasText: 'Corrupted Item' })
   await expect(foul).toBeVisible()
   await expect(foul).toHaveCSS('color', 'rgb(232, 136, 156)')
-  // Its colour says it; no hover card naming the kind (Guy, 2026-12-17).
+  // Its colour says it; no hover card naming the kind.
   await expect(foul).not.toHaveAttribute('title')
   await overlay.snap('foulborn mod in poe mode')
 })

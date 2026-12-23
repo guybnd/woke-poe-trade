@@ -66,9 +66,9 @@ describe('Viscera', () => {
     }
   })
 
-  // Real copy of a live listing (trade fetch, 2026-11-15). The trade site lists
-  // only the plain base; the copy names the tier. It's a plain copy, so mods
-  // aren't read: Guy's advanced copy below checks the implicit.
+  // Real copy of a live listing (trade fetch). The trade site lists only the
+  // plain base; the copy names the tier. It's a plain copy, so mods aren't
+  // read: Guy's advanced copy below checks the implicit.
   const LEG = () => fixture('items/viscera-lesser-skeletal-leg.txt')
 
   it('reads a tiered name as its base', () => {

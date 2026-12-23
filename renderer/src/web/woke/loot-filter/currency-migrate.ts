@@ -23,8 +23,8 @@ export function slotFollows (c: CurrencySettings, strictness: string | null) {
 }
 // PoE 2's prices saved in exalts (before 2026-12-19, currency-settings.ts
 // divV): your own steps, line, section rulers and prices go back to the
-// defaults, once (Guy's pick move C: fresh defaults kept in divines). Your
-// other settings (sections off, looks, biases, steps you picked) stay.
+// defaults, once (fresh defaults kept in divines). Your other settings
+// (sections off, looks, biases, steps you picked) stay.
 export function divReset (c: CurrencySettings): void {
   if (c.divV === 2) return
   const d = defaultCurrency()

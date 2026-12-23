@@ -24,7 +24,7 @@ export function litBy (a: CraftAction | null, essence: EssenceMod | null, o: Out
   return hasChances(o) ? SIDES.map(s => `m|${s}|can`) : []
 }
 
-/** Whether the boxes list only the held currency's own mods (Guy, 24 Dec): a
+/** Whether the boxes list only the held currency's own mods: a
  *  Bloodvial's Bloodforged ones, and a bone's once an omen names its lord. A plain
  *  bone and the Forgemarks show every mod. `omens`: those on for it. */
 export const ownList = (a: CraftAction | null, omens: readonly CraftOmen[]) =>

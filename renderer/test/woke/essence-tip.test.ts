@@ -1,5 +1,5 @@
-// An essence tooltip's mod per slot (tooltip audit pick I6), and the game-file
-// reader behind tips/essences.json.
+// An essence tooltip's mod per slot, and the game-file reader behind
+// tips/essences.json.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

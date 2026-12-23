@@ -1,9 +1,9 @@
 // Every unique mod line in the game's files, PoE 1 and PoE 2, read the way a
-// price check reads it (Guy, Dec 13: The Wanderer showed four "Not recognized
-// modifier" lines, found one unique at a time). A line the parser can't read
-// is fine only when the trade site has no explicit stat for it: the price
-// check then shows it as a plain "no trade filter" line (UnknownModifier.vue,
-// plain on a unique). A line the trade site lists fails here.
+// price check reads it (The Wanderer showed four "Not recognized modifier"
+// lines, found one unique at a time). A line the parser can't read is fine
+// only when the trade site has no explicit stat for it: the price check then
+// shows it as a plain "no trade filter" line (UnknownModifier.vue, plain on a
+// unique). A line the trade site lists fails here.
 //
 // The lines come from the game's own tables (scripts/build-unique-mod-lines.mjs
 // writes testing/fixtures/unique-mod-lines, with the trade site's explicit
@@ -126,8 +126,8 @@ for (const game of ['poe2', 'poe1'] as const) {
       }
       console.log(`${game}: ${mods.length} unique mods, ${lines} lines; ${dead.size} distinct lines have no trade stat (shown plain)`)
       expect(missed).toEqual([])
-      // Bug hunt 13 Dec (pick A): only the lines found here show plain in the
-      // price check, so the shipped list must be this sweep's.
+      // Bug hunt 13 Dec: only the lines found here show plain in the price
+      // check, so the shipped list must be this sweep's.
       const keys = [...new Set([...dead.keys()].filter(l => !l.startsWith('PARSE ERROR')).map(noTradeKey))].sort()
       if (process.env.WRITE_UNIQUE_NO_TRADE) {
         const file: NoTradeFile = { built: 'test/woke/unique-mod-sweep.test.ts (WRITE_UNIQUE_NO_TRADE=1) from testing/fixtures/unique-mod-lines', lines: keys }
@@ -141,7 +141,7 @@ for (const game of ['poe2', 'poe1'] as const) {
   })
 }
 
-// Guy's screenshot (Dec 13): The Wanderer's four lines read as "Not recognized
+// Guy's screenshot: The Wanderer's four lines read as "Not recognized
 // modifier". Copied as the game copies it, " — Unscalable Value" and all.
 const WANDERER = `Item Class: Body Armours
 Rarity: Unique
@@ -195,7 +195,7 @@ Your other Modifiers to Rarity of Items found do not apply
 { Unique Modifier }
 -25(-30--20)% to all Elemental Resistances`
 
-// Guy's screenshot (Dec 13): Greentusk's Parried lines read as "Not recognized
+// Guy's screenshot: Greentusk's Parried lines read as "Not recognized
 // modifier". The game's wording breaks onto new lines with a space after each
 // break, which the stat data kept; the guard also skipped its mod, named
 // GreentuskUnique rather than Unique... . Read with and without that space.

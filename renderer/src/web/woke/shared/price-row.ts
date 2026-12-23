@@ -4,8 +4,8 @@ export interface PriceRowLike { type?: string, variant?: string | null, chaos: n
 
 // PoE 2 lists some uniques on a Runemastered or Runeforged copy of their base
 // too (1.0). A unique known by name is the one on its own base: a runic row
-// counts only when it is the only kind there is (Guy, 13 Dec: Constricting
-// Command's hover showed a Runemastered Viper Cap's 5.3 ex, not its 24 ex).
+// counts only when it is the only kind there is (Constricting Command's hover
+// showed a Runemastered Viper Cap's 5.3 ex, not its 24 ex).
 const RUNIC_BASE = /^(Runemastered|Runeforged) /
 export function isRunicBase (variant: string | null | undefined): boolean {
   return !!variant && RUNIC_BASE.test(variant)

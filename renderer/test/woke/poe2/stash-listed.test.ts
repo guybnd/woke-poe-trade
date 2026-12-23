@@ -82,7 +82,7 @@ describe('listed: public-tab listings', () => {
     expect(ageText(hate.ageMs)).toBe(`${Math.floor((SYNC_1 - Date.parse('2026-08-24T10:39:43Z')) / 86_400_000)}d`)
     expect(hate.stale).toBe(true)
     expect(hate.chaos).toBeCloseTo(RATES.regal, 5)
-    // Oldest stale first: Brimstone Finger (13 June).
+    // Oldest stale first: Brimstone Finger.
     expect(rows[0].item.name).toBe('Brimstone Finger')
     // A priced one: 1 regal asked for an item poe.ninja puts at 2 regals.
     const priced = pendingRows(doc, [], RATES, l => l.name === 'Eagle Coil' ? { chaos: RATES.regal * 2 } : null, SYNC_1)

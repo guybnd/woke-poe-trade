@@ -2,9 +2,9 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it, vi } from 'vitest'
 
-// Every Loot section row shows art (WOKEPOET-771). The item data is the real
-// one, looked up the way the app does (by kind and English name), so a card,
-// gem or unique looked up as a base shows up here as missing art.
+// Every Loot section row shows art. The item data is the real one, looked up
+// the way the app does (by kind and English name), so a card, gem or unique
+// looked up as a base shows up here as missing art.
 const pub = path.join(__dirname, '../../public')
 const rows = fs.readFileSync(path.join(pub, 'data/en/items.ndjson'), 'utf8')
   .split('\n').filter(Boolean).map(l => JSON.parse(l) as { refName: string, namespace: string, icon?: string })

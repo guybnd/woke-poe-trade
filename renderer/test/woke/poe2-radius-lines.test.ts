@@ -1,9 +1,9 @@
 // Time-Lost jewel radius lines ("Notable Passive Skills in Radius also grant
 // ...") read by the base stat's every wording, not just the trade site's: a
 // mod that only rolls negative copies as "reduced", and some read in the
-// plural. Real lines from Conquerors of Wraeclast listings (data hunt,
-// 2026-12-20): stats.ndjson had only the trade wording for 171 radius lines.
-// The copies are the advanced ones (Ctrl+Alt+C) the price check reads.
+// plural. Real lines from Conquerors of Wraeclast listings (data hunt):
+// stats.ndjson had only the trade wording for 171 radius lines. The copies
+// are the advanced ones (Ctrl+Alt+C) the price check reads.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseItem } from '../helpers/game-data'

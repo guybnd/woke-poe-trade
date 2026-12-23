@@ -1,11 +1,11 @@
 <template>
-  <!-- One mark on the Gear page (Guy's S5, 2026-11-30): its icon, its name, a
-       bar from zero (green adds, red takes away), its points to click and
-       type, and a pin on hover for marks that can always show. -->
+  <!-- One mark on the Gear page: its icon, its name, a bar from zero (green
+       adds, red takes away), its points to click and type, and a pin on hover
+       for marks that can always show. -->
   <div :class="[$style.row, { [$style.moved]: moved, [$style.isOff]: off }]" :title="title" :data-weight-row="k" :data-weight-off="off ? '' : undefined">
     <button type="button" :class="$style.toggle" role="switch" :aria-checked="!off" :aria-label="`${label}: ${off ? 'off' : 'on'}`"
       :title="off ? `${label}: off. It counts as nothing${mark ? ' and has no rules' : ''}. Click to turn it on.` : `${label}: click to turn it off`" @click="emit('toggle')">
-      <!-- On hover the icon turns into a tick box (Guy 2026-12-01), so turning a row off is plain to see. -->
+      <!-- On hover the icon turns into a tick box, so turning a row off is plain to see. -->
       <span :class="$style.face">
         <WIcon v-if="art && !off" :item="art.startsWith('/') ? undefined : art" :src="art.startsWith('/') ? art : undefined" :fallback="icon" size="sm" :title="label" />
         <i v-else :class="off ? 'fas fa-eye-slash' : icon" :style="{ color: off ? undefined : color }" aria-hidden="true" />
@@ -57,8 +57,8 @@ const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [], cle
 .row:hover { background: var(--w-panel); }
 /* Icon and tick box share one cell and swap by visibility: a display (or
    opacity 0/1) swap made the page re-pack its card columns on every hover,
-   ~16 ms each way (Gear page lag, 2026-12-01). The filter is always on for
-   the same reason: adding one on hover did it too. */
+   ~16 ms each way (Gear page lag). The filter is always on for the same
+   reason: adding one on hover did it too. */
 .toggle { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; font-size: calc(11px * var(--w-text-scale, 1)); text-align: center; color: var(--w-faint); filter: brightness(1); }
 .toggle:hover, .toggle:focus-visible { filter: brightness(1.4); outline: none; }
 .face, .box { grid-area: 1 / 1; }

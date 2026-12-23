@@ -1,6 +1,6 @@
-// The farming goal on map price checks (Guy's pick, veteran review 2026-11-24):
-// which numbers start in the trade search, the Planner's goal, and the
-// Ctrl+Space card that explains it.
+// The farming goal on map price checks (veteran review 2026-11-24): which
+// numbers start in the trade search, the Planner's goal, and the Ctrl+Space
+// card that explains it.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const config = { widgets: [] as Array<Record<string, unknown>>, woke: { off: [] as string[] } }

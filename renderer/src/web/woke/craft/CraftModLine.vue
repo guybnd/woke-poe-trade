@@ -1,6 +1,6 @@
 <template>
   <!-- One mod line in a Craft list: a radius jewel's repeated lead becomes a
-       Notable / Small tag (Guy, 20 Dec, pick B), the full wording on hover. -->
+       Notable / Small tag, the full wording on hover. -->
   <span :title="line.kind ? text : undefined" :data-craft-radius="line.kind ?? undefined"><span
     v-if="line.kind" :class="[$style.kind, compact && $style.compact, line.kind === 'Notable' ? $style.notable : $style.small]">{{ line.kind }}</span><CraftText :text="line.rest" /></span>
 </template>

@@ -1,6 +1,6 @@
-// Craft's item setup (Guy, 16 Dec): types and bases from the item data, a
-// white base read from a made-up copy, the mods a new base keeps, rarity
-// changes. Both games.
+// Craft's item setup: types and bases from the item data, a white base read
+// from a made-up copy, the mods a new base keeps, rarity changes. Both
+// games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

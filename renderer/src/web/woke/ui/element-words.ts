@@ -1,9 +1,9 @@
-// Splits item text so the words that carry meaning get their colour (Guy's
-// tooltip colour picks, 2026-12-19, WOKEPOET-1076): the damage types, Life,
-// Mana and Energy Shield, and the ailments in their element's colour. Only the
-// game's capitalised words: "Monsters fire 2 additional Projectiles" stays
-// plain. A rolled number with its range ("130(120-149)") splits into the roll
-// and the range. The colours live in item-words.css (.w-ele[data-ele]).
+// Splits item text so the words that carry meaning get their colour: the
+// damage types, Life, Mana and Energy Shield, and the ailments in their
+// element's colour. Only the game's capitalised words: "Monsters fire 2
+// additional Projectiles" stays plain. A rolled number with its range
+// ("130(120-149)") splits into the roll and the range. The colours live in
+// item-words.css (.w-ele[data-ele]).
 export type WordColour = 'fire' | 'cold' | 'lightning' | 'chaos' | 'physical' | 'life' | 'mana' | 'es' | 'poison' | 'bleed'
 export type ElementPart = { text: string, ele?: WordColour, roll?: true, range?: true }
 

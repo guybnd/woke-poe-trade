@@ -1,9 +1,9 @@
 <template>
   <!-- A vault's rewards on hover: a row each with its game art, the whole name
-       on one line and the price (Guy's pick A, 2026-11-21). Outside the panel,
-       so no edge cuts it off. The card ends at its last reward: how "typical"
-       is worked out sits in the (i) beside it, and the card stays while the
-       mouse moves onto it to reach that (i). -->
+       on one line and the price. Outside the panel, so no edge cuts it off.
+       The card ends at its last reward: how "typical" is worked out sits in
+       the (i) beside it, and the card stays while the mouse moves onto it to
+       reach that (i). -->
   <Teleport to="body">
     <div v-if="shown && placedFor" ref="el" data-w-popup data-no-item-tip="already a tooltip: the vault hover card" :class="$style.card" :style="pos" role="tooltip" data-vault-hover
       @mouseenter="enterCard" @mouseleave="leaveCard">

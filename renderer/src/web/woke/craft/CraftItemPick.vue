@@ -1,6 +1,6 @@
 <template>
-  <!-- Type, then Base (Guy, 16 Dec, pick C): two dropdowns, the same on an item
-       and when starting from scratch. Picking a type opens its bases. -->
+  <!-- Type, then Base: two dropdowns, the same on an item and when starting
+       from scratch. Picking a type opens its bases. -->
   <span :class="$style.pick" @click.stop>
     <span :class="$style.pop">
       <button class="w-btn" :class="$style.btn" title="Type of item" data-craft-type data-no-item-tip="a type of item, not one item" @click="menu = menu === 'types' ? null : 'types'">

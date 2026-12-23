@@ -1,7 +1,6 @@
-// Set a new price on a Faustus listing from the price check (Guy's R1,
-// 2026-11-24). The app never changes the game: the price you save is a to-do
-// on the Listed row until a read sees the listing at that price.
-// Pure: no Vue, no IO.
+// Set a new price on a Faustus listing from the price check. The app never
+// changes the game: the price you save is a to-do on the Listed row until a
+// read sees the listing at that price. Pure: no Vue, no IO.
 import type { Listing } from './faustus'
 
 export interface TargetPrice { amount: number, currency: TradeCurrency, at: number }
@@ -94,9 +93,9 @@ export function priceLabel (p: { amount: number, currency: string }, unit: (curr
 }
 
 // A listing's explicit mods (its tooltip data) all on the checked copy: the
-// same rolls, so this is the very item, not another copy of the name
-// (Guy, 2026-12-02: a Watcher's Eye showed every Watcher's Eye listed).
-// null: the listing has no mods to tell by.
+// same rolls, so this is the very item, not another copy of the name (a
+// Watcher's Eye showed every Watcher's Eye listed). null: the listing has
+// no mods to tell by.
 export function sameMods (rawText: string, tip: Record<string, unknown> | undefined): boolean | null {
   const mods = tip?.explicitMods
   if (!Array.isArray(mods) || !mods.length) return null

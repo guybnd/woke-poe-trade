@@ -1,6 +1,6 @@
 <template>
-  <!-- A hero number you set (Guy's pick b4): click to type, wheel to step.
-       The box takes the number's place, so nothing around it moves. -->
+  <!-- A hero number you set: click to type, wheel to step. The box takes
+       the number's place, so nothing around it moves. -->
   <input v-if="editing" ref="box" v-model="draft" class="w-input" :class="$style.box" :aria-label="label" data-no-wheel
     @keydown.enter.prevent="commit" @keydown.esc.prevent.stop="editing = false" @blur="commit">
   <WLineNum v-else :label="label" :title="title" :data-tip-acts="acts" @edit="start" @wheel="onWheel"><slot>{{ text }}</slot></WLineNum>

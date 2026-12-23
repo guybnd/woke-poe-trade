@@ -1,7 +1,6 @@
 <template>
-  <!-- Every press so far, folded (Guy, 17 Dec, pick B): a click goes back to it.
-       Its heading is the last press (Guy, 19 Dec, pick A): one box, not a
-       "Last" line over a log of the same presses. -->
+  <!-- Every press so far, folded: a click goes back to it. Its heading is the
+       last press: one box, not a "Last" line over a log of the same presses. -->
   <div :class="$style.log" data-craft-log>
     <div :class="$style.logHead" data-craft-fold data-craft-log-fold @click="flip('log')">
       <WFoldCaret :open="!isShut('log')" />

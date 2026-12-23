@@ -1,6 +1,6 @@
-// Alt+F on a PoE 2 1.0 magic waystone (Guy 2026-12-15): 1.0's copy has no
-// "Waystone Tier:" line and the tier sits inside the magic name, so it fell
-// to the catch-all ("can't tell WaystoneTier from the copy").
+// Alt+F on a PoE 2 1.0 magic waystone: 1.0's copy has no "Waystone Tier:"
+// line and the tier sits inside the magic name, so it fell to the catch-all
+// ("can't tell WaystoneTier from the copy").
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { poe2Facts, itemFacts, waystoneTierOf } from '@/web/woke/loot-filter/item-facts'

@@ -1,6 +1,6 @@
-// The trade wait strip's countdown (Guy's pick A, 2026-12-19): which errors are a
-// wait, the clock it shows, and the wait it drains from. The strip itself, in PoE 1
-// and PoE 2, is testing/e2e/price-check-trade-wait.spec.ts.
+// The trade wait strip's countdown: which errors are a wait, the clock it shows,
+// and the wait it drains from. The strip itself, in PoE 1 and PoE 2, is
+// testing/e2e/price-check-trade-wait.spec.ts.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { isRateLimitError, useRetryCountdown, waitClock } from '@/web/price-check/trade/retry-countdown'

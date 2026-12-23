@@ -1,6 +1,6 @@
-// One game cursor across the overlay (WOKEPOET-1039): the PostCSS step that turns
-// `cursor: pointer` / `default` into the theme's game cursor, and a guard that no
-// inline style (which PostCSS never sees) brings Windows' hand back.
+// One game cursor across the overlay: the PostCSS step that turns `cursor:
+// pointer` / `default` into the theme's game cursor, and a guard that no inline
+// style (which PostCSS never sees) brings Windows' hand back.
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'

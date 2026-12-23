@@ -1,6 +1,6 @@
 // The Alt+F card's chip for rules above that may catch the item first when the
-// copy doesn't say (Guy 2026-12-16: a PoE 2 Briskwrap showed two yellow lines
-// of "can't tell HasVaalUniqueMod from the copy").
+// copy doesn't say (a PoE 2 Briskwrap showed two yellow lines of "can't tell
+// HasVaalUniqueMod from the copy").
 import { describe, expect, it } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

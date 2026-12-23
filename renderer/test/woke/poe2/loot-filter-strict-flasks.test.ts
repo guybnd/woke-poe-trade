@@ -1,7 +1,6 @@
-// PoE 2: from Strict, plain life and mana flasks and charms hide from area 75
-// (Guy 2026-12-17). The item level 81 bonus put every size over the line, so
-// a plain Lesser Life Flask showed through Uber plus. PoE 1's:
-// filter-strict-flasks.test.ts.
+// PoE 2: from Strict, plain life and mana flasks and charms hide from area
+// 75. The item level 81 bonus put every size over the line, so a plain Lesser
+// Life Flask showed through Uber plus. PoE 1's: filter-strict-flasks.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseFilter } from '@/web/woke/loot-filter/parse'

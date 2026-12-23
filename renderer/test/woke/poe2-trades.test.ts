@@ -1,6 +1,6 @@
 // Trades in PoE 2 (web/woke/trade/poe2/trade-lines.ts). The whispers are
-// trade2's own, copied from its whisper button on live listings (2026-12-01,
-// names changed). PoE 1's reader is guarded by trade.test.ts.
+// trade2's own, copied from its whisper button on live listings (names
+// changed). PoE 1's reader is guarded by trade.test.ts.
 import { afterEach, describe, it, expect } from 'vitest'
 import { POE2_TRADE_READER, parsePoe2Offer, parsePoe2TradeLine, poe2Unit } from '@/web/woke/trade/poe2/trade-lines'
 import { parseTradeLine, priceLabel, useTradeReader } from '@/web/woke/trade/whispers'

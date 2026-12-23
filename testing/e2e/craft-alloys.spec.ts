@@ -41,7 +41,7 @@ test('Alloys, poe1: a PoE 1 item has no alloy row', async ({ overlay }) => {
 })
 
 // A material's tooltip in Craft puts the crafted item type's line first and lit
-// (gear-focus.ts, Guy's pick C, 22 Dec); the others stay as they are.
+// (gear-focus.ts); the others stay as they are.
 test('Alloys, poe2: Runic Alloy on an amulet, its Amulet line moves first and lit', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareAmuletInstilled.txt', 'poe2')
   // The instilled notable's row comes a moment later and moves the essences under it down.

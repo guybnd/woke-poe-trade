@@ -1,7 +1,7 @@
 // Your Faustus listings for the Listed view (pending.ts), one small doc per
 // league. Read again on a click (Refresh), when a run's Start reads them
-// anyway, and (Guy, 2026-11-23) by themselves on entering your hideout at
-// most every 30 min, once you've read them yourself (autoRefreshListed).
+// anyway, and by themselves on entering your hideout at most every 30 min,
+// once you've read them yourself (autoRefreshListed).
 import { shallowRef } from 'vue'
 import { hostRequest } from '../shared/host'
 import { docStore } from '../shared/doc-store'

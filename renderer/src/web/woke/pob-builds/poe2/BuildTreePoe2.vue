@@ -59,10 +59,10 @@
 </template>
 
 <script setup lang="ts">
-// PoE 2's passive tree for a build, drawn from PoE 2's own tree data
-// (WOKEPOET-801) the way PoE 1's build tree reads: the build's points lit,
-// what it adds over the tree before it, Totals, pan and zoom, a tooltip per
-// passive. The build's ascendancy sits in the middle, as in game.
+// PoE 2's passive tree for a build, drawn from PoE 2's own tree data the
+// way PoE 1's build tree reads: the build's points lit, what it adds over
+// the tree before it, Totals, pan and zoom, a tooltip per passive. The
+// build's ascendancy sits in the middle, as in game.
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WPanel } from '../../ui'
 import { hideTip, showTipAt, tip } from '../../ui/tooltip/tooltip'

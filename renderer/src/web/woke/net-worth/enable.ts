@@ -19,7 +19,7 @@ import type { NetWorthWidget } from './widget'
 
 const NetWorthEditor = defineAsyncComponent(() => import('./net-worth-editor.vue'))
 // PoE 2 has no stash read with the site login: its Net worth is your sales
-// only (pick C), from the PoE 2 trade site's history.
+// only, from the PoE 2 trade site's history.
 const poe2 = () => activeGame.value === 'poe2'
 const WidgetNetWorth = lazyWidget(NET_WORTH_SPEC, () => import('./WidgetNetWorth.vue'))
 const WidgetSalesPoe2 = lazyWidget(NET_WORTH_SPEC, () => import('./WidgetSalesPoe2.vue'))

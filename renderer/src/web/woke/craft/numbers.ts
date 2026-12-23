@@ -41,7 +41,7 @@ export const numbersOf = (i: SimItem, b: BaseNumbers, lines: string[]) => {
   }
 }
 
-/** The base item's own numbers, no mods and no quality: shown before the total (Guy, 17 Dec). */
+/** The base item's own numbers, no mods and no quality: shown before the total. */
 export const bareNumbers = (b: BaseNumbers) => ({
   weapon: b.weapon && weaponWith({ ...b.weapon, quality: 0, fixed: [] }, []),
   defence: b.defence && defenceWith({ ...b.defence, quality: 0, fixed: [] }, [])

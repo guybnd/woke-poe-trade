@@ -1,15 +1,14 @@
-// Jewels on the Loot tab (Guy's Jewels A, 2026-11-28: "1. abyss jewels
-// section 2. normal jewels section cobalt viridian emerald etc ... 4. clusters
-// under their own category"). Abyss and plain jewels get folds on the same
-// steps. poe.ninja prices neither by item level or rarity (the only things a
-// filter sees on an unidentified jewel), and a filter can't tell which
-// corruption implicit a jewel has (Guy 2026-11-28: "sometimes jewels can have
-// powerful implicits and you cant price them"). So rows a price can't judge
-// have a fixed step instead (Guy's Jewels A + Abyss A): corrupted ones with an
-// implicit are loud, and every other jewel shows at least Small (Guy: "Why
-// hide the lower ones? Users can turn it off if they wish"). Set a row Off,
-// a step or By price to change it. Cluster jewels are
-// priced rows, folded by size (clusterEnchantRows).
+// Jewels on the Loot tab ("1. abyss jewels section 2. normal jewels section
+// cobalt viridian emerald etc ... 4. clusters under their own category").
+// Abyss and plain jewels get folds on the same steps. poe.ninja prices neither
+// by item level or rarity (the only things a filter sees on an unidentified
+// jewel), and a filter can't tell which corruption implicit a jewel has
+// ("sometimes jewels can have powerful implicits and you cant price them"). So
+// rows a price can't judge have a fixed step instead (Guy's Jewels A + Abyss
+// A): corrupted ones with an implicit are loud, and every other jewel shows at
+// least Small ("Why hide the lower ones? Users can turn it off if they wish").
+// Set a row Off, a step or By price to change it. Cluster jewels are priced
+// rows, folded by size (clusterEnchantRows).
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
 import type { CStep, SectionMode } from './currency-settings'
@@ -22,10 +21,10 @@ export const JEWEL_CATEGORIES: LootCategory[] = [
   { id: 'jewels2', name: 'Jewels', art: 'Sapphire' }
 ]
 export const JEWEL_IDS = new Set(JEWEL_CATEGORIES.map(x => x.id))
-// Both start Always: each row shows at its set look; By price on the
-// section puts them on the price ladder instead (Guy 2026-11-28).
-// Cluster jewels start By price (Guy 2026-11-30): poe.ninja prices them, and
-// Always showed every cheap base. The fractured row keeps its Decent floor.
+// Both start Always: each row shows at its set look; By price on the section
+// puts them on the price ladder instead. Cluster jewels start By price:
+// poe.ninja prices them, and Always showed every cheap base. The fractured
+// row keeps its Decent floor.
 export const JEWEL_MODES: Record<string, SectionMode> = { jewabyss: 'always', jewplain: 'always', jewels2: 'always' }
 
 export const JEWEL_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
@@ -54,7 +53,7 @@ export interface JewelRow {
   // 2026-11-28, "should have a always on default").
   floor?: CStep
   // Hides from this strictness level up (5: Uber strict) until you set a
-  // step or price (Guy 2026-11-30: rare jewels hide from Uber strict).
+  // step or price (rare jewels hide from Uber strict).
   offFrom?: number
   conds: FilterCondition[]
 }
@@ -75,8 +74,8 @@ const FRACTURED = cnd('FracturedItem', '', ['True'])
 const NOT_UNIQUE = cnd('Rarity', '', ['Normal', 'Magic', 'Rare'])
 
 export const JEWEL_ROWS: JewelRow[] = [
-  // Fractured jewels of any kind (Guy 2026-11-28): a row of their own, on
-  // top of the item level rows, that always shows.
+  // Fractured jewels of any kind: a row of their own, on top of the item
+  // level rows, that always shows.
   { cat: 'jewabyss', name: 'Fractured abyss jewel', cls: 'Abyss Jewels', bts: ABYSS_BASES, guess: 5, fixed: 3, floor: 3, conds: [NOT_UNIQUE, FRACTURED] },
   { cat: 'jewplain', name: 'Fractured jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 5, fixed: 3, floor: 3, conds: [NOT_UNIQUE, FRACTURED] },
   { cat: 'jewclus', name: 'Fractured cluster jewel', cls: 'Jewels', bts: CLUSTER_BASES, guess: 5, fixed: 3, floor: 3, conds: [NOT_UNIQUE, FRACTURED] },
@@ -94,14 +93,14 @@ export const JEWEL_ROWS: JewelRow[] = [
   { cat: 'jewplain', name: 'Magic or white jewel', cls: 'Jewels', bts: PLAIN_BASES, guess: 0.1, fixed: 1, offFrom: 5, conds: [LOW] }
 ]
 
-// PoE 2's jewels (Guy 2026-12-12, on nine flat Small rows: "this seems
-// awfully simplified too"): rows by what a filter can see, as PoE 1's. A
-// filter sees no mods on an unidentified jewel and poe.ninja prices none of
-// them, so every row has a fixed step you can change. Time-Lost jewels (radius
-// jewels) and corrupted jewels with an enchantment or 5 mods are the ones
-// worth a look; rares beat magic; magic is louder while levelling. Diamond,
-// Time-Lost Diamond and Timeless Jewel only drop unique: the Uniques page has
-// them. PoE 2 filters have no FracturedItem, so no fractured row.
+// PoE 2's jewels (on nine flat Small rows: "this seems awfully simplified
+// too"): rows by what a filter can see, as PoE 1's. A filter sees no mods on
+// an unidentified jewel and poe.ninja prices none of them, so every row has a
+// fixed step you can change. Time-Lost jewels (radius jewels) and corrupted
+// jewels with an enchantment or 5 mods are the ones worth a look; rares beat
+// magic; magic is louder while levelling. Diamond, Time-Lost Diamond and
+// Timeless Jewel only drop unique: the Uniques page has them. PoE 2 filters
+// have no FracturedItem, so no fractured row.
 export const JEWEL_BASES2 = ['Emerald', 'Ruby', 'Sapphire']
 export const TIME_LOST_BASES2 = ['Time-Lost Emerald', 'Time-Lost Ruby', 'Time-Lost Sapphire']
 const ANY_JEWEL2 = [...JEWEL_BASES2, ...TIME_LOST_BASES2]
@@ -123,15 +122,15 @@ export const JEWEL_TYPE = /^jewels->(special|leveling|abyss|generic)$/
 // A unique priced on a jewel base (the Uniques page owns them).
 export const isJewelBase = (base: string): boolean => /Jewel$/.test(base)
 
-// Cluster jewels (Guy's redesign, WOKEPOET-726): one section, a fold per
-// size. Each size has band rows (passive count and item level: what a filter
-// sees on a cluster jewel besides its passive type), each worth the cheapest
-// cluster jewel of that band on poe.ninja (any passive type, at least 5
-// listings), and an enchant row for every passive type that sells well above
-// its band (clusterEnchantRows). Enchant rows are louder, so they come first
-// in the filter; the band row catches the rest. All above NeverSink's cluster
-// price rules, which stay below for whatever these leave. `guess` while
-// poe.ninja has no line. Band rows of a size never overlap.
+// Cluster jewels: one section, a fold per size. Each size has band rows
+// (passive count and item level: what a filter sees on a cluster jewel
+// besides its passive type), each worth the cheapest cluster jewel of that
+// band on poe.ninja (any passive type, at least 5 listings), and an enchant
+// row for every passive type that sells well above its band
+// (clusterEnchantRows). Enchant rows are louder, so they come first in the
+// filter; the band row catches the rest. All above NeverSink's cluster price
+// rules, which stay below for whatever these leave. `guess` while poe.ninja
+// has no line. Band rows of a size never overlap.
 export const CLUSTER_BASE_TYPE = 'jewels->cluster'
 export type ClusterSizeName = 'Small' | 'Medium' | 'Large'
 export const CLUSTER_SIZES: ClusterSizeName[] = ['Large', 'Medium', 'Small']

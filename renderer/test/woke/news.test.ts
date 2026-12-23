@@ -212,8 +212,8 @@ function sources (dir: string): string[] {
   return out
 }
 
-// Both features work in PoE 2 too (bug hunt 2026-12-15, WOKEPOET-1008): a
-// line with no `games` shows in PoE 1 only, so these name both games.
+// Both features work in PoE 2 too: a line with no `games` shows in PoE 1
+// only, so these name both games.
 describe("What's new lines for features in both games", () => {
   it.each(['loot-filter-price-review', 'loot-always-show-pin'])('%s shows in PoE 1 and PoE 2', id => {
     const n = NEWS.find(x => x.id === id)!

@@ -1,6 +1,6 @@
 <template>
-  <!-- A stopped run's summary (pick W1 + T1): against your other runs of the
-       same name, best drops, map times, spent against kept, and tips. -->
+  <!-- A stopped run's summary: against your other runs of the same name,
+       best drops, map times, spent against kept, and tips. -->
   <div :class="$style.wrap" data-run-summary>
     <div :class="$style.panel" data-summary-vs>
       <div :class="$style.ph"><span>Vs your {{ run.name }} runs</span>
@@ -37,7 +37,7 @@
         <div :class="$style.bars" role="img" :aria-label="`Time in each of ${s.maps.length} maps`">
           <span v-if="avgPct != null" :class="$style.avg" :style="{ bottom: `${avgPct}%` }" />
           <i v-for="m in s.maps" :key="m.enteredAt" :class="{ [$style.slow]: slowMs != null && m.mapMs > slowMs }" :style="{ height: `${Math.max(4, (m.mapMs / maxMs) * 100)}%` }" :title="barTitle(m)" data-summary-bar>
-            <!-- Guy (2026-11-25): the mechanics met in the map as icons over its bar, a death's dot under them. -->
+            <!-- The mechanics met in the map as icons over its bar, a death's dot under them. -->
             <span v-if="m.deaths || mechsOf(m).length" :class="$style.over" data-summary-bar-mechs>
               <b v-if="m.deaths" :class="$style.death" />
               <WIcon v-for="n in mechsOf(m)" :key="n" :mechanic="logMechanic(n)" title="" size="sm" :class="$style.mechIcon" />
@@ -74,8 +74,8 @@
 </template>
 
 <script setup lang="ts">
-// The run summary (pick W1 + T1), in the Runs view of a stopped run. The
-// numbers come from run-summary.ts; map times from Client.txt's map log.
+// The run summary, in the Runs view of a stopped run. The numbers come from
+// run-summary.ts; map times from Client.txt's map log.
 import { computed, shallowRef, watch } from 'vue'
 import DropTile from './DropTile.vue'
 import WIcon from '../ui/WIcon.vue'

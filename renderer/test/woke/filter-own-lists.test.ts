@@ -49,7 +49,7 @@ describe('own item lists', () => {
     expect(names(tables())).not.toContain('Simple Sextant')
     // No guesses read yet: what the base filter lists keeps its row.
     expect(names(tables())).toContain('Orb of Unmaking')
-    // Unpriced now and last league: still a row (Guy 2026-11-28: Alt+F's Loot card).
+    // Unpriced now and last league: still a row (Alt+F's Loot card).
     expect(names(tables({ 'Divine Orb': 200 }))).toContain('Orb of Unmaking')
     expect(names(tables({ 'Divine Orb': 200 }))).not.toContain('Simple Sextant')
     expect(names(tables())).not.toContain('Abyss Scarab')

@@ -1,7 +1,6 @@
-// "Same day, last league" on the price history chart (Guy's pick A,
-// WOKEPOET-912): last league's poe.ninja price for the same item, moved so
-// day N of last league sits over day N of this one. PoE 2: exchange items
-// only (sameDayLastLeague).
+// "Same day, last league" on the price history chart: last league's
+// poe.ninja price for the same item, moved so day N of last league sits
+// over day N of this one. PoE 2: exchange items only (sameDayLastLeague).
 //
 // poe.ninja keeps a finished league's daily prices on each item's details
 // endpoint (the one its item pages read): stackables on the exchange one

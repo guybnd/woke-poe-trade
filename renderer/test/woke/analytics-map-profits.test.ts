@@ -1,5 +1,5 @@
-// What Sessions counts per map from the saved sessions (bug hunt pick:
-// a session saved without map detail still counts as its maps).
+// What Sessions counts per map from the saved sessions (a session saved
+// without map detail still counts as its maps).
 import { describe, it, expect } from 'vitest'
 import { mapProfits, strategyRows } from '@/web/woke/analytics/stats'
 import type { MapRun, SessionRecord } from '@/web/woke/analytics/types'

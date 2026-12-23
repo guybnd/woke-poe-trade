@@ -1,7 +1,7 @@
-// PoE 1's loot filter running in PoE 2 (WOKEPOET-952): the same editor on our
-// own PoE 2 filter, with PoE 2's pages and prices in exalts, and the same
-// Alt+F card, which drags by its title bar and opens where you left it. PoE 1
-// keeps its own settings (renderer/test/woke/poe2/loot-filter-port.test.ts).
+// PoE 1's loot filter running in PoE 2: the same editor on our own PoE 2
+// filter, with PoE 2's pages and prices in exalts, and the same Alt+F card,
+// which drags by its title bar and opens where you left it. PoE 1 keeps its
+// own settings (renderer/test/woke/poe2/loot-filter-port.test.ts).
 import fs from 'fs'
 import path from 'path'
 import { test, expect } from './harness'
@@ -18,7 +18,7 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   const page = overlay.page
   await expect(page.locator('[data-loot-class="currency"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
   // PoE 2's pages only, with its Waystones, Charms and Life & mana rows, and
-  // the Gear tab for PoE 2's rare scores (parity batch, 2026-12-12).
+  // the Gear tab for PoE 2's rare scores (parity batch).
   await expect(page.locator('[data-loot-class="cards"]')).toHaveCount(0)
   await expect(page.locator('[data-loot-class="flasks"]')).toHaveCount(0)
   await expect(page.locator('[data-loot-class="maps"]')).toContainText('Waystones')
@@ -78,9 +78,9 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await overlay.snap('poe2 loot tab, uncut gems')
   await page.locator('[data-loot-class="currency"]').click()
   for (const id of ['runes2', 'cores2', 'idols2', 'forge2', 'verisium2', 'exped2']) await expect(page.locator(`[data-currency-cat="${id}"]`)).toHaveCount(1)
-  // Crafted only (Guy 2026-12-15, WOKEPOET-1005): Legacy runes are made at
-  // Expedition, never dropped. Their own section, folded like the rest, and
-  // none left among the other augments.
+  // Crafted only: Legacy runes are made at Expedition, never dropped. Their
+  // own section, folded like the rest, and none left among the other
+  // augments.
   const legacy = page.locator('[data-currency-cat="legacy2"]')
   const augs = page.locator('[data-currency-cat="augments2"]')
   await expect(legacy).toContainText('crafted')
@@ -116,8 +116,8 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await crafted.scrollIntoViewIfNeeded()
   await overlay.snap('poe2 loot tab, runeforged uniques apart')
   await page.locator('[data-loot-class="currency"]').click()
-  // Charms: the game's own tooltip on hover (Guy 2026-12-12, "no tooltip
-  // why"), Cleansing Charm (game-only, new in 1.0) with its row and art.
+  // Charms: the game's own tooltip on hover ("no tooltip why"), Cleansing
+  // Charm (game-only, new in 1.0) with its row and art.
   await page.locator('[data-loot-class="charms"]').click()
   const dousing = page.locator('[data-equip-flask="Dousing Charm"] [data-item-tip]').first()
   await expect(page.locator('[data-equip-flask="Cleansing Charm"]')).toBeVisible()
@@ -186,7 +186,7 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   await expect.poll(async () => Math.abs((await again.boundingBox())!.x - moved.x)).toBeLessThan(4)
 })
 
-// Guy 2026-12-15: Alt+F on a 1.0 magic waystone ("Puncturing Waystone (Tier
+// Alt+F on a 1.0 magic waystone ("Puncturing Waystone (Tier
 // 2) of Smothering") fell to the catch-all, "can't tell WaystoneTier from the
 // copy", and Go to rule did little. 1.0's copy names the tier only in the name.
 test('Alt+F on a PoE 2 magic waystone reads its tier and Go to rule opens Waystones', async ({ overlay, fakeApp }) => {

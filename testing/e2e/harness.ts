@@ -590,8 +590,8 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
     fakeApp.requests.length = 0
     expect(overlay.errors, 'errors in the overlay page').toEqual([])
-    // Guy's rule: an item named on screen shows the item tooltip on hover.
-    // Put v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
+    // An item named on screen shows the item tooltip on hover. Put
+    // v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
     // name that rightly has none.
     const gaps = (await overlay.tipGaps()).map(g => `${g.name} — in ${g.widget ?? 'the page'}: ${g.where}`)
     expect(gaps, 'items shown without the item tooltip (testing/e2e/tip-audit.ts)').toEqual([])

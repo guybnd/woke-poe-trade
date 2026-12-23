@@ -1,8 +1,8 @@
 // Reads the end of Client.txt so the campaign tracker knows where you are
-// right after the app starts (APT's watcher only streams new lines).
-// With `since` (ms), it reads from the first line written then, so a long
-// gap (trade chat fills 256 KB fast) still catches up the run timer,
-// campaign and stacked decks (Guy's pick, 2026-11-26).
+// right after the app starts (APT's watcher only streams new lines). With
+// `since` (ms), it reads from the first line written then, so a long gap
+// (trade chat fills 256 KB fast) still catches up the run timer, campaign
+// and stacked decks.
 import { promises as fs } from 'fs'
 import type { GameLogWatcher } from '../host-files/GameLogWatcher'
 import { findStart } from './game-log-range'

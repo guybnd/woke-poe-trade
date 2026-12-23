@@ -2,8 +2,8 @@
   <!-- woke: only for items poe.ninja prices exactly and has a 7-day line for. Rares (where it
        prices just the base) and maps show nothing. -->
   <template v-if="!exact || !trend?.change" />
-  <!-- Folded: poe.ninja's mark on the name line, icon only (WOKEPOET-933, pick N1): the price and
-       change in its hover, a click opens the card. -->
+  <!-- Folded: poe.ninja's mark on the name line, icon only: the price and change in its hover, a
+       click opens the card. -->
   <ninja-mark-button v-else-if="inline" :on="ninjaCardOpen"
     :title="chipTitle" data-testid="price-trend-mark" @click="ninjaCardOpen = !ninjaCardOpen" />
   <div v-else :class="$style.card">

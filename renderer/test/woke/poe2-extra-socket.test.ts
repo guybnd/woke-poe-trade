@@ -1,5 +1,5 @@
-// PoE 2's Special row on Rare weights (Guy 2026-12-15): Extra socket, an
-// exceptional base one socket over its class. PoE 1 never writes one.
+// PoE 2's Special row on Rare weights: Extra socket, an exceptional base
+// one socket over its class. PoE 1 never writes one.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
@@ -90,7 +90,7 @@ describe('PoE 2: Extra socket on Rare weights', () => {
       expect(verdict(doc, cuirass(3), 80).visibility).toBe('Show')
     }
     // Every Extra socket pin and edge rule says Corrupted False. Uniques have
-    // their own corrupted extra-socket kind (×12, Guy 2026-12-17).
+    // their own corrupted extra-socket kind (×12).
     const doc = poe2Filter('5-UBER-STRICT')
     const xs = doc.blocks.filter(b => !/exceptional unique/.test(b.comment ?? '')).filter(b => /extra socket/.test(b.comment ?? '') || b.actions.some(a => a.key === 'SetBorderColor' && a.args.slice(0, 3).join(' ') === '240 0 0' && b.conditions.some(c => c.key === 'Sockets')))
     expect(xs.length).toBeGreaterThan(0)

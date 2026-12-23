@@ -33,9 +33,9 @@ export function useSearchPrices () {
     return poe2ItemSub(row, poe2State.value, c => formatChaos(c, divine.value))
   }
 
-  // The footer's dot (Guy's pick B, Ctrl+Space polish 19 Dec): pulsing while
-  // prices load, dim while fresh or aging, amber once 2 h old or when PoE 2's
-  // new league has only stand-ins. `none`: no saved prices and none loading.
+  // The footer's dot (Ctrl+Space polish 19 Dec): pulsing while prices load,
+  // dim while fresh or aging, amber once 2 h old or when PoE 2's new league
+  // has only stand-ins. `none`: no saved prices and none loading.
   const state = computed<'loading' | 'fresh' | 'aging' | 'stale' | 'stand-ins' | 'none'>(() => {
     const snap = snapshot.value
     if (snap) return freshness(snap.ts)

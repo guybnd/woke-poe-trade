@@ -998,8 +998,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 :global([data-woke-art]) .rail { padding: 3px 1px; gap: 3px; align-items: center; }
 /* Slots are square, the icon centred in each. */
 :global([data-woke-art]) .ic { width: 34px; height: 34px; display: grid; place-items: center; }
-/* Smoked slot, as on the icon row (Guy's pick A, 2026-12-20): half-strength art
-   over a warm tint, a bronze line inside, a dark edge outside. */
+/* Smoked slot, as on the icon row: half-strength art over a warm tint, a bronze
+   line inside, a dark edge outside. */
 :global([data-woke-art]) .ic {
   border-radius: 0; isolation: isolate; color: #a38d6d;
   background: rgba(24, 17, 10, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6);

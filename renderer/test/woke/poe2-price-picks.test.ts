@@ -84,8 +84,8 @@ describe('PoE 2 price check picks', () => {
     expect(statIds(req).some(f => f.id.startsWith('item.'))).toBe(false)
   })
 
-  // Guy, 13 Dec: a magic Omen Sceptre with Spirit 100 and no Spirit mod read
-  // 120 (20% quality added) and its row was ticked as if raised.
+  // A magic Omen Sceptre with Spirit 100 and no Spirit mod read 120 (20%
+  // quality added) and its row was ticked as if raised.
   it("an unmodded sceptre's Spirit is as shown and unticked, with or without quality", () => {
     const spirit = row(rowsOf('MagicOmenSceptre.txt').stats, 'item.spirit')!
     expect([spirit.roll!.value, spirit.disabled]).toEqual([100, true])

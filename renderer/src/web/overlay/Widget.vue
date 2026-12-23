@@ -406,7 +406,7 @@ export default defineComponent({
             fitShift.value = { x: 0, y: 0 }
           }
           anchorAtStart = props.config.anchor
-          // Stays solid and lifts on a deeper shadow while it moves (pick B, 22 Dec).
+          // Stays solid and lifts on a deeper shadow while it moves.
           el.dataset.wLifted = ''
           emit('moved')
         }
@@ -473,10 +473,10 @@ export default defineComponent({
   display: flex;
 }
 
-/* A window being moved: solid, on a deeper shadow (pick B, 22 Dec; it used to
-   turn see-through). The shadow is its own layer under the window so the
-   window's frame keeps its own. No transition: the overlay draws without the
-   GPU, and a growing shadow would redraw the whole window every frame. */
+/* A window being moved: solid, on a deeper shadow (it used to turn
+   see-through). The shadow is its own layer under the window so the window's
+   frame keeps its own. No transition: the overlay draws without the GPU, and
+   a growing shadow would redraw the whole window every frame. */
 .widget[data-w-lifted] { isolation: isolate; }
 .widget[data-w-lifted]::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;

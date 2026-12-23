@@ -1,6 +1,6 @@
 // The game's item text keeps # for a number each copy has its own ("Area Level: #").
-// With no copy to read it from, the word stands in (Guy's pick, 23 Dec 2026).
-// A list each copy has its own is named after its label: "Pacts: <Pacts>".
+// With no copy to read it from, the word stands in. A list each copy has its own is
+// named after its label: "Pacts: <Pacts>".
 
 /** The line up to its unknown number or list, and the words that stand in for it; null when there is none. */
 export function variesParts (line: string): [lead: string, words: string] | null {

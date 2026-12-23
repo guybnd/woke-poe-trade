@@ -1,5 +1,5 @@
-// PoE 2 tooltips as the game draws them (Guy's in-game shots, 17 Dec 2026):
-// rune lines above the implicits, the item class line first.
+// PoE 2 tooltips as the game draws them: rune lines above the implicits,
+// the item class line first.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'

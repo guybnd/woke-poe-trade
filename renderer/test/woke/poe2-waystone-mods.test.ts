@@ -213,9 +213,9 @@ describe('bug hunt fixes', () => {
     }
   })
 
-  // WOKEPOET-869 (tablet-names pick A): a short token sat inside a rare
-  // tablet's name. With 4-letter tokens a Bad mod's "inte" lit up the real rare
-  // "Interdimensional Directive", which doesn't have that mod.
+  // WOKEPOET-869: a short token sat inside a rare tablet's name. With 4-letter
+  // tokens a Bad mod's "inte" lit up the real rare "Interdimensional
+  // Directive", which doesn't have that mod.
   it('tablet tokens are long enough to miss a real rare tablet name', async () => {
     const { waystoneSearch, TABLET_MIN_TOKEN } = await import('@/web/woke/map-mods/poe2/waystone-regex')
     const universe = data.tablet.map(m => m.lines.join('\n'))

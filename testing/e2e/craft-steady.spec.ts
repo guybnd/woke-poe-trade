@@ -1,7 +1,7 @@
-// Craft keeps still (Guy, 24 Dec, layout A and faded rows): whatever currency is
-// held, the window, the item, the held currency's box, the search, the log, the
-// essences, the rail and the two boxes on the right stay exactly where they are.
-// What a currency does shows in those two boxes. Real items from each game.
+// Craft keeps still (layout A and faded rows): whatever currency is held, the
+// window, the item, the held currency's box, the search, the log, the essences,
+// the rail and the two boxes on the right stay exactly where they are. What a
+// currency does shows in those two boxes. Real items from each game.
 import { fixtureText, test, expect, type Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -117,7 +117,7 @@ for (const [game, fixture, mods] of [
       await win.locator('[data-craft-mod-search]').fill('')
     } else {
       await expect(right).toContainText('Corrupted implicits')
-      // Every one the item can get, each with its chance (Guy, 24 Dec).
+      // Every one the item can get, each with its chance.
       await expect(right.locator('[data-craft-enchant-chance]').first()).toHaveText(/%$/, SLOW)
     }
     await expect(win.locator('[data-craft-left] [data-craft-corrupt]')).toHaveCount(0)
@@ -159,7 +159,7 @@ test('Craft faded rows, poe2: a bone and a Forgemark list every mod; a lord\'s o
   await expect(win.locator('[data-craft-faded] > [data-craft-row="on"]').first()).toHaveCSS('opacity', '1')
   await expect(win.locator('[data-craft-faded]').first()).toHaveCSS('opacity', '0.32')
   await win.locator('[data-craft-action="bone"]').click()
-  // Every mod is still there (Guy, 24 Dec), its own first; its three suffixes are full, so only the prefixes light.
+  // Every mod is still there, its own first; its three suffixes are full, so only the prefixes light.
   const own = win.locator('[data-craft-bones="prefix"]')
   await expect(own.locator('[data-craft-bone]').first()).toBeInViewport()
   expect(await keys()).toEqual(before)

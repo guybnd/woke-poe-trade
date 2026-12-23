@@ -1,5 +1,5 @@
-// The session card's ten fixed tiles (pick s1 B, 2026-12-20), in PoE 1 and
-// PoE 2 shapes where they differ.
+// The session card's ten fixed tiles, in PoE 1 and PoE 2 shapes where they
+// differ.
 import { describe, expect, it } from 'vitest'
 import { nightTiles } from '@/web/woke/session-story/night-tiles'
 

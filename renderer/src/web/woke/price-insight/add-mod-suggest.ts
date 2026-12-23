@@ -1,8 +1,8 @@
-// "Add a mod" before anything is typed (Guy's pick, 21 Dec): the stats your
-// active PoB build has first, marked, for whatever item is checked; with no
-// build, ones like those already picked and the ones that sell on this gear.
-// Typing keeps your build's stats first too (searchAddIndex `build`). Only
-// mods this item can roll are offered. Loaded when the box is first opened.
+// "Add a mod" before anything is typed: the stats your active PoB build has
+// first, marked, for whatever item is checked; with no build, ones like
+// those already picked and the ones that sell on this gear. Typing keeps
+// your build's stats first too (searchAddIndex `build`). Only mods this item
+// can roll are offered. Loaded when the box is first opened.
 import { ItemCategory, ItemRarity, parseClipboard, type ParsedItem } from '@/parser'
 import { WEAPON } from '@/parser/meta'
 import { ModifierType } from '@/parser/modifiers'
