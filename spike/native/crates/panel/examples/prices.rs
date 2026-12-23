@@ -94,12 +94,31 @@ impl Saved {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
         if let Some(body) = &req.body {
+            if !path.contains("/exchange/") {
+                // Two pages of rings, a third with each resistance; Lightning too rare to price.
+                let ids: Vec<String> = (0..20).map(|i| format!("ring{i:02}")).collect();
+                return Some(json!({ "id": "Q", "total": if self.site == Site::Empty { 0 } else { 64 }, "result": if self.site == Site::Empty { vec![] } else { ids } }).to_string().into_bytes());
+            }
             let have: Vec<String> = serde_json::from_str::<Value>(body).ok()?["query"]["have"].as_array()?.iter().filter_map(|h| h.as_str().map(String::from)).collect();
             return match self.site {
                 Site::Saved => self.file("http/www.pathofexile.com/api/trade/exchange/_any.post.json"),
                 Site::Empty => Some(json!({ "id": "Q", "total": 0, "result": {} }).to_string().into_bytes()),
                 _ => Some(self.offers(&have).to_string().into_bytes()),
             };
+        }
+        if has("/fetch/ring") {
+            let result: Vec<Value> = path.split("/fetch/").nth(1)?.split('?').next()?.split(',').filter_map(|id| {
+                let i: usize = id.strip_prefix("ring")?.parse().ok()?;
+                let (what, base) = match i { 0..=7 => ("Fire", 20), 8..=17 => ("Cold", 95), _ => ("Lightning", 40) };
+                Some(json!({ "id": id, "item": { "ilvl": 84, "typeLine": "Two-Stone Ring", "explicitMods": [format!("+{}% to {what} Resistance", 38 + i % 7), "+64 to maximum Life"] }, "listing": {
+                    "indexed": iso(self.now - (i as f64 + 1.) * 3_600_000.), "price": { "type": "~price", "amount": base + i, "currency": "chaos" },
+                    "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("SellerChar{i}"), "online": { "league": "Covens" } }, "whisper": "@x hi" } }))
+            }).collect();
+            return Some(json!({ "result": result }).to_string().into_bytes());
+        }
+        if has("type=ImbuedGem") {
+            let rows = [("Added Fire Damage", 60., 9), ("Archmage", 900., 12), ("Arcane Surge", 45., 30), ("Added Lightning Damage", 110., 8), ("Controlled Destruction", 520., 14), ("Added Cold Damage", 70., 5), ("Combustion", 40., 6), ("Chance to Bleed", 5., 1)];
+            return Some(json!({ "lines": rows.map(|(v, c, n)| json!({ "name": "Fireball", "variant": v, "chaosValue": c, "listingCount": n })) }).to_string().into_bytes());
         }
         if has("/details?") {
             let id = path.split("&id=").nth(1)?;
@@ -131,10 +150,21 @@ impl Saved {
                 ("Carcass Jack", "Varnished Coat", 9.), ("Carcass Jack", "Varnished Coat, 5L", 14.), ("Carcass Jack", "Varnished Coat, 6L", 72.),
                 ("Foulborn Carcass Jack", "Varnished Coat", 30.), ("Foulborn Carcass Jack", "More Area, Varnished Coat", 420.), ("Kaom's Heart", "Glorious Plate", 15.),
             ]);
-            for (kind, row) in gem.into_iter().chain(unique).chain(more("BaseType", &[("Glorious Plate", "84", 12.)])) {
-                let block = all["itemOverviews"].as_array_mut()?.iter_mut().find(|b| b["type"] == kind.as_str())?;
-                block["lines"].as_array_mut()?.push(row);
+            let temple = more("IncursionTemple", &[
+                ("Locus of Corruption (Tier 3)", "Temple", 140.), ("Doryani's Institute (Tier 3)", "Temple", 95.), ("Apex of Atzoatl", "Temple", 12.), ("Hall of Offerings (Tier 2)", "Temple", 9.),
+                ("Breach Containment Chamber (Tier 2)", "Temple", 8.), ("Royal Forge (Tier 2)", "Temple", 30.), ("Surveyor's Study (Tier 1)", "Temple", 7.),
+            ]);
+            let cards = more("DivinationCard", &[("The Mayor", "", 210.)]);
+            for (kind, mut row) in gem.into_iter().chain(unique).chain(more("BaseType", &[("Glorious Plate", "84", 12.)])).chain(temple).chain(cards) {
+                if row["variant"] == "" { row.as_object_mut()?.remove("variant"); }
+                let blocks = all["itemOverviews"].as_array_mut()?;
+                let at = blocks.iter().position(|b| b["type"] == kind.as_str()).unwrap_or_else(|| { blocks.push(json!({ "type": kind, "lines": [] })); blocks.len() - 1 });
+                blocks[at]["lines"].as_array_mut()?.push(row);
             }
+            let coins = [("Stacked Deck", 4.), ("Gemcutter's Prism", 1.4), ("Vaal Orb", 1.), ("Wild Crystallised Lifeforce", 0.03), ("Primal Crystallised Lifeforce", 0.02), ("Vivid Crystallised Lifeforce", 0.03),
+                ("Soul Core of Might", 90.), ("Soul Core of Finesse", 60.), ("Soul Core of Intellect", 240.), ("Soul Core of Instability", 110.)];
+            let block = all["currencyOverviews"].as_array_mut()?.iter_mut().find(|b| b["type"] == "Currency")?;
+            for (name, chaos) in coins { block["lines"].as_array_mut()?.push(json!({ "name": name, "chaos": chaos, "graph": [0, 0, 0, 0, 0, 0, 0] })) }
             return Some(in_order(&all).into_bytes());
         }
         let kind = path.split("type=").nth(1)?.split('&').next()?;
@@ -207,6 +237,8 @@ impl Render for Stage {
     }
 }
 
+const FIREBALL: &str = "Item Class: Skill Gems\r\nRarity: Gem\r\nFireball\r\n--------\r\nProjectile, Spell, AoE, Fire\r\nLevel: 20 (Max)\r\nCost: 25 Mana\r\nQuality: +20% (augmented)\r\n--------\r\nRequirements:\r\nLevel: 70\r\nInt: 155\r\n--------\r\nUnleashes a ball of fire towards a target which explodes, damaging nearby foes.\r\n--------\r\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.";
+
 type Made = (Vec<Part>, bool);
 struct Shot { name: &'static str, size: (f32, f32), wait: u64, make: Box<dyn Fn(&mut Window, &mut App) -> Made> }
 
@@ -268,15 +300,16 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let cards: Vec<(&'static str, bool, String)> = vec![
         ("card-currency-stack", false, own("Orb of Annulment", "14/20")), ("card-divine", false, one.item("currency-divine")), ("card-chaos", false, one.item("currency-chaos")),
         ("card-div-card", false, one.item("card-the-doctor")), ("card-scarab", false, one.item("scarab-ambush-containment-329")), ("card-gem", false, one.item("gem-enlighten")),
+        ("chips-card-imbue", false, FIREBALL.into()), ("chips-card-deck", false, one.item("currency-stacked-deck")), ("chips-card-gem", false, FIREBALL.into()),
         ("card-beast", false, one.item("beast-craicic-vassal")), ("card-no-price", false, one.item("card-the-calling")),
         ("card-poe2-currency", true, own("Orb of Alchemy", "12/20")), ("card-poe2-divine", true, own("Divine Orb", "3/10")), ("card-poe2-exalted", true, own("Exalted Orb", "20/20")), ("card-poe2-rune", true, rune.clone()),
     ];
     for (name, poe2, text) in cards {
         let shop = if poe2 { two.clone() } else { one.clone() };
-        add(name, (820., 420.), 60, Box::new(move |_, cx| {
+        add(name, (820., if name.starts_with("chips") { 700. } else { 420. }), 400, Box::new(move |_, cx| {
             let about = shop.about(Site::Empty, &text);
             println!("{name}: answers {}, {:?}", InstantCard::answers(&about), about.found().map(|f| (f.row.name, f.row.chaos)));
-            (vec![Part::View(cx.new(|_| InstantCard::new(about, Span::Week, vec![])).into())], false)
+            (vec![Part::View(cx.new(|cx| { let mut c = InstantCard::new(about, Span::Week, vec![]); c.load(cx); c.hover_imbue(name == "chips-card-imbue", cx); c }).into())], false)
         }));
     }
 
@@ -412,8 +445,18 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     std::fs::write(kept.join("kit-dust/disenchant-verdict.json"), "{\"on\":true,\"line\":5000}").unwrap();
     let jack = one.item("unique-carcass-jack-6l");
     let high = jack.replace("140(120", "149(120").replace("+62(", "+69(").replace("+11(", "+12(").replace("45(", "49(");
-    let fireball = "Item Class: Skill Gems\r\nRarity: Gem\r\nFireball\r\n--------\r\nProjectile, Spell, AoE, Fire\r\nLevel: 20 (Max)\r\nCost: 25 Mana\r\nQuality: +20% (augmented)\r\n--------\r\nRequirements:\r\nLevel: 70\r\nInt: 155\r\n--------\r\nUnleashes a ball of fire towards a target which explodes, damaging nearby foes.\r\n--------\r\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.".to_string();
+    let fireball = FIREBALL.to_string();
+    let ring = one.item("rare-ring");
     let chips: Vec<Whole> = vec![
+        ("chips-drops", false, one.item("card-the-doctor"), Site::Empty, &[]), ("chips-deck", false, one.item("currency-stacked-deck"), Site::Empty, &[]),
+        ("chips-imbue", false, FIREBALL.into(), Site::Empty, &["hover=imbue"]),
+        ("chips-viscera", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &[]), ("chips-viscera-tier", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &["tier=0"]),
+        ("chips-ultimatum", false, one.item("ultimatum-cards"), Site::Empty, &[]), ("chips-ultimatum-currency", false, one.item("ultimatum-currency"), Site::Empty, &[]),
+        ("chips-temple", false, one.item("chronicle-atzoatl"), Site::Empty, &[]), ("chips-temple-mine", false, one.item("chronicle-atzoatl"), Site::Empty, &["temple"]),
+        ("chips-swap", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "element=Fire"]),
+        ("chips-swap-flip", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip-all"]), ("chips-swap-unchecked", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip"]),
+        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["click=to Fire Resistance", "menu=to Fire Resistance"]),
+        ("chips-poe2-swap", true, two.item("../poe2/FracturedFireResBody"), Site::Offers, &["click=to Cold Resistance", "flip"]),
         ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=6-link"]),
         ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),
         ("chips-base", false, one.item("normal-glorious-plate"), Site::Empty, &[]),
@@ -431,7 +474,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None,
             };
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_market(market).with_prices(sources, cx));
-            panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });
+            panel.update(cx, |p, cx| { p.begin(cx); if !steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") { for s in steps { p.show(s, w, cx) } } });
+            // These need a file read first.
+            if steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") {
+                let (panel, win) = (panel.clone(), w.window_handle());
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_millis(400)).await;
+                    let _ = win.update(cx, |_, w, cx| panel.update(cx, |p, cx| for s in steps { p.show(s, w, cx) }));
+                }).detach();
+            }
             (vec![Part::Window(panel.into())], false)
         }));
     }
