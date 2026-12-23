@@ -53,9 +53,10 @@ export class RateLimiter {
       }
     }
 
-    // One can be replaced by the server's new limits while another was waited for:
-    // its wait() would throw with nobody to catch it, and the new one go uncounted.
-    if (_limiters.every(rl => !rl.isFullyUtilized && !rl._destroyed)) {
+    // The server's new limits can replace or add one while another was waited for:
+    // a replaced one's wait() would throw with nobody to catch it, and a new one go uncounted.
+    const now = Array.from(limiters)
+    if (now.length === _limiters.length && now.every(rl => _limiters.includes(rl) && !rl.isFullyUtilized)) {
       _limiters.forEach(rl => { rl.wait() })
     } else {
       return this.waitMulti(limiters)

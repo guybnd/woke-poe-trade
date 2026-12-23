@@ -180,4 +180,19 @@ describe('a limiter replaced by the server\'s new limits while a request waits o
       process.off('unhandledRejection', seen)
     }
   })
+
+  it('a rule added beside the ones kept is waited for too, and counts the request', async () => {
+    const full = new RateLimiter(1, 0.05)
+    const limits = new Set([full])
+    await full.wait()
+    let sent = false
+    const request = RateLimiter.waitMulti(limits).then(() => { sent = true })
+    const added = new RateLimiter(1, 0.2)
+    await added.wait()
+    limits.add(added)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(sent).toBe(false)
+    await request
+    expect(added.stack.length).toBe(1)
+  })
 })
