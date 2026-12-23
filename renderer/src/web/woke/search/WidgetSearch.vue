@@ -823,7 +823,7 @@ function commandEntries (): ActionEntry[] {
 }
 
 function settingEntries (q: string): ActionEntry[] {
-  return settingsHits(PAGES, q).map(hit => ({
+  return settingsHits(PAGES, q, isPoe2Data() ? 'poe2' : 'poe1').map(hit => ({
     kind: 'setting' as const,
     id: hit.id,
     name: hit.name,

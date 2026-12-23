@@ -5,6 +5,7 @@ import { defineAsyncComponent, shallowReactive, type Component } from 'vue'
 import { CURRENCY_ICONS, MECHANIC_ICONS } from '../ui/game-icons'
 import { MODULES } from '../modules'
 import { CREDIT_NAMES } from './credits'
+import type { Game } from '../game-profile'
 
 // Page parts load when their page opens, not at startup (startup JS budget).
 const SettingsItemcheck = defineAsyncComponent(() => import('@/web/item-check/settings-item-check.vue'))
@@ -46,6 +47,8 @@ export interface SettingsPage {
   parts?: Component[]
   // Setting labels for search.
   find: string[]
+  // Of those, the ones the page shows in PoE 1 only.
+  poe1Only?: string[]
   // Old page names that other code opens by (settings::page=…).
   aliases?: string[]
 }
@@ -115,7 +118,8 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     icon: { fa: 'fas fa-eye' },
     description: 'Text recognition (OCR) for the scans that read the game screen.',
     parts: [ScreenPage],
-    find: ['OCR', 'Text recognition', 'Map scan', 'Essence scan']
+    find: ['OCR', 'Text recognition', 'Map scan', 'Essence scan'],
+    poe1Only: ['Map scan', 'Essence scan']
   },
   {
     id: 'builds',
@@ -239,6 +243,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     modules: ['map-mods', 'death-recap'],
     widgets: ['woke-map-mods'],
     find: ['Death recap', 'Map scan', 'Scan mode', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Rolling mode', 'Alert when a map passes', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
+    poe1Only: ['Map scan', 'Scan mode', 'Rolling mode', 'Alert when a map passes'],
     aliases: ['map_check.name']
   },
   {
@@ -416,6 +421,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
 ])
 
 export const PAGE_BY_ID = shallowReactive(new Map(PAGES.map(p => [p.id, p])))
+
+/** The setting labels search offers on a page, in this game. */
+export const labelsOf = (page: SettingsPage, game: Game): string[] =>
+  game === 'poe2' && page.poe1Only ? page.find.filter(l => !page.poe1Only!.includes(l)) : page.find
 
 // Opt-in pages (the stash reader, personal.ts) join when turned on, after `after`.
 export function addPage (page: SettingsPage, after?: string) {
