@@ -117,7 +117,7 @@ describe('stats older apps read', () => {
     const out = forReleasedApps(built, before)
     expect(out.slice(0, 2)).toEqual([{ ...before[0], now: { better: -1, inverted: true } }, before[1]])
     expect(out.slice(2)).toEqual(built.slice(2))
-    expect(out.map(s => currentStat(s))).toEqual(built)
+    expect(out.map((s: ShippedStat) => currentStat(s))).toEqual(built)
   })
   it('a wording a later build adds is found by both', () => {
     const ids = { explicit: ['explicit.stat_1'] }
