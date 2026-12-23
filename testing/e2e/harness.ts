@@ -533,6 +533,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    // The fake app lives for the whole worker: poe.ninja prices an earlier test
+    // routed would be this one's until its own are in (the essence outlines
+    // flake). Here, not in boot(): a test may write its own prices before it.
+    await fakeApp.clearMarket()
     const overlay = new Overlay(page, fakeApp, testInfo)
     await use(overlay)
     const unmocked = fakeApp.unmockedRequests()
