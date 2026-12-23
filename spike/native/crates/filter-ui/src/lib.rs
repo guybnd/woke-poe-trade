@@ -7,6 +7,7 @@ pub mod facts;
 pub mod altf;
 pub mod base_ranks;
 pub mod build_art;
+pub mod card;
 pub mod gear;
 pub mod item_facts;
 pub mod level;
@@ -28,6 +29,7 @@ mod profiles;
 mod rail;
 mod window;
 
+pub use card::{CardEvent, ItemCard};
 pub use model::{Filter, FilterEvent};
 pub use store::{Disk, Market, keep_written};
 pub use window::{Editor, EditorEvent, SIZE};

@@ -1,10 +1,12 @@
 //! The pieces every page is made of. Each is a function that draws from what it
 //! is given and calls back; none of them knows a page.
 pub mod bits;
+pub mod can_be;
 pub mod drag;
 pub mod item;
 pub mod label;
 pub mod look_box;
+pub mod needle_ruler;
 pub mod number;
 pub mod points_ruler;
 pub mod popup;

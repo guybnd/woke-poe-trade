@@ -62,6 +62,10 @@ impl Editor {
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }
+    /// The page that owns a rule, from the Alt+F card.
+    pub fn go_to(&mut self, rule: &crate::altf::Rule, row: Option<&woke_loot::rows::Row>, cx: &mut Context<Self>) {
+        if let Some(t) = crate::card::land(&self.p.filter, &self.p.nav, rule, row, cx) { self.say(t.into(), cx) }
+    }
     /// Closes what is open over the page. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
