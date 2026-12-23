@@ -1,0 +1,26 @@
+{
+ "setting off": [],
+ "down": [
+  "   0 tap ArrowRight"
+ ],
+ "up": [
+  "   0 tap ArrowLeft"
+ ],
+ "no turn": [],
+ "no Ctrl": [],
+ "at 655,500": [],
+ "at 656,500": [
+  "   0 tap ArrowRight"
+ ],
+ "at 300,136": [
+  "   0 tap ArrowRight"
+ ],
+ "at 300,137": [],
+ "at 300,720": [],
+ "at 300,721": [
+  "   0 tap ArrowRight"
+ ],
+ "at 0,500": [],
+ "at -5000,500": [],
+ "game not in front": []
+}

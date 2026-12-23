@@ -1,0 +1,40 @@
+{
+ "first": [
+  "   0 hotkey register Ctrl+Shift+Alt+Space",
+  "   0 log error [Shortcuts] Hotkey \"Ctrl + C\" reserved by the game will not be registered.",
+  "   0 log error [Shortcuts] Hotkey \"Enter\" reserved by the game will not be registered.",
+  "   0 log error [Shortcuts] Hotkey \"Ctrl + Shift + Alt + Space\" gives clicks back to the game, so it can't go on an action.",
+  "   0 log error [Shortcuts] Hotkey \"F5\" is on more than one action; only one will work.",
+  "   0 log error [Shortcuts] Hotkey \"F6\" is on more than one action; only one will work.",
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space (refused)",
+  "   0 log error [Shortcuts] Couldn't register the rescue hotkey \"Ctrl + Shift + Alt + Space\": another program has it.",
+  "   0 hotkey register F5",
+  "   0 hotkey register F6 (refused)",
+  "   0 log error [Shortcuts] Failed to register a shortcut \"F6\". It is already registered by another application.",
+  "   0 hotkey register F7",
+  "   0 hotkey unregister F7",
+  "   0 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"hotkeys\",\"data\":{\"failed\":[\"F6\"]}}"
+ ],
+ "still taken": [
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space (refused)",
+  "   0 hotkey register F6 (refused)",
+  "   0 log error [Shortcuts] Failed to register a shortcut \"F6\". It is already registered by another application.",
+  "   0 hotkey unregister F6"
+ ],
+ "freed": [
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space",
+  "   0 hotkey register F6",
+  "   0 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"hotkeys\",\"data\":{\"failed\":[]}}"
+ ],
+ "rescue key taken, said once": [
+  "   0 hotkey register Ctrl+Shift+Alt+Space",
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space (refused)",
+  "   0 log error [Shortcuts] Couldn't register the rescue hotkey \"Ctrl + Shift + Alt + Space\": another program has it.",
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space (refused)"
+ ]
+}

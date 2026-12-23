@@ -1,0 +1,48 @@
+[
+ [
+  "start",
+  [
+   "   0 library attachByTitle window \"Path of Exile\" {\"hasTitleBarOnMac\":true}",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (focus change)",
+   "   0 send broadcast MAIN->OVERLAY::overlay-attached \"(undefined)\"",
+   "   0 window clicks through",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ ],
+ [
+  "toggle",
+  [
+   "   0 library activateOverlay",
+   "   0 window clicks taken",
+   "   0 log info [Overlay] overlay=on card=off mouseTaken=off clickThrough=off (overlay opened)",
+   "   0 game active false",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":false,\"overlay\":true,\"usingHotkey\":true}"
+  ],
+  "open=true card=false mouse=false gameActive=false recent=true"
+ ],
+ [
+  "window has focus",
+  [],
+  "open=true card=false mouse=false gameActive=false recent=true"
+ ],
+ [
+  "toggle",
+  [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":true}"
+  ],
+  "open=false card=false mouse=false gameActive=true recent=true"
+ ],
+ [
+  "game has focus",
+  [
+   "   0 window clicks through"
+  ],
+  "open=false card=false mouse=false gameActive=true recent=true"
+ ]
+]

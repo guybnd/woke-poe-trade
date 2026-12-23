@@ -1,0 +1,152 @@
+{
+ "Ctrl + D (modifiers stay down)": [
+  "   0 press Ctrl+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Alt + D (modifiers stay down)": [
+  "   0 press Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Alt + D (modifiers stay down)": [
+  "   0 press Ctrl+Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Shift + D (modifiers stay down)": [
+  "   0 press Shift+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Shift + Alt + D (modifiers stay down)": [
+  "   0 press Ctrl+Shift+Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "F5 (modifiers stay down)": [
+  "   0 press F5",
+  "   0 note overlay use",
+  "   0 up F5",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Shift + 1 (modifiers stay down)": [
+  "   0 press Ctrl+Shift+1",
+  "   0 note overlay use",
+  "   0 up 1",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + D": [
+  "   0 press Ctrl+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 up Ctrl",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Alt + D": [
+  "   0 press Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 up Alt",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Alt + D": [
+  "   0 press Ctrl+Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 up Alt",
+  "   0 up Ctrl",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Shift + D": [
+  "   0 press Shift+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 up Shift",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Shift + Alt + D": [
+  "   0 press Ctrl+Shift+Alt+D",
+  "   0 note overlay use",
+  "   0 up D",
+  "   0 up Alt",
+  "   0 up Shift",
+  "   0 up Ctrl",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "F5": [
+  "   0 press F5",
+  "   0 note overlay use",
+  "   0 up F5",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ],
+ "Ctrl + Shift + 1": [
+  "   0 press Ctrl+Shift+1",
+  "   0 note overlay use",
+  "   0 up 1",
+  "   0 up Shift",
+  "   0 up Ctrl",
+  "   0 note cursor pixels",
+  "   0 clipboard read \"\"",
+  "   0 down Ctrl",
+  "   0 tap C",
+  "   0 up Ctrl"
+ ]
+}

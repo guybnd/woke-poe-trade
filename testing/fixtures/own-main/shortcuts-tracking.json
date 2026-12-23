@@ -1,0 +1,11 @@
+{
+ "toggle": [],
+ "event": [
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\""
+ ],
+ "event + open": [],
+ "chat": [
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\""
+ ],
+ "rescue": []
+}

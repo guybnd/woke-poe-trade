@@ -1,0 +1,19 @@
+{
+ "attach": [
+  "   0 library attachByTitle window \"Path of Exile\" {\"hasTitleBarOnMac\":true}"
+ ],
+ "access true": [
+  "   0 window clicks through",
+  "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (focus change)",
+  "   0 send broadcast MAIN->OVERLAY::overlay-attached \"(undefined)\""
+ ],
+ "access undefined": [
+  "   0 window clicks through",
+  "   0 send broadcast MAIN->OVERLAY::overlay-attached \"(undefined)\""
+ ],
+ "access false": [
+  "   0 window clicks through",
+  "   0 log error [Overlay] PoE is running with administrator rights",
+  "   0 offer restart as admin"
+ ]
+}

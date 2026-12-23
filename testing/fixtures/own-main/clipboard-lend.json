@@ -1,0 +1,67 @@
+{
+ "text, restore on": [
+  "   0 clipboard read \"mine\"",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard write \"mine\"",
+  " 250 clipboard read \"mine\"",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\"",
+  " 500 clipboard write \"mine\""
+ ],
+ "picture, restore on": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard formats",
+  "   0 clipboard read image",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard write image screenshot",
+  " 250 clipboard read \"\"",
+  " 250 clipboard formats",
+  " 250 clipboard read image",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\"",
+  " 500 clipboard write image screenshot"
+ ],
+ "empty, restore on": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard formats",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard write \"\"",
+  " 250 clipboard read \"\"",
+  " 250 clipboard formats",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\"",
+  " 500 clipboard write \"\""
+ ],
+ "text, restore off": [
+  "   0 clipboard read \"mine\"",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard read \"command 1\"",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\""
+ ],
+ "picture, restore off": [
+  "   0 clipboard read \"\"",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard read \"command 1\"",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\""
+ ],
+ "empty, restore off": [
+  "   0 clipboard read \"\"",
+  "   0 use 1",
+  "   0 clipboard write \"command 1\"",
+  " 250 clipboard read \"command 1\"",
+  " 250 use 3",
+  " 250 clipboard write \"command 3\""
+ ],
+ "turned on while lent": [
+  "   0 clipboard read \"mine\"",
+  "   0 clipboard write \"command\"",
+  " 250 clipboard write \"mine\""
+ ]
+}

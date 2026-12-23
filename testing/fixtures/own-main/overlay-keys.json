@@ -1,0 +1,209 @@
+{
+ "key Shift + Space: Escape": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Shift + Space: control+KeyW": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Shift + Space: shift+Space": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":true}"
+  ]
+ },
+ "key Shift + Space: alt+KeyQ": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Alt + Q\"}"
+  ],
+  "next": []
+ },
+ "key F: Escape": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key F: control+KeyW": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key F: shift+Space": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Shift + Space\"}"
+  ],
+  "next": []
+ },
+ "key F: KeyF": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":true}"
+  ]
+ },
+ "key F: alt+KeyQ": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Alt + Q\"}"
+  ],
+  "next": []
+ },
+ "key Ctrl + Shift + Alt + 1: Escape": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Ctrl + Shift + Alt + 1: control+KeyW": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Ctrl + Shift + Alt + 1: shift+Space": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Shift + Space\"}"
+  ],
+  "next": []
+ },
+ "key Ctrl + Shift + Alt + 1: control+shift+alt+Digit1": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":true}"
+  ]
+ },
+ "key Ctrl + Shift + Alt + 1: alt+KeyQ": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Alt + Q\"}"
+  ],
+  "next": []
+ },
+ "key Escape: Escape": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Escape: control+KeyW": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "key Escape: shift+Space": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Shift + Space\"}"
+  ],
+  "next": []
+ },
+ "key Escape: alt+KeyQ": {
+  "stopped": true,
+  "now": [
+   "   0 send broadcast MAIN->OVERLAY::woke-panel-key {\"key\":\"Alt + Q\"}"
+  ],
+  "next": []
+ },
+ "key up": {
+  "stopped": false,
+  "now": [],
+  "next": []
+ },
+ "panel key held": {
+  "stopped": true,
+  "now": [],
+  "next": []
+ },
+ "Escape held": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "Escape in a webview": {
+  "stopped": true,
+  "now": [],
+  "next": [
+   "   0 library focusTarget",
+   "   0 window clicks through",
+   "   0 log info [Overlay] overlay=off card=off mouseTaken=off clickThrough=on (back to the game)",
+   "   0 game active true",
+   "   0 send broadcast MAIN->OVERLAY::focus-change {\"game\":true,\"overlay\":false,\"usingHotkey\":false}"
+  ]
+ },
+ "panel key after a reload": {
+  "stopped": false,
+  "now": [],
+  "next": []
+ }
+}

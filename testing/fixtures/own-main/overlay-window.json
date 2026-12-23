@@ -1,0 +1,55 @@
+{
+ "created": [
+  "   0 window new {\"icon\":\"string\",\"fromLibrary\":true,\"width\":800,\"height\":600,\"webPreferences\":{\"allowRunningInsecureContent\":false,\"webviewTag\":true,\"spellcheck\":false}}",
+  "   0 window menu [{\"role\":\"editMenu\"},{\"role\":\"reload\"},{\"role\":\"toggleDevTools\"}]"
+ ],
+ "page": [
+  "   0 window load http://localhost:8585/index.html"
+ ],
+ "links": [
+  [
+   "https://poe.ninja/x",
+   {
+    "action": "deny"
+   },
+   [
+    "   0 open in browser https://poe.ninja/x"
+   ]
+  ],
+  [
+   "http://a.example",
+   {
+    "action": "deny"
+   },
+   [
+    "   0 open in browser http://a.example"
+   ]
+  ],
+  [
+   "file:///c:/x",
+   {
+    "action": "deny"
+   },
+   []
+  ],
+  [
+   "javascript:alert(1)",
+   {
+    "action": "deny"
+   },
+   []
+  ]
+ ],
+ "dev page": [
+  "   0 window load http://localhost:5173"
+ ],
+ "dev page with tools": [
+  "   0 window load http://localhost:5173",
+  "   0 window openDevTools {\"mode\":\"detach\",\"activate\":false}"
+ ],
+ "no overlay: created": [],
+ "no overlay: page in the browser": [
+  "   0 open in browser http://localhost:8585/index.html",
+  "   0 library attachByTitle no window \"Path of Exile\" {\"hasTitleBarOnMac\":true}"
+ ]
+}

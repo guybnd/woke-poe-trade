@@ -1,0 +1,34 @@
+{
+ "joined": [
+  " 816 clipboard write \"mine\"",
+  " 816 got 237 characters",
+  " 816 got 237 characters"
+ ],
+ "after": [
+  " 900 clipboard read \"mine\"",
+  " 924 clipboard read \"mine\"",
+  " 948 clipboard read \"mine\"",
+  " 972 clipboard read \"mine\"",
+  " 996 clipboard read \"mine\"",
+  "1020 clipboard read \"mine\"",
+  "1044 clipboard read \"mine\"",
+  "1068 clipboard read \"mine\"",
+  "1092 clipboard read \"mine\"",
+  "1116 clipboard read \"mine\"",
+  "1140 clipboard read \"mine\"",
+  "1164 clipboard read \"mine\"",
+  "1188 clipboard read \"mine\"",
+  "1212 clipboard read \"mine\"",
+  "1236 clipboard read \"mine\"",
+  "1260 clipboard read \"mine\"",
+  "1284 clipboard read \"mine\"",
+  "1308 clipboard read \"mine\"",
+  "1332 clipboard read \"mine\"",
+  "1356 clipboard read \"mine\"",
+  "1380 clipboard read \"mine\"",
+  "1404 clipboard read \"mine\"",
+  "1404 clipboard write \"mine\"",
+  "1404 log warn [ClipboardPoller] No item text found.",
+  "1404 failed: Reading clipboard timed out"
+ ]
+}

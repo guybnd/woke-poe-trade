@@ -1,0 +1,17 @@
+{
+ "stash search": [
+  "   0 overlay to game",
+  " 600 log warn [Shortcuts] Dropped a stash search: the game doesn't have focus."
+ ],
+ "chat at once": [
+  "   0 overlay to game",
+  " 600 log warn [Shortcuts] Dropped a chat command: the game doesn't have focus.",
+  " 600 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"chat-dropped\",\"data\":{\"text\":\"/itemfilter A\"}}"
+ ],
+ "chat in a pause": [
+  "   0 overlay to game",
+  " 600 log warn [Shortcuts] Dropped a chat command: the game doesn't have focus.",
+  " 600 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"chat-dropped\",\"data\":{\"text\":\"/itemfilter A\"}}"
+ ],
+ "something else": []
+}

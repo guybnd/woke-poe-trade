@@ -1,0 +1,29 @@
+{
+ "win32": [
+  "   0 clipboard read \"mine\"",
+  "   0 overlay to game",
+  "   0 clipboard write \"\\\"tier: 1[4-6]\\\"\"",
+  "   0 tap Ctrl+F",
+  "   0 tap Ctrl+V",
+  "   0 tap Enter",
+  " 250 clipboard write \"mine\""
+ ],
+ "linux": [
+  "   0 clipboard read \"mine\"",
+  "   0 overlay to game",
+  "   0 clipboard write \"\\\"tier: 1[4-6]\\\"\"",
+  "   0 tap Ctrl+F",
+  "   0 tap Ctrl+V",
+  "   0 tap Enter",
+  " 250 clipboard write \"mine\""
+ ],
+ "darwin": [
+  "   0 clipboard read \"mine\"",
+  "   0 overlay to game",
+  "   0 clipboard write \"\\\"tier: 1[4-6]\\\"\"",
+  "   0 tap Ctrl+F",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  " 250 clipboard write \"mine\""
+ ]
+}

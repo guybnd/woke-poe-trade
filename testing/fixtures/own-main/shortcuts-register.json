@@ -1,0 +1,28 @@
+{
+ "created": [
+  "   0 hotkey register Ctrl+Shift+Alt+Space"
+ ],
+ "settings while the game is away": [],
+ "focus, same tick": [],
+ "focus, next tick": [
+  "   0 hotkey register Shift+Space",
+  "   0 hotkey register Ctrl+D"
+ ],
+ "settings while the game is in front": [
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space",
+  "   0 hotkey register F5"
+ ],
+ "blur": [
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space"
+ ],
+ "focus and blur in one tick": [
+  "   0 hotkey unregister all",
+  "   0 hotkey register Ctrl+Shift+Alt+Space"
+ ],
+ "rescue": [
+  "   0 press Ctrl+Shift+Alt+Space",
+  "   0 overlay force click-through (rescue hotkey Ctrl + Shift + Alt + Space)"
+ ]
+}

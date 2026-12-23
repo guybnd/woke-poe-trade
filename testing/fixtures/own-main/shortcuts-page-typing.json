@@ -1,0 +1,24 @@
+{
+ "typing for 2 s": [
+  "3500 clipboard read \"\"",
+  "3500 clipboard write \"/x\"",
+  "3500 tap Enter",
+  "3500 tap Ctrl+V",
+  "3500 tap Enter",
+  "3500 tap Enter",
+  "3500 tap ArrowUp",
+  "3500 tap ArrowUp",
+  "3500 tap Escape"
+ ],
+ "typing for ever": [
+  "30000 clipboard read \"\"",
+  "30000 clipboard write \"/x\"",
+  "30000 tap Enter",
+  "30000 tap Ctrl+V",
+  "30000 tap Enter",
+  "30000 tap Enter",
+  "30000 tap ArrowUp",
+  "30000 tap ArrowUp",
+  "30000 tap Escape"
+ ]
+}

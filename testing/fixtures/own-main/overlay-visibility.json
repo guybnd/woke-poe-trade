@@ -1,0 +1,73 @@
+{
+ "held and let go": [
+  "   0 keydown 56 altKey",
+  " 274 not yet",
+  " 275 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":false}",
+  " 775 keyup 56 ",
+  " 775 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":true}"
+ ],
+ "repeats while held": [
+  "   0 keydown 56 altKey",
+  "  33 keydown 56 altKey",
+  "  66 keydown 56 altKey",
+  "  99 keydown 56 altKey",
+  " 132 keydown 56 altKey",
+  " 165 keydown 56 altKey",
+  " 198 keydown 56 altKey",
+  " 231 keydown 56 altKey",
+  " 264 keydown 56 altKey",
+  " 275 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":false}",
+  " 297 keydown 56 altKey",
+  " 330 keydown 56 altKey",
+  " 363 keydown 56 altKey",
+  " 396 keydown 56 altKey",
+  " 429 keydown 56 altKey",
+  " 462 keydown 56 altKey",
+  " 495 keydown 56 altKey",
+  " 528 keydown 56 altKey",
+  " 561 keydown 56 altKey",
+  " 594 keydown 56 altKey",
+  " 627 keydown 56 altKey"
+ ],
+ "a tap": [
+  "   0 keydown 56 altKey",
+  " 100 keyup 56 "
+ ],
+ "Alt + D before it hides": [
+  "   0 keydown 56 altKey",
+  " 100 keydown 32 altKey"
+ ],
+ "Alt + D once hidden": [
+  "   0 keydown 56 altKey",
+  " 275 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":false}",
+  " 400 keydown 32 altKey",
+  " 400 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":true}"
+ ],
+ "Alt up missed, the mouse moves": [
+  "   0 keydown 56 altKey",
+  " 275 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":false}",
+  " 400 moved with Alt",
+  " 400 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":true}"
+ ],
+ "another key up while held": [
+  "   0 keydown 56 altKey",
+  " 100 keyup 32 altKey",
+  " 275 send broadcast MAIN->OVERLAY::visibility {\"isVisible\":false}"
+ ],
+ "Ctrl + Alt": [
+  "   0 keydown 56 altKey+ctrlKey"
+ ],
+ "Shift + Alt": [
+  "   0 keydown 56 altKey+shiftKey"
+ ],
+ "right Alt": [
+  "   0 keydown 3640 altKey"
+ ],
+ "overlay open": [
+  "   0 keydown 56 altKey"
+ ],
+ "a snip": [
+  "   0 keydown 31 metaKey+shiftKey",
+  "   0 snip hold"
+ ]
+}

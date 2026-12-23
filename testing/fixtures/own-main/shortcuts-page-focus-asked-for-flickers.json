@@ -1,0 +1,33 @@
+{
+ "stash search": [
+  " 280 clipboard read \"\"",
+  " 280 overlay to game",
+  " 280 clipboard write \"\\\"x\\\"\"",
+  " 280 tap Ctrl+F",
+  " 280 tap Ctrl+V",
+  " 280 tap Enter"
+ ],
+ "chat at once": [
+  " 280 clipboard read \"\"",
+  " 280 clipboard write \"/itemfilter A\"",
+  " 280 tap Enter",
+  " 280 tap Ctrl+V",
+  " 280 tap Enter",
+  " 280 tap Enter",
+  " 280 tap ArrowUp",
+  " 280 tap ArrowUp",
+  " 280 tap Escape"
+ ],
+ "chat in a pause": [
+  " 280 clipboard read \"\"",
+  " 280 clipboard write \"/itemfilter A\"",
+  " 280 tap Enter",
+  " 280 tap Ctrl+V",
+  " 280 tap Enter",
+  " 280 tap Enter",
+  " 280 tap ArrowUp",
+  " 280 tap ArrowUp",
+  " 280 tap Escape"
+ ],
+ "something else": []
+}

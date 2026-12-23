@@ -1,0 +1,113 @@
+{
+ "out": {
+  " ctrl=0 shift=0 alt=0": "",
+  " ctrl=1 shift=0 alt=0": "Ctrl",
+  " ctrl=0 shift=1 alt=0": "Shift",
+  " ctrl=1 shift=1 alt=0": "Ctrl + Shift",
+  " ctrl=0 shift=0 alt=1": "Alt",
+  " ctrl=1 shift=0 alt=1": "Ctrl + Alt",
+  " ctrl=0 shift=1 alt=1": "Shift + Alt",
+  " ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt",
+  "F ctrl=0 shift=0 alt=0": "F",
+  "F ctrl=1 shift=0 alt=0": "Ctrl + F",
+  "F ctrl=0 shift=1 alt=0": "Shift + F",
+  "F ctrl=1 shift=1 alt=0": "Ctrl + Shift + F",
+  "F ctrl=0 shift=0 alt=1": "Alt + F",
+  "F ctrl=1 shift=0 alt=1": "Ctrl + Alt + F",
+  "F ctrl=0 shift=1 alt=1": "Shift + Alt + F",
+  "F ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "Ctrl ctrl=0 shift=0 alt=0": "Ctrl",
+  "Ctrl ctrl=1 shift=0 alt=0": "Ctrl",
+  "Ctrl ctrl=0 shift=1 alt=0": "Ctrl + Shift",
+  "Ctrl ctrl=1 shift=1 alt=0": "Ctrl + Shift",
+  "Ctrl ctrl=0 shift=0 alt=1": "Ctrl + Alt",
+  "Ctrl ctrl=1 shift=0 alt=1": "Ctrl + Alt",
+  "Ctrl ctrl=0 shift=1 alt=1": "Ctrl + Shift + Alt",
+  "Ctrl ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt",
+  "Shift,Alt ctrl=0 shift=0 alt=0": "Shift + Alt",
+  "Shift,Alt ctrl=1 shift=0 alt=0": "Ctrl + Shift + Alt",
+  "Shift,Alt ctrl=0 shift=1 alt=0": "Shift + Alt",
+  "Shift,Alt ctrl=1 shift=1 alt=0": "Ctrl + Shift + Alt",
+  "Shift,Alt ctrl=0 shift=0 alt=1": "Shift + Alt",
+  "Shift,Alt ctrl=1 shift=0 alt=1": "Ctrl + Shift + Alt",
+  "Shift,Alt ctrl=0 shift=1 alt=1": "Shift + Alt",
+  "Shift,Alt ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt",
+  "Ctrl,F ctrl=0 shift=0 alt=0": "Ctrl + F",
+  "Ctrl,F ctrl=1 shift=0 alt=0": "Ctrl + F",
+  "Ctrl,F ctrl=0 shift=1 alt=0": "Ctrl + Shift + F",
+  "Ctrl,F ctrl=1 shift=1 alt=0": "Ctrl + Shift + F",
+  "Ctrl,F ctrl=0 shift=0 alt=1": "Ctrl + Alt + F",
+  "Ctrl,F ctrl=1 shift=0 alt=1": "Ctrl + Alt + F",
+  "Ctrl,F ctrl=0 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "Ctrl,F ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "F,Alt ctrl=0 shift=0 alt=0": "Alt + F",
+  "F,Alt ctrl=1 shift=0 alt=0": "Ctrl + Alt + F",
+  "F,Alt ctrl=0 shift=1 alt=0": "Shift + Alt + F",
+  "F,Alt ctrl=1 shift=1 alt=0": "Ctrl + Shift + Alt + F",
+  "F,Alt ctrl=0 shift=0 alt=1": "Alt + F",
+  "F,Alt ctrl=1 shift=0 alt=1": "Ctrl + Alt + F",
+  "F,Alt ctrl=0 shift=1 alt=1": "Shift + Alt + F",
+  "F,Alt ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=0 shift=0 alt=0": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=1 shift=0 alt=0": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=0 shift=1 alt=0": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=1 shift=1 alt=0": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=0 shift=0 alt=1": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=1 shift=0 alt=1": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=0 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "Shift,F,Ctrl,Alt ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "A,B ctrl=0 shift=0 alt=0": "A + B",
+  "A,B ctrl=1 shift=0 alt=0": "Ctrl + A + B",
+  "A,B ctrl=0 shift=1 alt=0": "Shift + A + B",
+  "A,B ctrl=1 shift=1 alt=0": "Ctrl + Shift + A + B",
+  "A,B ctrl=0 shift=0 alt=1": "Alt + A + B",
+  "A,B ctrl=1 shift=0 alt=1": "Ctrl + Alt + A + B",
+  "A,B ctrl=0 shift=1 alt=1": "Shift + Alt + A + B",
+  "A,B ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + A + B",
+  "Ctrl,Ctrl,F ctrl=0 shift=0 alt=0": "Ctrl + F",
+  "Ctrl,Ctrl,F ctrl=1 shift=0 alt=0": "Ctrl + F",
+  "Ctrl,Ctrl,F ctrl=0 shift=1 alt=0": "Ctrl + Shift + F",
+  "Ctrl,Ctrl,F ctrl=1 shift=1 alt=0": "Ctrl + Shift + F",
+  "Ctrl,Ctrl,F ctrl=0 shift=0 alt=1": "Ctrl + Alt + F",
+  "Ctrl,Ctrl,F ctrl=1 shift=0 alt=1": "Ctrl + Alt + F",
+  "Ctrl,Ctrl,F ctrl=0 shift=1 alt=1": "Ctrl + Shift + Alt + F",
+  "Ctrl,Ctrl,F ctrl=1 shift=1 alt=1": "Ctrl + Shift + Alt + F"
+ },
+ "merged": {
+  "Ctrl + C & Ctrl": "Ctrl + C",
+  "Ctrl + C & Alt": "Ctrl + Alt + C",
+  "Ctrl + C & Shift + Alt": "Ctrl + Shift + Alt + C",
+  "C & D": "C + D",
+  "F & F": "F"
+ },
+ "mods": [
+  [
+   "Ctrl",
+   true
+  ],
+  [
+   "Shift",
+   true
+  ],
+  [
+   "Alt",
+   true
+  ],
+  [
+   "Meta",
+   false
+  ],
+  [
+   "ctrl",
+   false
+  ],
+  [
+   "C",
+   false
+  ],
+  [
+   "",
+   false
+  ]
+ ]
+}

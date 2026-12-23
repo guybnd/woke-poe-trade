@@ -1,0 +1,67 @@
+{
+ "closes past the distance, once": [
+  "   0 move 1040,500 ",
+  "   0 move 1041,500 ",
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\"",
+  "   0 move 0,0 "
+ ],
+ "the distance is measured across, too": [
+  "   0 move 1028,528 ",
+  "   0 move 1029,529 ",
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\""
+ ],
+ "stays while the key is held": [
+  "   0 move 0,0 ctrlKey",
+  "   0 move 0,0 ctrlKey+altKey",
+  "   0 move 0,0 altKey",
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\""
+ ],
+ "held over the window opens the overlay, leaving it closes": [
+  "   0 move 200,200 ctrlKey",
+  "   0 overlay open",
+  "   0 move 201,200 ",
+  "   0 overlay open",
+  "   0 move 5,5 ",
+  "   0 overlay to game",
+  "   0 move 200,200 ctrlKey"
+ ],
+ "a click in the window opens the overlay for good": [
+  "   0 click 5,5",
+  "   0 click 200,200",
+  "   0 overlay open",
+  "   0 move 5,5 "
+ ],
+ "the edge is outside": [
+  "   0 click 100,100",
+  "   0 click 100,101",
+  "   0 overlay open",
+  "   0 click 100,399",
+  "   0 click 100,400",
+  "   0 click 101,100",
+  "   0 click 101,101",
+  "   0 click 101,399",
+  "   0 click 101,400",
+  "   0 click 300,100",
+  "   0 click 300,101",
+  "   0 click 300,399",
+  "   0 click 300,400",
+  "   0 click 301,100",
+  "   0 click 301,101",
+  "   0 click 301,399",
+  "   0 click 301,400"
+ ],
+ "stopped by the page": [
+  "   0 move 0,0 ",
+  "   0 click 200,200"
+ ],
+ "tracked again: one listener, new place": [
+  "   0 move 0,900 altKey",
+  "   0 1 + 1 listeners",
+  "   0 move 0,900 ",
+  "   0 send broadcast MAIN->OVERLAY::hide-exclusive-widget \"(undefined)\""
+ ],
+ "overlay already open, mouse elsewhere": [
+  "   0 move 5,5 ",
+  "   0 overlay to game"
+ ]
+}

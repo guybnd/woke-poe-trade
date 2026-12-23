@@ -1,0 +1,292 @@
+{
+ "\"/hideout\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/hideout\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"#wtb\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"#wtb\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"%inv\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"%inv\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"@Someone hi\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"@Someone hi\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"$wts\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"$wts\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"&hello guild\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"&hello guild\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"local chat\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"local chat\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"@last ty\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"ty\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"@last\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"@lastly\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"y\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"/invite @last\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/invite \"",
+  "   0 tap Meta+Enter",
+  "   0 tap Home",
+  "   0 tap Home",
+  "   0 tap Delete",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"/kick @last \" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/kick @last \"",
+  "   0 tap Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"thanks @last\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"thanks \"",
+  "   0 tap Meta+Enter",
+  "   0 tap Home",
+  "   0 tap Home",
+  "   0 tap Delete",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"@last @last\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"@last\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\" /hideout\" + send": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \" /hideout\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V",
+  "   0 tap Enter",
+  "   0 tap Enter",
+  "   0 tap ArrowUp",
+  "   0 tap ArrowUp",
+  "   0 tap Escape"
+ ],
+ "\"/hideout\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/hideout\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"#wtb\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"#wtb\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"%inv\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"%inv\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"@Someone hi\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"@Someone hi\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"$wts\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"$wts\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"&hello guild\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"&hello guild\"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"local chat\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"local chat\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V"
+ ],
+ "\"\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V"
+ ],
+ "\"@last ty\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"ty\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"@last\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"@lastly\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"y\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"/invite @last\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/invite \"",
+  "   0 tap Meta+Enter",
+  "   0 tap Home",
+  "   0 tap Home",
+  "   0 tap Delete",
+  "   0 tap Meta+V"
+ ],
+ "\"/kick @last \"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"/kick @last \"",
+  "   0 tap Enter",
+  "   0 tap Meta+V"
+ ],
+ "\"thanks @last\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"thanks \"",
+  "   0 tap Meta+Enter",
+  "   0 tap Home",
+  "   0 tap Home",
+  "   0 tap Delete",
+  "   0 tap Meta+V"
+ ],
+ "\"@last @last\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \"@last\"",
+  "   0 tap Meta+Enter",
+  "   0 tap Meta+V"
+ ],
+ "\" /hideout\"": [
+  "   0 clipboard read \"\"",
+  "   0 clipboard write \" /hideout\"",
+  "   0 tap Enter",
+  "   0 tap Meta+A",
+  "   0 tap Meta+V"
+ ]
+}
