@@ -154,6 +154,18 @@ describe('the pictures', () => {
     for (const jewel of JEWEL_IDS) for (const o of statOptions(t, jewel)) expect(existsSync(picture(o.icon)), `${jewel}: ${o.lines.join()}`).toBe(true)
     for (const l of [...Object.values(TIMELESS).flat(), ...ABYSS]) if (l.keystone && l.name !== 'Zorath') expect(existsSync(picture(file.keystones![l.keystone.name])), l.keystone.name).toBe(true)
   })
+  it('is the right one', () => {
+    const stat = (id: string) => file.art![[...file.skills, ...file.adds].find(r => r.stats.length === 1 && file.stats[r.stats[0][0]] === id)!.icon!]
+    expect(stat('base_strength')).toBe('plusstrength')
+    expect(stat('maximum_life_+%')).toBe('life1')
+    expect(stat('chance_to_deal_double_damage_%')).toBe('2handeddamage')
+    // Most passives with these are about cast speed and mana too.
+    expect(stat('base_poison_damage_+%')).toBe('poison')
+    expect(stat('minions_chance_to_poison_on_hit_%')).toBe('poison')
+    expect(stat('base_spell_block_%')).toMatch(/block/)
+    expect(file.art![file.keystones!['Strength of Blood']]).toBe('strengthofblood')
+    expect(file.art![file.keystones!['Divine Flesh']]).toBe('divineflesh')
+  })
   it('none is left over', () => {
     expect(readdirSync(join(__dirname, '../../public/images/timeless')).sort()).toEqual(file.art!.map(a => `${a}.png`).sort())
   })

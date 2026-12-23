@@ -97,7 +97,7 @@ test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, an
   await expect(tab.locator('[data-qa="timeless-ring"] canvas')).toBeVisible()
 
   // The dropdowns show the game's own art, on the button and in the list.
-  for (const [qa, least] of [['timeless-jewel', 10], ['timeless-conqueror', 3], ['timeless-socket', 15]] as const) {
+  for (const [qa, least] of [['timeless-jewel', 10], ['timeless-conqueror', 3], ['timeless-socket', 21]] as const) {
     await expect(tab.locator(`[data-qa="${qa}"] img`)).toBeVisible()
     await tab.locator(`[data-qa="${qa}"]`).click()
     const art = overlay.page.getByRole('menu').locator('img')
@@ -106,7 +106,31 @@ test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, an
     await overlay.snap(`${qa} menu`)
     await overlay.page.keyboard.press('Escape')
     await expect(overlay.page.getByRole('menu')).toHaveCount(0)
+    await expect(tab.locator(`[data-qa="${qa}"]`)).toBeFocused()
   }
+
+  // By the keys: the list opens on the picked line, Down and Space take the next one.
+  const lord = tab.locator('[data-qa="timeless-conqueror"]')
+  for (const [key, id] of [['ArrowDown', 'rakiata'], ['ArrowUp', 'kaom']]) {
+    await lord.focus()
+    await overlay.page.keyboard.press('Enter')
+    await expect(overlay.page.getByRole('menu')).toBeFocused()
+    await overlay.page.keyboard.press(key)
+    await overlay.page.keyboard.press('Space')
+    await expect(lord).toHaveAttribute('data-value', id)
+    await expect(lord).toBeFocused()
+  }
+
+  // A window too short for the sockets scrolls the list, and the keys keep the line in view.
+  await overlay.page.setViewportSize({ width: 1920, height: 520 })
+  await tab.locator('[data-qa="timeless-socket"]').click()
+  const list = overlay.page.getByRole('menu')
+  await overlay.page.keyboard.press('ArrowUp')
+  await expect(list.getByRole('menuitemcheckbox').last()).toBeInViewport({ ratio: 1 })
+  const box = (await list.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(520)
+  await overlay.page.keyboard.press('Escape')
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
 
   // Type a stat, Enter adds it.
   const add = tab.locator('[data-qa="timeless-add"] input, input[data-qa="timeless-add"]').first()

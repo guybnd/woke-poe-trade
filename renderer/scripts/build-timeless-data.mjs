@@ -134,16 +134,23 @@ for (const p of passives.values()) {
   }
 }
 const pictureOf = id => [...(worn.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0]
+// Where most passives with the stat are about something else too (poison comes
+// with cast speed, spell block with mana), the picture of a plainer stat.
+const RATHER = {
+  'base_poison_damage_+%': 'base_avoid_poison_%', 'faster_poison_%': 'base_avoid_poison_%', 'minions_chance_to_poison_on_hit_%': 'base_avoid_poison_%',
+  'base_spell_block_%': 'dual_wield_or_shield_block_%', 'chance_to_block_spells_%_if_damaged_by_a_hit_recently': 'dual_wield_or_shield_block_%',
+  'base_cooldown_speed_+%': 'skill_effect_duration_+%', 'shock_effect_+%': 'lightning_damage_+%', 'projectile_attack_damage_+%': 'projectile_damage_+%'
+}
 // Stats no passive on the tree has: the nearest one that a passive does.
 const LIKE = [
   [/^minion_.*(attack_and_cast|_speed)/, 'minion_attack_speed_+%'], [/^minion_.*life/, 'minion_maximum_life_+%'], [/^minion_/, 'minion_damage_+%'],
-  [/spell_block|block_spells/, 'base_spell_block_%'], [/block/, 'dual_wield_or_shield_block_%'],
+  [/block/, 'dual_wield_or_shield_block_%'],
   [/critical_strike_multiplier/, 'base_critical_strike_multiplier_+'], [/critical_strike_chance/, 'critical_strike_chance_+%'],
-  [/^cast_speed/, 'base_cast_speed_+%'], [/^attack_speed/, 'attack_speed_+%'], [/movement_speed/, 'base_movement_velocity_+%'], [/cooldown/, 'movement_skills_cooldown_speed_+%'],
+  [/^cast_speed/, 'base_cast_speed_+%'], [/^attack_speed/, 'attack_speed_+%'], [/movement_speed/, 'base_movement_velocity_+%'],
   [/evasion/, 'evasion_rating_+%'], [/energy_shield/, 'maximum_energy_shield_+%'], [/mana_regen/, 'mana_regeneration_rate_+%'], [/life_regen/, 'life_regeneration_rate_per_minute_%'],
   [/intimidate/, 'attacks_intimidate_on_hit_%'], [/blind/, 'attacks_chance_to_blind_on_hit_%'], [/taunt/, 'taunted_enemies_by_warcry_damage_taken_+%'], [/hinder|curse/, 'curse_effect_+%'], [/wither/, 'withered_effect_+%'],
   [/strength/, 'base_strength'], [/dexterity/, 'base_dexterity'], [/intelligence/, 'base_intelligence'],
-  [/burn|fire_damage/, 'fire_damage_+%'], [/poison/, 'base_poison_damage_+%'], [/cold_damage/, 'cold_damage_+%'], [/lightning_damage/, 'lightning_damage_+%'],
+  [/burn|fire_damage/, 'fire_damage_+%'], [/cold_damage/, 'cold_damage_+%'], [/lightning_damage/, 'lightning_damage_+%'],
   [/chaos_damage/, 'chaos_damage_+%'], [/physical_damage/, 'physical_damage_+%'], [/flask/, 'charges_gained_+%'],
   [/stun/, 'base_stun_threshold_reduction_+%'], [/onslaught/, 'attack_and_cast_speed_+%'], [/damage_over_time|damage_taken_over_time/, 'damage_over_time_+%'],
   [/elemental_resistance/, 'base_attack_damage_penetrates_elemental_resist_%'], [/^damage_\+%/, 'damage_+%']
@@ -163,7 +170,7 @@ const plain = []
 for (const r of [...skills, ...adds]) {
   const ids = r.stats.map(s => stats[s[0]])
   const like = LIKE.find(([is]) => ids.some(id => is.test(id)))?.[1]
-  const dds = ids.map(pictureOf).find(Boolean) ?? (like && pictureOf(like)) ?? (skills.includes(r) ? own.get(r.id) : alone.get(ids[0]))
+  const dds = ids.map(id => pictureOf(RATHER[id] ?? id)).find(Boolean) ?? (like && pictureOf(like)) ?? (skills.includes(r) ? own.get(r.id) : alone.get(ids[0]))
   if (dds) r.icon = use(dds)
   else plain.push(ids.join('+'))
 }
