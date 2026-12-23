@@ -416,7 +416,7 @@ function cases () {
 }
 
 // Up to 1.330.46 PoE 2 left out the boots switch's rule (`noPresetRules`).
-async function savedWithBootsLeftOut (review?: 'all') {
+async function savedWithBootsLeftOut (review?: true) {
   host.files.set('NeverSink.filter', SOURCE)
   const config = widget({ sourceName: 'NeverSink.filter' })
   config.safetyNet.on = false
@@ -459,7 +459,7 @@ function bootsCases () {
   })
 
   it('also with Ask about every move on when it was saved', async () => {
-    const { reopen, wrote } = await savedWithBootsLeftOut('all')
+    const { reopen, wrote } = await savedWithBootsLeftOut(true)
     const store = await reopen()
     expect(wrote().length).toBe(1)
     expect(store.dirty.value).toBe(false)
