@@ -256,6 +256,9 @@ export class Shortcuts {
                 payload: { target: action.target, clipboard, position: pressPosition, focusOverlay: Boolean(action.focusOverlay), pressedMs: performance.now() - pressTime }
               })
               if (action.focusOverlay && this.overlay.wasUsedRecently) {
+                // woke: a Ctrl still held is let go here, not at the press: the
+                // window that opens takes plain clicks and keys.
+                if (entry.keepModKeys && entry.shortcut.startsWith('Ctrl + ')) uIOhook.keyToggle(UiohookKey.Ctrl, 'up')
                 this.overlay.assertOverlayActive()
               }
             }).catch(() => {

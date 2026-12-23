@@ -736,8 +736,9 @@ export function getConfigForHost (): HostConfig {
       shortcut: priceCheck.hotkeyLocked,
       action: { type: 'copy-item', target: 'price-check', focusOverlay: true },
       // woke: Ctrl let go for the player here made a second D, with Ctrl still
-      // held, reach the game as a plain D.
-      keepModKeys: true
+      // held, reach the game as a plain D. Main lets go of it once the overlay
+      // takes over. Only for a plain Ctrl key: the copy must not see a held Shift.
+      keepModKeys: /^Ctrl \+ [^+]+$/.test(priceCheck.hotkeyLocked) || undefined
     })
   }
   // woke: pin the price check open (price-check/pin.ts).
