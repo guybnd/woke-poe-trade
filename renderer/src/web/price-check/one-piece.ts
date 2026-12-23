@@ -17,9 +17,9 @@ const DUE_MS = 115
 // Shorter than this it reads as a blink; the longest is the fade it had.
 const FADE_MIN_MS = 50
 const FADE_MAX_MS = 120
-// Once the window is laid out, pictures not read yet hold it this long at
-// most: art that comes from a website must not.
-const PICTURES_MS = 40
+// Once the window is laid out, pictures not read yet hold it a frame at most:
+// one never shown before takes 40 ms, and lands early in the fade.
+const PICTURES_MS = 16
 // Pictures asked for ahead of the layout, at most: a window's worth.
 const EARLY_PICTURES = 60
 // Taller than a bare title bar: the body has drawn.
