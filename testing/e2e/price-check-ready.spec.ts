@@ -36,10 +36,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     } else {
       await overlay.boot()
     }
-    await overlay.page.waitForFunction((root) => {
-      const el = document.querySelector(root)
-      return !!el?.querySelector('[data-pc-mod]') && getComputedStyle(el).display === 'none'
-    }, ROOT, { timeout: 20_000 })
+    await overlay.priceCheckReady()
   }
 
   test(`${game}: readied after launch, unseen, and without asking a website about the samples`, async ({ overlay }) => {

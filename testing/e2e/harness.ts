@@ -429,6 +429,15 @@ export class Overlay {
     }, `/__fake/screen.png?${Date.now()}`)
   }
 
+  // Until the price check has readied itself after launch: its hidden samples
+  // have drawn (price-check/warm-check.ts) and the window is put away again.
+  async priceCheckReady () {
+    await this.page.waitForFunction(() => {
+      const el = document.querySelector('[data-wm-type="price-check"]')
+      return !!el?.querySelector('[data-pc-mod]') && getComputedStyle(el).display === 'none'
+    }, null, { timeout: 20_000 })
+  }
+
   // Waits for the short UI motions (rows falling in, a tab page sliding) to
   // end, before a test measures where something is. Endless ones don't count.
   async motionDone () {
