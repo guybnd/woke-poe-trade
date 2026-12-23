@@ -35,6 +35,12 @@ export interface Stat {
   }
 }
 
+// woke: a line as stats.ndjson has it. `now`: this app's values, where the ones in
+// the usual place are kept for older apps (scripts/released-apps.mjs).
+export interface ShippedStat extends Stat {
+  now?: Partial<Pick<Stat, 'better' | 'matchers'>> & { inverted?: true }
+}
+
 export interface StatGroup {
   resolve: StatGroupResolver
   stats: Stat[]
