@@ -8,7 +8,7 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
@@ -40,9 +40,24 @@ const PIN: &str = "price-check-pin";
 const LOOT: &str = "loot-filter";
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
-/// The fade ends this long after the key press, unless drawing took too long.
-const DUE: Duration = Duration::from_millis(115);
-const FADE: (Duration, Duration) = (Duration::from_millis(50), Duration::from_millis(120));
+const FADE: Duration = Duration::from_millis(50);
+/// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
+static FADES: LazyLock<Option<Duration>> = LazyLock::new(|| {
+    let ms = std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis);
+    (!ms.is_zero()).then_some(ms)
+});
+/// What happened when since the last check opened, kept only while logging.
+static MARKS: Mutex<Option<Vec<(&'static str, Instant)>>> = Mutex::new(None);
+pub fn mark(what: &'static str) { if let Some(m) = &mut *MARKS.lock().unwrap_or_else(|e| e.into_inner()) && m.len() < 40 { m.push((what, Instant::now())) } }
+/// The frames after a check opens, then all marks in one line.
+fn frames(left: u8, pressed: Instant, window: &mut Window) {
+    window.on_next_frame(move |w, _| {
+        mark("frame");
+        if left > 0 { return frames(left - 1, pressed, w) }
+        let all = MARKS.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+        println!("steps: {}", all.iter().map(|(n, t)| format!("{n} {:.1}", ms(t.saturating_duration_since(pressed)))).collect::<Vec<_>>().join(", "));
+    });
+}
 /// How long the key again on the card's item means "live offers".
 const AGAIN: Duration = Duration::from_secs(15);
 /// The game's side panel is 986 wide at 1600 high.
@@ -443,13 +458,13 @@ impl Overlay {
     }
 
     fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window) {
-        let fade = DUE.saturating_sub(pressed.elapsed()).clamp(FADE.0, FADE.1);
         self.count += 1;
-        self.open = Some(Open { shown, fade: Some(fade), _events: events });
+        self.open = Some(Open { shown, fade: *FADES, _events: events });
         let built = pressed.elapsed();
         if self.log {
-            window.on_next_frame(move |_, _| println!("check: copied {:.1} ms, built {:.1} ms, first frame {:.1} ms, shown {:.1} ms",
-                ms(copied), ms(built), ms(pressed.elapsed()), ms(pressed.elapsed() + fade)));
+            println!("check: copied {:.1} ms, built {:.1} ms", ms(copied), ms(built));
+            *MARKS.lock().unwrap_or_else(|e| e.into_inner()) = Some(vec![]);
+            frames(8, pressed, window);
         }
         platform::send(Cmd::Show(true));
     }
@@ -729,6 +744,7 @@ impl Render for Overlay {
                 }
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
             .children(self.open.as_ref().map(|o| {
+                mark("render");
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
                         let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
@@ -774,6 +790,8 @@ impl Render for Overlay {
                 let Some(fade) = o.fade else { return place.into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity(t * solid)).into_any_element()
             })).children(self.drag_ears(cx))
+            // Painted last, so everything before it is drawn; the picture still has to reach the screen.
+            .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
 }
 

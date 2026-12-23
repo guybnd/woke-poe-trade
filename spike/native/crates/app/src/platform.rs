@@ -181,6 +181,9 @@ fn run(titles: Vec<String>) {
         }
         let (m, vk) = parse_keys(RESCUE).unwrap();
         if RegisterHotKey(None, RESCUE_ID, m, vk).is_err() { log(format!("rescue hotkey {RESCUE} is taken")) }
+        // Tells this thread the moment the clipboard changes: a timer only ticks every 16 ms.
+        let listener = CreateWindowExW(WINDOW_EX_STYLE(0), windows::core::w!("STATIC"), PCWSTR::null(), WINDOW_STYLE(0), 0, 0, 0, 0, Some(HWND_MESSAGE), None, None, None);
+        if let Err(e) = listener.and_then(|w| AddClipboardFormatListener(w)) { log(format!("clipboard listener: {e}")) }
         let copy_timer = &mut 0usize;
         let unhook_timer = &mut 0usize;
         let find_timer = SetTimer(None, TIMER_FIND, 2000, None);
@@ -200,6 +203,10 @@ fn run(titles: Vec<String>) {
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, copy_timer, unhook_timer);
                     }
+                }
+                // The timer still ends a copy that never came.
+                WM_CLIPBOARDUPDATE if *copy_timer != 0 => {
+                    if poll_copy() { let _ = KillTimer(None, *copy_timer); *copy_timer = 0; }
                 }
                 WM_TIMER if msg.wParam.0 == *copy_timer => {
                     if poll_copy() { let _ = KillTimer(None, *copy_timer); *copy_timer = 0; }
@@ -367,6 +374,7 @@ fn place() {
         if overlay == 0 { return }
         let visible = IsWindowVisible(ov).as_bool();
         if show && !visible {
+            crate::overlay::mark("window shown");
             let _ = SetWindowPos(ov, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
         } else if !show && visible {
             let _ = ShowWindow(ov, SW_HIDE);
