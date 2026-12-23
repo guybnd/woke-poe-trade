@@ -368,6 +368,7 @@ import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
+import { foldSellerListings } from '@/web/woke/price-insight/fold-seller'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
@@ -445,40 +446,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
 
-  const groupedResults = computed(() => {
-    // memberIds: every listing folded into the row (woke: the Listed bar drops them all with it).
-    const out: Array<PricingResult & { listedTimes: number, memberIds: string[] }> = []
-    for (const result of fetchResults.value) {
-      if (result == null) break
-      if (out.length === 0 || (result.hasFee && !collapseMerchant)) {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-        continue
-      }
-      // woke: a seller's corrupted and clean copies stay apart.
-      const existingRes = out.find((added, idx) => corruptKind(added) === corruptKind(result) && sameStats(added, result) && (
-        (
-          added.accountName === result.accountName &&
-          added.priceCurrency === result.priceCurrency &&
-          added.priceAmount === result.priceAmount
-        ) ||
-        (
-          added.accountName === result.accountName &&
-          (out.length - idx) <= 2 // last or prev
-        )
-      ))
-      if (existingRes) {
-        existingRes.memberIds.push(result.id)
-        if (existingRes.stackSize) {
-          existingRes.stackSize += result.stackSize!
-        } else {
-          existingRes.listedTimes += 1
-        }
-      } else {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-      }
-    }
-    return out
-  })
+  // woke: a seller's corrupted and clean copies stay apart, and so do their different prices.
+  const groupedResults = computed(() => foldSellerListings(fetchResults.value, {
+    foldFee: collapseMerchant,
+    same: (added, result) => corruptKind(added) === corruptKind(result) && sameStats(added, result)
+  }))
 
   // The search the pages below belong to, and how many of its ids are fetched.
   // woke: after Pricier, the pages come from its search instead (WOKEPOET-523).

@@ -121,9 +121,10 @@ export function createFilters (
     filters.searchExact = {
       baseType: item.info.name,
       baseTypeTrade: t(opts, item.info),
-      sub: {
-        baseType: item.mapArea!.name,
-        baseTypeTrade: item.mapArea!.tradeDisc!,
+      // woke: a copy that names no area searches every orb.
+      sub: item.mapArea && {
+        baseType: item.mapArea.name,
+        baseTypeTrade: item.mapArea.tradeDisc!,
         discriminatorTrade: item.info.tradeDisc!,
         disabled: false
       }

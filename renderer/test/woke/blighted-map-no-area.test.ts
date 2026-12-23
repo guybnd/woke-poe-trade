@@ -12,6 +12,7 @@ vi.mock('@/web/Config', () => ({
 
 /* eslint-disable import-x/first */
 import { parseClipboard } from '@/parser'
+import { createFilters } from '@/web/price-check/filters/create-item-filters'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 /* eslint-enable import-x/first */
@@ -40,5 +41,15 @@ describe('blighted maps', () => {
     const strand = query(name, 'Strand')
     expect(strand.type).toEqual({ option: '10021', discriminator: disc })
     expect(strand.filters.map_filters!.filters).toMatchObject({ [flag]: { option: 'true' }, map_tier: { min: 16, max: 16 } })
+  })
+})
+
+describe('a Scrying Orb', () => {
+  it('is searched without its map when the copy names none, and by map with one', () => {
+    const orb = (area?: string) => createFilters(parseClipboard(['Item Class: Stackable Currency', 'Rarity: Currency', 'Scrying Orb', '--------', ...(area ? [`Map Area: ${area}`, '--------'] : []),
+      'Right click this item to use it.'].join('\n'))._unsafeUnwrap(), { ...OPTS, exact: false }).searchExact
+    expect(orb()).toMatchObject({ baseType: 'Scrying Orb' })
+    expect(orb()!.sub).toBeUndefined()
+    expect(orb('Strand')!.sub).toMatchObject({ baseType: 'Strand' })
   })
 })

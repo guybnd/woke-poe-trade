@@ -20,13 +20,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import WRateChip from '../../ui/WRateChip.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import { RATE_TITLE, VERDICT_LABEL } from '../rules'
 import type { ModRating } from '../rules'
-import { findMapModsConfig } from '../check'
+import { ensureMapModsConfig, findMapModsConfig } from '../check'
 import RewardIcons from './RewardIcons.vue'
 import { checkPoe2Item, poe2Headline } from './check'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
@@ -38,6 +38,8 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ item: ParsedItem }>()
 
 loadWaystoneData()
+// Set up with its defaults on the first waystone or tablet checked, as PoE 1's strip.
+watch(() => props.item, () => { ensureMapModsConfig() }, { immediate: true })
 const config = computed(() => findMapModsConfig())
 const result = computed(() => {
   const data = waystoneData.value

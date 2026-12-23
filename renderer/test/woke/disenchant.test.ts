@@ -158,6 +158,15 @@ describe('loot filter dust preset', () => {
     expect(validateFilter(parseFilter(text))).toEqual([])
   })
 
+  it('leaves a dust tier off when its last base was moved out: an empty BaseType stops the filter loading', () => {
+    const doc = parseFilter(neverSink())
+    const [emptied, ...rest] = doc.blocks.filter(isNeverSinkDustTier)
+    emptied.conditions.find(c => c.key === 'BaseType')!.values = []
+    expect(applyPresetChanges(doc, normalizePresets({ dust: { on: true, fromPrices: false, line: 5000 } }))).toBe(2)
+    expect(emptied.disabled).toBe(true)
+    expect(rest.every(b => !b.disabled)).toBe(true)
+  })
+
   it('lists only bases where every priced unique is worth disenchanting', () => {
     const uniques: DustUnique[] = [
       { ...wreath },

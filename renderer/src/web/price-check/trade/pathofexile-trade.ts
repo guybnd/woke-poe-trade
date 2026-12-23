@@ -1043,7 +1043,7 @@ export async function requestResults (
   return data.map<PricingResult>(result => {
     return {
       id: result.id,
-      itemLevel: result.item.properties?.find(prop => prop.type === 78)?.values[0][0] ?? String(result.item.ilvl),
+      itemLevel: result.item.properties?.find(prop => prop.type === 78)?.values[0][0] ?? (result.item.ilvl == null ? undefined : String(result.item.ilvl)),
       stackSize: result.item.stackSize,
       corrupted: result.item.corrupted,
       twiceCorrupted: result.item.doubleCorrupted === true,

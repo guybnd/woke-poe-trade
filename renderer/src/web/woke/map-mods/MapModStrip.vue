@@ -176,7 +176,7 @@ import { RATE_TITLE, VERDICT_LABEL, modRatings, setModRatings, withModRating } f
 import type { ModRating } from './rules'
 import { activeProfile } from './widget'
 import { heistRowOf } from './data'
-import { checkMap, findMapModsConfig, isMapLike, isUnsure, PROP_TRADE_ID } from './check'
+import { checkMap, ensureMapModsConfig, findMapModsConfig, isMapLike, isUnsure, PROP_TRADE_ID } from './check'
 import { MAP_KIND_TRADE_IDS, kindChoices, mapKindOf, ownKindKey, pickOf, samePick, setPick } from '@/web/price-check/filters/pseudo/map-kind'
 import type { KindChoice } from '@/web/price-check/filters/pseudo/map-kind'
 import type { AddedMod, FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -224,6 +224,9 @@ const GOAL_ICON: Partial<Record<FarmGoal, IconProps>> = {
   atlas: { src: MAP_ICON, fallback: 'fas fa-map', title: '' }
 }
 
+// The first map checked on a new profile sets Map mods up with its defaults, as
+// Alt+M and the item check do; without them the strip had nothing to rate by.
+watch(() => props.item, (item) => { if (isMapLike(item)) ensureMapModsConfig() }, { immediate: true })
 const result = computed(() => {
   const config = findMapModsConfig()
   // A Valdo map has its own strip (ValdoStrip.vue): its mods are fixed and the trade site can't search them.
