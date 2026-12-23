@@ -1,8 +1,20 @@
-// ../no-real-input.ts: a test that forgets its stand-in fails instead of
-// hooking, or typing on, the PC it runs on.
+// ../no-real-input.ts: a test with no stand-in of its own presses keys on the
+// fake game, never on the PC it runs on.
 import { it, expect } from 'vitest'
+import { uIOhook, UiohookKey } from '../../main/native/uiohook'
+import { fakeHook } from '../fake-host/stubs/native-addon'
+import { game } from '../fake-host/game'
 
-it('a test cannot load the real addons', async () => {
-  await expect(import('../../main/native/uiohook')).rejects.toThrow('real uiohook addon')
-  await expect(import('../../main/native/overlay-window')).rejects.toThrow('real overlay-window addon')
+it('keys pressed by the app go to the fake game', () => {
+  uIOhook.keyTap(UiohookKey.F5)
+  expect(game.keyTaps).toHaveLength(1)
+})
+
+it('the hook hears the fake game, not the keyboard', () => {
+  const heard: number[] = []
+  uIOhook.on('keydown', e => heard.push(e.keycode))
+  uIOhook.start()
+  fakeHook.emit({ type: 4, keycode: UiohookKey.F5 })
+  uIOhook.stop()
+  expect(heard).toEqual([UiohookKey.F5])
 })
