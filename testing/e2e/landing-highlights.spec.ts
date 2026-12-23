@@ -234,24 +234,6 @@ test('search: any price, now and a week ago', async ({ overlay }) => {
   await saveAround(overlay, 'hl-search-price', [palette])
 })
 
-test('search: pin prices to compare them', async ({ overlay }) => {
-  await liveNinja(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/hideout.jpg')
-  const { panel, box, palette } = await searchFor(overlay, 'divine orb', /Divine Orb/)
-  // ^: "1 Divine Orb = 180 c", the currency maths answer, comes first.
-  for (const [query, name] of [['divine orb', /^Divine Orb/], ['headhunter', /^Headhunter/], ['mirror of kalandra', /^Mirror of Kalandra/]] as const) {
-    await box.fill(query)
-    await panel.getByRole('button', { name }).first().click()
-    // Ctrl+P pins the open result (the footer says so).
-    await overlay.page.keyboard.press('Control+p')
-  }
-  await expect(panel.getByTitle('Remove from the comparison')).toHaveCount(3)
-  await overlay.page.mouse.move(1900, 1060)
-  await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-compare', [palette])
-})
-
 test('search: tools and settings by name', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot()
@@ -593,16 +575,6 @@ test('pob: the passive tree in the overlay', async ({ overlay }) => {
 
 // ---- 4. Market ----
 
-test('market: the flips window', async ({ overlay }) => {
-  await deliriumPrices(overlay.page)
-  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'delirium', anchor: { pos: 'tl', x: 8, y: 8 } } as never] })
-  await backdrop(overlay, 'frames/town.jpg')
-  const panel = overlay.widget('woke-scarab-flip')
-  await expect(panel.locator('[data-flip-recipe]')).toHaveAttribute('title', / worth (vendoring|rerolling|upgrading)\./)
-  await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-flips', [panel.locator('[data-w-panel]')])
-})
-
 test('market: uniques worth disenchanting', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-disenchant', wmWants: 'show', anchor: { pos: 'tl', x: 8, y: 8 }, wokeSizes: { main: { h: 590 } } } as never] })
@@ -611,18 +583,6 @@ test('market: uniques worth disenchanting', async ({ overlay }) => {
   await expect(panel.locator('.w-row:not(.w-row--head)').first()).toBeVisible({ timeout: 15_000 })
   await overlay.page.mouse.move(1800, 1000)
   await saveAround(overlay, 'hl-disenchant', [panel.locator('[data-w-panel]')])
-})
-
-test('market: flips to buy, outlined in your stash', async ({ overlay }) => {
-  await deliriumPrices(overlay.page)
-  await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J', stashTotals: false } as never] })
-  await overlay.showScreen('screens/stash-delirium-real.png')
-  await overlay.pressHotkey('Alt + J')
-  const layer = overlay.page.locator('[data-stash-outlines]')
-  await expect(layer).toBeVisible()
-  await overlay.page.mouse.move(1800, 1000)
-  await overlay.page.waitForTimeout(500)
-  await saveSiteSnap(overlay.page, 'landing', 'hl-stash-outlines', [{ kind: 'shot', x: 0, y: 0, w: 1440, h: 810 }])
 })
 
 // ---- 5. On screen ----
@@ -1171,26 +1131,6 @@ test('price check: a gem\'s other versions, priced', async ({ overlay }) => {
   await saveAround(overlay, 'hl-pc-versions', [panel.locator('[data-gem-versions]'), panel.getByText('Eye of Winter of Transience').first()])
 })
 
-test('price check: open affixes and any mod', async ({ overlay }) => {
-  await statListings(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await search.isVisible()) await search.click()
-  await expect(panel.locator('[data-listing-count]')).toBeVisible({ timeout: 20_000 })
-  await panel.locator('[data-empty-chip]').first().click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel.locator('tbody').last()).toContainText('1268', { timeout: 15_000 })
-  const box = panel.getByRole('combobox', { name: 'Add a mod to search for' })
-  await box.click()
-  await box.fill('movement speed')
-  await expect(panel.getByRole('option').first()).toBeVisible()
-  await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-affixes', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), panel.getByRole('option').first()])
-})
-
 test('search: anoints, crafts and recipes', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot()
@@ -1555,20 +1495,6 @@ test('price check: poe.ninja\'s price first, on a card', async ({ overlay }) => 
   await saveAround(overlay, 'hl-pc-instant', [card])
 })
 
-test('price check: point at a listing\'s time to see who sells it', async ({ overlay }) => {
-  await richListings(overlay.page, n => n % 3 === 1 ? 'StashFlipper' : `seller${n}`)
-  await liveNinja(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
-  await panel.locator('[data-seller-hover]').nth(1).hover()
-  await expect(panel.locator('.w-pc-seller-over').first()).toBeVisible()
-  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')])
-})
-
 test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
@@ -1649,23 +1575,6 @@ test('net worth: total, per hour, what changed and where it is', async ({ overla
     await overlay.page.mouse.move(1900, 1060)
     await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
-})
-
-// ---- PoE 2 (website refresh): the same tools in the other game ----
-// No PoE 2 game frames yet, so a plain dark ground behind them.
-test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
-  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
-  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
-  const panel = overlay.widget('price-check')
-  const search = panel.getByRole('button', { name: 'Search', exact: true })
-  await expect(panel).toContainText('total maximum Life', { timeout: 20_000 })
-  if (await search.isVisible()) await search.click()
-  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, { timeout: 20_000 })
-  await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-pc', [panel])
 })
 
 // Listed Gold Rings as the PoE 2 trade site sends them: each roll with its tier and range.

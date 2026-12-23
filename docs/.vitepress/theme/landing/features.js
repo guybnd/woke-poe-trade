@@ -543,7 +543,7 @@ export const FEATURES = [
   { id: 'delve', name: 'Delve',
     poe1: 'Fossils and resonators by price, and which biome and depth they come from.' },
   { id: 'harvest-prices', name: 'Harvest',
-    poe1: 'Lifeforce prices by colour, to pick the plot, and what the busy crafts cost.' },
+    poe1: 'Lifeforce prices by colour, to pick the plot, and Sacred lifeforce.' },
   { id: 'ritual', name: 'Ritual',
     poe1: 'Omens and corpses from Ritual by price, to see what is worth the tribute or a defer.',
     poe2: 'Ritual\'s omens by price, to see what is worth the tribute or a defer.' },
