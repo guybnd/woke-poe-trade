@@ -61,12 +61,12 @@ jobs:
       run: |
         run () {
           list=$(node tools/site-specs.mjs "$1" "$PART" 6 "$2")
-          if [ -z "$list" ]; then return; fi
+          if [ -z "$list" ]; then echo "No specs in part $PART$2"; return; fi
           # shellcheck disable=SC2086
-          WOKE_SITE_SHOTS="$PWD/.cache/site$3" WOKE_APP_DEFAULTS="$4" npx playwright test $list --workers 2 --retries 0 --trace off --reporter=list || true
+          WOKE_SITE_SHOTS="$PWD/.cache/site$2" WOKE_APP_DEFAULTS="$3" npx playwright test $list --workers 2 --retries 0 --trace off --reporter=list || true
         }
-        run plain "$SPECS" "" ""
-        run defaults "$DEFAULTS_SPECS" "/defaults" 1
+        run "$SPECS" "" ""
+        run "$DEFAULTS_SPECS" "/defaults" 1
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
         name: snapshots-${{ matrix.part }}

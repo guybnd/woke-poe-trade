@@ -20,4 +20,4 @@ if (!specs.length) {
 }
 specs = specs.flatMap(s => s === 'landing' ? LANDING : [s]).filter(s => s !== 'none')
 const times = JSON.parse(fs.readFileSync(TIMES, 'utf8'))
-console.log((shardSpecs(specs.map(s => `e2e/${s}.spec.ts`), times, Number(parts))[Number(part) - 1] ?? []).join(' '))
+console.log((shardSpecs([...new Set(specs)].map(s => `e2e/${s}.spec.ts`), times, Number(parts))[Number(part) - 1] ?? []).join(' '))
