@@ -3,7 +3,7 @@
 // remember how they were left; a ticked row opens its section anyway. PoE 1
 // gets the same folding on its item numbers.
 import type { Page } from '@playwright/test'
-import { test, expect, fixtureText } from './harness'
+import { test, expect, fixtureText, pressButton } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -60,7 +60,7 @@ test('PoE 2: a skill at its cap is ticked and opens its folded section', async (
   await overlay.snap('poe2 capped skill open')
   // A unique searches by itself; a Search button only when it waits.
   const button = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('skill.eternal_screams')
 })
 

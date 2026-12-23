@@ -30,6 +30,7 @@
     "tree-data": "node scripts/build-tree-data.mjs",
     "spare-tree": "node scripts/build-spare-tree.mjs",
     "spare-filter2": "node scripts/build-spare-filter2.mjs",
+    "timeless-data": "node scripts/build-timeless-data.mjs",
     "ninja-icons": "node scripts/build-ninja-icons.mjs",
     "viscera-data": "node scripts/build-viscera-data.mjs",
     "vestigial-data": "node scripts/build-vestigial-data.mjs",
