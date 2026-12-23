@@ -109,6 +109,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(await rows.count()).toBeGreaterThan(20)
     await expect(rows.locator('.w-info')).toHaveCount(await rows.count())
     await overlay.snap(`hotkeys ${game}`)
+    // A scroll closes the help, and hover() scrolls to the "?" first.
+    await reload.scrollIntoViewIfNeeded()
+    await overlay.page.waitForTimeout(300)
     await reload.locator('.w-info').hover()
     await expect(overlay.page.getByText('Makes the game load the filter you last saved')).toBeVisible()
     await overlay.snap(`hotkey help ${game}`)

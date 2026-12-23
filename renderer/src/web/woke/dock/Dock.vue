@@ -1,5 +1,5 @@
 <template>
-  <div v-if="groups.length || wm.active.value" ref="root" :class="[$style.dock, { [$style.vertical]: cfg.vertical }]"
+  <div v-if="groups.length || wm.active.value" ref="root" :class="[$style.dock, { [$style.vertical]: cfg.vertical, [$style.under]: wm.active.value && !busy.size }]"
     :style="dockSpot(cfg.x, cfg.y, size, cfg.centred ? middle : null)" data-w-panel data-dock-row>
     <!-- Always takes its space, so the icons don't move when the overlay opens. -->
     <span :class="$style.grip" data-woke-frame :style="{ visibility: wm.active.value ? 'visible' : 'hidden' }" title="Icon row" data-tip-acts="drag:Move|dbl:Stand on its side|right:Dismissed icons"
@@ -125,6 +125,9 @@ onUnmounted(() => { stopDrag?.() })
   gap: 6px;
   font-family: var(--w-body);
 }
+/* With the overlay open, windows cover the row like they cover pins: a tall one's
+   bottom buttons reach the row's default spot. Its own cards still open on top. */
+.under { z-index: 0; }
 .vertical { flex-direction: column; }
 /* A two-line pill grows down; the other icons stay on the top line. */
 .dock:not(.vertical) { align-items: flex-start; }
