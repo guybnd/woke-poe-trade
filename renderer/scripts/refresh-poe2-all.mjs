@@ -182,7 +182,7 @@ const STEPS = [
       if (sha === 'latest') sha = last.sha
       const file = path.join(ROOT, P2, 'campaign-route.json')
       const old = fs.readFileSync(file, 'utf8')
-      node('scripts/build-poe2-route.mjs', [...(sha === 'pinned' ? [] : [sha]), ...(arg('--repoe') ? ['--repoe'] : [])])
+      node('scripts/build-poe2-route.mjs', sha === 'pinned' ? [] : [sha])
       // Same route from another commit: keep the old file (no diff to review).
       const body = (text) => { const { source, commit, ...rest } = JSON.parse(text); return JSON.stringify(rest) }
       if (body(old) === body(fs.readFileSync(file, 'utf8'))) {

@@ -95,7 +95,10 @@ describe('PoE 2 campaign zones from the area table (CS-3, CAMP-5)', () => {
   const guide = read('campaign-route.json')
   const areas = read('areas.json').areas as Record<string, Poe2Area>
   const file = withZoneActs(guide, areas)
-  it('adds 1.0\'s zones in Acts 1-4 the guide lacks', () => {
+  it('has 1.0\'s zones the guide has no steps for, from the file or the table', () => {
+    const { G2_8a: gone, ...fewer } = guide.areas
+    expect(gone[0]).toBe('Deshar')
+    expect(withZoneActs({ ...guide, areas: fewer }, areas).areas.G2_8a?.[0]).toBe('Deshar')
     expect(file.areas.G2_8a?.[0]).toBe('Deshar')
     expect(file.areas.G3_15?.slice(0, 2)).toEqual(['Library of Kamasa', 3])
     expect(file.areas.G4_14?.[0]).toBe('Brinerot Cove')
