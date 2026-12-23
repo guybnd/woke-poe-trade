@@ -37,7 +37,7 @@ import { lookChanges } from './look'
 import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
 import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
-import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
+import { describeStep, inOrderOf, markedAs, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
@@ -225,7 +225,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   type SigAs = 'write' | 'now' | 'old'
   const presetsSig = (as: SigAs) => {
     const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
-    const now = withoutPriceMode(cfg().presets)
+    const mine = withoutPriceMode(cfg().presets)
+    // The Loot tab marking the old presets as carried over isn't a change.
+    const now = saved ? markedAs(mine, saved) : mine
     const review = as === 'old' ? saved?.currency?.review : undefined
     const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys

@@ -7,7 +7,10 @@ import { defaultPresets, type Presets } from './presets'
 import { PRESET_NAMES, describePatch, describeStep, type Settings, type TimelineStep } from './timeline'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { CSTEP_NAMES } from './currency-settings'
-import { ALL_CATEGORIES } from './currency-weights'
+import { ALL_CATEGORIES, RECIPES } from './currency-weights'
+import { LV_GATES } from './levelling'
+import { DEFENCE_CHIPS, DEF_ALL } from './levelling-gear'
+import { isPoe2Loot } from './loot-game'
 import { PAGE_LABEL_HISTORY } from './page-names'
 import { CHASE_LOOKS } from './unique-classes'
 import { LOOK_CHANNELS, LOOK_LABEL, WEIGHT_LABEL, type WeightSettings } from './weight-settings'
@@ -107,6 +110,34 @@ function itemChanges (name: string, b: ItemEdit | undefined, a: ItemEdit | undef
   return out
 }
 
+// catMode also holds the recipes' steps (`rc<id>`) and the Levelling page's
+// settings (`lv…`), beside the sections' own Always hide / Always show.
+function modeChange (k: string, b: unknown, a: unknown): Change | null {
+  const base = { tab: 'loot' as const, key: `cur.mode.${k}` }
+  // Set by the app itself (loot-presets.ts).
+  if (k === 'rcmig') return null
+  const recipe = RECIPES.find(r => k === `rc${r.id}`)
+  if (recipe) return { ...base, where: `${recipe.name} recipe`, what: 'step', from: stepName(b), to: stepName(a) }
+  const lv = { ...base, where: 'Levelling' }
+  const onOff = (v: unknown) => v === 0 ? 'off' : 'on'
+  if (k === 'lvgate') {
+    const gate = (v: unknown) => LV_GATES.find(g => g.value === (v ?? 2))?.label ?? plain(v)
+    return { ...lv, what: 'Loot looks apply', from: gate(b), to: gate(a) }
+  }
+  if (k === 'lvon') return { ...lv, what: 'rules', from: onOff(b), to: onOff(a) }
+  if (k === 'lvess') return { ...lv, what: isPoe2Loot() ? 'lesser essences' : 'low essences', from: onOff(b), to: onOff(a) }
+  if (k === 'lvsock') return { ...lv, what: 'soul cores and runes', from: onOff(b), to: onOff(a) }
+  if (k === 'lvdef') {
+    const def = (v: unknown) => v == null ? 'follows your build' : Number(v) === DEF_ALL ? 'all' : DEFENCE_CHIPS.filter(d => Number(v) & d.bit).map(d => d.label).join(', ')
+    return { ...lv, what: 'armour kept', from: def(b), to: def(a) }
+  }
+  if (k.startsWith('lv:')) {
+    const own = (v: unknown) => v == null ? 'default' : onOff(v)
+    return { ...base, where: k.slice(3), item: k.slice(3), what: 'while levelling', from: own(b), to: own(a) }
+  }
+  return { ...base, where: catName(k), what: 'shows', from: modeName(b), to: modeName(a) }
+}
+
 function currencyChanges (b: Partial<CurrencySettings>, a: Partial<CurrencySettings>): Change[] {
   const out: Change[] = []
   const L = 'loot' as const
@@ -120,7 +151,8 @@ function currencyChanges (b: Partial<CurrencySettings>, a: Partial<CurrencySetti
     if (!same(b.bias?.[c], a.bias?.[c])) out.push({ tab: L, key: `cur.bias.${c}`, where: catName(c), what: 'price bias', from: biasPct(b.bias?.[c]), to: biasPct(a.bias?.[c]) })
   }
   for (const c of keysOf(b.catMode, a.catMode)) {
-    if (!same(b.catMode?.[c], a.catMode?.[c])) out.push({ tab: L, key: `cur.mode.${c}`, where: catName(c), what: 'shows', from: modeName(b.catMode?.[c]), to: modeName(a.catMode?.[c]) })
+    const x = same(b.catMode?.[c], a.catMode?.[c]) ? null : modeChange(c, b.catMode?.[c], a.catMode?.[c])
+    if (x) out.push(x)
   }
   for (const c of keysOf(b.rulers, a.rulers)) {
     const was = b.rulers?.[c]

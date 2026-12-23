@@ -1,0 +1,1 @@
+- Loot filter: History no longer lists a "rcmig" change you didn't make, opening the Loot tab for the first time no longer marks a saved filter as Unsaved, and recipe and Levelling changes read in words. Craft: in PoE 2, the enchantments a Vaal Orb can add take the full width of their box. Megalomaniac: the tag groups' names and counts are no smaller than other small text.

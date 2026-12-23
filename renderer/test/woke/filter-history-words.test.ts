@@ -53,6 +53,21 @@ describe('stepChanges', () => {
     expect(texts(b, a)[0]).toMatch(/^Hide cheap currency · turned (on|off)$/)
   })
 
+  it('names recipes and the Levelling page, never their saved keys', () => {
+    const mode = (m: Record<string, unknown>) => settings(p => { p.currency.catMode = m as Presets['currency']['catMode'] })
+    const t = texts(mode({ rcsix: 0, lvdef: 1 }), mode({ rcrgb: 1, lvgate: 0, lvon: 0, lvess: 0, 'lv:Orb of Chance': 0, rcmig: 2 }))
+    expect(t).toEqual([
+      'Orb of Chance · while levelling default → off',
+      'Levelling · armour kept Armour → follows your build',
+      'Levelling · low essences on → off',
+      'Levelling · Loot looks apply Everywhere → Maps only',
+      'Levelling · rules on → off',
+      'R-G-B linked recipe · step price decides → Small',
+      '6 sockets recipe · step Hidden → price decides'
+    ])
+    expect(t.join()).not.toMatch(/rc[a-z]|lv[a-z:]/)
+  })
+
   it('reads a saved step that holds only the presets', () => {
     const b = settings()
     const a = settings(p => { p.currency.line = 1 })

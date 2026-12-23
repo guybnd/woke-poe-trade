@@ -238,4 +238,39 @@ describe('a saved timeline', () => {
     expect(normalizeTimeline({ steps: 'x' })).toEqual(emptyTimeline())
     expect(normalizeTimeline({ steps: [{ ts: 1 }, ...good.steps], at: 99 }).at).toBe(1)
   })
+
+  // The app marks the old presets as carried over when the Loot tab first
+  // opens: History listed it as "rcmig · shows By price estimate → 2".
+  describe('the Loot tab\'s own mark', () => {
+    const marked = (on: boolean, line = 0.2): Settings => {
+      const s = settings()
+      s.presets.currency.on = true
+      s.presets.currency.line = line
+      if (on) (s.presets.currency.catMode as Record<string, unknown>).rcmig = 2
+      return s
+    }
+    const step = (ts: number, before: Settings, after: Settings) => ({ ts, label: 'Changed currency weights', before: { presets: before.presets }, after: { presets: after.presets } })
+
+    it('is not a step', () => {
+      const t = walk([marked(false, 1), marked(false), marked(true)])
+      expect(t.steps).toHaveLength(1)
+      // Setting the line back is still read as undoing that step.
+      expect(observe(t, marked(true), marked(true, 1), 'x')).toMatchObject({ at: 0 })
+    })
+
+    it('with a real change it is one', () => {
+      expect(walk([marked(false), marked(true, 2)]).steps).toHaveLength(1)
+    })
+
+    it('goes from a history saved with it, and Undo keeps its place', () => {
+      const saved = { steps: [step(1, marked(false, 1), marked(false)), step(2, marked(false), marked(true)), step(3, marked(true), marked(true, 5))], at: 3 }
+      const t = normalizeTimeline(JSON.parse(JSON.stringify(saved)))
+      expect(t.steps.map(s => s.ts)).toEqual([1, 3])
+      expect(t.at).toBe(2)
+      expect(settingsAt(t, 1).presets?.currency.line).toBe(0.2)
+      expect(settingsAt(t, 0).presets?.currency.line).toBe(1)
+      expect(normalizeTimeline({ ...saved, at: 2 }).at).toBe(1)
+      expect(normalizeTimeline({ ...saved, at: 1 }).at).toBe(1)
+    })
+  })
 })

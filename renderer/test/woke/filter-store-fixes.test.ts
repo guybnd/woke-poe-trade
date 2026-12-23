@@ -1,8 +1,9 @@
 // The loot filter store against a fake folder and game: strictness switches
 // that can't save, and the safety net's remembered stacks without prices.
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { reactive, ref, shallowRef } from 'vue'
+import { nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
+import { migrateLootPresets } from '@/web/woke/loot-filter/loot-presets'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
@@ -21,7 +22,7 @@ vi.mock('@/web/background/IPC', () => ({
 }))
 vi.mock('@/web/woke/shared/game-log', () => ({ onGameLog: (fn: (lines: unknown[]) => void) => { sent.log = fn; return () => {} } }))
 vi.mock('@/web/woke/loot-filter/build-input', () => ({ useBuildRuleInput: () => ref(null) }))
-vi.mock('@/web/woke/loot-filter/prices', () => ({ useFilterPrices: () => ({ lookup: shallowRef(null), lootLookup: shallowRef(null), safety: shallowRef(null), currentLeague: shallowRef('Test'), updatedAt: shallowRef(null), wantPrices () {} }) }))
+vi.mock('@/web/woke/loot-filter/prices', () => ({ useFilterPrices: () => ({ lookup: shallowRef(null), lootLookup: shallowRef(null), safety: shallowRef(null), items: shallowRef([]), currentLeague: shallowRef('Test'), updatedAt: shallowRef(null), wantPrices () {} }) }))
 vi.mock('@/web/woke/loot-filter/active-filter', () => ({ publishActiveFilter () {} }))
 vi.mock('@/web/woke/loot-filter/sounds', () => ({ customSoundsIn: () => [], installPackSounds: async () => 0 }))
 vi.mock('@/web/woke/ui', () => ({ toast: (text: string) => { sent.toasts.push(text) } }))
@@ -177,5 +178,29 @@ describe('filter profiles', () => {
     expect(last.name).toBe('Bossing (woke).filter')
     expect(parseFilter(last.text).strictness).toBe('1-REGULAR')
     expect(host.writes.filter(w => w.name === 'Bossing (woke).filter').every(w => parseFilter(w.text).strictness === '1-REGULAR')).toBe(true)
+  })
+})
+
+describe('the Loot tab opened for the first time after a save', () => {
+  it('leaves the filter saved, and puts nothing in History', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    expect(store.dirty.value).toBe(false)
+    // Undo settles a change still on its way into the list.
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(1)
+    migrateLootPresets(config.presets)
+    expect((config.presets.currency.catMode as Record<string, unknown>).rcmig).toBe(2)
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    expect(store.dirty.value).toBe(false)
+    expect(store.timeline.value.steps).toHaveLength(1)
+    config.presets.currency.line = 4
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
   })
 })

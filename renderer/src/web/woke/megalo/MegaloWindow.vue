@@ -588,7 +588,7 @@ function saveName (): string {
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .browse { display: grid; gap: 6px; padding: 6px; background: var(--w-well); border: 1px solid var(--w-well-line); }
 .tgroup { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: start; }
-.glabel { color: var(--w-dim); font-size: 0.9em; padding-top: 2px; }
+.glabel { color: var(--w-dim); font-size: var(--w-fs-xs); padding-top: 2px; }
 /* Notables: a head per tag, then two columns of rows with a fixed weight column (pick 3). */
 .ngroup { display: grid; gap: 2px; }
 .ghead { display: flex; align-items: center; gap: 6px; color: var(--w-label); font-family: var(--w-label); padding-top: 4px; }

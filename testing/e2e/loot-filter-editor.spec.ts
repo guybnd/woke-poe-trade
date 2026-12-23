@@ -251,6 +251,8 @@ test('history: a Loot tab change says what moved and on which item, and opens to
   await page.getByRole('tab', { name: /^History/ }).click()
   const row = page.locator('[data-history-row]').first()
   await expect(row).toContainText(`${card} · Collecting (at least Normal)`)
+  // The Loot tab opening for the first time isn't a change of yours.
+  await expect(page.locator('[data-history-row]', { hasText: /rcmig|By price estimate/ })).toHaveCount(0)
   await expect(page.getByText('Changed currency weights')).toHaveCount(0)
   await row.click({ position: { x: 40, y: 10 } })
   await expect(page.locator('[data-history-detail]')).toContainText('Collecting')
