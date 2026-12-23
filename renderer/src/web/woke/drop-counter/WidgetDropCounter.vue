@@ -175,7 +175,7 @@ const counts = computed(() => countsFor(props.config, game))
 
 const zone = useZone()
 const prices = usePriceIndex()
-// PoE 2: names from its item data and maps from its area table, as their own chunk.
+// PoE 2: names from its item data, as their own chunk.
 const poe2 = shallowRef<Poe2Drops | null>(null)
 if (isPoe2Data()) {
   import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
@@ -340,7 +340,7 @@ onGameLog((lines) => {
   if (!props.config.autoCountMaps) return
   let changed = false
   for (const { ev } of lines) {
-    if (ev?.kind !== 'area' || !(isPoe2Data() ? poe2.value?.isMap(ev.areaId) ?? false : isFarmedMap(ev.areaId))) continue
+    if (ev?.kind !== 'area' || !isFarmedMap(ev.areaId)) continue
     if (countNewMap(counts.value, ev.areaId, ev.seed)) {
       changeMaps(counts.value, 1)
       changed = true

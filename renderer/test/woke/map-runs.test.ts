@@ -20,7 +20,6 @@ import { isSkippedArea } from '@/web/woke/shared/skip-areas'
 import { emptyMarks, feedMarks } from '@/web/woke/net-worth/play-time'
 import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import { poe2AreaRules as deathRules } from '@/web/woke/death-recap/poe2/rules'
-import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
 
 const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/areas.json'), 'utf-8')) as Poe2AreaFile)
 
@@ -56,7 +55,7 @@ function counts (log: string[], poe2 = false) {
   let drop = 0
   for (const l of log) {
     const ev = parseLogLine(l)
-    if (ev?.kind === 'area' && (poe2 ? isPoe2Map(AREAS, ev.areaId) : isFarmedMap(ev.areaId)) && countNewMap(s, ev.areaId, ev.seed)) drop++
+    if (ev?.kind === 'area' && isFarmedMap(ev.areaId) && countNewMap(s, ev.areaId, ev.seed)) drop++
   }
   let death = 0
   const dt = new DeathTracker({ onMap: (m) => { if (!m.returned) death++ }, onDeath: () => {} }, poe2 ? deathRules(AREAS) : undefined)

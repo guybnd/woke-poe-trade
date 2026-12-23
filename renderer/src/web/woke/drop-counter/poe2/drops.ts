@@ -6,13 +6,12 @@ import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
 import { readIndex } from '../../search/poe2/items'
 import type { Poe2Entry } from '../../search/poe2/cards'
-import { isPoe2Map, lineType, searchDrops } from './drops-logic'
+import { lineType, searchDrops } from './drops-logic'
 import type { Poe2DropResult } from './drops-logic'
 
 export interface Poe2Drops {
   search: (query: string, limit?: number) => Poe2DropResult[]
   typeOf: (name: string) => string
-  isMap: (areaId: string) => boolean
   // An act or interlude zone: the icon stays off while levelling.
   isCampaign: (areaId: string) => boolean
 }
@@ -59,7 +58,6 @@ export function loadPoe2Drops (): Poe2Drops {
     typeOf (name) {
       return lineType(readIndex()?.byName.get(name))
     },
-    isCampaign: (areaId) => areas?.isCampaign(areaId) ?? /^(G\d+_|P\d+_)/.test(areaId),
-    isMap: (areaId) => isPoe2Map(areas, areaId)
+    isCampaign: (areaId) => areas?.isCampaign(areaId) ?? /^(G\d+_|P\d+_)/.test(areaId)
   }
 }
