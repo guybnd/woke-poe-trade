@@ -22,7 +22,8 @@ import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
 import { liveNinjaPoe2, saveSiteSnap, siteDir, siteWorld } from './site-snap'
-import { dressRoutes, dressState } from './site-dress'
+import { OWN_PRICES, dressRoutes, dressState } from './site-dress'
+import type { DressState } from './site-dress'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -122,9 +123,10 @@ export class Overlay {
   private slowCpu?: CDPSession
 
   // The website's pictures only: the item checked last, and what was searched (site-dress.ts).
-  private readonly siteItem = dressState()
+  private readonly siteItem: DressState
 
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
+    this.siteItem = dressState(OWN_PRICES.test(`${path.basename(testInfo.file)} ${testInfo.title}`))
     if (siteDir) dressRoutes(page, this.siteItem, liveNinjaPoe2)
     page.on('pageerror', (e) => {
       if (IGNORED_ERRORS.some(re => re.test(e.message))) return

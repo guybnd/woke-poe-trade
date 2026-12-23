@@ -12,6 +12,8 @@
 //   [x, y, w, h]        that part of the page
 // `el` (one selector or several) crops to those elements instead: their boxes
 // are saved with the snapshot, so take it again after changing one.
+// `css` names a style put on the page for this picture only (site-snap.ts has
+// them: "no results", "no tooltip", "low search", "mid search").
 // `part` keeps [x, y, w, h] of that, counted from its corner; `trim` cuts
 // [top, right, bottom, left] off it. Empty space around what is
 // drawn on the tests' flat background goes by itself. Pictures come out at

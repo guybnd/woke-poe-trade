@@ -189,7 +189,7 @@ test('price check: a listing\'s tooltip, tiers and rolls', async ({ overlay }) =
 // Today's poe.ninja prices in place of the recording, for real numbers and a
 // real week of history.
 async function liveNinja (page: Page) {
-  const live = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Allflame')
+  const live = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
     .catch(e => { if (!process.env.WOKE_SHOTS_OFFLINE) throw e })
   if (!live) return // A trial run with no network: the recording stands in.
   if (!live.ok) throw new Error(`poe.ninja answered ${live.status}`)
@@ -211,12 +211,12 @@ async function searchFor (overlay: Overlay, query: string, expected: RegExp) {
   return { panel, box, palette: panel.locator('[data-search-palette]') }
 }
 
-// The test app only knows its own league, but these prices are Allflame's.
+// The test app only knows its own league, but these prices are Covens's.
 async function allflameLabel (palette: Locator) {
   await palette.evaluate(root => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Covens')
     }
   })
 }
@@ -872,8 +872,8 @@ test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) 
     await backdrop(overlay, 'frames/town.jpg')
     await overlay.page.getByRole('tab', { name: /^Prices/ }).click()
     await expect(overlay.page.getByText(/\d+ items? would move/)).toBeVisible({ timeout: 20_000 })
-    // The test app only knows its own league, but these prices are Allflame's.
-    await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Allflame') })
+    // The test app only knows its own league, but these prices are Covens's.
+    await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Covens') })
     await overlay.page.mouse.move(1800, 1000)
     await saveAround(overlay, 'hl-filter-moves', [overlay.page.locator('[data-w-panel]').filter({ hasText: 'would move' }).first()])
   } finally {
@@ -938,9 +938,9 @@ test('maps: atlas strategies keep tree, scarabs and regex together', async ({ ov
       dataUrl: '',
       selectedId: 1,
       strategies: [
-        { id: 1, name: 'Essence farm', league: 'Allflame', tags: ['currency', 'juiced'], treeUrl, scarabs: '2x Essence Scarab of Calcification\n2x Essence Scarab of Adaptation', device: 'Kirac: 8 mod maps\nAtlas: Essence wheel', regex: '"!eflec|t regen" "m q.*[2-9].%"', notes: 'Corrupt anything essence scan marks.' },
-        { id: 2, name: 'Scarab farm', league: 'Allflame', tags: ['scarabs'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' },
-        { id: 3, name: 'Ritual', league: 'Allflame', tags: ['currency'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' }
+        { id: 1, name: 'Essence farm', league: 'Covens', tags: ['currency', 'juiced'], treeUrl, scarabs: '2x Essence Scarab of Calcification\n2x Essence Scarab of Adaptation', device: 'Kirac: 8 mod maps\nAtlas: Essence wheel', regex: '"!eflec|t regen" "m q.*[2-9].%"', notes: 'Corrupt anything essence scan marks.' },
+        { id: 2, name: 'Scarab farm', league: 'Covens', tags: ['scarabs'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' },
+        { id: 3, name: 'Ritual', league: 'Covens', tags: ['currency'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' }
       ]
     } as never]
   })
@@ -1213,7 +1213,7 @@ test('on screen: the run timer and its timeline', async ({ overlay }) => {
 test('price check: saved trade searches', async ({ overlay }) => {
   const now = Date.now()
   const DAY = 86_400_000
-  const url = (id: string, live = false) => `https://www.pathofexile.com/trade/search/Allflame/${id}${live ? '/live' : ''}`
+  const url = (id: string, live = false) => `https://www.pathofexile.com/trade/search/Covens/${id}${live ? '/live' : ''}`
   const entry = (id: number, name: string, category: string, extra: Record<string, unknown> = {}) =>
     ({ id, name, url: url(String(id), extra.live === true), category, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, ...extra })
   await overlay.boot({

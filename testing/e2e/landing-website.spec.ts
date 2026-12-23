@@ -75,6 +75,15 @@ for (const game of GAMES) {
       await overlay.snap(`${game} gear ${id}`)
     }
     for (const tab of ['Style', 'Preview', 'Legend', 'History', 'Price updates']) {
+      // A few changes of different kinds for it to list.
+      if (tab === 'History') {
+        await page.getByRole('tab', { name: /^Loot/ }).click()
+        await page.locator('[data-loot-class="gold"]').click()
+        await page.locator('[data-loot-gold-sound]').first().click()
+        await page.waitForTimeout(400)
+        await page.getByRole('slider', { name: 'Strictness' }).first().fill('3')
+        await page.waitForTimeout(600)
+      }
       await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
       await page.waitForTimeout(1200)
       await away(overlay)
@@ -94,7 +103,7 @@ for (const game of GAMES) {
   // result is picked: it isn't the first one.
   const QUERIES: Record<Game, Array<[query: string, pick?: RegExp]>> = {
     poe1: [
-      ['mageblood'], ['mageblood vs headhunter'], ['item rarity 50'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
+      ['mageblood'], ['mageblood vs headhunter'], ['movement speed 30'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
       ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /Bow skills\s*\d/],
       ['awakened enlighten', /drops from/], ['uber maven', /Uber Maven/], ['life leech', /keystone|notable/i], ['necromancer', /ascendancy/i], ['rustic sash', /Vendor: /], ['life ring', /to maximum Life/], ['cold to fire', /Cold Damage mod/],
       ['aisling'], ['burial chambers', /cards/i], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
@@ -121,6 +130,8 @@ for (const game of GAMES) {
     for (const [q, pick] of QUERIES[game]) {
       await box.fill(q)
       await overlay.page.waitForTimeout(900)
+      // Flips reads each currency's pairs first.
+      if (q === 'flip') await expect(panel).not.toContainText(/Reading each/, { timeout: 60_000 }).catch(() => {})
       if (pick) {
         const row = panel.locator('[data-search-palette] .w-scroll').first().getByRole('button', { name: pick }).first()
         if (await row.count()) await row.click()
@@ -135,7 +146,7 @@ for (const game of GAMES) {
 
 // Today's poe.ninja prices: the recording the checks use has only some items.
 async function livePoe1 (overlay: Overlay) {
-  const reply = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Allflame')
+  const reply = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
   if (!reply.ok) return
   const body = await reply.text()
   await overlay.page.route('**/dense/overviews*', route => route.fulfill({ contentType: 'application/json', body }))

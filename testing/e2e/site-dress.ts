@@ -17,9 +17,17 @@ export interface DressState {
   // The poe.ninja lists the app was given: PoE 1's, and PoE 2's prices in divines by name.
   dense?: Json
   poe2: Map<string, number>
+  // The same by the trade site's tag ("annul"), for bulk offers.
+  tags: Map<string, number>
   exalts?: number
+  // A spec whose own prices make its picture: only its listings are dressed.
+  ownPrices?: boolean
 }
-export const dressState = (): DressState => ({ item: '', search: null, poe2: new Map() })
+export const dressState = (ownPrices = false): DressState => ({ item: '', search: null, poe2: new Map(), tags: new Map(), ownPrices })
+
+// Specs that check an order or a verdict their own prices give: today's list
+// would change it, and their picture was never taken.
+export const OWN_PRICES = /^(price-check-special-items|nightmare-maps|scrying|settlers-tattoos)\.|hl-mech-bestiary/
 
 // A steady "random" number for a text: the same picture each run.
 function rand (seed: string): number {
@@ -31,7 +39,7 @@ function rand (seed: string): number {
 
 const SELLERS = ['QuietMire', 'Tarnhollow', 'OldBrass', 'Vexmoor', 'SableFinch', 'NettleKing', 'Hexwright', 'DuneCartographer', 'PaleHarrow', 'CinderJack', 'Mossgrave', 'Lanternjaw', 'RustyVaal', 'Greymantle', 'TidewornMap', 'KettleWitch', 'BriarStag', 'Holloway', 'Fenwarden', 'AshenLark', 'IronQuill', 'Marrowmint', 'Stormcellar', 'Gildedcrow', 'Thornapple', 'NightHerring', 'Copperfield', 'Wintermead', 'DriftGlass', 'Oakhallow']
 // "seller3", "exile0", "trader1": a test's names, the same one each time.
-const FAKE_NAME = /^(?:seller|exile|trader|char|acc(?:ount)?|shop|user|s|a)[-_]?r?(\d+)(#\d+)?$/i
+const FAKE_NAME = /^(?:seller|exile|trader|char|acc(?:ount)?|shop|user|s|a|c)[-_]?r?(\d+)(?:char|c)?(#\d+)?$/i
 function sellerName (name: string): string {
   const m = FAKE_NAME.exec(name)
   return m ? `${SELLERS[Number(m[1]) % SELLERS.length]}${m[2] ? `#${1000 + Math.floor(rand(name) * 8999)}` : ''}` : name
@@ -114,7 +122,9 @@ function dressItem (own: Json, state: DressState, id: string, at: number): Json 
   const stub = !own.name || /^(Listed|Item|x)\b/i.test(own.name)
   const have = new Set([...(own.explicitMods ?? []), ...(own.implicitMods ?? [])].map(textOf).map(template))
   const rare = read.rarity === 'Rare' || read.rarity === 'Magic'
-  const made = (stub && !read.unid ? read.mods : []).map(m => ({ m, r: reroll(m, id, at, rare) })).filter(({ r }) => !have.has(template(r.text)))
+  // A spec that gives each listing as many mods as the item has means those.
+  const full = (own.explicitMods ?? []).length > 0 && own.explicitMods.length >= read.mods.filter(m => !['implicit', 'enchant', 'rune'].includes(m.domain)).length
+  const made = (stub && !read.unid && !full ? read.mods : []).map(m => ({ m, r: reroll(m, id, at, rare) })).filter(({ r }) => !have.has(template(r.text)))
   const asMods = (list: typeof made) => list.map(({ m, r }) => ({
     description: r.text,
     domain: m.domain,
@@ -129,6 +139,7 @@ function dressItem (own: Json, state: DressState, id: string, at: number): Json 
   const hits = /(\d+)-(\d+)/.exec(read.props['Physical Damage'] ?? '')
   const aps = Number(/[\d.]+/.exec(read.props['Attacks per Second'] ?? '')?.[0] ?? 0)
   if (hits && aps) { ext.pdps = near((Number(hits[1]) + Number(hits[2])) / 2 * aps); ext.dps = ext.pdps }
+  const gem = read.rarity === 'Gem' ? ['Level', 'Quality'].filter(k => read.props[k]) : []
   const implicit = made.filter(({ m }) => m.domain === 'implicit')
   const enchant = made.filter(({ m }) => m.domain === 'enchant' || m.domain === 'rune')
   const explicit = made.filter(({ m }) => !['implicit', 'enchant', 'rune'].includes(m.domain))
@@ -138,6 +149,7 @@ function dressItem (own: Json, state: DressState, id: string, at: number): Json 
     ...(frame != null ? { frameType: frame, rarity: read.rarity } : {}),
     identified: !read.unid,
     ...(defences.length ? { properties: defences.map(k => ({ name: k, values: [[String(near(num(k))), 1]], displayMode: 0 })) } : {}),
+    ...(gem.length ? { properties: gem.map(k => ({ name: k, values: [[read.props[k], 0]], displayMode: 0, type: k === 'Level' ? 5 : 6 })) } : {}),
     ...own,
     ...(stub && read.name ? { name: read.rarity === 'Rare' ? rareName(id) : read.name } : {}),
     ...(implicit.length && !own.implicitMods ? { implicitMods: asMods(implicit) } : {}),
@@ -177,17 +189,22 @@ function asked (state: DressState): { amount: number, currency: string } | null 
 
 const seen = new Map<string, number>()
 // `anchor`: the recorded listings, or a spec's default ones: priced near what poe.ninja says.
-export function dressFetch (body: Json, state: DressState, anchor = false): Json {
+// `now`: the page's own time, which some specs set.
+export function dressFetch (body: Json, state: DressState, anchor = false, now = Date.now()): Json {
   const rows: Json[] = (body?.result ?? []).filter(Boolean)
   if (!rows.length || !rows[0].listing) return body
   const prices = rows.map(r => `${r.listing.price?.amount} ${r.listing.price?.currency}`)
   const flat = rows.length >= 4 && new Set(prices).size === 1
-  const times = rows.map(r => Date.parse(r.listing.indexed ?? '') || Date.now())
+  const times = rows.map(r => Date.parse(r.listing.indexed ?? '') || now)
   const spread = Math.max(...times) - Math.min(...times)
   const steady = rows.length > 2 && times.every((t, i) => !i || Math.abs(Math.abs(t - times[i - 1]) - Math.abs(times[1] - times[0])) < 60_000)
   const near = anchor ? asked(state) : null
+  // Every copy with the very same defences: a little apart, as real ones are.
+  const own = rows.map(r => JSON.stringify(r.item?.extended ?? null))
+  const same = rows.length >= 4 && own[0] !== 'null' && new Set(own).size === 1
   rows.forEach((row, i) => {
     const { listing } = row
+    if (same) for (const k of ['ar', 'ev', 'es', 'dps', 'pdps', 'edps']) if (row.item.extended[k] > 20) row.item.extended[k] = Math.round(row.item.extended[k] * (1 + rand(`${row.id}|${k}`) * 0.06))
     // Later pages carry on where the first ended.
     if (!seen.has(row.id)) seen.set(row.id, seen.size)
     const nth = seen.get(row.id)!
@@ -196,7 +213,7 @@ export function dressFetch (body: Json, state: DressState, anchor = false): Json
       const by = 0.88 + 0.5 * (nth % 40) / 20
       listing.price = { ...listing.price, currency: near.currency, amount: near.amount >= 10 ? Math.round(near.amount * by) : near.currency === 'divine' ? Math.round(near.amount * by * 10) / 10 : Math.max(1, Math.round(near.amount * by)) }
     } else if (flat && listing.price?.amount) listing.price.amount = priceStep(listing.price.amount, LADDER[Math.min(LADDER.length - 1, Math.round(i * (LADDER.length - 1) / (rows.length - 1)))])
-    if (spread < 60_000 || (steady && spread < 12 * 86_400_000)) listing.indexed = new Date(Date.now() - AGES[nth % AGES.length] * 3_600_000).toISOString()
+    if (anchor || spread < 60_000 || Math.max(...times) > now || (steady && spread < 12 * 86_400_000)) listing.indexed = new Date(now - AGES[nth % AGES.length] * 3_600_000).toISOString()
     if (listing.account?.name) listing.account.name = sellerName(listing.account.name)
     if (listing.account?.lastCharacterName) listing.account.lastCharacterName = sellerName(listing.account.lastCharacterName.replace(/(?<=\d)(?:char|c)$/i, ''))
     // No fee and no note reads as "?": a stash listing that says nothing. Real ones are instant buyouts.
@@ -205,8 +222,33 @@ export function dressFetch (body: Json, state: DressState, anchor = false): Json
       listing.method = 'psapi'
       if (listing.account) delete listing.account.online
     }
-    if (listing.fee != null) listing.hideout_token ??= `t${i}`
+    if (listing.fee != null) { listing.hideout_token ??= `t${i}`; listing.method ??= 'psapi' }
     row.item = dressItem(row.item ?? {}, state, String(row.id), at)
+  })
+  return body
+}
+
+// A bulk exchange's offers: real names, and asking about what poe.ninja says.
+export function dressExchange (body: Json, state: DressState, now = Date.now()): Json {
+  const rows: Json[] = Object.values(body?.result ?? {}).filter((r: Json) => r?.listing?.offers?.length)
+  const worth = (tag: string) => tag === 'divine' ? 1 : tag === 'exalted' && state.exalts ? 1 / state.exalts : state.tags.get(tag)
+  const each = (r: Json) => r.listing.offers[0].exchange.amount / r.listing.offers[0].item.amount
+  const least = new Map<string, number>()
+  for (const r of rows) {
+    const pay = r.listing.offers[0].exchange.currency
+    least.set(pay, Math.min(least.get(pay) ?? Infinity, each(r)))
+  }
+  rows.forEach((r, i) => {
+    const { exchange, item } = r.listing.offers[0]
+    const [want, pay] = [worth(item.currency), worth(exchange.currency)]
+    if (want && pay) {
+      const by = want / pay * 0.98 / least.get(exchange.currency)!
+      const n = exchange.amount * by
+      exchange.amount = n / item.amount >= 10 ? Math.round(n) : Math.max(0.1, Math.round(n * 10) / 10)
+    }
+    r.listing.indexed = new Date(now - AGES[i % AGES.length] * 1_800_000).toISOString()
+    if (r.listing.account?.name) r.listing.account.name = sellerName(r.listing.account.name)
+    if (r.listing.account?.lastCharacterName) r.listing.account.lastCharacterName = sellerName(r.listing.account.lastCharacterName)
   })
   return body
 }
@@ -217,7 +259,10 @@ const get = (url: string) => {
   if (!live.has(url)) live.set(url, fetch(url).then(async r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return await r.json() }))
   return live.get(url)!
 }
-export const liveDense = () => get('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Allflame')
+export const liveDense = () => get('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
+
+// PoE 2's unique lists, by the app's own name for them (background/poe2/ninja.ts).
+export const POE2_ITEM_TYPES: Record<string, string> = { UniqueWeapons: 'UniqueWeapon', UniqueArmours: 'UniqueArmour', UniqueAccessories: 'UniqueAccessory', UniqueFlasks: 'UniqueFlask', UniqueJewels: 'UniqueJewel', UniqueCharms: 'UniqueCharm' }
 
 const divOf = (dense: Json): number | undefined => dense.currencyOverviews?.[0]?.lines.find((l: Json) => l.name === 'Divine Orb')?.chaos
 // A spec's rows win, and the others are priced at the spec's divine.
@@ -256,9 +301,36 @@ export function learn (state: DressState, body: Json) {
   if (perDiv) state.exalts = perDiv
   const names = new Map((body.items ?? []).map((i: Json) => [i.id, i.name]))
   for (const l of body.lines ?? []) {
+    if (l.id && l.primaryValue > 0) state.tags.set(String(l.id), l.primaryValue)
     const name = l.name ?? names.get(l.id)
     if (name && l.primaryValue > 0 && !state.poe2.has(name)) state.poe2.set(name, l.primaryValue)
   }
+}
+
+// The page's time, or the machine's when the page can't say.
+const pageNow = (page: Page) => Promise.race([page.evaluate(() => Date.now()), new Promise<number>(resolve => { setTimeout(() => { resolve(Date.now()) }, 1000) })]).catch(() => Date.now())
+
+// The week before today that the app keeps for PoE 2, ending at the price it's
+// given now: a spec's price with today's week behind it read as "+2982%".
+async function weekTo (page: Page, league: string, type: string, served: Json, full: Json) {
+  const chaos = served.core?.rates?.chaos
+  if (!chaos) return
+  const names = new Map((served.items ?? []).map((i: Json) => [i.id, i.name]))
+  const fullNames = new Map((full.items ?? []).map((i: Json) => [i.id, i.name]))
+  const moves = new Map((full.lines ?? []).map((l: Json) => [l.name ?? fullNames.get(l.id), (l.sparkline ?? l.sparkLine)?.data]))
+  const rows: Record<string, number[]> = {}
+  for (const l of served.lines ?? []) {
+    const name = l.name ?? names.get(l.id)
+    const move: Array<number | null> = moves.get(name) as Json ?? (l.sparkline ?? l.sparkLine)?.data ?? []
+    if (!name || !(l.primaryValue > 0) || move.length !== 7 || move.some(v => v == null)) continue
+    rows[`${type}|${name}|`] = move.slice(0, 6).map(v => l.primaryValue * chaos * (1 + v! / 100) / (1 + move[6]! / 100))
+  }
+  await page.evaluate(([key, rows]) => {
+    const kept = JSON.parse(localStorage.getItem(key as string) ?? 'null')
+    if (kept?.days?.length !== 6) return
+    Object.assign(kept.prices, rows)
+    localStorage.setItem(key as string, JSON.stringify(kept))
+  }, [`woke.poe2.priceDays.${league}`, rows] as const).catch(() => {})
 }
 
 // Every reply a spec gives on this page passes here on its way out.
@@ -273,13 +345,21 @@ export function dressRoutes (page: Page, state: DressState, livePoe2: (url: stri
           const isFetch = /\/api\/trade2?\/fetch\//.test(url)
           const isDense = /\/dense\/overviews/.test(url)
           const isPoe2 = /poe\.ninja\/poe2\/api\/economy\/.*\/overview/.test(url)
-          if ((isFetch || isDense || isPoe2) && (reply.status ?? 200) === 200 && !reply.path) {
+          const isExchange = /\/api\/trade2?\/exchange\//.test(url)
+          if ((isFetch || isExchange || ((isDense || isPoe2) && !state.ownPrices)) && (reply.status ?? 200) === 200 && !reply.path) {
             const own = structuredClone(reply.json ?? JSON.parse(String(reply.body)))
             const { siteDefault, ...given } = own
+            const full = isPoe2 ? JSON.parse(await livePoe2(url)) : null
             const body = isFetch
-              ? dressFetch(given, state, Boolean(siteDefault))
-              : isDense ? await fillDense(own) : fillPoe2(own, JSON.parse(await livePoe2(url)))
-            if (!isFetch) learn(state, body)
+              ? dressFetch(given, state, Boolean(siteDefault), await pageNow(page))
+              : isExchange
+                ? dressExchange(own, state, await pageNow(page))
+                : isDense ? await fillDense(own) : fillPoe2(own, full)
+            if (isDense || isPoe2) learn(state, body)
+            if (isPoe2) {
+              const q = new URL(url.slice(url.indexOf('poe.ninja/')).replace(/^/, 'https://')).searchParams
+              await weekTo(page, q.get('league') ?? '', POE2_ITEM_TYPES[q.get('type') ?? ''] ?? q.get('type') ?? '', body, full)
+            }
             const { json: _json, body: _body, ...rest } = reply
             return await target.fulfill({ contentType: 'application/json', ...rest, body: JSON.stringify(body) })
           }

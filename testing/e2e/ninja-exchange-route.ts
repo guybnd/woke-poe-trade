@@ -3,7 +3,6 @@
 // the Flips Sell for specs and by any spec that needs real currency rows.
 import type { Page } from '@playwright/test'
 import { fixtureText } from './harness'
-import { siteDir } from './site-snap'
 
 const page = (name: string) => JSON.parse(fixtureText(`ninja-exchange/${name}.json`))
 
@@ -11,7 +10,7 @@ const page = (name: string) => JSON.parse(fixtureText(`ninja-exchange/${name}.js
 export async function liveExchange (p: Page, game: 'poe1' | 'poe2') {
   await p.route(`**/poe.ninja/${game}/api/economy/exchange/**`, async route => {
     const url = new URL(route.request().url().replace(/^.*?poe\.ninja\//, 'https://poe.ninja/'))
-    url.searchParams.set('league', game === 'poe1' ? 'Allflame' : 'Conquerors of Wraeclast')
+    url.searchParams.set('league', game === 'poe1' ? 'Covens' : 'Conquerors of Wraeclast')
     const reply = await fetch(url)
     await route.fulfill({ status: reply.status, contentType: 'application/json', body: await reply.text() })
   })
@@ -20,7 +19,6 @@ export async function liveExchange (p: Page, game: 'poe1' | 'poe2') {
 // The overview's busiest currencies, with the divine's price as poe.ninja
 // sends it (PoE 1: divines a chaos; PoE 2: exalts and chaos a divine).
 export async function routeExchange (p: Page, game: 'poe1' | 'poe2') {
-  if (siteDir) return await liveExchange(p, game)
   const files: Record<string, string> = game === 'poe1'
     ? { 'divine-orb': 'poe1-covens-divine', 'orb-of-fusing': 'poe1-covens-orb-of-fusing', 'regal-orb': 'poe1-covens-regal-orb', 'exalted-orb': 'poe1-covens-exalted-orb' }
     : { 'divine-orb': 'poe2-fotv-divine-orb', 'orb-of-annulment': 'poe2-fotv-orb-of-annulment', 'orb-of-alchemy': 'poe2-fotv-orb-of-alchemy' }
