@@ -159,6 +159,10 @@ export async function openGame (game, opts = {}) {
      * and the named columns: all of them, or only `columns` (`_5` asks for the
      * sixth column while the layout has no name for it). `lang`: a
      * language folder (Russian, Korean, Traditional Chinese...), English if none.
+     * @param {string} name
+     * @param {string[]} [columns]
+     * @param {{ lang?: string }} [opts]
+     * @returns {Promise<Array<Record<string, any> & { _index: number }>>}
      */
     async table (name, columns, { lang } = {}) {
       const layout = tableLayout(layouts, game, name)
