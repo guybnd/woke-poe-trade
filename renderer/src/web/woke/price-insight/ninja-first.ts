@@ -192,7 +192,7 @@ export function ninjaTotal (chaos: number, rate: number | undefined, exalt?: num
 /**
  * poe.ninja prices everything in chaos, so it has no row for a Chaos Orb
  * itself. This one lets it get the instant card (Guy, 2026-11-23): 1c, with
- * how many a divine buys and its fraction chips. Only once poe.ninja's divine
+ * how many a divine buys. Only once poe.ninja's divine
  * rate is known: without prices (not loaded yet, or a league poe.ninja doesn't
  * cover) a Chaos Orb checks like any other currency.
  */
