@@ -31,7 +31,7 @@
         <button
           v-for="o in omens" :key="o.name"
           v-item-tip="{ name: o.name }"
-          :class="[$style.omen, { [css.on]: on.includes(o.name) }]"
+          :class="[$style.omen, on.includes(o.name) && [css.on, $style.omenOn]]"
           :data-craft-omen="o.name"
           @click="emit('omen', o.name)">
           <WIcon :item="o.name" size="md" :fallback="'fas fa-eye'" title="" />
@@ -142,6 +142,8 @@ const fullText = computed(() => {
 .omen img { width: 24px; max-width: 100%; height: 24px; object-fit: contain; }
 @container (max-width: 19rem) { .lvl { display: none; } }
 .omen:hover { opacity: 1; }
+/* After .omen: the shared .on alone loses to its dimming and its frame. */
+.omenOn { opacity: 1; border-color: var(--w-frame-lit, var(--w-accent)); }
 .text { line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; }
 .says { display: inline-block; margin-right: var(--w-s1); }
 .full { display: inline-flex; align-items: center; gap: var(--w-s2); }

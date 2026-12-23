@@ -176,7 +176,14 @@ test('Craft, PoE 2: a rare ring, Greater Exalted Orb, an omen, and a bone reveal
   await expect(win.locator('[data-craft-picked]')).toContainText('Greater Exalted Orb')
   await expect(win.locator('[data-craft-picked]')).toContainText('lvl 35+')
   // Dextral Exaltation: suffixes only, and the ring has no room for one.
-  await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()
+  const dextral = win.locator('[data-craft-omen="Omen of Dextral Exaltation"]')
+  const others = win.locator('[data-craft-omen]:not([data-craft-omen="Omen of Dextral Exaltation"])')
+  await expect(dextral).toHaveCSS('opacity', '0.6')
+  await dextral.click()
+  // Picked, it's lit with the pointer off it; the others stay dim.
+  await overlay.page.mouse.move(5, 5)
+  await expect(dextral).toHaveCSS('opacity', '1')
+  await expect(others.first()).toHaveCSS('opacity', '0.6')
   // A full side shows as red pips; the reason is the row's tooltip.
   await expect(win.locator('[data-craft-why]')).toHaveAttribute('title', /No free suffix slot/)
   await win.locator('[data-craft-omen="Omen of Dextral Exaltation"]').click()

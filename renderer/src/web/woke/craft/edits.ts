@@ -65,7 +65,7 @@ export type ModEdit = 'remove' | 'fracture' | 'reroll' | 'max' | 'tier'
 /** The card's right-click menu on one mod. */
 export function modStep (i: SimItem, m: ItemMod, how: ModEdit, rnd: Random, tier?: CraftMod): Step {
   const done = (next: ItemMod | null, note: string): Step =>
-    ({ item: withMods(i, next ? i.mods.map(x => x === m ? next : x) : i.mods.filter(x => x !== m)), label: 'Edit', note, odds: YOURS })
+    ({ item: withMods(i, next ? i.mods.map(x => x === m ? next : x) : i.mods.filter(x => x !== m)), label: next ? 'Edit' : 'Remove', note, odds: YOURS })
   const lines = (r: Random): ItemMod => ({ ...m, lines: rerolled(m, r) })
   switch (how) {
     case 'remove': return done(null, `Removed ${textOf(m)}`)
