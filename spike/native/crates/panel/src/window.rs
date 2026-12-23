@@ -31,6 +31,7 @@ impl Render for Panel {
         let menu = self.menu_layer(cx);
         let unit_menu = self.unit_menu(cx);
         let online = self.online_menu(cx);
+        let item_menu = self.item_menu_layer(cx);
         let (gem_strip, hover_card) = (self.gem_strip(cx), self.hover_card());
         let strips = [gem_strip, self.viscera_strip(cx), self.deal_strip(), self.temple_strip(cx), self.drops_strip()].into_iter().flatten().collect::<Vec<_>>();
         let (tabs, swap_pop) = (self.swap_tabs(cx), self.swap_popover(cx));
@@ -48,11 +49,11 @@ impl Render for Panel {
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(tabs).children(results.filter(|_| !self.on_flip())).children(self.bulk()).children(self.warrant_hint()).children(self.stack_line()));
         shell(self, &scroll, rate, mark, content, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) || this.shut_swap(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_unit_menu(cx) || this.shut_swap(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
-            .children(menu).children(unit_menu).children(online).children(hover_card).children(swap_pop).children(tour)
+            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(swap_pop).children(tour)
     }
 }

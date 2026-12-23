@@ -47,7 +47,7 @@ impl Clock for StillClock {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut }
+enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo, /** Trade searches find listings. */ Listed, /** The same, with half the allowance used. */ Half, /** Then refused. */ Locked, /** Shop listings, most with a travel pass. */ Doors, /** The same for one not signed in: none has a pass. */ SignedOut, /** Beasts, a few with the Blood Altar's keep mod. */ Beasts }
 
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
@@ -140,6 +140,15 @@ impl Saved {
         json!({ "id": id, "item": { "ilvl": 84, "corrupted": n == 1 || n == 3, "note": "~price" }, "listing": listing })
     }
 
+    /// Ten beasts, every third with the keep mod.
+    fn beasts(&self) -> Value {
+        let result: Vec<Value> = (0..10).map(|i| json!({ "id": format!("b{i}"), "listing": {
+            "indexed": iso(self.now - (i as f64 * 5. + 1.) * 3_600_000.), "price": { "type": "~price", "amount": 20 + i * 5, "currency": "chaos" },
+            "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("SellerChar{i}"), "online": { "league": "Covens" } }, "whisper": "@SellerChar Hi" },
+            "item": { "ilvl": 83, "name": "Fearmaw", "typeLine": "Wild Hellion Alpha", "baseType": "Wild Hellion Alpha", "rarity": "Rare", "frameType": 2, "identified": true,
+                "explicitMods": if i % 3 == 1 { vec![format!("{}% chance to not be consumed when sacrificed at the Blood Altar", 20 + i)] } else { vec!["Tiger Prey".into()] } } })).collect();
+        json!({ "result": result })
+    }
     /// Seven made-up Valdo maps, each with a few of the mods they can have.
     fn valdo_maps(&self) -> Value {
         const MODS: [&str; 6] = ["Area contains The Feared", "Players cannot gain Flask Charges", "Players cannot Regenerate Life, Mana or Energy Shield", "Players who Die in area are sent to the Void", "Players have -20% to all maximum Resistances", "Players cannot Suppress Spell Damage"];
@@ -154,6 +163,8 @@ impl Saved {
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
+        if self.site == Site::Beasts && has("/search/") { return Some(json!({ "id": "B", "total": 10, "result": (0..10).map(|i| format!("b{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
+        if self.site == Site::Beasts && has("/fetch/") { return Some(self.beasts().to_string().into_bytes()) }
         let doors = matches!(self.site, Site::Doors | Site::SignedOut);
         if doors && has("/search/") { return Some(json!({ "id": "Q", "total": 12, "result": (0..12).map(|i| format!("i{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
         if doors && let Some(ids) = path.split("/fetch/").nth(1) {
@@ -599,7 +610,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("chips-gem", false, fireball.clone(), Site::Empty, &["gem=21/20c"]), ("chips-gem-vaal", false, fireball.clone(), Site::Empty, &["hover=vaal"]),
         ("chips-gem-folded", false, fireball, Site::Empty, &["fold=gem-versions"]), ("chips-gem-enlighten", false, one.item("gem-enlighten"), Site::Empty, &["fold=gem-versions"]),
     ];
-    for (name, poe2, text, site, steps) in whole.into_iter().chain(chips) {
+    let rest: Vec<Whole> = vec![
+        ("rest-keep", false, one.item("beast-wild-hellion-alpha-keep"), Site::Beasts, &["search", "later:keep"]), ("rest-keep-off", false, one.item("beast-wild-hellion-alpha-keep"), Site::Beasts, &["search"]),
+        ("rest-item-menu", false, one.item("rare-body-armour-tiers"), Site::Listed, &["search", "later:item-menu=0"]), ("rest-poe2-item-menu", true, poe2("HighDamageRareItem"), Site::Listed, &["search", "later:item-menu=1"]),
+        ("rest-corpse", false, one.item("beast-craicic-vassal"), Site::Empty, &[]), ("rest-flask", false, one.item("magic-flask"), Site::Empty, &[]),
+        ("rest-links", false, one.item("unique-carcass-jack-6l"), Site::Empty, &[]), ("rest-links-colours", false, one.item("unique-carcass-jack-6l"), Site::Empty, &["colours"]),
+        ("rest-poe2-charm", true, poe2("CharmQuality"), Site::Empty, &[]), ("rest-poe2-relic", true, poe2("MagicRelic"), Site::Empty, &[]), ("rest-poe2-keystone", true, poe2("UniqueKeystone"), Site::Empty, &[]),
+        ("rest-poe2-chart", true, own("Orb of Annulment", "10/20"), Site::Offers, &["chart"]),
+    ];
+    for (name, poe2, text, site, steps) in whole.into_iter().chain(chips).chain(rest) {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (woke_panel::WIDTH + 40., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
@@ -625,7 +644,14 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             for (i, trip) in trips.into_iter().enumerate() { market.client.trips().set(&format!("pass{i}"), trip) }
             let web = woke_panel::Web { builtin: site == Site::SignedOut, signs_in: true, ..Default::default() };
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_web(web).with_market(market).with_prices(sources, cx));
-            panel.update(cx, |p, cx| { p.begin(cx); if !steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") { for s in steps { p.show(s, w, cx) } } });
+            panel.update(cx, |p, cx| { p.begin(cx); if !steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") { for s in steps.iter().filter(|s| !s.starts_with("later:")) { p.show(s, w, cx) } } });
+            if steps.iter().any(|s| s.starts_with("later:")) {
+                let (panel, win) = (panel.clone(), w.window_handle());
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_millis(450)).await;
+                    let _ = win.update(cx, |_, w, cx| panel.update(cx, |p, cx| for s in steps.iter().filter_map(|s| s.strip_prefix("later:")) { p.show(s, w, cx) }));
+                }).detach();
+            }
             // These need a file read first.
             if steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") {
                 let (panel, win) = (panel.clone(), w.window_handle());
@@ -727,7 +753,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         About { item: Arc::new(item), ..about }
     };
     // Whole windows with their list, as the overlay lays them: the list towards the screen's middle.
-    let windows: [(&'static str, bool, &'static str, bool); 9] = [
+    let windows: [(&'static str, bool, &'static str, bool); 11] = [
+        ("side-menu", false, "unique-kaoms-heart", true), ("side-menu-poe2", true, "ITEM::Exalted Orb", true),
         ("side-unique", false, "unique-kaoms-heart", false), ("side-foulborn", false, "unique-kaoms-heart-foulborn", true), ("side-beast", false, "beast-craicic-vassal", false),
         ("side-beast-keep", false, "beast-wild-hellion-alpha-keep", false), ("side-timeless", false, "unique-brutal-restraint-330", false), ("side-version", false, "unique-impresence-fire", false),
         ("side-base", false, "normal-glorious-plate", false), ("side-jewel", false, "rare-jewel-cobalt", false), ("side-poe2-exalted", true, "ITEM::Exalted Orb", false),
@@ -745,7 +772,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let check = Check { item: about.item.clone(), presets };
             let panel = cx.new(|cx| Panel::new(kit, check, about.league.clone(), cx).with_market(about.market.clone()).with_prices(sources, cx));
             let window: AnyView = cx.new(|_| Boxed(panel)).into();
-            let list: AnyView = side(about, &kept, false, cx).into();
+            let list = side(about, &kept, false, cx);
+            if name.starts_with("side-menu") {
+                let list = list.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_millis(1800)).await;
+                    let _ = cx.update(|cx| list.update(cx, |l, cx| l.show_menu(cx)));
+                }).detach();
+            }
+            let list: AnyView = list.into();
             (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
         }));
     }
@@ -775,6 +810,12 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
             (vec![Part::Row(20., lists)], false)
         }));
+    }
+
+    // Tooltips by name.
+    for (name, poe2, names) in [("name-tips", false, &["Headhunter", "The Doctor", "Divine Orb", "Fireball"][..]), ("name-tips-poe2", true, &["Headhunter", "Iron Rune", "Exalted Orb", "Fireball"])] {
+        let shop = if poe2 { two.clone() } else { one.clone() };
+        add(name, (1500., 700.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., names.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
     }
 
     // The title bar's rate.

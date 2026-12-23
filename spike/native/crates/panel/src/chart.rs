@@ -1,5 +1,6 @@
 //! The price history chart under the item's name: a view for each stretch of
 //! time, last league's line on the same league days, and a price at the mouse.
+use super::files::PATCHES;
 use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja_face, segments, stroke};
 use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
@@ -105,6 +106,11 @@ impl Local {
         let (y, m, d) = civil_from_days(((ts / 60_000. + self.0) / 1440.).floor() as i64);
         format!("{} {d}, {y}", MONTHS[m as usize - 1])
     }
+    /// "2 Dec 2026".
+    fn day_first(self, ts: f64) -> String {
+        let (y, m, d) = civil_from_days(((ts / 60_000. + self.0) / 1440.).floor() as i64);
+        format!("{d} {} {y}", MONTHS[m as usize - 1])
+    }
     fn time(self, ts: f64) -> String {
         let at = (ts / 60_000. + self.0).floor().rem_euclid(1440.) as u32;
         format!("{:02}:{:02}", at / 60, at % 60)
@@ -157,6 +163,7 @@ impl Chart {
     }
     pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.open, self.mouse) = (open, None);
+        if open { PATCHES.want(cx, |_, _| ()) }
         self.load(cx);
         cx.notify();
     }
@@ -301,6 +308,16 @@ impl Chart {
             let (x, y, back) = if end.0 > W - 44. { (end.0 - 6., end.1 - 6., true) } else { (end.0 + 6., end.1 + 3., false) };
             words.push((x, y, back, format!("day {}", l.day), DIM));
         }
+        // A thin line at each game patch, its version beside it where there's room.
+        let patches: Vec<_> = PATCHES.get().map(|p| p.within(self.about.poe2(), s.from, s.to)).unwrap_or_default().into_iter().map(|m| (s.x(m.at), m)).collect();
+        let line: Vec<(f32, f32)> = ghost.iter().map(|p| (s.x(p.ts), s.y(p.chaos))).collect();
+        let labels = super::patch_marks::place(&patches.iter().map(|(x, m)| (*x, m.label.len())).collect::<Vec<_>>(), (s.left, W - RIGHT), (TOP, H - BOTTOM), &s.dots, &line);
+        words.extend(patches.iter().zip(labels).filter_map(|((_, m), at)| at.map(|(x, y)| (x, y + 10., false, m.label.clone(), INFO))));
+        let marks: Vec<_> = patches.iter().enumerate().map(|(i, (x, m))| {
+            div().id(("patch", i)).absolute().left(px((x - 3.) * k)).top(px(TOP * k)).w(px(6. * k)).h(px((H - TOP - BOTTOM) * k))
+                .tooltip(tip(format!("{} · {}", m.title, self.local.day_first(m.at))))
+        }).collect();
+        let patched: Vec<f32> = patches.iter().map(|p| p.0).collect();
         let words = words.into_iter().map(|(x, y, back, text, colour)| {
             // The words' line sits 11 above and 3 under its base.
             let d = div().absolute().top(px((y - 11.) * k)).h(px(14. * k)).flex().items_center().whitespace_nowrap().num(px(11. * k)).text_color(colour).child(text);
@@ -318,6 +335,7 @@ impl Chart {
             let base = H - BOTTOM;
             stroke(w, &all(&ghost), 2. * k, &[4. * k, 3. * k], LAST);
             for (y, _) in &s.ys { stroke(w, &all(&[(s.left, *y), (W - RIGHT, *y)]), k, &[], LINE_SOFT) }
+            for x in &patched { stroke(w, &all(&[(*x, TOP), (*x, base)]), k, &[3. * k, 3. * k], gpui::Rgba { a: 0.8, ..INFO }) }
             if let Some((x, ..)) = hover { stroke(w, &all(&[(x, TOP), (x, base)]), k, &[], LINE_STRONG) }
             line_and_fill(w, &all(&s.dots), to((0., base)).y, ACCENT, 0.12, 1.6 * k);
             if let Some((_, own, last)) = hover {
@@ -336,7 +354,7 @@ impl Chart {
                 this.point_at(Some((e.position.x - b.origin.x) / b.size.width), cx);
             }))
             .on_hover(cx.listener(|this, on: &bool, _, cx| if !on { this.point_at(None, cx) }))
-            .child(paint).children(words))
+            .child(paint).children(words).children(marks))
             .children(pointed.map(|p| deferred(anchored().position(point(b.origin.x + b.size.width + px(8.), b.origin.y - px(4.))).snap_to_window_with_margin(px(8.))
                 .child(tip_frame().max_w(px(300.)).num(SM).flex().flex_col().gap(px(3.)).children(p.lines.into_iter().map(|l| {
                     div().flex().flex_wrap().children(l.into_iter().map(|(t, strong)| div().when(strong, |d| d.semibold()).child(t)))

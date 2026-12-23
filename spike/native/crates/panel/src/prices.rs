@@ -292,25 +292,12 @@ impl Panel {
         let p = self.parts.as_ref()?;
         let at = p.unit_menu?;
         let poe2 = self.data.is_poe2();
-        let now = if !poe2 && p.about.unit == PriceUnit::Exalt { PriceUnit::Chaos } else { p.about.unit };
-        let units = [(PriceUnit::Exalt, "Exalted", "ex"), (PriceUnit::Chaos, "Chaos", "c"), (PriceUnit::Divine, "Divines", "div")];
-        let line = ca(0x6b5636, 0.8);
-        let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
-            .children(units.into_iter().filter(|u| poe2 || u.0 != PriceUnit::Exalt).enumerate().map(|(i, (unit, word, coin))| {
-                div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
-                    .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
-                    .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
-                    .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
-                    .child(picture(coin_file(coin, poe2), 14.)).child(word)
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_unit(unit, cx)))
-            }).collect::<Vec<_>>());
+        let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             div().id("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))
-                .child(div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
-                    .child(icon('\u{f51e}', px(10.)).text_color(FRAME_HI)).child("Prices in"))
                 .child(switch))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
@@ -318,7 +305,7 @@ impl Panel {
         if open { cx.notify() }
         open
     }
-    fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+    pub fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.kit.set_unit(unit);
         self.unid_rows();
         let Some(p) = &mut self.parts else { return };

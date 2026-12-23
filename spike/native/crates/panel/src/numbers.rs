@@ -1,7 +1,7 @@
 //! Number boxes: the header's chips and a row's min and max. Type, scroll or
 //! drag sideways.
 use super::{Drag, Panel};
-use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
+use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, SharedString, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use woke_price::actions::number::{self, limit};
 use woke_price::look::order::is_socket_box;
@@ -307,15 +307,22 @@ impl Panel {
         let less = arrow("less", "\u{2039}", -1., cx);
         let more = arrow("more", "\u{203a}", 1., cx);
         let value = self.box_of(id, "", ink, window, cx).w(wide(Some(f.value)));
+        let tiles = n == Num::Links && self.item.sockets.as_ref().is_some_and(|s| s.colours.r + s.colours.g + s.colours.b > 0);
+        let shut = tiles && self.preset().filters.socket_colours.is_none();
+        let letter = match n { Num::Red => Some(c(0xe0645c)), Num::Green => Some(c(0x7fc94f)), Num::Blue => Some(c(0x6f9cf0)), _ => None };
+        let help: SharedString = if tiles { format!("{help}\nRight-click: {}", if shut { "Socket colour tiles" } else { "Socket colour tiles: show or hide" }).into() } else { help.into() };
         let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
-        Some(div().id(("num", n as usize)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(8.)).pr(px(2.))
+        Some(div().id(("num", n as usize)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))
             .label(text).text_color(ink).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)])
             .border_color(if on { c(0xc8a25a) } else { c(0x3a2c18) })
             .when(f.suggested && !on, |d| d.border_dashed())
             .on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx)))
-            .child(div().id("word").pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
+            .when(tiles, |d| d.relative().on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.toggle_colour_tiles(cx) })))
+            .when(shut, |d| d.child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().gap(px(1.))
+                .children([0xe0645c, 0x7fc94f, 0x6f9cf0].map(|dot| div().size(px(3.)).rounded_full().bg(c(dot))))))
+            .child(div().id("word").when_some(letter, |d, ink| d.text_color(ink)).pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit_num(n, |f| f.disabled = !f.disabled); this.changed(cx) }))
-                .map(|d| if n == Num::Sockets { d.child(self.orb("Artificer's Orb", 18.)) } else { d.child(word) })
+                .map(|d| if n == Num::Sockets { d.child(div().when(!on, |d| d.opacity(0.55)).child(self.orb("Artificer's Orb", 18.))) } else { d.child(word) })
                 .when(both && n == Num::ItemLevel, |d| d.flex().gap(px(3.)).child(div().font_family(NUM).child("\u{2265}"))))
             .when(both, |d| d.child(div().id("swap").px(px(2.)).cursor_pointer().text_color(FAINT).hover(|s| s.text_color(GOLD_HI))
                 .tooltip(tip(if n == Num::RequiredLevel { "Swap to item level" } else { "Swap to level requirement" }))
@@ -326,6 +333,20 @@ impl Panel {
             .children(max.map(|m| div().flex().items_center().num(MD).child("\u{2013}").child(m.semibold())))
             .child(more)
             .into_any_element())
+    }
+
+    /// Right-click on Links: a tile for each socket colour, or none again. Tiles
+    /// that search for something stay.
+    pub(crate) fn toggle_colour_tiles(&mut self, cx: &mut Context<Self>) {
+        let Some(colours) = self.item.sockets.as_ref().map(|s| s.colours) else { return };
+        let tiles = &mut self.preset_mut().filters.socket_colours;
+        match tiles {
+            None => *tiles = Some(woke_price::filters::item_filters::socket_colour_filters(&colours, false)),
+            Some(t) if t.iter().all(|t| t.disabled) => *tiles = None,
+            Some(_) => return,
+        }
+        self.ceilings = self.start_ceilings();
+        self.changed(cx);
     }
 
     /// Item level or level requirement: one at a time, on if the other was.

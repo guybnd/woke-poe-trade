@@ -20,6 +20,7 @@ use woke_net::prices::history::History;
 use woke_net::prices::lookup::is_unid_variable_unique;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
+use woke_net::prices::units::PriceUnit;
 use woke_panel::bulk_table::BulkTable;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
 use woke_core::parser::meta::ItemCategory;
@@ -302,7 +303,22 @@ impl Overlay {
             },
             SideEvent::Open(url) => this.open_link(url, cx),
             SideEvent::Laid => cx.notify(),
+            SideEvent::Unit(unit) => this.show_in(*unit, cx),
+            SideEvent::Say(words) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say(words.clone(), cx)) },
         })
+    }
+    /// "Prices in", from the list: the window or the card, and the list with it.
+    fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        match self.open.as_ref().map(|o| &o.shown) {
+            Some(Shown::Window(Checked { view: View::Check(p), .. })) => p.clone().update(cx, |p, cx| p.pick_unit(unit, cx)),
+            Some(Shown::Card { card, side, .. }) => {
+                let (card, side) = (card.clone(), side.clone());
+                if let Some(b) = &self.books { b.kit.set_unit(unit) }
+                card.update(cx, |c, cx| c.set_unit(unit, cx));
+                side.update(cx, |s, cx| s.set_unit(unit, cx));
+            }
+            _ => {}
+        }
     }
     /// A related item in the window, with a search, where the first was checked.
     fn check_related(&mut self, item: &ParsedItem, window: &mut Window, cx: &mut Context<Self>) {
@@ -351,6 +367,8 @@ impl Overlay {
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
             PanelEvent::Close => this.shut(cx),
+            // `hear` has the window it needs.
+            PanelEvent::Check(_) => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -428,6 +446,7 @@ impl Overlay {
         let mut events = vec![self.listen(&checked.view, cx)];
         if let Some(side) = &checked.side { events.push(self.hear_side(side, window, cx)) }
         let View::Check(panel) = &checked.view else { return events };
+        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| if let PanelEvent::Check(item) = e { this.check_related(item, w, cx) }));
         let Some(books) = self.books.clone() else { return events };
         let mut shown = panel.read(cx).item().clone();
         events.push(cx.observe_in(panel, window, move |this, panel, w, cx| {
@@ -621,6 +640,10 @@ impl Overlay {
         cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
+    fn shut_side_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let side = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.side.clone(), Some(Shown::Card { side, .. }) => Some(side.clone()), None => None };
+        side.is_some_and(|s| s.update(cx, |s, cx| s.shut_menu(cx)))
+    }
     fn shut(&mut self, cx: &mut Context<Self>) {
         self.web.update(cx, |w, _| w.close_trade());
         self.close(cx);
@@ -662,14 +685,14 @@ impl Render for Overlay {
                 if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
-            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.shut(cx)))
+            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| if !this.shut_side_menu(cx) { this.shut(cx) }))
             .children(self.open.as_ref().map(|o| {
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
                         let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
                         let half = CIRCLE / 2.;
                         // On the checked item, under the window, while the overlay has the mouse.
-                        let circle = self.active.then(|| {
+                        let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
                             let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
                             div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
                                 .shadow(vec![BoxShadow { color: rgba(0x000000ff).into(), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }])

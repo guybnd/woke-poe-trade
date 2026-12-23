@@ -699,8 +699,7 @@ impl Render for BulkVerdict {
         let turns = i.fair < 1.;
         let price = if turns && !self.flipped {
             // The item first, at a count worth one of the currency.
-            // ITEM TIP: the picture needs item_tip for `about.item`.
-            headline("", poe2).child(amount(1. / i.fair)).child(div().ml(px(2.)).child(self.about.picture(26.)))
+            headline("", poe2).child(amount(1. / i.fair)).child(div().id("own-picture").ml(px(2.)).tooltip(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone())).child(self.about.picture(26.)))
                 .child(div().mx(px(8.)).num(MD).text_color(DIM).child("⇄")).child(price_text(&side.text(1.), 28., poe2))
         } else { headline(&side.text(i.fair), poe2) };
         let (lead, lines) = self.detail().unwrap_or_default();

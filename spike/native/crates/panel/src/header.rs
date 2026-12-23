@@ -4,6 +4,8 @@ use super::Panel;
 use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
+use woke_net::prices::lookup::is_valuable_base;
+use woke_price::actions::rarity::{self, Step};
 use woke_price::*;
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
@@ -105,7 +107,8 @@ impl Panel {
         div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
             .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
                 .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
-                    .children(base.map(|b| div().min_w_0().truncate().label(px(12.)).text_color(DIM).child(b)))
+                    // The base gives way before the name does.
+                    .children(base.map(|b| div().min_w_0().map(|mut d| { d.style().flex_shrink = Some(1000.); d }).truncate().label(px(12.)).text_color(DIM).child(b)))
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
                 .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
                     .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(switches)))
@@ -125,8 +128,12 @@ impl Panel {
                 CorruptedSearch::Corrupted => "Corr",
                 CorruptedSearch::NotCorrupted => "Not",
             };
-            out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip("Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)."))
-                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).min_w(px(66.)).justify_center()
+            let red = k.search == CorruptedSearch::Corrupted;
+            out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip(if k.twice {
+                    "This item is twice corrupted. Corrupted filter: click to change: Any, Twice Corrupted (corrupted only, once or twice), Not (uncorrupted only)."
+                } else { "Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)." }))
+                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).min_w(px(72.)).gap(px(5.)).justify_center()
+                .when(red, |d| d.border_color(DOWN).text_color(DOWN).bg(Rgba { a: 0.12, ..DOWN }))
                 .child(caption("CORRUPTED")).child(self.orb("Vaal Orb", 16.)).child(div().min_w(px(26.)).text_center().child(word))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(k) = &mut this.preset_mut().filters.corrupted {
@@ -161,16 +168,22 @@ impl Panel {
         }
         if let Some(r) = &f.rarity && self.item.rarity != Some(ItemRarity::Unique) {
             let poe2 = self.data.is_poe2();
-            let (word, ink, orb) = match r.value.as_str() {
-                "normal" if !r.disabled => ("Normal", Some(NORMAL), if poe2 { "Orb of Annulment" } else { "Orb of Scouring" }),
-                "magic" if !r.disabled => ("Magic", Some(MAGIC), if poe2 { "Orb of Transmutation" } else { "Orb of Alteration" }),
-                "rare" if !r.disabled => ("Rare", Some(RARE), "Orb of Alchemy"),
-                _ => ("Any", None, "Chaos Orb"),
+            let step = Step::of(r);
+            let (ink, orb) = match step {
+                Step::Normal => (Some(NORMAL), if poe2 { "Orb of Annulment" } else { "Orb of Scouring" }),
+                Step::Magic => (Some(MAGIC), if poe2 { "Orb of Transmutation" } else { "Orb of Alteration" }),
+                Step::Rare => (Some(RARE), "Orb of Alchemy"),
+                Step::Any => (None, "Chaos Orb"),
             };
-            out.push(chip("rarity", ink.is_some()).relative().tooltip(tip("Rarity filter. Click to change: Any, Normal, Magic, Rare."))
+            let clash = rarity::clash(step, self.stats());
+            let ink = ink.map(|i| if clash.is_some() { WARN } else { i });
+            let base = is_valuable_base(&self.item);
+            let help = rarity::title(step, self.item.category.as_ref(), self.item.rarity, base, poe2, clash.as_deref());
+            let word = step.label();
+            out.push(chip("rarity", ink.is_some()).relative().tooltip(tip(help))
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
-                .child(self.orb(orb, 16.)).child(div().min_w(px(40.)).text_center().child(word))
-                .on_click(cx.listener(|this, _, _, cx| { this.next_rarity(); this.changed(cx) })).into_any_element());
+                .gap(px(5.)).child(self.orb(orb, 16.)).child(div().min_w(px(53.)).text_center().child(word))
+                .on_click(cx.listener(move |this, _, _, cx| { this.edit(cx, |p| p.step_rarity(base && !p.item.is_unidentified)) })).into_any_element());
         }
         // Lit means: this one only.
         type Get = fn(&mut ItemFilters) -> Option<&mut Switch>;
@@ -185,7 +198,12 @@ impl Panel {
         ];
         for (id, at, lit_off, word, get) in plain {
             let Some(s) = at.filter(|s| !s.hidden) else { continue };
-            out.push(chip(id, s.disabled == lit_off).child(word).on_click(cx.listener(move |this, _, _, cx| {
+            let help = match id {
+                "sanctified" => "Sanctified: on, only sanctified items. Off, any.",
+                "uncatalysed" => "Only items without catalyst quality.",
+                _ => "",
+            };
+            out.push(chip(id, s.disabled == lit_off).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
                 this.changed(cx);
             })).into_any_element());
@@ -205,13 +223,6 @@ impl Panel {
             Some(icon) => item_picture(&icon, size),
             None => div().flex_none().size(px(size)).into_any_element(),
         }
-    }
-
-    fn next_rarity(&mut self) {
-        let Some(r) = &mut self.preset_mut().filters.rarity else { return };
-        let next = match r.value.as_str() { _ if r.disabled => "normal", "normal" => "magic", "magic" => "rare", "rare" => "nonunique", _ => "normal" };
-        r.value = next.into();
-        r.disabled = false;
     }
 
     /// Search, and what else can be asked before the first search.

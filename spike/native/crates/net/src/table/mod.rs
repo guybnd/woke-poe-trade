@@ -7,5 +7,6 @@ pub mod currency;
 pub mod detail;
 pub mod insight;
 pub mod local;
+pub mod pob;
 pub mod rows;
 pub mod tip;

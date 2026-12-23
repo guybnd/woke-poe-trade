@@ -234,7 +234,7 @@ impl Panel {
     }
 
     /// A short note at the window's foot.
-    pub(crate) fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.note = Some(text.into());
         self.note_gone = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(2500)).await;

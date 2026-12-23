@@ -2,11 +2,13 @@
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
 pub mod bulk_table;
+pub mod by_name;
 mod cards;
 pub mod chart;
 mod chips;
 mod details;
 pub mod frame;
+mod chip_art;
 mod odd;
 mod tour;
 mod unid;
@@ -14,6 +16,7 @@ mod edits;
 mod files;
 mod gem_versions;
 mod header;
+mod item_menu;
 pub mod item_tip;
 mod list;
 mod listings;
@@ -25,6 +28,7 @@ pub mod ninja;
 mod numbers;
 mod online;
 mod poe2_strip;
+mod patch_marks;
 mod prices;
 pub mod rate_chip;
 pub mod related;
@@ -69,6 +73,8 @@ pub enum PanelEvent {
     Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
     /// Open this trade site page in the app.
     Browse(String),
+    /// Price check this in the window.
+    Check(Box<ParsedItem>),
     /// Sign in to pathofexile.com, then call `signed_in`.
     SignIn,
     /// The mouse went down on the title bar or an edge.
@@ -124,6 +130,9 @@ pub struct Panel {
     parts: Option<prices::Parts>,
     pinned: bool,
     online: Option<online::Online>,
+    /// The mouse is on the button that opens it, or on the menu.
+    who_hover: online::Hover,
+    item_menu: Option<item_menu::ItemMenu>,
     /// When the mouse last left the filters, and whether it is on Search.
     left: Option<std::time::Instant>,
     on_search: bool,
@@ -153,7 +162,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
         panel.ceilings = panel.start_ceilings();

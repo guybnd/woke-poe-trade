@@ -31,7 +31,7 @@ fn art(data: &GameData, name: &str, size: f32) -> Option<AnyElement> {
     [Item, Unique, Gem, DivinationCard].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().map(|i| i.icon.clone())).map(|i| item_picture(&i, size))
 }
 
-fn reward_row(data: &GameData, rates: &Rates, i: usize, r: &RewardRow, fit: bool) -> gpui::Stateful<gpui::Div> {
+fn reward_row(data: &Arc<GameData>, rates: &Rates, i: usize, r: &RewardRow, fit: bool) -> gpui::Stateful<gpui::Div> {
     let unique = r.reward.kind == "unique";
     let named = r.reward.icon.as_deref().or(r.reward.items.first().map(|i| i.name.as_str()));
     let picture = named.and_then(|n| art(data, n, 20.)).unwrap_or_else(|| div().size(px(20.)).flex().items_center().justify_center()
@@ -39,7 +39,7 @@ fn reward_row(data: &GameData, rates: &Rates, i: usize, r: &RewardRow, fit: bool
     div().id(("reward", i)).flex().items_center().gap(px(8.)).min_h(px(28.)).whitespace_nowrap().when(i > 0, |d| d.border_t_1().border_color(LINE_SOFT))
         .child(picture)
         .child(div().flex_1().flex().items_center().gap(px(6.)).pr(px(if fit { 8. } else { 16. })).when(fit, |d| d.min_w_0().overflow_hidden())
-            .child(div().when(fit, |d| d.min_w_0().truncate()).child(r.reward.text.clone()))
+            .child(div().id("words").when(fit, |d| d.min_w_0().truncate()).when_some(named.map(String::from), |d, n| d.tooltip(super::by_name::name_tip(data, n))).child(r.reward.text.clone()))
             .when(r.reward.rare, |d| d.child(div().flex_none().px(px(3.)).text_size(XS).text_color(UNIQUE).border_1().border_color(UNIQUE).rounded(px(2.)).child("rare"))))
         .child(match r.price {
             Some(p) => price_text(&rates.price(p), if fit { 11. } else { 11.5 }, false).into_any_element(),
