@@ -256,7 +256,8 @@ export class TradeHistory {
 
   stop () { this.stopped = true }
 
-  // Signed in again: a read that was only turned away for that may go at once.
+  // Signed in again: a read that was only turned away for that doesn't start
+  // the 5 or 30 minute wait. The limiter's minute between calls still holds.
   signedIn () {
     if (this.error?.kind !== 'signed-out') return
     this.error = null

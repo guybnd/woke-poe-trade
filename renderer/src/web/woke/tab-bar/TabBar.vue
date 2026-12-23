@@ -754,7 +754,7 @@ const launcherAll = computed(() => launcherEntries(
   tabs.value,
   wmType => !isWidgetTypeOn(AppConfig(), wmType),
   wmType => AppConfig().widgets.some(w => w.wmType === wmType && w.wmFlags.includes('menu::skip'))
-).concat(personalOn.value || isHiddenByGame(NET_WORTH_OFF.wmType) ? [] : [NET_WORTH_OFF]))
+).concat(personalOn.value ? [] : [NET_WORTH_OFF]))
 // Net worth's code loads only once its stash reader is on, so for a player who turned it off
 // the launcher lists it by hand. Turning it on asks first, in Settings.
 const NET_WORTH_OFF: LauncherEntry<Tab> = {

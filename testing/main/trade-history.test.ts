@@ -188,10 +188,11 @@ describe('reads', () => {
     expect(signedOut()).toBe(1)
   })
 
-  it('signing in again reads at once, though Refresh was just turned away', async () => {
-    const { th, calls } = setup([{ status: 401, headers: {}, body: '' }, ok()])
+  it('signing in again reads after the minute between calls, not the 5 of a Refresh', async () => {
+    const { th, calls, advance } = setup([{ status: 401, headers: {}, body: '' }, ok()])
     await th.read('Covens', 'manual')
     th.signedIn()
+    advance(60_000)
     const r = await th.read('Covens', 'manual')
     expect(calls).toHaveLength(2)
     expect(r.error).toBeNull()

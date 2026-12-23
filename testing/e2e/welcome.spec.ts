@@ -145,6 +145,8 @@ test('All tools counts what is new; pointing at a tool clears its seal; Net wort
   await page.getByRole('button', { name: 'Net worth', exact: true }).click()
   await expect(page.locator('[data-nw-sign-in]')).toContainText('No bans are known')
   expect(fakeApp.site.requests).toEqual([])
+  // Saved once you're back in the game.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect.poll(() => fakeApp.readConfig()?.woke?.seenNews ?? []).toContain(toolNews[0].id)
 })
 
