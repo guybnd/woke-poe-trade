@@ -1,7 +1,7 @@
 // Swappable mods: a swap icon on a mod a Harvest swap can change, nothing searched until
 // a button is pressed, and a Flip tab that splits one search by element.
 import type { Page } from '@playwright/test'
-import { test, expect, fixtureText } from './harness'
+import { test, expect, fixtureText, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -146,7 +146,7 @@ test('the element picker makes the row search any element, and Search shows whic
   await overlay.page.waitForTimeout(300)
   expect(searches.length).toBe(before)
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(before + 1)
   const body = JSON.parse(searches[searches.length - 1])
   expect(body.query.stats.some((g: { type: string, filters: unknown[] }) => g.type === 'count' && g.filters.length === 3)).toBe(true)
@@ -167,7 +167,7 @@ test('the element picker makes the row search any element, and Search shows whic
   await overlay.page.getByRole('menuitemradio', { name: 'Cold (this item)' }).click()
   await expect(picker).toHaveText(/Cold/)
   await expect(panel).not.toContainText('Fire, Cold or Lightning')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(before + 2)
   const back = JSON.parse(searches[searches.length - 1])
   expect(back.query.stats.some((g: { type: string, filters: unknown[] }) => g.type === 'count' && g.filters.length === 3)).toBe(false)

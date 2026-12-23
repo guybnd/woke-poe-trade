@@ -32,6 +32,10 @@ const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles
 // Slim boxes in one column, right of the name and switches, inside the height of those two
 // lines: no third row (Guy: "3 high, filling the two row height").
 async function numbersBesideLines (panel: Locator, count: number) {
+  // Again until it holds: a late chip or price moves the header for a moment.
+  await expect(async () => { await numbersBesideLinesNow(panel, count) }).toPass({ timeout: 8000 })
+}
+async function numbersBesideLinesNow (panel: Locator, count: number) {
   const { title, boxes, colours, build, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
