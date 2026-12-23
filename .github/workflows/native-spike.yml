@@ -150,6 +150,9 @@ jobs:
         with:
           name: kit
           path: spike/native/out/kit
+      - name: The short run
+        env: { COMPARE_REST: '8000' }
+        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare-short 2 1 today,native
       - name: Both apps, the same key presses
         run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 2 3
       - uses: actions/upload-artifact@v4
@@ -157,6 +160,8 @@ jobs:
         with:
           name: compare
           path: |
+            spike/native/out/compare-short/*.md
+            spike/native/out/compare-short/*.ndjson
             spike/native/out/compare/*.md
             spike/native/out/compare/*.ndjson
             spike/native/out/compare/shots

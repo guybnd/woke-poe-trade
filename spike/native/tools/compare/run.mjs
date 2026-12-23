@@ -1,5 +1,6 @@
 // Both apps, the same key presses on the same items, in alternating starts.
 //   node run.mjs <today's exe> <native exe> <press exe> <items folder> <out folder> [rounds] [passes] [variants]
+// The short run, only to see which app is faster: `2 1 today,native` with COMPARE_REST=8000.
 // Each app keeps its own data in the out folder: no real profile is read or
 // written. Neither asks the trade site anything (searching by itself is off).
 // It takes the keyboard, the mouse and the clipboard. PoE must be closed and the
@@ -13,6 +14,8 @@ import { spawn, spawnSync, execFileSync } from 'node:child_process'
 const [today, native, presser, items, out] = process.argv.slice(2, 7).map(p => path.resolve(p))
 const rounds = +(process.argv[7] ?? 3), passes = +(process.argv[8] ?? 3)
 const variants = (process.argv[9] ?? 'today,native,today-gpu,native-still,today-still,today-gpu-still').split(',')
+// How long an app has been up before its first check, ms.
+const rest = process.env.COMPARE_REST ?? '20000'
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const tasks = execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8' }).toLowerCase()
 if (tasks.includes('"pathofexile')) throw new Error('Path of Exile is running: close it first.')
@@ -59,7 +62,7 @@ function press (variant, game, round, band, word = 'measure') {
     : [native, '--log', '--title', TITLES[game]]
   const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
-  const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : '20000', '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
+  const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : rest, '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
   for (const l of (r.stdout + r.stderr).split('\n')) if (l.trim() && (!l.startsWith('  app:') || /steps:|copied/.test(l))) say(l.trim().startsWith('{') ? l.trim() : `${variant} ${game}: ${l.trim()}`)
   if (r.status === 5) throw new InUse('Another window came to the front: stopped.')
   const launch = r.stdout.match(/first check on screen (\d+) ms/)
