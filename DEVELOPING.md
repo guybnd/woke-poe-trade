@@ -206,9 +206,12 @@ The release workflow refuses a version that doesn't follow this, and the
 game patch for saved search stamps (`GAME_PATCH` in
 `renderer/src/web/woke/shared/library.ts`) moves with the middle number.
 
-`npm run package` in `main/` downloads the OCR data into `main/build/cv-ocr`
-first (`build/fetch-ocr.mjs`), so map scan, essence scan and death recap work
-without a manual download.
+`npm run package` in `main/` unpacks the OCR files (`main/ocr-files`, Brotli,
+hashes in `manifest.json`) into `main/build/cv-ocr` first
+(`build/unpack-ocr.mjs`), so map scan, essence scan and death recap work out
+of the box. An installed app that lost them downloads the same packed files
+from its own release tag, so never move or rename `main/ocr-files`. To change
+one, run `node ocr-files/pack.mjs <folder with the plain files>`.
 
 Useful flags: `--setup` opens the first-run setup window again, `--no-updates`
 turns off update downloads. Crash reports are saved in

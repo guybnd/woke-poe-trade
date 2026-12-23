@@ -50,7 +50,7 @@ npx vite build                           # the overlay the fake-game tests load
 
 cd ../main && npm ci --ignore-scripts    # main's code for the fake app
 cd ../testing && npm ci
-npm run get:ocr                          # once: APT's OCR files into .cache/
+npm run get:ocr                          # once: unpacks main/ocr-files into .cache/
 npm run test:main                        # OCR tests
 npx playwright test                      # fake-game tests
 npx playwright show-report report        # screenshots of every scenario

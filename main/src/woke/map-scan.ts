@@ -48,7 +48,7 @@ export function checkOcr (): OcrCheck {
   } else if (missing.length) {
     const failed = lastOcrDownloadError()
     message = ocrDownloading()
-      ? 'Downloading the OCR files (about 6 MB). Try again in a moment.'
+      ? 'Downloading the OCR files (about 3 MB). Try again in a moment.'
       : `OCR files missing: ${missing.join(', ')}. ` +
       (failed ? `Downloading them failed (${failed}). ` : '') +
       `Set them up by hand with the guide at ${OCR_GUIDE_URL} (unzip into ${USER_OCR_DIR()}), then restart the app.`

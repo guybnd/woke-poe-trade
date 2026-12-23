@@ -1,0 +1,21 @@
+# OCR files
+
+The screen reader's own files, one Brotli file each. `manifest.json` has each
+one's plain size and SHA-256. They came from Awakened PoE Trade's
+`cv-ocr.zip` (release v3.20.10007), byte for byte.
+
+| File | What it is |
+| --- | --- |
+| `opencv.js`, `opencv_js.wasm` | OpenCV 4.7.0 built for the web |
+| `tesseract-core-simd.js`, `.wasm` | Tesseract 5.1.0 built for the web |
+| `eng.traineddata` | Tesseract's English data (tessdata_fast 4.1.0), loaded before our own model |
+| `rus.traineddata` (tessdata_fast 4.1.0), `heist-lock.bmp` | Nothing reads them today; the installer has always shipped them |
+
+OpenCV, Tesseract and Tesseract's trained data are under the Apache License
+2.0: `../build/notices/texts/apache-2.0.txt`. Only the compression is ours.
+
+- The installer build unpacks them: `../build/unpack-ocr.mjs`.
+- An installed app that lost its copy downloads them from here, from its own
+  release tag first and then master (`../src/woke/ocr-dir.ts`). Keep this
+  folder and the file names where they are.
+- To change a file: `node ocr-files/pack.mjs <folder with the plain files>`.
