@@ -43,8 +43,8 @@
         </div>
         <div v-for="(g, i) in result.gear" :key="i" :class="$style.gear">
           <span class="w-dim">{{ g.slot }}</span>
-          <span class="w-trunc" :class="rarity(g.a)" :data-item-tip="g.a ? '' : undefined" @mouseenter="g.a && showTip($event, { kind: 'item', item: g.a })" @mouseleave="hideTip">{{ itemName(g.a) }}</span>
-          <span class="w-trunc" :class="rarity(g.b)" :data-item-tip="g.b ? '' : undefined" @mouseenter="g.b && showTip($event, { kind: 'item', item: g.b })" @mouseleave="hideTip">{{ itemName(g.a) === itemName(g.b) ? 'Same base, other mods' : itemName(g.b) }}</span>
+          <span class="w-trunc" :class="pobRarityClass(g.a)" :data-item-tip="g.a ? '' : undefined" @mouseenter="g.a && showTip($event, { kind: 'item', item: g.a })" @mouseleave="hideTip">{{ itemName(g.a) }}</span>
+          <span class="w-trunc" :class="pobRarityClass(g.b)" :data-item-tip="g.b ? '' : undefined" @mouseenter="g.b && showTip($event, { kind: 'item', item: g.b })" @mouseleave="hideTip">{{ itemName(g.a) === itemName(g.b) ? 'Same base, other mods' : itemName(g.b) }}</span>
         </div>
         <div v-if="result.gear.length < result.gearTotal" class="w-dim pt-1">All the other gear is the same.</div>
       </template>
@@ -88,6 +88,7 @@ import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { compareBuilds, treeSentence } from './compare-builds'
 import { loadPassiveTree } from './passive-tree'
 import type { BuildCompare } from './compare-builds'
+import { pobRarityClass } from './item-look'
 import { pobApi } from './widget'
 import type { PobBuildEntry, PobBuildsWidget, PobItem } from './widget'
 
@@ -134,17 +135,6 @@ watch(() => props.builds, () => { if (error.value) compare() })
 function itemName (item: PobItem | null) {
   if (!item) return 'nothing'
   return item.rarity === 'RARE' ? `${item.name === 'New Item' ? 'Rare' : item.name} ${item.base}` : item.name
-}
-
-function rarity (item: PobItem | null) {
-  switch (item?.rarity) {
-    case undefined: return 'w-dim'
-    case 'UNIQUE':
-    case 'RELIC': return 'w-rarity-unique'
-    case 'RARE': return 'w-rarity-rare'
-    case 'MAGIC': return 'w-rarity-magic'
-    default: return 'w-rarity-normal'
-  }
 }
 </script>
 

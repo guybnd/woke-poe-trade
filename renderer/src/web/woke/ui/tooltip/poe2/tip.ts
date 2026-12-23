@@ -11,7 +11,7 @@ import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Poe2BaseNeeds, Poe2BaseWeapon, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers, type Poe2ModTierFile, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
-import { attributeNeeds, dropSource, randomDropsFirst } from '../tip-content'
+import { attributeNeeds, dropSource, pair, present, randomDropsFirst } from '../tip-content'
 import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
@@ -30,7 +30,6 @@ function orVaries (text: string, tone: TipTone, lines: TipLine[]): TipLine[] {
   const v = variesParts(text)
   return v ? [[{ text: v[0], tone }, { text: v[1], tone: 'dim' }]] : lines
 }
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 // The wiki keeps a random mod's placeholder in angle brackets: "<Random ... modifier>".
 const modText = (m: string) => m.replace(/^<(.+)>$/, '$1')
 
@@ -71,8 +70,6 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo, base?: Poe2BaseN
     ])
   }
 }
-
-const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
 
 export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
   const augment = s.augment
