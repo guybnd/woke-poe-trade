@@ -1,7 +1,7 @@
 // The first price check after a launch took about twice as long as the next
 // ones: its code still had to load and run for the first time. Once the
 // overlay is idle, the hidden window draws these sample items, so the first real
-// check is as quick as any other. It never searches and asks no website
+// check is as quick as any other. It never searches or looks up a price
 // (warm-state.ts, CheckedItem's `warm`), and nothing treats it as a check of yours.
 import type { ShallowRef } from 'vue'
 import { parseClipboard } from '@/parser'
@@ -157,7 +157,8 @@ const GIVE_UP_MS = 1500
 
 /** Parts the samples don't show (no price known yet, no listings): their code is loaded all the same. */
 export function warmParts (game: 'poe1' | 'poe2'): void {
-  const parts: Array<Promise<unknown>> = [import('@/web/woke/price-insight/local-filter'), import('@/web/woke/loot-filter/loot-place'), import('vue3-apexcharts')]
+  const parts: Array<Promise<unknown>> = [import('@/web/woke/price-insight/local-filter'), import('@/web/woke/loot-filter/loot-place'), import('vue3-apexcharts'),
+    import('@/web/woke/price-insight/InstantNinjaCard.vue'), import('@/web/woke/price-insight/NinjaVerdict.vue'), import('./trade/TradeBulk.vue')]
   if (game === 'poe2') parts.push(import('@/web/woke/poe2/TierArt.vue'), import('@/web/woke/poe2/TierMark.vue'))
   Promise.all(parts).catch(() => {})
 }

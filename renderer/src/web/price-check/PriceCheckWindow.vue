@@ -323,6 +323,7 @@ export default defineComponent({
     const warmed = shallowRef(false)
     let warmStop: (() => void) | null = null
     let warmTimer: ReturnType<typeof setTimeout> | undefined
+    let gone = false
     // A real check came first (or is up): nothing left to ready.
     const warmOver = () => props.config.wmWants === 'show' || (item.value != null && !warming.value)
     function warmDown () {
@@ -330,13 +331,16 @@ export default defineComponent({
       warming.value = warmDraw.value = false
     }
     async function warmUp () {
-      if (warmed.value || warmOver() || AppConfig().language !== 'en') return
+      if (warmed.value || gone) return
       // Not while you use the overlay: it would take time from what you're doing.
       if (wm.active.value) { warmLater(); return }
       const { warmItems, warmParts, warmPause } = await import('./warm-check')
       warmParts(questGame)
+      // The samples are English. A check that came first (a small card, a quest item) leaves
+      // the window's code ready at least; its item stays.
+      if (AppConfig().language !== 'en') return
       for (const sample of warmItems(questGame)) {
-        if (warmOver()) return
+        if (gone || warmOver()) return
         if (wm.active.value) { warmDown(); warmLater(); return }
         warming.value = warmDraw.value = true
         item.value = ok(sample())
@@ -481,7 +485,7 @@ export default defineComponent({
     // The rows need a league. A moment after it's known, so launch work goes first.
     if (leagues.selectedId.value) warmSoon()
     else warmStop = watch(() => leagues.selectedId.value, (id) => { if (id) warmSoon() })
-    onUnmounted(() => { clearTimeout(warmTimer) })
+    onUnmounted(() => { gone = true; warmStop?.(); clearTimeout(warmTimer) })
     // woke: the league's short name ("Conquerors"), the full one on hover.
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
     const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)

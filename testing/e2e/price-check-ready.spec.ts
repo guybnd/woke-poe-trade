@@ -5,7 +5,7 @@
 // nothing holds the drawn window back is renderer/test/woke/one-piece.test.ts.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
-import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { ANNUL, poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -25,8 +25,8 @@ const FADE = (root: string) => {
 
 for (const game of ['poe1', 'poe2'] as const) {
   const fixtures = game === 'poe2'
-    ? [poe2Item('RareRingResLife'), poe2Item('UniqueMageblood')]
-    : ['items/rare-ring.txt', 'items/unique-watchers-eye.txt']
+    ? [poe2Item('RareRingResLife'), poe2Item('UniqueMageblood'), ANNUL]
+    : ['items/rare-ring.txt', 'items/unique-watchers-eye.txt', 'items/currency-divine.txt']
 
   // The samples have drawn, and the window is put away again.
   async function ready (overlay: Overlay) {
@@ -99,7 +99,8 @@ for (const game of ['poe1', 'poe2'] as const) {
       page.on('request', r => { if (/\/assets\/.*\.js$/.test(r.url())) loaded.push(r.url().split('/').pop()!) })
       await page.evaluate(FADE, ROOT)
       await overlay.copyItem(fixture)
-      const win = page.locator('#price-window')
+      // Currency gets the small card.
+      const win = page.locator('#price-window, [data-testid="instant-ninja-card"]')
       await expect(win).toBeVisible()
       await overlay.motionDone()
       expect(await page.locator(ROOT).evaluate(el => getComputedStyle(el).opacity)).toBe('1')
