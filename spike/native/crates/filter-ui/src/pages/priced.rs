@@ -92,7 +92,7 @@ impl Priced {
         self.read(cx);
         if let Some(r) = self.facts.rows.iter().find(|r| r.name == *name) {
             self.open.insert((r.cat, ""));
-            if let Some(g) = names::group_of(name, r.cat) { self.open.insert((r.cat, g)); }
+            self.open.insert((r.cat, names::group_of(name, r.cat)));
             self.picked = Some(name.clone());
         }
         cx.notify();
