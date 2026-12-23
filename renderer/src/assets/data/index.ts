@@ -1,5 +1,5 @@
 import fnv1a from '@sindresorhus/fnv1a'
-import type { BaseType, DropEntry, Stat, StatOrGroup, StatMatcher, TranslationDict } from './interfaces'
+import type { BaseType, DropEntry, ShippedStat, Stat, StatGroup, StatOrGroup, StatMatcher, TranslationDict } from './interfaces'
 import { buildItemIndexes, buildStatIndexes } from './build-indexes'
 
 export * from './interfaces'
@@ -78,7 +78,7 @@ function dataBinarySearch (data: Uint32Array, value: number, rowOffset: number, 
   return -1
 }
 
-function ndjsonFindLines<T> (ndjson: string) {
+function ndjsonFindLines<T> (ndjson: string, read: (line: string) => T = line => JSON.parse(line) as T) {
   // it's preferable that passed `searchString` has good entropy
   return function * (searchString: string, andIncludes: string[] = []): Generator<T> {
     let start = 0
@@ -90,7 +90,7 @@ function ndjsonFindLines<T> (ndjson: string) {
       const end = ndjson.indexOf('\n', matchPos)
       const jsonLine = ndjson.slice(start, end)
       if (andIncludes.every(str => jsonLine.includes(str))) {
-        yield JSON.parse(jsonLine) as T
+        yield read(jsonLine)
       }
       start = end + 1
     }
@@ -173,6 +173,18 @@ async function loadStats (language: string) {
   useStats(ndjson, new Uint32Array(refBuf), new Uint32Array(matcherBuf))
 }
 
+// woke: a stat with this app's values (ShippedStat).
+function currentStat (stat: ShippedStat): Stat {
+  if (!stat.now) return stat
+  const { now: { inverted, ...rest }, ...line } = stat
+  return { ...line, ...rest, trade: inverted ? { ...line.trade, inverted } : line.trade }
+}
+
+function readStat (line: string): StatOrGroup {
+  const read = JSON.parse(line) as ShippedStat | StatGroup
+  return 'stats' in read ? { ...read, stats: read.stats.map(currentStat) } : currentStat(read)
+}
+
 function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Array) {
   const INDEX_WIDTH = 2
 
@@ -181,7 +193,7 @@ function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Ar
     if (start === -1) return undefined
     start = indexRef[start * INDEX_WIDTH + 1]
     const end = ndjson.indexOf('\n', start)
-    return JSON.parse(ndjson.slice(start, end))
+    return readStat(ndjson.slice(start, end))
   }
 
   STAT_BY_MATCH_STR_V2 = function (matchStr: string) {
@@ -189,7 +201,7 @@ function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Ar
     if (start === -1) return undefined
     start = indexMatcher[start * INDEX_WIDTH + 1]
     const end = ndjson.indexOf('\n', start)
-    const statOrGroup = JSON.parse(ndjson.slice(start, end)) as StatOrGroup
+    const statOrGroup = readStat(ndjson.slice(start, end))
     const stats = ('stats' in statOrGroup) ? statOrGroup.stats : [statOrGroup]
     if (!stats.some(stat =>
       stat.matchers.some(m => m.string === matchStr || m.advanced === matchStr))
@@ -218,7 +230,7 @@ function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Ar
     return { stat, matcher }
   }
 
-  const _STATS_ITERATOR = ndjsonFindLines<StatOrGroup>(ndjson)
+  const _STATS_ITERATOR = ndjsonFindLines(ndjson, readStat)
 
   STATS_ITERATOR = function * (includes, andIncludes) {
     for (const statOrGroup of _STATS_ITERATOR(includes, andIncludes)) {
