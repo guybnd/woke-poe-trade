@@ -24,6 +24,7 @@ pub struct Sources {
     pub unid: Arc<UnidPrices>,
     pub chances: Option<Arc<CardChances>>,
     pub league_start: Option<f64>,
+    pub leagues: Arc<[String]>,
 }
 
 pub(crate) struct Parts {
@@ -53,6 +54,7 @@ fn is_priced_as_is(item: &ParsedItem, poe2: bool) -> bool {
 impl Panel {
     pub fn with_prices(mut self, sources: Sources, cx: &mut Context<Self>) -> Panel {
         let Some(market) = self.market.clone() else { return self };
+        self.leagues = sources.leagues.clone();
         let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
         let about = About {
             item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
@@ -83,6 +85,7 @@ impl Panel {
         match (step, &mut self.parts) {
             ("exchange", _) => self.open_bulk(map, cx),
             ("chart", Some(p)) => p.mark.update(cx, |m, cx| m.toggle(cx)),
+            ("online", _) => self.open_online(gpui::point(px(40.), px(300.)), false, cx),
             ("unit", Some(p)) => p.unit_menu = Some(gpui::point(px(40.), px(36.))),
             _ => {}
         }
@@ -160,26 +163,23 @@ impl Panel {
         let exchange = map.is_some();
         let Some(tag) = map.map(|m| m.tag).or_else(|| self.item.info.trade_tag.as_ref().map(|t| t.to_string())) else { return };
         let ask = self.ask(tag);
+        let league = self.preset().filters.trade.league.clone();
         self.listings = None;
         let Some(p) = &mut self.parts else { return };
         p.exchange = exchange;
+        if p.bulk.as_ref().is_some_and(|(t, _)| t.read(cx).league() != league) { p.bulk = None }
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
-        let about = p.about.clone();
+        let about = About { league: league.clone(), ..p.about.clone() };
         let table = cx.new(|cx| BulkTable::new(about, ask, false, cx));
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
-            BulkEvent::OnlineMenu(_) => {
-                // The two states a click can mean; the menu itself comes with the online filter.
-                let t = &mut this.preset_mut().filters.trade;
-                t.offline = !t.offline;
-                this.trade_changed(cx);
-            }
+            BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
             BulkEvent::Back => this.search(false, false, cx),
         });
         if let Some(p) = &mut self.parts { p.bulk = Some((table, events)) }
         cx.notify();
     }
-    fn trade_changed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn trade_changed(&mut self, cx: &mut Context<Self>) {
         if self.parts.as_ref().is_some_and(|p| p.exchange) {
             let map = self.map_exchange();
             self.open_bulk(map, cx);

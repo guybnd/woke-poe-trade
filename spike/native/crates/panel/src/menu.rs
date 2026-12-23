@@ -127,7 +127,7 @@ impl Panel {
 impl Panel {
     /// Does one thing a mouse would, for drawing it off screen: `click=text`,
     /// `only=text`, `not=text`, `split=text`, `menu=text`, `tiers`, `details`,
-    /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`.
+    /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
         let id = self.stats().iter().map(|s| s.head()).find(|r| r.text.contains(text)).map(|r| r.id);
@@ -140,7 +140,7 @@ impl Panel {
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),
-            ("chart" | "exchange" | "unit", _) => self.price_step(what, cx),
+            ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("search", _) => self.search(false, false, cx),
             ("details", _) => { self.details = !self.details; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }

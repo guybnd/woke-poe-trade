@@ -137,6 +137,7 @@ impl Panel {
         let on = !f.disabled;
         let fact = self.facts.of(id);
         let row = div().id(("row", id.0 as usize))
+            .when(self.filters_here(id), |d| d.shadow(vec![shadow(2., 0., 0., 0., INFO, true)]))
             .when(faded, |d| d.opacity(0.5))
             .when(fact.child, |d| d.ml(px(28.)))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, _| this.drag = Some(Drag::Paint { first: id, on: !on, moved: false })))

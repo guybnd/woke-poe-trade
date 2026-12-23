@@ -27,9 +27,10 @@ impl Render for Panel {
         let results = self.results(window, cx);
         let menu = self.menu_layer(cx);
         let unit_menu = self.unit_menu(cx);
+        let online = self.online_menu(cx);
         let (verdict, chart) = (self.price_verdict(cx), self.chart(cx));
         div().relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) || this.shut_online(cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
@@ -56,6 +57,6 @@ impl Render for Panel {
                 .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
             .children(self.note.clone().map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(n))))
-            .children(menu).children(unit_menu)
+            .children(menu).children(unit_menu).children(online)
     }
 }

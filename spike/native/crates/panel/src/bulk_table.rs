@@ -241,6 +241,7 @@ impl BulkTable {
         self.work(false, cx);
     }
 
+    pub(crate) fn league(&self) -> &str { &self.about.league }
     pub(crate) fn loading(&self) -> bool {
         self.error.is_none() && (!self.searched || self.sides.get(&self.side).is_some_and(|s| s.loading))
     }

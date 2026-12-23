@@ -186,7 +186,7 @@ impl Overlay {
                     market.prices.set_league(Some(&league), poe2);
                     market.prices.want();
                     this.say(format!("league: {league}"));
-                    if let Some((_, s)) = &mut this.market { s.league_start = l.iter().find(|l| l.id == league).and_then(|l| l.start_at) }
+                    if let Some((_, s)) = &mut this.market { s.leagues = ids.into(); s.league_start = l.iter().find(|l| l.id == league).and_then(|l| l.start_at) }
                     this.league = league;
                 }
                 Err(e) => this.say(format!("leagues: {e}")),
@@ -382,7 +382,7 @@ pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> S
     Sources {
         history: History::new(&market.client, &paths::kept()),
         unid: Arc::new(UnidPrices::new(&market.client, paths::kept(), changed)),
-        chances: CardChances::read(weights).ok().map(Arc::new), league_start: None,
+        chances: CardChances::read(weights).ok().map(Arc::new), league_start: None, leagues: Arc::new([]),
     }
 }
 

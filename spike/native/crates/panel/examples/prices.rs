@@ -377,9 +377,9 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let whole: Vec<Whole> = vec![
         ("window-held", false, own("Orb of Annulment", "14/20"), Site::Offers, &[]), ("window-bulk", false, own("Orb of Annulment", "14/20"), Site::Offers, &["search"]),
         ("window-chaos", false, one.item("currency-chaos"), Site::Offers, &[]), ("window-retired", false, one.item("fragment-sacrifice-at-dawn"), Site::Offers, &[]),
-        ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["unit"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
+        ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["online"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
         ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
-        ("window-poe2-held", true, rune, Site::Offers, &["unit"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &["search"]),
+        ("window-poe2-held", true, rune, Site::Offers, &["online"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &["search"]),
     ];
     for (name, poe2, text, site, steps) in whole {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
@@ -389,7 +389,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
             let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &kept.join("kit")));
             let sources = Sources {
-                history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None,
+                history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None, leagues: Arc::from([league.clone(), "Standard".into(), "Hardcore".into()]),
             };
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_market(market).with_prices(sources, cx));
             panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });

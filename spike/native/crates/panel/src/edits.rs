@@ -153,6 +153,7 @@ impl Panel {
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
         self.prices_follow(cx);
+        self.follow(cx);
         cx.notify();
     }
     pub(crate) fn edit(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut actions::Panel)) {

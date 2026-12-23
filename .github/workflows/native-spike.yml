@@ -28,7 +28,7 @@ jobs:
             spike/native/target
           key: native-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-check-
-      - run: cargo check --workspace --exclude woke-loot --all-targets
+      - run: cargo check --workspace --all-targets
   press:
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest

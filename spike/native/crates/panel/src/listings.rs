@@ -13,6 +13,7 @@ use woke_net::prices::units::Rates;
 use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
 use woke_net::table::currency::{self, View as Coins};
 use woke_net::table::insight::{self, Insight, Worth};
+use woke_net::table::local::{self, Change, Check, Results};
 use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
 use woke_net::trade::listing::{AccountStatus, Grouped};
@@ -31,6 +32,10 @@ pub struct Market {
 }
 
 const WAITING_ROWS: usize = 10;
+/// A list this short suggests a new search.
+const SHORT_LIST: usize = 5;
+/// Fewer white copies than this offer a search for any rarity.
+const FEW_WHITES: f64 = 3.;
 /// The table's own width inside the window.
 const TABLE: f32 = super::WIDTH - 2. * (11. + 16.);
 const STAT: f32 = 50.;
@@ -65,6 +70,8 @@ struct Table {
     fit: usize,
     runes: usize,
     warnings: Vec<String>,
+    /// Loaded, before the coins and tighter ranges take rows out.
+    loaded: usize,
     any_yours: bool,
     counts: bool,
     tags: bool,
@@ -79,6 +86,9 @@ pub(crate) struct Listings {
     columns: Vec<Column>,
     /// The rows as searched, to know when the table is of an older search.
     pub(crate) asked: serde_json::Value,
+    searched: Vec<StatRow>,
+    /// How the filters now relate to that search.
+    now: Results,
     bulk: bool,
     coins: Coins,
     past: Option<f64>,
@@ -118,6 +128,10 @@ fn joined(cells: &[Cell]) -> String {
     cells.iter().map(|c| c.text.as_ref()).collect::<Vec<_>>().join("|")
 }
 
+fn here_chip(range: String) -> gpui::Div {
+    div().flex_none().ml(px(3.)).px(px(3.)).border_1().border_color(Rgba { a: 0.6, ..INFO }).num(XS).text_color(INFO).whitespace_nowrap().child(range)
+}
+
 fn coin(currency: &str) -> Option<(&'static str, &'static str)> {
     match currency {
         "chaos" => Some(("chaos.png", "c")),
@@ -146,10 +160,7 @@ impl Panel {
         woke_price::trade::search_body(&self.data, &p.filters, &p.stats).ok()
     }
 
-    /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
-    pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) {
-        if self.answered_elsewhere(cx) { return }
-        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
+    fn columns(&self) -> Vec<Column> {
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
@@ -159,6 +170,16 @@ impl Panel {
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
         }).collect();
         columns.extend(cols::added_columns(&self.data, &added, &rows, Some(&self.item)));
+        columns
+    }
+
+    /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
+    pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) {
+        if self.answered_elsewhere(cx) { return }
+        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
+        let columns = self.columns();
+        let p = self.preset();
+        let rows = stat_rows(&p.stats, self.data.is_poe2());
         let trade = p.filters.trade.clone();
         let (data, category, shown) = (self.data.clone(), self.item.category.clone(), columns.clone());
         let query = ListingQuery {
@@ -187,7 +208,7 @@ impl Panel {
         };
         search.search(query.clone());
         self.listings = Some(Listings {
-            search, query, columns, asked: body, bulk, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None,
         });
         self.recount(cx);
         if bulk { self.load_enough(cx) }
@@ -211,6 +232,15 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let view = l.search.view();
         let grouped = l.search.grouped();
+        let loaded = view.listings.len();
+        let category = self.item.category.as_ref();
+        let grouped: Vec<Grouped> = match &l.now {
+            Results::Narrowed(checks) => grouped.into_iter().filter(|g| local::fits(checks, &g.listing.listed_item, &ListedStats::read(&self.data, &g.listing.listed_item, category), poe2)).collect(),
+            _ => grouped,
+        };
+        // Filtered here, the columns are the filters' own.
+        let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
+        let columns = own.as_deref().unwrap_or(&l.columns);
         let worth = Worth::from_book(&market.prices.book(), self.kit.unit(), &l.query.search.league);
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
@@ -218,7 +248,7 @@ impl Panel {
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.into_iter().filter(|g| coins.holds(&g.listing.price_currency)).collect();
-        if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, &l.columns)).into_iter().cloned().collect() }
+        if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, columns)).into_iter().cloned().collect() }
 
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
@@ -231,7 +261,7 @@ impl Panel {
         if tags { width += 60. }
         if twice { width += 40. }
         if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
-        let fit = cols::columns_that_fit(TABLE as f64, width, 1., l.columns.len()).min(l.columns.len());
+        let fit = cols::columns_that_fit(TABLE as f64, width, 1., columns.len()).min(columns.len());
 
         let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
             let x = &g.listing;
@@ -240,7 +270,7 @@ impl Panel {
             if level { key += &format!("|{:?}", x.item_level) }
             if gem { key += &format!("|{:?}|{:?}", x.level, x.corrupt_level) }
             if quality { key += &format!("|{:?}", x.quality) }
-            key + "|" + &joined(&values(&self.data, &x.listed_item, self.item.category.as_ref(), &l.columns[..fit]))
+            key + "|" + &joined(&values(&self.data, &x.listed_item, self.item.category.as_ref(), &columns[..fit]))
         });
         if worth.rates.divine.is_some() { rows::sort_by_value(&mut made, |r| worth.listing(&listings[r.members[0]].listing)) }
 
@@ -260,7 +290,7 @@ impl Panel {
             });
             let in_range = found.range.as_ref().zip(found.prices.get(&x.id)).is_some_and(|(r, c)| row.dropped.is_none() && *c >= r.low && *c <= r.high);
             lines.push(Line {
-                cells: values(&self.data, &x.listed_item, self.item.category.as_ref(), &l.columns[..fit]),
+                cells: values(&self.data, &x.listed_item, self.item.category.as_ref(), &columns[..fit]),
                 in_range, seller,
                 yours: worth.your_unit(x.price_amount, &x.price_currency).map(Into::into),
                 dots: if self.preset().filters.socket_colours.is_some() { socket_dots(&x.listed_item) } else { vec![] },
@@ -272,7 +302,7 @@ impl Panel {
         let table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: l.columns.clone(), view, listings, lines, fit, runes, warnings, tags, twice,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded,
         };
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
@@ -387,7 +417,58 @@ impl Panel {
     }
     /// The check changed since its search.
     pub(crate) fn is_old(&self) -> bool {
-        self.listings.as_ref().is_some_and(|l| self.body().is_some_and(|b| b != l.asked))
+        self.listings.as_ref().is_some_and(|l| !matches!(l.now, Results::Current))
+    }
+    /// The filters changed: the table is still right, filters what's loaded, or needs a new search.
+    pub(crate) fn follow(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_ref() else { return };
+        let live = stat_rows(self.stats(), self.data.is_poe2());
+        let now = local::compare(Some(&l.asked.to_string()), &l.searched, &live, |changes| self.body_with(changes));
+        let recount = matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
+        if let Some(l) = self.listings.as_mut() { l.now = now }
+        if recount { self.recount(cx) }
+    }
+    fn body_with(&self, changes: &[Change]) -> Option<String> {
+        if changes.is_empty() { return self.body().map(|b| b.to_string()) }
+        let p = self.preset();
+        let mut stats = p.stats.clone();
+        for ch in changes {
+            let row = stats[ch.row].head_mut();
+            row.disabled = ch.disabled;
+            if let Some(r) = &mut row.roll { (r.min, r.max) = (ch.min, ch.max) }
+        }
+        woke_price::trade::search_body(&self.data, &p.filters, &stats).ok().map(|b| b.to_string())
+    }
+    fn checks(&self) -> &[Check] {
+        match self.listings.as_ref().map(|l| &l.now) { Some(Results::Narrowed(checks)) => checks, _ => &[] }
+    }
+    /// This row filters the loaded listings.
+    pub(crate) fn filters_here(&self, id: RowId) -> bool {
+        self.checks().iter().any(|c| self.stats().get(c.row).is_some_and(|s| s.head().id == id))
+    }
+    /// The tighter range on a column, for its header.
+    fn range_here(&self, column: &Column) -> Option<String> {
+        let place = |k: &str| k.split_once('|').map(|k| k.1.to_string());
+        let check = self.checks().iter().find(|c| place(&c.column.key) == place(&column.key))?;
+        let text = |v| column.text(Some(v));
+        Some(match (check.min, check.max) {
+            (Some(a), Some(b)) => format!("{}–{}", text(a), text(b)),
+            (Some(a), None) => format!("≥{}", text(a)),
+            (None, Some(b)) => format!("≤{}", text(b)),
+            (None, None) => "has".into(),
+        })
+    }
+    /// Shown and loaded, while the table is filtered here.
+    pub(crate) fn matched(&self) -> Option<(usize, usize, f64)> {
+        let t = &self.listings.as_ref().filter(|l| matches!(l.now, Results::Narrowed(_)))?.table;
+        Some((t.listings.len(), t.loaded, t.view.result.as_ref()?.total))
+    }
+    /// Only a new search can help: old listings, or few that fit with more to be found.
+    pub(crate) fn search_glows(&self) -> bool {
+        match self.matched() {
+            Some((fit, loaded, total)) => fit < SHORT_LIST && (loaded as f64) < total,
+            None => self.is_old(),
+        }
     }
 
     fn small(&self, id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
@@ -408,10 +489,11 @@ impl Panel {
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
             Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
         });
-        let trade = &self.preset().filters.trade;
-        let who = if trade.merchant_only { "Merchant Only" } else if trade.offline { "Offline" } else if trade.online_in_league { "Online in League" } else { "Online" };
+        let (who, narrow) = self.who();
         let bar = div().flex().items_center().gap(px(5.)).h(px(24.)).mb(px(8.)).label(SM).whitespace_nowrap()
-            .child(count).child(div().px(px(4.)).text_color(DIM).child(who));
+            .child(count).child(div().id("who").flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
+                .child(Self::icon("\u{f1da}", 10.)).child(div().truncate().child(who))
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_online(e.position + gpui::point(px(-8.), px(14.)), false, cx))));
         if v.result.is_none() { return bar.into_any_element() }
         let poe2 = self.data.is_poe2();
         let cur = l.query.currency.as_deref();
@@ -460,7 +542,7 @@ impl Panel {
         let word = |s: &str| div().num(XS).font_weight(FontWeight::MEDIUM).text_color(FAINT).whitespace_nowrap().child(s.to_uppercase()).into_any_element();
         let right = |s: AnyElement| div().w_full().flex().justify_end().px(px(4.)).child(s).into_any_element();
         let stats = t.columns[..t.fit].iter().enumerate().map(|(i, c)| {
-            div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).into_any_element()
+            div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).children(self.range_here(c).map(here_chip)).into_any_element()
         }).collect();
         let hidden = t.columns.len() - t.fit;
         div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| right(word(match w {
@@ -468,7 +550,8 @@ impl Panel {
         })), stats, div().px(px(8.)).child(word("Listed")).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
             .when(hidden > 0, |d| {
                 let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
-                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(66.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).child(format!("+{hidden}")))
+                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(66.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
+                    .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label))))))
             }).into_any_element()
     }
 
@@ -554,6 +637,7 @@ impl Panel {
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .when(super::item_tip::has_item_tip(&self.data, &x.listed_item), |d| d.tooltip(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone())))
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
+            .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
                 if *on { l.lit = Some(name.clone()) } else if l.lit.as_ref() == Some(&name) { l.lit = None }
                 cx.notify();
@@ -562,7 +646,17 @@ impl Panel {
     }
 
     fn notice(&self) -> gpui::Div {
-        div().flex().flex_wrap().items_center().gap(px(8.)).px(px(8.)).py(px(6.)).num(SM).bg(Rgba { a: 0.07, ..LOWER }).border_t_1().border_dashed().border_color(LINE)
+        div().flex().flex_wrap().items_center().gap(px(8.)).px(px(8.)).py(px(6.)).num(SM).bg(Rgba { a: 0.07, ..INFO }).border_t_1().border_dashed().border_color(LINE)
+    }
+    fn any_rarity(&mut self, cx: &mut Context<Self>) {
+        if let Some(r) = &mut self.preset_mut().filters.rarity { (r.value, r.disabled) = ("nonunique".into(), false) }
+        self.search(false, false, cx);
+    }
+    /// Middle-click: the trade site's own whisper, for the seller of this line.
+    fn copy_whisper(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some((text, name)) = self.listings.as_ref().and_then(|l| { let x = &l.table.listings[l.table.lines.get(i)?.row.members[0]].listing; Some((x.whisper.clone()?, x.ign.clone())) }) else { return };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        self.say(format!("Whisper to {name} copied"), cx);
     }
     fn everyone(&mut self, cx: &mut Context<Self>) {
         self.preset_mut().filters.trade.merchant_only = false;
@@ -582,7 +676,14 @@ impl Panel {
         }
         let loading = v.fetching && t.lines.is_empty();
         let settled = !v.fetching && v.result.is_some();
-        let merchant = self.preset().filters.trade.merchant_only;
+        let trade = &self.preset().filters.trade;
+        let merchant = trade.merchant_only && !trade.offline;
+        let old = self.is_old();
+        let total = v.result.as_ref().map(|r| r.total);
+        let whites = total.filter(|t| settled && !old && *t < FEW_WHITES && self.preset().filters.rarity.as_ref().is_some_and(|r| !r.disabled && r.value == "normal"));
+        let short = self.matched().filter(|m| settled && m.0 < SHORT_LIST);
+        let no_coin = settled && !old && !l.bulk && l.coins != Coins::All && t.loaded > 0 && t.listings.is_empty();
+        let everyone = |cx: &mut Context<Self>| div().id("everyone").text_color(ACCENT).underline().cursor_pointer().tooltip(tip("Turn Merchant only off and search again: every online seller, in person too.")).child("Search every online seller").on_click(cx.listener(|this, _, _, cx| this.everyone(cx)));
         let wait = l.wait.map(|(from, all)| {
             let left = all.saturating_sub(from.elapsed());
             let secs = left.as_secs_f32().ceil() as u32;
@@ -593,8 +694,8 @@ impl Panel {
                 .child(div().h(px(3.)).bg(BEVEL).child(div().h_full().bg(WARN).w(gpui::relative((left.as_secs_f32() / all.as_secs_f32().max(1.)).min(1.)))))
         });
         let more = settled && !t.lines.is_empty() && (v.more_pages || v.source_capped);
-        Some(div().mt(px(8.)).when(self.is_old(), |d| d.opacity(0.45))
-            .child(self.bar(l, cx)).children(wait)
+        Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
+            .when(!old, |d| d.child(self.bar(l, cx))).children(wait)
             .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
@@ -602,9 +703,23 @@ impl Panel {
             } else {
                 d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
             })
-            .when(settled && v.result.as_ref().is_some_and(|r| r.total == 0.), |d| d.child(self.notice()
+            .when(no_coin, |d| d.child(self.notice().child(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
+            .when(settled && !old && total == Some(0.) && whites.is_none(), |d| d.child(self.notice()
                 .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
-                .when(merchant, |d| d.child(div().id("everyone").text_color(ACCENT).underline().cursor_pointer().child("Search every online seller").on_click(cx.listener(|this, _, _, cx| this.everyone(cx)))))))
+                .when(merchant, |d| d.child(everyone(cx)))))
+            .when_some(whites, |d, n| {
+                let base = &self.item.info.name;
+                d.child(self.notice().child(if n == 0. { format!("No white {base} listed{}.", if merchant { " by Merchant sellers" } else { "" }) } else { format!("Only {n} white {base} listed.") })
+                    .child(div().id("any-rarity").text_color(ACCENT).cursor_pointer().tooltip(tip("Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."))
+                        .child("Search any rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
+                    .when(merchant && n == 0., |d| d.child(everyone(cx))))
+            })
+            .when_some(short, |d, (fit, loaded, total)| {
+                let all = loaded as f64 >= total;
+                d.child(self.notice().child(format!("{} of the {loaded} {} fit{}.", if fit > 0 { format!("Only {fit}") } else { "None".into() },
+                    if all { "listings the search found" } else { "loaded" }, if all { ": searching again finds no more" } else { "" }))
+                    .when(!all, |d| d.child(div().text_color(ACCENT).child("Search for these filters ↑"))))
+            })
             .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).map(|d| if v.more_pages {
                 d.child(self.small("load-more", false).child(if l.loading_more { "Loading" } else { "Load more" }).on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
             } else if self.floor().is_some() {

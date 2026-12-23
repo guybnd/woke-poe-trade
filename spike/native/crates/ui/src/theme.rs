@@ -23,6 +23,7 @@ pub const DOWN: Rgba = c(0xe0675a);
 pub const WARN: Rgba = c(0xe3b341);
 pub const HIGHER: Rgba = c(0xf5a04a);
 pub const LOWER: Rgba = c(0x5eb0f2);
+pub const INFO: Rgba = c(0x7fb5d6);
 
 pub const PANEL_SOLID: Rgba = c(0x0a0806);
 pub const TIP_BG: Rgba = ca(0x0a0806, 0.97);

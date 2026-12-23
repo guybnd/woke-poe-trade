@@ -214,12 +214,18 @@ impl Panel {
         // Current listings bring their own toolbar.
         if self.never_searches() || self.has_bulk() || (self.listings.is_some() && !self.is_old()) { return None }
         let exchange = self.exchange_button(cx);
+        let glow = self.search_glows();
+        let matched = self.matched();
         Some(div().flex().items_center().gap(px(4.)).pt(px(8.))
             .child(woke_ui::widgets::button("search").min_w(px(80.)).h(px(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+                .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
                 .on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
+            .when_some(matched, |d, (fit, loaded, total)| d.child(div().id("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
+                .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
+                .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)
             .into_any_element())
     }
