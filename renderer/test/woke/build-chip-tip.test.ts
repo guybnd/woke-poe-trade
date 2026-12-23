@@ -23,7 +23,7 @@ beforeAll(loadGameData)
 function chip () {
   leaving.length = 0
   const app = createSSRApp({ render: () => null }).provide(ssrContextKey, { modules: new Set() })
-  const comp = BuildFitChip as unknown as { setup: (p: unknown, c: unknown) => Record<string, any> }
+  const comp = BuildFitChip as unknown as { setup: (p: unknown, c: unknown) => Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
   return app.runWithContext(() => effectScope(true).run(() => comp.setup(reactive({ item: parseItem(fixture('items/rare-ring.txt')) }), { expose () {}, emit () {}, slots: {}, attrs: {} }))!)
 }
 const other = { content: { kind: 'gem', name: 'Enlighten' }, anchor: {}, zoom: 1 } as unknown as typeof tip.value
