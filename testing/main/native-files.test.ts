@@ -1,6 +1,6 @@
 // main/native: the binaries and C source are the ones we took over, byte for
 // byte, and the installed app finds its addons where the build puts them.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -8,6 +8,9 @@ import { addonFile, loadAddon } from '../../main/native/addon'
 import { UiohookKey } from '../../main/native/uiohook/keys'
 // @ts-expect-error plain .mjs build script
 import { SOURCE_GROUPS } from '../../main/build/notices/sources.mjs'
+
+// The real ones: see no-real-input.ts. Loading them starts nothing.
+vi.unmock('../../main/native/addon')
 
 const MAIN = path.join(__dirname, '../../main')
 const NATIVE = path.join(MAIN, 'native')

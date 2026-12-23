@@ -47,9 +47,10 @@ jobs:
       name: X11 headers
       run: |
         sudo apt-get update
-        sudo apt-get install -y libxcb1-dev libx11-dev libxrandr-dev libxtst-dev libxt-dev
+        sudo apt-get install -y libxcb1-dev libx11-dev libxrandr-dev libxtst-dev libxt-dev xvfb
+    # The input hook opens the X display as it loads, so Linux needs one.
     - name: Build and load
-      run: node native/rebuild.mjs
+      run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node native/rebuild.mjs
       working-directory: ./main
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
       with:
