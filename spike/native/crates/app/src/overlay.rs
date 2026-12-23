@@ -7,12 +7,14 @@ use gpui::{prelude::FluentBuilder as _, *};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
+use woke_net::prices::lookup::is_unid_variable_unique;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
 use woke_panel::bulk_table::BulkTable;
@@ -52,6 +54,18 @@ impl Books {
     /// The item text as an open check.
     pub fn check(&self, text: &str, league: &str) -> Result<Check, String> {
         self.check_item(woke_core::parse(&self.kit.data, text).map_err(|e| e.as_str().to_string())?, league)
+    }
+    /// A check of an item known by name only: a unique as it drops, anything else as a stack of one.
+    /// Today's also lists a unique's mods from its tooltip data.
+    fn check_named(&self, info: &Arc<BaseType>, league: &str) -> Result<Check, String> {
+        if info.namespace != Namespace::Unique {
+            let (rarity, class) = if info.namespace == Namespace::DivinationCard { ("Divination Card", "Divination Cards") } else { ("Currency", "Stackable Currency") };
+            return self.check(&format!("Item Class: {class}\nRarity: {rarity}\n{}\n--------\nStack Size: 1/1\n", info.ref_name), league);
+        }
+        let base = info.unique.as_ref().and_then(|u| self.kit.data.items_by_ref(Namespace::Item, &u.base)?.first().cloned());
+        let mut item = ParsedItem { rarity: Some(ItemRarity::Unique), category: base.as_ref().and_then(|b| Some(b.craftable.as_ref()?.category.clone())), unique_base: base, is_unidentified: true, ..ParsedItem::from_info(info.clone()) };
+        item.is_unidentified = is_unid_variable_unique(&item, self.kit.data.is_poe2());
+        self.check_item(item, league)
     }
     fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> {
         let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &Options::new(league)).map_err(|e| e.to_string())?;
@@ -275,7 +289,7 @@ impl Overlay {
     fn check_named(&mut self, item: &Arc<BaseType>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Card { mouse, .. }, .. }) = &self.open else { return };
         let at = *mouse;
-        let Some(Ok(check)) = self.books.clone().map(|b| b.check_item(ParsedItem::from_info(item.clone()), &self.league)) else { return };
+        let Some(Ok(check)) = self.books.clone().map(|b| b.check_named(item, &self.league)) else { return };
         self.open_window(check, at, true, false, Instant::now(), Duration::ZERO, window, cx);
     }
 

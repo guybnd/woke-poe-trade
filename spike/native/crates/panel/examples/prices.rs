@@ -456,7 +456,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("chips-swap", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "element=Fire"]),
         ("chips-swap-flip", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip-all"]), ("chips-swap-unchecked", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip"]),
         ("chips-swap-pick", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["click=to Fire Resistance", "menu=to Fire Resistance"]),
-        ("chips-poe2-swap", true, two.item("../poe2/FracturedFireResBody"), Site::Offers, &["click=to Cold Resistance", "flip"]),
+        ("chips-poe2-swap", true, two.item("../poe2/RareStaffSanctified"), Site::Offers, &["click=increased Fire Damage", "swap=Fire"]),
         ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=6-link"]),
         ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),
         ("chips-base", false, one.item("normal-glorious-plate"), Site::Empty, &[]),
