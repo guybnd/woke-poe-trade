@@ -527,3 +527,15 @@ describe('Defences and the Divine Orb', () => {
     expect(totals.find(t => t.key === 'life')!.value).toBeGreaterThan(0)
   })
 })
+
+describe('Orb of Scouring', () => {
+  it("PoE 1: the rare's own name goes with its mods", () => {
+    const { item, pool } = p1.body
+    expect(item.name).not.toBe(item.base)
+    const r = press(item, pool, act(POE1_ACTIONS, 'scour'), [], seeded(1), { game: 'poe1' })!
+    expect(r.item).toMatchObject({ rarity: 'normal', name: item.base, mods: [] })
+  })
+  it('PoE 2 has none', () => {
+    expect(POE2_ACTIONS.some(a => a.op === 'clear')).toBe(false)
+  })
+})

@@ -10,6 +10,8 @@ import { isPoe2Map, lineType, searchDrops } from './drops-logic'
 import type { Poe2DropResult } from './drops-logic'
 
 export interface Poe2Drops {
+  // The first read of the area table, in or failed.
+  ready: Promise<unknown>
   search: (query: string, limit?: number) => Poe2DropResult[]
   typeOf: (name: string) => string
   isMap: (areaId: string) => boolean
@@ -24,10 +26,10 @@ export function loadPoe2Drops (): Poe2Drops {
   const readAreas = () => {
     const read = loadPoe2Areas()
     latest = read
-    read.then(a => { if (latest === read) areas = a }).catch(() => {})
+    return read.then(a => { if (latest === read) areas = a }).catch(() => {})
   }
   let latest: Promise<Poe2Areas> | null = null
-  readAreas()
+  const ready = readAreas()
   onSharedDataChange(readAreas)
   // poe.ninja files gems' rows (uncut, lineage supports) as items, so a name
   // not found in its own namespace is looked up there too. Looks read the whole
@@ -49,6 +51,7 @@ export function loadPoe2Drops (): Poe2Drops {
     return v
   }
   return {
+    ready,
     search (query, limit) {
       // Read here, so the list follows prices that come in after the typing.
       const at = ninja.updatedAt.value

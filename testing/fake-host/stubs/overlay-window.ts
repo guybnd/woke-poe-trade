@@ -1,4 +1,4 @@
-// Stand-in for electron-overlay-window: the "game window" is the fake game.
+// Stand-in for main/native/overlay-window: the "game window" is the fake game.
 import { EventEmitter } from 'events'
 import { game } from '../game'
 

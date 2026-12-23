@@ -8,6 +8,7 @@ import { PRESET_NAMES, describePatch, describeStep, type Settings, type Timeline
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { CSTEP_NAMES } from './currency-settings'
 import { ALL_CATEGORIES } from './currency-weights'
+import { PAGE_LABEL_HISTORY } from './page-names'
 import { CHASE_LOOKS } from './unique-classes'
 import { LOOK_CHANNELS, LOOK_LABEL, WEIGHT_LABEL, type WeightSettings } from './weight-settings'
 import type { GearSettings } from './gear'
@@ -60,11 +61,10 @@ const biasPct = (p: unknown) => `${p == null ? 100 : Math.round(Number(p))}%`
 const multPct = (m: unknown) => biasPct(m == null ? null : Number(m) * 100)
 const stepName = (s: unknown) => s == null ? 'price decides' : CSTEP_NAMES[Number(s)] ?? String(s)
 
-const PAGE_NAMES: Record<string, string> = { all: 'Every page', currency: 'Currency', fragments: 'Fragments', cards: 'Cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', gold: 'Gold' }
 let catNames: Map<string, string> | null = null
 function catName (id: string): string {
   catNames ??= new Map(ALL_CATEGORIES.map(c => [c.id, c.name]))
-  return catNames.get(id) ?? PAGE_NAMES[id] ?? id
+  return catNames.get(id) ?? PAGE_LABEL_HISTORY[id] ?? id
 }
 const MODE_NAME: Record<string, string> = { off: 'Always hide', auto: 'By price estimate', always: 'Always show' }
 const modeName = (m: unknown) => m == null ? 'By price estimate' : MODE_NAME[String(m)] ?? plain(m)

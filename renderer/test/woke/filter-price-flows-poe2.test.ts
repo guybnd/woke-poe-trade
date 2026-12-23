@@ -6,7 +6,8 @@ import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { dayOf } from '@/web/woke/loot-filter/move-log'
-import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import type { NetList } from '@/web/woke/loot-filter/safety'
@@ -48,6 +49,7 @@ const P = {
   breakdown: shallowRef(null),
   pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
+  startedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
 
@@ -194,6 +196,29 @@ describe('PoE 2: review price moves', () => {
     expect(host.docs.has(`loot-filter/move-log-${today}`)).toBe(false)
   })
 
+  it("sticky steps' file held at the start is never replaced", async () => {
+    const id = 'loot-filter-poe2/step-hold'
+    const saved = { league: 'Allflame', p: { 'Orb of Scouring': 3 }, s: {}, u: 2 }
+    host.docs.set(id, saved)
+    const request = host.request
+    host.request = async (name, args) => {
+      if (args?.key === 'step-hold' && name === 'doc-get') return null
+      if (args?.key === 'step-hold' && name === 'doc-get-strict') throw new Error('EBUSY')
+      return await request(name, args)
+    }
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    await settled()
+    await store.save()
+    await settled()
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    store.flushHistory()
+    expect(host.docs.get(id)).toEqual(saved)
+  })
+
   it('without review, the move reaches the file by itself once it applies', async () => {
     P.league.value = 'Allflame'
     P.lookup.value = prices({ 'Orb of Annulment': 1 })
@@ -245,5 +270,132 @@ describe('PoE 2: review price moves', () => {
     for (let i = 0; i < 6; i++) await settled()
     expect(next.reviewCount.value).toBe(0)
     expect(where('Orb of Annulment')).toBe(applied)
+  })
+})
+
+// How prices update saves by itself (Guy's pick, 2026-12-23): it changes
+// nothing in the file, so it never holds price moves back as an unsaved edit.
+describe('PoE 2: how prices update saves by itself', () => {
+  const flush = async () => { await settled(); await settled() }
+  const start = async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    await flush()
+    await store.save()
+    await flush()
+    return { store, config }
+  }
+
+  it('never reads as unsaved, and works at once', async () => {
+    const { store, config } = await start()
+    const file = host.files.get([...host.files.keys()].at(-1)!)
+    store.setPriceMode(true)
+    await flush()
+    expect(store.dirty.value).toBe(false)
+    expect(store.userDirty()).toBe(false)
+    expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+    const before = where('Orb of Annulment')
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await flush()
+    expect(store.reviewCount.value).toBe(1)
+    expect(where('Orb of Annulment')).toBe(before)
+    // Back to Automatic: the waiting move goes into the file by itself.
+    store.setPriceMode(false)
+    await flush()
+    expect(config.presets.currency.review).toBeUndefined()
+    expect(where('Orb of Annulment')).not.toBe(before)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('leaves your other unsaved changes unsaved, and Discard keeps the choice', async () => {
+    const { store, config } = await start()
+    // The settings as every start of the app reads them.
+    config.presets = normalizePresets(config.presets)
+    await flush()
+    await store.save()
+    const file = host.files.get([...host.files.keys()].at(-1)!)
+    config.presets.currency.line = 7
+    await flush()
+    store.setPriceMode('drops')
+    await flush()
+    expect(store.userDirty()).toBe(true)
+    expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+    expect(store.unsavedSteps.value).toHaveLength(1)
+    expect(store.unsavedSteps.value[0].label).not.toMatch(/Price moves/)
+    store.discardUnsaved()
+    await flush()
+    expect(config.presets.currency.review).toBe('drops')
+    expect(config.presets.currency.line).not.toBe(7)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('Discard on a brand new filter, and a restart, read as saved', async () => {
+    const { store, config } = await start()
+    config.presets.currency.line = 7
+    await flush()
+    expect(store.userDirty()).toBe(true)
+    store.discardUnsaved()
+    await flush()
+    expect(config.presets.currency.line).not.toBe(7)
+    expect(store.dirty.value).toBe(false)
+    await store.save()
+    normalizeLootFilterWidget(config)
+    await flush()
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('Undo and Redo take only the choice back and forth, still nothing unsaved', async () => {
+    const { store, config } = await start()
+    config.presets.currency.palette = 'vivid'
+    await flush()
+    await store.save()
+    store.setPriceMode('drops')
+    await flush()
+    expect(store.lastStep.value).toBe('Price moves: Ask about drops')
+    store.undoStep()
+    await flush()
+    expect(config.presets.currency.review).toBeUndefined()
+    expect(config.presets.currency.palette).toBe('vivid')
+    expect(store.dirty.value).toBe(false)
+    store.redoStep()
+    await flush()
+    expect(config.presets.currency.review).toBe('drops')
+    expect(store.dirty.value).toBe(false)
+  })
+})
+
+describe('PoE 2: an offline copy in a league\'s first days', () => {
+  const COPY = 'NeverSink (offline).filter'
+  const rules = () => host.files.get(COPY)!.split('\n').filter(l => !l.startsWith('#')).join('\n')
+  afterEach(() => { P.startedAt.value = null })
+
+  it('is the Strictness you picked, with no league start loosening', async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 500, 'Orb of Transmutation': 0.01 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    config.neversink.level = 4
+    await store.load()
+    await settled()
+    await store.save()
+    const live = [...host.files.keys()].find(n => n.includes('(woke)'))!
+    const settledFile = host.files.get(live)
+    await store.exportNoApp(4)
+    const wanted = rules()
+    expect(host.files.get(COPY)).not.toContain('League start')
+    // Day one of the league.
+    P.startedAt.value = Date.now() - 86400e3
+    await settled()
+    await store.save()
+    // PoE 2's filter has no league start loosening: yours doesn't change either.
+    expect(store.leagueStart.value).toBeNull()
+    expect(host.files.get(live)).toBe(settledFile)
+    const got = await store.exportNoApp(4)
+    expect(got).toMatchObject({ level: 4, leagueStart: false })
+    expect(rules()).toBe(wanted)
+    expect(host.files.get(COPY)).toContain('# Very strict.')
   })
 })

@@ -135,7 +135,7 @@ const emit = defineEmits<{ 'stale-days': [d: number], 'auto': [on: boolean], 're
 watch(() => props.league, (l) => { loadPending(l).catch(() => {}); loadCheapest(l); loadLineOut(l).catch(() => {}) }, { immediate: true })
 
 const doc = computed(() => pendingDoc.value?.league === props.league ? pendingDoc.value : null)
-const reading = pendingReading
+const reading = computed(() => pendingReading.value.has(props.league))
 const poe2Running = computed(() => poe2Stash.value?.running === true)
 const where = computed(() => props.poe2 ? 'in your public tab' : 'at Faustus')
 const label = (p: { amount: number, currency: string }) => priceLabel(p, saleUnit)

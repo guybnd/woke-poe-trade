@@ -17,16 +17,17 @@ import { setNpcMechanics } from './zone'
 export const gameGuide = shallowRef<Record<string, MechanicGuide>>(GUIDE)
 export const isPoe2Mechanics = () => activeGame.value === 'poe2'
 
-let started = false
-export function useGameMechanics (): void {
-  if (started || !isPoe2Mechanics()) return
-  started = true
+// Null in PoE 1, whose list is always there; in PoE 2, settles once its list is in.
+let loading: Promise<void> | null = null
+export function useGameMechanics (): Promise<void> | null {
+  if (loading || !isPoe2Mechanics()) return loading
   gameMechanics.value = []
-  import('./poe2/mechanics').then((m) => {
+  loading = import('./poe2/mechanics').then((m) => {
     setNpcMechanics(m.POE2_NPC_MECHANIC)
     gameGuide.value = m.POE2_GUIDE
     gameMechanics.value = m.POE2_MECHANICS
-  }).catch((e) => { started = false; console.warn('[mechanics] PoE 2 list did not load', e) })
+  }).catch((e) => { loading = null; console.warn('[mechanics] PoE 2 list did not load', e) })
+  return loading
 }
 
 // The mechanics hidden from the list, per game.

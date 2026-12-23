@@ -146,7 +146,7 @@ watch(() => [props.range, on.value] as const, read, { immediate: true })
 watch(() => store.lastSaved.value, (rec) => {
   // The newest saved copy already holds any earlier visit to the same map.
   if (rec) all.value = [rec, ...all.value.filter(m => m.key !== rec.key)]
-})
+}, { flush: 'sync' }) // several saved at once (a day that was locked) come one by one
 // Vaults and other skipped areas: listed only when asked for, never counted.
 // Kept on Session story's settings, next to the list itself.
 const storyConfig = () => AppConfig().widgets.find(w => w.wmType === SESSION_STORY_TYPE) as SessionStoryWidget | undefined

@@ -15,8 +15,8 @@ vi.mock('../../main/src/woke/ocr-dir', () => ({
   ocrDir: () => '', USER_OCR_DIR: () => '', OCR_GUIDE_URL: '', missingOcrFiles: () => [], ensureOcrFiles: async () => {}, lastOcrDownloadError: () => null, ocrDownloading: () => false
 }))
 
-// The real one is a Windows module, which the Linux checks can't load.
-vi.mock('../../main/node_modules/uiohook-napi/dist/index.js', () => ({
+// Only the calls a scan makes.
+vi.mock('../../main/native/uiohook', () => ({
   uIOhook: { on () {}, off () {}, removeListener () {} }, UiohookKey: {}
 }))
 

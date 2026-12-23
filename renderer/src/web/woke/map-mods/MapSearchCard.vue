@@ -217,7 +217,9 @@ button.pill:hover { color: var(--w-fg); border-color: var(--w-line-strong); }
   background: var(--w-panel); color: var(--w-dim); font-size: var(--w-fs-xs);
 }
 .pickBtn:hover, .pickBtn[aria-expanded="true"] { color: var(--w-fg); border-color: var(--w-line-strong); }
-.picks { display: flex; flex-direction: column; max-height: 10rem; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel); }
+/* flex: none: else the opening card's glide squashes the list to nothing, and a
+   scroll in that moment slides the rows from under the pointer. */
+.picks { flex: none; display: flex; flex-direction: column; max-height: 10rem; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel); }
 .pick {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 4px 8px;
   text-align: left; font-size: var(--w-fs-sm); border-bottom: 1px solid var(--w-line-soft);

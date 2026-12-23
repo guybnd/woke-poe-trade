@@ -2,12 +2,12 @@
 // have the same shape (public/data/craft-mods.json for PoE 1, built by
 // scripts/build-craft-mods.mjs; public/data/poe2/mod-tiers.json for PoE 2,
 // scripts/build-poe2-mod-tiers.mjs), so this one reader serves both.
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 
 export type Gen = 'prefix' | 'suffix'
 export type CraftGame = 'poe1' | 'poe2'
 
-type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
+type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 0 | 1, tags?: number]
 type EssenceRow = [gen: number, family: number, level: number, text: number, essence: number]
 type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number]
 // A mod a rune unlocks (PoE 2's "Can roll Soul modifiers"); pool: its name ("Soul").
@@ -48,6 +48,10 @@ export interface CraftMod {
   tiers: number
   // Only with a rune that unlocks its pool ("Soul").
   pool?: string
+  // PoE 1: the mod has the game's Attack or Caster tag (what the bench's
+  // "Cannot roll Attack / Caster Modifiers" go by).
+  attack?: true
+  caster?: true
 }
 
 export interface EssenceMod {
@@ -113,6 +117,8 @@ export class ModPool {
       text: texts[m[3]],
       weight: m[5],
       ...(m[8] ? { guessed: true } : {}),
+      ...((m[9] ?? 0) & 1 ? { attack: true as const } : {}),
+      ...((m[9] ?? 0) & 2 ? { caster: true as const } : {}),
       tier: m[6],
       tiers: m[7]
     }))
@@ -193,21 +199,9 @@ function fits (text: string, values: number[]) {
  *  one can't both be on an item. */
 export const familyParts = (family: string) => family ? family.split('+') : []
 
-const FILES: Record<CraftGame, string> = { poe1: 'craft-mods.json', poe2: 'poe2/mod-tiers.json' }
-const loading = new Map<CraftGame, Promise<CraftModFile>>()
-onSharedDataChange(() => loading.clear())
+const files = { poe1: liveJson<CraftModFile>('craft-mods.json'), poe2: liveJson<CraftModFile>('poe2/mod-tiers.json') }
 
 /** A game's file, fetched once (a failed fetch is tried again next call). */
 export function loadCraftModFile (game: CraftGame): Promise<CraftModFile> {
-  let job = loading.get(game)
-  if (!job) {
-    job = fetch(dataFileUrl(FILES[game]))
-      .then(r => {
-        if (!r.ok) throw new Error(`${FILES[game]}: HTTP ${r.status}`)
-        return r.json() as Promise<CraftModFile>
-      })
-      .catch(e => { loading.delete(game); throw e })
-    loading.set(game, job)
-  }
-  return job
+  return files[game].load()
 }

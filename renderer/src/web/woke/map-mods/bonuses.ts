@@ -5,7 +5,7 @@
 // several mods (a tier's Fecund, T17 Fecund), each with its own numbers.
 import { shallowRef } from 'vue'
 import { STATS_ITERATOR } from '@/assets/data'
-import { dataFileUrl, onSharedDataChange } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 
 export type MoreKind = 'currency' | 'maps' | 'threads' | 'divCards' | 'scarabs'
 export type MapTier = 'low' | 'mid' | 'top' | 't17'
@@ -53,25 +53,18 @@ export const mapBonusData = shallowRef<MapBonusData | null>(null)
 // The last read of the file failed (cleared when a read works).
 export const mapBonusFailed = shallowRef(false)
 
-let job: Promise<MapBonusData | null> | null = null
-// A read in flight when the data changes is dropped: read again, or the tab
-// would wait for it forever.
-onSharedDataChange(() => {
-  const was = job
-  job = null
-  if (was || mapBonusData.value) loadMapBonuses().catch(() => {})
+const file = liveJson<MapBonusData>('map-bonuses.json', undefined, {
+  orNull: true,
+  use: d => { mapBonusData.value = d; mapBonusFailed.value = false },
+  // A failed read is tried again on the next ask; the tabs show it failed
+  // and offer Try again (map mods polish, pick A).
+  failed: () => { mapBonusFailed.value = true },
+  // A read in flight when the data changes is dropped: read again, or the tab
+  // would wait for it forever.
+  changed: was => { if (was || mapBonusData.value) loadMapBonuses().catch(() => {}) }
 })
 export function loadMapBonuses (): Promise<MapBonusData | null> {
-  if (!job) {
-    const mine = fetch(dataFileUrl('map-bonuses.json'))
-      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<MapBonusData> })
-      .then(d => { if (job === mine) { mapBonusData.value = d; mapBonusFailed.value = false } return d })
-      // A failed read is tried again on the next ask; the tabs show it failed
-      // and offer Try again (map mods polish, pick A).
-      .catch(() => { if (job === mine) { job = null; mapBonusFailed.value = true } return null })
-    job = mine
-  }
-  return job
+  return file.load()
 }
 
 // Every map mod wording (the language's own) -> its stat ref.

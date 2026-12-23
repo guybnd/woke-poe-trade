@@ -34,13 +34,16 @@ function tooMany (headers: Record<string, string> = RESTRICTED) {
 
 // The penalty is kept per policy for the life of the set, so each test gets
 // time moved well past the last one's penalty.
-let clock = Date.parse('2026-11-05T12:00:00Z')
+let hours = 0
+function startClock () {
+  vi.useFakeTimers({ toFake: ['Date', 'performance'] })
+  vi.setSystemTime(Date.parse('2026-11-05T12:00:00Z'))
+  vi.advanceTimersByTime(++hours * 3_600_000)
+}
 
 describe('rate limit penalties', () => {
   beforeEach(() => {
-    clock += 60 * 60 * 1000
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(clock)
+    startClock()
     proxyCalls.length = 0
     RATE_LIMIT_RULES.SEARCH.clear()
     RATE_LIMIT_RULES.FETCH.clear()
@@ -58,6 +61,11 @@ describe('rate limit penalties', () => {
   it('reads Retry-After when the rule state has no penalty', () => {
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '90' }))
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(90_000)
+  })
+
+  it('a count past the limit leaves nothing queued', () => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers(RESTRICTED))
+    expect(Array.from(RATE_LIMIT_RULES.SEARCH, l => [l.max, l.stack.length, l.queue.value])).toEqual([[5, 5, 0], [15, 6, 0], [30, 6, 0]])
   })
 
   it('ignores a normal response', () => {
@@ -90,13 +98,11 @@ describe('rate limit penalties', () => {
     await expect(requestTradeResultList(body(3), 'Mirage')).rejects.toThrow()
     expect(proxyCalls).toHaveLength(1)
 
-    clock += 12_000 // what the limiter window alone would have waited
-    vi.setSystemTime(clock)
+    vi.advanceTimersByTime(12_000) // what the limiter window alone would have waited
     await expect(requestTradeResultList(body(3), 'Mirage')).rejects.toThrow('Retry after 48 seconds')
     expect(proxyCalls).toHaveLength(1)
 
-    clock += 48_000
-    vi.setSystemTime(clock)
+    vi.advanceTimersByTime(48_000)
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(0)
     RATE_LIMIT_RULES.SEARCH.clear()
     expect(() => preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.SEARCH }])).not.toThrow()
@@ -127,5 +133,70 @@ describe('rate limit penalties', () => {
   it('shows no free searches during a penalty', () => {
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '30' }))
     expect(searchBudget(1)).toMatchObject({ left: 0, waitMs: 30_000 })
+  })
+})
+
+// Both games send through these limiters.
+describe('the PC clock moved an hour while the app runs', () => {
+  beforeEach(() => {
+    startClock()
+    RATE_LIMIT_RULES.SEARCH.clear()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([['back', -3_600_000], ['forward', 3_600_000]])('put %s: a penalty lasts what was left of it', (_, by) => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '60' }))
+    vi.advanceTimersByTime(20_000)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
+    vi.setSystemTime(Date.now() + by)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
+    vi.advanceTimersByTime(40_000)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(0)
+  })
+
+  it('a taken slot is waited for no longer than its window', async () => {
+    const limiter = new RateLimiter(1, 10)
+    await limiter.wait()
+    vi.setSystemTime(Date.now() - 3_600_000)
+    expect(RateLimiter.estimateTime(1, [limiter])).toBe(10_000)
+  })
+})
+
+describe('a limiter replaced by the server\'s new limits while a request waits on another', () => {
+  it('the request counts against the new one, and nothing is left unhandled', async () => {
+    const unhandled: unknown[] = []
+    const seen = (e: unknown) => { unhandled.push(e) }
+    process.on('unhandledRejection', seen)
+    try {
+      const free = new RateLimiter(5, 10)
+      const full = new RateLimiter(1, 0.05)
+      const limits = new Set([free, full])
+      await full.wait()
+      const sent = RateLimiter.waitMulti(limits)
+      const fresh = new RateLimiter(8, 10)
+      limits.delete(free)
+      limits.add(fresh)
+      free.destroy()
+      await sent
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect({ unhandled: unhandled.map(String), counted: fresh.stack.length }).toEqual({ unhandled: [], counted: 1 })
+    } finally {
+      process.off('unhandledRejection', seen)
+    }
+  })
+
+  it('a rule added beside the ones kept is waited for too, and counts the request', async () => {
+    const full = new RateLimiter(1, 0.05)
+    const limits = new Set([full])
+    await full.wait()
+    let sent = false
+    const request = RateLimiter.waitMulti(limits).then(() => { sent = true })
+    const added = new RateLimiter(1, 0.2)
+    await added.wait()
+    limits.add(added)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(sent).toBe(false)
+    await request
+    expect(added.stack.length).toBe(1)
   })
 })

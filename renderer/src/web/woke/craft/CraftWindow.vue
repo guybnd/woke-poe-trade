@@ -137,6 +137,7 @@
               <span :class="$style.pickedName">
                 <span v-item-tip="{ name: action.name }">{{ action.name }}</span>
                 <span v-if="action.minLevel" :class="[$style.chip, $style.badge]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
+                <span v-if="outcome.ok && outcome.says.length" :class="[$style.chip, $style.badge]" style="--tone: var(--w-gold, #d9b25a)" :title="outcome.notes.join('\n')" data-craft-says>{{ outcome.says.join(', ') }}</span>
                 <i v-if="outcome.notes.length" :class="$style.help" :title="outcome.notes.join('\n')" data-craft-notes>?</i>
               </span>
               <!-- Omens keep their tooltips while a currency is held: you pick them with it in hand. -->
@@ -560,7 +561,6 @@ import { takeMouseNav } from '../ui/mouse-nav'
 import { computed, defineAsyncComponent, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
-import { dataFileUrl } from '@/web/woke/app/live-data'
 import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, WInfo, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { usePrice } from '../shared/price'
@@ -571,6 +571,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, stillF
 import { upgradeOf, type SpecialData } from './special'
 import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
+import { keptMods } from './metamods'
 import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, secondEnchants, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, essenceRowOpen, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
@@ -589,7 +590,8 @@ import CraftAnoint from './CraftAnoint.vue'
 import { ANOINT_CLASS, anointLines, anointRefusal, type AnointRecipe } from './anoint'
 import { recipeCost } from '../search/lookups/anoint-list'
 import type { EmotionFile, EmotionRow } from './poe2/emotions'
-import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
+import { loadBaseStats, loadCorruption, loadEmotions, loadForgemarks, loadSpecial } from './data-files'
+import { craftBases, baseCopy, carryMods, withRarity, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 import { setRoll as setRollLine, rollDragBusy } from './rolls'
@@ -744,12 +746,7 @@ function begin (start: SimItem, label: string, note: string) {
 const statsOf = shallowRef<StatsOf | undefined>(undefined)
 async function loadStats () {
   try {
-    if (game === 'poe2') {
-      statsOf.value = poe2StatsOf(await (await fetch(dataFileUrl('poe2/base-drops.json'))).json())
-    } else {
-      const [b, e] = await Promise.all(['tips/bases.json', 'tips/base-extras.json'].map(async f => await (await fetch(dataFileUrl(f))).json()))
-      statsOf.value = poe1StatsOf(b, e)
-    }
+    statsOf.value = await loadBaseStats(game)
   } catch { statsOf.value = () => undefined }
 }
 const bases = computed<CraftBase[]>(() => file.value && statsOf.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value, statsOf.value) : [])
@@ -790,9 +787,9 @@ function setBase (b: CraftBase) {
   if (!i || b.name === i.base) return
   const white = readBase(b, i.itemLevel)
   if (!white) return
-  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
+  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool, white.cannotRoll)
   const sameClass = white.itemClass === i.itemClass
-  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, cannotRoll: white.cannotRoll, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
   remember(b.name, i.itemLevel)
   push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
 }
@@ -864,20 +861,20 @@ async function loadPoe2Extras (itemClass: string) {
   if (stale()) return
   runes.value = r
   try {
-    const f = await (await fetch(dataFileUrl('poe2/corruption.json'))).json() as { enchants: Array<{ text: string, on: Record<string, string | null> }> }
+    const f = await loadCorruption()
     const cls = gameClassOf(itemClass)
     if (!stale()) enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
   } catch { if (!stale()) enchants.value = [] }
   try {
-    special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
+    special.value ??= await loadSpecial()
   } catch { special.value = null }
   try {
-    forge.value ??= await (await fetch(dataFileUrl('poe2/forgemarks.json'))).json() as ForgeData
+    forge.value ??= await loadForgemarks()
   } catch { forge.value = null }
   if (/^Jewels?$/.test(itemClass)) {
     try {
       emotionCode.value ??= await import('./poe2/emotions')
-      emotionFile.value ??= await (await fetch(dataFileUrl('poe2/emotions.json'))).json() as EmotionFile
+      emotionFile.value ??= await loadEmotions()
     } catch { emotionFile.value = null }
   }
 }
@@ -1480,7 +1477,11 @@ const OUTCOME_WORD: Record<string, string> = { 'none': 'same', 'enchant': 'encha
 const OUTCOME_TONE: Record<string, string> = { 'none': '#8a8070', 'enchant': '#b88ad8', 'headhunter': '#b88ad8', 'arch-enchant': '#b88ad8', 'implicit': '#b88ad8', 'reroll': '#d0a050', 'brick': '#d0a050', 'multiply': '#d0a050', 'socket': '#7ab0d8', 'sockets': '#7ab0d8', 'quality': '#8888ff', 'to-rare': '#e8e070', 'arch-destroy': '#c0503a' }
 const glow = computed<'all' | ItemMod[] | null>(() => {
   const h = hoverOutcome.value
-  if (h === 'reroll' || h === 'multiply' || h === 'brick') return 'all'
+  if (h === 'brick' && item.value) {
+    const kept = keptMods(item.value)
+    return item.value.mods.filter(m => !kept.includes(m))
+  }
+  if (h === 'reroll' || h === 'multiply') return 'all'
   // Hovering Use: what the held orb can take off.
   if (useHover.value && outcome.value?.removes.length) return outcome.value.removes.map(r => r.mod)
   return null
