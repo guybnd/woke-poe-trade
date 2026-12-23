@@ -1,7 +1,6 @@
 // Files main writes whole or not at all, through data-files.ts: the loot
-// filter, the live PoB build, the PoE 2 filter cache, the update note, the
-// Claude link's key and the character record. Real filters and builds from
-// both games.
+// filter, the live PoB build, the PoE 2 filter cache, the update note
+// and the character record. Real filters and builds from both games.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
@@ -13,7 +12,6 @@ import { LIVE_FOLDER, saveLiveBuild } from '../../main/src/woke/pob-builds'
 import { pointPobAtBuild } from '../../main/src/woke/pob-launch'
 import { pobFlavour } from '../../main/src/woke/pob-game'
 import { takeUpdateNote, writeUpdateNote } from '../../main/src/woke/rollback'
-import { initClaudeLink } from '../../main/src/woke/claude-link'
 import { fileStore } from '../../main/src/woke/personal/character-sync'
 import type { CharacterSnapshot } from '../../main/src/woke/personal/character-sync'
 import { setActiveGame, type Game } from '../../main/src/woke/game'
@@ -162,20 +160,6 @@ describe('small files kept beside the settings', () => {
     expect(takeUpdateNote('1.330.46')).toEqual({ shown: '1.330.46', failed: null })
     expect(takeUpdateNote('1.330.46')).toEqual({ shown: null, failed: null })
     expect(fs.readdirSync(aptData())).toEqual([])
-  })
-
-  it("the Claude link's new key is the one on disk", async () => {
-    const ops = new Map<string, (args: unknown) => Promise<unknown>>()
-    initClaudeLink({
-      server: { sendEventTo () {} } as never,
-      logger: { write () {} } as never,
-      op: async () => null,
-      register: ((op: string, fn: never) => { ops.set(op, fn) }) as never
-    })
-    await ops.get('claude-link-new-key')!({})
-    const { token } = JSON.parse(fs.readFileSync(path.join(aptData(), 'woke-claude-link.json'), 'utf8'))
-    expect(token).toMatch(/^[\w-]{32}$/)
-    expect(fs.readdirSync(aptData())).toEqual(['woke-claude-link.json'])
   })
 
   it('the character record is written over whole', async () => {

@@ -25,38 +25,56 @@ describe('ui art per game', () => {
     expect(uiArt.value).toBe('poe2')
   })
 
-  it('a pick in one game leaves the other alone', async () => {
-    const { uiArt, artGame } = await fresh()
-    artGame.value = 'poe2'
-    uiArt.value = 'simple'
-    await nextTick()
-    expect(store.get('woke.uiArt.poe2')).toBe('simple')
-    artGame.value = 'poe1'
-    expect(uiArt.value).toBe('poe1')
-    expect(store.has('woke.uiArt')).toBe(false)
-  })
-
-  it('PoE 2 keeps an older non-default pick, but not the old PoE 1 default', async () => {
-    store.set('woke.uiArt', 'simple')
+  it('a pick in one game leaves the other alone, in both directions', async () => {
     let m = await fresh()
     m.artGame.value = 'poe2'
-    expect(m.uiArt.value).toBe('simple')
-    store.clear()
-    store.set('woke.uiArt', 'poe1')
-    m = await fresh()
-    m.artGame.value = 'poe2'
-    expect(m.uiArt.value).toBe('poe2')
+    m.uiArt.value = 'poe1'
+    await nextTick()
+    expect(store.get('woke.uiArt.poe2')).toBe('poe1')
     m.artGame.value = 'poe1'
     expect(m.uiArt.value).toBe('poe1')
-  })
+    expect(store.has('woke.uiArt')).toBe(false)
 
-  it('a later PoE 1 pick does not leak into PoE 2', async () => {
-    let m = await fresh()
-    m.uiArt.value = 'simple'
+    store.clear()
+    m = await fresh()
+    m.uiArt.value = 'poe2'
     await nextTick()
-    expect(store.get('woke.uiArt')).toBe('simple')
+    expect(store.get('woke.uiArt')).toBe('poe2')
+    m.uiArt.value = 'poe1'
+    await nextTick()
     m = await fresh()
     m.artGame.value = 'poe2'
     expect(m.uiArt.value).toBe('poe2')
+  })
+
+  // What each game shows after an update from saved settings of 1.330.46.
+  async function afterUpdate (saved: Record<string, string>) {
+    store.clear()
+    for (const [k, v] of Object.entries(saved)) store.set(k, v)
+    const { uiArt, artGame } = await fresh()
+    const poe1 = uiArt.value
+    artGame.value = 'poe2'
+    return [poe1, uiArt.value]
+  }
+
+  it('an update keeps the PoE 1 and PoE 2 looks as they were', async () => {
+    // Never picked: 1.330.46 saved PoE 2's art on its first start.
+    expect(await afterUpdate({ 'woke.uiArt.poe2': 'poe2' })).toEqual(['poe1', 'poe2'])
+    expect(await afterUpdate({ 'woke.theme': 'hybrid', 'woke.uiArt': 'poe1', 'woke.uiArt.poe2': 'poe2' })).toEqual(['poe1', 'poe2'])
+    // Each game on the other's art, by hand.
+    expect(await afterUpdate({ 'woke.theme': 'hybrid', 'woke.uiArt': 'poe2', 'woke.uiArt.poe2': 'poe1' })).toEqual(['poe2', 'poe1'])
+  })
+
+  it("Hybrid (the game look without art) becomes each game's own look, only where it was picked", async () => {
+    expect(await afterUpdate({ 'woke.theme': 'hybrid', 'woke.uiArt': 'simple', 'woke.uiArt.poe2': 'simple' })).toEqual(['poe1', 'poe2'])
+    expect(await afterUpdate({ 'woke.uiArt': 'poe2', 'woke.uiArt.poe2': 'simple' })).toEqual(['poe2', 'poe2'])
+    expect([...store.keys()]).toEqual(['woke.uiArt'])
+  })
+
+  it.each(['native', 'modern', 'classic'])("%s becomes each game's own look, whatever art was picked before it", async (theme) => {
+    expect(await afterUpdate({ 'woke.theme': theme, 'woke.uiArt': 'poe2', 'woke.uiArt.poe2': 'poe1' })).toEqual(['poe1', 'poe2'])
+    expect(await afterUpdate({ 'woke.theme': theme, 'woke.uiArt': 'simple', 'woke.uiArt.poe2': 'simple' })).toEqual(['poe1', 'poe2'])
+    // Nothing of the old pick stays behind to undo a new one.
+    expect(store.size).toBe(0)
   })
 })

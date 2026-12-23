@@ -1,26 +1,27 @@
 # Woke UI
 
 Shared look for every woke module. Build widgets from these pieces instead of
-hand-rolled Tailwind greys, so a theme change restyles everything at once.
+hand-rolled Tailwind greys, so a change here restyles everything at once.
 
-## Themes
+## Looks
 
-`theme.css` defines `--w-*` tokens on `:root`; `<html data-woke-theme>` picks a
-set: `hybrid` (default), `native`, `modern`, `classic`. Users switch in
-Settings → Appearance (stored in localStorage `woke.theme`).
+`theme.css` defines `--w-*` tokens on `:root`. There are two looks, PoE 1's and
+PoE 2's: `<html data-woke-art="poe1">` or `"poe2"` picks the game's own window
+art and tab colours (`art-sets.css`, `controls.css`). Each game starts on its
+own and keeps its own pick (localStorage `woke.uiArt`, `woke.uiArt.poe2`;
+`ui-art.ts`). Users switch in Settings, the price check's palette and the rail's
+layout popup.
 
-Hybrid and Native wear the **game look** (pick S3 + T1): `theme.ts` sets
-`<html data-woke-look="game">` for them and `"plain"` for Modern and Classic.
-The game look is bronze frames with lit corner marks, a dark header with a gold
-line that fades at both ends, titles centred between two diamonds, bevelled
-buttons, the active choice pressed in, recessed fields, square chips, 2px
-corners and Fontin text. `game-look.css` holds the page-wide part, `controls.css`
-the controls, WPanel its frame. Any rule that wears the look is gated on
-`[data-woke-look="game"]`, so Modern and Classic never change with it.
+Both are the **game look** (pick S3 + T1): bronze frames, the game's title bars
+and crests, bevelled buttons, the active choice pressed in, recessed fields,
+square chips, 2px corners and Fontin text. `game-look.css` holds the page-wide
+part, `controls.css` the controls, WPanel its frame, the `poe-*.css` files the
+art. `data-woke-art` is always set; the rules carry it so they outrank the
+component styles they restyle.
 
-Unless the theme is `classic`, a skin layer also recolours APT's own windows
-(`.widget-default-style` and the Tailwind `gray-*` utilities inside
-`#overlay-window`). Only colours change, never APT logic or layout.
+A skin layer also recolours APT's own windows (`.widget-default-style` and the
+Tailwind `gray-*` utilities inside `#overlay-window`). Only colours change,
+never APT logic or layout.
 
 ## Principles
 
@@ -35,11 +36,11 @@ art wherever the game has it, readable fonts (nothing under 11px).
 | Group | Tokens |
 | --- | --- |
 | Text size | `--w-fs-xs` 11, `--w-fs-sm` 11.5, `--w-fs-md` 13, `--w-fs-lg` 15, `--w-fs-xl` 18, all times `--w-text-scale` (the Text size setting, `text-scale.ts`). No other sizes, except a one-off display number (a hero price, the price check's item name) as `calc(28px * var(--w-text-scale, 1))`. One-line controls with a fixed height multiply it too. |
-| Fonts | `--w-body` the reading face (Inter; Fontin in the game look), `--w-num` Inter with tabular digits for numbers, prices, fields and key caps (use `.w-num`), `--w-small` the face for text under 13px (always Inter), `--w-label` the face of buttons, tabs, chips and group labels (Fontin small caps in the game look, never under 13px), `--w-head` Fontin small caps for titles, `--w-caps-face`/`--w-caps-case`/`--w-fs-caps` for small heading labels (uppercase 11px Inter in the plain look, 13px small caps in the game look; use all three instead of `text-transform: uppercase`), `--w-mono` JetBrains Mono for regex/code. |
+| Fonts | `--w-body` the reading face (Fontin), `--w-num` Inter with tabular digits for numbers, prices, fields and key caps (use `.w-num`), `--w-small` the face for text under 13px (always Inter), `--w-label` the face of buttons, tabs, chips and group labels (Fontin small caps, never under 13px), `--w-head` Fontin small caps for titles, `--w-caps-face`/`--w-caps-case`/`--w-fs-caps` for small heading labels (13px small caps; use all three instead of `text-transform: uppercase`), `--w-mono` JetBrains Mono for regex/code. |
 | Spacing | `--w-s1`…`--w-s6` = 4, 8, 12, 16, 20, 24 px. `--w-pad` 12 is the panel's side padding. |
-| Radius | `--w-r-sm` 4, `--w-r-md` 6, both 2 in the game look; `--w-r-pill` for badges only. (`--w-radius`/`--w-radius-sm` are aliases.) No literal radii. |
-| Game look parts | `--w-frame`, `--w-frame-hi`, `--w-frame-lit`, `--w-frame-shadow` (bronze edges), `--w-gold`, `--w-gold-hi` (label text), `--w-bevel`, `--w-bevel-shadow`, `--w-bevel-primary`, `--w-pressed`, `--w-pressed-shadow`, `--w-well`, `--w-well-line`, `--w-well-shadow`, `--w-chip-line`, `--w-chip-ground`, `--w-chip-on`, `--w-head-ground`, `--w-gold-fade`, `--w-row-fade`, `--w-bad-line`/`-fg`/`-ground`. The plain look resets them to neutral values, so a rule using them never shows bronze in Modern or Classic. |
-| Item colours | `--w-r-*` rarities, `--w-mod-crafted`, `-fractured`, `-desecrated`, `-enchant`, `-scourge`, `-pseudo`, `-corrupted`. Same in every theme. |
+| Radius | `--w-r-sm`, `--w-r-md`, both 2; `--w-r-pill` for badges only. (`--w-radius`/`--w-radius-sm` are aliases.) No literal radii. |
+| Game look parts | `--w-frame`, `--w-frame-hi`, `--w-frame-lit`, `--w-frame-shadow` (bronze edges), `--w-gold`, `--w-gold-hi` (label text), `--w-bevel`, `--w-bevel-shadow`, `--w-bevel-primary`, `--w-pressed`, `--w-pressed-shadow`, `--w-well`, `--w-well-line`, `--w-well-shadow`, `--w-chip-line`, `--w-chip-ground`, `--w-chip-on`, `--w-head-ground`, `--w-gold-fade`, `--w-row-fade`, `--w-bad-line`/`-fg`/`-ground`. |
+| Item colours | `--w-r-*` rarities, `--w-mod-crafted`, `-fractured`, `-desecrated`, `-enchant`, `-scourge`, `-pseudo`, `-corrupted`. |
 | Density | `--w-row-h` 28, 24 when `<html data-woke-density="compact">`. |
 | Motion | `--w-dur-in` 120ms, `--w-dur-out` 80ms, `--w-ease`, `--w-rise`; all zero under reduced motion. `.w-enter` plays the open animation, `.w-flash` flashes a changed value once. |
 | Icons | `--w-icon-sm/md/lg` = 16, 20, 24 px. |
@@ -69,7 +70,7 @@ art wherever the game has it, readable fonts (nothing under 11px).
 | `WRateChip` | A map mod's rating, the one look on every screen: Bad (red) / Care (yellow) / Want (green), "–" not rated. Words and hovers come from `RATE_WORD` / `RATE_TITLE` / `RATE_HEAD` (group headings: Bad, Care, Want, Not rated) in `map-mods/rules.ts`. Click steps to the next rating (`@rate` gets it), right-click picks one; `clickable=false` for read-only. The row itself never cycles the rating: row click is Has / Not / Any only where the list searches (the price check strips). Import by path. |
 | `WDelta` | Ratio change as a coloured percentage (`0.12` → `+12%`). |
 | `WSpark` | Sparkline with area fill and endpoint, coloured by direction. |
-| `WChip` | Tag or toggle chip (`clickable`, `active`); the look is `.w-chip` (`.on` when active), square small caps in the game look. |
+| `WChip` | Tag or toggle chip (`clickable`, `active`); the look is `.w-chip` (`.on` when active), square small caps. |
 | `WKbd` | Renders an APT shortcut string (`"Alt + M"`). |
 | `WEmpty` | Empty or failed state: icon or game `art`, text, optional `actions` slot with the fix. |
 | `WIcon` | Game art: `currency`, `item` (+`ns`), `mechanic` (see `MECHANIC_ICONS`) or `src`; `size` sm/md/lg; FA `fallback`. |
@@ -93,7 +94,7 @@ Helpers: `ago(ts)` / `freshness(ts)` (one shared clock), `gameIcon(name, ns)`.
 
 ## Title hovers
 
-Text cut short with "…" (`.w-trunc`, Tailwind's `truncate`) shows its whole text in the same card on hover, with nothing to add. A plain `title="…"` (or `:title`) on any element shows in the app's own card (the `WInfo` card's look), under the pointer, after a short wait and at once when moving straight from one title to the next. Nothing to import: `title-tip.ts` listens once for the whole overlay. Line breaks in the title stay. An SVG shape's `<title>` child (a chart's marks and lines) shows in the same card. In the game look the card wears the panels' bronze frame and lit corners (`--w-tip-line`, `--w-tip-shadow`), as the `WInfo` card does. Use it for short labels; longer explanations go in `WInfo`. `title=""` silences a title further up, as in the browser, and `data-native-title` on an element or parent keeps the browser's own tooltip. The card never covers a `WInfo` card or the item tooltip. It loads with `page-hooks.ts`, outside startup JS.
+Text cut short with "…" (`.w-trunc`, Tailwind's `truncate`) shows its whole text in the same card on hover, with nothing to add. A plain `title="…"` (or `:title`) on any element shows in the app's own card (the `WInfo` card's look), under the pointer, after a short wait and at once when moving straight from one title to the next. Nothing to import: `title-tip.ts` listens once for the whole overlay. Line breaks in the title stay. An SVG shape's `<title>` child (a chart's marks and lines) shows in the same card. The card wears the panels' bronze frame and lit corners (`--w-tip-line`, `--w-tip-shadow`), as the `WInfo` card does. Use it for short labels; longer explanations go in `WInfo`. `title=""` silences a title further up, as in the browser, and `data-native-title` on an element or parent keeps the browser's own tooltip. The card never covers a `WInfo` card or the item tooltip. It loads with `page-hooks.ts`, outside startup JS.
 
 ## Item tooltip
 
@@ -103,7 +104,7 @@ Every row that names an item must have it (Guy's rule; see the repo's CLAUDE.md)
 
 ## Utility classes
 
-`w-verdict` (a verdict strip: gold wash and small caps headline `<b>` in the game look), `w-corners` (lit corner marks on a framed window that isn't a WPanel), `w-actions` (a row of buttons: one line, middles lined up, one gap; `<span class="grow" />` pushes the rest right; a rarely used action becomes an icon button with a title, never a wrapped second line), `w-row` (grid row; set `grid-template-columns` yourself), `w-row--head`,
+`w-verdict` (a verdict strip: gold wash and small caps headline `<b>`), `w-corners` (lit corner marks on a framed window that isn't a WPanel), `w-actions` (a row of buttons: one line, middles lined up, one gap; `<span class="grow" />` pushes the rest right; a rarely used action becomes an icon button with a title, never a wrapped second line), `w-row` (grid row; set `grid-template-columns` yourself), `w-row--head`,
 `w-group-label`, `w-num` (tabular mono digits), `w-dim`, `w-faint`, `w-up`,
 `w-down`, `w-mono`, `w-stale`, `w-enter`, `w-flash`, `w-focusable` (keyboard-reachable row), `w-accent`, `w-trunc`, `w-icon-btn`, `w-surface`, and item colours
 `w-rarity-{normal,magic,rare,unique,gem,currency,divination}`; gem names by

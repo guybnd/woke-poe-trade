@@ -19,7 +19,6 @@ import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import type { DeathRecord, MapCheck, MapEntry } from '@/web/woke/death-recap/death-log'
 import { matchWaystone, poe2AreaRules as poe2DeathRules } from '@/web/woke/death-recap/poe2/rules'
 import { atlasProgress } from '@/web/woke/search/poe2/atlas-progress'
-import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
 import { buildAreas, kindOf } from '../../../scripts/build-poe2-areas.mjs'
 
 const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/areas.json'), 'utf8')) as Poe2AreaFile)
@@ -124,9 +123,9 @@ describe('Conquerors of Wraeclast areas', () => {
   })
 
   it('Drop counter counts them as map runs', () => {
-    expect(isPoe2Map(AREAS, 'Conquerors_Prison_Endgame')).toBe(true)
-    expect(isPoe2Map(AREAS, 'Conquerors_Castle_Ezomyte')).toBe(true)
-    expect(isPoe2Map(AREAS, 'Conquerors_Prison')).toBe(false)
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison_Endgame')).toBe(true)
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Castle_Ezomyte')).toBe(true)
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison')).toBe(false)
   })
 
   it('PoE 1 reads area ids as before', () => {

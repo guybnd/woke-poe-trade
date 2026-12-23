@@ -1,7 +1,8 @@
 // Hide low maps: the maps it lets through keep their own rule's look.
 import { describe, it, expect } from 'vitest'
 import { parseFilterCopy } from '@/web/woke/loot-filter/parse'
-import { applyPresetChanges, defaultPresets } from '@/web/woke/loot-filter/presets'
+import { applyPresetChanges } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { neverSink } from '../helpers/neversink'
 

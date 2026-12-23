@@ -44,6 +44,8 @@ test('Alloys, poe1: a PoE 1 item has no alloy row', async ({ overlay }) => {
 // (gear-focus.ts, Guy's pick C, 22 Dec); the others stay as they are.
 test('Alloys, poe2: Runic Alloy on an amulet, its Amulet line moves first and lit', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareAmuletInstilled.txt', 'poe2')
+  // The instilled notable's row comes a moment later and moves the essences under it down.
+  await expect(win.locator('[data-craft-anoint-row]').first()).toBeVisible(SLOW)
   // The game lists Ring, Amulet, Belt: the amulet's line comes up from second.
   await win.locator('[data-craft-alloys] [data-craft-essence="Runic Alloy"]').hover()
   const tip = overlay.page.locator('[role="tooltip"]')

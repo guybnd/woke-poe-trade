@@ -7,7 +7,7 @@ Read by the global pick-page skill. Keep it short; update it in the PR that chan
 - Roles from `renderer/src/web/woke/ui/game-look.css`: body text Fontin, labels and column heads FontinSmallCaps, numbers, prices and text under 13px Inter.
 
 ## Colours
-- Game look tokens (Hybrid): `renderer/src/web/woke/ui/theme.css` (`--w-frame`, `--w-frame-hi`, `--w-gold`, `--w-gold-hi`, `--w-well`, `--w-head-ground`, `--w-chip-*`, `--w-row-fade`, `--w-bad-*`). Panel ground `--w-panel-solid-base` (#0a0806) in game-look.css. Per-theme mixes: `frame-colors.ts`.
+- Game look tokens: `renderer/src/web/woke/ui/theme.css` (`--w-frame`, `--w-frame-hi`, `--w-gold`, `--w-gold-hi`, `--w-well`, `--w-head-ground`, `--w-chip-*`, `--w-row-fade`, `--w-bad-*`). Panel ground `--w-panel-solid-base` (#0a0806). The user's own app colours: `frame-colors.ts`.
 - Copy the values from those files, not from memory or an old page. Corners 2px, flat colours, no gradients, bronze frame lines on Woke windows.
 - Drop labels and item tooltips: the real loot filter colours, checked against the real game.
 

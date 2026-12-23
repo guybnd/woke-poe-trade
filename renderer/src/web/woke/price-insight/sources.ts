@@ -6,7 +6,7 @@
 
 import type { Insight } from './insight'
 
-export type SourceKey = 'listings' | 'ninja' | 'poeprices' | 'mine'
+export type SourceKey = 'listings' | 'ninja' | 'mine'
 
 export interface SourcePoint {
   key: SourceKey
@@ -35,7 +35,6 @@ export interface BlendInput {
   insight: Insight
   /** `fits` false: the search looks for something poe.ninja's price doesn't cover. */
   ninja?: { chaos: number, gaps: number, fits?: boolean } | null
-  poeprices?: { min: number, max: number, confidence: number } | null
   /** Your last check of the same search, made before this session's checks. */
   mine?: { chaos: number, ts: number } | null
   now?: number
@@ -45,7 +44,6 @@ const LISTING_WEIGHT = { high: 3, medium: 1.5, low: 0.5, none: 0 }
 const NINJA_WEIGHT = 1
 const NINJA_THIN_WEIGHT = 0.25
 const NINJA_THIN_GAPS = 2
-const POEPRICES_WEIGHT = 0.6
 const MINE_MAX_DAYS = 14
 
 /** Missing days when the blend counts poe.ninja lightly or not at all (thin): the verdict shows its "!" then too. */
@@ -109,21 +107,6 @@ export function buildBlend (input: BlendInput): Blend {
                 : unfit
                   ? 'Its price is for any roll, uncorrupted and without a Foulborn mod: a rough guide, as there are no listings'
                   : 'Average of recent listings across the league'
-    })
-  }
-
-  if (input.poeprices && input.poeprices.max > 0) {
-    const { min, max, confidence } = input.poeprices
-    const lo = Math.min(min, max)
-    const hi = Math.max(min, max)
-    points.push({
-      key: 'poeprices',
-      label: 'poeprices',
-      low: lo,
-      high: hi,
-      mid: lo > 0 ? Math.sqrt(lo * hi) : hi / 2,
-      weight: POEPRICES_WEIGHT * Math.min(Math.max(confidence, 0), 100) / 100,
-      note: `Machine-learned guess from mods, ${Math.round(confidence)}% confident`
     })
   }
 

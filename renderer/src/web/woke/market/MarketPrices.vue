@@ -136,6 +136,7 @@ import { thinMark, thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter } from './types'
 import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
 import { usePatchMarks } from '../shared/use-patch-marks'
+import { itemChaos } from '../shared/price-row'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
 import { priceUnit } from '../ui/small-unit'
@@ -307,7 +308,7 @@ const patchMarks = usePatchMarks(() => {
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
 // PoE 2: prices in Exalted Orbs (its everyday unit), an Exalted Orb's in chaos.
 const exalt = computed(() => chunks.value && isPoe2Data()
-  ? poeninja.findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })?.chaos || null
+  ? itemChaos(poeninja, 'Exalted Orb') || null
   : null)
 // The Exalted Orb's own row reads as what a divine buys ("1 div / 250").
 function exaltFor (r: MarketRow): number | null {

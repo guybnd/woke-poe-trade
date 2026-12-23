@@ -24,7 +24,7 @@ export function useBuildRuleInput (): ComputedRef<BuildRuleInput | null> {
     const d = build.details.value
     // Wait for the gem table too, so the filter never saves build rules
     // without the build's gems and link colours. PoE 2 has neither: gems drop
-    // uncut, sockets have no colours (build-rules2.ts).
+    // uncut, sockets have no colours.
     const poe2 = isPoe2Loot()
     if (!d || (!poe2 && !gemsLoaded.value)) return null
     const level = build.level.value

@@ -59,8 +59,6 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   // The five recorded exchange offers, cheapest first.
   await expect(panel).toContainText('Chaos 5')
   await expect(panel.getByTestId('bulk-each').first()).toHaveText('178')
-  // The live verdict says how far it is from poe.ninja.
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /poe\.ninja 180c each/)
   // The game copied with Ctrl held (advanced mod text), and nothing else was typed.
   expect(fakeApp.game.keyTaps).toEqual([{ key: 'C', mods: ['Ctrl'] }])
   await overlay.snap('divine orb price check')
@@ -656,26 +654,21 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   await overlay.boot()
   await overlay.copyItem('items/currency-originators-exalted.txt')
   const panel = overlay.widget('price-check')
-  const price = panel.getByTestId('bulk-verdict-price')
+  const each = panel.getByTestId('bulk-each').first()
+  const coin = each.locator('img')
   // Only the first search ran: the divine offers lead, and nothing waits on the chaos side.
-  await expect(price).toHaveText('1 div')
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Chaos offers weren't searched yet/)
+  await expect(each).toHaveText('1')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await expect(panel.locator('.w-pc-matched button').nth(0)).toContainText('?')
   // The divine count isn't double-reduced: the first search's total less the chaos rows it had.
   await expect(panel.locator('.w-pc-matched button').nth(1)).toContainText('1207')
   await expect(panel.locator('.w-pc-table .w-pc-skel')).toHaveCount(0)
-  await expect(panel.getByTestId('bulk-each').first()).toBeVisible()
   expect(haves).toEqual([['divine', 'chaos']])
   // Picking chaos loads those offers: one search, from the click.
   await panel.locator('.w-pc-matched button').nth(0).click()
-  await expect(price).toHaveText('1c')
-  await expect(panel).toContainText('Chaos offers, with stock for your 3')
-  // The divine offers are named, with their chaos value.
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Divine offers ask 1 div each \(≈ 180c\), 180× as much\./)
   // Every price in the table carries its currency's icon.
-  const each = panel.getByTestId('bulk-each').first()
+  await expect(coin).toHaveAttribute('alt', 'chaos')
   await expect(each).toHaveText('1')
-  await expect(each.locator('img')).toHaveAttribute('alt', 'chaos')
   expect(haves).toEqual([['divine', 'chaos'], ['chaos']])
   // Once chaos loaded, divine's count is the first search's total less chaos's.
   await expect(panel.locator('.w-pc-matched button').nth(1)).toContainText('311')
@@ -683,11 +676,9 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   await expect(panel.locator('.w-pc-table td.w-pc-age.w-pc-age-new').first()).toBeVisible()
   await expect(panel.locator('.w-pc-table td.w-pc-age.w-pc-age-old').first()).toBeVisible()
   await overlay.snap('bulk check after picking chaos offers')
-  // Picking divine again shows those offers, priced in div with their chaos value, with no new search.
+  // Picking divine again shows those offers, with no new search.
   await panel.locator('.w-pc-matched button').nth(1).click()
-  await expect(price).toHaveText('1 div')
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /^1 div each ≈ 180c\. .*Chaos offers ask 1c each/)
-  await expect(each.locator('img')).toHaveAttribute('alt', 'divine')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   expect(haves).toHaveLength(2)
 })
 
@@ -696,13 +687,14 @@ test('bulk: when the picked chaos offers fail to load, it says so and Retry gets
   await overlay.boot()
   await overlay.copyItem('items/currency-originators-exalted.txt')
   const panel = overlay.widget('price-check')
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1 div')
+  const coin = panel.getByTestId('bulk-each').first().locator('img')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await panel.locator('.w-pc-matched button').nth(0).click()
   await expect(panel).toContainText('Test failure')
   await panel.getByRole('button', { name: 'Retry' }).click()
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1 div')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await panel.locator('.w-pc-matched button').nth(0).click()
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1c')
+  await expect(coin).toHaveAttribute('alt', 'chaos')
   // Each chaos search came from a click.
   expect(haves.filter(have => have.length === 1)).toHaveLength(2)
 })

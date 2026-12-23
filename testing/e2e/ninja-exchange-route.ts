@@ -6,6 +6,16 @@ import { fixtureText } from './harness'
 
 const page = (name: string) => JSON.parse(fixtureText(`ninja-exchange/${name}.json`))
 
+// The website's pictures (site-snap.ts): poe.ninja's own replies, today's league.
+export async function liveExchange (p: Page, game: 'poe1' | 'poe2') {
+  await p.route(`**/poe.ninja/${game}/api/economy/exchange/**`, async route => {
+    const url = new URL(route.request().url().replace(/^.*?poe\.ninja\//, 'https://poe.ninja/'))
+    url.searchParams.set('league', game === 'poe1' ? 'Covens' : 'Conquerors of Wraeclast')
+    const reply = await fetch(url)
+    await route.fulfill({ status: reply.status, contentType: 'application/json', body: await reply.text() })
+  })
+}
+
 // The overview's busiest currencies, with the divine's price as poe.ninja
 // sends it (PoE 1: divines a chaos; PoE 2: exalts and chaos a divine).
 export async function routeExchange (p: Page, game: 'poe1' | 'poe2') {

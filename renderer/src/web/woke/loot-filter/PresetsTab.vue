@@ -51,7 +51,7 @@
       <div class="flex items-center gap-2">
         <WToggle v-model="p.bigger.on">Bigger labels: never smaller than</WToggle>
         <WField v-model.number="biggerSize" type="number" style="width: 4.5rem;" aria-label="Smallest label font size" />
-        <LabelPreview text="Orb of Alteration" :style-override="{ fontSize: p.bigger.size }" :extras="false" />
+        <LabelPreview text="Orb of Augmentation" :style-override="{ fontSize: p.bigger.size }" :extras="false" />
       </div>
     </div>
 
@@ -231,7 +231,8 @@ import LabelPreview from './LabelPreview.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { Presets } from './presets'
-import { ARCHETYPES, DUST_ILVL, ITEM_TIER_MAX, ITEM_TIER_MIN, RECIPE_SLOTS, archetypeClasses, toggleWeaponClass, cheapCards, cheapCurrencyBases, cheapSplinters, cheapUniqueBases, isNeverSinkDustTier, neverSinkDustBases } from './presets'
+import { ARCHETYPES, ITEM_TIER_MAX, ITEM_TIER_MIN, RECIPE_SLOTS, archetypeClasses, toggleWeaponClass } from './presets'
+import { DUST_ILVL, cheapCards, cheapCurrencyBases, cheapSplinters, cheapUniqueBases, isNeverSinkDustTier, neverSinkDustBases } from './preset-rules'
 import { gameWeaponClasses } from './build-rules'
 import { oneHandedClasses } from './levelling-gear'
 import { dustBases } from '../disenchant/calc'

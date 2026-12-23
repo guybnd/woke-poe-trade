@@ -4,7 +4,8 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { lastParseFailure, parseClipboard, POE1_STEPS, useGameReader } from '@/parser/Parser'
+import { lastParseFailure, parseClipboard, useGameReader } from '@/parser/Parser'
+import { POE1_STEPS } from '@/parser/poe1-steps'
 import { loadGameData } from '../helpers/game-data'
 
 const text = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/items/unique-bubonic-trail.txt'), 'utf8')
@@ -14,7 +15,7 @@ afterEach(() => { useGameReader(null) })
 
 const failWith = (fail: () => void) => {
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  useGameReader({ prepare: () => {}, steps: [...POE1_STEPS, { virtual: fail }] })
+  useGameReader({ prepare: () => {}, steps: [...POE1_STEPS, fail] })
   const failed = parseClipboard(text)
   expect(failed.isErr() && failed.error).toBe('item.parse_error')
   return lastParseFailure()

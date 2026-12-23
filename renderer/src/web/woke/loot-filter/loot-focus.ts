@@ -1,6 +1,6 @@
 // Where a jump to the Loot tab lands (Alt+F's "Open on the Loot tab", a
 // rule's tier): which class, and which item to scroll to.
-import { kindOf } from './currency-weights'
+import { kindOf } from './loot-sections'
 import { LEAGUE_SECTIONS } from './league-classes'
 import { gemBand } from './gem-classes'
 import { isPoe2Loot } from './loot-game'

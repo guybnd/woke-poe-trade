@@ -102,13 +102,17 @@ describe('reading deaths from Client.txt', () => {
       area('15:02:00', 'HideoutArenaSearingExarch', '1', 60),
       area('15:03:00', 'MapSideArea_Vaal', '9'),
       slain('15:03:30'),
-      // Another map's side area entered from the hideout has no run.
+      // The same one after another map is still its own map's.
       area('15:04:00', 'MapWorldsStrand', '10'),
       area('15:05:00', 'HideoutArenaSearingExarch', '1', 60),
       area('15:06:00', 'MapSideArea_Vaal', '9'),
-      slain('15:06:30')
+      slain('15:06:30'),
+      // One never entered from a map has no run.
+      area('15:07:00', 'HideoutArenaSearingExarch', '1', 60),
+      area('15:08:00', 'MapSideArea_Vaal', '11'),
+      slain('15:08:30')
     ])
-    expect(deaths.map(d => d.runKey)).toEqual(['MapWorldsBeach:7', null])
+    expect(deaths.map(d => d.runKey)).toEqual(['MapWorldsBeach:7', 'MapWorldsBeach:7', null])
   })
 
   it('keeps the run through map-launched encounter and tower areas, without counting a new map', () => {

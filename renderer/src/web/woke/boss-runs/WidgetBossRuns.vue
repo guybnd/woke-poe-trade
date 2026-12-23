@@ -49,7 +49,7 @@
           <WListItem v-for="r in ranked.good" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
             <span class="flex justify-between gap-2 w-full min-w-0">
               <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
-              <span :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
+              <span class="flex-none whitespace-nowrap" :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
             </span>
             <template #sub>{{ subline(r) }}</template>
           </WListItem>
@@ -59,7 +59,7 @@
             <WListItem v-for="r in ranked.losing" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
               <span class="flex justify-between gap-2 w-full min-w-0">
                 <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
-                <span class="w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
+                <span class="flex-none whitespace-nowrap w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
               </span>
               <template #sub>{{ subline(r) }}</template>
             </WListItem>

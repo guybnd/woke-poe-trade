@@ -35,9 +35,6 @@ export const POE2_LOOT = {
   estMin: 0.1,
   // The price safety net: anything worth this many divines shows.
   safetyMinDiv: 0.1,
-  // Full stacks the steps reach (a pile counts up to this many); one not
-  // listed counts as 10. Verisium drops in stacks up to 1000 (Guy 2026-12-19).
-  stacks: { Verisium: 1000 },
   // A divine in chaos, when the day-one table doesn't say.
   divineFallback: 20
 } as const

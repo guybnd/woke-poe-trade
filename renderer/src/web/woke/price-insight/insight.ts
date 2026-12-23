@@ -345,15 +345,19 @@ function capPerSeller (rows: KeptRow[], keepBuyouts: boolean): KeptRow[] {
 function dropWalls (kept: KeptRow[], dropped: Map<string, DropReason>): KeptRow[] {
   const bottom = kept.slice(0, WINDOW)
   const walls = new Set<string>()
-  // A seller's copies can be on separate rows when their stats differ.
-  const pile = (row: KeptRow) => kept
-    .filter(k => !k.instant && k.account === row.account && k.chaos === row.chaos)
-    .reduce((copies, k) => copies + k.copies, 0)
+  // A pile is WALL_COPIES at one price (on separate rows when their stats
+  // differ), or a ladder of that many prices (10, 11, 12c), all under the line.
+  const isPile = (row: KeptRow, line: number) => {
+    const under = kept.filter(k => !k.instant && k.account === row.account && k.chaos < line)
+    const copies = under.filter(k => k.chaos === row.chaos).reduce((n, k) => n + k.copies, 0)
+    return copies >= WALL_COPIES || new Set(under.map(k => k.chaos)).size >= WALL_COPIES
+  }
   for (const row of bottom) {
-    if (row.instant || pile(row) < WALL_COPIES) continue
+    if (row.instant) continue
     const others = kept.filter(k => k.account !== row.account).slice(0, WINDOW).map(k => k.chaos)
     if (others.length < 3) continue
-    if (row.chaos < median(others) * WALL_RATIO) walls.add(row.account)
+    const line = median(others) * WALL_RATIO
+    if (row.chaos < line && isPile(row, line)) walls.add(row.account)
   }
   if (!walls.size) return kept
   return kept.filter(k => {

@@ -74,9 +74,9 @@
             :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" :warm="warming" @build-error="buildError" />
         </template>
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
-          <i18n-t keypath="app.toggle_browser_hint" tag="div">
+          <I18nT keypath="app.toggle_browser_hint" tag="div">
             <span class="bg-gray-400 text-gray-900 rounded px-1">{{ overlayKey }}</span>
-          </i18n-t>
+          </I18nT>
         </div>
         <!-- woke: the trade allowance, only once past half (placement B). -->
         <allowance-meter v-if="item?.isOk()" variant="bar" />
@@ -113,7 +113,7 @@
 import { defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, onUnmounted, provide } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
 import { Result, ok, err } from '@/util/result'
-import { useI18n } from 'vue-i18n'
+import { I18nT, useI18n } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import CheckedItem from './CheckedItem.vue'
 import BackgroundInfo from './BackgroundInfo.vue'
@@ -137,7 +137,7 @@ import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { poeOn } from '@/web/woke/price-insight/window-style'
-import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
+import { ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
 import { watchTitleBar } from './title-bar-fit'
@@ -168,7 +168,7 @@ const RELATED_REM = 18.5
 // The game art keeps a buffer inside the frame; the window grows by it so the table keeps its room.
 // Screen px: UI size zooms the title bar and body (.zoomed), not the frame.
 function windowWidth () {
-  return WINDOW_REM * rootFontPx() * uiZoom() + (artShown() ? 2 * ART_FRAME_INSET : 0)
+  return WINDOW_REM * rootFontPx() * uiZoom() + 2 * ART_FRAME_INSET
 }
 
 export default defineComponent({
@@ -197,13 +197,13 @@ export default defineComponent({
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,
-        requestPricePrediction: false,
         merchantOnly: true,
         defaultCurrency: null
       }
     }
   } satisfies WidgetSpec,
   components: {
+    I18nT,
     AppTitleBar,
     CheckedItem,
     // woke: loaded on the first price check, not at startup (it guesses from the art, WOKEPOET-481).
@@ -653,7 +653,7 @@ export default defineComponent({
       const target = e.target as Element
       if (!el || e.button !== 0 || isBrowserShown.value || !target.closest('[data-price-title]')) return
       // Popovers render inside the title bar but aren't part of it.
-      if (target.closest('[data-tippy-root]')) return
+      if (target.closest('[data-w-popover]')) return
       const button = target.closest('button')
       if (button && !button.hasAttribute('data-price-title-text')) return
       e.preventDefault()

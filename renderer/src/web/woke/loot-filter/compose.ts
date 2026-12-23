@@ -6,16 +6,17 @@ import { setTuning } from './tuning'
 import { applyFlasks } from './flask-weights'
 import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
 import type { WeightSettings } from './weight-settings'
-import type { ItemEdit } from './currency-settings'
+import type { ItemEdit, CurrencySettings } from './currency-settings'
 import { parseFilterCopy } from './parse'
 import type { FilterBlock, FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
 import { ownBaseText2, oversocketBlocks2, vaalUniqueBlocks } from './own-base2'
-import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
+import { gameKinds, gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
-import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume } from './presets'
+import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume, speedBootsBlock } from './preset-rules'
 import { levellingOnly, lootPresets, migratedPresets } from './loot-presets'
-import type { Presets, UniqueBreakdown } from './presets'
+import type { Presets } from './presets'
+import type { UniqueBreakdown } from './preset-rules'
 import { applyEdits } from './edits'
 import { applyGear } from './gear'
 import type { EditStatus, FilterEdit } from './edits'
@@ -32,14 +33,17 @@ import type { ClusterPrice } from './cluster-prices'
 import type { BaseRename } from './gem-bases'
 import { applyWeights, filterBases, gearClasses, ilvlSteps, loudAt, stepOf, withLine } from './weights'
 import type { IdGroup } from './id-mods'
-import { applyCurrency, recipeStep, scaled, shownLevel, stacksFor, startCapped, withStart } from './currency-weights'
+import { applyCurrency } from './currency-weights'
+import { recipeStep } from './loot-recipes'
+import { scaled, shownLevel, startCapped, withStart } from './loot-strictness'
+import { stacksFor } from './loot-steps'
 import { levellingGearBlocks, questlikeBlocks, retireNeverSinkLevelling } from './levelling-gear'
 import { lvConds } from './levelling'
 import { applyMapFloor, applyMapLooks } from './map-floor'
 import type { CardFacts } from './card-classes'
 import type { GemLine } from './gem-classes'
 import type { OwnTables } from './own-lists'
-import type { CurrencyItem, CurrencySettings } from './currency-weights'
+import type { CurrencyItem } from './loot-item'
 import { holdSteps } from './step-hold'
 import type { PriceReview, ReviewMode, StepHold, StepMove } from './step-hold'
 import type { BaseRow } from './weights'
@@ -254,7 +258,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Presets the Loot tab covers leave maps to it (lootPresets).
   const presets = lootPresets(migrated, currency != null, recipeStep(scaled(migrated.currency, next.strictness), 'rgb', cfg.prices.loot ?? cfg.prices.lookup))
   // Presets' rules, then your own rules above them: yours win.
-  const presetTop = poe2 ? [] : presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
+  // PoE 2 has only the movement speed boots one (Loot › Levelling).
+  const presetTop = poe2 ? (presets.msBoots.on ? [speedBootsBlock()] : []) : presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
     breakdown: cfg.presets.cheapUniques.on ? cfg.prices.breakdown : null,
     build: input ? { uniqueBases: input.uniqueBases, weaponClasses: input.weaponClasses } : null
   })
@@ -269,7 +274,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     chancing = chancingBlocks(chancingShown(chance, cfg.presets.chancing.div * divine, cfg.presets.chancing), `${cfg.presets.chancing.div} div`)
     insertBuildBlocks(next, chancing)
   }
-  insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next)))
+  insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next), gameKinds(poe2)))
   // Price moves next: your own moves (edits) are applied after them and win.
   let movesFit = 0
   let outOfPlace: PriceMove[] = []

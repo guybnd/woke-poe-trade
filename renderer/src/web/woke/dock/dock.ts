@@ -11,6 +11,7 @@ import { moduleIcon } from '../ui/game-icons'
 import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { zone } from '../shared/zone'
+import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
@@ -99,7 +100,7 @@ export interface DockEntry {
 
 // Fixed order, so icons don't jump around as they come and go.
 export const DOCK_ORDER = [
-  'toolkit', 'whats-new', 'claude', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'death-recap', 'session-story',
+  'toolkit', 'whats-new', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'death-recap', 'session-story',
   'map-scan', 'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
   // Last, where they sat before they were listed: an icon missing here can't
   // be brought back once dismissed (dismissedIcons, Settings › Icon row).
@@ -113,7 +114,6 @@ export const DOCK_PEEKS = new Set(['campaign', 'session-story', 'drop-counter', 
 export const DOCK_NAMES: Record<string, string> = {
   'toolkit': 'Toolkit health',
   'whats-new': "What's new",
-  'claude': 'Suggestions',
   'trade': 'Trades',
   'campaign': 'Campaign',
   'run-timer': 'Run timer',
@@ -403,7 +403,7 @@ export function runDismissals (): () => void {
     const left = Object.entries(dismissedHere.value).filter(([, s]) => !hereEnded(s, zone))
     if (left.length !== Object.keys(dismissedHere.value).length) dismissedHere.value = Object.fromEntries(left)
   })
-  const stopTimer = watch([() => dockConfig().dismissed, dismissClock], ([timed]) => {
+  const stopTimer = watch([() => dockConfig().dismissed, dismissClock, configTaken], ([timed]) => {
     clearTimeout(timer)
     const times = Object.values(timed ?? {}).filter(t => t > Date.now())
     if (!times.length) return

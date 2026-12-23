@@ -1,7 +1,7 @@
 // The price check's top, three lines with one job each (WOKEPOET-933, Guy's picks A + N1):
 // 1. the item's name, and poe.ninja's mark at the right, icon only (price and change in its hover);
 // 2. the search's switches on the left, its numbers as small chips on the right;
-// 3. quiet facts about the item (dust, filter warning, Vaal it?, unique premiums), only when there are some.
+// 3. quiet facts about the item (dust, filter warning, Vaal it?), only when there are some.
 // No price row: no price, Thin/OK/Solid, histogram, "N used" or "Search for listing prices".
 // PoE 1 and PoE 2, in both filter layouts (Rows and Tooltip lines).
 import { readFileSync } from 'fs'
@@ -36,13 +36,12 @@ async function numbersBesideLines (panel: Locator, count: number) {
   await expect(async () => { await numbersBesideLinesNow(panel, count) }).toPass({ timeout: 8000 })
 }
 async function numbersBesideLinesNow (panel: Locator, count: number) {
-  const { title, boxes, colours, build, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
+  const { title, boxes, colours, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
       title: rect(head.querySelector('.filter-name-title')!),
       boxes: [...head.querySelectorAll('.filter-name-tiles > *')].map(rect),
       colours: [...head.querySelectorAll('.filter-name-colours > .filter-name-scol')].map(rect),
-      build: [...head.querySelectorAll('.filter-name-build > *')].map(rect),
       chip: rect(head.querySelector('.filter-name-chips > *')!),
       lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
     }
@@ -53,11 +52,10 @@ async function numbersBesideLinesNow (panel: Locator, count: number) {
     if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
     for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
   }
-  // The colour tiles, when out, end the name's line, clear of the name, the marks and the column.
-  for (const [i, c] of [...colours, ...build].entries()) {
+  // The colour tiles, when out, end the name's line, clear of the name and the column.
+  for (const c of colours) {
     expect(c.right).toBeLessThanOrEqual(boxes[0].x)
-    if (i < colours.length) expect(c.x).toBeGreaterThanOrEqual(title.right - 0.5)
-    if (i >= colours.length && colours.length) expect(c.x).toBeGreaterThanOrEqual(colours.at(-1)!.right)
+    expect(c.x).toBeGreaterThanOrEqual(title.right - 0.5)
   }
   // The switches stay on one line, so the header is two rows high.
   const tops = await panel.locator('.filter-name-chips').evaluate(el => [...el.children].map(c => { const r = c.getBoundingClientRect(); return r.y + r.height / 2 }))
@@ -113,7 +111,7 @@ async function linesInOrder (panel: Locator) {
 }
 
 for (const style of ['standard', 'poe'] as const) {
-  test(`PoE 1 (${style}): a 6-link unique: name, then Corrupted | Links Quality, then dust and its premium, no price row`, async ({ overlay }) => {
+  test(`PoE 1 (${style}): a 6-link unique: name, then Corrupted | Links Quality, then dust, no price row`, async ({ overlay }) => {
     await overlay.boot({ patch: layout(style) })
     await overlay.copyItem('items/unique-carcass-jack-6l.txt')
     const panel = overlay.widget('price-check')
@@ -124,9 +122,8 @@ for (const style of ['standard', 'poe'] as const) {
     await expect(num(panel, 'Links')).toHaveValue('6')
     await expect(num(panel, 'Quality')).toHaveValue('20')
     await numbersBesideLines(panel, 2)
-    // Facts: the dust; under both lines, what 6-link copies sell for over a plain one.
+    // Facts: the dust.
     await expect(facts).toContainText('30,350')
-    await expect(panel.locator('.filter-name-versions')).toContainText(/6-link/i)
     await noPriceRow(panel)
     await overlay.snap(`top lines poe1 ${style}`)
     expect(overlay.errors).toEqual([])

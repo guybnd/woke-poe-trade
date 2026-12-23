@@ -80,7 +80,7 @@ Every change must work in PoE 1 and PoE 2 and must not break the other game, eve
 
 ## Delivered pages
 
-When a visible feature or batch ships, publish one "Delivered" page per batch: real screenshots of the finished result from the dev build (PoE 1 and PoE 2 side by side where both apply), one card per feature with its PR link, click-to-enlarge shots, a "Looks off" list with Fix/Leave buttons, and a Done button. Guy reviews delivered work against it. Reuse shots already taken for checks; skip it for non-visible changes.
+When a visible feature or batch ships, publish one "Delivered" page per batch: real screenshots of the finished result from the dev build (PoE 1 and PoE 2 side by side where both apply), one card per feature with its PR link, click-to-enlarge shots, a comment box, and a Done button. Look at the final shots yourself first: anything plainly wrong (cut-off text, a title that contradicts its content) gets fixed before the page goes out, never listed for Guy to mark Fix or Leave. Only a real choice of taste or product goes on the page as a question. Guy reviews delivered work against it. Reuse shots already taken for checks; skip it for non-visible changes.
 
 ## Bug hunts and audits
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { levelsOn, lootOnForAll, normalizeLootFilterWidget, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
-import { levelOf } from '@/web/woke/loot-filter/currency-weights'
+import { levelOf } from '@/web/woke/loot-filter/loot-strictness'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { blankProfileData } from '@/web/woke/loot-filter/profiles'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'

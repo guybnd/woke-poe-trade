@@ -1,182 +1,119 @@
+// Chronicles of Atzoatl: which rooms a temple is bought for.
 import { stat } from '@/assets/data'
 import { IncursionRoom } from '@/parser/ParsedItem'
 import type { StatFilter } from '../interfaces'
 
-interface FilterRule {
-  ref: string
-  disabled?: boolean
-  remove?: boolean
-  hidden?: string
-  explosivesRoom?: boolean
-}
+/** Left out, folded away, listed, or ticked from the start. */
+type Worth = 'no' | 'folded' | 'listed' | 'ticked'
 
-const HIDDEN_GREEDY = 'filters.hide_greedy'
-
-const RULES: FilterRule[] = [
-  { ref: stat('Has Room: Banquet Hall'), remove: true },
-  { ref: stat('Has Room: Antechamber'), remove: true },
-  { ref: stat('Has Room: Passageways'), remove: true },
-  { ref: stat('Has Room: Cloister'), remove: true },
-  { ref: stat('Has Room: Tunnels'), remove: true },
-  { ref: stat('Has Room: Cellar'), remove: true },
-  { ref: stat('Has Room: Chasm'), remove: true },
-  { ref: stat('Has Room: Halls'), remove: true },
-  { ref: stat('Has Room: Tombs'), remove: true },
-  { ref: stat('Has Room: Pits'), remove: true },
-  { ref: stat('Has Room: Shrine of Empowerment (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Sanctum of Unity (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Temple Nexus (Tier 3)'), remove: true },
-  { ref: stat('Has Room: Explosives Room (Tier 1)'), remove: true, explosivesRoom: true },
-  { ref: stat('Has Room: Demolition Lab (Tier 2)'), remove: true, explosivesRoom: true },
-  { ref: stat('Has Room: Shrine of Unmaking (Tier 3)'), remove: true, explosivesRoom: true },
-
-  // TierApex
-  { ref: stat('Has Room: Apex of Atzoatl'), disabled: false },
-  // the game now calls it Cradle of Creation (Tier 3); our data keeps the old ref
-  { ref: stat('Has Room: Throne of Atziri (Tier 3)'), disabled: false },
-
-  // Tier0 (corrupt items)
-  { ref: stat('Has Room: Corruption Chamber (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Catalyst of Corruption (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Locus of Corruption (Tier 3)'), disabled: false },
-
-  // Tier0 (corrupt gems)
-  { ref: stat('Has Room: Gemcutter\'s Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Department of Thaumaturgy (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Doryani\'s Institute (Tier 3)'), disabled: false },
-
-  // Tier0 (sacrifice a unique item)
-  { ref: stat('Has Room: Sacrificial Chamber (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Hall of Offerings (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Apex of Ascension (Tier 3)'), disabled: false },
-
-  // Tier1 (chests full of currency)
-  { ref: stat('Has Room: Vault (Tier 1)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Treasury (Tier 2)') },
-  { ref: stat('Has Room: Wealth of the Vaal (Tier 3)'), disabled: false },
-
-  // Tier1 (corrupt maps)
-  { ref: stat('Has Room: Surveyor\'s Study (Tier 1)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Office of Cartography (Tier 2)') },
-  { ref: stat('Has Room: Atlas of Worlds (Tier 3)'), disabled: false },
-
-  // Tier1 (Timeless Monolith)
-  { ref: stat('Has Room: Hall of Mettle (Tier 1)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Hall of Heroes (Tier 2)') },
-  { ref: stat('Has Room: Hall of Legends (Tier 3)') },
-
-  // Tier2 (chests full of items)
-  { ref: stat('Has Room: Storage Room (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Warehouses (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Museum of Artefacts (Tier 3)') },
-
-  // Tier2 (monster pack size)
-  { ref: stat('Has Room: Guardhouse (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Barracks (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Hall of War (Tier 3)') },
-
-  // Tier2 (item yield of the Temple)
-  { ref: stat('Has Room: Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Engineering Department (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Factory (Tier 3)') },
-
-  // Tier2 (Tormented Spirits)
-  { ref: stat('Has Room: Torment Cells (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Torture Cages (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Sadist\'s Den (Tier 3)') },
-
-  // Tier2 (Contains Strongboxes)
-  { ref: stat('Has Room: Strongbox Chamber (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Hall of Locks (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Court of Sealed Death (Tier 3)') },
-
-  // Tier2 (rarity of items dropped)
-  { ref: stat('Has Room: Jeweller\'s Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Jewellery Forge (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: Glittering Halls (Tier 3)') },
-
-  // Tier2 (Unstable Breaches); the game now calls it Anomaly Research Lab
-  { ref: stat('Has Room: Splinter Research Lab (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Breach Containment Chamber (Tier 2)'), hidden: HIDDEN_GREEDY },
-  { ref: stat('Has Room: House of the Others (Tier 3)') },
-
-  // Tier3
-  { ref: stat('Has Room: Tempest Generator (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Hurricane Engine (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Storm of Corruption (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Armourer\'s Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Armoury (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Chamber of Iron (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Sparring Room (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Arena of Valour (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Hall of Champions (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Poison Garden (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Cultivar Chamber (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Toxic Grove (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Hatchery (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Automaton Lab (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Hybridisation Chamber (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Trap Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Temple Defense Workshop (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Defense Research Lab (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Flame Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Omnitect Forge (Tier 2)'), remove: true }, // now Royal Forge
-  { ref: stat('Has Room: Crucible of Flame (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Lightning Workshop (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Omnitect Reactor Plant (Tier 2)'), remove: true }, // now Grand Reactor
-  { ref: stat('Has Room: Conduit of Lightning (Tier 3)'), hidden: HIDDEN_GREEDY },
-
-  // Tier3
-  { ref: stat('Has Room: Pools of Restoration (Tier 1)'), remove: true },
-  { ref: stat('Has Room: Sanctum of Vitality (Tier 2)'), remove: true },
-  { ref: stat('Has Room: Sanctum of Immortality (Tier 3)'), hidden: HIDDEN_GREEDY }
+/** Rooms that open the obstructed ones. */
+const EXPLOSIVES = [
+  stat('Has Room: Explosives Room (Tier 1)'),
+  stat('Has Room: Demolition Lab (Tier 2)'),
+  stat('Has Room: Shrine of Unmaking (Tier 3)')
 ]
 
-export function applyRules (filters: StatFilter[]) {
-  for (const filter of filters) {
-    filter.disabled = true
+/** Rooms worth nothing at any tier. */
+const PLAIN = [
+  ...EXPLOSIVES,
+  stat('Has Room: Antechamber'),
+  stat('Has Room: Banquet Hall'),
+  stat('Has Room: Cellar'),
+  stat('Has Room: Chasm'),
+  stat('Has Room: Cloister'),
+  stat('Has Room: Halls'),
+  stat('Has Room: Passageways'),
+  stat('Has Room: Pits'),
+  stat('Has Room: Tombs'),
+  stat('Has Room: Tunnels'),
+  stat('Has Room: Shrine of Empowerment (Tier 1)'),
+  stat('Has Room: Sanctum of Unity (Tier 2)'),
+  stat('Has Room: Temple Nexus (Tier 3)')
+]
+
+type Upgrades = [tier1: string, tier2: string, tier3: string]
+
+/** Rooms by what each of their tiers is worth. */
+const UPGRADES: Array<{ worth: [Worth, Worth, Worth], rooms: Upgrades[] }> = [{
+  worth: ['no', 'no', 'ticked'],
+  rooms: [
+    // corrupts an item twice
+    [stat('Has Room: Corruption Chamber (Tier 1)'), stat('Has Room: Catalyst of Corruption (Tier 2)'), stat('Has Room: Locus of Corruption (Tier 3)')],
+    // corrupts a gem twice
+    [stat('Has Room: Gemcutter\'s Workshop (Tier 1)'), stat('Has Room: Department of Thaumaturgy (Tier 2)'), stat('Has Room: Doryani\'s Institute (Tier 3)')],
+    // takes a unique item for another
+    [stat('Has Room: Sacrificial Chamber (Tier 1)'), stat('Has Room: Hall of Offerings (Tier 2)'), stat('Has Room: Apex of Ascension (Tier 3)')]
+  ]
+}, {
+  worth: ['folded', 'listed', 'ticked'],
+  rooms: [
+    // chests of currency
+    [stat('Has Room: Vault (Tier 1)'), stat('Has Room: Treasury (Tier 2)'), stat('Has Room: Wealth of the Vaal (Tier 3)')],
+    // corrupted maps
+    [stat('Has Room: Surveyor\'s Study (Tier 1)'), stat('Has Room: Office of Cartography (Tier 2)'), stat('Has Room: Atlas of Worlds (Tier 3)')]
+  ]
+}, {
+  worth: ['folded', 'listed', 'listed'],
+  rooms: [
+    // a Timeless Monolith
+    [stat('Has Room: Hall of Mettle (Tier 1)'), stat('Has Room: Hall of Heroes (Tier 2)'), stat('Has Room: Hall of Legends (Tier 3)')]
+  ]
+}, {
+  worth: ['no', 'folded', 'listed'],
+  rooms: [
+    // chests of items
+    [stat('Has Room: Storage Room (Tier 1)'), stat('Has Room: Warehouses (Tier 2)'), stat('Has Room: Museum of Artefacts (Tier 3)')],
+    // pack size
+    [stat('Has Room: Guardhouse (Tier 1)'), stat('Has Room: Barracks (Tier 2)'), stat('Has Room: Hall of War (Tier 3)')],
+    // quantity of items in the temple
+    [stat('Has Room: Workshop (Tier 1)'), stat('Has Room: Engineering Department (Tier 2)'), stat('Has Room: Factory (Tier 3)')],
+    // tormented spirits
+    [stat('Has Room: Torment Cells (Tier 1)'), stat('Has Room: Torture Cages (Tier 2)'), stat('Has Room: Sadist\'s Den (Tier 3)')],
+    // strongboxes
+    [stat('Has Room: Strongbox Chamber (Tier 1)'), stat('Has Room: Hall of Locks (Tier 2)'), stat('Has Room: Court of Sealed Death (Tier 3)')],
+    // rarity of items
+    [stat('Has Room: Jeweller\'s Workshop (Tier 1)'), stat('Has Room: Jewellery Forge (Tier 2)'), stat('Has Room: Glittering Halls (Tier 3)')],
+    // Unstable Breaches. The game now calls the first one Anomaly Research Lab.
+    [stat('Has Room: Splinter Research Lab (Tier 1)'), stat('Has Room: Breach Containment Chamber (Tier 2)'), stat('Has Room: House of the Others (Tier 3)')]
+  ]
+}, {
+  worth: ['no', 'no', 'folded'],
+  rooms: [
+    [stat('Has Room: Tempest Generator (Tier 1)'), stat('Has Room: Hurricane Engine (Tier 2)'), stat('Has Room: Storm of Corruption (Tier 3)')],
+    [stat('Has Room: Armourer\'s Workshop (Tier 1)'), stat('Has Room: Armoury (Tier 2)'), stat('Has Room: Chamber of Iron (Tier 3)')],
+    [stat('Has Room: Sparring Room (Tier 1)'), stat('Has Room: Arena of Valour (Tier 2)'), stat('Has Room: Hall of Champions (Tier 3)')],
+    [stat('Has Room: Poison Garden (Tier 1)'), stat('Has Room: Cultivar Chamber (Tier 2)'), stat('Has Room: Toxic Grove (Tier 3)')],
+    [stat('Has Room: Hatchery (Tier 1)'), stat('Has Room: Automaton Lab (Tier 2)'), stat('Has Room: Hybridisation Chamber (Tier 3)')],
+    [stat('Has Room: Trap Workshop (Tier 1)'), stat('Has Room: Temple Defense Workshop (Tier 2)'), stat('Has Room: Defense Research Lab (Tier 3)')],
+    // The game now calls the second ones Royal Forge and Grand Reactor.
+    [stat('Has Room: Flame Workshop (Tier 1)'), stat('Has Room: Omnitect Forge (Tier 2)'), stat('Has Room: Crucible of Flame (Tier 3)')],
+    [stat('Has Room: Lightning Workshop (Tier 1)'), stat('Has Room: Omnitect Reactor Plant (Tier 2)'), stat('Has Room: Conduit of Lightning (Tier 3)')],
+    [stat('Has Room: Pools of Restoration (Tier 1)'), stat('Has Room: Sanctum of Vitality (Tier 2)'), stat('Has Room: Sanctum of Immortality (Tier 3)')]
+  ]
+}]
+
+const WORTH = new Map<string, Worth>([
+  ...PLAIN.map(room => [room, 'no'] as const),
+  [stat('Has Room: Apex of Atzoatl'), 'ticked'],
+  // The game now calls it Cradle of Creation (Tier 3); our data keeps the old ref.
+  [stat('Has Room: Throne of Atziri (Tier 3)'), 'ticked'],
+  ...UPGRADES.flatMap(({ worth, rooms }) => rooms.flatMap(tiers => tiers.map((room, i) => [room, worth[i]] as const)))
+])
+
+export function applyRules (rows: StatFilter[]) {
+  const is = (row: StatFilter, state: IncursionRoom) => row.option!.value === state
+  const canOpen = rows.some(row => EXPLOSIVES.includes(row.statRef) && is(row, IncursionRoom.Open))
+
+  const kept = rows.filter(row => {
+    const worth = WORTH.get(row.statRef)
+    return !worth || (worth !== 'no' && (canOpen || !is(row, IncursionRoom.Obstructed)))
+  })
+  for (const row of kept) {
+    const worth = WORTH.get(row.statRef)
+    row.disabled = worth !== 'ticked'
+    if (worth === 'folded') row.hidden = 'filters.hide_greedy'
+    // An obstructed room is searched open or not: the explosives get you in.
+    if (worth && is(row, IncursionRoom.Obstructed)) row.option = undefined
   }
-
-  const hasExplosives = RULES
-    .filter(rule => rule.explosivesRoom)
-    .some(rule => filters.some(filter =>
-      filter.statRef === rule.ref &&
-      filter.option!.value === IncursionRoom.Open))
-
-  for (const rule of RULES) {
-    const index = filters.findIndex(filter => filter.statRef === rule.ref)
-    if (index === -1) continue
-
-    const filter = filters[index]
-    const isObstructed = (filter.option!.value === IncursionRoom.Obstructed)
-    if (rule.remove || (isObstructed && !hasExplosives)) {
-      filters.splice(index, 1)
-      continue
-    }
-
-    if (rule.hidden !== undefined) {
-      filter.hidden = rule.hidden
-    }
-    if (rule.disabled !== undefined) {
-      filter.disabled = rule.disabled
-    }
-    if (isObstructed) {
-      // search both Obstructed and Open rooms
-      filter.option = undefined
-    }
-  }
+  rows.splice(0, rows.length, ...kept)
 }

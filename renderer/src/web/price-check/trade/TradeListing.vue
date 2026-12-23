@@ -98,11 +98,12 @@
             <th v-if="showItemLevel" :class="$style.tableHeading">
               <div class="px-2">{{ t(':item_level') }}</div>
             </th>
+            <!-- woke: a gem's list has two columns more beside its tags: closer together, or Listed is cut off. -->
             <th v-if="item.category === 'Gem'" :class="$style.tableHeading">
-              <div class="px-2">{{ t(':gem_level') }}</div>
+              <div class="px-1">{{ t(':gem_level') }}</div>
             </th>
             <th v-if="showQuality" :class="$style.tableHeading">
-              <div class="px-2">{{ t(':quality') }}</div>
+              <div :class="item.category === 'Gem' ? 'px-1' : 'px-2'">{{ t(':quality') }}</div>
             </th>
             <th v-if="showSockets" :class="$style.tableHeading" title="Sockets. Gold: all six linked. Blue: six sockets, not all linked.">
               <div class="px-2">Sockets</div>
@@ -174,7 +175,7 @@
                   <span v-if="anyYours" class="w-pc-unit w-pc-yours" :data-your-unit="yourUnit(row.lead) ? '' : undefined">{{ yourUnit(row.lead) }}</span>
                 </span>
               </td>
-              <td class="px-2">
+              <td :class="item.category === 'Gem' ? 'px-1' : 'px-2'">
                 <span class="w-pc-count">
                   <!-- woke: the hideout / stash icon first, so it stays in one place whatever the count. -->
                   <!-- woke: with any door in the list, the door and the count sit in a zone as wide as
@@ -214,9 +215,9 @@
               </td>
               <td v-if="item.stackSize" class="px-2 text-right">{{ row.lead.stackSize }}</td>
               <td v-if="showItemLevel" class="px-2 whitespace-nowrap text-right">{{ row.lead.itemLevel }}</td>
-              <td v-if="item.category === 'Gem'" class="pl-2 whitespace-nowrap">{{ row.lead.level }}<span v-if="row.lead.corruptLevel" class="w-pc-corrupt-lvl" data-corrupt-level
+              <td v-if="item.category === 'Gem'" class="pl-1 whitespace-nowrap">{{ row.lead.level }}<span v-if="row.lead.corruptLevel" class="w-pc-corrupt-lvl" data-corrupt-level
                 :title="`${Number.parseInt(row.lead.level ?? '0', 10) - row.lead.corruptLevel} from the gem, +${row.lead.corruptLevel} from corruption`"> +{{ row.lead.corruptLevel }}</span></td>
-              <td v-if="showQuality" class="px-2 whitespace-nowrap text-blue-400 text-right">{{ row.lead.quality }}</td>
+              <td v-if="showQuality" class="whitespace-nowrap text-blue-400 text-right" :class="item.category === 'Gem' ? 'px-1' : 'px-2'">{{ row.lead.quality }}</td>
               <td v-if="showSockets && showColours" class="px-2 whitespace-nowrap w-pc-sockets" :title="socketSummary(row.lead.listedItem?.sockets).text"><span class="w-pc-sdots"><i v-for="(d, i) of socketDots(row.lead.listedItem?.sockets)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
               <td v-else-if="showSockets" class="px-2 whitespace-nowrap w-pc-sockets" :class="socketSummary(row.lead.listedItem?.sockets).tone">{{ socketSummary(row.lead.listedItem?.sockets).text }}</td>
               <td v-if="showRunes" class="px-2 whitespace-nowrap w-pc-sockets"><span class="w-pc-runes"><template v-for="(r, i) of runeSlots(row.lead.listedItem)" :key="i"><img v-if="r.name && r.icon" :src="r.icon" alt="" :title="r.name" class="w-pc-rune"><i v-else-if="r.name" :title="r.name" class="w-pc-rune-full" /><i v-else class="w-pc-rune-empty" title="Empty socket" /></template></span></td>
@@ -347,7 +348,6 @@ import { requestTradeResultList, requestResults, createTradeRequest, clearTradeC
 import { getTradeEndpoint, preventQueueCreation, RATE_LIMIT_RULES } from './common'
 import { forActiveGame, tradeSitePath } from './poe2-trade'
 import { clearDriverCaches } from '@/web/woke/price-insight/drivers'
-import { measuredDrivers } from '@/web/woke/price-insight/check-state'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
@@ -367,6 +367,7 @@ import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
+import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
@@ -444,40 +445,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
 
-  const groupedResults = computed(() => {
-    // memberIds: every listing folded into the row (woke: the Listed bar drops them all with it).
-    const out: Array<PricingResult & { listedTimes: number, memberIds: string[] }> = []
-    for (const result of fetchResults.value) {
-      if (result == null) break
-      if (out.length === 0 || (result.hasFee && !collapseMerchant)) {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-        continue
-      }
-      // woke: a seller's corrupted and clean copies stay apart.
-      const existingRes = out.find((added, idx) => corruptKind(added) === corruptKind(result) && sameStats(added, result) && (
-        (
-          added.accountName === result.accountName &&
-          added.priceCurrency === result.priceCurrency &&
-          added.priceAmount === result.priceAmount
-        ) ||
-        (
-          added.accountName === result.accountName &&
-          (out.length - idx) <= 2 // last or prev
-        )
-      ))
-      if (existingRes) {
-        existingRes.memberIds.push(result.id)
-        if (existingRes.stackSize) {
-          existingRes.stackSize += result.stackSize!
-        } else {
-          existingRes.listedTimes += 1
-        }
-      } else {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-      }
-    }
-    return out
-  })
+  // woke: a seller's corrupted and clean copies stay apart, and so do their different prices.
+  const groupedResults = computed(() => foldSellerListings(fetchResults.value, {
+    foldFee: collapseMerchant,
+    same: (added, result) => corruptKind(added) === corruptKind(result) && sameStats(added, result)
+  }))
 
   // The search the pages below belong to, and how many of its ids are fetched.
   // woke: after Pricier, the pages come from its search instead (WOKEPOET-523).
@@ -577,9 +549,10 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
       async function fetchMore (): Promise<void> {
         if (_searchId !== searchId) return
-        const totalGrouped = groupedResults.value.length
-        const totalNotGrouped = groupedResults.value.reduce((len, res) =>
-          res.listedTimes <= 2 ? len + 1 : len, 0)
+        // woke: by seller, so one seller's many prices don't end the loading.
+        const runs = sellerRuns(groupedResults.value)
+        const totalGrouped = runs.length
+        const totalNotGrouped = runs.filter(copies => copies <= 2).length
         if (
           (totalNotGrouped < MIN_NOT_GROUPED || totalGrouped < MIN_GROUPED) &&
           canFetchMore(_searchResult)
@@ -1322,7 +1295,6 @@ export default defineComponent({
       refreshNote.value = ''
       clearTradeCache()
       clearDriverCaches()
-      measuredDrivers.value = null
       bulkNext = bulk.value
       holdVerdictHeight()
       search(props.filters, props.stats)
