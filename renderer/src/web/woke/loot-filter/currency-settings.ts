@@ -227,7 +227,8 @@ export function normalizeItemEdit (e: unknown): ItemEdit | null {
   if (x.look && isPatch(x.look)) out.look = x.look as StylePatch
   const min = int(x.min, 1, 5)
   if (min) out.min = min as CStep
-  if (x.priced === true) out.priced = true
+  // Always show wins over it (a save could hold both).
+  if (x.priced === true && supply !== 1) out.priced = true
   return Object.keys(out).length ? out : null
 }
 

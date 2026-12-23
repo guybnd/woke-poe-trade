@@ -115,6 +115,8 @@ describe.each([
     const back = normalizeCurrency(JSON.parse(JSON.stringify(c)))
     expect(back.items).toEqual(c.items)
     expect(normalizeCurrency({ ...c, items: { [a]: { priced: 'yes' } } } as never).items).toEqual({})
+    // An old save with Always show on top of it: still Always show alone.
+    expect(normalizeCurrency({ ...c, items: { [a]: { priced: true, supply: 1 } } }).items).toEqual({ [a]: { supply: 1 } })
   })
 
   it('setMapNormal: From tier, or a word it doesn\'t know, leaves nothing', () => {

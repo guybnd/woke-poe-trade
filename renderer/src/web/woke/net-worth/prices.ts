@@ -49,12 +49,13 @@ const linksOf = (r: Row): number => Number(LINKED.exec(r.variant ?? '')?.[1] ?? 
 // The row of a unique with 5 or 6 links, on its own base when it can have
 // several. Left out: one poe.ninja had no price for on 3 of the last 7 days
 // (Arborix 6-linked at 1,740c on none of them, against 8c), and one under the
-// unlinked price.
+// unlinked price. 6 links with no such row count as 5: never less than those.
 function linkedRow (rows: Row[], links: number, base: string, plain: Row | undefined, gapsOf: (graph: unknown) => number): Row | undefined {
   const all = rows.filter(r => linksOf(r) === links)
   const own = all.filter(r => r.variant!.split(', ').includes(base))
   const row = cheapest((own.length ? own : all).filter(r => gapsOf(r.graph) < THIN_GAPS))
-  return row && plain && row.chaos < plain.chaos ? undefined : row
+  if (row && !(plain && row.chaos < plain.chaos)) return row
+  return links > 5 ? linkedRow(rows, links - 1, base, plain, gapsOf) : undefined
 }
 
 function cheapest (rows: Row[]): Row | undefined {

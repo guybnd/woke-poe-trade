@@ -47,6 +47,12 @@ describe('Net worth: linked uniques', () => {
     expect(price('Wing of the Wyvern', 'Imperial Bow', 5)).toBe(35.9)
   })
 
+  it('PoE 1: 6 links with no steady row of their own count as 5, not as unlinked', () => {
+    // Only a 5L row, and a 6L one with no price on most days.
+    expect([6, 5, 4].map(n => price('The Gluttonous Tide', 'Citadel Bow', n))).toEqual([47, 47, 1])
+    expect([6, 5].map(n => price('Foulborn The Iron Fortress', 'Crusader Plate', n))).toEqual([174, 174])
+  })
+
   it('PoE 1: one poe.ninja only lists linked is priced by that, never when it has fewer links', () => {
     expect([6, undefined].map(n => price('Tabula Rasa', 'Simple Robe', n))).toEqual([5, 5])
     expect([6, 4].map(n => price('Shadowstitch', 'Sacrificial Garb', n))).toEqual([522, null])

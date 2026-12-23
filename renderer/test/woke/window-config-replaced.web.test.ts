@@ -46,6 +46,25 @@ describe.each([
     expect(before[field]).not.toBe('picked')
   })
 
+  it('closed, it waits: it starts once, on the new settings, when opened again', async () => {
+    const at = shallowReactive({ config: saved() })
+    const { app } = mountMini(defineComponent({ render: () => h(Tool, { config: at.config }) }), {})
+    stop = () => app.unmount()
+    await vi.waitFor(() => { expect(seen.writes).toHaveLength(1) })
+    at.config.wmWants = 'hide'
+    await nextTick()
+    at.config = Object.assign(saved(), { wmWants: 'hide' })
+    await nextTick()
+    at.config = Object.assign(saved(), { wmWants: 'hide' })
+    await nextTick()
+    expect(seen.writes).toHaveLength(1)
+    at.config.wmWants = 'show'
+    await nextTick()
+    expect(seen.writes).toHaveLength(2)
+    seen.writes.at(-1)!('picked')
+    expect(at.config[field]).toBe('picked')
+  })
+
   it('stays as it is while its own settings change', async () => {
     const at = shallowReactive({ config: saved() })
     const { app } = mountMini(defineComponent({ render: () => h(Tool, { config: at.config }) }), {})

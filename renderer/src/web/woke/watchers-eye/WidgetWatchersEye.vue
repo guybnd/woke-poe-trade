@@ -49,9 +49,12 @@ onSavedOpen(WATCHERS_EYE_TYPE, (name) => {
 
 // A save in Settings replaces the whole config, and the window keeps hold of
 // the one it opened with: start it again on the new one, or picks go nowhere.
+// Not on screen, it waits for the next time it's opened.
 const taken = shallowRef(0)
-watch(() => toRaw(props.config), () => { taken.value++ })
-
 const opened = shallowRef(false)
+watch(() => toRaw(props.config), () => {
+  if (props.config.wmWants === 'show') taken.value++
+  else opened.value = false
+})
 watch(() => props.config.wmWants, (w) => { if (w === 'show') opened.value = true }, { immediate: true })
 </script>
