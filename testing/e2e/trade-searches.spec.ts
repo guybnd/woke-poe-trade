@@ -198,16 +198,18 @@ for (const game of ['poe1', 'poe2'] as const) {
       widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 5 }, ...(game === 'poe2' ? { entries: [], poe2: list } : list) }]
     })
     const w = overlay.widget('woke-trade-searches')
-    const rows = w.locator('[data-row^="i:"]')
+    const rows = w.locator('[data-row^="s:"]')
     await expect(rows).toHaveCount(35)
     const last = rows.last()
     await last.scrollIntoViewIfNeeded()
+    await overlay.motionDone()
     const before = (await last.boundingBox())!
 
     overlay.app.focusGame(true)
     await expect(w.locator('[data-row]')).toHaveCount(0)
     await overlay.pressHotkey(overlay.config.overlayKey)
     await expect(rows).toHaveCount(35)
+    await overlay.motionDone()
     // The same place in the list, and the folder still folded.
     await expect(last).toBeInViewport()
     expect(Math.abs((await last.boundingBox())!.y - before.y)).toBeLessThan(2)

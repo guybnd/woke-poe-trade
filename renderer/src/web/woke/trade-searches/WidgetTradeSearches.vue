@@ -51,7 +51,7 @@
             <div v-if="tree.rows.value.length" :class="$style.head"><span>Name</span><span>Opened</span><span>Times</span></div>
             <!-- The list (shared/SavedTree): nested folders that fold, drag, Ctrl /
                  Shift picks, Alt + arrows, F2. A click opens the search here. -->
-            <SavedTree v-if="onScreen" ref="rowsEl" :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
+            <SavedTree v-if="drawn" ref="rowsEl" :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
               :folder-icon="path => iconSrc(folderIcon(searchList, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
               <template #item="{ item: entry }">
                 <!-- ts-art: the searched item's art, else the folder's icon, faint. -->
@@ -196,12 +196,26 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 // PoE 2's list is made here, before the computed reads it.
 if (isPoe2Data()) gameList(props.config, true)
 const searchList = computed(() => gameList(props.config))
+// Past the window's closing fade (OverlayWindow's w-close, 120 ms).
+const AWAY_MS = 400
 // The rows are drawn only while the window is on screen: a list left open keeps
 // no page elements while you play. An empty box their height holds the scroll.
 const onScreen = useWidgetVisible(() => props.config)
 const rowsEl = shallowRef<{ $el: HTMLElement } | null>(null)
 const rowsHeight = shallowRef(0)
-watch(onScreen, (on) => { if (!on) rowsHeight.value = rowsEl.value?.$el.offsetHeight ?? 0 })
+const drawn = shallowRef(onScreen.value)
+let awayTimer: ReturnType<typeof setTimeout> | undefined
+watch(onScreen, (on) => {
+  clearTimeout(awayTimer)
+  if (on) { drawn.value = true; return }
+  rowsHeight.value = rowsEl.value?.$el.offsetHeight ?? rowsHeight.value
+  awayTimer = setTimeout(() => {
+    // A drag whose row goes may never hear its end.
+    if (tree.drag.value) tree.dragEnd()
+    drawn.value = false
+  }, AWAY_MS)
+})
+onUnmounted(() => { clearTimeout(awayTimer) })
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 // The ready-made Levelling folder (levelling.ts), added once per game the first
