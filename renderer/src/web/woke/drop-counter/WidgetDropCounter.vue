@@ -146,7 +146,8 @@ import { usePriceIndex } from '../market/price-index'
 import { isPoe2Data } from '@/assets/data'
 import type { Poe2Drops } from './poe2/drops'
 import { searchPrices, typeLabel } from '../search/search'
-import { onGameLog } from '../shared/game-log'
+import { heldUntil, onGameLog } from '../shared/game-log'
+import type { LogLine } from '../shared/game-log'
 import { useZone } from '../shared/zone'
 import { DROP_COUNTER_TARGET, addLine, changeMaps, countsFor, drySpell, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, resetLine, restoreCounts, restoreLine, sinceText } from './drop-counter'
 import type { DropCounterWidget, DropLine } from './drop-counter'
@@ -177,8 +178,9 @@ const zone = useZone()
 const prices = usePriceIndex()
 // PoE 2: names from its item data and maps from its area table, as their own chunk.
 const poe2 = shallowRef<Poe2Drops | null>(null)
+let poe2Ready: Promise<void> | null = null
 if (isPoe2Data()) {
-  import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
+  poe2Ready = import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
 }
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
@@ -336,7 +338,8 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 ])
 
 // --- Maps ---
-onGameLog((lines) => {
+// PoE 2: a map entered before its area rules are in waits for them.
+const countMaps = (lines: LogLine[]) => {
   if (!props.config.autoCountMaps) return
   let changed = false
   for (const { ev } of lines) {
@@ -347,7 +350,8 @@ onGameLog((lines) => {
     }
   }
   if (changed) saveConfig()
-})
+}
+onGameLog(poe2Ready ? heldUntil(poe2Ready, countMaps) : countMaps)
 
 // --- Hotkey: +1 the hovered item (copied by APT), adding it if it's new ---
 const itemListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {

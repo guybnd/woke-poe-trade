@@ -52,6 +52,21 @@ export function onGameLog (cb: Batch): () => void {
   return autoStop(() => { subscribers.delete(cb) })
 }
 
+// A subscriber that needs data still on its way (PoE 2's own chunks): lines
+// that come before it are kept and handed over once `ready` settles, instead
+// of being read without it and lost.
+export function heldUntil (ready: Promise<unknown>, cb: Batch): Batch {
+  let held: LogLine[][] | null = []
+  const release = () => {
+    const batches = held ?? []
+    held = null
+    for (const lines of batches) cb(lines)
+  }
+  ready.then(release, release)
+  if (getCurrentScope()) onScopeDispose(() => { held = held && [] })
+  return (lines) => { if (held) held.push(lines); else cb(lines) }
+}
+
 // Live lines, after replaying the start-up tail. `since()` (ms) picks which
 // tail lines replay: only those written after it (null: none). `onTail` sees
 // each tail read (path null: Client.txt wasn't found, and it's called again when it is).

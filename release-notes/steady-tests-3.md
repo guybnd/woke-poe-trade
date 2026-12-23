@@ -1,0 +1,1 @@
+- Drop counter and League mechanics (PoE 2): a map or zone you enter just after the app starts is counted and shown, not missed. Map mods: the list of saved searches no longer slides when you scroll it as it opens.

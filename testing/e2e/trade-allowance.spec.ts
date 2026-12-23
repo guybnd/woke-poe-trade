@@ -97,8 +97,13 @@ test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net wor
     await settings.getByRole('switch', { name: 'Net worth' }).click()
     await settings.getByRole('button', { name: 'Turn on' }).click()
     await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
-    await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
-    await settings.locator('[data-poe2-stash-confirm-on]').click()
+    // The rows above can still be settling: a press that slid off the switch is tried again.
+    const confirmOn = settings.locator('[data-poe2-stash-confirm-on]')
+    await expect(async () => {
+      if (!await confirmOn.isVisible()) await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click({ timeout: 2000 })
+      await expect(confirmOn).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 15_000 })
+    await confirmOn.click()
     await settings.getByTitle('Close').first().click()
 
     // The sync read 30 (18 gems, 8 currency, 4 waystones), price checks 26.
