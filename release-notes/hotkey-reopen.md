@@ -1,0 +1,1 @@
+- `Ctrl + D` on empty space, which brings back your last price check, no longer leaves a held `Ctrl` turning clicks in it into `Ctrl` + clicks.
