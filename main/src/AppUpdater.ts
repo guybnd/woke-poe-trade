@@ -31,7 +31,7 @@ export class AppUpdater {
   private gameAttached = false
   private gameSeenAt = Date.now()
   private recheck: ReturnType<typeof setInterval> | undefined
-  private lastVerdict: InstallVerdict | 'blocked' | 'failed-before' | null = null
+  private lastVerdict: InstallVerdict | 'blocked' | 'failed-before' | 'next-start' | null = null
   // The version downloaded and waiting to install. Kept apart from
   // info, so a later failed check doesn't hide it (afterEvent).
   private downloaded: string | null = null
@@ -52,6 +52,12 @@ export class AppUpdater {
   // A version installed by itself last run that didn't take: not
   // installed by itself again this run (else every start would try it).
   private failedAuto: string | null = null
+  // A newer version the last check found, not downloaded yet.
+  private available: string | null = null
+  // The version downloading because automatic updates were just switched
+  // on (setAutoDownload). It installs on quit, never by itself this run:
+  // turning a switch on mustn't restart the app a minute later.
+  private nextStart: string | null = null
   // Going back to the previous release (rollback.ts).
   readonly rollback: Rollback
   // The tray's notifications and menu (set in main.ts).
@@ -149,6 +155,7 @@ export class AppUpdater {
       }
       if (!this.apply({ type: 'available', version: info.version })) return
       this.target = info.version
+      this.available = info.version
       if (this.autoWanted) this.stage = 'downloading'
       // No progress while it downloads: electron-builder reports none (its issue 2521).
       this.info = { state: 'update-available', version: info.version, noDownloadReason: this.noAutoUpdatesReason }
@@ -157,6 +164,7 @@ export class AppUpdater {
       if (skip && this.autoWanted) autoUpdater.downloadUpdate().catch(() => {})
     })
     autoUpdater.on('update-not-available', () => {
+      this.available = null
       if (!this.apply({ type: 'not-available' })) return
       this.info = { state: 'update-not-available', checkedAt: Date.now() }
     })
@@ -173,6 +181,7 @@ export class AppUpdater {
     })
     autoUpdater.on('update-downloaded', (info) => {
       this.downloaded = info.version
+      this.available = null
       // On while electron-updater registers its quit handler, right after
       // this event; then settled (off while a rollback is under way). The
       // quit listener above settles it again at the moment of quitting.
@@ -239,6 +248,20 @@ export class AppUpdater {
     this.applyAutoDownload()
     this.noAutoUpdatesReason = on ? null : 'disabled-by-flag'
     this.refreshDownloaded()
+    if (on) this.downloadFound()
+  }
+
+  // The version already found downloads now, not at the next check up to 6
+  // hours later (Guy's pick, 2026-12-23).
+  private downloadFound () {
+    const version = this.available
+    if (!version || this.downloaded || this.quitPending) return
+    this.nextStart = version
+    this.target = version
+    this.stage = 'downloading'
+    this.info = { state: 'update-available', version, noDownloadReason: null }
+    // One already under way is joined, not started twice (electron-updater).
+    autoUpdater.downloadUpdate().catch(() => {}) // handled by the error event
   }
 
   // Settings' "Restart to update while playing" changed.
@@ -273,7 +296,13 @@ export class AppUpdater {
 
   // This run may install the version by itself (else only on quit or Restart now).
   private selfInstall (version: string): boolean {
-    return this.autoWanted && !this.autoInstallBlocked && canRestartApp() && version !== this.failedAuto
+    return this.autoWanted && !this.autoInstallBlocked && canRestartApp() && version !== this.failedAuto && !this.waitsForStart(version)
+  }
+
+  // Switched on this run, so it waits for the next start, unless you also
+  // asked for restarts while playing.
+  private waitsForStart (version: string | null): boolean {
+    return version != null && version === this.nextStart && !appPrefs().updateWhilePlaying
   }
 
   private gate (job: 'update' | 'rollback'): boolean {
@@ -473,6 +502,10 @@ export class AppUpdater {
       this.logVerdict('failed-before')
       return
     }
+    if (job === 'update' && this.waitsForStart(this.downloaded)) {
+      this.logVerdict('next-start')
+      return
+    }
     if (job === 'update') {
       const restart = this.restartNow()
       if (restart) {
@@ -551,14 +584,16 @@ export class AppUpdater {
     this.recheck = undefined
   }
 
-  private logVerdict (verdict: InstallVerdict | 'blocked' | 'failed-before') {
+  private logVerdict (verdict: InstallVerdict | 'blocked' | 'failed-before' | 'next-start') {
     if (verdict === this.lastVerdict) return
     this.lastVerdict = verdict
     const text = verdict === 'blocked'
       ? 'the installer failed to start last time, installs on quit'
       : verdict === 'failed-before'
         ? 'installing it by itself didn\'t take last run, installs on quit or Restart now'
-        : VERDICT_TEXT[verdict]
+        : verdict === 'next-start'
+          ? 'automatic updates were just switched on, installs on quit or Restart now'
+          : VERDICT_TEXT[verdict]
     const what = this.rollback.readyFile ? `Going back to ${this.rollback.state.target ?? ''}` : `${this.downloaded ?? 'Update'} downloaded`
     this.logger.write(`info [AppUpdater] ${what}: ${text}.`)
   }

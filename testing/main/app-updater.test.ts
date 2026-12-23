@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   plainQuit: null as null | (() => void),
   skipped: null as string | null,
   whilePlaying: false,
+  auto: true,
   lastUse: null as number | null,
   failed: null as string | null
 }))
@@ -37,7 +38,7 @@ vi.mock('electron', async (orig) => {
   return { ...real, BrowserWindow: { getFocusedWindow: () => null } }
 })
 vi.mock('../../main/src/woke/app-prefs', () => ({
-  appPrefs: () => ({ autoUpdate: true, updateWhilePlaying: h.whilePlaying }),
+  appPrefs: () => ({ autoUpdate: h.auto, updateWhilePlaying: h.whilePlaying }),
   canRestartApp: () => true,
   onRestartWithUpdate: (fn: () => boolean) => { h.restartHook = fn },
   onPlainQuit: (fn: () => void) => { h.plainQuit = fn }
@@ -106,6 +107,7 @@ beforeEach(() => {
   h.skipped = null
   h.restartHook = null
   h.whilePlaying = false
+  h.auto = true
   h.lastUse = null
   h.failed = null
   installer = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'woke-updater-')), 'setup.exe')
@@ -157,6 +159,106 @@ describe('a version gone back from', () => {
     autoUpdater.emit('update-available', { version: '1.330.6' })
     expect(u.last()).toMatchObject({ state: 'update-available', version: '1.330.6' })
     expect(download).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('switching automatic updates on', () => {
+  // downloadUpdate is the stand-in above, so nothing is ever fetched.
+  it('downloads the version already found right away, and says so', () => {
+    h.auto = false
+    const download = vi.spyOn(autoUpdater, 'downloadUpdate')
+    const u = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    expect(u.last()).toMatchObject({ state: 'update-available', noDownloadReason: 'disabled-by-flag' })
+    expect(download).not.toHaveBeenCalled()
+    u.updater.setAutoDownload(true)
+    expect(download).toHaveBeenCalledTimes(1)
+    expect(u.last()).toEqual({ state: 'update-available', version: '1.330.5', noDownloadReason: null })
+  })
+
+  it('also after a later check failed', () => {
+    h.auto = false
+    const download = vi.spyOn(autoUpdater, 'downloadUpdate')
+    const u = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    autoUpdater.emit('checking-for-update')
+    autoUpdater.emit('error', new Error('net::ERR_INTERNET_DISCONNECTED'))
+    u.updater.setAutoDownload(true)
+    expect(download).toHaveBeenCalledTimes(1)
+  })
+
+  it('installs it on quit, never by itself this run, even just after the app opened', () => {
+    h.auto = false
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    const u = makeUpdater()
+    u.updater.checkAtStartup()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    u.updater.setAutoDownload(true)
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    vi.advanceTimersByTime(20 * 60_000)
+    expect(install).not.toHaveBeenCalled()
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', whenClosed: false, whenIdle: false })
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
+    expect(u.log.some(l => l.includes('automatic updates were just switched on, installs on quit'))).toBe(true)
+    // Install now in Settings still does.
+    u.click('update-and-restart')
+    expect(install).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failed download is tried again by switching off and on, and a check that finds it twice changes nothing', () => {
+    h.auto = false
+    const download = vi.spyOn(autoUpdater, 'downloadUpdate')
+    const install = vi.spyOn(autoUpdater, 'quitAndInstall')
+    const u = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    u.updater.setAutoDownload(true)
+    autoUpdater.emit('error', new Error('net::ERR_CONNECTION_RESET'))
+    u.updater.setAutoDownload(false)
+    expect(download).toHaveBeenCalledTimes(1)
+    u.updater.setAutoDownload(true)
+    expect(download).toHaveBeenCalledTimes(2)
+    autoUpdater.emit('checking-for-update')
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    u.updater.setAutoDownload(true)
+    vi.advanceTimersByTime(20 * 60_000)
+    expect(download).toHaveBeenCalledTimes(2)
+    expect(install).not.toHaveBeenCalled()
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', version: '1.330.5' })
+  })
+
+  it('with Restart to update while playing on, it may install this run', () => {
+    h.auto = false
+    h.whilePlaying = true
+    const u = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    u.updater.setAutoDownload(true)
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    expect(u.last()).toMatchObject({ state: 'update-downloaded', whenIdle: true })
+    expect(u.log.some(l => l.includes('just switched on'))).toBe(false)
+  })
+
+  it('downloads nothing with no version found, a skipped one, one downloaded, or when switched off', () => {
+    const download = vi.spyOn(autoUpdater, 'downloadUpdate')
+    h.auto = false
+    const none = makeUpdater()
+    none.updater.setAutoDownload(true)
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    autoUpdater.emit('update-not-available')
+    none.updater.setAutoDownload(true)
+    none.updater.setAutoDownload(false)
+    autoUpdater.removeAllListeners()
+    h.skipped = '1.330.5'
+    const skipped = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    skipped.updater.setAutoDownload(true)
+    autoUpdater.removeAllListeners()
+    h.skipped = null
+    const ready = makeUpdater()
+    autoUpdater.emit('update-available', { version: '1.330.5' })
+    autoUpdater.emit('update-downloaded', { version: '1.330.5' })
+    ready.updater.setAutoDownload(true)
+    expect(download).not.toHaveBeenCalled()
   })
 })
 

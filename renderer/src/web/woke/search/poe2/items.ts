@@ -12,7 +12,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { withoutRunicBases } from '@/web/woke/shared/price-row'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
-import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { tradeSearchUrl } from '@/web/woke/shared/trade-url'
 import { buildPoe2Index, poe2Lookup } from './cards'
 import type { Poe2Deps, Poe2GemLevels, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
@@ -153,7 +153,7 @@ function makeLookup (): Lookup {
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }
-      return `https://${poeWebApi()}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(q))}`
+      return tradeSearchUrl(league, q, { host: poeWebApi(), poe2: true })
     }
   })
 }

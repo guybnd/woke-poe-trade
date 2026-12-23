@@ -92,6 +92,8 @@ describe('PoE 2 wiki script', () => {
   it('turns wiki markup into text', () => {
     expect(plainText('Drops from [[The Arbiter of Ash]] in [[Map:X|the Burning Monolith]].')).toBe('Drops from The Arbiter of Ash in the Burning Monolith.')
     expect(plainText('a&lt;br&gt;b', { lines: true })).toBe('a\nb')
+    // The game's line between an item's properties and its mods.
+    expect(plainText('1 use remaining&lt;span class=&quot;item-stat-separator -unique&quot;&gt;&lt;/span&gt;Area is odd', { lines: true })).toBe('1 use remaining\nArea is odd')
     expect(plainText('{{ql|Trial of the Ancestors (Quest)|Trial of the Ancestors}} {{il|Runed Skull Cap}} {{c|quest|Heathen!}}')).toBe('Trial of the Ancestors Runed Skull Cap Heathen!')
     expect(linkedPages('[[the Red Vale]] [[File:x.png]] [[The Red Vale|vale]] [[B#top]]')).toEqual(['The Red Vale', 'B'])
   })
