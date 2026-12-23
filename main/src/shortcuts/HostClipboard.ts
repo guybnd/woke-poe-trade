@@ -9,7 +9,7 @@ const POLL_DELAY = 24
 const GIVE_UP_AFTER = 500
 
 // 120 → 250. The game does lag past 120 ms, and then it pastes your own
-// text and presses Enter. This also spaces chat commands apart a little more:
+// text (a password, say) and presses Enter. This also spaces chat commands apart a little more:
 // the game answers a burst of them with a "Too many actions" disconnect.
 const RESTORE_AFTER = 250
 
@@ -90,7 +90,8 @@ export class HostClipboard {
   }
 
   /**
-   * Lends the clipboard to `cb` and gives the player's own back shortly after.
+   * Lends the clipboard to `cb` and gives the player's own back shortly after
+   * `cb` is done: typing takes time too, and the game reads after the last key.
    * Until then every other call is dropped.
    */
   restoreShortly (cb: (clipboard: Clipboard) => void) {
@@ -99,13 +100,16 @@ export class HostClipboard {
 
     const saved = clipboard.readText()
     const savedImage = this.shouldRestore && !saved ? keepImage() : null
-    setTimeout(() => {
-      this.isLent = false
-      if (!this.shouldRestore) return
-      if (savedImage) clipboard.writeImage(savedImage)
-      else clipboard.writeText(saved)
-    }, RESTORE_AFTER)
-    cb(clipboard)
+    try {
+      cb(clipboard)
+    } finally {
+      setTimeout(() => {
+        this.isLent = false
+        if (!this.shouldRestore) return
+        if (savedImage) clipboard.writeImage(savedImage)
+        else clipboard.writeText(saved)
+      }, RESTORE_AFTER)
+    }
   }
 }
 

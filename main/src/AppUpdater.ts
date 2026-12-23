@@ -100,7 +100,7 @@ export class AppUpdater {
       }
     })
 
-    // Electron-updater's own steps (feed, download, installer) in the
+    // electron-updater's own steps (feed, download, installer) in the
     // app's log. Its errors come with the stack.
     autoUpdater.logger = {
       info: (m?: unknown) => {

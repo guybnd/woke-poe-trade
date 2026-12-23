@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { on, pin } from './pin'
+import { asOnWindows, on, pin } from './pin'
 import { W } from './world'
 
 vi.mock('electron', async (orig) => ({ ...await orig<object>(), ...(await import('./world')).electronParts }))
@@ -14,6 +14,7 @@ const fixture = (p: string) => fs.readFileSync(path.resolve(__dirname, '../../fi
 const POE1 = fixture('items/currency-chaos.txt')
 const POE2 = fixture('poe2/CharmQuality.txt')
 
+asOnWindows()
 beforeEach(() => { vi.useFakeTimers({ now: 1_700_000_000_000 }); W.start() })
 afterEach(() => { vi.useRealTimers() })
 
@@ -110,5 +111,29 @@ describe('lending the clipboard', () => {
     await vi.advanceTimersByTimeAsync(300)
     all['turned on while lent'] = W.take()
     pin('clipboard-lend', all)
+  })
+
+  // The game reads the clipboard after the last key, so a slow PC must not eat
+  // into its time: it would paste the player's own text and press Enter.
+  it('counts from the end of the typing, however long that took', async () => {
+    W.clip.text = 'my password'
+    make(true).restoreShortly((cb) => {
+      cb.writeText('/hideout')
+      vi.advanceTimersByTime(300)
+    })
+    await vi.advanceTimersByTimeAsync(249)
+    expect(W.clip.text).toBe('/hideout')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(W.clip.text).toBe('my password')
+  })
+
+  it('is given back even when the typing fails', async () => {
+    W.clip.text = 'mine'
+    const c = make(true)
+    expect(() => { c.restoreShortly(() => { throw new Error('no game window') }) }).toThrow('no game window')
+    await vi.advanceTimersByTimeAsync(250)
+    let lentAgain = false
+    c.restoreShortly(() => { lentAgain = true })
+    expect(lentAgain).toBe(true)
   })
 })

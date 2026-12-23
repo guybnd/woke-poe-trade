@@ -62,7 +62,7 @@ function keepCookiesUsable () {
     const cookies = responseHeaders?.['set-cookie']
     next({
       responseHeaders: cookies
-        ? { ...responseHeaders, 'set-cookie': cookies.map(cookie => cookie.replace(/;\s*partitioned(?=;|$)/gi, '')) }
+        ? { ...responseHeaders, 'set-cookie': cookies.map(cookie => cookie.replace(/;\s*partitioned\s*(?=;|$)/gi, '')) }
         : responseHeaders
     })
   })

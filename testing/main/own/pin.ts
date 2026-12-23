@@ -2,7 +2,7 @@
 // shown to do the same. pin() compares a value with its JSON fixture in
 // testing/fixtures/own-main. WOKE_PIN=1 writes the fixture instead: only for a
 // change of behaviour that is meant.
-import { expect } from 'vitest'
+import { afterEach, beforeEach, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 
@@ -21,6 +21,13 @@ export async function on<T> (platform: string, fn: () => T | Promise<T>): Promis
   const real = Object.getOwnPropertyDescriptor(process, 'platform')!
   Object.defineProperty(process, 'platform', { ...real, value: platform })
   try { return await fn() } finally { Object.defineProperty(process, 'platform', real) }
+}
+
+// For a file whose pins were made on Windows, so they hold on Linux too.
+export function asOnWindows () {
+  const real = Object.getOwnPropertyDescriptor(process, 'platform')!
+  beforeEach(() => { Object.defineProperty(process, 'platform', { ...real, value: 'win32' }) })
+  afterEach(() => { Object.defineProperty(process, 'platform', real) })
 }
 
 export const nextTick = () => new Promise<void>(resolve => { process.nextTick(resolve) })

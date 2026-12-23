@@ -6,7 +6,7 @@ import { EventEmitter } from 'events'
 import fs from 'fs'
 import path from 'path'
 import { KeyToElectron } from '../../../ipc/KeyToCode'
-import { nextTick, on, pin } from './pin'
+import { asOnWindows, nextTick, on, pin } from './pin'
 import { W } from './world'
 
 vi.mock('electron', async (orig) => ({ ...await orig<object>(), ...(await import('./world')).electronParts }))
@@ -37,6 +37,7 @@ const ITEMS = { 'PoE 1': fixture('items/currency-chaos.txt'), 'PoE 2': fixture('
 
 type Action = { shortcut: string, keepModKeys?: true, action: Record<string, unknown> }
 
+asOnWindows()
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_700_000_000_000, toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })

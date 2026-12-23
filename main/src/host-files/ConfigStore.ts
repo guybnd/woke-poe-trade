@@ -168,7 +168,7 @@ export class ConfigStore {
   }
 
   private save (contents: string, tmp: boolean) {
-    // Scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
+    // scripts/woke-dev.ps1 opts in, so its dev copy keeps the player's
     // settings. A plain `npm run dev` still can't touch them.
     if (process.env.VITE_DEV_SERVER_URL && !process.env.WOKE_DEV_SAVE_CONFIG) return
 
