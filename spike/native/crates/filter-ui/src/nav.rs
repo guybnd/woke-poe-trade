@@ -1,5 +1,6 @@
 //! Where you are in the editor, and the way back.
 use gpui::{Context, SharedString};
+use woke_loot::Str;
 use woke_loot::cats::Kind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -8,9 +9,10 @@ pub enum Tab { Loot, Gear, Style, Prices, Preview, Legend, History }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loot { OwnRules, AlwaysOn, Priced(Kind), Chancing, Recipes, Levelling, Waystones, Charms, Flasks }
 
-pub struct Nav { pub tab: Tab, pub loot: Loot, pub query: SharedString, trail: Vec<(Tab, Loot)> }
+/// `seek`: an item the page you go to opens at.
+pub struct Nav { pub tab: Tab, pub loot: Loot, pub query: SharedString, pub seek: Option<Str>, trail: Vec<(Tab, Loot)> }
 impl Default for Nav {
-    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), query: "".into(), trail: vec![] } }
+    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), query: "".into(), seek: None, trail: vec![] } }
 }
 impl Nav {
     /// A tab or page you picked yourself: no way back needed.

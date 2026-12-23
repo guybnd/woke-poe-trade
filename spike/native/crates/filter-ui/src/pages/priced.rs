@@ -42,6 +42,11 @@ pub fn view(p: &PageCx, kind: Kind, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
     cx.new(|cx| Priced::new(p, kind, cx)).into()
 }
+/// One section's rows alone, for the Always on page.
+pub fn section(p: &PageCx, cat: Cat, _: &mut Window, cx: &mut App) -> AnyView {
+    let p = p.clone();
+    cx.new(|cx| { let mut out = Priced::new(p, cat.kind(), cx); out.alone = Some(cat); out.open.insert((cat, "")); out }).into()
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel { Look, Steps }
@@ -62,14 +67,16 @@ pub struct Priced {
     seed: u32,
     ghosts: bool,
     pile: Option<Pile>,
+    alone: Option<Cat>,
 }
 
 impl Priced {
     fn new(p: PageCx, kind: Kind, cx: &mut Context<Self>) -> Priced {
         cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
-        cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
-        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), only: Only::All, open: HashSet::new(), panel: None, picked: None, seed: 1, ghosts: true, pile: None };
+        cx.observe(&p.nav, |this, _, cx| { this.read(cx); this.sought(cx) }).detach();
+        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), only: Only::All, open: HashSet::new(), panel: None, picked: None, seed: 1, ghosts: true, pile: None, alone: None };
         out.read(cx);
+        out.sought(cx);
         out
     }
     /// Works the page out again when the filter, the search or the chip changed.
@@ -95,6 +102,12 @@ impl Priced {
             self.picked = Some(name.clone());
         }
         cx.notify();
+    }
+    /// The item a link to this page names.
+    fn sought(&mut self, cx: &mut Context<Self>) {
+        let here = crate::nav::Loot::Priced(self.kind);
+        if self.alone.is_some() || self.key.is_none() || self.p.nav.read(cx).loot != here { return }
+        if let Some(name) = self.p.nav.update(cx, |n, _| n.seek.take()) { self.go_to(&name, cx) }
     }
     fn set_only(&mut self, only: Only, cx: &mut Context<Self>) { self.only = only; self.read(cx) }
     /// A search or a chip opens every section.
@@ -471,6 +484,10 @@ impl Render for Ladder {
 
 impl Render for Priced {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(cat) = self.alone {
+            let facts = self.facts.clone();
+            return div().p(px(6.)).children(facts.sections.iter().filter(|s| s.cat == cat).map(|s| self.section(s, window, cx)).collect::<Vec<_>>());
+        }
         let (page, f) = (self.facts.clone(), self.p.filter.read(cx));
         let (built, poe2, waits) = (f.built.is_some(), f.poe2(), f.market.prices.is_none());
         let cats: Vec<Cat> = names::sections(self.kind, poe2).unwrap_or(&[]).iter().map(|s| s.cat).collect();

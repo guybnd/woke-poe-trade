@@ -12,8 +12,13 @@ use woke_filter_ui::{Disk, Editor, Filter, Market, SIZE};
 use woke_loot::Str;
 use woke_loot::cats::Kind;
 use woke_loot::clusters::NinjaLine;
-use woke_loot::compose::Snapshot;
+use woke_loot::compose::{Config, Snapshot};
+use woke_loot::cond;
+use woke_loot::currency::ItemEdit;
+use woke_loot::doc::Visibility;
 use woke_loot::economy::{Price, Prices2};
+use woke_loot::own_rules::OwnRule;
+use woke_loot::style::{Colour, Effect, Icon, Patch, Sound};
 use woke_loot::tuning::Game as LootGame;
 
 #[derive(Deserialize)]
@@ -43,7 +48,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str) }
+enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), Right(f32, f32), Set(fn(&mut Config)) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -64,10 +69,31 @@ const ONE: &[Shot] = &[
     ("unsaved", &[Click(906., 20.), Click(347., 132.)]),
     ("offline", &[Click(838., 742.)]),
     ("search", &[Click(838., 742.), Find("essence of h")]),
-    ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
-    ("rules-none", &[Go(Tab::Loot, Loot::OwnRules)]),
 ];
-const TWO: &[Shot] = ONE;
+/// Rules, what's always on, looks and the other tabs, after ONE in both games.
+const RULES: &[Shot] = &[
+    ("rules-none", &[Go(Tab::Loot, Loot::OwnRules)]),
+    ("rules-new", &[Click(630., 118.), Hover(5., 400.)]),
+    ("rules", &[Set(some_rules), Go(Tab::Loot, Loot::AlwaysOn), Go(Tab::Loot, Loot::OwnRules)]),
+    ("rules-menu", &[Right(400., 180.)]),
+    ("always", &[Key("escape"), Click(5., 400.), Set(some_edits), Go(Tab::Loot, Loot::AlwaysOn)]),
+    ("always-menu", &[Right(400., 200.)]),
+];
+/// One of every kind of condition, one off, one that can't be read.
+fn some_rules(c: &mut Config) {
+    let rule = |id: f64, name: &str, conditions| OwnRule { id, name: name.into(), on: true, conditions, visibility: Visibility::Show, patch: Patch { font_size: Some(42.), text: Some(Colour::new([255., 119., 0.], 255.)), border: Some(Some(Colour::new([255., 119., 0.], 255.))), sound: Some(Some(Sound { id: "2".into(), volume: 200. })), effect: Some(Some(Effect { color: "Orange".into(), temp: false })), icon: Some(Some(Icon { size: 0., color: "Orange".into(), shape: "Star".into() })), ..Patch::default() } };
+    c.rules = vec![
+        rule(1., "Good rings", vec![cond!("Class", "==", "Rings", "Amulets"), cond!("BaseType", "==", "Sapphire Ring", "Saphire Ring"), cond!("ItemLevel", ">=", "80"), cond!("Rarity", "<=", "Rare"), cond!("Corrupted", "", "False")]),
+        OwnRule { on: false, visibility: Visibility::Hide, ..rule(2., "No scrolls", vec![cond!("BaseType", "==", "Scroll of Wisdom")]) },
+        rule(3., "Not finished", vec![cond!("Class", "==")]),
+    ];
+}
+fn some_edits(c: &mut Config) {
+    let set = |step, min, supply| ItemEdit { step, min, supply, ..ItemEdit::default() };
+    let edits = &mut c.presets.currency;
+    for (name, e) in [("Orb of Chance", set(Some(4), None, None)), ("Scroll of Wisdom", set(Some(0), None, None)), ("Orb of Alchemy", set(None, Some(2), None)), ("Orb of Transmutation", set(None, None, Some(10.)))] { edits.items.insert(name.into(), e); }
+    edits.off_by.insert("currency".into(), vec![1]);
+}
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -84,7 +110,12 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
         }
         Wheel(x, y, by) => { w.dispatch_event(ScrollEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
         Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
-        Go(..) | Find(_) => {}
+        Right(x, y) => {
+            let p = at(x, y);
+            to(w, cx, p, None); w.draw(cx).clear(cx);
+            w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
+        }
+        Go(..) | Find(_) | Set(_) => {}
     }
 }
 
@@ -110,7 +141,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for (poe2, shots) in [(false, ONE), (true, TWO)] {
+            for poe2 in [false, true] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
@@ -129,13 +160,14 @@ fn main() {
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
                 settled(cx).await;
-                for (name, steps) in shots.iter().filter(|s| s.0.contains(&only)) {
+                for (name, steps) in ONE.iter().chain(RULES).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
                             match *s {
                                 Go(tab, page) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.search("".into(), cx); if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) } }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
+                                Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
                                 s => mouse(w, cx, s),
                             }
                         }).unwrap();

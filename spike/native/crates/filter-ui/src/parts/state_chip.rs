@@ -36,7 +36,7 @@ pub fn state_chip<T: Copy + PartialEq + 'static>(id: impl Into<SharedString>, ti
                     let (set, inner, v, lit) = (set.clone(), inner.clone(), o.value, Some(o.value) == now);
                     div().id(i).flex().items_start().gap(px(8.)).px(px(10.)).py(px(5.)).cursor_pointer().line_height(relative(1.35)).hover(|s| s.bg(PANEL_2)).when(lit, |d| d.bg(PANEL_2))
                         .child(div().w(px(12.)).pt(px(3.)).flex().justify_center().text_color(o.ink).child(icon(o.sign, XS)))
-                        .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).child(div().text_color(DIM).child(o.says)))
+                        .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).when(!o.says.is_empty(), |d| d.child(div().text_color(DIM).child(o.says))))
                         .on_click(move |_, w, cx| { inner.update(cx, |p, cx| p.close(cx)); if !lit { set(v, w, cx) } })
                 });
                 div().w(px(270.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)

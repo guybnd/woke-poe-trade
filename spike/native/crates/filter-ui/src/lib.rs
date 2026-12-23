@@ -2,6 +2,7 @@
 //! shows. Pages are in `pages`, what they're made of in `parts`; everything
 //! that needs no window (`edit`, `facts`, `price`, `scale`, `store`...) is
 //! plain Rust with tests of its own.
+pub mod always;
 pub mod drops;
 pub mod edit;
 pub mod facts;
