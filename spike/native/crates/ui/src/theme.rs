@@ -71,7 +71,7 @@ pub const XL: Pixels = px(18.);
 pub const NUM: &str = "Inter";
 pub const BODY: &str = "Fontin";
 pub const LABEL: &str = "Fontin SmallCaps";
-pub const ICONS: &str = "Font Awesome 6 Free";
+pub const ICONS: &str = "Font Awesome 6 Free Solid";
 
 static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
 
@@ -113,5 +113,5 @@ impl<T: Styled> Type for T {}
 
 /// A Font Awesome sign, as today's app uses.
 pub fn icon(code: char, size: Pixels) -> Div {
-    gpui::div().flex_none().font_family(ICONS).font_weight(FontWeight::BLACK).text_size(size).line_height(size).child(code.to_string())
+    gpui::div().flex_none().font_family(ICONS).font_weight(FontWeight::NORMAL).text_size(size).line_height(size).child(code.to_string())
 }
