@@ -18,5 +18,6 @@ history:
     user: Agent
     date: '2026-12-23T04:50:22.457Z'
     comment: Created ticket.
+    id: a-2026-12-23t04-50-22-457z
 ---
 Left over from WOKEPOET-1140. The Save box's saved search list in Map mods moves about 80 px as it is clicked on a slow machine. Tests: expedition-runeshape-hint:19, poe2-tools:15, tooltip-drag:134, trade-allowance:82.
