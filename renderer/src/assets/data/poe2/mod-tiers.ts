@@ -82,6 +82,9 @@ export class Poe2ModTiers {
   private readonly rolled = new Map<string, Poe2Mod[]>()
   private readonly revealed = new Map<string, Poe2Mod[]>()
 
+  // The kinds of gear of each class with the tags they need, for kindOf.
+  private kinds: Map<string, Array<{ key: string, tags: string[] | null }>> | null = null
+
   constructor (readonly file: Poe2ModTierFile) {}
 
   get built () { return this.file.built }
@@ -96,12 +99,18 @@ export class Poe2ModTiers {
       return Object.prototype.hasOwnProperty.call(classes, key) ? key : null
     }
     const cls = CLASS_OF[base.category]?.(base) ?? base.category
-    const tags = new Set(base.tags ?? [])
+    if (!this.kinds) {
+      this.kinds = new Map()
+      for (const [key, c] of Object.entries(classes)) {
+        const list = this.kinds.get(c.cls) ?? []
+        list.push({ key, tags: c.tag ? c.tag.split(',') : null })
+        this.kinds.set(c.cls, list)
+      }
+    }
     let untagged: string | null = null
-    for (const [key, c] of Object.entries(classes)) {
-      if (c.cls !== cls) continue
-      if (!c.tag) { untagged ??= key; continue }
-      if (c.tag.split(',').every(t => tags.has(t))) return key
+    for (const { key, tags } of this.kinds.get(cls) ?? []) {
+      if (!tags) { untagged ??= key; continue }
+      if (tags.every(t => base.tags?.includes(t))) return key
     }
     return untagged
   }

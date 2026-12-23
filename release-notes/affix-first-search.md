@@ -1,0 +1,1 @@
+- The first Ctrl+Space search after a start no longer pauses for a moment while affix names load, in both games.

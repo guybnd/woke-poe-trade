@@ -48,6 +48,22 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.snap(`price check stays ${game}`)
   })
 
+  test(`${game}: Ctrl + D on empty space brings the last check back, and lets go of Ctrl as it opens`, async ({ overlay, fakeApp }) => {
+    await start(overlay, false)
+    await overlay.copyItem(ITEM[game])
+    await expect(overlay.widget('price-check')).toBeVisible()
+    await expect.poll(() => fakeApp.overlayTakesClicks()).toBe(true)
+    fakeApp.focusGame(true)
+    await expect(overlay.widget('price-check')).toBeHidden()
+
+    fakeApp.hoverItem(null)
+    fakeApp.game.resetInputLog()
+    await overlay.pressHotkey('Ctrl + D')
+    expect(fakeApp.game.heldAfterHotkey).toEqual(['Ctrl'])
+    await expect(overlay.widget('price-check')).toBeVisible()
+    await expect.poll(() => fakeApp.game.letGo).toEqual(['D', 'Ctrl'])
+  })
+
   test(`${game}: the icon row is bottom middle, and stays where it's dragged`, async ({ overlay, fakeApp }) => {
     await start(overlay, true)
     const page = overlay.page
