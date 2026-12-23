@@ -39,7 +39,8 @@ const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // to the one players get since PR 1485.
 // 21,818 to 21,821 on purpose: Guy's own weights (2026-12-23) hide a plain
 // white Divine Crown at Soft, which the reference filter shows.
-const GAP_BUDGET = 21821
+// To 21,848 on purpose: from Uber no currency shows Small (Guy 2026-12-23).
+const GAP_BUDGET = 21848
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)

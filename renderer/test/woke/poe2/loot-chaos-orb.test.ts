@@ -31,8 +31,8 @@ describe('PoE 2 Loot tab in chaos', () => {
     const c = defaultCurrency()
     expect(c.rulers.currency).toEqual([0.1, 0.25, 1, 2.5, 10])
     for (const lv of [STRICT, VERY]) expect(stepStarts(scaled(c, lv), 'orbs2')).toEqual([0.1, 0.25, 1, 2.5, 10])
-    // Uber: Small doubles, Big to its floor.
-    expect(stepStarts(scaled(c, UBER), 'orbs2')).toEqual([0.2, 0.25, 1, 4, 10])
+    // Uber: Small is gone (it starts where Normal does), Big to its floor.
+    expect(stepStarts(scaled(c, UBER), 'orbs2')).toEqual([0.25, 0.25, 1, 4, 10])
     // A Chaos Orb (1c) is Decent at Very strict.
     const s = stepStarts(scaled(c, VERY), 'orbs2')
     expect(s[2] <= 1 && s[3] > 1).toBe(true)
@@ -42,7 +42,7 @@ describe('PoE 2 Loot tab in chaos', () => {
     lootGame.value = 'poe2'
     for (const lv of [3, 4]) expect(rulerSmallMult('currency', lv)).toBe(1)
     expect(rulerSmallMult('orbs2', 4)).toBe(1)
-    expect(rulerSmallMult('currency', 5)).toBe(2)
+    expect(rulerSmallMult('currency', 5)).toBe(2.5)
     // Other loot's Small follows Strictness.
     expect(rulerSmallMult('uniqplain', 4)).toBe(slotMult(4))
     lootGame.value = 'poe1'
