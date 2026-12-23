@@ -16,12 +16,24 @@ import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { activeGame } from '@/web/woke/game'
 import { ownTables } from '@/web/woke/loot-filter/own-lists'
 import { DEFAULTS_V, defaultsStamp } from '@/web/woke/loot-filter/defaults-stamp'
+import { WEIGHTS_V, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
 
-const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[], version: { value: '1.330.46' } }))
+const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[], version: { value: '1.330.46' }, noPresetRules: false }))
+
+vi.mock('@/web/woke/loot-filter/compose', async (original) => {
+  const real = await original<typeof import('@/web/woke/loot-filter/compose')>()
+  return {
+    ...real,
+    composeFilter: (...args: Parameters<typeof real.composeFilter>) => {
+      const out = real.composeFilter(...args)
+      return sent.noPresetRules ? { ...out, presetSig: '[]' } : out
+    }
+  }
+})
 
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: (name: string, args: Record<string, unknown>) => sent.host!.request(name, args) }))
 vi.mock('@/web/background/IPC', () => ({
@@ -70,6 +82,7 @@ beforeEach(() => {
   sent.host = host
   sent.chat = []
   sent.toasts = []
+  sent.noPresetRules = false
   sent.version.value = '1.330.46'
   P.lookup.value = (_, base) => ({ 'House of Mirrors': 1000, 'The Doctor': 900 } as Record<string, number>)[base] != null ? { chaos: 900, thin: false } : null
   P.updatedAt.value = Date.now()
@@ -172,6 +185,80 @@ function cases () {
     expect(store.userDirty()).toBe(true)
     expect(host.writes.slice(writes).filter(w => w.name === OUTPUT)).toEqual([])
     expect(host.files.get(OUTPUT)).toBe(saved)
+  })
+
+  // Saved by a release with an older WEIGHTS_V, then opened by this one, which
+  // moves the weights on load (normalizeLootFilterWidget).
+  async function savedWithOlderWeights () {
+    host.files.set('NeverSink.filter', SOURCE)
+    const config = widget({ sourceName: 'NeverSink.filter' })
+    config.presets.weights.on = true
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    config.presets.weights.v = WEIGHTS_V - 1
+    await first.save()
+    await settled()
+    expect(first.dirty.value).toBe(false)
+    scopes.splice(0).forEach(s => { s.stop() })
+    sent.version.value = '1.330.47'
+    config.presets.weights = normalizeWeights(config.presets.weights)
+    expect(config.presets.weights.v).toBe(WEIGHTS_V)
+    const writes = host.writes.length
+    return { config, wrote: () => host.writes.slice(writes).filter(w => w.name === OUTPUT) }
+  }
+  const reopen = async (config: LootFilterWidget) => {
+    const store = make(() => config)
+    await store.listFiles()
+    await store.load()
+    await settled()
+    return store
+  }
+
+  it('an update that moves the gear weights isn\'t a change of yours: written once, not unsaved', async () => {
+    const { config, wrote } = await savedWithOlderWeights()
+    const store = await reopen(config)
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+    expect(wrote().length).toBe(1)
+    await reopen(config)
+    expect(wrote().length).toBe(1)
+  })
+
+  it('a gear weight changed and not saved before such an update still reads as unsaved', async () => {
+    const { config, wrote } = await savedWithOlderWeights()
+    const r2 = config.presets.weights.mult.r2
+    config.presets.weights.mult.r2 = r2 + 3
+    const store = await reopen(config)
+    expect(store.userDirty()).toBe(true)
+    expect(store.dirty.value).toBe(true)
+    expect(wrote()).toEqual([])
+    // Put back, it's as saved again, and the update's own write goes ahead.
+    config.presets.weights.mult.r2 = r2
+    await settled()
+    expect(store.dirty.value).toBe(false)
+    expect(wrote().length).toBe(1)
+  })
+
+  it('any other change not saved before such an update still reads as unsaved', async () => {
+    const { config, wrote } = await savedWithOlderWeights()
+    const look = await reopen(reactive(JSON.parse(JSON.stringify(config))) as LootFilterWidget)
+    const edit = pickEdit(look)
+    scopes.splice(0).forEach(s => { s.stop() })
+    const before = wrote().length
+    config.edits = [{ ...edit, id: 1 }]
+    const store = await reopen(config)
+    expect(store.userDirty()).toBe(true)
+    expect(wrote().length).toBe(before)
+  })
+
+  it('the safety net turned off and not saved before an update still reads as unsaved', async () => {
+    const { config, wrote } = await savedWithOlderWeights()
+    config.safetyNet.on = false
+    config.savedExtraSig = 'saved-with-the-net-on'
+    const store = await reopen(config)
+    expect(store.dirty.value).toBe(true)
+    expect(wrote()).toEqual([])
   })
 
   it('the version IPC shows before the main process answers counts as none', async () => {
@@ -322,6 +409,59 @@ function cases () {
   })
 }
 
+// Up to 1.330.46 PoE 2 left out the boots switch's rule (`noPresetRules`).
+async function savedWithBootsLeftOut () {
+  host.files.set('NeverSink.filter', SOURCE)
+  const config = widget({ sourceName: 'NeverSink.filter' })
+  config.safetyNet.on = false
+  config.presets.msBoots.on = true
+  sent.noPresetRules = true
+  const first = make(() => config)
+  await first.listFiles()
+  await first.load()
+  await first.save()
+  await settled()
+  expect(first.dirty.value).toBe(false)
+  scopes.splice(0).forEach(s => { s.stop() })
+  sent.noPresetRules = false
+  sent.version.value = '1.330.47'
+  const writes = host.writes.length
+  const reopen = async () => {
+    const store = make(() => config)
+    await store.listFiles()
+    await store.load()
+    await settled()
+    return store
+  }
+  return { config, reopen, wrote: () => host.writes.slice(writes).filter(w => w.name === OUTPUT) }
+}
+
+function bootsCases () {
+  it('the boots rule an update brings is written once by itself', async () => {
+    const { reopen, wrote } = await savedWithBootsLeftOut()
+    const store = await reopen()
+    expect(wrote().length).toBe(1)
+    expect(wrote()[0].text).toContain('msboots')
+    expect(store.dirty.value).toBe(false)
+    await reopen()
+    expect(wrote().length).toBe(1)
+  })
+
+  it('it waits while a preset, the net or the Strictness is changed and not saved', async () => {
+    for (const change of [
+      (c: LootFilterWidget) => { c.presets.bigger.on = !c.presets.bigger.on },
+      (c: LootFilterWidget) => { c.safetyNet.on = true },
+      (c: LootFilterWidget) => { c.savedLevel = c.neversink.level + 1; c.ownBase = true }
+    ]) {
+      const { config, reopen, wrote } = await savedWithBootsLeftOut()
+      change(config)
+      await reopen()
+      expect(wrote()).toEqual([])
+      scopes.splice(0).forEach(s => { s.stop() })
+    }
+  })
+}
+
 describe('new shipped defaults reach the file by themselves: PoE 1', () => {
   cases()
 
@@ -342,4 +482,5 @@ describe('new shipped defaults reach the file by themselves: PoE 2', () => {
   beforeAll(async () => { await setupPoe2Filter(); ownTables.value = poe2.own; lootGame.value = 'poe2'; activeGame.value = 'poe2' })
   afterAll(() => { lootGame.value = 'poe1'; activeGame.value = 'poe1'; ownTables.value = null })
   cases()
+  bootsCases()
 })
