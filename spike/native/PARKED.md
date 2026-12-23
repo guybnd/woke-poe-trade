@@ -104,10 +104,10 @@ Much of `native-spike-loot-rules` may therefore not be worth finishing: compare 
 Most come from reading the code and were not reproduced. Worth a look before or during the cut.
 
 **Price check**
-- Normal Blighted and Blight-ravaged maps can't be price checked (`create-item-filters.ts:181` throws).
+- Normal Blighted and Blight-ravaged maps can't be price checked when their text names no area (`create-item-filters.ts:181` throws). Seen when running today's code.
 - PoE 2 elemental damage mods get Harvest swap and Flip with PoE 1 prices.
 - The PoE 2 search silently drops filters it doesn't know.
-- Grouping a seller's listings shows NaN when one has no stack size.
+- Grouping a seller's listings shows NaN when one has no stack size. Seen when running today's code.
 - The first grouping folds a seller's last two rows even at different prices.
 - The trade cache key has no game in it.
 - Nothing fills `measuredDrivers` (`price-insight/check-state.ts:23`), so "measured with trade searches" never shows.
@@ -115,9 +115,8 @@ Most come from reading the code and were not reproduced. Worth a look before or 
 - The map strip doesn't show on a fresh profile until Map mods has been used once.
 
 **Loot filter**
-- PoE 2 own rules using Waystone tier, Twice corrupted, Enchanted or Explicit mod are left out of the written filter without a word (`OwnRulesPage.vue` reads them with PoE 1's list).
-- "Always on" lists the other game's sections too (`always-on.ts`, about line 53).
-- A fresh profile starts with "extra socket" pinned, so "Defaults" shows with nothing changed, and pressing it clears the pin (`weight-settings.ts:369`, `WeightsTab.vue:668` and `:734`).
-- The movement speed boots toggle writes nothing.
+- PoE 2 own rules using Waystone tier, Twice corrupted, Enchanted or Explicit mod are left out of the written filter: `compose.ts:272` checks them against PoE 1's list. Rechecked on master, 24 December.
+- A fresh profile starts with "extra socket" pinned, so "Defaults" shows with nothing changed, (`WeightsTab.vue:674` counts any pin as a change). Rechecked on master, 24 December.
+- PoE 2: the movement speed boots toggle writes nothing.
 - Hand edits to the written filter are overwritten without a warning.
 - Moving a special map's only base out of its tier can leave an empty `BaseType ==`.
