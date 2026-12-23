@@ -2,7 +2,7 @@
   <!-- The frame is always placed; nothing inside runs (no build reads, no
        mod data) until the first time it's opened. -->
   <Widget :config="config" move-handles="corners" :inline-edit="false" readonly :removable="false">
-    <WatchersEyeWindow v-if="opened" :config="config" />
+    <WatchersEyeWindow v-if="opened" :key="taken" :config="config" />
     <span v-else class="sr-only">Watcher's Eye finder</span>
   </Widget>
 </template>
@@ -14,7 +14,7 @@ export default { widget: widgetWatchersEyeSpec }
 </script>
 
 <script setup lang="ts">
-import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, inject, shallowRef, toRaw, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
@@ -46,6 +46,11 @@ onSavedOpen(WATCHERS_EYE_TYPE, (name) => {
   props.config.focus = name
   wm.show(props.config.wmId)
 })
+
+// A save in Settings replaces the whole config, and the window keeps hold of
+// the one it opened with: start it again on the new one, or picks go nowhere.
+const taken = shallowRef(0)
+watch(() => toRaw(props.config), () => { taken.value++ })
 
 const opened = shallowRef(false)
 watch(() => props.config.wmWants, (w) => { if (w === 'show') opened.value = true }, { immediate: true })
