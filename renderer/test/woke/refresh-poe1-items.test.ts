@@ -144,6 +144,10 @@ describe('refresh-poe1-items', () => {
     expect(again.report.skipped.mixedClass).toEqual(['Mycelium Core (Jewel)'])
   })
 
+  it('remembers what one short reply leaves out, so it doesn\'t come back as new', () => {
+    const short = tradeItems.map((g: any) => ({ ...g, entries: g.entries.slice(1) }))
+    expect(refreshItems(lines, { bases, tradeItems: short, tradeStatic, categories, gemLevels, seen: ['|Long Gone'] }).seen).toContain('|Long Gone')
+  })
   it('a second refresh with the new list as seen adds nothing', () => {
     const again = refreshItems(lines, { bases, tradeItems, tradeStatic, categories, gemLevels, seen: tradeKeys(tradeItems) })
     expect(again.lines).toEqual(lines)

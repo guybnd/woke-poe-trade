@@ -9,6 +9,11 @@
     <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
+      <div v-if="section.fields" :class="$style.fields">
+        <label v-for="f in section.fields" :key="f.label" class="w-chip" :class="[$style.field, { on: f.value != null }]" :data-card-field="f.label">{{ f.label }}
+          <input type="number" min="1" :max="f.max" placeholder="any" :value="f.value ?? ''" @change="setField(f, $event)" @keydown="fieldKey">
+        </label>
+      </div>
       <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
       <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="$style.row">
@@ -70,7 +75,7 @@ import TipInline from '../ui/tooltip/TipInline.vue'
 import TierLadder from '../ui/tooltip/TierLadder.vue'
 import { computed, ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
-import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
+import type { LookupAction, LookupCard, LookupField, LookupSection, LookupTableRow } from './lookups/types'
 
 const props = defineProps<{ card: LookupCard, divine: number | null, craft?: 'base' | 'unique' | null, craftKey?: string | null }>()
 
@@ -123,7 +128,22 @@ function tableCells (row: LookupTableRow, priceAt?: number) {
 }
 // "15–25" or "12–14 / 8–9" stays on one line; words may wrap.
 const isNumber = (cell: unknown) => typeof cell === 'string' && /^[-\d.–\s/]+$/.test(cell)
-defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'craft', ev: MouseEvent): void }>()
+const emit = defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'done'): void, (e: 'craft', ev: MouseEvent): void }>()
+// A number box: the search again with its number, once typed in full (Enter, the arrows or leaving it).
+function setField (f: LookupField, e: Event) {
+  const el = e.target as HTMLInputElement
+  const n = Math.round(Number(el.value))
+  const value = el.value.trim() === '' || !(n > 0) ? null : Math.min(n, f.max)
+  el.value = value == null ? '' : String(value)
+  emit('act', { label: f.label, search: f.search(value), keep: true })
+}
+function fieldKey (e: KeyboardEvent) {
+  // The number typed: the search takes it, and the keyboard goes back to the search box.
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  ;(e.target as HTMLInputElement).blur()
+  emit('done')
+}
 // An item card prices here when its Enter action is a price check.
 const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.actions[0]
 </script>
@@ -132,6 +152,9 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .title { display: flex; align-items: center; gap: var(--w-s2); margin-bottom: var(--w-s2); font-size: var(--w-fs-lg); }
 .section { margin-top: var(--w-s2); }
 .label { font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
+.fields { display: flex; flex-wrap: wrap; gap: var(--w-s2); margin: 4px 0; }
+.field { gap: 6px; }
+.field input { width: 3.2em; background: transparent; border: 0; outline: 0; color: var(--w-fg); font: inherit; font-family: var(--w-num); text-align: right; }
 .text { margin: 4px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s3); min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
 /* A long text value (a quest item's use or drop line) wraps before it squeezes the label to "U.". */

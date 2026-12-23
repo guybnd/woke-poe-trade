@@ -122,7 +122,7 @@
 <script lang="ts">
 import { defineComponent, PropType, computed, watch, ComputedRef, Ref, ShallowRef, shallowRef, shallowReactive, reactive, inject, readonly, onUnmounted } from 'vue'
 import { coinSrc } from '@/web/woke/ui/coins'
-import { useResizeObserver } from '@vueuse/core'
+import { useWidth } from '@/util/vue'
 import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import { BulkSearch, execBulkSearch, createTradeRequest, PricingResult, bulkWhisper } from './pathofexile-bulk'
@@ -399,8 +399,7 @@ export default defineComponent({
     })
     // The Seller column names the cheapest seller where the window has room for it.
     const tableBox = shallowRef<HTMLElement | null>(null)
-    const boxWidth = shallowRef(0)
-    useResizeObserver(tableBox, (entries) => { boxWidth.value = entries[0].contentRect.width })
+    const boxWidth = useWidth(tableBox)
     const wide = computed(() => boxWidth.value >= WIDE_PX)
     const maxStock = computed(() => Math.max(1, ...steps.value.map(s => s.ninja ? 0 : s.stock)))
     // Square root, so a step of 1 still shows beside one of 1400.

@@ -1182,6 +1182,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Our own base ranks, read by the gear rules: there before the first build.
     await loadBaseRanks()
     if (seq !== loadSeq) return
+    recallNewFile().catch(() => {})
     // NeverSink is retired for good (Guy 2026-12-01, WOKEPOET-764): a filter
     // still on NeverSink from GitHub moves onto our own, once (it keeps
     // its file name: neversink.on now only names the file).
@@ -1545,17 +1546,31 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
   }
 
-  // Files this app created since it started: the game may not list them yet.
+  // Files this app created while the game ran: the game may not list them yet.
   // Only a Reload press sends "/itemfilter" for one, and only once you've been
   // told about the refresh it needs first.
   const unlisted = ref<Array<{ file: string, told: boolean }>>([])
   const unlistedFile = (name: string) => unlisted.value.find(u => u.file === name.toLowerCase())
   function listed (name: string) {
-    if (unlistedFile(name)) unlisted.value = unlisted.value.filter(u => u.file !== name.toLowerCase())
+    if (!unlistedFile(name)) return
+    unlisted.value = unlisted.value.filter(u => u.file !== name.toLowerCase())
+    hostRequest('filter-unlisted', { dir: cfg().folder, name, listed: true }).catch(() => {})
   }
   function notListed (name: string) {
-    listed(name)
-    unlisted.value = [...unlisted.value, { file: name.toLowerCase(), told: false }]
+    unlisted.value = [...unlisted.value.filter(u => u.file !== name.toLowerCase()), { file: name.toLowerCase(), told: false }]
+  }
+  // Made before the app restarted, with the same game still open: the Reload
+  // card comes back with its steps.
+  async function recallNewFile () {
+    const name = outputName(cfg())
+    if (unlistedFile(name)) return
+    const res = await hostRequest('filter-unlisted', { dir: cfg().folder, name }).catch(() => null)
+    if (!res?.unlisted || unlistedFile(name)) return
+    notListed(name)
+    if (cfg().reloadViaChat && name === outputName(cfg())) holdReload()
+    // Refreshed since, and the game has loaded it.
+    await readGameFilter()
+    if (!unlistedFile(name)) pendingReload.value = false
   }
   // The file we save to is one of them.
   const newInGame = computed(() => unlistedFile(outputName(cfg())) != null)

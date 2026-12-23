@@ -7,7 +7,7 @@ import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
-import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
+import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
@@ -57,6 +57,7 @@ const handlers: Partial<WokeHandlers> = {
   'filter-list': listFilters,
   'filter-read': readFilter,
   'filter-write': writeFilter,
+  'filter-unlisted': async (args) => await filterUnlisted(args),
   'filter-folder': showFilterFolder,
   'filter-sounds': listSounds,
   'filter-sound-read': readSound,

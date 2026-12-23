@@ -1,12 +1,12 @@
 import type { IpcEvent, IpcEventPayload, UpdateInfo, HostState, ConfigNotice } from '@ipc/types'
 import { shallowRef } from 'vue'
-import Sockette from 'sockette'
+import { LastingSocket } from '@/util/socket'
 
 const MAX_LOG_CHARS = 256 * 1024
 
 class HostTransport {
   private evBus = new EventTarget()
-  private socket!: Sockette
+  private socket!: LastingSocket
   logs = shallowRef('')
   version = shallowRef('0.0.00000')
   updateInfo = shallowRef<UpdateInfo>({ state: 'initial' })
@@ -28,14 +28,12 @@ class HostTransport {
     this.onEvent('MAIN->CLIENT::updater-state', (info) => {
       this.updateInfo.value = info
     })
-    await new Promise((resolve) => {
+    await new Promise<void>((resolve) => {
       const protocol = (window.location.protocol === 'https:') ? 'wss:' : 'ws:'
       const role = window.location.hash === '#setup' ? '?role=setup' : ''
-      this.socket = new Sockette(`${protocol}//${window.location.host}/events${role}`, {
-        onmessage: (e) => {
-          this.selfDispatch(JSON.parse(e.data))
-        },
-        onopen: resolve
+      this.socket = new LastingSocket(`${protocol}//${window.location.host}/events${role}`, {
+        message: (data) => { this.selfDispatch(JSON.parse(data)) },
+        open: resolve
       })
     })
     this.connected = true
