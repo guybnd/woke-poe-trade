@@ -21,7 +21,6 @@ use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
 use woke_panel::bulk_table::BulkTable;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
-use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, Sources, UNSUPPORTED, View, is_retired};
@@ -643,7 +642,7 @@ impl Render for Overlay {
                                 }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
                             .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH)).child(s)))
                     }
-                    Shown::Card { card, mouse, size, .. } => {
+                    Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
                         let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
                         let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP) };
