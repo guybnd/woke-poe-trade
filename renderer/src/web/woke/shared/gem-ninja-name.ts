@@ -23,7 +23,7 @@ export function imbuedSupport (refs: readonly string[]): string | null {
 type GemBase = Pick<BaseType, 'refName' | 'gem'>
 
 // The gem's own poe.ninja name. A Vaal gem's copy names both its forms (the
-// name line and a section, Parser.ts parseVaalGem: item.info and
+// name line and a section, parser/number-steps.ts vaalGem: item.info and
 // item.vaalGem, either way round): a Vaal form and a transfigured one make
 // poe.ninja's "Vaal <base> (<transfigured>)".
 // UNVERIFIED: no real copy of a Vaal transfigured gem has been seen. This

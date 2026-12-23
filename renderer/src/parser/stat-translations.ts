@@ -143,12 +143,13 @@ function splitNumbers (line: string): { between: string[], numbers: LineNumber[]
 const MOST_NUMBERS = 4
 
 // Which of a line's numbers may be the stat's (its #), fewest first: the rest
-// are words. No stat has three of four.
+// are words. No stat has three of four. Of two, the second is tried first.
 function numberChoices (count: number): number[][] {
   const choices: number[][] = [[]]
   for (let at = 0; at < choices.length; at += 1) {
     for (let i = (choices[at].at(-1) ?? -1) + 1; i < count; i += 1) choices.push([...choices[at], i])
   }
+  if (count === 2) return [[], [1], [0], [0, 1]]
   return choices.filter(c => count < 4 || c.length !== 3)
 }
 const CHOICES = Array.from({ length: MOST_NUMBERS + 1 }, (_, count) => numberChoices(count))
@@ -200,15 +201,16 @@ function readStat (
 }
 
 function rollOf ({ stat, matcher }: StatMatch, numbers: LineNumber[], unscalable: boolean): ParsedStat['roll'] {
+  // "#% reduced" is the stat's negative side.
+  let sign = matcher.negate ? -1 : 1
   if (!numbers.length) {
     if (!matcher.value) return undefined
-    // A wording that stands for a number: "Curse Enemies with an additional Curse".
+    // A wording that stands for a number, sign and all: "Curse Enemies with an additional Curse".
+    sign = 1
     const { value } = matcher
     numbers = [{ text: '', roll: value, decimal: false, bounds: { min: value, max: value } }]
   }
 
-  // "#% reduced" is the stat's negative side.
-  const sign = matcher.negate ? -1 : 1
   let legacy = false
   const rolls = numbers.map(({ roll, bounds, decimal }) => {
     const value = roll * sign

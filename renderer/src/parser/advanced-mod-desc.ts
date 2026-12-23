@@ -137,7 +137,8 @@ export function groupLinesByMod (lines: string[]): Array<{ modLine: string, stat
   return mods
 }
 
-const LINE_MARKS: Array<[string, ModifierType]> = [
+// Asked for when used: modifiers.ts loads this file before its own kinds exist.
+const lineMarks = (): Array<[string, ModifierType]> => [
   [SCOURGE_LINE, ModifierType.Scourge],
   [ENCHANT_LINE, ModifierType.Enchant],
   [IMPLICIT_LINE, ModifierType.Implicit]
@@ -145,7 +146,7 @@ const LINE_MARKS: Array<[string, ModifierType]> = [
 
 /** The kind a plain copy's section is marked with, and its lines without the mark. */
 export function parseModType (lines: string[]): { modType: ModifierType, lines: string[] } {
-  const found = LINE_MARKS.find(([mark]) => lines.some(line => line.endsWith(mark)))
+  const found = lineMarks().find(([mark]) => lines.some(line => line.endsWith(mark)))
   if (!found) throw new Error('No line says what kind of mod it is')
   const [mark, modType] = found
   return { modType, lines: lines.map(line => line.endsWith(mark) ? line.slice(0, -mark.length) : line) }

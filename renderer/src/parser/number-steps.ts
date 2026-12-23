@@ -69,8 +69,8 @@ export const talismanTier: SectionStep = {
 
 // The level an item needs. PoE 1 copies it as a section of its own,
 // "Requirements:" then "Level: 68"; PoE 2 (and newer PoE 1 copies) on one line,
-// "Requires: Level 65, 121 (unmet) Str". English copies only. Runs after every
-// other section step, so it only takes the section nothing else wanted.
+// "Requires: Level 65, 121 (unmet) Str". English copies only. Runs after the
+// other sections with a number, so it only takes one none of them wanted.
 const REQUIRED_LEVEL = /^(?:Requires: )?Level:? (\d+)/
 export const requirements: SectionStep = {
   read (section, item) {

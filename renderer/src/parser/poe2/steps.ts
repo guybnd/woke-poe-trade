@@ -9,7 +9,7 @@ import { propBase, QUALITY_STATS } from '../calc-q20'
 import type { GameReader } from '../Parser'
 import type { ItemStep, ParserState, ParserStep, SectionStep } from '../steps'
 import * as name from '../name-steps'
-import { flask, labelled, leadingInt, readLabels } from '../number-steps'
+import { dustValue, flask, labelled, leadingInt, readLabels } from '../number-steps'
 import { MOD_STEPS, NUMBER_STEPS } from '../poe1-steps'
 
 // ---------------------------------------------------------------- text pass
@@ -326,7 +326,8 @@ export const POE2_STEPS: readonly ParserStep[] = [
   parseSpirit,
   markFracturedAndDesecrated,
   markModOrigins,
-  markCorruptionEnchants
+  markCorruptionEnchants,
+  dustValue
 ]
 
 export const POE2_READER: GameReader = { steps: POE2_STEPS, prepare }
