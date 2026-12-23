@@ -25,6 +25,15 @@ const CSS: Record<string, string> = {
   // A search that found nothing says nothing about the feature.
   'no results': '#price-window div:has(> .w-pc-toolbar) { display: none !important; }',
   'no tooltip': '[role="tooltip"] { display: none !important; }',
+  // Tooltips kept on screen, without the search they came from.
+  'only kept tooltips': '[id^="widget-"] { visibility: hidden !important; } [data-tip-parked] { visibility: visible !important; }',
+  // A dock card on its own, and the glance bar on its own.
+  'no glance bar': '[data-glance-bar], [data-dock-shelf] { display: none !important; }',
+  'no dock': '[data-dock-row], [data-dock] { visibility: hidden !important; }',
+  // The one that stays, without what opened over it.
+  'pinned tooltip': '[role="tooltip"]:not([data-tip-pinned]) { display: none !important; }',
+  // The Craft window as a player can size it: its lists in one column, readable on a card.
+  'narrow craft': '[data-craft] { width: 62rem !important; }',
   // Quick search with one short answer.
   'low search': '[data-w-panel]:has([data-search-palette]) { height: 21rem !important; }',
   'mid search': '[data-w-panel]:has([data-search-palette]) { height: 29rem !important; }'
@@ -136,7 +145,9 @@ export async function saveSiteSnap (page: Page, spec: string, name: string, extr
 
 // Quick search opens wide enough for a 1920 px screen; on a website's card
 // that is unreadable. This is the window as a player can size it.
-const SITE_CSS = '[data-w-panel]:has([data-search-palette]) { width: 47rem !important; height: 38rem !important; }'
+const SITE_CSS = '[data-w-panel]:has([data-search-palette]) { width: 47rem !important; height: 38rem !important; }' +
+  // A key pressed after a click draws the keyboard's focus frame around the button.
+  ' :is(button, a, [role="tab"]):focus-visible { outline: none !important; }'
 
 // The specs' PoE 2 league (poe2-world.ts), and the one poe.ninja's prices come from.
 const POE2_LEAGUE = 'Dawn of the Hunt'

@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
-import { POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
 import { liveExchange } from './ninja-exchange-route'
 import { liveDense } from './site-dress'
 import { liveNinjaPoe2, siteDir } from './site-snap'
@@ -23,6 +23,16 @@ type Game = 'poe1' | 'poe2'
 const GAMES: Game[] = ['poe1', 'poe2']
 const SLOW = { timeout: 30_000 }
 const away = (overlay: Overlay) => overlay.page.mouse.move(1900, 1070)
+
+// The specs' PoE 2 world with today's prices: poe.ninja's recorded lists come
+// off, so every scene has one divine rate and `worth` below agrees with it.
+async function routePoe2 (overlay: Overlay, opts?: Parameters<typeof recordedPoe2>[1]) {
+  const trade = await recordedPoe2(overlay, opts)
+  await overlay.page.unroute('**/poe.ninja/poe2/api/economy/exchange/current/overview*')
+  await overlay.page.unroute('**/poe.ninja/poe2/api/economy/stash/current/item/overview*')
+  return trade
+}
+const livePoe1 = (page: Page) => page.route('**/dense/overviews*', async route => route.fulfill({ json: await liveDense() }))
 
 async function backdrop (overlay: Overlay, file: string) {
   const data = fs.readFileSync(path.join(FIXTURES, 'screens', 'frames', file)).toString('base64')
@@ -104,7 +114,7 @@ for (const game of GAMES) {
     }).toPass(SLOW)
     await overlay.searchReady(game)
     const kept = page.locator('[data-tip-parked]')
-    const [a, b] = game === 'poe1' ? ['Headhunter', 'Mageblood'] : ['Headhunter', 'Ingenuity']
+    const [a, b] = game === 'poe1' ? ['Headhunter', "Ryslatha's Coil"] : ['Headhunter', 'Ingenuity']
     const drag = async (from: Locator, to: { x: number, y: number }) => {
       const h = (await from.locator('header').first().boundingBox())!
       await page.mouse.move(h.x + 20, h.y + h.height / 2)
@@ -136,12 +146,13 @@ for (const game of GAMES) {
     // Each alert a little under or over today's price, as you would set it.
     const rows: Array<[type: string, list: string, name: string, side: 'aboveDiv' | 'belowDiv', by: number]> = game === 'poe1'
       ? [['Currency', '', 'Orb of Annulment', 'belowDiv', 0.9], ['Currency', '', 'Exalted Orb', 'aboveDiv', 1.15], ['UniqueArmour', '', "Kaom's Heart", 'belowDiv', 0.8], ['Currency', '', 'Ancient Orb', 'aboveDiv', 0.95], ['UniqueAccessory', '', 'Presence of Chayula', 'belowDiv', 0.85]]
-      : [['UniqueAccessory', 'UniqueAccessories', 'Astramentis', 'belowDiv', 0.85], ['UniqueAccessory', 'UniqueAccessories', 'Original Sin', 'aboveDiv', 0.95], ['UniqueArmour', 'UniqueArmours', 'Morior Invictus', 'belowDiv', 0.9], ['UniqueJewel', 'UniqueJewels', 'Heart of the Well', 'aboveDiv', 1.15]]
+      : [['UniqueAccessory', 'UniqueAccessories', 'Astramentis', 'belowDiv', 0.85], ['UniqueAccessory', 'UniqueAccessories', 'Original Sin', 'aboveDiv', 0.95], ['UniqueAccessory', 'UniqueAccessories', 'The Taming', 'belowDiv', 0.9], ['UniqueJewel', 'UniqueJewels', 'Heart of the Well', 'aboveDiv', 1.15]]
     // Alerts read in chaos or exalts under a divine: whole ones.
     const perDiv = await small(game)
     const watchlist = []
     for (const [type, list, name, side, by] of rows) watchlist.push({ type, name, variant: '', [side]: Math.max(1, round(await worth(game, list || type, name) * by * perDiv)) / perDiv })
     if (game === 'poe2') await routePoe2(overlay)
+    else await livePoe1(overlay.page)
     const state = { watchlist, minDiv: 0, typeFilter: '' }
     await overlay.boot({
       game,
@@ -235,6 +246,63 @@ test('poe2: Flips, what to sell for, at today\'s prices', async ({ overlay }) =>
   await overlay.page.waitForTimeout(4000)
   await away(overlay)
   await overlay.snap('poe2 sell for today')
+  // The same row dragged out of the window.
+  const { page } = overlay
+  const row = panel.locator('[data-sell-row] [data-item-tip]').first()
+  const r = (await row.boundingBox())!
+  const p = (await panel.locator('[data-w-panel]').first().boundingBox())!
+  await page.mouse.move(r.x + 20, r.y + r.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(p.x + p.width + 60, p.y + 60, { steps: 12 })
+  await page.mouse.up()
+  await expect(page.locator('[data-item-price-pin] [data-pin-price]')).toBeVisible()
+  await away(overlay)
+  await page.waitForTimeout(600)
+  await overlay.snap('poe2 drag to pin today')
+})
+
+test('poe2: an evening of maps in Map history', async ({ overlay }) => {
+  const MIN = 60_000
+  // Area, name, area level (79 is tier 15), minutes in it, deaths.
+  const maps: Array<[string, string, number, number, number]> = [
+    ['MapVaalFactory', 'Vaal Factory', 79, 6, 0], ['MapSteppe', 'Steppe', 78, 5, 0], ['MapRiverhold', 'Riverhold', 79, 7, 1], ['MapGrimhaven', 'Grimhaven', 79, 4, 0],
+    ['MapRazedFields', 'Razed Fields', 80, 5, 0], ['MapVaalCity', 'Vaal City', 79, 8, 2], ['MapRugosa', 'Rugosa', 79, 5, 0], ['MapCrypt', 'Crypt', 80, 6, 0]
+  ]
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-session-analytics', wmWants: 'show' as const }], overlayActive: true })
+  let t = Date.now() - (maps.reduce((n, m) => n + m[3] + 1.5, 0) + 3) * MIN
+  const hideout = () => enter('HideoutFelled', 'Felled Hideout', 65, 1, new Date(t))
+  const lines = [...hideout(), info(': Tarnhollow (Titan) is now level 92', new Date(t + 1000))]
+  for (const [i, [id, name, level, mins, deaths]] of maps.entries()) {
+    t += 1.5 * MIN
+    lines.push(...enter(id, name, level, 20 + i, new Date(t)))
+    for (let d = 0; d < deaths; d++) lines.push(info(': Tarnhollow has been slain.', new Date(t + (d + 2) * MIN)))
+    t += mins * MIN + i * 7000
+    lines.push(...hideout())
+  }
+  await overlay.log(lines)
+  const panel = overlay.widget('woke-session-analytics')
+  await panel.getByRole('tab', { name: 'Map history' }).click()
+  await expect(panel.locator('[data-map-row]').nth(5)).toBeVisible(SLOW)
+  await away(overlay)
+  await overlay.page.waitForTimeout(600)
+  await overlay.snap('poe2 maps this evening')
+})
+
+test('poe2: the campaign guide a few zones in', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-campaign', wmWants: 'show' }], overlayActive: true })
+  const t = Date.now() - 40 * 60_000
+  const at = (min: number) => new Date(t + min * 60_000)
+  await overlay.log([
+    ...enter('G1_1', 'The Riverbank', 1, 1, at(0)), info(': Tarnhollow (Warrior) is now level 2', at(4)),
+    ...enter('G1_town', 'Clearfell Encampment', 15, 1, at(6)), ...enter('G1_2', 'Clearfell', 2, 2, at(9)), info(': Tarnhollow (Warrior) is now level 5', at(18)),
+    ...enter('G1_4', 'The Grelwood', 4, 3, at(22))
+  ])
+  const icon = overlay.dockIcon('campaign')
+  await expect(icon).toBeVisible(SLOW)
+  await overlay.hoverDockIcon('campaign')
+  await expect(icon).toContainText('The Grelwood')
+  await overlay.page.waitForTimeout(600)
+  await overlay.snap('poe2 campaign in the Grelwood')
 })
 
 test('poe1: an unidentified jewel, one of many', async ({ overlay, fakeApp }) => {
@@ -435,7 +503,7 @@ test('poe2: Boss runs, a boss opened', async ({ overlay }) => {
   const panel = overlay.widget('woke-boss-runs')
   await expect(panel.getByText('Needs data')).toBeVisible(SLOW)
   await overlay.page.waitForTimeout(2000)
-  await panel.getByText('Xesht, We That Are One', { exact: true }).first().click()
+  await panel.getByText('The King in the Mists', { exact: true }).first().click()
   await overlay.page.waitForTimeout(800)
   await away(overlay)
   await overlay.snap('poe2 boss runs, a boss')
@@ -554,3 +622,59 @@ test('poe2: Net worth and Listed from the public tabs', async ({ overlay, fakeAp
     await overlay.snap('poe2 your listings')
   } finally { fakeApp.site.reply = null }
 })
+
+test('poe2: the Genesis Tree\'s mods for a ring', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'), 'Alt + C')
+  const win = overlay.widget('woke-craft')
+  const pools = win.locator('[data-craft-side="prefix"] [data-craft-pool^="Genesis"]')
+  await expect(pools).toHaveCount(2, SLOW)
+  for (const pool of await pools.all()) {
+    const row = pool.locator('[data-craft-pool-row]').first()
+    if (!await row.isVisible()) await pool.locator('[data-craft-fold]').first().click()
+    await expect(row).toBeVisible()
+  }
+  await away(overlay)
+  await overlay.page.waitForTimeout(600)
+  await overlay.snap('poe2 genesis tree mods')
+})
+
+// Bulk sellers of Orbs of Annulment, a little dearer row by row (site-dress.ts
+// puts them at today's price and names them).
+const BULK: Array<[by: number, stock: number]> = [[100, 12], [100, 6], [101, 40], [102, 25], [102, 9], [104, 60], [105, 18], [107, 120], [110, 33], [110, 75], [115, 200], [120, 48]]
+const annul = (game: Game) => `Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 3/${game === 'poe1' ? 20 : 10}\n--------\nRemoves a random modifier from an item\n--------\nRight click this item then left click on a magic or rare item to apply it.`
+for (const game of GAMES) {
+  test(`${game}: bulk offers for a stack of orbs`, async ({ overlay }) => {
+    const small = game === 'poe1' ? 'chaos' : 'exalted'
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.page.route(game === 'poe1' ? '**/api/trade/exchange/**' : '**/api/trade2/exchange/**', async route => {
+      const { have, want } = JSON.parse(route.request().postData() ?? '{}').query
+      const rows = BULK.flatMap(([amount, stock], i) => [small, 'divine'].filter(pay => have.includes(pay) && (pay === small || i < 4)).map(pay => ({
+        id: `${pay}${i}`,
+        item: null,
+        listing: {
+          indexed: new Date().toISOString(),
+          account: { name: `${pay}${i}#1`, lastCharacterName: `${pay}${i}c`, online: { league: 'x' } },
+          offers: [{ exchange: { currency: pay, amount, whisper: '' }, item: { currency: want[0], amount: 1, stock, id: `${pay}${i}`, whisper: '' } }],
+          whisper: ''
+        }
+      })))
+      await route.fulfill({
+        headers: { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' },
+        json: { id: 'xq', total: rows.length, result: Object.fromEntries(rows.map(r => [r.id, r])) }
+      })
+    })
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    const card = overlay.page.getByTestId('instant-ninja-card')
+    await expect(async () => {
+      await overlay.copyItem(annul(game))
+      await expect(card).toBeVisible({ timeout: 1500 })
+    }).toPass(SLOW)
+    await overlay.page.keyboard.press('Space')
+    await expect(overlay.widget('price-check').getByTestId('bulk-each').nth(4)).toBeVisible(SLOW)
+    await overlay.page.waitForTimeout(1500)
+    await away(overlay)
+    await overlay.snap(`${game} bulk offers`)
+  })
+}

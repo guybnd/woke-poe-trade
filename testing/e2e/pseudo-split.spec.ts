@@ -1,6 +1,7 @@
 // Splitting a pseudo total into its mods from the chip, and the stat rows'
 // right-click menu. Neither searches.
 import { test, expect } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test('the Pseudo chip splits a total into its mods and folds them back', async ({ overlay }) => {
   const searches: string[] = []
@@ -35,6 +36,28 @@ test('the Pseudo chip splits a total into its mods and folds them back', async (
   await chip.click()
   await expect(fireRow).toHaveCount(0)
   expect(searches).toEqual([])
+})
+
+test('poe2: a total opens into its mods and folds them back', async ({ overlay }) => {
+  const { searches } = await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  await expect(panel).toContainText('total maximum Life', { timeout: 30_000 })
+  const fire = panel.getByRole('button', { name: /^\+?37% to Fire Resistance$/ })
+  await expect(fire).toHaveCount(0)
+  const before = searches.length
+  const chip = panel.locator('button[title^="Split into"]').first()
+  await chip.click()
+  await expect(fire).toHaveCount(1)
+  await expect(panel.getByRole('button', { name: /^\+?34% to Cold Resistance$/ })).toHaveCount(1)
+  await overlay.snap('poe2 total opened')
+  await fire.click({ button: 'right' })
+  await expect(overlay.page.getByText('Search only this')).toBeVisible()
+  await overlay.page.keyboard.press('Escape')
+  await chip.click()
+  await expect(fire).toHaveCount(0)
+  expect(searches.length).toBe(before)
 })
 
 test('Search only this unticks every other stat', async ({ overlay }) => {
