@@ -28,7 +28,7 @@ import { addGroup } from '@/web/price-check/filters/added-groups'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { addedModFrom, buildAddIndex, kindCounts, searchAddIndex, type AddEntry } from '@/web/woke/price-insight/add-mod-search'
-import { augmentClasses, augmentIdsOffItem, augmentTip, runeLines, runesGiving } from '@/web/woke/price-insight/augment-runes'
+import { augmentClasses, augmentIdsOffItem, augmentTip, runeIcon, runeLines, runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { exclude, include } from '@/web/woke/price-insight/pseudo-split'
 /* eslint-enable import-x/first */
 
@@ -131,6 +131,18 @@ describe('PoE 2: Augment lines', () => {
     expect(augmentTip(AES, ItemCategory.BodyArmour, true)).toMatch(/^Leaves out listings with this line from a rune or soul core\.\nGiven by .*Iron Rune/)
     expect(augmentTip(AES, ItemCategory.BodyArmour, false)).toMatch(/^A line from a rune or soul core/)
   })
+
+  it('a rune tile wears the art of a rune that gives its number, alone or a few of it', () => {
+    const item = { category: ItemCategory.BodyArmour }
+    const a = (rune: string, value: number) => ({ name: rune, icon: rune, augment: [{ categories: ['Body Armour'], string: AES, values: [value] }] })
+    const all = [a('small', 14), a('mid', 16), a('big', 18)]
+    expect(runeIcon(AES, 16, item, all)).toBe('mid')
+    expect(runeIcon(AES, 54, item, all)).toBe('big')
+    expect(runeIcon(AES, 33, item, all)).toBe('small') // mixed runes: any that gives the line
+    expect(runeIcon('nothing gives this', 5, item, all)).toBeUndefined()
+    expect(runeIcon(AES, 54, item)).toMatch(/^https:/)
+  })
+
   // Rune lines by the item: the game's "Shields" are bucklers too, and some lines
   // name a shield's kind (Parrying: bucklers + targes; Other: tower + crest).
   // Each checked on the live trade site (22 Dec 2026): Rune of Vitality's block

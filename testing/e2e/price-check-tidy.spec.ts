@@ -49,8 +49,9 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
-  // The chips' words in full: on the number's line when they fit, else under it, never squeezed.
-  await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
+  // Its art and number; the words are on hover (Guy's pick B, 23 Dec).
+  await expect(rune).toHaveText('54%')
+  await expect(rune).toHaveAttribute('aria-label', '54% increased Armour, Evasion and Energy Shield')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
   // A third socket is one past the base, so it starts picked: the box lit, and no row in the list.
