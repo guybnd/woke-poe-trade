@@ -117,7 +117,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     let land = () => {}
     const held = new Promise<void>(resolve => { land = resolve })
     await page.route('**/poe.ninja/**', async (route) => { await held; await route.fallback() })
-    // PoE 2's sample prices have no Orb of Alchemy.
+    // A row that moves when the sample prices land (PoE 2's Orb of Alchemy stays put).
     const name = game === 'poe1' ? 'Orb of Alchemy' : 'Orb of Annulment'
     const { panel, box } = await palette(overlay, game, true)
     const state = page.locator('[data-price-state]')

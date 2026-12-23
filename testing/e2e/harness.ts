@@ -444,8 +444,8 @@ export class Overlay {
   // under the mouse, and its tooltip closes or becomes the next row's.
   async searchReady (game: 'poe1' | 'poe2') {
     if (game === 'poe2') {
-      // Its "Try: …" hint comes with the answers. (No wait for prices: without routePoe2 there are none.)
-      await expect(this.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })).not.toHaveAttribute('placeholder', 'Search items', { timeout: 15_000 })
+      // Every answer's chunk is in: plain item rows turn into cards then. (No wait for prices: without routePoe2 there are none.)
+      await this.page.locator('[data-poe2-answers]').waitFor({ state: 'attached', timeout: 15_000 })
     } else await this.searchPrices()
   }
 

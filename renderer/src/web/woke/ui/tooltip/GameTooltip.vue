@@ -826,8 +826,8 @@ function onKeyUp (e: KeyboardEvent) {
   const t = tip.value
   const p = pointer.value
   // Where the row is now: it can have moved or gone meanwhile (prices landing in Search).
-  const r = t?.el.getBoundingClientRect()
-  const onRow = t && r && p && t.el.isConnected && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
+  const r = t?.el?.getBoundingClientRect()
+  const onRow = r && p && t?.el?.isConnected && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
   if (!onRow) hideTip()
 }
 function onBlurAll () {
