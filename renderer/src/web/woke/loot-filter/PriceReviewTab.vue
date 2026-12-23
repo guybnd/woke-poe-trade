@@ -2,6 +2,7 @@
   <div :class="$style.wrap" class="w-scroll" :style="{ '--bar-h': `${barH}px` }" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
     <div :class="$style.head">
       <span :class="$style.title">How your filter follows poe.ninja prices</span>
+      <span v-if="modeSaved" class="w-dim text-xs" role="status" data-price-review-saved>Saved</span>
       <span class="grow" />
       <span class="w-dim text-xs w-num">
         <template v-if="updatedAt">prices from {{ agoPhrase(updatedAt) }}</template>
@@ -208,6 +209,7 @@ import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } f
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { nowMinute } from '../ui/format'
 import { usePoeninja } from '@/web/background/Prices'
+import { saveConfigQuietly } from '@/web/Config'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { holdKey } from './step-hold'
@@ -236,10 +238,14 @@ const MODES = [
 ]
 const mode = computed(() => props.config.presets.currency.review === 'drops' ? 'drops' : props.config.presets.currency.review === true ? 'all' : 'off')
 function setMode (v: string) {
-  if (v === 'all') props.config.presets.currency.review = true
-  else if (v === 'drops') props.config.presets.currency.review = 'drops'
-  else delete props.config.presets.currency.review
+  if (v === mode.value) return
+  props.store.setPriceMode(v === 'all' ? true : v === 'drops' ? 'drops' : false)
+  // On disk now, not when the overlay closes: "Saved" is true whatever happens next.
+  saveConfigQuietly()
+  modeSaved.value = true
 }
+// Said once you've changed it, while the tab is open.
+const modeSaved = ref(false)
 const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 
 // What poe.ninja says about each move: its week, and whether to doubt it.

@@ -5,6 +5,7 @@
 import type { Category } from '../shared/price-trust'
 import type { ValuedLine } from './valuation'
 import type { SeriesPoint } from './ledger'
+import { priceRatio } from './inflation'
 import type { ReadPoint } from './play-time'
 import type { Poe2StashItem } from './poe2-stash'
 
@@ -161,6 +162,8 @@ export interface Poe2HistoryPoint {
   chaos: number
   // The divine rate then, so the chart's line keeps that day's divines.
   divine?: number
+  // The exalt's chaos price then, for price moves read in exalts.
+  exalt?: number
   byKind: Record<string, number>
   counts?: Record<string, number>
   // Beside the counts: each line's price then, the lines at your own price,
@@ -170,9 +173,15 @@ export interface Poe2HistoryPoint {
   out?: string[]
   // What the total covers (poe2-stash.ts scopeOf).
   scope?: string | null
-  // Gained since the sync before (gainFrom); null: can't be told.
+  // Since the sync before (splitFrom): what came in less what went out, and
+  // what the sync before had, at its prices then and now. null: can't be told.
+  // Points from before the two were apart lack `held`.
   gain?: number | null
+  held?: Poe2Held | null
 }
+
+export interface Poe2Held { was: number, now: number }
+export interface Poe2Split { gain: number, held: Poe2Held }
 
 // Counts by line, for Since last sync: every line but those left out.
 export function countsOf (l: Poe2Ledger): Record<string, number> {
@@ -181,13 +190,14 @@ export function countsOf (l: Poe2Ledger): Record<string, number> {
   return out
 }
 
-export function pointOf (at: number, l: Poe2Ledger, divine: number | null, scope?: string | null): Poe2HistoryPoint {
+export function pointOf (at: number, l: Poe2Ledger, divine: number | null, scope?: string | null, exalt?: number | null): Poe2HistoryPoint {
   const units: Record<string, number> = {}
   for (const x of l.lines) if (!x.state) units[x.key] = x.unitChaos
   return {
     at,
     chaos: l.chaos,
     ...(divine ? { divine } : {}),
+    ...(exalt ? { exalt } : {}),
     byKind: { ...l.byKind },
     counts: countsOf(l),
     units,
@@ -197,63 +207,78 @@ export function pointOf (at: number, l: Poe2Ledger, divine: number | null, scope
   }
 }
 
-// What came in between two syncs, price moves of what you had included. null:
-// the first one hadn't read the whole stash, or they count other categories.
-// Your own edits aren't a gain: a price you set or took back on something you
-// had, a line you left out or counted again.
-export function gainFrom (before: Poe2HistoryPoint, now: Poe2HistoryPoint): number | null {
-  if (before.scope === null || (before.scope !== undefined && now.scope !== undefined && before.scope !== now.scope)) return null
-  let gain = now.chaos - before.chaos
-  // A point saved before prices were kept: only the totals can be compared.
-  if (!before.units || !before.own || !before.out || !now.units || !now.own || !now.out) return gain
-  const out = new Set([...before.out, ...now.out])
-  for (const key of new Set([...out, ...before.own, ...now.own])) {
-    const had = before.counts?.[key] ?? 0
-    const has = now.counts?.[key] ?? 0
-    const was = before.units[key] ?? 0
-    const is = now.units[key] ?? 0
-    if (out.has(key)) gain -= has * is - had * was
-    else if (had > 0 && has > 0) gain -= had * (is - was)
-  }
-  return gain
+// Two syncs of the same things: false while the first one hadn't read the whole
+// stash, or when they count other categories.
+function comparable (before: Poe2HistoryPoint, now: Poe2HistoryPoint): boolean {
+  return before.scope !== null && (before.scope === undefined || now.scope === undefined || before.scope === now.scope)
 }
 
-// A point's gain over the one before it, worked out when it was saved; a
-// point from before that was kept has only the totals.
-function gainAt (points: readonly Poe2HistoryPoint[], i: number): number | null {
-  if (i <= 0) return null
-  const saved = points[i].gain
-  return saved !== undefined ? saved : points[i].chaos - points[i - 1].chaos
+// What happened between two syncs, loot and price moves apart (as PoE 1's
+// valuation.ts diffStash and inflation.ts): `gain` is what came in less what
+// went out, at the second one's prices (or its last one, for what is gone or
+// lost its price), `held` all the first one had, at the first one's prices and
+// the second's. The two add up to the change in worth: what left by then went
+// out at the new price, so its price move is in `held` too. A line you priced yourself moves with you, not the market,
+// and one with no price in either sync has no move. Lines you left out are in
+// neither. null: the two can't be compared, or one was saved before prices
+// were kept, so its loot and price moves can't be told apart.
+export function splitFrom (before: Poe2HistoryPoint, now: Poe2HistoryPoint): Poe2Split | null {
+  if (!comparable(before, now)) return null
+  if (!before.counts || !before.units || !before.own || !before.out || !now.counts || !now.units || !now.own || !now.out) return null
+  const out = new Set([...before.out, ...now.out])
+  const own = new Set([...before.own, ...now.own])
+  let gain = 0
+  const held = { was: 0, now: 0 }
+  for (const key of new Set([...Object.keys(before.counts), ...Object.keys(now.counts)])) {
+    if (out.has(key)) continue
+    const had = before.counts[key] ?? 0
+    const has = now.counts[key] ?? 0
+    const was = before.units[key]
+    const is = now.units[key]
+    gain += (has - had) * (is ?? was ?? 0)
+    if (was == null || is == null || own.has(key)) continue
+    held.was += had * was
+    held.now += had * is
+  }
+  return { gain, held }
 }
+
+// A point's split over the one before it: worked out when it was saved, or
+// from the two points while they still have their counts.
+function splitAt (points: readonly Poe2HistoryPoint[], i: number): Poe2Split | null {
+  if (i <= 0) return null
+  const p = points[i]
+  if (p.held !== undefined) return p.gain != null && p.held ? { gain: p.gain, held: p.held } : null
+  return splitFrom(points[i - 1], p)
+}
+const gainAt = (points: readonly Poe2HistoryPoint[], i: number): number | null => splitAt(points, i)?.gain ?? null
 
 // Today: what each sync since the last one before today brought in (or since
-// today's first), and what moved since the last sync. null: no sync yet.
+// today's first), and since the last sync. A stretch that can't be told is
+// left out. null: no sync yet, or none of today can be told.
 export function gainToday (points: readonly Poe2HistoryPoint[], now: Poe2HistoryPoint, startOfDay: number): number | null {
   let from = -1
   for (let i = 0; i < points.length; i++) if (points[i].at < startOfDay) from = i
   if (from < 0) from = points.findIndex(p => p.at >= startOfDay)
   if (from < 0) return null
-  let sum = gainFrom(points[points.length - 1], now) ?? 0
-  for (let i = from + 1; i < points.length; i++) sum += gainAt(points, i) ?? 0
-  return sum
+  const gains = [splitFrom(points[points.length - 1], now)?.gain ?? null]
+  for (let i = from + 1; i < points.length; i++) gains.push(gainAt(points, i))
+  const told = gains.filter((g): g is number => g != null)
+  return told.length ? told.reduce((s, g) => s + g, 0) : null
 }
 
 // The chart's points, oldest first, in divines (each at its own day's rate,
-// or today's when it wasn't kept).
+// or today's when it wasn't kept). A point's change is its loot, as PoE 1's;
+// none on points saved before loot and price moves were apart.
 export function seriesOf (points: readonly Poe2HistoryPoint[], divine: number | null): SeriesPoint[] {
   const out: SeriesPoint[] = []
-  let prev: number | null = null
   for (const [i, p] of points.entries()) {
     const rate = p.divine ?? divine
     if (!rate) continue
     const byCategory: Record<Category, number> = { currency: 0, fragments: 0, cards: 0, gear: 0, other: 0 }
     for (const [k, c] of Object.entries(p.byKind)) byCategory[categoryOfKind(k)] += c / rate
-    const div = p.chaos / rate
-    // Less what isn't a gain (gainFrom): your own edits.
     const gain = gainAt(points, i)
-    const netDiv = prev == null || gain == null ? null : div - prev - (p.chaos - points[i - 1].chaos - gain) / rate
-    out.push({ at: p.at, div, byCategory, netDiv, top: [], daily: false })
-    prev = div
+    out.push({ at: p.at, div: p.chaos / rate, byCategory, netDiv: gain == null ? null : gain / rate, top: [], daily: false })
   }
   return out
 }
@@ -261,6 +286,20 @@ export function seriesOf (points: readonly Poe2HistoryPoint[], divine: number | 
 // Each sync's gain over the one before, for Per hour (play-time.ts playRate).
 export function readPointsOf (points: readonly Poe2HistoryPoint[]): ReadPoint[] {
   return points.map((p, i) => ({ at: p.at, netChaos: gainAt(points, i) }))
+}
+
+// Each sync's price moves on what was held through it, in the unit you read
+// (the divine or exalt that goes up isn't a move on the ones you hold), given
+// in chaos at that unit's price now, as PoE 1's inflationByRead.
+export function movePointsOf (points: readonly Poe2HistoryPoint[], unit: 'div' | 'ex' | 'chaos', unitNow: number | null): ReadPoint[] {
+  const unitAt = (p: Poe2HistoryPoint) => unit === 'div' ? p.divine : unit === 'ex' ? p.exalt : undefined
+  return points.map((p, i) => {
+    const held = splitAt(points, i)?.held
+    if (!held) return { at: p.at, netChaos: null }
+    const u = unitAt(p)
+    const move = held.now - held.was * priceRatio(unitAt(points[i - 1]), u)
+    return { at: p.at, netChaos: u && unitNow ? move * unitNow / u : move }
+  })
 }
 
 export interface SyncChange {
@@ -273,14 +312,14 @@ export interface SyncChange {
 }
 
 // What came in and went out between the last two syncs, valued at today's
-// prices, biggest first. null: no sync before to compare with.
-export function sinceLastSync (points: readonly Poe2HistoryPoint[], l: Poe2Ledger, readAt: number | null): { chaos: number, changes: SyncChange[] } | null {
+// prices, biggest first. chaos null: the sync before was saved without its
+// prices, so what went out has no value. null: no sync before to compare with.
+export function sinceLastSync (points: readonly Poe2HistoryPoint[], l: Poe2Ledger, readAt: number | null): { chaos: number | null, changes: SyncChange[] } | null {
   const i = readAt == null ? -1 : points.findIndex(p => p.at === readAt)
   const now = i >= 0 ? points[i] : null
   const before = i > 0 ? points[i - 1] : null
-  if (!now?.counts || !before?.counts) return null
+  if (!now?.counts || !before?.counts || !comparable(before, now)) return null
   const gain = gainAt(points, i)
-  if (gain == null) return null
   // Left out or counted again: your edit, not something that came or went.
   const out = new Set([...before.out ?? [], ...now.out ?? []])
   const lines = new Map(l.lines.map(x => [x.key, x]))
