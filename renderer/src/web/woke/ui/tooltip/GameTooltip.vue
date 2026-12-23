@@ -825,7 +825,9 @@ function onKeyUp (e: KeyboardEvent) {
   pinTip(false)
   const t = tip.value
   const p = pointer.value
-  const onRow = t && p && p.x >= t.anchor.left && p.x <= t.anchor.right && p.y >= t.anchor.top && p.y <= t.anchor.bottom
+  // Where the row is now: it can have moved or gone meanwhile (prices landing in Search).
+  const r = t?.el.getBoundingClientRect()
+  const onRow = t && r && p && t.el.isConnected && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
   if (!onRow) hideTip()
 }
 function onBlurAll () {

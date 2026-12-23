@@ -19,7 +19,8 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2', early = false) 
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
-  if (!early && game === 'poe1') await overlay.searchPrices()
+  // `early`: PoE 1's prices are held back by the test.
+  if (!early || game === 'poe2') await overlay.searchReady(game)
   return { panel, box }
 }
 
@@ -107,8 +108,8 @@ test('PoE 2: a pinned tooltip drags by its name and stays; Esc closes it', async
   await dragKeeps(overlay, 'poe2', 'orb', 'Orb of Alchemy', 'Orb of Annulment')
 })
 
-// Prices landing (up to a second after launch) move PoE 1's rows from under
-// the mouse: a pinned tooltip stays as it was. PoE 2's row here keeps its place.
+// Prices landing (up to a second after launch) move the rows under the mouse:
+// a pinned tooltip stays as it was, and goes once Alt is let go.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: a pinned tooltip stays as it was when prices land`, async ({ overlay }) => {
     const { page } = overlay
@@ -116,24 +117,30 @@ for (const game of ['poe1', 'poe2'] as const) {
     let land = () => {}
     const held = new Promise<void>(resolve => { land = resolve })
     await page.route('**/poe.ninja/**', async (route) => { await held; await route.fallback() })
+    // PoE 2's sample prices have no Orb of Alchemy.
+    const name = game === 'poe1' ? 'Orb of Alchemy' : 'Orb of Annulment'
     const { panel, box } = await palette(overlay, game, true)
     const state = page.locator('[data-price-state]')
     await expect(state).toHaveAttribute('data-price-state', 'loading')
-    const tip = await hoverTip(overlay, panel, box, 'orb', 'Orb of Alchemy')
+    const tip = await hoverTip(overlay, panel, box, 'orb', name)
     await page.keyboard.down('Alt')
     await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
     const at = await tip.boundingBox()
-    const row = panel.getByRole('button', { name: /^Orb of Alchemy/ }).first()
+    const row = panel.getByRole('button', { name: new RegExp(`^${name}`) }).first()
     const rowAt = (await row.boundingBox())!.y
+    const unpriced = await row.innerText()
     land()
     await overlay.searchPrices()
-    if (game === 'poe1') await expect.poll(async () => (await row.boundingBox())?.y).not.toBe(rowAt)
-    else await expect(row.locator('[data-price-pending]')).toHaveCount(0)
+    // The row has its price.
+    await expect.poll(() => row.innerText()).not.toBe(unpriced)
+    await expect.poll(async () => (await row.boundingBox())?.y ?? rowAt).not.toBe(rowAt)
     // Past the check that closes a tooltip whose row is gone (item-tip.ts, every 400 ms).
     await page.waitForTimeout(1000)
     await expect(tip).toHaveAttribute('data-tip-pinned', 'true')
     expect(await tip.boundingBox()).toEqual(at)
+    // Another row is under the mouse now.
     await page.keyboard.up('Alt')
+    await expect(tip).toHaveCount(0)
     expect(overlay.errors).toEqual([])
   })
 }

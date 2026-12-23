@@ -438,12 +438,20 @@ export class Overlay {
     await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
   }
 
-  // Search (Ctrl + Space) has poe.ninja's prices. They land up to a second after
-  // a boot and put priced rows on top, so a row hovered before then slides away
-  // from under the mouse, and its tooltip closes or becomes the next row's.
-  // For PoE 1, or PoE 2 with routePoe2: without a league PoE 2 never gets prices.
+  // Search (Ctrl + Space) has what lands after it first opens: poe.ninja's
+  // prices in PoE 1 (up to a second after a boot, priced rows go on top), its
+  // own answers in PoE 2. A row hovered before then slides away or is replaced
+  // under the mouse, and its tooltip closes or becomes the next row's.
+  async searchReady (game: 'poe1' | 'poe2') {
+    if (game === 'poe2') {
+      // Its "Try: …" hint comes with the answers. (No wait for prices: without routePoe2 there are none.)
+      await expect(this.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })).not.toHaveAttribute('placeholder', 'Search items', { timeout: 15_000 })
+    } else await this.searchPrices()
+  }
+
+  // Search's list has the prices: 'none' comes first, once they're downloaded.
   async searchPrices () {
-    await expect(this.page.locator('[data-price-state]')).not.toHaveAttribute('data-price-state', 'loading', { timeout: 15_000 })
+    await expect(this.page.locator('[data-price-state]')).toHaveAttribute('data-price-state', /^(fresh|aging|stale)$/, { timeout: 15_000 })
   }
 
   // Waits for the short UI motions (rows falling in, a tab page sliding) to

@@ -123,7 +123,8 @@ export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | M
 // `menu`: a right-click on the hovered row opens the item's menu (item-tip.ts),
 // so the tooltip can say so (shared/hints.ts).
 // `zoom`: the tooltip's size, that of the window it came from (popup-zoom.ts).
-export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, menu?: boolean, zoom: number } | null>(null)
+// `el`: the row itself, to tell whether the pointer is still on it.
+export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, el: HTMLElement, menu?: boolean, zoom: number } | null>(null)
 
 // Holding Alt pins the tooltip, as the game's Alt "Inspect" does: it stays
 // where it is, takes the mouse so its underlined keywords open their own
@@ -139,7 +140,7 @@ export function pinTip (on: boolean = !tipPinned.value) {
 
 export function showTipAt (target: HTMLElement, content: TipContent, opts: { menu?: boolean } = {}) {
   if (tipPinned.value) return
-  tip.value = { content, anchor: target.getBoundingClientRect(), menu: opts.menu, zoom: tipZoom(target) }
+  tip.value = { content, anchor: target.getBoundingClientRect(), el: target, menu: opts.menu, zoom: tipZoom(target) }
 }
 
 export function showTip (e: Event, content: TipContent) {
