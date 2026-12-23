@@ -133,7 +133,7 @@ jobs:
       group: native-loot-${{ github.ref }}
       cancel-in-progress: false
     needs: check
-    if: github.ref_name == 'native-spike'
+    if: github.ref_name == 'native-spike' || github.ref_name == 'native-spike-loot-gen'
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
