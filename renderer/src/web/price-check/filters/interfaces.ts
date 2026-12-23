@@ -184,8 +184,6 @@ export interface AddedMod {
   weight?: number | '' // NOTE: mutable in UI
   kind: AddedModKind
   tradeId: string[]
-  // The trade site stores this stat the other way round (stats.ndjson `inverted`).
-  tradeInvert?: boolean
   min: number | '' // NOTE: mutable in UI
   max: number | '' // NOTE: mutable in UI
   disabled: boolean // NOTE: mutable in UI
