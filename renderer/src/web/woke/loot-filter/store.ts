@@ -10,6 +10,7 @@ import { activeGame, gameCollection } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { docStore } from '../shared/doc-store'
 import { customSoundsIn, installPackSounds } from './sounds'
 import { DUST_ILVL, applyPresetChanges, defaultPresets, normalizePresets, presetsOn, priceGuard } from './presets'
 import { normalizeClusterPrices } from './cluster-prices'
@@ -65,9 +66,6 @@ import { movesForNoApp } from './noapp-moves'
 
 // Our own skeleton for this game, at a strictness header.
 const skeletonText = (strictness: string) => activeGame.value === 'poe2' ? ownBaseText2(strictness) : ownBaseText(strictness)
-
-// Sticky steps' file, PoE 2's its own.
-const stepHoldDoc = () => ({ ...STEP_HOLD_DOC, collection: gameCollection(STEP_HOLD_DOC.collection) })
 
 // "1 change", "3 changes".
 export const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -426,12 +424,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // from today's price and no move is made up of the change of unit (with
   // the steps' reset, Guy's pick move C).
   const holdInUnits = (v: unknown) => !isPoe2Loot() || (v != null && typeof v === 'object' && (v as { u?: unknown }).u === 2)
+  // PoE 2's file is its own.
+  const holdFile = docStore<StepHold | null>({
+    collection: () => gameCollection(STEP_HOLD_DOC.collection), key: STEP_HOLD_DOC.key, parse: v => holdInUnits(v) ? normalizeHold(v) : null, empty: () => null
+  })
   let stepHoldRead = false
   let stepHoldTimer: ReturnType<typeof setTimeout> | undefined
-  ;(hostRequest('doc-get', stepHoldDoc()) as Promise<unknown>).then(v => { stepHold.value = holdInUnits(v) ? normalizeHold(v) : null }, () => {}).finally(() => {
+  watch(holdFile.ready, () => {
+    stepHold.value = holdFile.value.value
     stepHoldRead = true
     if (baseText.value != null && cfg().presets.currency.on) rebuild()
-  })
+  }, { flush: 'sync' })
+  holdFile.load().catch(() => {})
   // Review price moves (step-hold.ts): what waits on the Prices tab, and
   // what you kept, as the last build of the written filter found them.
   const priceReview = shallowRef<PriceReview[]>([])
@@ -491,7 +495,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function writeStepHold () {
     clearTimeout(stepHoldTimer)
     stepHoldTimer = undefined
-    hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value) }).catch(() => {})
+    holdFile.update(() => isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value)).catch(() => {})
   }
 
   // `save`: this is the filter that gets written, so what sticky steps held
