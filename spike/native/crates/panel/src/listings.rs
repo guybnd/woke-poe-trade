@@ -43,7 +43,6 @@ const FEW_WHITES: f64 = 3.;
 
 const STAT: f32 = 50.;
 const NUMBER: f32 = 44.;
-const YOURS: f32 = 75.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
 
@@ -86,13 +85,9 @@ struct Table {
     any_yours: bool,
     counts: bool,
     tags: bool,
-    /// One of the tags is "Corrupted", the widest.
-    corrupted: bool,
     twice: bool,
     all_stale: bool,
     ways: Ways,
-    /// Room for the price in your own unit.
-    yours: f32,
 }
 
 /// The most room a line's rated mods get: the rest is cut, and in the tooltip.
@@ -298,7 +293,6 @@ impl Panel {
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
         let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
-        let corrupted = listings.iter().any(|g| g.listing.corrupted == Some(true));
         let twice = listings.iter().any(|g| g.listing.corrupted == Some(true) && g.listing.twice_corrupted);
         let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
         let mut width = 200.;
@@ -349,13 +343,12 @@ impl Panel {
         let mut table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, corrupted, twice, loaded, hidden, marks, ways, yours: YOURS,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways,
         };
         if self.used(&table) > self.frame.inner() { table.ways.tighten() }
-        // Still too wide: the rated mods are cut shorter, then the price in your unit stands closer.
+        // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.frame.inner()).max(0.);
         table.marks -= over.min(table.marks);
-        if table.any_yours { table.yours -= (self.used(&table) - self.frame.inner()).clamp(0., YOURS - 46.) }
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
@@ -596,8 +589,8 @@ impl Panel {
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + STAT * t.fit as f32
             + if t.columns.len() > t.fit { 22. } else { 0. } + 56.
     }
-    fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { t.yours + 4. } else { 0. } }
-    fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { if t.corrupted { 62. } else { 42. } } else { 0. } + if t.twice { 40. } else { 0. } + t.marks }
+    fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
+    fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } + t.marks }
 
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
@@ -668,7 +661,7 @@ impl Panel {
                 Some((file, word)) => d.child(picture(file, 16.)).child(div().min_w(px(18.)).label(SM).text_color(DIM).child(word)),
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
-            .when(t.any_yours, |d| d.child(div().w(px(t.yours)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
+            .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
