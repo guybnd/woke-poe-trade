@@ -348,7 +348,6 @@ import { requestTradeResultList, requestResults, createTradeRequest, clearTradeC
 import { getTradeEndpoint, preventQueueCreation, RATE_LIMIT_RULES } from './common'
 import { forActiveGame, tradeSitePath } from './poe2-trade'
 import { clearDriverCaches } from '@/web/woke/price-insight/drivers'
-import { measuredDrivers } from '@/web/woke/price-insight/check-state'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
@@ -1296,7 +1295,6 @@ export default defineComponent({
       refreshNote.value = ''
       clearTradeCache()
       clearDriverCaches()
-      measuredDrivers.value = null
       bulkNext = bulk.value
       holdVerdictHeight()
       search(props.filters, props.stats)

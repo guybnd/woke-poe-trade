@@ -148,7 +148,6 @@ function itemState (query: Query, filters: ItemFilters) {
   if (filters.imbuedGem?.disabled) misc('gem_imbued', yesNo(false))
   if (filters.split?.disabled) misc('split', yesNo(false))
   if (filters.foulborn?.value === false) misc('foulborn_item', yesNo(false))
-  else if (filters.foulborn?.only) misc('foulborn_item', yesNo(true))
   if (filters.vestigial?.value === false) misc('vestigial', yesNo(false))
   if (filters.mirrored?.disabled) misc('mirrored', yesNo(false))
 
@@ -164,9 +163,8 @@ function itemState (query: Query, filters: ItemFilters) {
   const stack = on(filters.stackSize)
   if (stack) misc('stack_size', { min: stack.value })
 
-  // With a cap for the unique premiums' 5-link chip: 6-links are 5-linked too.
   const links = on(filters.linkedSockets)
-  if (links) put(query, 'socket_filters', 'links', { min: links.value, ...(links.max ? { max: links.max } : {}) })
+  if (links) put(query, 'socket_filters', 'links', { min: links.value })
   // The trade site reads each colour as "at least this many".
   const white = on(filters.whiteSockets)
   if (white) put(query, 'socket_filters', 'sockets', { w: white.value })

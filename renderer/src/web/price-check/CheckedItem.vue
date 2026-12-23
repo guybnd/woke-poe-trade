@@ -39,25 +39,14 @@
       <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
       <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
-      <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
-           copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <template v-if="item.rarity === 'Unique'" #versions>
-        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
-          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
-      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
     <div ref="chartSlot" class="w-pc-chart-slot" :class="{ 'w-pc-results-stale': resultsDimmed }" />
-    <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. poeprices' guess shows
-         only with its setting on (off by default). -->
-    <template v-if="!wokeVerdictShown">
-      <price-prediction v-if="showPredictedPrice" class="mb-4"
-        :item="item" />
-      <price-trend v-else-if="ninjaCardOpen && !ninjaVerdictShown"
-        :item="item"
-        :filters="itemFilters" />
-    </template>
+    <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. -->
+    <price-trend v-if="!wokeVerdictShown && ninjaCardOpen && !ninjaVerdictShown"
+      :item="item"
+      :filters="itemFilters" />
     <woke-map-strip v-if="!isPoe2" :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
       <!-- woke: a Nightmare Map's worth sits under the map section (Guy's pick A, 2026-11-21). -->
       <template v-if="isNightmareMap" #worth><woke-nightmare-strip :item="item" /></template>
@@ -90,7 +79,7 @@
       @preset="selectPreset"
       @submit="doSearch = true">
       <template #rolls>
-        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" :league="itemFilters.trade.league" @apply="searchAfterPreset" />
+        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" @apply="searchAfterPreset" />
       </template>
     </filters-block>
     <!-- woke: over the old results' toolbar, so the listings stay where they are. -->
@@ -158,7 +147,7 @@
       {{ t('item.complexity_hint') }}
     </p>
     <stack-value :filters="itemFilters" :item="item"/>
-    <!-- woke: upstream's Patreon box is gone from the price check; Settings › Credits thanks Awakened PoE Trade, poe.ninja and poeprices. -->
+    <!-- woke: upstream's Patreon box is gone from the price check; Settings › Credits thanks Awakened PoE Trade and poe.ninja. -->
   </div>
 </template>
 
@@ -177,7 +166,6 @@ import { apiToSatisfySearch, getTradeEndpoint } from './trade/common'
 import PriceTrend from './trends/PriceTrend.vue'
 import FiltersBlock from './filters/FiltersBlock.vue'
 import { createPresets } from './filters/create-presets'
-import PricePrediction from './price-prediction/PricePrediction.vue'
 import StackValue from './expected-value/StackValue.vue'
 import WokeRollPresets from '@/web/woke/price-insight/RollPresets.vue'
 import WokeFilterVerdictChip from '@/web/woke/loot-filter/FilterVerdictChip.vue'
@@ -242,12 +230,10 @@ export default defineComponent({
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
-    WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
     WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
     WokeDeckVerdictChip: lazyPart(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
-    PricePrediction,
     TradeListing,
     // woke: only exchange items need it, so it loads when one is checked (startup JS budget).
     TradeBulk: lazyPart(() => import('./trade/TradeBulk.vue')),
@@ -434,7 +420,7 @@ export default defineComponent({
     // woke: a rolled unique priced by name opens unidentified; a click on its
     // Unidentified chip (FilterName) swaps in an identified copy with its mods
     // and picker, another swaps back (price-insight/rolled-unique-swap.ts).
-    // Only the click: other code sets the chip too (a premium chip's variant).
+    // Only the click: other code can set the chip too.
     const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
     let swapHold = false
     provide('price-check-unid-clicked', () => {
@@ -704,24 +690,6 @@ export default defineComponent({
       }
     }, { deep: false })
 
-    const showPredictedPrice = computed(() => {
-      if (props.warm || !widget.value.requestPricePrediction ||
-          AppConfig().language !== 'en' ||
-          !leagues.selected.value!.isPopular) return false
-
-      if (presets.value.active === 'filters.preset_base_item') return false
-
-      return props.item.rarity === ItemRarity.Rare &&
-        props.item.category !== ItemCategory.Map &&
-        props.item.category !== ItemCategory.CapturedBeast &&
-        props.item.category !== ItemCategory.HeistContract &&
-        props.item.category !== ItemCategory.HeistBlueprint &&
-        props.item.category !== ItemCategory.Chart &&
-        props.item.category !== ItemCategory.Invitation &&
-        props.item.info.refName !== 'Expedition Logbook' &&
-        !props.item.isUnidentified
-    })
-
     const show = computed(() => {
       return !buildFailed.value && !(props.item.rarity === ItemRarity.Unique &&
         props.item.isUnidentified &&
@@ -794,7 +762,7 @@ export default defineComponent({
       isNightmareMap: computed(() => props.item.info.refName === 'Nightmare Map' && isModuleOn(AppConfig(), 'boss-runs')),
       ninjaCardOpen,
       ninjaVerdictShown,
-      showTrendCard: computed(() => !wokeVerdictShown.value && !ninjaVerdictShown.value && !showPredictedPrice.value),
+      showTrendCard: computed(() => !wokeVerdictShown.value && !ninjaVerdictShown.value),
       t,
       itemFilters,
       itemStats,
@@ -825,7 +793,6 @@ export default defineComponent({
       filtersComponent,
       nameComponent,
       rollPresets,
-      showPredictedPrice,
       show,
       handleSearchMouseenter,
       cancelSearchHover,

@@ -28,7 +28,7 @@ type Search = ItemFilters['searchExact']
 type Chips = Partial<Omit<ItemFilters, 'searchExact' | 'trade'>>
 type Kinds = ReadonlySet<ItemCategory | undefined>
 
-/** Without the empty ones: the unique premiums go through the chips by key. */
+/** Without the empty ones, so a chip that is there has a value. */
 const compact = <T extends object>(chips: T) =>
   Object.fromEntries(Object.entries(chips).filter(([, chip]) => chip !== undefined)) as T
 
