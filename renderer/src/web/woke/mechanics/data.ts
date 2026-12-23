@@ -128,6 +128,8 @@ export const MECHANICS: Mechanic[] = [
         types: ['Currency'],
         match: /^(Vivid|Primal|Wild) Crystallised Lifeforce$/,
         unit: 100,
+        // The three differ in their first word, which a dock card has room for.
+        rowName: i => i.name.replace(' Crystallised', ''),
         tag: i => LIFEFORCE_COLOUR[i.name]
       },
       { label: 'Sacred lifeforce', types: ['Currency'], match: /^Sacred Crystallised Lifeforce$/ }

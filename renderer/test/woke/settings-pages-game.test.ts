@@ -46,13 +46,11 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
   })
 
   it('Ctrl+Space offers none of them', async () => {
-    const WidgetSearch = (await import('@/web/woke/search/WidgetSearch.vue')).default
-    const { state, unmount } = mountSetup(WidgetSearch, { config: { wmId: 1, wmType: 'woke-search', wmWants: 'hide', anchor: { pos: 'cc', x: 50, y: 50 } } }, { wm: { widgets: ref([]), active: ref(false) } })
-    const entries = state.settingEntries('settings')
-    expect(entries.find((e: any) => e.id === 's:map-mods').about.includes('map scan')).toBe(game === 'poe1')
-    const ids = entries.map((e: any) => e.id)
+    const { settingEntries } = await import('@/web/woke/search/rows/settings')
+    const entries = settingEntries({ widgets: ref([]) } as any, 'settings')
+    expect(entries.find(e => e.id === 's:map-mods')!.about.includes('map scan')).toBe(game === 'poe1')
+    const ids = entries.map(e => e.id)
     for (const id of hidden) expect(ids).not.toContain(`s:${id}`)
     for (const id of own) expect(ids).toContain(`s:${id}`)
-    unmount()
   }, 30_000)
 })

@@ -16,7 +16,7 @@ const ALLOWED: Record<string, { ops: string[], why: string }> = {
   // Reads for a glance or a list.
   'woke/atlas/run-earnings.ts': { ops: ['get'], why: SHOWN },
   'woke/net-worth/WidgetNetWorth.vue': { ops: ['get'], why: SHOWN },
-  'woke/search/WidgetSearch.vue': { ops: ['get'], why: SHOWN },
+  'woke/search/poe1/net-worth.ts': { ops: ['get'], why: SHOWN },
   'woke/session-story/GlanceBar.vue': { ops: ['get'], why: SHOWN },
   'woke/shared/map-history.ts': { ops: ['get', 'list'], why: SHOWN },
   'woke/shared/stash-gains.ts': { ops: ['get', 'get-strict'], why: 'shown; the strict read is for net-worth/store.ts' },

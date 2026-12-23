@@ -3,6 +3,7 @@ import { liveJson } from '@/web/woke/app/live-json'
 import { poe1StatsOf, poe2StatsOf, type StatsOf } from './setup'
 import type { EmotionFile } from './poe2/emotions'
 import type { CraftGame } from './pool'
+import type { ImplicitFile } from './implicits'
 import type { ForgeData } from './sim'
 import type { SpecialData } from './special'
 
@@ -16,6 +17,8 @@ export async function loadBaseStats (game: CraftGame): Promise<StatsOf> {
   return poe1StatsOf(...await Promise.all([bases1.load(), extras1.load()]))
 }
 
+/** PoE 1's corrupted implicits, by item class. */
+export const loadImplicits = liveJson<ImplicitFile>('corrupted-implicits.json').load
 export const loadCorruption = liveJson<{ enchants: Array<{ text: string, on: Record<string, string | null> }> }>('poe2/corruption.json').load
 export const loadSpecial = liveJson<SpecialData>('poe2/corruption-special.json').load
 export const loadForgemarks = liveJson<ForgeData>('poe2/forgemarks.json').load

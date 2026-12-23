@@ -2,7 +2,7 @@
 // site already sends with every listing. Pure functions, no Vue.
 import { pseudoStatByRef, STAT_BY_REF_V2 } from '@/assets/data'
 import { ModifierType } from '@/parser/modifiers'
-import { linesToStatStrings, tryParseTranslation } from '@/parser/stat-translations'
+import { readStatLines, tryParseTranslation } from '@/parser/stat-translations'
 import type { ItemCategory, ParsedItem } from '@/parser'
 import type { AddedGroup, AddedMod, AddedModKind, FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { addedGroupsOf, groupOfMod } from '@/web/price-check/filters/added-groups'
@@ -383,15 +383,13 @@ const MOD_TYPES: Record<string, ModifierType> = {
 
 function parseStatLines (text: string, domain: string, category: ItemCategory | undefined, out: ListingStat[], hash?: string) {
   const type = MOD_TYPES[domain] ?? ModifierType.Explicit
-  const lines = linesToStatStrings(text.split('\n'), true)
   const start = out.length
-  let line = lines.next()
-  while (!line.done) {
-    const found = tryParseTranslation(line.value, type, category) ??
-      tryParseTranslation(line.value, ModifierType.Explicit, category)
+  readStatLines(text.split('\n'), line => {
+    const found = tryParseTranslation(line, type, category) ??
+      tryParseTranslation(line, ModifierType.Explicit, category)
     if (found?.roll) out.push({ ref: found.stat.ref, domain, value: found.roll.value })
-    line = lines.next(Boolean(found))
-  }
+    return found !== undefined
+  })
   // The listing's hash names one stat: only a line read as exactly one stat takes it.
   if (hash && out.length === start + 1) out[start].id = statNumber(hash.replace(/^stat\./, ''))
 }

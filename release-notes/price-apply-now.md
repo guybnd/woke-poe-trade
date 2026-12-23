@@ -1,1 +1,0 @@
-- Loot filter Price updates: apply a Moving soon item now (one by one or all at once) instead of waiting for its price to hold, with Undo; the list puts the biggest step first and sorts by any column; each row shows poe.ninja's last 7 days in the space beside its price.

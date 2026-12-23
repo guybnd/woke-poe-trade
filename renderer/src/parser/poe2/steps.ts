@@ -1,15 +1,16 @@
-// PoE 2's item reader (WOKEPOET-731): PoE 1's step list (Parser.ts) with the
-// steps PoE 2's copy text breaks swapped out, PoE 1-only steps dropped, and
-// PoE 2-only steps added. Nothing here changes a PoE 1 step: a shared step that
-// needs to work differently gets its own PoE 2 copy in this folder.
+// PoE 2's item reader (WOKEPOET-731): the steps both games share
+// (parser/poe1-steps.ts), with PoE 2's own where its copies differ. A shared
+// step that needs to work differently gets its own PoE 2 copy in this folder.
 // Loaded only when the overlay runs for PoE 2 (web/woke/game.ts).
 import { CLIENT_STRINGS as _$, ITEM_BY_REF, ITEM_BY_TRANSLATED, type BaseType } from '@/assets/data'
 import { ItemCategory, JEWELLERY } from '../meta'
 import { ModifierMechanic, ModifierType } from '../modifiers'
 import { propBase, QUALITY_STATS } from '../calc-q20'
-import { POE1_STEPS, STEP, type GameReader, type ParserFn, type ParserState, type ParserStep, type VirtualParserFn } from '../Parser'
-
-const stepFn = (s: ParserStep): ParserFn | VirtualParserFn => typeof s === 'object' ? s.virtual : s
+import type { GameReader } from '../Parser'
+import type { ItemStep, ParserState, ParserStep, SectionStep } from '../steps'
+import * as name from '../name-steps'
+import { dustValue, flask, labelled, leadingInt, readLabels } from '../number-steps'
+import { MOD_STEPS, NUMBER_STEPS } from '../poe1-steps'
 
 // ---------------------------------------------------------------- text pass
 
@@ -95,8 +96,8 @@ export function markFracturedAndDesecrated (item: ParserState) {
 }
 
 // The "Fractured Item" line, so no step reads it as a mod.
-export const parseFracturedLine: ParserFn = (section) => {
-  return section.length === 1 && section[0] === (_$.FRACTURED_ITEM ?? 'Fractured Item') ? 'SECTION_PARSED' : 'SECTION_SKIPPED'
+export const fracturedLine: SectionStep = {
+  read: section => section.length === 1 && section[0] === (_$.FRACTURED_ITEM ?? 'Fractured Item')
 }
 
 // ---------------------------------------------------------------- steps
@@ -174,77 +175,79 @@ export function pickBase (item: ParserState) {
   }
 }
 
-// A charm's section reads like a flask's ("Quality: +14%", "Currently has 0
-// Charges"); PoE 1's flask step only takes flasks.
-export const parseCharm: ParserFn = (section, item) => {
-  if (item.category !== ItemCategory.Charm) return 'PARSER_SKIPPED'
-  if (!section.some(line => _$.FLASK_CHARGES.test(line))) return 'SECTION_SKIPPED'
-  STEP.parseQualityNested(section, item)
-  return 'SECTION_PARSED'
+// A charm's section reads like a flask's ("Quality: +14%", "Currently has 0 Charges").
+export const charm: SectionStep = {
+  when: item => item.category === ItemCategory.Charm,
+  read: flask.read
 }
 
 // "Sockets: S S": rune and soul core sockets, no colours or links. A skill
 // gem's are support sockets: "Sockets: G G G".
-export const parseRuneSockets: ParserFn = (section, item) => {
-  if (!section[0]?.startsWith(_$.SOCKETS)) return 'SECTION_SKIPPED'
-  const sockets = section[0].slice(_$.SOCKETS.length)
-  if (item.category === ItemCategory.Gem) item.gemSockets = (sockets.match(/G/g) ?? []).length
-  else item.runeSockets = (sockets.match(/S/g) ?? []).length
-  return 'SECTION_PARSED'
+export const runeSockets: SectionStep = {
+  read ([line], item) {
+    const text = labelled([line], _$.SOCKETS)
+    if (text === undefined) return false
+    const count = (letter: string) => text.split(letter).length - 1
+    if (item.category === ItemCategory.Gem) item.gemSockets = count('G')
+    else item.runeSockets = count('S')
+    return true
+  }
 }
 
 // A catalyst on jewellery: "Quality (Mana Modifiers): +18% (augmented)". PoE 2's
 // stat data has no catalyst quality stats (PoE 1's jewelleryQuality), so the
 // line is read here: the item's quality, and which mods it raised.
 const CATALYST_LINE = /^Quality \((.+) Modifiers\): \+(\d+)%/
-export const parseCatalystQuality: ParserFn = (section, item) => {
-  if (!JEWELLERY.has(item.category!)) return 'PARSER_SKIPPED'
-  for (const line of section) {
-    const m = CATALYST_LINE.exec(line)
-    if (!m) continue
-    item.quality = Number(m[2])
-    item.catalystKind = m[1]
-    return 'SECTION_PARSED'
+export const catalystQuality: SectionStep = {
+  when: item => JEWELLERY.has(item.category!),
+  read (section, item) {
+    const found = section.map(line => CATALYST_LINE.exec(line)).find(Boolean)
+    if (!found) return false
+    item.catalystKind = found[1]
+    item.quality = Number(found[2])
+    return true
   }
-  return 'SECTION_SKIPPED'
 }
 
 // "Sanctified" on a line of its own, like "Corrupted".
-export const parseSanctified: ParserFn = (section, item) => {
-  if (section.length !== 1 || section[0] !== (_$.SANCTIFIED ?? 'Sanctified')) return 'SECTION_SKIPPED'
-  item.isSanctified = true
-  return 'SECTION_PARSED'
+export const sanctified: SectionStep = {
+  read (section, item) {
+    if (section.length !== 1 || section[0] !== (_$.SANCTIFIED ?? 'Sanctified')) return false
+    item.isSanctified = true
+    return true
+  }
 }
 
 // A Djinn Barya's and an Inscribed Ultimatum's numbers: "Area Level: 79",
 // "Number of Trials: 10". The trade site searches the area level.
 export const TRIAL_ITEMS = new Set(['Djinn Barya', 'Inscribed Ultimatum'])
-export const parseTrialItem: ParserFn = (section, item) => {
-  if (!TRIAL_ITEMS.has(item.info.refName)) return 'PARSER_SKIPPED'
-  const trials = _$.TRIAL_COUNT ?? 'Number of Trials: '
-  let found = false
-  for (const line of section) {
-    if (line.startsWith(_$.AREA_LEVEL)) { item.areaLevel = Number(line.slice(_$.AREA_LEVEL.length)); found = true }
-    if (line.startsWith(trials)) { item.trialCount = Number(line.slice(trials.length)); found = true }
-  }
-  return found ? 'SECTION_PARSED' : 'SECTION_SKIPPED'
+export const trialItem: SectionStep = {
+  when: item => TRIAL_ITEMS.has(item.info.refName),
+  read: (section, item) => readLabels(section, [
+    [_$.AREA_LEVEL, text => { item.areaLevel = Number(text) }],
+    [_$.TRIAL_COUNT ?? 'Number of Trials: ', text => { item.trialCount = Number(text) }]
+  ])
 }
 
 // The section of what socketed runes and soul cores give: "... (rune)".
 const RUNE_MARK = ' (rune)'
-export const parseRuneMods: ParserFn = (section, item) => {
-  if (!section.length || !section.every(line => line.endsWith(RUNE_MARK))) return 'SECTION_SKIPPED'
-  item.runeMods = section.map(line => line.slice(0, -RUNE_MARK.length))
-  return 'SECTION_PARSED'
+export const runeMods: SectionStep = {
+  read (section, item) {
+    if (!section.every(line => line.endsWith(RUNE_MARK))) return false
+    item.runeMods = section.map(line => line.slice(0, -RUNE_MARK.length))
+    return true
+  }
 }
 
 // "Grants Skill: Level 17 Purity of Lightning" on sceptres, wands, staves;
 // one line per skill.
-export const parseGrantedSkill: ParserFn = (section, item) => {
-  const prefix = _$.GRANTS_SKILL
-  if (!prefix || !section[0]?.startsWith(prefix)) return 'SECTION_SKIPPED'
-  item.grantedSkills = section.filter(line => line.startsWith(prefix)).map(line => line.slice(prefix.length).trim())
-  return 'SECTION_PARSED'
+export const grantedSkills: SectionStep = {
+  read (section, item) {
+    const label = _$.GRANTS_SKILL
+    if (!label || !section[0].startsWith(label)) return false
+    item.grantedSkills = section.filter(line => line.startsWith(label)).map(line => line.slice(label.length).trim())
+    return true
+  }
 }
 
 // Spirit sits with the base's other numbers, which the armour and weapon
@@ -256,25 +259,32 @@ export function parseSpirit (item: ParserState) {
 }
 
 // A waystone's numbers: "Pack Size: +34% (augmented)".
-const pct = (line: string, prefix: string | undefined) => parseInt(line.slice(prefix!.length).replace('+', ''), 10)
-export const parseWaystone: ParserFn = (section, item) => {
-  if (item.category !== ItemCategory.Map) return 'PARSER_SKIPPED'
-  const ws: NonNullable<ParserState['waystone']> = {}
-  let found = false
-  const has = (line: string, prefix: string | undefined) => !!prefix && line.startsWith(prefix)
-  for (const line of section) {
-    if (has(line, _$.WAYSTONE_TIER)) { item.mapTier = parseInt(line.slice(_$.WAYSTONE_TIER!.length), 10); found = true } else if (has(line, _$.WAYSTONE_REVIVES)) { ws.revives = pct(line, _$.WAYSTONE_REVIVES); found = true } else if (has(line, _$.WAYSTONE_PACK_SIZE)) { ws.packSize = pct(line, _$.WAYSTONE_PACK_SIZE); found = true } else if (has(line, _$.WAYSTONE_MAGIC_MONSTERS)) { ws.magicMonsters = pct(line, _$.WAYSTONE_MAGIC_MONSTERS); found = true } else if (has(line, _$.WAYSTONE_RARE_MONSTERS)) { ws.rareMonsters = pct(line, _$.WAYSTONE_RARE_MONSTERS); found = true } else if (has(line, _$.WAYSTONE_DROP_CHANCE)) { ws.dropChance = pct(line, _$.WAYSTONE_DROP_CHANCE); found = true } else if (has(line, _$.WAYSTONE_RARITY)) { ws.itemRarity = pct(line, _$.WAYSTONE_RARITY); found = true } else if (has(line, _$.WAYSTONE_MONSTER_RARITY)) { ws.monsterRarity = pct(line, _$.WAYSTONE_MONSTER_RARITY); found = true } else if (has(line, _$.WAYSTONE_EFFECTIVENESS)) { ws.effectiveness = pct(line, _$.WAYSTONE_EFFECTIVENESS); found = true }
+export const waystone: SectionStep = {
+  when: item => item.category === ItemCategory.Map,
+  read (section, item) {
+    const ws: NonNullable<ParserState['waystone']> = {}
+    const percent = (key: keyof typeof ws) => (text: string) => { ws[key] = leadingInt(text) }
+    const found = readLabels(section, [
+      [_$.WAYSTONE_TIER, text => { item.mapTier = leadingInt(text) }],
+      [_$.WAYSTONE_REVIVES, percent('revives')],
+      [_$.WAYSTONE_PACK_SIZE, percent('packSize')],
+      [_$.WAYSTONE_MAGIC_MONSTERS, percent('magicMonsters')],
+      [_$.WAYSTONE_RARE_MONSTERS, percent('rareMonsters')],
+      [_$.WAYSTONE_DROP_CHANCE, percent('dropChance')],
+      [_$.WAYSTONE_RARITY, percent('itemRarity')],
+      [_$.WAYSTONE_MONSTER_RARITY, percent('monsterRarity')],
+      [_$.WAYSTONE_EFFECTIVENESS, percent('effectiveness')]
+    ])
+    if (found) item.waystone = ws
+    return found
   }
-  if (!found) return 'SECTION_SKIPPED'
-  item.waystone = ws
-  return 'SECTION_PARSED'
 }
 
 // Verisium-made gear reads "Exceptional Vaal Tower Shield": the base is the
 // rest. Only stripped when the full name isn't an item itself
 // ("Exceptional Verisium" is a currency) and the rest is a known base.
 const isItem = (name: string) => !!ITEM_BY_TRANSLATED('ITEM', name)?.length
-export const dropExceptional: VirtualParserFn = (item) => {
+export const dropExceptional: ItemStep = (item) => {
   const re = _$.ITEM_EXCEPTIONAL
   if (!re) return
   const strip = (v: string | undefined) => {
@@ -284,35 +294,40 @@ export const dropExceptional: VirtualParserFn = (item) => {
   const base = strip(item.baseType)
   if (base) { item.baseType = base; return }
   if (item.baseType) return
-  const name = strip(item.name)
-  if (name) item.name = name
+  item.name = strip(item.name) ?? item.name
 }
 
 // ---------------------------------------------------------------- the list
 
-// PoE 1 steps with no PoE 2 meaning. A PoE 2 base's defences don't roll, so
-// it has no base percentile.
-const DROP = new Set<unknown>([STEP.parseFoulborn, STEP.parseFated, STEP.parseVestigial, STEP.parseHeistContract, STEP.parseHeistBlueprint, STEP.calcBasePercentile])
-// PoE 1 steps PoE 2 does its own way.
-const SWAP = new Map<unknown, ParserStep[]>([
-  [STEP.parseMapTier, [{ virtual: parseWaystoneTier }]],
-  [STEP.findInDatabase, [{ virtual: dropExceptional }, { virtual: STEP.findInDatabase }, { virtual: normalizeCategory }]],
-  [STEP.parseMap, [parseWaystone]],
-  [STEP.parseFlask, [STEP.parseFlask, parseCharm]],
-  [STEP.pickCorrectVariant, [{ virtual: STEP.pickCorrectVariant }, { virtual: pickBase }]],
-  [STEP.parseSockets, [parseRuneSockets, parseCatalystQuality, parseRuneMods, parseGrantedSkill, parseFracturedLine, parseSanctified, parseTrialItem]]
-])
+// Without PoE 1's Foulborn, Fated and Vestigial uniques and its heists. A PoE 2
+// base's defences don't roll, so it has no base percentile.
+export const POE2_STEPS: readonly ParserStep[] = [
+  name.unidentified,
+  name.superior,
+  name.synthesised,
+  name.helpText,
+  parseWaystoneTier,
+  name.plainName,
+  dropExceptional,
+  name.findBase,
+  normalizeCategory,
+  ...NUMBER_STEPS,
+  charm,
+  waystone,
+  runeSockets,
+  catalystQuality,
+  runeMods,
+  grantedSkills,
+  fracturedLine,
+  sanctified,
+  trialItem,
+  ...MOD_STEPS,
+  pickBase,
+  parseSpirit,
+  markFracturedAndDesecrated,
+  markModOrigins,
+  markCorruptionEnchants,
+  dustValue
+]
 
-export function buildSteps (poe1: readonly ParserStep[] = POE1_STEPS): ParserStep[] {
-  const out: ParserStep[] = []
-  for (const step of poe1) {
-    const fn = stepFn(step)
-    if (DROP.has(fn)) continue
-    const swap = SWAP.get(fn)
-    out.push(...(swap ?? [step]))
-  }
-  out.push({ virtual: parseSpirit }, { virtual: markFracturedAndDesecrated }, { virtual: markModOrigins }, { virtual: markCorruptionEnchants })
-  return out
-}
-
-export const POE2_READER: GameReader = { steps: buildSteps(), prepare }
+export const POE2_READER: GameReader = { steps: POE2_STEPS, prepare }

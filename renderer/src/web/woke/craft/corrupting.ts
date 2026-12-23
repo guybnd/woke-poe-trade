@@ -1,6 +1,7 @@
 // What a corrupting currency can do to the item, as the window lists it: in the
 // two boxes on the right, and in a unique's Corruption section. Pure, both games.
 import type { Op } from './actions'
+import type { ImplicitRoll } from './implicits'
 import type { CraftGame } from './pool'
 import { pct, secondEnchants, vaalOutcomes, type CorruptShape, type SimItem } from './sim'
 import { upgradeOf, type SpecialData } from './special'
@@ -10,8 +11,9 @@ const ON_CORRUPTED: Op[] = ['architect', 'cultivate', 'sacrifice']
 export const worksOnCorrupted = (op?: Op) => !!op && ON_CORRUPTED.includes(op)
 export const corrupts = (op?: Op) => op === 'corrupt' || worksOnCorrupted(op)
 
-export interface CorruptOutcome { id: string, label: string, list?: string[] }
-export interface CorruptWith { game: CraftGame, enchants: string[], shape: CorruptShape, special: SpecialData | null }
+/** chances: each list entry's, where the game files give them (PoE 1's implicits); else all as likely. */
+export interface CorruptOutcome { id: string, label: string, list?: string[], chances?: number[] }
+export interface CorruptWith { game: CraftGame, enchants: string[], shape: CorruptShape, special: SpecialData | null, implicits?: ImplicitRoll[] }
 
 /** The outcomes of the currency `op` on this item. */
 export function outcomesOf (op: Op | undefined, i: SimItem | null, x: CorruptWith): CorruptOutcome[] {
@@ -33,7 +35,7 @@ export function outcomesOf (op: Op | undefined, i: SimItem | null, x: CorruptWit
       { id: 'arch-destroy', label: 'The item is destroyed' }
     ]
   }
-  return vaalOutcomes(x.game, x.enchants, x.shape)
+  return vaalOutcomes(x.game, x.enchants, x.shape, x.implicits)
 }
 
 export interface CorruptBlock { id: string, currency: string, badge: string, note: string, outcomes: CorruptOutcome[] }

@@ -56,10 +56,7 @@ import { decodeChanges, encodeChanges } from './share'
 import type { SharedChanges } from './share'
 import { ALL_PARTS, SHARE_PARTS, mergeParts, partCounts, partOfKey } from './share-parts'
 import type { CatOf, SharePart } from './share-parts'
-import { CURRENCY_TYPE, currencyItems } from './currency-weights'
-import { cardFacts, loadCardFacts } from './card-facts'
-import { gemLinesOf } from './gem-classes'
-import { loadOwnTables, ownTables } from './own-lists'
+import { lootRows } from './loot-rows'
 import { nextEditId } from './edits'
 import type { FilterEdit } from './edits'
 import type { OwnRule } from './rules'
@@ -91,15 +88,9 @@ watch(() => props.profileId != null && !props.config.profiles.some(p => p.id ===
 
 // Item name → Loot section, from the filter in use.
 const cats = computed(() => {
-  const doc = props.store.doc.value
-  // Without prices yet, items still come with their guesses.
-  const lookup = props.store.prices.lootLookup.value ?? null
   const out = new Map<string, string>()
-  if (!doc) return out
-  loadCardFacts()
-  loadOwnTables()
-  const items = currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, gemLinesOf(props.store.prices.items.value), ownTables.value)
-  for (const it of items) if (!out.has(it.name)) out.set(it.name, it.cat)
+  // Without prices yet, items still come with their guesses.
+  for (const it of lootRows(props.store, { unpriced: true })) if (!out.has(it.name)) out.set(it.name, it.cat)
   return out
 })
 const catOf: CatOf = n => cats.value.get(n)

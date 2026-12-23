@@ -181,6 +181,18 @@ export function findMapModsConfig (): MapModsWidget | null {
   return w
 }
 
+// What the price check's map strip rates by: before Map mods has been used, its
+// defaults, saved nowhere. Setting the window up for good takes a click in the
+// strip (ensureMapModsConfig): that also turns its hotkeys on.
+export function stripMapModsConfig (): MapModsWidget | null {
+  if (!isModuleOn(AppConfig(), 'map-mods')) return null
+  const own = findMapModsConfig()
+  if (own) return own
+  const defaults = { wmId: 0, wmType: MAP_MODS_TYPE } as unknown as MapModsWidget
+  initMapModsWidget(defaults)
+  return defaults
+}
+
 // Alt+M works before the Map mods widget has been added (see
 // wokeGlobalShortcuts). The first check then sets the widget up with the
 // default profile, so ratings made from the verdict card are kept.

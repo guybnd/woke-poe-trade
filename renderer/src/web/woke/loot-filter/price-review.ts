@@ -3,7 +3,7 @@
 // The moves themselves come from step-hold.ts.
 import type { PriceReview } from './step-hold'
 import { bigJump } from './step-hold'
-import type { CurrencyItem } from './currency-weights'
+import type { CurrencyItem } from './loot-item'
 import { categoryOfNs, graphChaos, ninjaDoubt } from '../shared/price-trust'
 import type { Category, NinjaDoubt } from '../shared/price-trust'
 

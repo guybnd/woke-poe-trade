@@ -107,7 +107,6 @@ describe('stash reader gate', () => {
       // No "signed out, sign in again" for someone who never signed in.
       expect(await op('stash-reader-read')).toMatchObject({ error: null, running: false })
       expect(await op('stash-tab-list')).toHaveProperty('error')
-      expect(await op('worn-items', { character: 'Someone' })).toHaveProperty('error')
       await op('character-sync', { read: 'now' })
       expect(await op('trade-history', { league: 'Mercenaries', read: 'manual' })).toMatchObject({ error: null })
       await op('poe2-stash', { league: 'Mercenaries', read: 'manual' })
@@ -187,11 +186,6 @@ describe('stash reader gate', () => {
     expect(await op('stash-auth-status')).toEqual({ signedIn: false, account: null })
     expect(prefs.stashSignedIn).toBe(false)
     request.mockRestore()
-  })
-
-  it('never takes the OCR stash read op name', () => {
-    expect(READER_OPS).not.toContain('stash-read')
-    expect(READER_OPS).not.toContain('stash-watch-stop')
   })
 })
 

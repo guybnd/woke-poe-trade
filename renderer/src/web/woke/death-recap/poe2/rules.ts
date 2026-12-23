@@ -11,14 +11,11 @@
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
 import type { AreaRules, CheckMatch, MapCheck } from '../death-log'
-import { POE2_SIDE_AREA, isClaimable, isLeagueRun } from '../../poe2/area-rules'
+import { isLeagueRun, poe2AreaRules as sharedRules } from '../../poe2/area-rules'
 
 // A check older than this is too likely to be another waystone of that tier.
 const CHECK_MAX_AGE_MS = 30 * 60 * 1000
 const BASE_LEVEL = 64
-
-// Reached from inside a map, they stay that map's run (poe2/area-rules.ts).
-const SIDE_AREA = POE2_SIDE_AREA
 
 export function waystoneFits (tier: number, level: number): boolean {
   return tier >= 16 ? level >= BASE_LEVEL + 16 : level === BASE_LEVEL + tier
@@ -38,11 +35,12 @@ export function matchWaystone (checks: MapCheck[], map: { key?: string, level: n
   return { check, match: 'likely', candidates: fits.length, byTier: true }
 }
 
+// The shared rules (poe2/area-rules.ts), as the death log asks for them.
 export function poe2AreaRules (areas: Poe2Areas): AreaRules {
+  const rules = sharedRules(areas)
   return {
-    // A claimable hideout is run with a waystone, as Session story counts it.
-    isMap: (id) => isClaimable(id) || areas.isMap(id),
-    staysInRun: (id) => SIDE_AREA.test(id),
+    isMap: rules.isMap,
+    staysInRun: rules.isSide,
     name: (id) => areas.name(id)
   }
 }

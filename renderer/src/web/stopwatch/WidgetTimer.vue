@@ -21,7 +21,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, inject, ref, onUnmounted, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import Widget from '../overlay/Widget.vue'
 import { MainProcess } from '@/web/background/IPC'
 import { WidgetManager, StopwatchWidget, WidgetSpec } from '../overlay/interfaces'

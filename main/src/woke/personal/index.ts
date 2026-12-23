@@ -16,7 +16,6 @@ import { POE_SITE, StashReader, fetchAccountName, readCache, readSavedAccount, s
 import type { Fetcher, HttpReply, ReaderStatus } from './stash-reader'
 import { TEMPLATES, deleteSet, fitsTemplate, readLeagueTabs, saveSet, setChoice } from './tab-choice'
 import type { TabChoice } from './tab-choice'
-import { WornReader } from './worn-items'
 import { TradeHistory } from './trade-history'
 import type { SalesReadMode } from './trade-history'
 import { CharacterSync, fileStore } from './character-sync'
@@ -78,7 +77,7 @@ export const READER_OPS = [
   'stash-auth-status', 'stash-sign-in', 'stash-sign-out', 'stash-reader-config',
   'stash-reader-status', 'stash-reader-read', 'stash-cache',
   'stash-tab-list', 'stash-tab-choice', 'stash-tab-set-save', 'stash-tab-set-delete',
-  'worn-items', 'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-history', 'poe2-stash-sync-set', 'poe2-sync-exclusions', 'poe2-stash-sync-pause'
+  'character-sync', 'trade-history', 'poe2-stash', 'poe2-stash-history', 'poe2-stash-sync-set', 'poe2-sync-exclusions', 'poe2-stash-sync-pause'
 ] as const
 export type ReaderOp = typeof READER_OPS[number]
 
@@ -259,19 +258,6 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     choice: async (league) => (await readLeagueTabs(league)).choice
   })
   readSavedAccount().then(a => { if (a && live && !signOuts) { setSignedIn(true); reader.restoreAccount(a) } }).catch(() => {})
-  const worn = new WornReader({
-    fetch: siteFetch,
-    now: () => Date.now(),
-    account: () => reader.account ?? reader.fallbackAccount,
-    league: () => reader.league,
-    log: (line) => ctx.logger.write(line),
-    signedOut: () => {
-      if (!live || !reader.account) return
-      reader.signedOut()
-      saveAccount(null).catch(() => {})
-    }
-  })
-
   // Your character, kept apart from any PoB build (character-sync.ts).
   const character = new CharacterSync({
     fetch: siteFetch,
@@ -414,12 +400,6 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
       const league = sameLeague(args)
       if (!league || typeof args?.name !== 'string') return null
       return await deleteSet(league, args.name)
-    },
-    // The gear the character wears now, for the price check's compare.
-    'worn-items': async (args) => {
-      if (!mayAsk) return { error: SIGN_IN_FIRST }
-      const hint = typeof args?.character === 'string' ? args.character.trim() : ''
-      return await worn.read(hint).catch((e: Error) => ({ error: e.message }))
     },
     // Your sales in a league (the reader's league when left out). read:
     // 'manual' (Refresh), 'auto' (at most every 30 min) or 'none' (the file).
@@ -567,8 +547,8 @@ export function initPersonal (ctx: PersonalContext): PersonalControl {
       if (on) turnOn()
       else await turnOff()
     }),
-    // The experimental rows (the AI link). The stash reader's row is shown to
-    // everyone, so hiding them leaves the reader as it is.
+    // The experimental row. The stash reader's row is shown to
+    // everyone, so hiding it leaves the reader as it is.
     setUnlocked: async (unlocked) => await serial(async () => {
       if (forced) return
       prefs.set({ experimental: unlocked })

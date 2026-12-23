@@ -4,6 +4,7 @@
 // map. PoE 2's prices carry both already (background/poe2/ninja.ts), so
 // nothing is asked there.
 import { Host } from '@/web/background/IPC'
+import { ninjaAnswered, ninjaPausedFor, ninjaTooMany, overviewUrl, resetNinjaPause } from '../shared/ninja-overview'
 import { exchangeVolumes, listedValues } from './market-map'
 
 // The stackable kinds poe.ninja reads off the in-game exchange. 3.30 replaced
@@ -16,10 +17,6 @@ export const UNIQUE_TYPES = ['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory', 
 // A full read is good for 20 minutes; one with gaps is tried again sooner.
 export const FULL_MAX_AGE_MS = 20 * 60 * 1000
 export const PARTIAL_MAX_AGE_MS = 2 * 60 * 1000
-// After poe.ninja says "too many requests": wait, doubling each time it says so
-// again. One wait for both maps: it is the same site.
-export const BACKOFF_START_MS = 60 * 1000
-export const BACKOFF_MAX_MS = 20 * 60 * 1000
 
 export type Volumes = Map<string, { byName: Map<string, number> }>
 
@@ -47,7 +44,7 @@ export interface Source {
   types: string[]
   // The categories for one league, when they differ by league.
   typesFor?: (league: string) => string[]
-  url: (q: string, type: string) => string
+  url: (league: string, type: string) => string
   // A method, so readers of their own reply shape fit.
   read (reply: object): Map<string, number> | null
 }
@@ -56,18 +53,16 @@ const PERMANENT_LEAGUES = new Set(['Standard', 'Hardcore'])
 export const TRADED: Source = {
   types: EXCHANGE_TYPES,
   typesFor: league => PERMANENT_LEAGUES.has(league) ? [...EXCHANGE_TYPES, 'Scarab'] : EXCHANGE_TYPES,
-  url: (q, type) => `poe.ninja/poe1/api/economy/exchange/current/overview?league=${q}&type=${type}`,
+  url: (league, type) => overviewUrl('exchange', league, type),
   read: exchangeVolumes
 }
 export const LISTED: Source = {
   types: UNIQUE_TYPES,
-  url: (q, type) => `poe.ninja/poe1/api/economy/stash/current/item/overview?league=${q}&type=${type}`,
+  url: (league, type) => overviewUrl('stash', league, type),
   read: listedValues
 }
 
 const cache = new Map<Source, { league: string, read: Promise<VolumeRead> }>()
-let backoff = 0
-let backoffUntil = 0
 
 // The sizes for a league: the cached read while it is fresh. Once a partial
 // read's wait is over only its failed categories are asked again, merged into
@@ -95,11 +90,11 @@ function store (source: Source, league: string, read: Promise<VolumeRead>): Prom
 }
 
 // One category at a time; a 429 stops the rest, which count as failed. Inside
-// either map's 429 wait nothing is asked at all. A 404 means poe.ninja has no
-// such category for the league: left out, not failed. With `prev`, only its
-// failed categories are asked, and the answers merged into it.
+// a 429's wait (shared with every poe.ninja reader) nothing is asked at all. A
+// 404 means poe.ninja has no such category for the league: left out, not
+// failed. With `prev`, only its failed categories are asked, and the answers
+// merged into it.
 export async function readVolumes (league: string, now: number, get: Get, source: Source = TRADED, prev?: VolumeRead): Promise<VolumeRead> {
-  const q = encodeURIComponent(league)
   const volumes: Volumes = new Map(prev?.volumes)
   const fails = new Map(prev?.fails)
   const failed: string[] = []
@@ -110,16 +105,19 @@ export async function readVolumes (league: string, now: number, get: Get, source
     if (n >= MAX_FAILS) dropped.push(type)
     else failed.push(type)
   }
-  let limited = now < backoffUntil
+  // The time now: a read asks its categories one after another, which can take minutes.
+  const started = Date.now()
+  const at = () => now + Date.now() - started
+  let limited = false
   for (const type of prev ? prev.failed : (source.typesFor?.(league) ?? source.types)) {
+    limited ||= ninjaPausedFor(at()) > 0
     if (limited) { failed.push(type); continue }
     try {
-      const res = await get(source.url(q, type))
+      const res = await get(source.url(league, type))
       if (res.status === 429) {
         limited = true
         failed.push(type)
-        backoff = Math.min(BACKOFF_MAX_MS, backoff ? backoff * 2 : BACKOFF_START_MS)
-        backoffUntil = now + backoff
+        ninjaTooMany(at())
         continue
       }
       if (res.status === 404) { fails.delete(type); continue }
@@ -132,17 +130,16 @@ export async function readVolumes (league: string, now: number, get: Get, source
       fail(type)
     }
   }
-  if (!limited) backoff = 0
+  if (!limited) ninjaAnswered(at())
   const ts = prev?.ts ?? now
-  const retryAt = limited ? backoffUntil : failed.length ? now + PARTIAL_MAX_AGE_MS : ts + FULL_MAX_AGE_MS
+  const retryAt = limited ? at() + ninjaPausedFor(at()) : failed.length ? now + PARTIAL_MAX_AGE_MS : ts + FULL_MAX_AGE_MS
   return { volumes, failed, dropped, fails, limited, ts, retryAt }
 }
 
-// Tests: forget the reads and the backoff.
+// Tests: forget the reads and the pause.
 export function resetVolumeCache (): void {
   cache.clear()
-  backoff = 0
-  backoffUntil = 0
+  resetNinjaPause()
 }
 
 // The Map tab's reading: one read at a time, and while a read has gaps one

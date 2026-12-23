@@ -1,6 +1,7 @@
 // Map history's income rows: each Net worth stash read is its own row between
 // the maps. Reads come about every 10 minutes, too slow to pin on one map, so a
 // row says what came in since the read before and which maps that covers.
+import { MIN_READ_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { isPurchase, resolveSpends } from '../shared/spend'
 import type { StashGain } from '../shared/stash-gain'
 import type { MapRecord } from './map-log'
@@ -24,9 +25,6 @@ export interface IncomeRow {
   unpriced?: number
 }
 
-// Shorter than this between two reads: no per-hour figure (too noisy).
-const MIN_SPAN_MS = 5 * 60_000
-
 export function incomeRows (gains: readonly StashGain[], maps: readonly MapRecord[]): IncomeRow[] {
   // Worked out over every gain: a purchase can be cancelled by a later read.
   const share = resolveSpends(gains)
@@ -42,7 +40,7 @@ export function incomeRows (gains: readonly StashGain[], maps: readonly MapRecor
       spent: r?.spent ?? 0,
       purchase: isPurchase(g),
       maps: g.since == null ? 0 : maps.filter(m => m.leftAt > g.since! && m.leftAt <= g.at).length,
-      perHour: span >= MIN_SPAN_MS ? chaos / (span / 3_600_000) : null
+      perHour: ratePerHour(chaos, span, MIN_READ_RATE_MS)
     }
   })
 }

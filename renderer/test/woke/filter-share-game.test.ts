@@ -5,7 +5,7 @@ import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { decodeChanges, encodeChanges, packCode } from '@/web/woke/loot-filter/share'
 import { mergeParts, partCounts } from '@/web/woke/loot-filter/share-parts'
 import type { SharePart } from '@/web/woke/loot-filter/share-parts'
-import { divReset } from '@/web/woke/loot-filter/currency-weights'
+import { divReset } from '@/web/woke/loot-filter/currency-migrate'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 vi.mock('@/web/background/IPC', () => ({ MainProcess: { sendEvent () {}, onEvent: () => ({ abort () {} }) }, Host: {} }))

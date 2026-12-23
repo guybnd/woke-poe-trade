@@ -1,25 +1,25 @@
 /*
  * Woke UI theme: design tokens + base classes shared by every woke module.
  *
- * Tokens live on :root as --w-* variables. A theme is just a token set selected
- * with <html data-woke-theme="...">: "hybrid" (default), "native", "modern",
- * or "classic" (leave APT's own look alone; only woke widgets use the tokens).
+ * Tokens live on :root as --w-* variables. There are two looks, PoE 1's and
+ * PoE 2's (theme.ts, <html data-woke-art>): the same tokens, each with its own
+ * game's window art and tab colours (art-sets.css, controls.css). data-woke-art
+ * is always set; rules carry it to outrank the component styles they restyle.
  *
  * Module code should only reference --w-* tokens (or the W* components), never
- * literal colours, so a theme change restyles everything at once.
+ * literal colours, so a change here restyles everything at once.
  */
 
 :root {
   /* Surfaces */
-  --w-panel-base: rgba(19, 17, 15, 0.94);
-  --w-panel-solid-base: #13110f;  /* the panel colour with no game showing through, for long reading */
+  --w-panel-base: rgba(10, 8, 6, 0.96);  /* near black, like the game's tooltip */
+  --w-panel-solid-base: #0a0806;  /* the panel colour with no game showing through, for long reading */
   --w-panel-2-base: #1d1a16;
   --w-panel-3: #29241d;
   --w-line: rgba(212, 166, 74, 0.16);
   --w-line-soft: rgba(212, 166, 74, 0.07);
   --w-line-strong: rgba(212, 166, 74, 0.38);
-  --w-header-bg: #1e1a15;
-  --w-blur: none;
+  --w-header-bg: var(--w-head-ground);
   --w-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
 
   /* Text */
@@ -39,7 +39,7 @@
   --w-lower: #5eb0f2;
   --w-info: #7fb5d6;
 
-  /* PoE item colours (same in every theme) */
+  /* PoE item colours */
   --w-r-normal: #c8c8c8;
   --w-r-magic: #8888ff;
   --w-r-rare: #ffff77;
@@ -57,10 +57,11 @@
   --w-mod-vestigial: #cba5f2; /* the game's light purple (poewiki: legiondivergent) */
   --w-mod-pseudo: #5ec8c0; /* teal: apart from fractured gold (Guy, 2026-11-14) */
   --w-mod-corrupted: #d23a2a;
-  --w-tip-bg: rgba(6, 5, 4, 0.96);
-  /* Hover cards (title-tip.ts, HelpCard.vue): a neutral line here, the bronze frame in the game look (game-look.css). */
-  --w-tip-line: var(--w-line-strong);
-  --w-tip-shadow: var(--w-shadow);
+  /* Hover cards (title-tip.ts, HelpCard.vue): framed like the panels, not a grey box
+   * (Guy, Dec 3: "doesn't fit our protocol"), on near black like the game's tooltip. */
+  --w-tip-bg: rgba(10, 8, 6, 0.97);
+  --w-tip-line: var(--w-frame);
+  --w-tip-shadow: var(--w-frame-shadow);
   --w-gem-r: #ea6f5f;       /* gem names as text: brighter than the socket dots */
   --w-gem-g: #72cf64;
   --w-gem-b: #7fa8f2;
@@ -80,23 +81,22 @@
   --w-s-b: #4a78d0;
   --w-s-w: #d9d4c8;
 
-  /* Type (P19). The game look (game-look.css) reads in Fontin from 13px up;
+  /* Type (P19). Text reads in Fontin from 13px up;
    * text below 13px (--w-small), numbers (--w-num, .w-num), fields and key caps
    * stay Inter with even-width digits. --w-head is Fontin small caps for titles,
    * --w-label the face of buttons, tabs, chips and group labels. Nothing goes
    * below --w-fs-xs. */
   --w-head: FontinSmallCaps, Georgia, serif;
   --w-head-track: 0.03em;
-  --w-body: Inter, system-ui, sans-serif;
+  --w-body: Fontin, Georgia, serif;
   --w-num: Inter, system-ui, sans-serif;
-  --w-small: var(--w-body);
-  --w-label: var(--w-body);
-  /* Small labels that read as headings (column heads, section labels): uppercase
-   * Inter here; the game look turns them into 13px small caps. */
-  --w-caps-face: var(--w-body);
-  --w-caps-case: uppercase;
-  --w-fs-caps: var(--w-fs-xs);
-  --w-caps-weight: 600;   /* the game look drops to 400: Fontin small caps has no bold, so 600 is smeared */
+  --w-small: Inter, system-ui, sans-serif;  /* text below 13px: Fontin reads too small there */
+  --w-label: FontinSmallCaps, Georgia, serif;
+  /* Small labels that read as headings (column heads, section labels): 13px small caps. */
+  --w-caps-face: FontinSmallCaps, Georgia, serif;
+  --w-caps-case: none;
+  --w-fs-caps: var(--w-fs-md);
+  --w-caps-weight: 400;   /* Fontin small caps has no bold, so 600 is smeared */
   --w-mono: "JetBrains Mono", ui-monospace, monospace;
   /* All times the Text size setting (ui/text-scale.ts). */
   --w-fs-xs: calc(11px * var(--w-text-scale, 1));    /* column labels, key caps */
@@ -113,10 +113,9 @@
   --w-s5: 20px;
   --w-s6: 24px;
 
-  /* Shape: three radii. The game look squares both to 2px (P14); the pill is
-   * for badges only. */
-  --w-r-sm: 4px;
-  --w-r-md: 6px;
+  /* Shape: squared to 2px (P14); the pill is for badges only. */
+  --w-r-sm: 2px;
+  --w-r-md: 2px;
   --w-r-pill: 999px;
   --w-radius: var(--w-r-md);
   --w-radius-sm: var(--w-r-sm);
@@ -145,9 +144,7 @@
   --w-icon-lg: 24px;
 
   /* No gradients: every part is a flat colour, and lines are solid.
-   * The game look's parts (P5, P14), used by controls.css and game-look.css.
-   * Hybrid and Native carry these values; the plain look (Modern, Classic)
-   * resets them to neutral ones below, so a rule using them never shows bronze. */
+   * The game look's parts (P5, P14), used by controls.css and game-look.css. */
   --w-frame: #6b5636;              /* bronze frame line */
   --w-frame-hi: #a8884f;           /* lit frame: hover, corner marks */
   --w-frame-lit: #c7a25a;          /* primary button edge, diamonds */
@@ -174,33 +171,6 @@
   --w-bad-ground: #200f0c;
 }
 
-:root[data-woke-look="plain"] {
-  --w-frame: var(--w-line-strong);
-  --w-frame-hi: var(--w-accent);
-  --w-frame-lit: var(--w-accent);
-  --w-frame-shadow: var(--w-shadow);
-  --w-gold: var(--w-fg);
-  --w-gold-hi: var(--w-accent);
-  --w-bevel: var(--w-panel-2);
-  --w-bevel-shadow: none;
-  --w-bevel-primary: var(--w-accent);
-  --w-bevel-primary-shadow: none;
-  --w-pressed: var(--w-accent-soft);
-  --w-pressed-shadow: none;
-  --w-well: var(--w-panel-2);
-  --w-well-line: var(--w-line);
-  --w-well-shadow: none;
-  --w-chip-line: var(--w-line-strong);
-  --w-chip-ground: transparent;
-  --w-chip-on: var(--w-accent-soft);
-  --w-head-ground: var(--w-header-bg);
-  --w-gold-fade: var(--w-line);
-  --w-row-fade: var(--w-line-soft);
-  --w-bad-line: color-mix(in srgb, var(--w-down) 55%, transparent);
-  --w-bad-fg: var(--w-down);
-  --w-bad-ground: color-mix(in srgb, var(--w-down) 14%, transparent);
-}
-
 :root[data-woke-density="compact"] { --w-row-h: calc(24px * var(--w-text-scale, 1)); --w-ctl-h: calc(24px * var(--w-text-scale, 1)); }
 @media (prefers-reduced-motion: reduce) {
   :root { --w-dur-in: 0ms; --w-dur-out: 0ms; --w-dur-bg-in: 0ms; --w-dur-bg-out: 0ms; --w-rise: 0px; --w-dur-hover: 0ms; --w-dur-press: 0ms; }
@@ -210,53 +180,6 @@
 /* Drawing without the graphics card: no layer motions (ui/draw-mode.ts). */
 :root[data-woke-draw="cpu"] .w-tab-lit { transition: none !important; }
 :root[data-woke-draw="cpu"] .w-hold-gap::after { animation: none; }
-
-:root[data-woke-theme="native"] {
-  --w-panel-base: rgba(14, 11, 8, 0.96);
-  --w-panel-solid-base: #0e0b08;
-  --w-panel-2-base: #1a140e;
-  --w-panel-3: #261c12;
-  --w-line: #4a3a26;
-  --w-line-soft: rgba(138, 106, 58, 0.18);
-  --w-line-strong: #8a6a3a;
-  --w-header-bg: #20180f;
-  --w-shadow: 0 0 0 1px #000, 0 12px 30px rgba(0, 0, 0, 0.7);
-  --w-fg: #e3d6bd;
-  --w-dim: #a8957a;
-  --w-faint: #6b5a40;
-  --w-accent: #c8a35a;
-  --w-accent-fg: #1a120a;
-  --w-accent-soft: rgba(200, 163, 90, 0.14);
-  --w-head-track: 0.06em;
-  --w-body: Fontin, Georgia, serif;
-  --w-num: Fontin, Georgia, serif;
-  --w-r-sm: 1px;
-  --w-r-md: 1px;
-  --w-row-h: calc(30px * var(--w-text-scale, 1));
-}
-
-:root[data-woke-theme="modern"] {
-  --w-panel-base: rgba(17, 18, 22, 0.86);
-  --w-panel-solid-base: #111216;
-  --w-panel-2-base: rgba(255, 255, 255, 0.04);
-  --w-panel-3: rgba(255, 255, 255, 0.08);
-  --w-line: rgba(255, 255, 255, 0.08);
-  --w-line-soft: rgba(255, 255, 255, 0.04);
-  --w-line-strong: rgba(255, 255, 255, 0.18);
-  --w-header-bg: transparent;
-  --w-blur: blur(18px) saturate(140%);
-  --w-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
-  --w-fg: #ececf1;
-  --w-dim: #8f919c;
-  --w-faint: #585a62;
-  --w-accent: #9aa8ff;
-  --w-accent-fg: #0d0f1a;
-  --w-accent-soft: rgba(154, 168, 255, 0.12);
-  --w-head: Inter, system-ui, sans-serif;
-  --w-head-track: 0;
-  --w-r-sm: 7px;
-  --w-r-md: 12px;
-}
 
 /* ---------- Base classes (used by the W* components, usable directly too) ---------- */
 
@@ -269,7 +192,6 @@ body {
 
 .w-surface {
   background: var(--w-panel);
-  backdrop-filter: var(--w-blur);
   border: 1px solid var(--w-line);
   border-radius: var(--w-radius);
   box-shadow: var(--w-shadow);
@@ -421,8 +343,8 @@ body {
 @media (prefers-reduced-motion: reduce) { .w-saved::after { animation: none; } }
 
 /* Tailwind text sizes inside woke surfaces map onto the five-step scale (P14). */
-:where([data-w-panel], .w-surface) .text-xs { font-size: var(--w-fs-sm); }
-:where([data-w-panel], .w-surface) .text-sm { font-size: var(--w-fs-md); }
+:where([data-w-panel], [data-w-strip], .w-surface) .text-xs { font-size: var(--w-fs-sm); }
+:where([data-w-panel], [data-w-strip], .w-surface) .text-sm { font-size: var(--w-fs-md); }
 
 /* Old data kept on screen under an error banner (pick E1). */
 .w-stale { opacity: 0.55; }
@@ -432,23 +354,18 @@ body {
 
 /* ---------- APT skin layer ----------
  * Restyles APT's own widget shell (price check, stash search, menu…) through the
- * same tokens without touching APT files. Disabled with data-woke-theme="classic".
+ * same tokens without touching APT files.
  */
-:root:not([data-woke-theme="classic"]) .widget-default-style {
+:root[data-woke-art] .widget-default-style {
   background: var(--w-panel) !important;
-  backdrop-filter: var(--w-blur);
   border: 1px solid var(--w-line);
-  border-radius: var(--w-radius) !important;
-  box-shadow: var(--w-shadow) !important;
   color: var(--w-fg);
 }
 
 /* Warm stone (picked for the price check, layout A): stronger text and lines than
  * the shared panels, since this window is read in a hurry over the game. */
-:root:not([data-woke-theme]) #price-window,
-:root[data-woke-theme="hybrid"] #price-window,
-:root:not([data-woke-theme]) .w-pc-side,
-:root[data-woke-theme="hybrid"] .w-pc-side {
+:root[data-woke-art] #price-window,
+:root[data-woke-art] .w-pc-side {
   --w-panel-2-base: #1a1713;
   --w-panel-solid-base: #0f0d0a;
   --w-panel-base: #0f0d0a;
@@ -470,35 +387,33 @@ body {
 }
 
 /* APT's price check colours that live in component styles, not utility classes. */
-:root:not([data-woke-theme="classic"]) {
+:root {
   --w-pc-window-base: var(--w-panel-2-base);
   --w-pc-well-base: var(--w-panel-solid-base);
   --w-pc-raise: var(--w-panel-3);
 }
-/* Modern's panel-2 is see-through, and these sit over scrolling content. */
-:root[data-woke-theme="modern"] { --w-pc-window-base: var(--w-panel-solid-base); }
 
 /* Map APT's Tailwind greys onto the theme so price check, menus and settings
  * match the woke widgets. Only colours change; layout stays upstream's. */
-:root:not([data-woke-theme="classic"]) #overlay-window .bg-gray-900 { background-color: var(--w-panel); }
-:root:not([data-woke-theme="classic"]) #overlay-window .bg-gray-800 { background-color: var(--w-panel-2); }
-:root:not([data-woke-theme="classic"]) #overlay-window .bg-gray-700 { background-color: var(--w-panel-3); }
-:root:not([data-woke-theme="classic"]) #overlay-window .bg-gray-600 { background-color: var(--w-line-strong); }
-:root:not([data-woke-theme="classic"]) #overlay-window .hover\:bg-gray-700:hover,
-:root:not([data-woke-theme="classic"]) #overlay-window .hover\:bg-gray-600:hover { background-color: var(--w-accent-soft); }
-:root:not([data-woke-theme="classic"]) #overlay-window .text-gray-100,
-:root:not([data-woke-theme="classic"]) #overlay-window .text-gray-200 { color: var(--w-fg); }
-:root:not([data-woke-theme="classic"]) #overlay-window .text-gray-400,
-:root:not([data-woke-theme="classic"]) #overlay-window .text-gray-500 { color: var(--w-dim); }
-:root:not([data-woke-theme="classic"]) #overlay-window .text-gray-600 { color: var(--w-faint); }
-:root:not([data-woke-theme="classic"]) #overlay-window .border-gray-500 { border-color: var(--w-line-strong); }
-:root:not([data-woke-theme="classic"]) #overlay-window .border-gray-600,
-:root:not([data-woke-theme="classic"]) #overlay-window .border-gray-700,
-:root:not([data-woke-theme="classic"]) #overlay-window .border-gray-800 { border-color: var(--w-line); }
-:root:not([data-woke-theme="classic"]) #overlay-window .rounded { border-radius: var(--w-radius-sm); }
+:root[data-woke-art] #overlay-window .bg-gray-900 { background-color: var(--w-panel); }
+:root[data-woke-art] #overlay-window .bg-gray-800 { background-color: var(--w-panel-2); }
+:root[data-woke-art] #overlay-window .bg-gray-700 { background-color: var(--w-panel-3); }
+:root[data-woke-art] #overlay-window .bg-gray-600 { background-color: var(--w-line-strong); }
+:root[data-woke-art] #overlay-window .hover\:bg-gray-700:hover,
+:root[data-woke-art] #overlay-window .hover\:bg-gray-600:hover { background-color: var(--w-accent-soft); }
+:root[data-woke-art] #overlay-window .text-gray-100,
+:root[data-woke-art] #overlay-window .text-gray-200 { color: var(--w-fg); }
+:root[data-woke-art] #overlay-window .text-gray-400,
+:root[data-woke-art] #overlay-window .text-gray-500 { color: var(--w-dim); }
+:root[data-woke-art] #overlay-window .text-gray-600 { color: var(--w-faint); }
+:root[data-woke-art] #overlay-window .border-gray-500 { border-color: var(--w-line-strong); }
+:root[data-woke-art] #overlay-window .border-gray-600,
+:root[data-woke-art] #overlay-window .border-gray-700,
+:root[data-woke-art] #overlay-window .border-gray-800 { border-color: var(--w-line); }
+:root[data-woke-art] #overlay-window .rounded { border-radius: var(--w-radius-sm); }
 
 /* "Hide all panels" hotkey (shared/hide-all.ts). */
-body[data-woke-hidden] [data-w-panel] { display: none !important; }
+body[data-woke-hidden] :is([data-w-panel], [data-w-strip]) { display: none !important; }
 
 /* The windows the price check's Size sizes (the root font size: the price
  * check, map check, Settings). Their rem lengths grow with it; this makes their
@@ -513,22 +428,19 @@ body[data-woke-hidden] [data-w-panel] { display: none !important; }
   --w-fs-md: calc(13px * var(--w-text-scale));
   --w-fs-lg: calc(15px * var(--w-text-scale));
   --w-fs-xl: calc(18px * var(--w-text-scale));
-  --w-fs-caps: var(--w-fs-xs);
+  --w-fs-caps: var(--w-fs-md);
   --w-row-h: calc(28px * var(--w-text-scale));
   --w-ctl-h: calc(28px * var(--w-text-scale));
 }
-:root[data-woke-look="game"] [data-w-window-sized] { --w-fs-caps: var(--w-fs-md); }
-/* In the order :root takes them. */
 :root[data-woke-density="compact"] [data-w-window-sized] { --w-row-h: calc(24px * var(--w-text-scale)); --w-ctl-h: calc(24px * var(--w-text-scale)); }
-:root[data-woke-theme="native"] [data-w-window-sized] { --w-row-h: calc(30px * var(--w-text-scale)); }
 
-/* Panel size (ui/scale.ts). */
-[data-w-panel] { zoom: var(--w-ui-scale, 1); }
+/* Panel size (ui/scale.ts). data-w-strip: a panel with a look of its own, no window frame. */
+[data-w-panel], [data-w-strip] { zoom: var(--w-ui-scale, 1); }
 /* Zoom multiplies, and the size maths assumes one scale. */
 [data-w-panel] [data-w-panel] { zoom: 1; }
 
 /* ---------- Panel opacity (Settings > Look & icon row > Overlay) ----------
- * Themes and the price check set the *-base colours; the surface tokens are
+ * :root and the price check set the *-base colours; the surface tokens are
  * derived from them. Below 100% (data-woke-panel-see) every overlay element
  * mixes them with transparent, so backgrounds fade and text stays solid. Each
  * element works it out for itself, so with "solid on hover" only the hovered
@@ -559,23 +471,22 @@ body[data-woke-hidden] [data-w-panel] { display: none !important; }
 /* A panel's icon set into its title crest; only the game art draws the crest (poe-frame.css). */
 .w-crest-icon { display: none !important; }
 
-/* One game-style cursor across the overlay (not with the classic theme, which
-   leaves APT's own look). scripts/postcss-game-cursor.cjs turns every
+/* One game-style cursor across the overlay. scripts/postcss-game-cursor.cjs turns every
    `cursor: pointer` / `default` into these variables, so nothing in the overlay
    shows Windows' hand. Over clickable things the arrow turns gold and glows
    (--w-cur-hand, drawn 2 px in so the glow isn't cut; hotspot 4 4), and the thing itself gets a gold outline. The resize
    arrows are the game-style ones; text fields keep the text cursor. Our own drawing. */
-:root:not([data-woke-theme="classic"]) {
+:root {
   --w-cur: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b342b'/%3E%3Cstop offset='1' stop-color='%2315120e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M2 2 L2 24 L8 18.5 L12.5 28 L17 26 L12.6 16.8 L20.5 16.5 Z' fill='black' opacity='.45' transform='translate(1.5 1.5)'/%3E%3Cpath d='M2 2 L2 24 L8 18.5 L12.5 28 L17 26 L12.6 16.8 L20.5 16.5 Z' fill='url(%23g)' stroke='%23c9a45a' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M4.2 6 L4.2 18.5 L7.6 15.4 L15.4 15.2 Z' fill='white' opacity='.12'/%3E%3C/svg%3E") 2 2, default;
   --w-cur-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffe9a8'/%3E%3Cstop offset='.55' stop-color='%23d9a94a'/%3E%3Cstop offset='1' stop-color='%238a5f1c'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-30%25' y='-30%25' width='160%25' height='160%25'%3E%3CfeGaussianBlur stdDeviation='1.6'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='translate(2 2)'%3E%3Cpath d='M2 2 L2 24 L8 18.5 L12.5 28 L17 26 L12.6 16.8 L20.5 16.5 Z' fill='none' stroke='%23ffcf6a' stroke-width='3.5' stroke-linejoin='round' opacity='.75' filter='url(%23b)'/%3E%3Cpath d='M2 2 L2 24 L8 18.5 L12.5 28 L17 26 L12.6 16.8 L20.5 16.5 Z' fill='black' opacity='.4' transform='translate(1.5 1.5)'/%3E%3Cpath d='M2 2 L2 24 L8 18.5 L12.5 28 L17 26 L12.6 16.8 L20.5 16.5 Z' fill='url(%23g)' stroke='%233b2a10' stroke-width='1.2' stroke-linejoin='round'/%3E%3Cpath d='M4.2 6 L4.2 18.5 L7.6 15.4 L15.4 15.2 Z' fill='white' opacity='.3'/%3E%3C/g%3E%3C/svg%3E") 4 4, pointer;
   --w-cur-ew: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='black' opacity='.45' transform='translate(1 1)'/%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='%23c9a45a' stroke='%23fff1c9' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 16 16, ew-resize;
   --w-cur-ns: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(90 16 16)'%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='black' opacity='.45' transform='translate(1 1)'/%3E%3Cpath d='M2 16 L9 9 L9 13 L23 13 L23 9 L30 16 L23 23 L23 19 L9 19 L9 23 Z' fill='%23c9a45a' stroke='%23fff1c9' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") 16 16, ns-resize;
 }
-:root:not([data-woke-theme="classic"]) body { cursor: var(--w-cur, default); }
+:root body { cursor: var(--w-cur, default); }
 /* Text fields keep the text cursor over the inherited arrow; :where() so a field
    with its own cursor (a roll box that drags: ↔) keeps that. */
-:where(:root:not([data-woke-theme="classic"]) #overlay-window :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]), textarea, [contenteditable="true"])) { cursor: text; }
-:root:not([data-woke-theme="classic"]) #overlay-window :is(button, a[href], [role="button"], [role="tab"], summary, .w-poe-line):not(:disabled):not([aria-disabled="true"]):not(.w-poe-line-text):not([data-no-glow]):hover {
+:where(#overlay-window :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]), textarea, [contenteditable="true"])) { cursor: text; }
+:root[data-woke-art] #overlay-window :is(button, a[href], [role="button"], [role="tab"], summary, .w-poe-line):not(:disabled):not([aria-disabled="true"]):not(.w-poe-line-text):not([data-no-glow]):hover {
   outline: 1px solid color-mix(in srgb, var(--w-gold, #c9a45a) 75%, transparent);
   outline-offset: -1px;
 }

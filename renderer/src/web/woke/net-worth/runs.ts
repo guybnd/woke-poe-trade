@@ -11,7 +11,7 @@ import { arrivalsOf, edited, rowKey } from './faustus'
 import type { Arrival, FaustusRead, HeldItem, RowEdit, SaleMark } from './faustus'
 import type { LedgerPoint } from './ledger'
 import type { StashDiff } from './valuation'
-import { countedMs } from '../shared/rate-time'
+import { MIN_RATE_MS, countedOrClock, ratePerHour } from '../shared/per-hour'
 import type { RateTime, TimeSplit } from '../shared/rate-time'
 
 // One item's change over the run, from each read's diff.
@@ -160,8 +160,6 @@ export interface RunTotals {
   perHourChaos: number | null
 }
 
-// Shorter than this: no per-hour figure (too noisy).
-export const MIN_RATE_MS = 10 * 60_000
 export const MAX_DONE_RUNS = 50
 export const MAX_ARRIVALS = 400
 
@@ -296,7 +294,7 @@ export function runTotals (run: Run, points: readonly LedgerPoint[], count: numb
     perMapChaos: runs > 0 ? profitChaos / runs : null,
     costPerMapChaos: runs > 0 ? (costChaos + usedChaos) / runs : null,
     ms,
-    perHourChaos: ms >= MIN_RATE_MS ? profitChaos / (ms / 3_600_000) : null
+    perHourChaos: ratePerHour(profitChaos, ms, MIN_RATE_MS)
   }
 }
 
@@ -426,9 +424,7 @@ export function compareRows (done: readonly Run[], time: RateTime, byName = fals
     const f = r.final
     if (!f || r.stoppedAt == null) continue
     const clockMs = Math.max(0, r.stoppedAt - r.startAt)
-    const known = f.time && f.time.map + f.time.play + f.time.hub > 0 ? f.time : null
-    const t = craftTime(time, r.kind === 'craft')
-    const rateMs = known && t !== 'all' ? countedMs(known, t) : clockMs
+    const rateMs = countedOrClock(f.time, clockMs, time, r.kind === 'craft')
     const runs = f.maps + (f.fights ?? 0)
     const cost = (costPerRun(r, runs, mapCostKeys) ?? 0) * runs
     const top = topDrop(r)
@@ -463,7 +459,7 @@ export function compareRows (done: readonly Run[], time: RateTime, byName = fals
       runs,
       profitChaos: a.profit,
       perMapChaos: runs > 0 ? a.profit / runs : null,
-      perHourChaos: a.rateMs >= MIN_RATE_MS ? a.profit / (a.rateMs / 3_600_000) : null,
+      perHourChaos: ratePerHour(a.profit, a.rateMs, MIN_RATE_MS),
       costPerMapChaos: runs > 0 ? a.cost / runs : null,
       top: a.top,
       perMapNoTopChaos: runs > 0 ? (a.profit - (a.top?.chaos ?? 0)) / runs : null,
@@ -487,19 +483,9 @@ export function sortCompare (rows: readonly CompareRow[], by: CompareSort): Comp
 }
 
 // Per hour over the time the Per hour setting counts (shared/rate-time.ts).
-// `split`: where the run's time went (run-time.ts); null without Client.txt,
-// and then the clock (`clockMs`) is all there is. A split with no zone time
-// at all (a Client.txt with nothing written in the run) counts as none.
-// `craft`: a crafting session's hideout time is its play, so Play counts it.
+// `split`: where the run's time went (run-time.ts). `craft`: a crafting session.
 export function runPerHour (profitChaos: number, clockMs: number, split: TimeSplit | null | undefined, time: RateTime, craft = false): number | null {
-  const known = split && split.map + split.play + split.hub > 0 ? split : null
-  const t = craftTime(time, craft)
-  const ms = known && t !== 'all' ? countedMs(known, t) : clockMs
-  return ms >= MIN_RATE_MS ? profitChaos / (ms / 3_600_000) : null
-}
-
-export function craftTime (time: RateTime, craft: boolean): RateTime {
-  return craft && time === 'play' ? 'hub' : time
+  return ratePerHour(profitChaos, countedOrClock(split, clockMs, time, craft), MIN_RATE_MS)
 }
 
 // A stash row's value with your edit: signed as it went (in +, used up −).

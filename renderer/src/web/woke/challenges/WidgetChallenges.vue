@@ -101,7 +101,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { WBanner, WButton, WChip, WField, WPanel, WSkeleton } from '../ui'
-import { agoPhrase } from '../ui/format'
+import { agoPhrase, formatTimeOfDay } from '../ui/format'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, showWithOverlay, tickWhile } from '../dock/dock'
@@ -179,7 +179,7 @@ const notches = computed(() => rewardNotches(summary.value.total))
 const filterMisses = computed(() => !!filter.value.trim() && !rows.value.some(r => matchesFilter(r, filter.value)))
 const syncTitle = computed(() => {
   const when = props.config.lastSynced
-  return when ? `Sync from your profile (last ${new Date(when).toLocaleTimeString()})` : 'Sync from your profile'
+  return when ? `Sync from your profile (last ${formatTimeOfDay(when)})` : 'Sync from your profile'
 })
 
 const onScreen = computed(() => props.config.wmWants === 'show' && wm.active.value)

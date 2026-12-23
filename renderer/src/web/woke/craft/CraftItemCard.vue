@@ -113,7 +113,7 @@ import { vItemTip, WIcon } from '../ui'
 import { gameIcon } from '../ui/game-icons'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
 import CraftText from './CraftText.vue'
-import { markLabel, transformLine, type SimItem } from './sim'
+import { copiedSockets, markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 import { slotsOf } from './engine'
@@ -213,9 +213,12 @@ const weaponProps = computed(() => {
   return out
 })
 const socketList = computed(() => Array.from({ length: props.item.sockets }, (_, i) => {
-  const name = props.item.runes[i]
-  const full = !!name || props.item.runeLines.length > 0
-  return { name: name ?? (full ? 'A rune (the copy doesn\'t say which)' : 'Empty socket'), colour: full ? 'linear-gradient(135deg, #bfe6ff, #1f5a8a)' : 'var(--w-well, #14120d)', fresh: props.fresh && !!name && i >= (props.prev?.runes.length ?? 0) }
+  // The copy's own first, then those socketed here.
+  const copied = copiedSockets(props.item)
+  const at = i - copied
+  const name = props.item.runes[at]
+  const full = !!name || i < copied
+  return { name: name ?? (full ? 'A rune (the copy doesn\'t say which)' : 'Empty socket'), colour: full ? 'linear-gradient(135deg, #bfe6ff, #1f5a8a)' : 'var(--w-well, #14120d)', fresh: props.fresh && !!name && at >= (props.prev?.runes.length ?? 0) }
 }))
 
 const runeLines = computed(() => {

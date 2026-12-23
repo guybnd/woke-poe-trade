@@ -1,1 +1,0 @@
-- Setup: the steps follow the game you pick straight away, so Path of Exile 2 shows its own leagues and tools with the newest league selected. On Automatic with both games installed you pick a league for each. New setups start with every tool on.

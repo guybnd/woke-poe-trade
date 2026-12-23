@@ -8,6 +8,8 @@
 // there counts as a middling one, so the file never has to be up to date for
 // a test to run. Refresh it now and then from a report's results.json:
 //   node tools/shard-specs.mjs --times <results.json>
+// How many parts are worth a machine each, at most <max>:
+//   node tools/shard-specs.mjs --parts <max> e2e/a.spec.ts ...
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -15,10 +17,25 @@ import { fileURLToPath } from 'url'
 const E2E = fileURLToPath(new URL('../e2e', import.meta.url))
 const TIMES = path.join(E2E, 'times.json')
 
-export function shardSpecs (specs, times, parts) {
+// About 4 minutes of tests on GitHub's machines (all of them, 6155 s here,
+// take four machines about 8): a second machine for less isn't worth its
+// minute of setup and its place in the queue.
+export const PART_SECONDS = 770
+
+export function partsFor (specs, times, max) {
+  const cost = costOf(times)
+  const total = [...new Set(specs)].reduce((sum, s) => sum + cost(s), 0)
+  return Math.min(max, Math.max(1, Math.ceil(total / PART_SECONDS)))
+}
+
+function costOf (times) {
   const known = Object.values(times).sort((a, b) => a - b)
   const middling = known[Math.floor(known.length / 2)] ?? 1
-  const cost = s => times[path.posix.basename(s)] ?? middling
+  return s => times[path.posix.basename(s)] ?? middling
+}
+
+export function shardSpecs (specs, times, parts) {
+  const cost = costOf(times)
   // Longest first, each to the part with the least so far.
   const sorted = [...new Set(specs)].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))
   const out = Array.from({ length: parts }, () => ({ total: 0, specs: [] }))
@@ -52,6 +69,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const times = specTimes(JSON.parse(fs.readFileSync(rest[0], 'utf8')))
     fs.writeFileSync(TIMES, JSON.stringify(times, null, 1) + '\n')
     console.log(`${Object.keys(times).length} specs written to ${TIMES}`)
+  } else if (first === '--parts') {
+    const [max, ...specs] = rest
+    if (!specs.length) throw new Error('No specs given')
+    console.log(partsFor(specs, JSON.parse(fs.readFileSync(TIMES, 'utf8')), Number(max)))
   } else {
     const [part, parts] = first.split('/').map(Number)
     if (!(part >= 1 && part <= parts)) throw new Error(`Which part? Got "${first}", want e.g. 2/4`)

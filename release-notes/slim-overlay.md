@@ -1,1 +1,0 @@
-- Overlay: starts lighter. A tool window, Settings and your pinned items are built the first time you open them, not when the app starts.

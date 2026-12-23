@@ -1,0 +1,1 @@
+- Price check: what it searches for is now worked out by our own code. Nothing changes in what an item searches or which rows start ticked, in PoE 1 and PoE 2.

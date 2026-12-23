@@ -99,7 +99,10 @@ Path of Exile is open. Run it from anywhere inside a clone or worktree.
   unit tests importing changed files (`vitest related`) and the fake-game specs
   `testing/e2e/scope.json` lists for the changed folders, plus a smoke set.
   Shared code (the UI kit, main, the overlay core, CI) runs everything, as
-  does `-Full`. Pushes to master always run everything.
+  does `-Full`. Master runs everything every 2 hours, when something merged
+  since the last time (`gh workflow run test.yml --ref master` for one now). A
+  failure there opens an issue, "Master's full test run failed", which closes
+  when a later run passes.
 - PoE 2-only files the spec map doesn't list (a `poe2` folder anywhere in the
   path, or a `poe2-*`, `build-poe2-*` or `refresh-poe2-*` file) run the specs
   with `poe2` in their name instead of everything. A change to
@@ -329,7 +332,7 @@ By hand, once the league is out (one Event Horizon ticket each):
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.
 - [ ] Gem vendors (`renderer/src/web/woke/pob-builds/gem-sources.json`) when the league adds gems.
-- [ ] Scarab weights (`woke/scarab-flip/weights.ts`) and the scarab stash layout (`main/src/woke/stash-scarab-data.ts`, new screenshots) when scarabs change.
+- [ ] Flip weights (`woke/scarab-flip/family-weights.ts`) when threads, orbs or oils change.
 - [ ] Mechanics cheat sheets and the Betrayal board (`woke/mechanics/`), boss areas (`woke/shared/boss-areas.ts`) and essences (`woke/essence-scan/essences.ts`) when the league changes them.
 - [ ] The last league's poe.ninja history file into the investment tool, once poe.ninja posts it.
 - [ ] Code that only a release ships (the four items above, client_strings.js): tag a patch release.

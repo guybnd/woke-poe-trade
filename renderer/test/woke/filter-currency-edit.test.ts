@@ -2,8 +2,9 @@
 // own sections and items: what's stored, and what leaves no entry.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { patchSectionLook, setBias, setItemEdit, setItemField, setItemsMode, setItemStep, setMapNormal, setRuler, setSectionMode, setStepLook, setStepsOff, toggleCollect, withKey } from '@/web/woke/loot-filter/currency-edit'
-import { ALL_CATEGORIES, defaultCurrency, normalizeCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, sectionMode } from '@/web/woke/loot-filter/loot-sections'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 describe('withKey', () => {

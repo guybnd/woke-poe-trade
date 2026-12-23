@@ -123,11 +123,11 @@ async function set (patch: Partial<Prefs>) {
 .page { display: flex; flex-direction: column; gap: var(--w-s5); }
 .status {
   display: inline-flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); white-space: nowrap;
-  border: 1px solid currentColor; border-radius: var(--w-r-pill); padding: 0 8px; line-height: calc(18px * var(--w-text-scale, 1));
+  border: 1px solid currentColor; padding: 0 8px; line-height: calc(18px * var(--w-text-scale, 1));
 }
 .statusOk { color: var(--w-up); }
 .statusNew { color: var(--w-accent); }
 .statusBad { color: var(--w-warn); }
 .statusBusy { color: var(--w-dim); }
-:global([data-woke-look="game"]) .status { border-radius: var(--w-r-sm); }
+:global([data-woke-art]) .status { border-radius: var(--w-r-sm); }
 </style>

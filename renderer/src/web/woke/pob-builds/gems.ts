@@ -67,11 +67,6 @@ export function uncutGroups (names: string[], info: ReadonlyMap<string, Poe2GemI
   return groups.filter(g => g.rows.length)
 }
 
-// A PoE 2 gem's uncut gem, once PoE 2's gem data has loaded.
-export function poe2Uncut (name: string): Poe2Uncut | undefined {
-  usePoe2Gems()
-  return poe2Gems.value?.get(name)?.uncut
-}
 export const poe2Gems = shallowRef<ReadonlyMap<string, Poe2GemInfo> | null>(null)
 let poe2Asked = false
 export function usePoe2Gems () {

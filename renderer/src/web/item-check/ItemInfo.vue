@@ -29,7 +29,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import type { ParsedItem } from '@/parser'
 import * as actions from './hotkeyable-actions'
 import { canCraft } from '@/web/woke/item-lookup/lookup'

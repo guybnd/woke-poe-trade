@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import { ITEM_BY_REF, STAT_BY_REF_V2, stat, useLiveData } from '@/assets/data'
-import { buildItemIndexes, buildStatIndexes } from '@/assets/data/build-indexes'
+import { buildItemIndexes, buildStatIndexes } from '@/assets/data/build-indexes.mjs'
 import { currentHashes, sharedHashes, POE2, SHARED } from '@/assets/bump-data-version.mjs'
 import { loadGameData } from '../helpers/game-data'
 

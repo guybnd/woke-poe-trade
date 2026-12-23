@@ -2,7 +2,8 @@
 // picks 2026-12-18): the mechanic's colour on the label's edge, its map icon
 // and its beam. Classic palette, fresh profile.
 import { describe, it, expect } from 'vitest'
-import { CAT_LOOK, CLASS_ICON, CORE_CURRENCY, LEAGUE_CURRENCY2, catColour, categoryOf, currencyLook, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { CAT_LOOK, CLASS_ICON, CORE_CURRENCY, LEAGUE_CURRENCY2, catColour, currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { categoryOf, kindOf } from '@/web/woke/loot-filter/loot-sections'
 import { category2 } from '@/web/woke/loot-filter/own-lists2'
 import { LEAGUE_CATEGORIES, LEAGUE_LOOK } from '@/web/woke/loot-filter/league-classes'
 import { JEWEL_LOOK } from '@/web/woke/loot-filter/jewel-classes'

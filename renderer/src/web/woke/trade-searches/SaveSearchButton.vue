@@ -316,7 +316,7 @@ onUnmounted(() => { window.removeEventListener('blur', onBlur) })
 .backdrop { position: fixed; inset: 0; z-index: 1000; }
 .box {
   position: fixed; z-index: 1001; width: 22rem; padding: var(--w-s2) var(--w-s3) var(--w-s3);
-  background: var(--w-panel); backdrop-filter: var(--w-blur);
+  background: var(--w-panel);
   border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg);
   zoom: var(--w-ui-scale, 1);
