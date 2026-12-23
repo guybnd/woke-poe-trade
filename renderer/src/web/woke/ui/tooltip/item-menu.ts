@@ -12,6 +12,7 @@ import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
+import { gameProfile } from '../../game'
 import { lookupRequest } from '../../item-lookup/lookup'
 import { MARKET_TRACKER_TYPE, marketState } from '../../market/widget'
 import type { MarketTrackerWidget } from '../../market/widget'
@@ -93,7 +94,7 @@ export function itemMenuHead (ref: ItemMenuRef, at: MouseEvent): MenuItemHead | 
           const rarity = kind === 'unique' ? ItemRarity.Unique : ItemRarity.Normal
           lookupRequest.value = { item: createVirtualItem({ rarity, info }), tab: 'wiki', position: pos }
         } else {
-          window.open(`https://www.poewiki.net/wiki/${encodeURIComponent((ref.base ?? ref.name).replaceAll(' ', '_'))}`)
+          window.open(`${gameProfile().wiki}${encodeURIComponent((ref.base ?? ref.name).replaceAll(' ', '_'))}`)
         }
       }
     },
