@@ -4,7 +4,8 @@
 import { stat, pseudoStatByRef, isPoe2Data, type Stat } from '@/assets/data'
 import { ItemRarity } from '@/parser/ParsedItem'
 import { ModifierType, type StatSource } from '@/parser/modifiers'
-import { calculatedStatToFilter, type FiltersCreationContext } from '../create-stat-filters'
+import type { FiltersCreationContext } from '../create-stat-filters'
+import { calculatedStatToFilter } from '../stat-row'
 import type { StatFilter } from '../interfaces'
 
 /** A mod that goes into a total. */

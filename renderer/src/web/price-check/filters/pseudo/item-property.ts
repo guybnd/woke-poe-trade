@@ -1,6 +1,7 @@
 // The item's own numbers as rows: defences, damage per second, base roll,
 // memory strands. The trade site filters these by boxes of their own, not by stats.
-import { calculatedStatToFilter, type FiltersCreationContext } from '../create-stat-filters'
+import type { FiltersCreationContext } from '../create-stat-filters'
+import { calculatedStatToFilter } from '../stat-row'
 import { calcPropBounds, propAt20Quality, QUALITY_STATS } from '@/parser/calc-q20'
 import { weaponDps } from '@/web/woke/price-insight/weapon-dps'
 import { stat, StatBetter, isPoe2Data, type Stat } from '@/assets/data'
