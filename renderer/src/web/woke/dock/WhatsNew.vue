@@ -65,7 +65,7 @@ import { DOCK_ART_ITEMS, gameIcon } from '../ui/game-icons'
 // Each line's title shows its tool's icon, as All tools and the dock do.
 import ToolIcon from '../tab-bar/ToolIcon.vue'
 import { artFor, iconFor } from '../tab-bar/tools'
-import { personalOn } from '../personal'
+import { personalOn, personalSignedIn } from '../personal'
 import { requestGoto } from '../tab-bar/goto'
 import { NEWS_SPOTS } from '../tab-bar/goto-targets'
 import { NEWS_DEMOS, hasShowMe } from '../tab-bar/news-demos'
@@ -101,7 +101,7 @@ const worth = computed<NewsItem | null>(() => {
   const l = worthLine(woke.hints, {
     unseenNews: new Set(lines.value.map(n => n.id)),
     byName: sampleChecks(),
-    reader: personalOn.value,
+    reader: personalSignedIn.value,
     toolOn: t => isWidgetTypeOn(AppConfig(), t)
   })
   return l && hasShowMe(l, sampleChecks(), personalOn.value, hasOwn) ? { ...l, since: '' } : null

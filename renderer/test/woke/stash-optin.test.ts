@@ -1,12 +1,12 @@
 // The stash reader for players: its row is in Settings for everyone, it asks
-// before turning on, and comes and goes at runtime without a restart. The
+// before turning back on, and comes and goes at runtime without a restart. The
 // experimental rows (the AI link) stay hidden until Economy is clicked 5 times.
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 const host = vi.hoisted(() => ({
-  state: { on: false, forced: false, unlocked: false },
+  state: { on: false, forced: false, unlocked: false, signedIn: false },
   calls: [] as Array<{ op: string, args: unknown }>
 }))
 const cfg = vi.hoisted(() => ({ widgets: [] as Array<{ wmId: number, wmType: string }>, woke: { setupDone: true, off: ['net-worth'] } }))
@@ -147,7 +147,7 @@ describe('stash reader on and off at runtime', () => {
   beforeAll(async () => { await import('@/web/woke/net-worth/enable') }, 120_000)
   beforeEach(() => { host.calls.length = 0 })
 
-  it('loads nothing for a player who never turned it on', async () => {
+  it('loads nothing for a player who turned it off', async () => {
     await personal.loadPersonal()
     expect(personal.personalOn.value).toBe(false)
     expect(hasModule()).toBe(false)
@@ -241,6 +241,23 @@ describe('stash reader on and off at runtime', () => {
     const left = cfg.widgets.filter(w => w.wmType === 'woke-net-worth')
     expect(left).toHaveLength(1)
     expect(left[0].wmId).toBe(before.wmId)
+  })
+
+  it('on from the start: offered, with no window placed and none of its code loaded', async () => {
+    await personal.setStashReaderOn(false)
+    const placed = cfg.widgets
+    cfg.widgets = []
+    host.state.on = true
+    await personal.loadPersonal()
+    personal.tidyPersonal(cfg as never)
+    expect(hasModule()).toBe(true)
+    expect(hasWidget()).toBe(true)
+    expect(cfg.widgets).toEqual([])
+    // What reads your account elsewhere (the Character tab, travel doors) waits for a sign-in.
+    expect(personal.personalSignedIn.value).toBe(false)
+    personal.takePersonal({ on: true, signedIn: true })
+    expect(personal.personalSignedIn.value).toBe(true)
+    cfg.widgets = placed
   })
 
   it('extras already in config go once it has loaded', async () => {

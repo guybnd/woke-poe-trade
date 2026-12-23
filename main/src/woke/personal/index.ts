@@ -1,8 +1,9 @@
-// The stash reader. Shipped in every build but inert: it wakes up only when a
-// player turns it on (Settings > Modules > Economy) or a file
-// named personal.flag is in the app's data folder (always on). Off, no handler
-// is registered, nothing listens to the game log, and the overlay is told it's
-// off, so it shows nothing either. Turning it off signs out and undoes all that.
+// The stash reader (Net worth). On by default, and quiet: it asks
+// pathofexile.com nothing until the player signs in (stashSignedIn). A player
+// turns it off in Settings > Modules > Economy; a file named personal.flag in
+// the app's data folder keeps it on. Off, no handler is registered, nothing
+// listens to the game log, and the overlay is told it's off, so it shows
+// nothing either. Turning it off signs out and undoes all that.
 import fs from 'fs'
 import path from 'path'
 import { app, BrowserWindow, net, session } from 'electron'
@@ -39,6 +40,8 @@ export function personalFlagOn (dir = app.getPath('userData')): boolean {
 export interface PersonalPrefs {
   experimental: boolean
   stashReader: boolean
+  // The player signed in here (app-prefs.ts). Left out: no.
+  stashSignedIn?: boolean
   // PoE 2 stash sync (poe2-stash-sync.ts); left out: off.
   poe2StashSync?: boolean
   poe2StashExclude?: string[]
@@ -60,6 +63,7 @@ export interface PersonalState {
   on: boolean
   forced: boolean
   unlocked: boolean
+  signedIn: boolean
 }
 
 export interface PersonalControl {
@@ -157,8 +161,9 @@ function closeSignIn () {
 }
 
 // A small pathofexile.com window on the default session. Done when the site
-// says who is signed in, or when it is closed.
-function openSignIn (onAccount: (account: string) => void): Promise<string | null> {
+// says who is signed in, or when it is closed. onUnsure: closed after a login
+// the site never confirmed (its account page was down or changed).
+function openSignIn (onAccount: (account: string) => void, onUnsure: () => void): Promise<string | null> {
   if (signInWindow && !signInWindow.isDestroyed()) {
     signInWindow.focus()
     return Promise.resolve(null)
@@ -181,6 +186,7 @@ function openSignIn (onAccount: (account: string) => void): Promise<string | nul
 
   return new Promise((resolve) => {
     let found: string | null = null
+    let unsure = false
     let checking = false
     let again = false
     const check = async () => {
@@ -190,6 +196,7 @@ function openSignIn (onAccount: (account: string) => void): Promise<string | nul
         do {
           again = false
           const name = await fetchAccountName(sessionFetch).catch(() => null)
+          unsure = name === undefined
           if (name) {
             found = name
             onAccount(name)
@@ -211,26 +218,41 @@ function openSignIn (onAccount: (account: string) => void): Promise<string | nul
     win.on('closed', () => {
       session.defaultSession.cookies.removeListener('changed', onCookie)
       signInWindow = null
+      if (!found && unsure) onUnsure()
       resolve(found)
     })
     win.loadURL(`${POE_SITE}/login`).catch(() => {})
   })
 }
 
+const SIGNED_OUT_REPLY: HttpReply = { status: 401, headers: {}, body: '' }
+
 // Registers the reader's handlers and the game log hook. Returns the undo.
-function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, set: (patch: Partial<PersonalPrefs>) => void }): () => void {
+function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, set: (patch: Partial<PersonalPrefs>) => void }, forced: boolean, onSignedIn: () => void): () => void {
   let live = true
+  // Every call the readers make goes through these two: before the player has
+  // signed in, nothing is sent and the answer is "signed out".
+  let mayAsk = forced || prefs.get().stashSignedIn === true
+  const siteFetch: Fetcher = async (url) => mayAsk ? await sessionFetch(url) : SIGNED_OUT_REPLY
+  const sitePost = async (url: string, body: string) => mayAsk ? await sessionPost(url, body) : SIGNED_OUT_REPLY
+  const setSignedIn = (yes: boolean) => {
+    if (!live) return
+    mayAsk = forced || yes
+    if ((prefs.get().stashSignedIn === true) === yes) return
+    prefs.set({ stashSignedIn: yes })
+    onSignedIn()
+  }
   const reader = new StashReader({
-    fetch: sessionFetch,
+    fetch: siteFetch,
     now: () => Date.now(),
     sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
     // A read that was under way when it was turned off says nothing more.
     onStatus: (s) => { if (live) ctx.broadcast('stash-reader', s) },
     choice: async (league) => (await readLeagueTabs(league)).choice
   })
-  readSavedAccount().then(a => { if (a && live) reader.restoreAccount(a) }).catch(() => {})
+  readSavedAccount().then(a => { if (a && live) { setSignedIn(true); reader.restoreAccount(a) } }).catch(() => {})
   const worn = new WornReader({
-    fetch: sessionFetch,
+    fetch: siteFetch,
     now: () => Date.now(),
     account: () => reader.account ?? reader.fallbackAccount,
     league: () => reader.league,
@@ -244,7 +266,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
 
   // Your character, kept apart from any PoB build (character-sync.ts).
   const character = new CharacterSync({
-    fetch: sessionFetch,
+    fetch: siteFetch,
     now: () => Date.now(),
     account: () => reader.account ?? reader.fallbackAccount,
     league: () => reader.league,
@@ -260,7 +282,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
 
   // Your sold items (trade-history.ts), for Net worth's Sold section and Sales view.
   const sales = new TradeHistory({
-    fetch: sessionFetch,
+    fetch: siteFetch,
     now: () => Date.now(),
     log: (line) => ctx.logger.write(line),
     signedOut: () => {
@@ -272,7 +294,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
 
   const authStatus = async (verify: boolean) => {
     if (verify) {
-      const name = await fetchAccountName(sessionFetch).catch(() => undefined)
+      const name = await fetchAccountName(siteFetch).catch(() => undefined)
       if (!live) return { signedIn: false, account: null }
       // undefined: no answer (offline, busy). Keep what we knew.
       if (name === null) {
@@ -289,8 +311,8 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
   // PoE 2 stash sync (experimental, its own switch): public tabs read through
   // the PoE 2 trade site (poe2-stash-sync.ts). Gives way to price checks.
   const poe2Stash = new Poe2StashSync({
-    get: sessionFetch,
-    post: sessionPost,
+    get: siteFetch,
+    post: sitePost,
     now: () => Date.now(),
     sleep: async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) },
     busyFor: () => tradeTraffic.busyFor(),
@@ -322,14 +344,16 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
     'stash-sign-in': async () => {
       const account = await openSignIn((name) => {
         if (!live) return
+        setSignedIn(true)
         reader.signedIn(name)
         saveAccount(name).catch(() => {})
-      })
+      }, () => { setSignedIn(true) })
       if (!live) return { signedIn: false, account: null }
       return { signedIn: !!(account ?? reader.account), account: account ?? reader.account }
     },
     'stash-sign-out': async () => {
       poe2Stash.signedOut()
+      setSignedIn(false)
       await (ctx.signOut ?? removeLoginCookies)()
       reader.signedOut()
       await saveAccount(null)
@@ -451,6 +475,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
 
   // Quiet read on entering the hideout, from the log watcher that already runs.
   const onLines = (lines: string[]) => {
+    if (!mayAsk) return
     if (entersArea(lines)) character.read('area').catch(() => {})
     // PoE 2 stash sync between maps, at most every hour (poe2-stash-sync.ts).
     if (poe2StashOn() && activeGame() === 'poe2' && poe2StashLeague && entersHubArea(lines)) {
@@ -491,11 +516,11 @@ export function initPersonal (ctx: PersonalContext): PersonalControl {
   // One switch at a time, in the order they came.
   let queue: Promise<unknown> = Promise.resolve()
 
-  const state = (): PersonalState => ({ on: stop != null, forced, unlocked: forced || prefs.get().experimental })
+  const state = (): PersonalState => ({ on: stop != null, forced, unlocked: forced || prefs.get().experimental, signedIn: stop != null && (forced || prefs.get().stashSignedIn === true) })
 
   const turnOn = () => {
     if (stop) return
-    stop = startReader(ctx, prefs)
+    stop = startReader(ctx, prefs, forced, () => { ctx.broadcast('personal', state()) })
     ctx.logger.write(`info [personal] stash reader on${forced ? ' (personal.flag)' : ''}.`)
   }
   // Off: no handlers, no hook, and the pathofexile.com login is removed.
@@ -522,7 +547,8 @@ export function initPersonal (ctx: PersonalContext): PersonalControl {
     state,
     setOn: async (on) => await serial(async () => {
       if (forced) return
-      prefs.set({ stashReader: on })
+      // Off signs out (turnOff), so on again starts signed out.
+      prefs.set({ stashReader: on, ...(on ? {} : { stashSignedIn: false }) })
       if (on) turnOn()
       else await turnOff()
     }),

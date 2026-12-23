@@ -1,6 +1,7 @@
 // App-level preferences the main process owns (the overlay owns config.json).
 // Small and read once at start.
 import { app } from 'electron'
+import fs from 'fs'
 import path from 'path'
 import { readJsonStrictSync, writeAtomicSync } from './data-files'
 import { relaunchArgs } from './update-install'
@@ -21,8 +22,15 @@ export interface AppPrefs {
   // Settings › Modules shows experimental rows (unlocked by clicking the
   // Economy heading 5 times).
   experimental: boolean
-  // The player turned the stash reader on (personal/index.ts). Off by default.
+  // The stash reader (Net worth, personal/index.ts). On by default since
+  // 23 Dec 2026: it asks pathofexile.com nothing until the player signs in.
   stashReader: boolean
+  // The player flipped stashReader themselves. Older files saved every key,
+  // so an off there is the old default, unless Net worth was once on (offOnPurpose).
+  stashReaderChosen: boolean
+  // The player signed in to pathofexile.com in the app, and hasn't signed out
+  // since (an expired login still counts). Without it the reader makes no calls.
+  stashSignedIn: boolean
   // PoE 2 stash sync (personal/poe2-stash-sync.ts), inside the stash reader. Off by default.
   poe2StashSync: boolean
   // Trade site categories PoE 2 stash sync leaves out (poe2-stash-sync.ts CATEGORIES).
@@ -62,11 +70,13 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: false, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: true, stashReaderChosen: false, stashSignedIn: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: false, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
 let prefs: AppPrefs | null = null
+// The file read was from before stashReaderChosen.
+let oldReaderPref = false
 // Changes made while the file couldn't be read. This run then plays on the
 // defaults, which must never replace the player's choices: each change tries
 // the file again, and they all go on top of it once it reads.
@@ -76,6 +86,17 @@ const listeners: Array<(p: AppPrefs) => void> = []
 // Called after every change, wherever it came from (the tray's checkbox
 // follows a change made in Settings).
 export function onAppPrefsChange (fn: (p: AppPrefs) => void) { listeners.push(fn) }
+
+// Turning the stash reader on put Net worth's window in config.json, and
+// turning it off left it there: a file from before stashReaderChosen that says
+// off beside that window was a choice.
+function offOnPurpose (): boolean {
+  try {
+    return /"wmType":\s*"woke-net-worth"/.test(fs.readFileSync(path.join(path.dirname(file()), 'config.json'), 'utf8'))
+  } catch {
+    return false
+  }
+}
 
 // Throws when the file is there but can't be read, or is damaged and can't be
 // moved aside.
@@ -96,6 +117,13 @@ function readPrefs (waits?: number[]): AppPrefs {
     if (beforeFlag && prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
     else prefs.poe2StashExclude = [...DEFAULTS.poe2StashExclude]
   }
+  oldReaderPref = typeof saved.stashReaderChosen !== 'boolean'
+  if (oldReaderPref) {
+    // On was never the default before, and those players could already be read.
+    prefs.stashSignedIn = saved.stashReader === true
+    prefs.stashReaderChosen = saved.stashReader === true || (saved.stashReader === false && offOnPurpose())
+  }
+  if (!prefs.stashReaderChosen) prefs.stashReader = DEFAULTS.stashReader
   // PoE 2 was never the default, so a saved 'poe2' is a pick.
   if (prefs.game === 'poe2') prefs.gameChosen = true
   if (!prefs.gameChosen) prefs.game = DEFAULTS.game
@@ -106,6 +134,8 @@ export function appPrefs (): AppPrefs {
   if (!prefs) {
     try {
       prefs = readPrefs()
+      // Decided once: Net worth's window can join config.json from here on.
+      if (oldReaderPref) save(prefs)
     } catch {
       prefs = { ...DEFAULTS }
       unsaved = []
@@ -125,6 +155,7 @@ function withPatch (from: AppPrefs, patch: Partial<AppPrefs>): AppPrefs {
     next.poe2StashExclude = patch.poe2StashExclude.filter((x): x is string => typeof x === 'string')
     next.poe2StashExcludeChosen = true
   }
+  if (typeof patch.stashReader === 'boolean') next.stashReaderChosen = true
   if (typeof patch.gpuDrawing === 'boolean') next.gpuDrawingChosen = true
   if (isGameChoice(patch.game)) next.gameChosen = true
   return next
@@ -142,12 +173,14 @@ function readAgain (): AppPrefs | null {
   }
 }
 
+function save (p: AppPrefs) {
+  try { writeAtomicSync(file(), JSON.stringify(p, null, 2)) } catch {}
+}
+
 function apply (next: AppPrefs): AppPrefs {
   prefs = next
   for (const fn of listeners) fn(next)
-  if (!unsaved) {
-    try { writeAtomicSync(file(), JSON.stringify(next, null, 2)) } catch {}
-  }
+  if (!unsaved) save(next)
   return next
 }
 

@@ -32,7 +32,7 @@
       </div>
     </div>
     <div v-else-if="view === 'sales'" :class="$style.body">
-      <WEmpty v-if="!status?.account && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+      <SignInPrompt v-if="!status?.account && !sales.length" text="Sign in to pathofexile.com to see your sales." @signed-in="refreshSales" />
       <SalesView v-else :divine="divine" @refresh="refreshSales" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event" />
       <div :class="$style.foot">
         <FootCue icon="fas fa-info-circle" text="Last 100 sales" tip="pathofexile.com sends your last 100 sales; older ones stay here once read" />
@@ -45,9 +45,10 @@
     <TabPicker v-else-if="showPicker" :key="status?.league ?? ''" :can-cancel="!needsPick" :remove-only="status?.skipped ?? 0" :running="status?.running === true" @done="onPicked" />
     <!-- The first read: tab by tab (polish pick A). -->
     <ReadProgress v-else-if="!v && status?.running" label="Reading your tabs" :done="status.progress?.done" :total="status.progress?.total" />
+    <SignInPrompt v-else-if="!v && !status?.lastReadAt && !status?.account" text="Sign in to pathofexile.com to see what your stash is worth." />
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
-      {{ status?.account ? 'Not read yet' : 'Sign in under Settings › Game & league, then press Refresh.' }}
-      <template v-if="status?.account" #actions>
+      Not read yet
+      <template #actions>
         <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Read now</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-layer-group" @click="picking = true">Choose tabs</WButton>
       </template>
@@ -371,6 +372,7 @@ import { hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
 import ReadProgress from './ReadProgress.vue'
+import SignInPrompt from './SignInPrompt.vue'
 import FootCue from './FootCue.vue'
 import ReadAge from './ReadAge.vue'
 import SalesView from './SalesView.vue'

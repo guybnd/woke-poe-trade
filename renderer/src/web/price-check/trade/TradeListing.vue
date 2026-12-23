@@ -377,7 +377,7 @@ import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
 import { travelState, travelToHideout, travelDoor, travelNow, watchTravelPasses, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
-import { personalOn } from '@/web/woke/personal'
+import { personalSignedIn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
@@ -910,12 +910,12 @@ export default defineComponent({
     const tableWidth = useWidth(scrollEl)
 
     // A row without a stash or hideout icon keeps its room, so the counts line up.
-    // Signed out: merchant rows get a dim door that opens sign-in. Only with the
-    // Stash reader on: that's where the app signs in, and players without it
+    // Signed out: merchant rows get a dim door that opens sign-in. Only once
+    // the player has signed in here (their login ran out): anyone else
     // shouldn't get a dead door on every merchant row.
     // Set once the app turned out to be signed in: the door then stays away for this item.
     const signedInAnyway = shallowRef(false)
-    const needsSignIn = computed(() => personalOn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
+    const needsSignIn = computed(() => personalSignedIn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
     const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (!r.isMine && (r.hideoutToken || needsSignIn.value))))
     // A row with a door: hovering anywhere on it slides the door out to read
     // "Travel", over the count beside it. The cell keeps room for that, so it

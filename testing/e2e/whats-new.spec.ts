@@ -1,7 +1,7 @@
 // What's new in the dock (renderer/src/web/woke/dock/WhatsNew.vue): players
 // who update see what's new while they play, can open each feature, and
 // dismiss each line.
-import { test, expect } from './harness'
+import { test, expect, signInStash } from './harness'
 import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { ALL_NEWS } from './news-all'
 import { MODULES } from './woke-modules'
@@ -136,7 +136,7 @@ test('Show me on a switched-off tool turns it on and opens the line\'s tab', asy
   await expect(overlay.page.getByRole('tab', { name: gotoTargets(TAB_LINE.wmType)![TAB_LINE.goto!], selected: true }).first()).toBeVisible()
 })
 
-test('with the stash reader on, each Net worth line\'s Show me opens its tab', async ({ overlay, fakeApp }) => {
+test('signed in to pathofexile.com, each Net worth line\'s Show me opens its tab', async ({ overlay, fakeApp }) => {
   fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account'
     ? { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
     : null
@@ -144,9 +144,7 @@ test('with the stash reader on, each Net worth line\'s Show me opens its tab', a
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
-  await expect(settings.getByRole('switch', { name: 'Net worth' })).toHaveAttribute('aria-checked', 'true')
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
   await expect(settings).toBeHidden()
 
