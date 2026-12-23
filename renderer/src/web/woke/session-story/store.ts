@@ -1,16 +1,17 @@
 // Finished nights, saved in woke-docs/session-story/nights.json, and the night
 // still going. Profit and the best drop come from the stash reader (Net
 // worth), when it read during the night.
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { createGlobalState } from '@vueuse/core'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'
+import { docStore } from '../shared/doc-store'
 import { stashGainsBetween } from '../shared/stash-gains'
 import { NIGHT_GAP_MS, bestDrop, hasPlay, isNightStory, keepNight, summarize } from './story'
 import type { NightDraft, NightStory } from './story'
 import { isSkippedArea, skipVersion } from '../shared/skip-areas'
-import { RECENT_MAPS_KEY, dayKey, keepMap, mapsCollection, nightsCollection, readMapDay } from '../shared/map-history'
+import { RECENT_MAPS_KEY, dayKey, isMapRecord, keepMap, mapsCollection, nightsCollection } from '../shared/map-history'
 import type { MapRecord } from '../shared/map-history'
 import { ledgerKey, netWorthDocs } from '../shared/net-worth-docs'
 
@@ -21,66 +22,35 @@ function isNightDraft (v: unknown): v is NightDraft {
   return !!d && typeof d.startedAt === 'number' && typeof d.lastAt === 'number' && Array.isArray(d.segs) && Array.isArray(d.deaths)
 }
 const RECENT = 20
-const RECENT_KEY = RECENT_MAPS_KEY
+const mapRecords = (saved: unknown): MapRecord[] => Array.isArray(saved) ? saved.filter(isMapRecord) : []
 
 export const useNights = createGlobalState(() => {
-  const nights = shallowRef<NightStory[]>([])
+  // Nights finished while the file can't be read stay, and go on top of the
+  // file's once it reads.
+  const { value: nights, error: loadError, load, update: updateNights } = docStore<NightStory[]>({
+    collection: nightsCollection, key: NIGHTS_KEY, parse: (saved) => Array.isArray(saved) ? saved.filter(isNightStory) : [], empty: () => []
+  })
   const live = shallowRef<NightStory | null>(null)
-  const loadError = shallowRef('')
   // Nights finished since the app started: wakes the dock icon.
   const finished = shallowRef(0)
-  let loading: Promise<void> | null = null
-  // The last RECENT maps, newest first.
-  const maps = shallowRef<MapRecord[]>([])
+  // The last RECENT maps, newest first. Kept with the nights, not in
+  // map-history: the history tab lists that folder.
+  const recent = docStore<MapRecord[]>({
+    collection: nightsCollection, key: RECENT_MAPS_KEY, parse: (saved) => mapRecords(saved).sort((a, b) => b.enteredAt - a.enteredAt).slice(0, RECENT), empty: () => []
+  })
+  const maps = recent.value
+  const days = docStore<MapRecord[]>({ collection: mapsCollection, parse: mapRecords, empty: () => [] })
   // The newest map saved, vaults included, for Map history while it's open.
   const lastSaved = shallowRef<MapRecord | null>(null)
-  const mapsError = shallowRef('')
-  let mapsLoading: Promise<void> | null = null
-  let recentBad = false
+  const mapsError = computed(() => recent.error.value || days.error.value)
   // Saves run one at a time: each reads its day after the last one wrote.
   let saving: Promise<void> = Promise.resolve()
 
-  function load (): Promise<void> {
-    // Strict: null only when there's no file (main keeps a broken one aside);
-    // a locked one throws, and then nothing is saved over it this run.
-    loading ??= (hostRequest('doc-get-strict', { collection: nightsCollection(), key: NIGHTS_KEY }) as Promise<unknown>)
-      .then((saved) => {
-        // Nights finished while an earlier read failed stay, on top of the file's.
-        const list = Array.isArray(saved) ? saved.filter(isNightStory) : []
-        const unsaved = nights.value.filter(n => !list.some(m => m.id === n.id))
-        nights.value = nights.value.reduce(keepNight, list)
-        loadError.value = ''
-        // Saved now, not at the next night's end: quitting before that lost them.
-        if (unsaved.length) hostRequest('doc-put', { collection: nightsCollection(), key: NIGHTS_KEY, value: nights.value }).catch(() => {})
-      })
-      .catch((e) => {
-        loadError.value = e instanceof Error ? e.message : String(e)
-        // Read again next time (the next finished night), instead of never
-        // saving a night for the rest of the run.
-        loading = null
-      })
-    return loading
-  }
-
-  // Stash numbers for the night, when the reader read inside it (or within
-  // the quiet gap after, which is when the last map's loot lands).
-  function loadMaps (): Promise<void> {
-    // Kept with the nights, not in map-history: the history tab lists that folder.
-    mapsLoading ??= readMapDay(RECENT_KEY, true, nightsCollection())
-      .then((list) => { maps.value = list.sort((a, b) => b.enteredAt - a.enteredAt).slice(0, RECENT) })
-      .catch((e) => {
-        recentBad = true
-        mapsError.value = e instanceof Error ? e.message : String(e)
-      })
-    return mapsLoading
-  }
+  const loadMaps = () => recent.load()
 
   // Try again after a read error (Map history's error rows).
-  function retryMaps (): Promise<void> {
-    mapsLoading = null
-    mapsError.value = ''
-    recentBad = false
-    return loadMaps()
+  async function retryMaps (): Promise<void> {
+    await Promise.all([recent.load(), days.error.value ? days.load() : null])
   }
 
   async function saveMap (rec: MapRecord): Promise<void> {
@@ -94,21 +64,11 @@ export const useNights = createGlobalState(() => {
     const row = { ...rec, npcs: [...rec.npcs], ...(league ? { league } : {}) }
     // Vaults go to their day only: the recent list feeds the toast's averages.
     if (!isSkippedArea(row.name)) {
-      maps.value = keepMap(maps.value, row).slice(0, RECENT)
-      if (!recentBad) await hostRequest('doc-put', { collection: nightsCollection(), key: RECENT_KEY, value: maps.value }).catch(() => {})
+      await recent.update(list => keepMap(list, row).slice(0, RECENT))
     }
-    let day: MapRecord[]
-    try {
-      day = await readMapDay(key, true)
-    } catch (e) {
-      // There but unreadable (locked): never written over.
-      mapsError.value = e instanceof Error ? e.message : String(e)
-      return
-    }
-    const merged = keepMap(day, row)
-    const ok = await hostRequest('doc-put', { collection: mapsCollection(), key, value: merged }).then(() => true, () => false)
+    await days.load(key)
     // As saved: merged with an earlier visit to the same map.
-    if (ok) lastSaved.value = merged.find(m => m.key === row.key) ?? row
+    if (await days.update(list => keepMap(list, row), key)) lastSaved.value = days.value.value.find(m => m.key === row.key) ?? row
   }
 
   function addMap (rec: MapRecord): Promise<void> {
@@ -116,6 +76,8 @@ export const useNights = createGlobalState(() => {
     return saving
   }
 
+  // Stash numbers for the night, when the reader read inside it (or within
+  // the quiet gap after, which is when the last map's loot lands).
   // A night that ended because the game restarted gets no extra time: the
   // next one starts right away. Reads already counted for an earlier night
   // never count again.
@@ -143,11 +105,10 @@ export const useNights = createGlobalState(() => {
   async function finish (draft: NightDraft): Promise<NightStory> {
     await load()
     const story = await withStash(summarize(draft))
-    nights.value = keepNight(nights.value, story)
+    const saved = updateNights(list => keepNight(list, story))
     if (live.value?.id === story.id) live.value = null
     finished.value++
-    // Saved nights that couldn't be read would be written over.
-    if (!loadError.value) await hostRequest('doc-put', { collection: nightsCollection(), key: NIGHTS_KEY, value: nights.value }).catch(() => {})
+    await saved
     return story
   }
 
