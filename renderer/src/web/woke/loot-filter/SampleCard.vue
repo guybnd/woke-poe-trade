@@ -27,7 +27,7 @@
         <!-- The item: its art, its name in its rarity's colour, its base under it (Guy 2026-12-16). -->
         <WIcon :item="iconName" :ns="iconNs" size="lg" :class="$style.itemIcon" data-altf-icon />
         <span class="grow min-w-0 flex flex-col" data-no-item-tip="the item the player is checking, which they are hovering in game">
-          <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" class="w-trunc" data-altf-name>{{ titleName }}</span>
+          <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" data-altf-name>{{ titleName }}</span>
           <span v-if="subName" class="text-xs w-dim w-trunc" data-altf-base>{{ subName }}</span>
         </span>
         <!-- Area level: small, beside Go to rule (Guy's D, 2026-12-16). -->
@@ -50,9 +50,9 @@
       <template v-if="!(canTry && tryOn)">
       <!-- A Loot tab row's card says all of this itself (Guy's M4). -->
       <div v-if="!cardRow" :class="$style.verdict">
-        <div class="flex items-center gap-2">
-          <span v-if="maybeShown" :style="{ fontSize: 'var(--w-fs-lg)', color: 'var(--w-warn)' }" title="A rule above may show it, but the copy doesn't say enough to be sure">? Probably shows</span>
-          <span v-else :class="verdict.shown ? 'w-up' : 'w-down'" :style="{ fontSize: 'var(--w-fs-lg)' }">{{ verdict.shown ? '✓ Shows' : '✗ Hidden' }}</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span v-if="maybeShown" class="whitespace-nowrap" :style="{ fontSize: 'var(--w-fs-lg)', color: 'var(--w-warn)' }" title="A rule above may show it, but the copy doesn't say enough to be sure">? Probably shows</span>
+          <span v-else class="whitespace-nowrap" :class="verdict.shown ? 'w-up' : 'w-down'" :style="{ fontSize: 'var(--w-fs-lg)' }">{{ verdict.shown ? '✓ Shows' : '✗ Hidden' }}</span>
           <LabelPreview :text="facts.baseType ?? facts.name" :actions="match.actions" :visibility="match.visibility" :scale="1.15" />
           <span class="grow" />
           <!-- The rule that decides, once: it opens on its conditions and the other rules listing the base (Guy's D). -->
@@ -738,6 +738,11 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   font-family: var(--w-head);
   font-size: var(--w-fs-lg);
   line-height: 1.15;
+  /* A long name takes a second line, then ends in "…". */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .unique { color: #af6025; }
 .rare { color: #ffff77; }
@@ -826,7 +831,7 @@ const { focused } = useCardKeys(() => panel.value?.el, (key) => {
   line-height: 1.15;
 }
 .ruleBtn {
-  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 60%;
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%;
   padding: 3px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm);
   background: var(--w-panel-3); color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer;
 }

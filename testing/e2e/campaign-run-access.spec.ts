@@ -184,3 +184,15 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(st()?.history?.[0]?.awayEstimated).toBe(true)
   })
 }
+
+// The strip and its splits window are two things: no window frame around both,
+// whose title plaque covered the strip.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: without the campaign tracker, only the splits window has a frame`, async ({ overlay }) => {
+    await overlay.boot({ game, overlayActive: true, widgets: [{ ...RUN_TIMER, expanded: true }] })
+    const timer = overlay.widget('woke-run-timer')
+    await expect(timer.getByTestId('run-timer-idle')).toBeVisible()
+    await expect(timer.locator('[data-w-panel]')).toHaveCount(1)
+    await expect(timer.locator('[data-w-panel] [data-testid="run-timer-idle"]')).toHaveCount(0)
+  })
+}

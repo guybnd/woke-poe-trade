@@ -6,7 +6,7 @@
     <DefinePriceRows v-slot="{ group }">
       <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :class="$style.ago" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right" :class="$style.ago">24h ago</span><span class="text-right" :class="$style.ago">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
       <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && isVariantRow(v, shownVariant), [$style.gridExtra]: extraRange }]" data-search-price-row>
-        <span class="w-trunc">{{ v.variant || group.name }}
+        <span class="w-trunc">{{ variantLabels(group).get(v) }}
           <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
           <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
         <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
@@ -251,7 +251,7 @@ import { CHIPS, CLOSEST_GROUP, GROUP_CAP, WEB_GROUP, chipOf, groupMode, shapeSec
 import type { ChipId, GroupMode } from './groups'
 import SearchGroups from './SearchGroups.vue'
 import type { ResultSection } from './search'
-import { PRICE_GROUP_LIMIT, arrangeSections, closestName, baseUniqueName, bestName, changeSince, groupKey, groupTip, namedUniquePrices, rarityClass, searchNamed, searchPrices, tradeUrl, typeLabel, uniquePrices } from './search'
+import { PRICE_GROUP_LIMIT, arrangeSections, closestName, baseUniqueName, bestName, changeSince, groupKey, groupTip, namedUniquePrices, rarityClass, searchNamed, searchPrices, tradeUrl, typeLabel, uniquePrices, variantLabels } from './search'
 import type { ModKind, ModLine } from './mod-index'
 import { MOD_GROUP } from './groups'
 import { basesOfUnique, hasUniques, uniquesOnBase } from '../shared/uniques-on-base'

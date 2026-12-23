@@ -1,7 +1,7 @@
 // The search boxes: ranking, grouping, duplicates, the corrupted filter and
 // the trade links.
 import { describe, it, expect } from 'vitest'
-import { baseUniqueName, changeSince, matchRank, passesCorrupted, searchNamed, searchPrices, tradeUrl, uniqueBaseIndex, uniquePrices } from '@/web/woke/search/search'
+import { baseUniqueName, changeSince, matchRank, passesCorrupted, searchNamed, searchPrices, tradeUrl, uniqueBaseIndex, uniquePrices, variantLabels } from '@/web/woke/search/search'
 import { computeMovers } from '@/web/woke/market/analysis'
 import { SEARCH_DEFAULT_KEY, initSearchWidget, moveSearchKey } from '@/web/woke/search/widget'
 import { isCorrupted } from '@/web/woke/market/types'
@@ -29,6 +29,27 @@ describe('matchRank', () => {
   })
   it('matches nothing on an empty query', () => {
     expect(matchRank('Mageblood', '   ')).toBe(-1)
+  })
+})
+
+describe('variantLabels', () => {
+  const labels = (type: string, ...variants: string[]) => {
+    const rows = variants.map(v => item('Mageblood', 10, v, type))
+    return [...variantLabels({ type, name: 'Mageblood', variants: rows, high: 10, low: 10 }).values()]
+  }
+  it('leaves out the base when every row has the same one', () => {
+    expect(labels('UniqueAccessory', '5 Flasks, Heavy Belt', '4 Flasks, Heavy Belt')).toEqual(['5 Flasks', '4 Flasks'])
+    expect(labels('UniqueJewel', 'Fire Lucky, Fire Life, Crimson Jewel', 'Fire Life, Crimson Jewel')).toEqual(['Fire Lucky, Fire Life', 'Fire Life'])
+  })
+  it('keeps it when the bases differ, a row is only the base, or there is one row', () => {
+    expect(labels('UniqueJewel', 'Life, Crimson Jewel', 'Power, Cobalt Jewel')).toEqual(['Life, Crimson Jewel', 'Power, Cobalt Jewel'])
+    expect(labels('UniqueJewel', 'Large Cluster Jewel', '3 passives, Large Cluster Jewel')).toEqual(['Large Cluster Jewel', '3 passives, Large Cluster Jewel'])
+    expect(labels('UniqueAccessory', '5 Flasks, Heavy Belt')).toEqual(['5 Flasks, Heavy Belt'])
+  })
+  it('keeps links and other types as they are, and falls back to the name', () => {
+    expect(labels('UniqueArmour', 'Fire, 6L', 'Cold, 6L')).toEqual(['Fire, 6L', 'Cold, 6L'])
+    expect(labels('ClusterJewel', '4 passives, Small', '5 passives, Small')).toEqual(['4 passives, Small', '5 passives, Small'])
+    expect(labels('UniqueAccessory', '')).toEqual(['Mageblood'])
   })
 })
 
