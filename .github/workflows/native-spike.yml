@@ -6,11 +6,29 @@ on:
     branches: [native-spike]
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
 concurrency:
-  group: native-spike-${{ github.ref }}
-  cancel-in-progress: true
+  group: native-spike-${{ github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  # Compile errors, as soon as possible.
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-check-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-check-
+      - run: cargo check --workspace --exclude woke-loot --all-targets
   press:
     runs-on: windows-latest
     timeout-minutes: 40
@@ -68,6 +86,11 @@ jobs:
       - run: node tools/assets/pack.mjs
       - run: cargo build -p woke-app --features shots
       - run: bash tools/draws.sh target/debug/woke-app.exe
+      - run: cargo run -p woke-panel --example prices -- out/draws/prices
+        env:
+          WOKE_NATIVE_DATA: ../../renderer/public
+          WOKE_NATIVE_ASSETS: out/assets
+          WOKE_NATIVE_KEPT: out/kept
       - uses: actions/upload-artifact@v4
         if: always()
         with:

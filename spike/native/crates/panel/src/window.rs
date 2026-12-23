@@ -17,8 +17,10 @@ impl Render for Panel {
         let search = self.search_row(cx);
         let results = self.results(window, cx);
         let menu = self.menu_layer(cx);
+        let unit_menu = self.unit_menu(cx);
+        let (verdict, chart) = (self.price_verdict(cx), self.chart(cx));
         div().relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
@@ -30,7 +32,8 @@ impl Render for Panel {
                 }
             }).absolute().size_full())
             .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
-                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().child(head).child(div().pt(px(4.)).child(mods)).child(added).child(search).children(results)))
+                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart)
+                    .child(div().pt(px(4.)).child(mods)).child(added).children(search).children(results).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(TITLE)));
@@ -38,10 +41,12 @@ impl Render for Panel {
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
             .child(div().absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(self.title.clone().into())))
+            .child(div().absolute().top(px(6.)).left(px(10.)).flex().children(self.rate_chip()))
+            .child(div().absolute().top(px(6.)).right(px(if set == Set::Poe2 { 40. } else { 36. })).flex().children(self.mark()))
             .child(div().id("close").absolute().top(px(7.)).right(px(if set == Set::Poe2 { 14. } else { 10. })).size(px(22.)).cursor_pointer().tooltip(tip("Close"))
                 .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
             .children(self.note.clone().map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(n))))
-            .children(menu)
+            .children(menu).children(unit_menu)
     }
 }

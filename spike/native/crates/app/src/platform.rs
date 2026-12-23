@@ -64,6 +64,8 @@ pub enum Cmd {
     Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
     StopTrack,
     RestoreClipboard(bool),
+    /// Paste into the game's chat and send it.
+    Chat(String),
 }
 
 #[derive(Debug)]
@@ -80,6 +82,8 @@ pub enum Event {
     HideExclusive,
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
+    /// The game didn't come to the front, so nothing was typed.
+    ChatFailed,
     Log(String),
 }
 
@@ -230,6 +234,7 @@ fn command(c: Cmd) {
             }
         }
         Cmd::StopTrack => stop_track(),
+        Cmd::Chat(text) => chat(&text),
         Cmd::RestoreClipboard(on) => with(|s| s.restore = on),
     }
 }
@@ -380,6 +385,30 @@ fn focus_game() {
     click_through(true);
     force_foreground(hwnd(game));
     // The rest follows from Windows saying the game has focus (on_foreground).
+}
+
+/// As today's typeInChat: the chat opens, the line goes in and out, and the last chat comes back.
+fn chat(text: &str) {
+    focus_game();
+    let game = with(|s| s.game);
+    let front = || unsafe { GetForegroundWindow() }.0 as isize == game;
+    let from = Instant::now();
+    while !front() && from.elapsed() < Duration::from_millis(300) { std::thread::sleep(Duration::from_millis(5)) }
+    if game == 0 || !front() { return emit(Event::ChatFailed) }
+    let before = clipboard_text();
+    set_clipboard(text);
+    let tap = |vk: u16| [key(vk, true), key(vk, false)];
+    let ctrl = |vk: u16| [key(0x11, true), key(vk, true), key(vk, false), key(0x11, false)];
+    let (enter, up, escape) = (0x0D, 0x26, 0x1B);
+    let mut k = tap(enter).to_vec();
+    // The game clears the line itself for these.
+    if !text.starts_with(['#', '%', '@', '$', '&', '/']) { k.extend(ctrl(b'A' as u16)) }
+    k.extend(ctrl(b'V' as u16));
+    for vk in [enter, enter, up, up, escape] { k.extend(tap(vk)) }
+    send_keys(&k);
+    if with(|s| s.restore) && let Some(b) = before {
+        std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(250)); set_clipboard(&b) });
+    }
 }
 
 fn rescue() {

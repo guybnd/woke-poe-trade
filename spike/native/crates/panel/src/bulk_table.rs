@@ -231,12 +231,17 @@ impl BulkTable {
         }).collect();
         if let Some(side) = cheapest_side(&markets, &self.about.rates()) { self.side = side }
     }
+    pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        self.verdict.update(cx, |v, _| v.about.unit = unit);
+        self.work(false, cx);
+    }
     /// The price book changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.work(false, cx);
     }
 
-    fn loading(&self) -> bool {
+    pub(crate) fn loading(&self) -> bool {
         self.error.is_none() && (!self.searched || self.sides.get(&self.side).is_some_and(|s| s.loading))
     }
 

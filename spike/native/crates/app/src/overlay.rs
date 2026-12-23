@@ -7,12 +7,19 @@ use gpui::{prelude::FluentBuilder as _, *};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use woke_core::{Game, GameData};
+use woke_core::{Game, GameData, Namespace};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
-use woke_panel::{Escape, Kit, Market, Panel, PanelEvent};
+use woke_net::prices::history::History;
+use woke_net::prices::trust::CardChances;
+use woke_net::prices::unid::UnidPrices;
+use woke_panel::bulk_table::BulkTable;
+use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
+use woke_panel::{Escape, Kit, Market, Panel, PanelEvent, Sources, is_retired};
+use std::cell::Cell;
+use std::rc::Rc;
 use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
@@ -21,6 +28,8 @@ const CHECK: &str = "price-check";
 /// The fade ends this long after the key press, unless drawing took too long.
 const DUE: Duration = Duration::from_millis(115);
 const FADE: (Duration, Duration) = (Duration::from_millis(50), Duration::from_millis(120));
+/// How long the key again on the card's item means "live offers".
+const AGAIN: Duration = Duration::from_secs(15);
 /// The game's side panel is 986 wide at 1600 high.
 const SIDE_PANEL: f32 = 986. / 1600.;
 
@@ -56,13 +65,25 @@ pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<
     Ok(Market { client, prices: Arc::new(prices) })
 }
 
+/// What stands on screen for a check.
+enum Shown {
+    /// `right`: on that side of the screen.
+    Window { panel: Entity<Panel>, right: bool },
+    /// poe.ninja's price beside the mouse, for what it prices exactly.
+    Card { card: Entity<InstantCard>, mouse: (i32, i32), size: Rc<Cell<Size<Pixels>>>, tracked: Option<Rect>, text: String, focus: bool, since: Instant },
+}
 /// `fade` is none for the unseen check that readies fonts and pictures.
-struct Open { panel: Entity<Panel>, right: bool, fade: Option<Duration>, _events: Subscription }
+struct Open { shown: Shown, fade: Option<Duration>, _events: Subscription }
 
 pub struct Overlay {
     books: Option<Arc<Books>>,
-    market: Option<Market>,
+    market: Option<(Market, Sources)>,
     league: String,
+    /// The instant card's range, as last left.
+    span: Span,
+    /// Where the last whisper came from, to say so if it never went out.
+    whisper: Option<WeakEntity<BulkTable>>,
+    keys: FocusHandle,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -88,6 +109,7 @@ impl Overlay {
             }
             Event::ItemText { target: CHECK, focus_overlay, text, at, pressed } => self.check(&text, at, focus_overlay, pressed, window, cx),
             Event::HideExclusive => self.close(cx),
+            Event::ChatFailed => if let Some(t) = self.whisper.take() { let _ = t.update(cx, |t, cx| t.not_sent(cx)); },
             Event::Log(line) => self.say(line),
             Event::HotkeysFailed(keys) => self.say(format!("hotkeys taken: {}", keys.join(", "))),
             _ => {}
@@ -126,19 +148,34 @@ impl Overlay {
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.market = None;
         if self.offline { return }
-        let market = match market(poe2, || ()) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
-        self.market = Some(market.clone());
+        let (tell, mut heard) = mpsc::unbounded();
+        let told = tell.clone();
+        let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
+        let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
+        self.market = Some((market.clone(), sources));
+        cx.spawn(async move |this, cx| while heard.next().await.is_some() {
+            while heard.try_recv().is_ok() {}
+            let told = this.update(cx, |this: &mut Overlay, cx| {
+                match this.open.as_ref().map(|o| &o.shown) {
+                    Some(Shown::Window { panel, .. }) => panel.clone().update(cx, |p, cx| p.prices_changed(cx)),
+                    Some(Shown::Card { card, .. }) => card.clone().update(cx, |_, cx| cx.notify()),
+                    None => {}
+                }
+            });
+            if told.is_err() { break }
+        }).detach();
         let client = market.client.clone();
         let list = cx.background_spawn(async move { client.leagues().wait() });
         cx.spawn(async move |this, cx| {
             let list = list.await;
             let _ = this.update(cx, |this, _| match list {
                 Ok(l) => {
-                    let ids: Vec<String> = l.into_iter().map(|l| l.id).collect();
+                    let ids: Vec<String> = l.iter().map(|l| l.id.clone()).collect();
                     let Some(league) = woke_net::trade::leagues::fallback(&ids, None) else { return };
                     market.prices.set_league(Some(&league), poe2);
                     market.prices.want();
                     this.say(format!("league: {league}"));
+                    if let Some((_, s)) = &mut this.market { s.league_start = l.iter().find(|l| l.id == league).and_then(|l| l.start_at) }
                     this.league = league;
                 }
                 Err(e) => this.say(format!("leagues: {e}")),
@@ -153,7 +190,7 @@ impl Overlay {
         let Ok(check) = books.check(&text, &self.league) else { return false };
         let panel = cx.new(|cx| Panel::new(books.kit.clone(), check, self.league.clone(), cx));
         let events = cx.subscribe(&panel, |_, _, _, _| ());
-        self.open = Some(Open { panel, right: false, fade: None, _events: events });
+        self.open = Some(Open { shown: Shown::Window { panel, right: false }, fade: None, _events: events });
         cx.notify();
         true
     }
@@ -161,30 +198,85 @@ impl Overlay {
     fn check(&mut self, text: &str, at: (i32, i32), focus: bool, pressed: Instant, window: &mut Window, cx: &mut Context<Self>) {
         let copied = pressed.elapsed();
         let Some(books) = self.books.clone() else { return };
+        // The key again on the card's own item asks for live offers.
+        let again = matches!(&self.open, Some(Open { shown: Shown::Card { text: t, since, .. }, .. }) if t == text && since.elapsed() < AGAIN);
         let check = match books.check(text, &self.league) {
             Ok(c) => c,
             Err(e) => return self.say(format!("not priced: {e}")),
         };
-        let league = self.league.clone();
-        let market = self.market.clone();
-        let panel = cx.new(|cx| {
-            let mut panel = Panel::new(books.kit.clone(), check, league, cx);
-            if let Some(m) = market { panel = panel.with_market(m) }
-            if panel.searches_itself() { panel.search(false, false, cx) }
-            panel
-        });
-        let events = cx.subscribe(&panel, |this: &mut Overlay, _, e, cx| match e { PanelEvent::Close => this.shut(cx) });
+        window.focus(&self.keys, cx);
+        if !again && let Some(about) = self.instant(&books, &check) {
+            return self.open_card(about, text, at, focus, pressed, copied, window, cx);
+        }
+        self.open_window(check, at, focus, again, pressed, copied, window, cx);
+    }
+
+    /// Whether poe.ninja's price beside the mouse is the whole answer.
+    fn instant(&self, books: &Books, check: &Check) -> Option<About> {
+        let (market, sources) = self.market.clone()?;
+        let data = books.kit.data.clone();
+        if is_retired(&check.item, &data, &self.league) { return None }
+        let about = About {
+            item: check.item.clone(), data, market, league: self.league.clone(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances,
+        };
+        if !InstantCard::answers(&about) { return None }
+        // A card nobody prices yet still says what its set gives.
+        let card = check.item.info.namespace == Namespace::DivinationCard && !about.market.prices.book().is_empty();
+        (card || about.found().is_some()).then_some(about)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_card(&mut self, about: About, text: &str, at: (i32, i32), focus: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        let span = self.span;
+        let card = cx.new(|_| InstantCard::new(about, span, vec![]));
+        let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e { NinjaEvent::Search => this.live(false, w, cx) });
+        let shown = Shown::Card { card, mouse: at, size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
+        self.show(shown, events, pressed, copied, window);
+        if focus { platform::send(Cmd::OpenOverlay) }
+        cx.notify();
+    }
+
+    /// From the card to the window, with a search.
+    fn live(&mut self, by_key: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Card { text, mouse, focus, card, .. }, .. }) = &self.open else { return };
+        let (text, at, focus) = (text.clone(), *mouse, *focus);
+        self.span = card.read(cx).span();
+        let Some(Ok(check)) = self.books.clone().map(|b| b.check(&text, &self.league)) else { return };
+        let now = Instant::now();
+        // A click already gave the overlay the mouse; only a key needs the window tracked.
+        self.open_window(check, at, focus || !by_key, true, now, Duration::ZERO, window, cx);
+    }
+
+    fn show(&mut self, shown: Shown, events: Subscription, pressed: Instant, copied: Duration, window: &mut Window) {
         let fade = DUE.saturating_sub(pressed.elapsed()).clamp(FADE.0, FADE.1);
-        // On the item's side of the screen, beside the game's own panel.
-        let right = at.0 > self.rect.x + self.rect.w / 2;
         self.count += 1;
-        self.open = Some(Open { panel, right, fade: Some(fade), _events: events });
+        self.open = Some(Open { shown, fade: Some(fade), _events: events });
         let built = pressed.elapsed();
         if self.log {
             window.on_next_frame(move |_, _| println!("check: copied {:.1} ms, built {:.1} ms, first frame {:.1} ms, shown {:.1} ms",
                 ms(copied), ms(built), ms(pressed.elapsed()), ms(pressed.elapsed() + fade)));
         }
         platform::send(Cmd::Show(true));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn open_window(&mut self, check: Check, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(books) = self.books.clone() else { return };
+        let league = self.league.clone();
+        let market = self.market.clone();
+        let panel = cx.new(|cx| {
+            let mut panel = Panel::new(books.kit.clone(), check, league, cx);
+            if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
+            if live { panel.search(false, false, cx) } else { panel.begin(cx) }
+            panel
+        });
+        let events = cx.subscribe(&panel, |this: &mut Overlay, _, e, cx| match e {
+            PanelEvent::Close => this.shut(cx),
+            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat(text.clone())) }
+        });
+        // On the item's side of the screen, beside the game's own panel.
+        let right = at.0 > self.rect.x + self.rect.w / 2;
+        self.show(Shown::Window { panel, right }, events, pressed, copied, window);
         if focus { platform::send(Cmd::OpenOverlay) } else {
             platform::send(Cmd::Track { from: at, area: self.area(right), close_px: 40. * self.scale as f64, hold: Hold::Ctrl });
         }
@@ -200,8 +292,21 @@ impl Overlay {
         Rect { x, y: self.rect.y, w, h: self.rect.h }
     }
 
+    /// The instant card is laid out: the mouse can move into it from the item.
+    fn placed(&mut self, area: Bounds<Pixels>, cx: &mut Context<Self>) {
+        let (scale, rect) = (self.scale, self.rect);
+        let real = |v: Pixels| (f32::from(v) * scale) as i32;
+        let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
+        if let Some(Open { shown: Shown::Card { mouse, tracked, focus, .. }, .. }) = &mut self.open && !*focus && tracked.as_ref() != Some(&area) {
+            platform::send(Cmd::Track { from: *mouse, area, close_px: 40. * scale as f64, hold: Hold::Ctrl });
+            *tracked = Some(area);
+        }
+        cx.notify();
+    }
+
     fn close(&mut self, cx: &mut Context<Self>) {
-        if self.open.take().is_none() { return }
+        let Some(was) = self.open.take() else { return };
+        if let Shown::Card { card, .. } = &was.shown { self.span = card.read(cx).span() }
         self.used = false;
         platform::send(Cmd::StopTrack);
         platform::send(Cmd::Show(false));
@@ -214,15 +319,44 @@ impl Overlay {
     }
 }
 
+/// Where the prices beside the trade site's come from.
+pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> Sources {
+    let weights = include_str!("../../../../../renderer/src/web/woke/stacked-decks/pl-weights.json");
+    Sources {
+        history: History::new(&market.client, &paths::kept()),
+        unid: Arc::new(UnidPrices::new(&market.client, paths::kept(), changed)),
+        chances: CardChances::read(weights).ok().map(Arc::new), league_start: None,
+    }
+}
+
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
 
 impl Render for Overlay {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let gap = self.gap();
-        div().id("overlay").key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.shut(cx)))
+        let screen = window.viewport_size();
+        div().id("overlay").track_focus(&self.keys)
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                let plain = !e.is_held && !e.keystroke.modifiers.modified();
+                if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
+            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.shut(cx)))
             .children(self.open.as_ref().map(|o| {
-                let place = div().absolute().top_0().bottom_0().w(px(woke_panel::WIDTH)).when(o.right, |d| d.right(px(gap))).when(!o.right, |d| d.left(px(gap)))
-                    .child(o.panel.clone());
+                let place = match &o.shown {
+                    Shown::Window { panel, right } => div().absolute().top_0().bottom_0().w(px(woke_panel::WIDTH)).when(*right, |d| d.right(px(gap))).when(!right, |d| d.left(px(gap)))
+                        .child(panel.clone()),
+                    Shown::Card { card, mouse, size, .. } => {
+                        let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
+                        let at = instant_place(mouse, size.get(), screen);
+                        let (size, overlay) = (size.clone(), cx.entity().downgrade());
+                        // Its size is known once laid out: it moves then, still unseen, and the mouse is tracked into it.
+                        div().absolute().left(at.x).top(at.y).child(card.clone()).child(canvas(move |b, w, cx| {
+                            if size.get() == b.size { return }
+                            size.set(b.size);
+                            let area = instant_area(mouse, instant_place(mouse, b.size, screen), b.size);
+                            w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(area, cx)); });
+                        }, |_, _, _, _| ()).absolute().size_full())
+                    }
+                };
                 let Some(fade) = o.fade else { return place.into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element()
             }))
@@ -252,8 +386,8 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
-        }, move |_, cx| cx.new(|_| Overlay {
-            books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
+        }, move |_, cx| cx.new(|cx| Overlay {
+            span: Span::Day, whisper: None, keys: cx.focus_handle(), books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
         }));
         cx.spawn(async move |cx| {
             let win = opening.await.expect("overlay window");

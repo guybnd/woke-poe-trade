@@ -12,12 +12,13 @@ mod listings;
 mod menu;
 pub mod ninja;
 mod numbers;
+mod prices;
 pub mod rate_chip;
 mod row;
 mod slider;
 mod window;
 
-use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, Window, prelude::*};
+use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
 use numbers::{Num, NumberBox};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,6 +32,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 
 pub use edits::Kit;
 pub use listings::Market;
+pub use prices::{Sources, is_retired};
 pub use window::WIDTH;
 
 actions!(overlay, [
@@ -40,6 +42,8 @@ actions!(overlay, [
 
 pub enum PanelEvent {
     Close,
+    /// Paste this into the game's chat and send it.
+    Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
 }
 
 /// What the mouse is doing while a button is held.
@@ -81,6 +85,7 @@ pub struct Panel {
     scroll: ScrollHandle,
     market: Option<Market>,
     listings: Option<listings::Listings>,
+    parts: Option<prices::Parts>,
     adding: add::Adding,
 }
 
@@ -92,7 +97,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, adding: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();

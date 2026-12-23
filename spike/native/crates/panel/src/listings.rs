@@ -9,7 +9,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::Client;
 use woke_net::client::Search;
 use woke_net::prices::store::Prices;
-use woke_net::prices::units::{PriceUnit, Rates};
+use woke_net::prices::units::Rates;
 use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
 use woke_net::table::currency::{self, View as Coins};
 use woke_net::table::insight::{self, Insight, Worth};
@@ -137,7 +137,7 @@ impl Panel {
         self
     }
     pub(crate) fn rates(&self) -> Rates {
-        self.market.as_ref().map(|m| m.prices.book().rates(PriceUnit::default())).unwrap_or_default()
+        self.market.as_ref().map(|m| m.prices.book().rates(self.kit.unit())).unwrap_or_default()
     }
 
     /// The trade site's request for the check as it stands.
@@ -148,6 +148,7 @@ impl Panel {
 
     /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
     pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) {
+        if self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
@@ -210,7 +211,7 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let view = l.search.view();
         let grouped = l.search.grouped();
-        let worth = Worth::from_book(&market.prices.book(), PriceUnit::default(), &l.query.search.league);
+        let worth = Worth::from_book(&market.prices.book(), self.kit.unit(), &l.query.search.league);
         let now = now_ms();
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
@@ -276,6 +277,7 @@ impl Panel {
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
+        let settled = l.table.view.result.is_some() && !l.table.view.fetching;
         match wait {
             Some(s) if l.wait.is_none() => {
                 l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64)));
@@ -284,6 +286,7 @@ impl Panel {
             None => l.wait = None,
             _ => {}
         }
+        self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         cx.notify();
     }
 

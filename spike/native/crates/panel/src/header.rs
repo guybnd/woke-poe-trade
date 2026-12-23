@@ -210,13 +210,17 @@ impl Panel {
     }
 
     /// Search, and what else can be asked before the first search.
-    pub(crate) fn search_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        div().flex().items_center().gap(px(4.)).pt(px(8.))
+    pub(crate) fn search_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Current listings bring their own toolbar.
+        if self.never_searches() || self.has_bulk() || (self.listings.is_some() && !self.is_old()) { return None }
+        let exchange = self.exchange_button(cx);
+        Some(div().flex().items_center().gap(px(4.)).pt(px(8.))
             .child(woke_ui::widgets::button("search").min_w(px(80.)).h(px(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
-            .child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
-                .tooltip(tip("Search, then show only sellers with 2 or more copies at one price."))
-                .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx))))
-            .into_any_element()
+            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
+                .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
+                .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
+            .children(exchange)
+            .into_any_element())
     }
 }

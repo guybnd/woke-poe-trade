@@ -19,7 +19,9 @@ use woke_net::{Client, ClientOptions};
 use woke_panel::bulk_table::{Ask, BulkTable};
 use woke_panel::ninja::{About, InstantCard, Kept, NinjaMark, NinjaVerdict, Span, stack_value};
 use woke_panel::rate_chip::{Fit, RateChip};
-use woke_panel::Market;
+use woke_panel::{Kit, Market, Panel, Sources};
+use woke_price::filters::{Check, Options, create_presets};
+use woke_price::tables::Tables;
 use woke_ui::theme::*;
 
 const DAY: f64 = 86_400_000.;
@@ -172,11 +174,12 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { View(AnyView), Stack(About, f64), Text(String) }
+enum Part { View(AnyView), Window(AnyView), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
+            Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
         }).collect();
@@ -366,6 +369,31 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             }
             let verdict = table.read(cx).verdict();
             (vec![Part::View(verdict.into()), Part::View(table.into())], true)
+        }));
+    }
+
+    // The whole window, with its price parts: (picture, PoE 2, item, answers, steps)
+    type Whole = (&'static str, bool, String, Site, &'static [&'static str]);
+    let whole: Vec<Whole> = vec![
+        ("window-held", false, own("Orb of Annulment", "14/20"), Site::Offers, &[]), ("window-bulk", false, own("Orb of Annulment", "14/20"), Site::Offers, &["search"]),
+        ("window-chaos", false, one.item("currency-chaos"), Site::Offers, &[]), ("window-retired", false, one.item("fragment-sacrifice-at-dawn"), Site::Offers, &[]),
+        ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["unit"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
+        ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
+        ("window-poe2-held", true, rune, Site::Offers, &["unit"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &["search"]),
+    ];
+    for (name, poe2, text, site, steps) in whole {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        add(name, (500., 900.), 700, Box::new(move |w, cx| {
+            let About { item, data, market, league, chances, .. } = shop.about(site, &text);
+            let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
+            let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
+            let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &kept.join("kit")));
+            let sources = Sources {
+                history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None,
+            };
+            let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_market(market).with_prices(sources, cx));
+            panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });
+            (vec![Part::Window(panel.into())], false)
         }));
     }
 

@@ -1,0 +1,288 @@
+//! poe.ninja and the bulk exchange in the window: which of them answers a check
+//! instead of a trade search, and where their parts sit.
+use super::bulk_table::{Ask, BulkEvent, BulkTable};
+use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, coin_file, stack_value};
+use super::rate_chip::{RateChip, RateEvent};
+use super::{Panel, PanelEvent};
+use gpui::{AnyElement, Context, Entity, Pixels, Point, SharedString, Subscription, anchored, deferred, div, prelude::*, px};
+use std::sync::Arc;
+use woke_core::{GameData, ParsedItem};
+use woke_net::prices::history::History;
+use woke_net::prices::lookup::{hold_search, is_fixed_price, is_poe2_unid_unique, is_unid_unique_jewel, is_unid_variable_unique};
+use woke_net::prices::trust::CardChances;
+use woke_net::prices::unid::UnidPrices;
+use woke_net::prices::units::PriceUnit;
+use woke_price::actions::scope;
+use woke_price::trade::bulk::{MapExchange, map_exchange};
+use woke_ui::theme::*;
+use woke_ui::widgets::{picture, tip};
+
+/// What every check's price parts share, beside the market.
+#[derive(Clone)]
+pub struct Sources {
+    pub history: History,
+    pub unid: Arc<UnidPrices>,
+    pub chances: Option<Arc<CardChances>>,
+    pub league_start: Option<f64>,
+}
+
+pub(crate) struct Parts {
+    pub about: About,
+    mark: Entity<NinjaMark>,
+    rate: Entity<RateChip>,
+    verdict: Entity<NinjaVerdict>,
+    bulk: Option<(Entity<BulkTable>, Subscription)>,
+    /// The bulk table shows a map's exchange entry, not the item's own.
+    exchange: bool,
+    /// Prices were still loading when the check opened: they decide whether it searches.
+    waiting: bool,
+    unit_menu: Option<Point<Pixels>>,
+    _events: [Subscription; 2],
+}
+
+/// PoE 1's exchange items the trade site dropped. The permanent leagues still trade them.
+pub fn is_retired(item: &ParsedItem, data: &GameData, league: &str) -> bool {
+    const PERMANENT: [&str; 4] = ["Standard", "Hardcore", "SSF Standard", "SSF Hardcore"];
+    !data.is_poe2() && item.info.trade_retired == Some(true) && !PERMANENT.contains(&league)
+}
+
+fn is_priced_as_is(item: &ParsedItem, poe2: bool) -> bool {
+    is_fixed_price(item, poe2) || is_unid_unique_jewel(item) || is_unid_variable_unique(item, poe2) || is_poe2_unid_unique(item, poe2)
+}
+
+impl Panel {
+    pub fn with_prices(mut self, sources: Sources, cx: &mut Context<Self>) -> Panel {
+        let Some(market) = self.market.clone() else { return self };
+        let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
+        let about = About {
+            item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
+            unit, league_start: sources.league_start, chances: sources.chances,
+        };
+        let need = self.stack_wanted();
+        let tagged = self.has_tag();
+        let mark = cx.new(|cx| NinjaMark::new(about.clone(), sources.history, Kept::default(), cx));
+        let rate = cx.new(|_| RateChip::new(market, poe2, unit));
+        let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
+        let events = [
+            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { NinjaEvent::Search => this.search(false, false, cx) }),
+            cx.subscribe(&rate, |this: &mut Panel, _, e: &RateEvent, cx| match e {
+                RateEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
+            }),
+        ];
+        self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events });
+        self
+    }
+
+    /// Nothing is still on its way: no search was needed, or the exchange answered.
+    pub fn bulk_settled(&self, cx: &gpui::App) -> bool {
+        match self.parts.as_ref().and_then(|p| p.bulk.as_ref()) { Some((b, _)) => !b.read(cx).loading(), None => self.listings.is_none() }
+    }
+    /// For drawing off screen: `chart`, `exchange` or `unit`.
+    pub(crate) fn price_step(&mut self, step: &str, cx: &mut Context<Self>) {
+        let map = self.map_exchange();
+        match (step, &mut self.parts) {
+            ("exchange", _) => self.open_bulk(map, cx),
+            ("chart", Some(p)) => p.mark.update(cx, |m, cx| m.toggle(cx)),
+            ("unit", Some(p)) => p.unit_menu = Some(gpui::point(px(40.), px(36.))),
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    fn has_tag(&self) -> bool {
+        self.item.info.trade_tag.as_ref().is_some_and(|t| !t.is_empty())
+    }
+    fn stack_wanted(&self) -> f64 {
+        self.preset().filters.stack_size.as_ref().map_or(1., |s| s.value)
+    }
+    /// The exchange can answer this check: nothing is ticked that only a listing has.
+    pub(crate) fn by_exchange(&self) -> bool {
+        self.has_tag() && self.stats().iter().all(|s| s.head().disabled) && self.preset().filters.added_mods.iter().all(|m| m.disabled)
+    }
+    pub(crate) fn retired(&self) -> bool {
+        is_retired(&self.item, &self.data, &self.preset().filters.trade.league)
+    }
+    /// Nothing to search for: a dropped item, or a Chaos Orb, which trades in the game's own exchange.
+    pub(crate) fn never_searches(&self) -> bool {
+        self.retired() || (self.item.info.ref_name == "Chaos Orb" && self.parts.as_ref().is_some_and(|p| p.about.found().is_some()))
+    }
+    fn map_exchange(&self) -> Option<MapExchange> {
+        self.parts.as_ref()?;
+        map_exchange(&self.item, self.data.is_poe2())
+    }
+    pub(crate) fn has_bulk(&self) -> bool {
+        self.parts.as_ref().is_some_and(|p| p.bulk.is_some())
+    }
+
+    /// A new check: searches by itself, or shows poe.ninja's price and waits for a click.
+    pub fn begin(&mut self, cx: &mut Context<Self>) {
+        if self.searches_itself() {
+            // Prices on their way might make the search unneeded.
+            let bulk = self.presets.active == "filters.preset_bulk";
+            let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
+            if loading && hold_search(true, false, bulk, is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
+                p.waiting = true;
+                return;
+            }
+            self.search(false, false, cx);
+        }
+    }
+    /// The price book changed.
+    pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = &mut self.parts else { return };
+        p.mark.update(cx, |m, cx| m.refresh(cx));
+        if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.refresh(cx)) }
+        p.rate.update(cx, |_, cx| cx.notify());
+        p.verdict.update(cx, |_, cx| cx.notify());
+        if p.waiting && !p.about.market.prices.is_loading() {
+            p.waiting = false;
+            if p.about.found().is_none() && p.bulk.is_none() && self.listings.is_none() { self.search(false, false, cx) }
+        }
+        if self.listings.is_some() { self.recount(cx) }
+        cx.notify();
+    }
+
+    /// Asks the exchange when it can answer, or nothing at all. True: no trade search.
+    pub(crate) fn answered_elsewhere(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.never_searches() { return true }
+        let by_exchange = self.by_exchange();
+        let Some(p) = &mut self.parts else { return false };
+        (p.waiting, p.exchange) = (false, false);
+        if !by_exchange { p.bulk = None; return false }
+        self.open_bulk(None, cx);
+        true
+    }
+    fn ask(&self, tag: String) -> Ask {
+        let f = &self.preset().filters;
+        Ask { tag, offline: f.trade.offline, online_in_league: f.trade.online_in_league, minimum: f.stack_size.as_ref().filter(|s| !s.disabled).map(|s| s.value) }
+    }
+    fn open_bulk(&mut self, map: Option<MapExchange>, cx: &mut Context<Self>) {
+        let exchange = map.is_some();
+        let Some(tag) = map.map(|m| m.tag).or_else(|| self.item.info.trade_tag.as_ref().map(|t| t.to_string())) else { return };
+        let ask = self.ask(tag);
+        self.listings = None;
+        let Some(p) = &mut self.parts else { return };
+        p.exchange = exchange;
+        if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
+        let about = p.about.clone();
+        let table = cx.new(|cx| BulkTable::new(about, ask, false, cx));
+        let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
+            BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
+            BulkEvent::OnlineMenu(_) => {
+                // The two states a click can mean; the menu itself comes with the online filter.
+                let t = &mut this.preset_mut().filters.trade;
+                t.offline = !t.offline;
+                this.trade_changed(cx);
+            }
+            BulkEvent::Back => this.search(false, false, cx),
+        });
+        if let Some(p) = &mut self.parts { p.bulk = Some((table, events)) }
+        cx.notify();
+    }
+    fn trade_changed(&mut self, cx: &mut Context<Self>) {
+        if self.parts.as_ref().is_some_and(|p| p.exchange) {
+            let map = self.map_exchange();
+            self.open_bulk(map, cx);
+        } else {
+            self.search(false, false, cx);
+        }
+    }
+    /// A click changed what is searched. A map's exchange answers don't depend on it.
+    pub(crate) fn prices_follow(&mut self, cx: &mut Context<Self>) {
+        let need = self.stack_wanted();
+        let Some(p) = &mut self.parts else { return };
+        if !p.exchange { p.bulk = None }
+        p.verdict.update(cx, |v, cx| v.set_need(need, cx));
+    }
+    /// The listings' own price, for the mark's comparison.
+    pub(crate) fn tell_mark(&self, fair: Option<f64>, cx: &mut Context<Self>) {
+        let Some(p) = &self.parts else { return };
+        let f = self.preset();
+        let fits = scope::ninja_fits(&self.item, &f.filters, &f.stats);
+        p.mark.update(cx, |m, cx| m.set_listings(fair, fits, cx));
+    }
+
+    // ---- what is drawn ----
+
+    /// The first thing in the window: what poe.ninja or the exchange says.
+    pub(crate) fn price_verdict(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let p = self.parts.as_ref()?;
+        if let Some((bulk, _)) = &p.bulk { return Some(bulk.read(cx).verdict().into_any_element()) }
+        let fixed = is_priced_as_is(&self.item, self.data.is_poe2());
+        p.about.found()?;
+        let shown = if fixed { self.listings.is_none() } else { self.by_exchange() };
+        shown.then(|| p.verdict.clone().into_any_element())
+    }
+    pub(crate) fn retired_note(&self) -> Option<AnyElement> {
+        self.retired().then(|| div().flex().flex_col().mb(px(8.)).px(px(10.)).py(px(8.)).bg(WELL).border_1().border_color(CHIP_LINE).num(MD).text_color(DIM)
+            .child(div().label(LG).text_color(FG).child("Retired item"))
+            .child("The trade site no longer lists it, so there is nothing to search.").into_any_element())
+    }
+    pub(crate) fn chart(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let chart = self.parts.as_ref()?.mark.read(cx).chart();
+        chart.read(cx).is_open().then(|| chart.into_any_element())
+    }
+    pub(crate) fn rate_chip(&self) -> Option<AnyElement> {
+        Some(self.parts.as_ref()?.rate.clone().into_any_element())
+    }
+    pub(crate) fn mark(&self) -> Option<AnyElement> {
+        Some(self.parts.as_ref()?.mark.clone().into_any_element())
+    }
+    pub(crate) fn bulk(&self) -> Option<AnyElement> {
+        Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone().into_any_element())
+    }
+    pub(crate) fn stack_line(&self) -> Option<AnyElement> {
+        let have = self.preset().filters.stack_size.as_ref()?.value;
+        stack_value(&self.parts.as_ref()?.about, have)
+    }
+    /// "Exchange", for a map the bulk exchange lists.
+    pub(crate) fn exchange_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let map = self.map_exchange()?;
+        let help = format!("Search the bulk exchange's {}: each seller once, with their stock, cheapest first. One exchange search. It can't filter by mods.", map.label);
+        Some(woke_ui::widgets::button("exchange").h(px(26.)).child("Exchange").tooltip(tip(help))
+            .on_click(cx.listener(move |this, _, _, cx| { let map = this.map_exchange(); this.open_bulk(map, cx) })).into_any_element())
+    }
+
+    /// "Prices in": the player's unit for this game, kept.
+    pub(crate) fn unit_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let p = self.parts.as_ref()?;
+        let at = p.unit_menu?;
+        let poe2 = self.data.is_poe2();
+        let now = if !poe2 && p.about.unit == PriceUnit::Exalt { PriceUnit::Chaos } else { p.about.unit };
+        let units = [(PriceUnit::Exalt, "Exalted", "ex"), (PriceUnit::Chaos, "Chaos", "c"), (PriceUnit::Divine, "Divines", "div")];
+        let line = ca(0x6b5636, 0.8);
+        let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
+            .children(units.into_iter().filter(|u| poe2 || u.0 != PriceUnit::Exalt).enumerate().map(|(i, (unit, word, coin))| {
+                div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
+                    .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
+                    .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
+                    .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
+                    .child(picture(coin_file(coin, poe2), 14.)).child(word)
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_unit(unit, cx)))
+            }).collect::<Vec<_>>());
+        Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+            div().id("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
+                .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+                .body(MD).text_color(FG)
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))
+                .child(div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
+                    .child(icon('\u{f51e}', px(10.)).text_color(FRAME_HI)).child("Prices in"))
+                .child(switch))).with_priority(10).into_any_element())
+    }
+    pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.parts.as_mut().and_then(|p| p.unit_menu.take()).is_some();
+        if open { cx.notify() }
+        open
+    }
+    fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.kit.set_unit(unit);
+        let Some(p) = &mut self.parts else { return };
+        p.about.unit = unit;
+        p.rate.update(cx, |r, cx| r.set_unit(unit, cx));
+        p.mark.update(cx, |m, cx| m.set_unit(unit, cx));
+        p.verdict.update(cx, |v, cx| v.set_unit(unit, cx));
+        if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.set_unit(unit, cx)) }
+        if self.listings.is_some() { self.recount(cx) }
+        cx.notify();
+    }
+}

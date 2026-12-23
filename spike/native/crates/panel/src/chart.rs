@@ -158,6 +158,10 @@ impl Chart {
         self.kept = kept;
         cx.notify();
     }
+    pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        cx.notify();
+    }
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.load(cx);
         cx.notify();

@@ -10,6 +10,7 @@ use std::time::Duration;
 use woke_core::GameData;
 use woke_core::parser::modifiers::StatSource;
 use woke_core::parser::mods::ParsedModifier;
+use woke_net::prices::units::PriceUnit;
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
 use woke_price::add::Index;
@@ -31,10 +32,19 @@ pub struct Kit {
     /// "Add a mod": every stat, and those a map can roll. Made on the first letter typed.
     add: [OnceLock<Index>; 2],
     pools: OnceLock<Option<Pools>>,
+    /// The unit prices show in, and its file.
+    unit: (PathBuf, Mutex<PriceUnit>),
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new() }
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(),
+            unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
+    }
+    pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
+    pub(crate) fn set_unit(&self, unit: PriceUnit) {
+        if let Ok(mut u) = self.unit.1.lock() { *u = unit }
+        if let Some(dir) = self.unit.0.parent() { let _ = std::fs::create_dir_all(dir); }
+        let _ = serde_json::to_vec(&unit).map(|b| std::fs::write(&self.unit.0, b));
     }
     pub(crate) fn add_index(&self, map: bool) -> &Index { self.add[map as usize].get_or_init(|| Index::new(&self.data, map)) }
     pub(crate) fn pools(&self) -> Option<&Pools> { self.pools.get_or_init(|| Pools::load(&self.files)).as_ref() }
@@ -142,6 +152,7 @@ impl Panel {
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
+        self.prices_follow(cx);
         cx.notify();
     }
     pub(crate) fn edit(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut actions::Panel)) {

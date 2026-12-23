@@ -323,6 +323,11 @@ impl NinjaMark {
     pub fn set_kept(&mut self, kept: Kept, cx: &mut Context<Self>) {
         self.chart.update(cx, |chart, cx| chart.set_kept(kept, cx));
     }
+    pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        self.chart.update(cx, |chart, cx| chart.set_unit(unit, cx));
+        cx.notify();
+    }
     /// The price book changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         self.chart.update(cx, |chart, cx| chart.refresh(cx));
@@ -427,6 +432,13 @@ pub struct InstantCard {
 impl EventEmitter<NinjaEvent> for InstantCard {}
 
 /// The card's top left: right of the mouse, left of it when there's no room.
+/// Room around the card that still counts as on it, but never over the item itself.
+pub fn instant_area(mouse: Point<Pixels>, at: Point<Pixels>, card: Size<Pixels>) -> gpui::Bounds<Pixels> {
+    let (pad, clear) = (px(24.), px(12.));
+    let (mut left, mut right) = (at.x - pad, at.x + card.width + pad);
+    if left > mouse.x - pad { left = left.max(mouse.x + clear) } else { right = right.min(mouse.x - clear) }
+    gpui::Bounds::from_corners(point(left, at.y - pad), point(right, at.y + card.height + pad))
+}
 pub fn instant_place(mouse: Point<Pixels>, card: Size<Pixels>, screen: Size<Pixels>) -> Point<Pixels> {
     let right = mouse.x + px(40.);
     let left = if right + card.width <= screen.width { right } else { (mouse.x - px(16.) - card.width).max(px(0.)) };
@@ -661,6 +673,10 @@ pub(crate) fn verdict_box() -> Div {
 impl NinjaVerdict {
     pub fn new(about: About, unid: Option<Arc<UnidPrices>>, need: f64, bulk: bool) -> Self {
         NinjaVerdict { about, unid, need, bulk }
+    }
+    pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        cx.notify();
     }
     pub fn set_need(&mut self, need: f64, cx: &mut Context<Self>) {
         self.need = need;
