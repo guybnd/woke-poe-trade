@@ -64,6 +64,12 @@ describe('PoE 2 map cards', () => {
     // Every card and its copies go by the area list's names.
     for (const m of file.maps) for (const id of [m.id, ...m.alt ?? []]) expect(areas[id].name).toBe(m.name)
   })
+  it('a run saved under a map\'s old name counts on the map it was', () => {
+    const run = (key: string, name: string) => ({ key, name, areaLevel: 70, enteredAt: now, league: 'Rise' })
+    const runs = runsByMap([run('MapMezzanine:1', 'Decay'), run('MapSuburb:2', 'Suburb'), run('MapNecropolis:3', 'Necropolis')], 'Rise')
+    const of = (name: string) => runsOf(file.maps.find(m => m.name === name)!, runs)?.runs
+    expect([of('Mezzanine'), of('Decay'), of('Necropolis')]).toEqual([1, undefined, 2])
+  })
   it('a unique map shows its rules', () => {
     const [card] = mapLookup(file.maps, null)('castaway', ctx)
     expect(card.sub).toMatch(/^Unique map/)
