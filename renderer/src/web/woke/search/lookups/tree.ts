@@ -3,6 +3,7 @@
 import { matchRank } from '../search'
 import { treeAscendancyShown } from '../../forbidden/notables'
 import { modQueryWords, normText, startsWords, wordsOf } from '../mod-words'
+import { statLines } from '../../shared/stat-lines'
 import type { Lookup, LookupCard, LookupContext, LookupSection } from './types'
 
 export type PassiveKind = 'Keystone' | 'Notable' | 'Ascendancy notable' | 'Cluster jewel notable' | 'Cluster jewel keystone'
@@ -46,7 +47,7 @@ export function poe2Passives (tree: {
   const kindOf = (n: { kind: string, asc?: string, choiceOf?: number }): PassiveKind | null =>
     n.asc ? (n.kind === 'notable' || n.choiceOf != null ? 'Ascendancy notable' : null)
       : n.kind === 'keystone' ? 'Keystone' : n.kind === 'notable' ? 'Notable' : null
-  const lines = (stats: string[]) => stats.flatMap(s => s.split('\n'))
+  const lines = (stats: string[]) => stats.flatMap(statLines)
   for (const n of tree.nodes) {
     byId.set(n.id, n)
     const kind = kindOf(n)
@@ -89,11 +90,11 @@ export function passiveList (
     if (!kind || !name || out.has(`${kind}|${name}`)) continue
     // Class markers on the ascendancy trees, not passives.
     if (kind === 'Ascendancy notable' && /(Ascendancy|Display)$/.test(name)) continue
-    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(s => s.split('\n')), ...kind === 'Ascendancy notable' && n.asc ? { owner: treeAscendancyShown(n.asc) } : {} })
+    out.set(`${kind}|${name}`, { name, kind, stats: n.stats.flatMap(statLines), ...kind === 'Ascendancy notable' && n.asc ? { owner: treeAscendancyShown(n.asc) } : {} })
   }
   for (const [name, c] of Object.entries(clusterNamed ?? {})) {
     const kind: PassiveKind = c.key ? 'Cluster jewel keystone' : 'Cluster jewel notable'
-    if (!out.has(`${kind}|${name}`)) out.set(`${kind}|${name}`, { name, kind, stats: c.stats.flatMap(s => s.split('\n')) })
+    if (!out.has(`${kind}|${name}`)) out.set(`${kind}|${name}`, { name, kind, stats: c.stats.flatMap(statLines) })
   }
   return [...out.values()]
 }

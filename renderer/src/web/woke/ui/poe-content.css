@@ -18,7 +18,7 @@
 }
 /* Text is cut into it: a dark lip under every line. Quieter text stays
    readable on the dark floor, as the game's grey hint text is. */
-:root[data-woke-art] :is([data-w-panel], [data-w-settings], [data-w-window], [data-w-popup]) {
+:root[data-woke-art] :is([data-w-panel], [data-w-strip], [data-w-settings], [data-w-window], [data-w-popup]) {
   text-shadow: 0 1px 1px #000;
   --w-dim: #bcae95;
   --w-faint: #8d7e67;

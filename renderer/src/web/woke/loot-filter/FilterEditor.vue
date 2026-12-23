@@ -122,14 +122,15 @@
             <span v-if="store.unsavedSteps.value.length > 12" class="w-faint">…{{ store.unsavedSteps.value.length - 12 }} more in History</span>
           </div>
         </Teleport>
-        <span class="text-xs grow w-trunc" :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
+        <span class="text-xs grow w-trunc" data-filter-foot :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else-if="noAppDone"><span data-filter-noapp-saved>Saved <span class="w-num">{{ noAppDone.name }}</span>{{ noAppDone.level != null ? `, ${LEVEL_NAMES[noAppDone.level]}` : '' }}{{ noAppDone.leagueStart ? ' · League start: not included' : '' }}</span></template>
           <template v-else>
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
-            <template v-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
-            <template v-if="store.pendingReload.value && !unsaved"> · {{ store.newInGame.value ? `${RELOAD_STEPS}, then press Reload now` : 'press Reload now to use it' }}</template>
+            <!-- Short, so it fits beside Undo: the steps are in the pop-up and on hover. -->
+            <span v-if="store.pendingReload.value && !unsaved" :title="store.newInGame.value ? `To use it, ${RELOAD_STEPS}, then press Reload now` : 'Press Reload now to use it'"> · not in game yet</span>
+            <template v-else-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
           </template>
         </span>
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
@@ -699,7 +700,7 @@ onUnmounted(() => { clearTimeout(noAppTimer) })
 .chgList { display: flex; position: fixed; z-index: 1000; width: 20rem; font-size: var(--w-fs-sm); padding: 6px 8px; flex-direction: column; gap: 1px; background: var(--w-panel); border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); white-space: normal; cursor: default; }
 .chgLine { text-align: left; background: none; border: 0; padding: 2px 4px; color: var(--w-fg); border-radius: 3px; cursor: pointer; font: inherit; }
 .chgLine:hover { background: var(--w-panel-2); }
-.lastStep { display: inline-block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; opacity: 0.75; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.lastStep { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; opacity: 0.75; text-transform: none; letter-spacing: 0; margin-left: 4px; }
 .discard { color: var(--w-down, #e8957f); }
 .keys { font-family: var(--w-mono); font-size: 0.85em; opacity: 0.75; margin-left: 6px; }
 .changed { color: var(--w-warn); white-space: nowrap; }

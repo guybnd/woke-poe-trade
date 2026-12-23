@@ -1,1 +1,0 @@
-- Jewel searcher, Timeless tab (PoE 1): the jewel, keystone and socket lists show the game's own icons, and so do the stats you pick, the seed list and the passives under the ring.
