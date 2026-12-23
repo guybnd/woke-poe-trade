@@ -4,7 +4,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
-import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, parseItem } from '../helpers/game-data'
 import { mountSetup, settle, stubPage } from '../helpers/mount-setup'
 
@@ -15,7 +14,7 @@ describe.each([['poe1', 'items/rare-body-armour-ar-ev.txt'], ['poe2', 'poe2/High
     stubPage()
     Data.useGameData(game)
     await Data.init('en')
-    useGameReader(game === 'poe2' ? POE2_READER : null)
+    useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')
     C.updateConfig(C.defaultConfig())

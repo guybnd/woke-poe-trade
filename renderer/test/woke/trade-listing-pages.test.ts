@@ -4,13 +4,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
-import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, parseItem } from '../helpers/game-data'
 import { mountSetup, settle, stubPage } from '../helpers/mount-setup'
 
 const site = vi.hoisted(() => ({
-  search: (_body: any): Promise<any> => Promise.reject(new Error('no search expected')),
-  page: (_ids: string[]): Promise<void> => Promise.resolve(),
+  search: (() => Promise.reject(new Error('no search expected'))) as (body: any) => Promise<any>,
+  page: (() => Promise.resolve()) as (ids: string[]) => Promise<void>,
   asked: [] as string[][],
   currency: 'chaos'
 }))
@@ -39,7 +38,7 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
     stubPage()
     Data.useGameData(game)
     await Data.init('en')
-    useGameReader(game === 'poe2' ? POE2_READER : null)
+    useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')
     C.updateConfig(C.defaultConfig())

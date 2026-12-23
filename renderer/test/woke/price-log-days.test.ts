@@ -21,7 +21,10 @@ describe('Prices tab, recent moves', () => {
     const PriceReviewTab = (await import('@/web/woke/loot-filter/PriceReviewTab.vue')).default
     const store = {
       moveLog: { daysOf: () => [], loadDay: async () => [], loadIndex: async () => {} },
-      stepHold: ref(null), priceReview: ref([]), priceSoon: ref([]), prices: { breakdown: ref(new Map()) }
+      stepHold: ref(null),
+      priceReview: ref([]),
+      priceSoon: ref([]),
+      prices: { breakdown: ref(new Map()) }
     }
     tab = mountSetup(PriceReviewTab, { store, config: { presets: { currency: {} }, safetyNet: {} } }).state
   }, 60_000)
