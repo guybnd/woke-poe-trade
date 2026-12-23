@@ -105,16 +105,19 @@ export async function readVolumes (league: string, now: number, get: Get, source
     if (n >= MAX_FAILS) dropped.push(type)
     else failed.push(type)
   }
+  // The time now: a read asks its categories one after another, which can take minutes.
+  const started = Date.now()
+  const at = () => now + Date.now() - started
   let limited = false
   for (const type of prev ? prev.failed : (source.typesFor?.(league) ?? source.types)) {
-    limited ||= ninjaPausedFor(now) > 0
+    limited ||= ninjaPausedFor(at()) > 0
     if (limited) { failed.push(type); continue }
     try {
       const res = await get(source.url(league, type))
       if (res.status === 429) {
         limited = true
         failed.push(type)
-        ninjaTooMany(now)
+        ninjaTooMany(at())
         continue
       }
       if (res.status === 404) { fails.delete(type); continue }
@@ -127,9 +130,9 @@ export async function readVolumes (league: string, now: number, get: Get, source
       fail(type)
     }
   }
-  if (!limited) ninjaAnswered(now)
+  if (!limited) ninjaAnswered(at())
   const ts = prev?.ts ?? now
-  const retryAt = limited ? now + ninjaPausedFor(now) : failed.length ? now + PARTIAL_MAX_AGE_MS : ts + FULL_MAX_AGE_MS
+  const retryAt = limited ? at() + ninjaPausedFor(at()) : failed.length ? now + PARTIAL_MAX_AGE_MS : ts + FULL_MAX_AGE_MS
   return { volumes, failed, dropped, fails, limited, ts, retryAt }
 }
 

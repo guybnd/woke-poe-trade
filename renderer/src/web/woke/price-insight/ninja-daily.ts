@@ -203,12 +203,15 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
   const wait = ninjaPausedFor(now)
   if (wait) return Promise.reject(new NinjaBusy(`poe.ninja paused for ${Math.ceil(wait / 1000)} s`))
   if (failed.get(keptKey) === day) return Promise.reject(new NinjaBusy('poe.ninja failed this item today'))
+  // The time an answer arrives, for the pause.
+  const started = Date.now()
+  const at = () => now + Date.now() - started
   const p = (async () => {
     for (const url of detailsUrls(x.league, x.type, x.id, game, x.poe2Exchange)) {
       const res = await Host.proxy(url)
       if (res.status === 404) continue
       if (res.status === 429) {
-        ninjaTooMany(now)
+        ninjaTooMany(at())
         throw new NinjaBusy('poe.ninja answered 429')
       }
       if (res.status >= 500) {
@@ -216,7 +219,7 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
         throw new NinjaBusy(`poe.ninja answered ${res.status}`)
       }
       if (!res.ok) throw new Error(`poe.ninja answered ${res.status}`)
-      ninjaAnswered(now)
+      ninjaAnswered(at())
       const body: unknown = await res.json()
       // Read on the divine pair (PoE 1): each day at that day's Divine Orb price.
       let divineByDate: Map<string, number> | undefined

@@ -79,8 +79,13 @@ describe('map runs', () => {
     expect(r.enter('MapSideArea_VaalTemple', '12')).toMatchObject({ kind: 'side', runKey: 'MapWorldsStrand:11' })
     expect(r.enter('MapWorldsCemetery', '21')).toMatchObject({ isNew: true })
     expect(r.enter('MapWorldsStrand', '11')).toMatchObject({ kind: 'map', isNew: false })
-    // A side area of a map left behind isn't a way back into it.
+    // The side area stays Strand's after another map and a vault, by its own portal too.
     expect(r.enter('MapWorldsCemetery', '21')).toMatchObject({ isNew: false })
+    r.enter('MapWorldsMemoryVault1', '5')
+    expect(r.enter('HideoutLuxurious', '1').kind).toBe('other')
+    expect(r.enter('MapSideArea_VaalTemple', '12')).toMatchObject({ kind: 'side', runKey: 'MapWorldsStrand:11' })
+    // Until Strand itself is forgotten.
+    for (let i = 0; i < RECENT_MAPS; i++) r.enter('MapWorldsDunes', String(100 + i))
     expect(r.enter('HideoutLuxurious', '1').kind).toBe('other')
     expect(r.enter('MapSideArea_VaalTemple', '12')).toMatchObject({ kind: 'side', runKey: null })
   })
