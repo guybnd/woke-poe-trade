@@ -171,10 +171,12 @@ impl Panel {
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
         let table = cx.new(|cx| BulkTable::new(about, ask, false, cx));
+        table.update(cx, |t, _| t.builtin = self.web.builtin);
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
             BulkEvent::Back => this.search(false, false, cx),
+            BulkEvent::Browse(url) => this.open_link(url, cx),
         });
         if let Some(p) = &mut self.parts { p.bulk = Some((table, events)) }
         cx.notify();

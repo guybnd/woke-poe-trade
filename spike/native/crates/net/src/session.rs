@@ -37,7 +37,7 @@ fn profile_name(html: &str) -> Option<String> {
 pub fn read_account(status: u16, body: &str) -> Account {
     let page = body.trim_start().starts_with('<');
     match status {
-        401 | 300..400 => Account::Out,
+        401 | 300..=399 => Account::Out,
         403 if !page => Account::Out,
         200 => profile_name(body).map_or(Account::Unknown, Account::In),
         _ => Account::Unknown,

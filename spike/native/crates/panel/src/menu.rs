@@ -142,6 +142,8 @@ impl Panel {
             ("group", _) => self.group_step(text, cx),
             ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("search", _) => self.search(false, false, cx),
+            // The mouse on this row of the listings.
+            ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("details", _) => { self.details = !self.details; cx.notify() }
             ("hidden", _) => { self.hidden_too = !self.hidden_too; self.changed(cx) }
             ("base", _) => self.price_as_base(cx),

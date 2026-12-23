@@ -1,5 +1,6 @@
 //! The window over the game, and what a hotkey press does.
 use crate::paths;
+use crate::web::{Web, WebEvent};
 use crate::platform::{self, Action, Cmd, Event, Hold, Hotkey, Rect};
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -17,7 +18,7 @@ use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
 use woke_panel::bulk_table::BulkTable;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
-use woke_panel::{Escape, Kit, Market, Panel, PanelEvent, Sources, is_retired};
+use woke_panel::{Escape, Kit, Market, Panel, PanelEvent, SignIn, Sources, is_retired};
 use std::cell::Cell;
 use std::rc::Rc;
 use woke_price::actions::Tiers;
@@ -100,6 +101,10 @@ pub struct Overlay {
     log: bool,
     /// Never calls the trade site or poe.ninja, for tests.
     offline: bool,
+    web: Entity<Web>,
+    /// Whose "Sign in" door was clicked.
+    signing_in: Option<WeakEntity<Panel>>,
+    _web: Subscription,
 }
 
 impl Overlay {
@@ -110,10 +115,11 @@ impl Overlay {
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.close(cx); self.last = None; self.books = None; self.market = None }
+            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.close(cx); self.last = None; self.books = None; self.market = None }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
+                if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
                 if self.pinned { cx.notify() }
             }
             Event::ItemText { target: CHECK, focus_overlay, text, at, pressed } => self.check(&text, at, focus_overlay, pressed, window, cx),
@@ -163,6 +169,7 @@ impl Overlay {
         let told = tell.clone();
         let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
+        self.web.update(cx, |w, _| w.connected(&market.client));
         self.market = Some((market.clone(), sources));
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
@@ -248,9 +255,14 @@ impl Overlay {
     }
 
     fn listen(&self, panel: &Entity<Panel>, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe(panel, |this: &mut Overlay, _, e, cx| match e {
+        cx.subscribe(panel, |this: &mut Overlay, panel, e, cx| match e {
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
+            PanelEvent::Browse(url) => {
+                let at = this.beside();
+                this.web.update(cx, |w, _| w.browse(url, at));
+            }
+            PanelEvent::SignIn => { this.signing_in = Some(panel.downgrade()); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat(text.clone())) }
         })
     }
@@ -284,8 +296,10 @@ impl Overlay {
         let league = self.league.clone();
         let market = self.market.clone();
         let pinned = self.pinned;
+        // A new check: the last one's trade page goes.
+        let web = self.web.update(cx, |w, _| { w.close_trade(); w.for_panel() });
         let panel = cx.new(|cx| {
-            let mut panel = Panel::new(books.kit.clone(), check, league, cx);
+            let mut panel = Panel::new(books.kit.clone(), check, league, cx).with_web(web);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
             if live { panel.search(false, false, cx) } else { panel.begin(cx) }
@@ -345,6 +359,22 @@ impl Overlay {
         Rect { x, y: self.rect.y, w, h: self.rect.h }
     }
 
+    /// The rest of the screen's width beside the window, for the trade site.
+    fn beside(&self) -> Rect {
+        let right = matches!(&self.open, Some(Open { shown: Shown::Window { right: true, .. }, .. }));
+        let (all, window) = (&self.rect, self.area(right));
+        if right { Rect { w: window.x - all.x, ..all.clone() } } else { Rect { x: window.x + window.w, w: all.x + all.w - window.x - window.w, ..all.clone() } }
+    }
+
+    /// The sign-in ended: the listings it was for, if they still stand, are asked for again.
+    fn signed_in(&mut self, how: SignIn, cx: &mut Context<Self>) {
+        let Some(panel) = self.signing_in.take().and_then(|p| p.upgrade()) else { return };
+        if self.last.as_ref().is_none_or(|(p, _)| *p != panel) { return }
+        panel.update(cx, |p, cx| p.signed_in(how, cx));
+        // The window that had the keyboard is gone.
+        if self.open.is_some() && how == SignIn::Done { platform::send(Cmd::OpenOverlay) }
+    }
+
     /// The instant card is laid out: the mouse can move into it from the item.
     fn placed(&mut self, area: Bounds<Pixels>, cx: &mut Context<Self>) {
         let (scale, rect) = (self.scale, self.rect);
@@ -359,6 +389,7 @@ impl Overlay {
 
     fn close(&mut self, cx: &mut Context<Self>) {
         let Some(was) = self.open.take() else { return };
+        self.web.read(cx).show_trade(false);
         if let Shown::Card { card, .. } = &was.shown { self.span = card.read(cx).span() }
         self.used = false;
         if std::mem::take(&mut self.pinned) {
@@ -371,6 +402,7 @@ impl Overlay {
     }
     /// Closed by the player: the game gets the keyboard back.
     fn shut(&mut self, cx: &mut Context<Self>) {
+        self.web.update(cx, |w, _| w.close_trade());
         self.close(cx);
         platform::send(Cmd::FocusGame);
     }
@@ -448,9 +480,16 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
-        }, move |_, cx| cx.new(|cx| Overlay {
+        }, move |_, cx| cx.new(|cx| {
+            let web = cx.new(Web::new);
+            let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
+                WebEvent::SignIn(how) => this.signed_in(*how, cx),
+                WebEvent::Log(line) => this.say(line.clone()),
+            });
+            Overlay {
+            web, _web, signing_in: None,
             span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
-        }));
+        }}));
         cx.spawn(async move |cx| {
             let win = opening.await.expect("overlay window");
             let handle = win.update(cx, |_, w, _| match HasWindowHandle::window_handle(w).map(|h| h.as_raw()) {

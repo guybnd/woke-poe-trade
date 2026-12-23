@@ -56,6 +56,8 @@ pub struct Hotkey {
 
 pub enum Cmd {
     Overlay(isize),
+    /// A window of ours beside the overlay: in front, it counts as the overlay.
+    Friend(isize),
     Hotkeys(Vec<Hotkey>),
     /// Something to draw: the overlay window is only on screen while true.
     Show(bool),
@@ -142,6 +144,7 @@ struct State {
     titles: Vec<String>,
     game: isize,
     overlay: isize,
+    friends: Vec<isize>,
     location_hook: isize,
     mouse_hook: Option<HHOOK>,
     key_hook: Option<HHOOK>,
@@ -219,6 +222,10 @@ fn command(c: Cmd) {
     match c {
         // The game may have been found before the window was made: place it over the game now.
         Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); click_through(true); place(); }
+        Cmd::Friend(w) => {
+            with(|s| s.friends.push(w));
+            on_foreground();
+        }
         Cmd::Hotkeys(list) => {
             unregister();
             let failed: Vec<String> = list.iter().filter(|h| RESERVED.contains(&h.keys.as_str()) || h.keys == RESCUE)
@@ -317,7 +324,15 @@ fn on_foreground() {
     let fg = unsafe { GetForegroundWindow() }.0 as isize;
     let (game, overlay, was_game, was_open) = with(|s| (s.game, s.overlay, s.game_active, s.open));
     let is_game = game != 0 && fg == game;
-    let is_overlay = overlay != 0 && fg == overlay;
+    let friends = with(|s| {
+        s.friends.retain(|w| unsafe { IsWindow(Some(hwnd(*w))) }.as_bool());
+        s.friends.clone()
+    });
+    let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
+    // The overlay covers the whole game: in front, it would take their clicks.
+    if fg == overlay {
+        for w in friends { unsafe { let _ = SetWindowPos(hwnd(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
+    }
     let open = is_overlay;
     if is_game == was_game && open == was_open { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });

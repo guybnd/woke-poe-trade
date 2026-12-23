@@ -17,6 +17,7 @@ mod prices;
 pub mod rate_chip;
 mod row;
 mod slider;
+mod travel;
 mod window;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
@@ -34,6 +35,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 pub use edits::Kit;
 pub use listings::Market;
 pub use prices::{Sources, is_retired};
+pub use travel::{SignIn, Web};
 pub use window::WIDTH;
 
 actions!(overlay, [
@@ -47,6 +49,10 @@ pub enum PanelEvent {
     Pin,
     /// Paste this into the game's chat and send it.
     Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
+    /// Open this trade site page in the app.
+    Browse(String),
+    /// Sign in to pathofexile.com, then call `signed_in`.
+    SignIn,
 }
 
 /// What the mouse is doing while a button is held.
@@ -97,6 +103,10 @@ pub struct Panel {
     /// The leagues a search can ask, the game's own order.
     leagues: Arc<[String]>,
     adding: add::Adding,
+    web: Web,
+    /// The site said so, though no listing came with a travel pass.
+    signed_in_anyway: bool,
+    door_clock: Option<Task<()>>,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -108,6 +118,7 @@ impl Panel {
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(),
+            web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();

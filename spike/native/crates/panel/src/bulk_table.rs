@@ -56,6 +56,8 @@ pub enum BulkEvent {
     OnlineMenu(Point<Pixels>),
     /// A map's Exchange chip or "Back to listings".
     Back,
+    /// This trade site page, in the app or the browser as the player set it.
+    Browse(String),
 }
 
 #[derive(Default)]
@@ -102,6 +104,8 @@ pub struct BulkTable {
     verdict: Entity<BulkVerdict>,
     /// Bumped by each search, so an older one's answer is dropped.
     run: u32,
+    /// "Trade" can open in the app too.
+    pub(crate) builtin: bool,
 }
 impl EventEmitter<BulkEvent> for BulkTable {}
 
@@ -114,7 +118,7 @@ impl BulkTable {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
             retry_at: None, shown: Shown::default(), open: HashSet::new(), buy: None, want: want.max(1.), typed: HashMap::new(), boxes: HashMap::new(), next: 0, note: None,
-            verdict, run: 0,
+            verdict, run: 0, builtin: false,
         };
         table.search(cx);
         table
@@ -421,9 +425,10 @@ impl BulkTable {
             .children(map)
             .child(div().id("bulk-buy").flex().items_center().gap(px(4.)).child("Buy").tooltip(tip("How many you want: the line below adds up what they cost from the cheapest sellers"))
                 .children(self.buy.as_ref().map(|(f, _)| amount_box(SM).child(f.clone())))))
-            .child(div().id("bulk-trade").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).cursor_pointer()
-                .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).child(icon('\u{f35d}', px(10.)).text_color(DIM)).child("Trade").tooltip(tip("Open this search on the trade site"))
-                .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&link))))
+            .child({
+                let (this, inside) = (cx.weak_entity(), link.clone());
+                super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| cx.open_url(&link))
+            })
     }
 
     /// What the amount costs, and whispering its sellers in turn.
@@ -543,7 +548,7 @@ impl BulkTable {
             .child(div().label(LG).text_color(BAD_FG).child("Trade site request failed")).child(text)
             .child(div().flex().gap(px(6.))
                 .child(if wait > 0. { retry.opacity(0.5) } else { retry.on_click(cx.listener(|this, _, _, cx| this.search(cx))) })
-                .child(Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.open_url(&link))))
+                .child(Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
                 .when(self.is_map(), |d| d.child(Self::small("bulk-back").child("Back to listings").on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))))))
     }
 }

@@ -101,7 +101,7 @@ jobs:
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # The browser window: opened on a local page, measured, and gone after.
-      - run: cargo test -p woke-web
+      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel --lib
       - run: |
           mkdir -p out/draws
           cargo build -p woke-web --example open

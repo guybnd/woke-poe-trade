@@ -1,5 +1,6 @@
 //! What the trade site found: the bar over the table, your own numbers, and a row for each price.
 use super::Panel;
+use super::travel::{Way, Ways, trade_links};
 use futures::StreamExt;
 use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::collections::HashMap;
@@ -49,6 +50,7 @@ fn now_ms() -> f64 {
 struct Cell { text: SharedString, key: Option<SharedString>, tone: Option<Tone> }
 struct Line {
     row: Row,
+    way: Way,
     cells: Vec<Cell>,
     in_range: bool,
     /// The price in the player's own unit, when the seller asked in another.
@@ -76,6 +78,7 @@ struct Table {
     tags: bool,
     twice: bool,
     all_stale: bool,
+    ways: Ways,
 }
 
 pub(crate) struct Listings {
@@ -96,6 +99,8 @@ pub(crate) struct Listings {
     wait: Option<(Instant, Duration)>,
     table: Table,
     lit: Option<String>,
+    /// The row under the mouse.
+    pub(crate) over: Option<usize>,
 }
 
 fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
@@ -204,7 +209,7 @@ impl Panel {
         };
         search.search(query.clone());
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
         if bulk { self.load_enough(cx) }
@@ -243,9 +248,10 @@ impl Panel {
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
-        let mut listings: Vec<Grouped> = grouped.into_iter().filter(|g| coins.holds(&g.listing.price_currency)).collect();
+        let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, columns)).into_iter().cloned().collect() }
 
+        let ways = Ways::read(&grouped, &listings, self.can_sign_in());
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
         let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
@@ -256,7 +262,7 @@ impl Panel {
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
-        if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
+        width += ways.sets_aside(listings.iter().any(|g| g.listed_times > 1));
         let fit = cols::columns_that_fit(TABLE as f64, width, 1., columns.len()).min(columns.len());
 
         let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
@@ -291,14 +297,14 @@ impl Panel {
                 yours: worth.your_unit(x.price_amount, &x.price_currency).map(Into::into),
                 dots: if self.preset().filters.socket_colours.is_some() { socket_dots(&x.listed_item) } else { vec![] },
                 runes: if runes > 0 { rune_slots(&x.listed_item) } else { vec![] },
-                row: row.clone(),
+                way: ways.of(x), row: row.clone(),
             });
         }
         let warnings = found.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect();
         let table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, ways,
         };
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
@@ -312,6 +318,7 @@ impl Panel {
             None => l.wait = None,
             _ => {}
         }
+        self.wind_clock(cx);
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         cx.notify();
     }
@@ -473,14 +480,21 @@ impl Panel {
         div().id(id).flex().flex_none().items_center().h(px(19.)).px(px(6.)).border_1().rounded(px(3.)).label(XS).cursor_pointer()
             .border_color(if on { GOLD } else { CHIP_LINE }).text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
     }
-    fn icon(text: &'static str, size: f32) -> gpui::Div {
+    pub(crate) fn icon(text: &'static str, size: f32) -> gpui::Div {
         div().font_family(ICONS).font_weight(FontWeight(900.)).text_size(px(size)).child(text)
     }
 
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
-        div().id("trade").flex().flex_none().items_center().gap(px(5.)).h(px(24.)).px(px(6.)).rounded(px(2.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
-            .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).tooltip(tip("Open this search on the trade site")).child(Self::icon("\u{f35d}", 10.).text_color(DIM)).child("Trade")
-            .on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) })).into_any_element()
+        let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
+        trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }); })
+    }
+    pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
+        self.listings.iter().flat_map(|l| l.table.lines.iter().map(|l| &l.way))
+    }
+    /// None without listings.
+    pub(crate) fn is_bulk_listing(&self) -> Option<bool> {
+        self.listings.as_ref().map(|l| l.bulk)
     }
     fn bar(&self, l: &Listings, cx: &mut Context<Self>) -> AnyElement {
         let v = &l.table.view;
@@ -524,8 +538,7 @@ impl Panel {
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
         let price = 98. + if t.any_yours { 79. } else { 0. };
-        let mut count = 16. + 20. + 5.;
-        if t.counts { count += 28. }
+        let mut count = 21. + t.ways.width(t.counts);
         if t.tags { count += 62. }
         if t.twice { count += 40. }
         let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
@@ -594,10 +607,7 @@ impl Panel {
             })
             .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.))
-            .child(div().id(("from", i)).size(px(20.)).flex().items_center().justify_center().map(|d| if !x.has_fee {
-                d.tooltip(tip(if x.has_note { "Stash listing" } else { "Stash listing without a price note" })).child(picture("stash.png", 16.))
-            } else if !x.is_mine { d.opacity(0.45).text_color(DIM).tooltip(tip("Sold through a Merchant's shop")).child(Self::icon("\u{f52a}", 11.)) } else { d }))
-            .when(t.counts, |d| d.child(div().w(px(24.)).num(SM).text_color(DIM).when(line.row.count > 1, |d| d.child(format!("×{}", line.row.count)))))
+            .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
             .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.)))
             .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })));
         let stats = line.cells.iter().map(|cell| {
@@ -640,7 +650,10 @@ impl Panel {
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
-                if *on { l.lit = Some(name.clone()) } else if l.lit.as_ref() == Some(&name) { l.lit = None }
+                if *on { (l.lit, l.over) = (Some(name.clone()), Some(i)) } else {
+                    if l.lit.as_ref() == Some(&name) { l.lit = None }
+                    if l.over == Some(i) { l.over = None }
+                }
                 cx.notify();
             }))
             .into_any_element()
@@ -668,7 +681,7 @@ impl Panel {
         let l = self.listings.as_ref()?;
         let t = &l.table;
         let v = &t.view;
-        let link = |cx: &mut Context<Self>| self.small("browser", false).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }));
+        let link = |cx: &mut Context<Self>| self.small("browser", false).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .child(div().label(LG).text_color(BAD_FG).child("Trade request failed")).child(format!("Error: {e}"))
