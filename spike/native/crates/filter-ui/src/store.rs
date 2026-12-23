@@ -87,6 +87,8 @@ impl Disk {
         Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), turns: Arc::default() }
     }
     pub fn filters(&self) -> PathBuf { self.dir.join("filters") }
+    /// Codes and filters saved for other players, and theirs to read.
+    pub fn shared(&self) -> PathBuf { self.dir.join("shared") }
     pub fn read(&self, name: &str) -> Value {
         std::fs::read_to_string(self.dir.join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
     }

@@ -10,6 +10,7 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
@@ -56,8 +57,14 @@ fn day1(public: &Path) -> Vec<Price> {
 
 pub fn open(game: Game, data: Option<Arc<GameData>>, market: ui::Market, window: &mut Window, cx: &mut App) -> Entity<Editor> {
     let filter = Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, market, cx);
-    cx.new(|cx| Editor::new(filter, None, window, cx))
+    cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
 }
+/// Our filters lie in the app's own folder, where the game never looks: it has
+/// nothing to load, so its buttons stay hidden. True once they're in PoE's.
+const IN_GAME: bool = false;
+fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
+/// Types it in the game's chat, once a click.
+fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat(reload_line(file))) }
 
 /// Memory this program uses now, in MB.
 fn memory() -> f64 {

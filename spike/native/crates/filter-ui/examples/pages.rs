@@ -70,7 +70,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
+enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -111,6 +111,29 @@ const RULES: &[Shot] = &[
     ("history", &[Go(Tab::History, Loot::AlwaysOn)]),
     ("history-open", &[Click(400., 190.)]),
 ];
+/// What opens over the window.
+const OVER: &[Shot] = &[
+    ("tour", &[Go(Tab::Loot, CURRENCY), Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| t.replay(cx)))]),
+    ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
+    ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
+    ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
+        s.start(true, w, cx);
+        s.paste(&friends_code(), cx);
+    }))]),
+];
+/// A code with one page and an item no filter has; it says no game.
+fn friends_code() -> String {
+    base64_url(r#"{"v":2,"name":"Bossing","parts":["loot","currency"],"presets":{"currency":{"on":true,"items":{"Chaos Orb":{"step":5},"Old Relic":{"step":4}}}}}"#)
+}
+fn base64_url(text: &str) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = "WOKEF0.".to_string();
+    for c in text.as_bytes().chunks(3) {
+        let n = c.iter().fold(0u32, |n, b| (n << 8) | u32::from(*b)) << (8 * (3 - c.len()));
+        out.extend((0..=c.len()).map(|i| char::from(A[(n >> (18 - 6 * i)) as usize & 63])));
+    }
+    out
+}
 /// Last: they move the prices.
 const PRICES: &[Shot] = &[
     ("prices", &[Go(Tab::Prices, Loot::AlwaysOn), Shake]),
@@ -201,7 +224,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | OnGear(_) | Find(_) | Set(_) | Shake | Sec(..) | Item(..) => {}
+        Go(..) | OnGear(_) | Find(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -246,7 +269,8 @@ fn main() {
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
                 settled(cx).await;
-                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own).chain(PRICES).filter(|s| s.0.contains(&only)) {
+                win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
+                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own).chain(OVER).chain(PRICES).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
@@ -255,6 +279,7 @@ fn main() {
                                 OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
                                 Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
+                                Ui(f) => editor.update(cx, |e, cx| f(e, w, cx)),
                                 Shake => editor.read(cx).filter().clone().update(cx, |x, cx| { let m = shaken(&x.market, poe2); x.set_market(m, cx) }),
                                 Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),
                                 Item(k, name) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open_item(k, name.into(), cx)),

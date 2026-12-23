@@ -47,7 +47,7 @@ pub fn rail(p: &PageCx, cx: &App) -> AnyElement {
     let row = |l: &'static Line| {
         let (lit, off, nav) = (l.page == now, off(l.page), p.nav.clone());
         let rules = f.cfg.rules.len();
-        let state = match l.page { Loot::OwnRules if rules > 0 => rules.to_string(), _ if off => "Off".into(), _ => String::new() };
+        let state = match l.page { Loot::OwnRules if rules > 0 => rules.to_string(), Loot::AlwaysOn if f.all_mine() > 0 => f.all_mine().to_string(), _ if off => "Off".into(), _ => String::new() };
         div().id(l.name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().num(SM)
             .border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
             .child(if l.art.starts_with('/') { item_picture(l.art, 18.) } else if l.art.is_empty() { div().w(px(18.)).flex().justify_center().text_color(GOLD).child(icon(l.sign, SM)).into_any_element() } else { picture(f, l.art, 18.) })

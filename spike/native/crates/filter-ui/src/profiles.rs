@@ -4,6 +4,7 @@ use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
+use crate::share_box::ShareBox;
 use gpui::{AnyElement, App, Entity, Focusable, Window, div, prelude::*, px};
 use woke_loot::LEVEL_NAMES;
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -47,7 +48,7 @@ fn done(a: &mut Ask, filter: &Entity<Filter>, cx: &mut gpui::Context<Ask>) {
     a.stop(cx);
 }
 
-pub fn switcher(p: &PageCx, ask: &Entity<Ask>, cx: &App) -> AnyElement {
+pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let a = ask.read(cx);
     let active = f.profiles.active();
@@ -64,11 +65,11 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, cx: &App) -> AnyElement {
     }
     let spot = Spot::default();
     let says = format!("{name} · Our filter · {}\nSaves to {}\nIn use. Click for your other profiles, or to add, rename, share or remove one.", LEVEL_NAMES[f.level()], f.file());
-    let (popups, filter, ask, at) = (p.popups.clone(), p.filter.clone(), ask.clone(), spot.clone());
+    let (popups, filter, ask, share, at) = (p.popups.clone(), p.filter.clone(), ask.clone(), share.clone(), spot.clone());
     div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)).cursor_pointer()
         .child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).when(!p.popups.read(cx).is_open("profiles"), |d| d.tooltip(tip(says)))
         .on_click(move |_, _, cx| {
-            let (filter, ask, inner) = (filter.clone(), ask.clone(), popups.clone());
+            let (filter, ask, share, inner) = (filter.clone(), ask.clone(), share.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("profiles", at.under(), cx, move |_, cx| {
                 let f = filter.read(cx);
                 let (active, list) = (f.profiles.active(), f.profiles.list());
@@ -83,6 +84,9 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, cx: &App) -> AnyElement {
                 out.push(item("New profile", ask_for(Asking::New, f.profiles.new_name())).sign('\u{f067}').into());
                 out.push(item(format!("Copy of “{name}”"), ask_for(Asking::Copy(name.clone()), f.profiles.copy_name(&name))).sign('\u{f24d}').into());
                 out.push(item(format!("Rename “{name}”"), ask_for(Asking::Rename(active), name.clone())).sign('\u{f304}').into());
+                let shares = |import: bool| { let share = share.clone(); on(move |(), w: &mut Window, cx: &mut App| share.update(cx, |s, cx| s.start(import, w, cx))) };
+                out.push(item(format!("Share “{name}”…"), shares(false)).sign('\u{f1e0}').into());
+                out.push(item("Import a shared filter…", shares(true)).sign('\u{f56f}').into());
                 out.push(item(format!("Remove “{name}”"), ask_for(Asking::Remove(active), String::new())).sign('\u{f2ed}').ink(DOWN).off(list.len() < 2).into());
                 menu(&inner, out)
             }));

@@ -225,7 +225,7 @@ impl Priced {
         let cat = names::samples(self.kind, poe2)[0];
         let opts = RulerOpts { scope, cat, name: Some(title.into()), samples: Default::default(), built_in: "All loot's".into(), others: self.others(poe2, cat) };
         let r = ruler("page-steps", &self.p.filter, &self.p.popups, opts, window, cx);
-        div().flex().flex_none().items_center().gap(px(10.)).px(px(8.)).pt(px(4.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
+        div().relative().child(crate::tour::mark("page-steps")).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).pt(px(4.)).pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2)
             .child(div().flex().flex_col().flex_none().gap(px(2.))
                 .child(div().id("page-name").flex().items_center().gap(px(4.)).num(MD).bold().child(title).when(custom, |d| d.child(div().size(px(6.)).rounded_full().bg(ACCENT))).tooltip(tip(says)))
                 .child(div().flex().gap(px(2.))
@@ -290,7 +290,7 @@ impl Priced {
                 .child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: {}'s colour, map icon and beam{}", s.name, if look_set { " (custom)" } else { "" })))
                 .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() })))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
-            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
+            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
         let body = is_open.then(|| {
             let panel = self.panel.filter(|p| p.0 == cat).map(|p| match p.1 { Panel::Look => self.look_panel(s, window, cx), Panel::Steps => self.steps_panel(s, window, cx) });
             div().px(px(8.)).pb(px(6.)).flex().flex_col().children(panel).when(self.kind != Kind::Gold, |d| d.child(self.row_head(cx))).children(s.groups.iter().map(|g| self.group(s, g, window, cx)).collect::<Vec<_>>())

@@ -41,7 +41,7 @@ pub struct Job { tables: Arc<Tables>, pub built: Arc<Built>, tuning: TuningId }
 impl Job { pub fn ctx(&self) -> Ctx<'_> { self.tables.game.ctx(self.tuning) } }
 /// After "Offline copy": what was written, shown for a while.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Copied { pub name: String, pub level: usize, pub no_start: bool }
+pub struct Copied { pub name: String, pub level: usize, pub no_start: bool, pub created: bool }
 
 /// An answer to waiting prices, to take back.
 struct Answered { undo: step_hold::Undo, logged: Vec<Logged>, soon: bool }
@@ -74,6 +74,11 @@ pub struct Filter {
     /// Cards and panels you folded, by name; all else is open.
     shut: Vec<String>,
     icons: RefCell<HashMap<SharedString, Option<SharedString>>>,
+    /// How much is set by hand, at a stamp.
+    mine: std::cell::Cell<Option<((u64, usize), (usize, usize))>>,
+    said_mine: bool,
+    /// The game wouldn't take the filter as it is built now.
+    pub rejected: bool,
     public: PathBuf,
     disk: Disk,
     tables: Option<Arc<Tables>>,
@@ -118,7 +123,7 @@ impl Filter {
             let cfg = Config::fresh(game);
             Filter {
                 game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
             }
         })
     }
@@ -277,7 +282,30 @@ impl Filter {
         self.edit_currency(cx, |now| *now = c);
     }
     pub fn set_level(&mut self, level: usize, cx: &mut Context<Self>) {
+        // A change by hand holds the Maps ladder.
+        let mut auto = self.auto();
+        if auto.on && !auto.paused { auto.paused = true; self.cfg.rest.insert(crate::ladder::KEY.into(), auto.save()); }
         self.edit(cx, |c| { c.level = level.min(6); c.presets.currency.mult = None });
+        // Said once a run: what you set by hand stays where it is.
+        let mine = self.by_hand();
+        if mine > 0 && !std::mem::replace(&mut self.said_mine, true) {
+            cx.emit(FilterEvent::Toast(format!("Loot filter: {}. What you set by hand ({mine}) stays as it is.", LEVEL_NAMES[level.min(6)]).into()));
+        }
+    }
+    /// What you set by hand and Strictness doesn't move, custom steps left out.
+    pub fn by_hand(&self) -> usize {
+        let key = self.stamp();
+        if let Some((k, n)) = self.mine.get() && k == key { return n.0 }
+        let l = self.lists();
+        let n = (l.shown.iter().chain(&l.hidden).filter(|r| r.mine()).count(), l.mine(false) + l.mine(true));
+        self.mine.set(Some((key, n)));
+        n.0
+    }
+    /// All of them, custom steps too (the Always on page's count).
+    pub fn all_mine(&self) -> usize { self.by_hand(); self.mine.get().map_or(0, |m| m.1.1) }
+    fn lists(&self) -> crate::always::Lists {
+        if !self.currency().on { return Default::default() }
+        crate::always::lists(self.currency(), self.built.as_ref().map_or(&[][..], |b| &b.rows[..]), self.poe2())
     }
     /// League start mode off for this league.
     pub fn start_off(&mut self, cx: &mut Context<Self>) {
@@ -300,11 +328,13 @@ impl Filter {
     /// Back to what the last save wrote, as a step of its own.
     pub fn discard(&mut self, cx: &mut Context<Self>) {
         let Some(s) = self.last_save() else { return };
-        let review = self.cfg.presets.currency.review.clone();
+        let (review, before, n) = (self.cfg.presets.currency.review.clone(), Arc::new(self.part.clone()), self.unsaved().len());
         self.put(&s.settings);
         self.cfg.presets.currency.review = review;
         self.cfg.level = s.level;
         self.changed(cx);
+        let what = match n { 0 => "your changes".to_string(), 1 => "1 change".into(), n => format!("{n} changes") };
+        cx.emit(FilterEvent::Undoable(format!("Discarded {what}, back to your last save").into(), before));
     }
     pub fn set_market(&mut self, market: Market, cx: &mut Context<Self>) {
         self.market = market.heeding(&self.cfg);
@@ -387,7 +417,7 @@ impl Filter {
         let (mut cfg, market, hold, disk) = (self.cfg.clone(), self.market.clone(), self.hold.clone(), self.disk.clone());
         let (from, name) = (cfg.level, level::copy_name(&self.file()));
         cfg.level = level.min(from);
-        let copied = Copied { name: name.clone(), level: cfg.level, no_start: market.start.is_some() };
+        let mut copied = Copied { name: name.clone(), level: cfg.level, no_start: market.start.is_some(), created: false };
         let job = cx.background_spawn(async move {
             let at = store::now();
             let mut b = store::make(&t, &cfg, &market, hold.as_ref(), false, at);
@@ -400,10 +430,15 @@ impl Filter {
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
+            copied.created = matches!(done, Ok(true));
             let _ = this.update(cx, |f, cx| {
                 f.saving = false;
                 match done {
-                    Ok(_) => f.copied = Some(copied.clone()),
+                    Ok(created) => {
+                        f.copied = Some(copied.clone());
+                        // The game lists a new file only once its list is refreshed.
+                        if created { cx.emit(FilterEvent::Toast("Saved as a new filter file. To use it in game, press the refresh button by the item filter list in Options › Game, then pick it there.".into())) }
+                    }
                     Err(e) => f.error = Some(format!("Not saved, {e}").into()),
                 }
                 cx.notify();
@@ -531,11 +566,16 @@ impl Filter {
             loop {
                 let Ok(Some((n, job))) = this.update(cx, |f, cx| {
                     let (t, cfg, market, hold) = (f.tables.clone()?, f.cfg.clone(), f.market.clone(), f.hold.clone());
-                    Some((f.generation, cx.background_spawn(async move { store::make(&t, &cfg, &market, hold.as_ref(), true, store::now()) })))
+                    Some((f.generation, cx.background_spawn(async move {
+                        let b = store::make(&t, &cfg, &market, hold.as_ref(), true, store::now());
+                        let bad = store::checked(&b).is_err();
+                        (b, bad)
+                    })))
                 }) else { return };
-                let built = job.await;
+                let (built, bad) = job.await;
                 let done = this.update(cx, |f, cx| {
                     if f.generation != n { return false }
+                    f.rejected = bad;
                     f.landed(built, cx);
                     true
                 });

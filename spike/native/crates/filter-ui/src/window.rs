@@ -4,9 +4,11 @@ use crate::footer::{footer, woke_reload::Reload};
 use crate::model::{Filter, FilterEvent};
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::{self, PageCx};
-use crate::parts::bits::{NONE, empty, info};
+use crate::parts::bits::{NONE, empty, ghost};
 use crate::parts::popup::Popups;
 use crate::parts::search::search;
+use crate::share_box::ShareBox;
+use crate::tour::{self, Sample, Tour};
 use crate::{profiles, rail};
 use gpui::{AnyView, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription, Window, bounds, canvas, div, point, prelude::*, px, size};
 use std::collections::HashMap;
@@ -21,13 +23,14 @@ use woke_ui::widgets::{picture, shaded, tip};
 
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
-const HOW: &str = "Woke writes one filter file for the game, from today's prices and your own changes.\n- **Strictness** sets how much shows.\n- Each page holds one kind of loot; click a row to set it by hand.\n- **Save** writes the file. The game reads it when you reload the filter.";
 
 pub enum EditorEvent { Close }
 pub struct Editor {
     p: PageCx,
     pages: HashMap<(Tab, Loot), AnyView>,
     ask: Entity<profiles::Ask>,
+    share: Entity<ShareBox>,
+    tour: Entity<Tour>,
     reload: Entity<Option<Reload>>,
     find: Entity<Field>,
     focus: FocusHandle,
@@ -44,10 +47,14 @@ impl Editor {
         let nav = cx.new(|_| Nav::default());
         let find = cx.new(|cx| Field::new("Find any item, or paste one", window, cx));
         let ask = profiles::new(cx);
+        let p = PageCx { filter: filter.clone(), popups: popups.clone(), nav: nav.clone() };
+        let (share, tour) = (cx.new(|_| ShareBox::new(p.clone())), cx.new(|_| Tour::new(p.clone())));
         let subs = vec![
             cx.observe(&filter, |_, _, cx| cx.notify()),
             cx.observe(&popups, |_, _, cx| cx.notify()),
             cx.observe(&ask, |_, _, cx| cx.notify()),
+            cx.observe(&share, |_, _, cx| cx.notify()),
+            cx.observe(&tour, |_, _, cx| cx.notify()),
             cx.observe(&nav, |this, nav, cx| {
                 let q = nav.read(cx).query.clone();
                 if this.find.read(cx).text().trim() != q.as_ref() { this.find.update(cx, |f, cx| f.set(&q, cx)) }
@@ -61,17 +68,26 @@ impl Editor {
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
                 FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(part.clone()), cx),
-                FilterEvent::Written(_) => {}
+                // A save you asked for goes straight into the game.
+                FilterEvent::Written(true) => if let Some(r) = this.reload.read(cx).clone() { let file = this.p.filter.read(cx).file(); r(&file, cx) },
+                FilterEvent::Written(false) => {}
             }),
         ];
-        Editor { p: PageCx { filter, popups, nav }, pages: HashMap::new(), ask, reload: cx.new(|_| reload), find, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, reload: cx.new(|_| reload), find, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }
+    pub fn tour(&self) -> &Entity<Tour> { &self.tour }
+    pub fn share(&self) -> &Entity<ShareBox> { &self.share }
+    /// What opens the Alt+F card on an item's text, for the help page.
+    pub fn show_samples(&mut self, by: Sample, cx: &mut Context<Self>) { self.tour.update(cx, |t, _| t.sample = Some(by)) }
     /// Closes what is open over the page. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
+        if self.tour.read(cx).help_open() { self.tour.update(cx, |t, cx| t.toggle_help(cx)); return true }
         if self.ask.read(cx).any() { self.ask.update(cx, |a, cx| a.stop(cx)); return true }
+        if self.share.read(cx).is_open() { self.share.update(cx, |s, cx| s.close(cx)); return true }
+        self.tour.update(cx, |t, cx| t.closed(cx));
         false
     }
     fn say(&mut self, t: SharedString, undo: Option<Arc<Part>>, cx: &mut Context<Self>) {
@@ -88,7 +104,7 @@ impl Editor {
         let k = &e.keystroke;
         if !k.modifiers.control || k.modifiers.alt { return }
         match k.key.as_str() {
-            "s" => self.p.filter.update(cx, |f, cx| f.save(cx)),
+            "s" => self.p.filter.update(cx, |f, cx| if f.dirty() { f.save(cx) }),
             "z" if k.modifiers.shift => self.p.filter.update(cx, |f, cx| f.redo(cx)),
             "z" => self.p.filter.update(cx, |f, cx| f.undo(cx)),
             "y" => self.p.filter.update(cx, |f, cx| f.redo(cx)),
@@ -109,7 +125,8 @@ impl Editor {
             let (lit, nav) = (t == now, self.p.nav.clone());
             let name = rail::name_of(t, Loot::OwnRules, poe2);
             let n = match t { Tab::History => steps, Tab::Prices => waits, _ => 0 };
-            div().id(name).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+            let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
+            div().id(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
                 .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
         }))
@@ -120,12 +137,13 @@ impl Editor {
         let n = f.homeless();
         let text = match (&f.error, n) {
             (Some(e), _) => e.to_string(),
+            (None, 0) if f.rejected => "The game would reject this filter as it is. See Changes for the rule to fix.".into(),
             (None, 0) => return None,
             (None, n) => format!("{n} change{} a new home in this filter version. See Changes.", if n == 1 { " needs" } else { "s need" }),
         };
         let nav = self.p.nav.clone();
         Some(div().id("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).num(SM).text_color(WARN).bg(ca(0xe0a040, 0.1)).border_b_1().border_color(LINE).child(icon('\u{f071}', SM)).child(div().flex_1().child(text))
-            .child(crate::parts::bits::ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
+            .child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     }
 }
 /// The name in a copied item's text, or what was typed.
@@ -136,6 +154,7 @@ fn name_in(text: &str) -> String {
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        tour::frame(cx);
         let (tab, loot, behind) = { let n = self.p.nav.read(cx); (n.tab, n.loot, n.behind()) };
         let f = self.p.filter.read(cx);
         let (set, dirty, ready, failed) = (if f.poe2() { Set::Poe2 } else { Set::Poe1 }, f.dirty(), f.ready(), f.error.is_some());
@@ -144,7 +163,7 @@ impl Render for Editor {
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
         let body = if !ready { div().flex().flex_1().child(empty(if failed { "The loot filter couldn't be loaded." } else { "Loading the filter…" })).into_any_element() } else {
             if !self.pages.contains_key(&key) { let v = pages::view(tab, loot, &self.p, window, cx); self.pages.insert(key, v); }
-            let page = div().flex_1().min_w_0().min_h_0().child(self.pages[&key].clone());
+            let page = div().relative().child(tour::mark("page")).flex_1().min_w_0().min_h_0().child(self.pages[&key].clone());
             if tab == Tab::Loot {
                 let top = all_loot(&self.p, window, cx);
                 div().flex().flex_col().flex_1().min_h_0().child(top).child(div().flex().flex_1().min_h_0().child(rail::rail(&self.p, cx)).child(page)).into_any_element()
@@ -152,7 +171,7 @@ impl Render for Editor {
         };
         let back = behind.filter(|b| tab != Tab::Loot || b.0 != Tab::Loot).map(|(t, l)| {
             let (name, nav) = (rail::name_of(t, l, poe2), self.p.nav.clone());
-            crate::parts::bits::ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
+            ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(search(&self.find, 304., window, cx));
         let close = cx.listener(|_, _: &gpui::ClickEvent, _, cx| cx.emit(EditorEvent::Close));
@@ -170,11 +189,13 @@ impl Render for Editor {
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
             .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
-            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, cx)).child(info("how", HOW)))
+            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
+            .child(tour::mark("window")).child(self.tour.clone())
+            .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
                 div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
-                    .children(undo.map(|part| crate::parts::bits::ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+                    .children(undo.map(|part| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                         this.toast = None;
                         this.p.filter.update(cx, |f, cx| f.put_back(&part, cx));
                         cx.notify();
