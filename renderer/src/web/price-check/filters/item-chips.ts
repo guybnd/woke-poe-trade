@@ -1,8 +1,8 @@
 // woke: a shorter mod list in Tooltip lines (Guy's picks 2026-12-16). Sockets,
 // socketed runes and a granted skill are small chips beside the item's numbers
 // instead of rows under headings: one click searches it (lit when on). They are
-// icons with their number (Guy's pick B, 23 Dec): the whole line, and a picked
-// one's min, slider and Any / Near / Top, open on hover (StatHeader.vue).
+// icons with their number (Guy's pick B, 23 Dec): the whole line opens on hover
+// (StatHeader.vue), and a picked one is a full row in the list.
 import { FilterTag, type FilterOrGroup, type StatFilter } from './interfaces'
 
 const CHIP_IDS = new Set(['item.rune_sockets', 'item.gem_sockets'])

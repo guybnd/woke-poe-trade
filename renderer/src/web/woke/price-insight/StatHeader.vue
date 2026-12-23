@@ -24,7 +24,8 @@
       <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
         :class="[$style.tile, $style.icon, $style.hit, { [$style.sel]: chipOn(c), [$style.not]: chipNot(c) }]"
         :aria-pressed="!c.filter.disabled" :aria-label="c.full"
-        v-item-tip="c.itemTip && !chipOn(c) ? { name: c.itemTip } : null">
+        :title="chipOn(c) && !c.itemTip ? `${c.full}\nClick to stop searching for it.` : undefined"
+        v-item-tip="c.itemTip ? { name: c.itemTip } : null">
         <span v-if="chipNot(c)" :class="$style.notWord">Not</span>
         <img v-if="icons.get(c.key)" :src="icons.get(c.key)" alt="">
         <i v-else-if="c.kind" class="fas fa-gem" :class="$style.noArt" />
@@ -38,13 +39,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, useCssModule, watch } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, useCssModule, watch } from 'vue'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import type { ItemChip } from '@/web/price-check/filters/item-chips'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import type { ParsedItem } from '@/parser'
 import type { HeaderCell, HeaderModel } from './stat-header'
-import { notePick, pickFixed, tileGroups } from './stat-header'
+import { isHeaderFilter, notePick, pickFixed, tileGroups } from './stat-header'
 import { runeIcon } from './augment-runes'
 import { useHeaderPop } from './header-pop'
 import { useStatActions } from './stat-actions'
@@ -65,8 +66,8 @@ const chipNot = (c: ItemChip) => Boolean(c.filter.not && !c.filter.disabled)
 const chipOpens = (c: ItemChip) => !chipOn(c) && !c.itemTip
 
 // Turned on from the row menu, a number that can't roll still searches at least this item's.
-// At once: its row must not draw hidden first.
-watch(() => [...cells.value.values()].filter(c => c.fixed && isOn(c)).map(c => c.filter!), (now, was) => {
+// At once: its row must not draw hidden first. Not the chaos tile's mod: its row is its own.
+watch(() => [...cells.value.values()].filter(c => c.fixed && isOn(c) && isHeaderFilter(c.filter!)).map(c => c.filter!), (now, was) => {
   for (const f of now) if (!was.includes(f)) pickFixed(f)
 }, { flush: 'sync' })
 
@@ -133,6 +134,13 @@ function onBlur () {
   if (!root.value?.matches(':hover')) pop.leave()
 }
 
+// The list's own press keeps the focus where it was (paint-tick.ts), so a press outside closes the words.
+function onOutside (e: PointerEvent) {
+  if (pop.key.value != null && !root.value?.contains(e.target as Node)) pop.close()
+}
+document.addEventListener('pointerdown', onOutside, true)
+onUnmounted(() => { document.removeEventListener('pointerdown', onOutside, true) })
+
 function onKey (e: KeyboardEvent) {
   const t = e.target as HTMLElement
   // A chip is a real button: its own click follows.
@@ -157,6 +165,8 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   if (c) {
     const f = c.filter
     if (!f) return
+    // Taken off by "Remove from item": a click puts it back, as on its row.
+    if (f.removedMod && actions) { actions.restoreMod(f); return }
     // Ctrl + Click and Alt + Click, as on any line.
     if (e.ctrlKey && actions) {
       notePick(f)

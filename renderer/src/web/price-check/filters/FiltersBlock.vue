@@ -49,7 +49,7 @@
                 <div :class="$style.chipLine">{{ chip.full }}</div>
                 <template v-if="chip.filter.not && !chip.filter.disabled">
                   <div>Leaves out listings with this line from a rune or soul core.</div>
-                  <div v-if="notRunes(chip).length">Given by <template v-for="(r, k) of notRunes(chip)" :key="r">{{ k ? ', ' : '' }}<span v-item-tip="{ name: r }" :class="$style.runeName">{{ r }}</span></template>.</div>
+                  <div v-if="notRunes(chip).length">Given by <template v-for="(r, k) of notRunes(chip).slice(0, 8)" :key="r">{{ k ? ', ' : '' }}<span v-item-tip="{ name: r }" :class="$style.runeName">{{ r }}</span></template>{{ notRunes(chip).length > 8 ? ` and ${notRunes(chip).length - 8} more` : '' }}.</div>
                   <div>Click or Alt + Click to search with it again.</div>
                 </template>
                 <div v-else>{{ chipHint(chip) }}</div>
@@ -362,12 +362,16 @@ export default defineComponent({
       return `Click to search for it. Searches when you press Search.${more}`
     }
     // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
-    const notRunes = (c: ItemChip) => runesGiving(c.filter.statRef, props.item).slice(0, 8)
+    const notRunes = (c: ItemChip) => runesGiving(c.filter.statRef, props.item)
     // A left click turns the chip on or off; on an excluded one it ends the Not.
     // Alt + Click and the right-click menu's Exclude it, as on mod rows.
     function chipClick (e: MouseEvent, c: ItemChip) {
       const f = c.filter
-      if (e.ctrlKey && actions) { actions.searchOnly(f); return }
+      if (e.ctrlKey && actions) {
+        if (f.not && f.disabled) actions.toggleExclude(f)
+        actions.searchOnly(f)
+        return
+      }
       // Unticked as a row ("Search only this" on another row too): no longer a Not.
       if (actions && f.not && f.disabled) {
         actions.toggleExclude(f)
