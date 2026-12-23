@@ -1,5 +1,6 @@
 import type { ShortcutAction } from '@ipc/types'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
+import { hotkeyShortcuts, toolHotkeys } from '../shared/hotkey-def'
 import type { GlanceShows } from './glance'
 import type { RateWindow } from './play-time'
 import type { PanelLayout } from './layout'
@@ -131,22 +132,22 @@ export const RUN_HOLD_TARGET = 'woke-net-worth-run-hold'
 export const RUN_HOLD_KEY = 'Alt + H'
 export const runHotkeyOf = (w: NetWorthWidget): string | null => w.runHotkey === undefined ? RUN_HOLD_KEY : w.runHotkey
 
-// The hotkey also gives the overlay focus, so you can click right away.
-export function netWorthShortcuts (widget: Widget): ShortcutAction[] {
-  const w = widget as NetWorthWidget
-  const out: ShortcutAction[] = []
-  if (w.hotkey) out.push({ shortcut: w.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: hotkeyTarget(widget.wmId), focusOverlay: true } })
-  if (w.listedHotkey) out.push({ shortcut: w.listedHotkey, keepModKeys: true, action: { type: 'trigger-event', target: listedTarget(widget.wmId), focusOverlay: true } })
+// Its hotkeys, as hotkey-defs.ts has the other tools'. PoE 2's window (your
+// sales only) has just its own: no Listed tab, no runs.
+export const NET_WORTH_HOTKEYS = toolHotkeys<NetWorthWidget>('net-worth', [
+  // The hotkey also gives the overlay focus, so you can click right away.
+  { prop: 'hotkey', label: 'Net worth: show / hide', keepModKeys: true, action: w => ({ type: 'trigger-event', target: hotkeyTarget(w.wmId), focusOverlay: true }) },
+  { prop: 'listedHotkey', label: 'Net worth: open your Faustus listings', games: ['poe1'], keepModKeys: true, action: w => ({ type: 'trigger-event', target: listedTarget(w.wmId), focusOverlay: true }) },
   // Strategy runs: the hovered item, held outside the stash (K1).
-  const hold = runHotkeyOf(w)
-  if (hold) out.push({ shortcut: hold, action: { type: 'copy-item', target: RUN_HOLD_TARGET } })
-  return out
-}
+  { prop: 'runHotkey', unset: RUN_HOLD_KEY, label: 'Net worth: add the hovered item to the run going', games: ['poe1'], action: () => ({ type: 'copy-item', target: RUN_HOLD_TARGET }) }
+])
 
-// PoE 2's window (your sales only): just its own hotkey.
+// Registered by enable.ts while the stash reader is on.
+export function netWorthShortcuts (widget: Widget): ShortcutAction[] {
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe1')
+}
 export function netWorthShortcutsPoe2 (widget: Widget): ShortcutAction[] {
-  const w = widget as NetWorthWidget
-  return w.hotkey ? [{ shortcut: w.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: hotkeyTarget(widget.wmId), focusOverlay: true } }] : []
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe2')
 }
 
 // What main reports about reading (main/src/woke/personal/stash-reader.ts).

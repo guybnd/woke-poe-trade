@@ -196,6 +196,29 @@ describe('PoE 2: review price moves', () => {
     expect(host.docs.has(`loot-filter/move-log-${today}`)).toBe(false)
   })
 
+  it("sticky steps' file held at the start is never replaced", async () => {
+    const id = 'loot-filter-poe2/step-hold'
+    const saved = { league: 'Allflame', p: { 'Orb of Scouring': 3 }, s: {}, u: 2 }
+    host.docs.set(id, saved)
+    const request = host.request
+    host.request = async (name, args) => {
+      if (args?.key === 'step-hold' && name === 'doc-get') return null
+      if (args?.key === 'step-hold' && name === 'doc-get-strict') throw new Error('EBUSY')
+      return await request(name, args)
+    }
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    await settled()
+    await store.save()
+    await settled()
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    store.flushHistory()
+    expect(host.docs.get(id)).toEqual(saved)
+  })
+
   it('without review, the move reaches the file by itself once it applies', async () => {
     P.league.value = 'Allflame'
     P.lookup.value = prices({ 'Orb of Annulment': 1 })

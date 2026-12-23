@@ -16,20 +16,19 @@ import { shallowRef } from 'vue'
 import type { FilterCondition } from './parse'
 import type { WeightKey } from './weight-settings'
 import { DEFAULT_SEED } from '../price-insight/seed'
-import { dataFileUrl } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 
 export type AffixRow = [name: string, text: number, tier: number]
 export interface AffixTable { texts: string[], classes: Record<string, AffixRow[]> }
 
 export const affixTable = shallowRef<AffixTable | null>(null)
-let loading: Promise<void> | null = null
-export function loadAffixTable (): Promise<void> {
-  loading ??= fetch(dataFileUrl('affix-tiers.json'))
-    .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<AffixTable> })
-    .then((t) => { affixTable.value = t?.texts && t.classes ? { texts: t.texts, classes: t.classes } : null })
-    // A failed read is tried again on the next ask.
-    .catch(() => { loading = null })
-  return loading
+const file = liveJson<AffixTable>('affix-tiers.json', undefined, {
+  orNull: true,
+  bundled: true,
+  use: (t) => { affixTable.value = t?.texts && t.classes ? { texts: t.texts, classes: t.classes } : null }
+})
+export async function loadAffixTable (): Promise<void> {
+  await file.load()
 }
 
 // The first five of the list count most ('Top 5 mod' rows).

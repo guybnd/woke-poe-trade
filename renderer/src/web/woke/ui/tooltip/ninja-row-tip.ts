@@ -5,7 +5,7 @@
 // its mod. Every window passes the same {name, type, variant} (Prices tab,
 // Forbidden finder, Ctrl+Space, Net worth), so the mapping lives here, once.
 // Pure: item-tip.ts loads the data.
-import { baseTip, buildTip, kindOfNinjaType, uniqueTip } from './tip-content'
+import { baseTip, buildTip, kindOfNinjaType, pair, present, uniqueTip } from './tip-content'
 import type { TipKind, TipLine, TipModel, TipPack, TipTone } from './tip-content'
 import { isNinjaRowType } from './ninja-row-types'
 import type { NinjaRowType } from './ninja-row-types'
@@ -23,9 +23,7 @@ export interface RowTip {
   map?: string
 }
 
-const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
 // poe.ninja's variant is a comma list ("Forbidden Flesh, Guardian", "8 passives, 84", "T0, Gen-24").
 const parts = (variant?: string) => (variant ?? '').split(',').map(s => s.trim()).filter(Boolean)

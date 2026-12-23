@@ -53,6 +53,9 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',
+    // Screens as the app builds them, not for server rendering: these tests
+    // click (test/helpers/mini-dom.ts).
+    testTransformMode: { web: ['**/*.web.test.ts'] },
     globalSetup: ['test/setup/global.ts'],
     setupFiles: ['test/setup/env.ts'],
     testTimeout: 20_000,

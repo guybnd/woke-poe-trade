@@ -45,6 +45,15 @@ describe('Craft from elsewhere: the copy it opens', () => {
 describe('Craft from search, PoE 1', () => {
   beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
 
+  // First: once read, the numbers are kept, and no connection is needed.
+  it('a base still opens, bare, when its numbers can\'t be loaded', async () => {
+    const real = globalThis.fetch
+    globalThis.fetch = (async () => { throw new Error('offline') }) as typeof fetch
+    try {
+      expect(await entryText(info('ITEM', 'Astral Plate'))).toBe(baseText('Astral Plate', 'Body Armours'))
+    } finally { globalThis.fetch = real }
+  })
+
   it('a base opens Normal at item level 82, its kind of gear known', async () => {
     const astral = info('ITEM', 'Astral Plate')
     expect(craftsEntry(astral)).toBe(true)
@@ -54,14 +63,6 @@ describe('Craft from search, PoE 1', () => {
     const { item, pool } = read('poe1', text, poe1KindOf)
     expect(item).toMatchObject({ rarity: 'normal', itemLevel: 82, itemClass: 'Body Armours', base: 'Astral Plate' })
     expect(pool.mods.length).toBeGreaterThan(20)
-  })
-
-  it('a base still opens, bare, when its numbers can\'t be loaded', async () => {
-    const real = globalThis.fetch
-    globalThis.fetch = (async () => { throw new Error('offline') }) as typeof fetch
-    try {
-      expect(await entryText(info('ITEM', 'Astral Plate'))).toBe(baseText('Astral Plate', 'Body Armours'))
-    } finally { globalThis.fetch = real }
   })
 
   it('a unique opens with its mods at typical rolls', () => {

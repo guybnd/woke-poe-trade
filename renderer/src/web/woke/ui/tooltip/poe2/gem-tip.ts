@@ -3,7 +3,7 @@
 // requirement, description, what it does at this level, what quality adds,
 // and the uncut gem that makes it. Kept apart from tip.ts (which loads the
 // wiki pack and the base data) so Ctrl+Space's gem cards draw it too.
-import { parseGemVariant } from '../tip-content'
+import { pair, parseGemVariant, present } from '../tip-content'
 import type { TipLine, TipModel, TipTone, TipFrame, TipSource } from '../tip-content'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
@@ -13,7 +13,6 @@ import { ITEM_BY_REF } from '@/assets/data'
 import { POE2_GEM_ART, POE2_SKILL_ICON } from '@/assets/data/poe2/gem-art'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
 // The Gemling quality heading: short and dim, so it reads as extra and not
 // as the game's own heading; its line keeps the game's mod blue (Guy, 13 Dec,
@@ -142,8 +141,6 @@ export function poe2GemSource (g: Poe2Gem): TipSource {
   if ('level' in u) return { text: UNCUT_NAME[u.kind], item: UNCUT_NAME[u.kind], level: u.level, title }
   return { text: u.kind === 'lineage' ? 'Lineage support' : 'Granted', title }
 }
-
-const pair = (label: string, value: string, tone: TipTone = 'value'): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone }]
 
 // The skill's own icon, as the game's skill tooltip draws it; else the gem's.
 function gemIcon (name: string): { icon?: string } {

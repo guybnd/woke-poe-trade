@@ -4,7 +4,7 @@
 // host shortcuts), so merging upstream changes stays a small, predictable diff.
 // To add a module: create `woke/<module>/`, then register its widget below, its
 // settings editor in `editors.ts` and its page in `settings/pages.ts`, its
-// hotkeys in `shortcuts.ts` (and `settings/hotkey-fields.ts`), and its switch
+// hotkeys in `hotkey-defs.ts`, and its switch
 // in `modules.ts`.
 
 import './shared/perf'

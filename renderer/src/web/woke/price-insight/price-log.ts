@@ -2,8 +2,8 @@
 // the verdict said. Feeds "your last check" as a price source and the
 // "My checks" history, for rares too (poe.ninja has no history for those).
 
-import { shallowRef } from 'vue'
-import { hostRequest } from '../shared/host'
+import { watch } from 'vue'
+import { docStore } from '../shared/doc-store'
 
 export interface PriceLogEntry {
   /** Same search, same key: league + the trade request. */
@@ -28,58 +28,30 @@ const MERGE_MS = 10 * 60 * 1000
 // Kept as a file in the app's user data folder (woke-docs/price-log). It used
 // to be in the overlay's localStorage, which belongs to the overlay's port;
 // that copy is brought over once.
-const DOC = { collection: 'price-log', key: 'checks' }
 const OLD_STORAGE_KEY = 'woke.priceLog'
 
 function valid (v: unknown): PriceLogEntry[] {
   return Array.isArray(v) ? v.filter(e => e && typeof e.key === 'string' && typeof e.fair === 'number') : []
 }
 
-export const priceLog = shallowRef<PriceLogEntry[]>([])
+// One file for both games: each entry says its game.
+const store = docStore<PriceLogEntry[]>({ collection: () => 'price-log', key: 'checks', parse: valid, empty: () => [] })
+export const priceLog = store.value
 
-let loaded = false
-let pendingWrite = false
-
-async function load () {
-  // Strict: a file that can't be read right now throws, so this run's first
-  // check never replaces the whole log with one line.
-  let list = valid(await (hostRequest('doc-get-strict', DOC) as Promise<unknown>))
-  try {
-    const old = localStorage.getItem(OLD_STORAGE_KEY)
-    if (old != null) {
-      const fromOld = valid(JSON.parse(old))
-      const have = new Set(list.map(e => `${e.key}|${e.ts}`))
-      list = [...list, ...fromOld.filter(e => !have.has(`${e.key}|${e.ts}`))].sort((a, b) => a.ts - b.ts).slice(-MAX_ENTRIES)
-      await hostRequest('doc-put', { ...DOC, value: list })
-      localStorage.removeItem(OLD_STORAGE_KEY)
-    }
-  } catch {}
-  loaded = true
-  // Checks made before the file came back go after it.
-  if (pendingWrite) {
-    for (const e of priceLog.value) list = addLogEntry(e, list)
-    write(list)
-  } else {
-    priceLog.value = list
+async function bringOver () {
+  if (!store.ready.value) return
+  const old = localStorage.getItem(OLD_STORAGE_KEY)
+  if (old == null) return
+  const fromOld = valid(JSON.parse(old))
+  const add = (list: PriceLogEntry[]) => {
+    const have = new Set(list.map(e => `${e.key}|${e.ts}`))
+    return [...list, ...fromOld.filter(e => !have.has(`${e.key}|${e.ts}`))].sort((a, b) => a.ts - b.ts).slice(-MAX_ENTRIES)
   }
+  // Couldn't be written: it stays there for the next start.
+  if (await store.update(add)) localStorage.removeItem(OLD_STORAGE_KEY)
 }
-// Until the file has been read, checks stay in memory: tried again a minute
-// later, and on each new check after that.
-let reading = false
-let retry: ReturnType<typeof setTimeout> | null = null
-function tryLoad () {
-  if (loaded || reading) return
-  reading = true
-  if (retry) { clearTimeout(retry); retry = null }
-  load().catch(() => { retry = setTimeout(tryLoad, 60_000) }).finally(() => { reading = false })
-}
-tryLoad()
-
-function write (list: PriceLogEntry[]) {
-  priceLog.value = list
-  if (!loaded) { pendingWrite = true; tryLoad(); return }
-  hostRequest('doc-put', { ...DOC, value: list }).catch(() => {})
-}
+watch(store.ready, () => { bringOver().catch(() => {}) })
+store.load().catch(() => {})
 
 /** Short stable hash, so keys don't store whole trade requests. */
 export function hashKey (text: string): string {
@@ -106,7 +78,7 @@ export function addLogEntry (entry: PriceLogEntry, list = priceLog.value): Price
 }
 
 export function logPriceCheck (entry: PriceLogEntry) {
-  write(addLogEntry(entry))
+  store.update(list => addLogEntry(entry, list)).catch(() => {})
 }
 
 export function entriesFor (key: string, list = priceLog.value): PriceLogEntry[] {

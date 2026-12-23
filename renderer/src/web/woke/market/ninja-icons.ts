@@ -2,7 +2,7 @@
 // (3.30 Viscera): public/data/league/ninja-icons.json, built by
 // scripts/build-ninja-icons.mjs. Read only when such an item is on screen.
 import { shallowRef } from 'vue'
-import { dataFileUrl, onSharedDataChange } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 
 const PREFIX = 'https://web.poecdn.com/gen/image/'
 
@@ -10,25 +10,17 @@ const PREFIX = 'https://web.poecdn.com/gen/image/'
 export const NINJA_ICON_TYPES = new Set(['Viscera'])
 
 const icons = shallowRef<Record<string, Record<string, string>> | null>(null)
-let job: Promise<void> | null = null
 // A failed read isn't retried on every redraw: only after new data arrives.
 let failed = false
-onSharedDataChange(() => { job = null; failed = false; icons.value = null })
+const file = liveJson<Record<string, Record<string, string>>>('league/ninja-icons.json', undefined, {
+  orNull: true,
+  use: data => { icons.value = data },
+  failed: (e) => { failed = true; console.warn('[market] No poe.ninja art', e) },
+  changed: () => { failed = false; icons.value = null }
+})
 
 function load (): void {
-  if (job || failed) return
-  const mine = fetch(dataFileUrl('league/ninja-icons.json'))
-    .then(res => res.ok ? res.json() : Promise.reject(new Error(`ninja-icons.json: ${res.status}`)))
-    .then((data: Record<string, Record<string, string>>) => {
-      // Data changed while this read ran: the next call reads the new file.
-      if (job === mine) icons.value = data
-    })
-    .catch((e) => {
-      if (job !== mine) return
-      console.warn('[market] No poe.ninja art', e)
-      failed = true
-    })
-  job = mine
+  if (!failed) file.load().catch(() => {})
 }
 
 // Reactive: undefined until the file is read, then the item's art if listed.

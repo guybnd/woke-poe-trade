@@ -5,17 +5,14 @@
 import { computed, shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
-import { dataFileUrl } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import { CORES, readImbuedLines, type CoreId, type ImbuedPrices, type SoulCoreData } from './imbue'
 
 export const soulCoreData = shallowRef<SoulCoreData | null>(null)
-let dataJob: Promise<void> | null = null
-export function loadSoulCoreData (): Promise<void> {
-  // A data file, not a JS chunk (it kept All JS under budget); a failed load tries again next time.
-  dataJob ??= fetch(dataFileUrl('soul-cores.json'))
-    .then(async res => { if (!res.ok) throw new Error(`soul-cores.json: ${res.status}`); soulCoreData.value = await res.json() as SoulCoreData })
-    .catch((err) => { dataJob = null; throw err })
-  return dataJob
+// A data file, not a JS chunk (it kept All JS under budget); a failed load tries again next time.
+const file = liveJson<SoulCoreData>('soul-cores.json', undefined, { bundled: true, use: d => { soulCoreData.value = d } })
+export async function loadSoulCoreData (): Promise<void> {
+  await file.load()
 }
 
 interface Loaded { league: string, ts: number, prices: ImbuedPrices }
