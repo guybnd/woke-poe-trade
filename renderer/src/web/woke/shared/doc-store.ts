@@ -172,8 +172,8 @@ export function docStore<T> (opts: DocStoreOptions<T>): DocStore<T> {
       // Another league's than the one shown: changed on its own, not shown.
       const s = !shown || shown.key === k ? pick(k) : slotFor(k)
       if (!s.read) {
-        s.waiting.push(fn)
         s.doc = fn(s.doc)
+        s.waiting.push(fn)
         show(s)
         return await read(s) && await settled(s)
       }

@@ -1,0 +1,1 @@
+- **Saved data kept when a file is busy:** a file your antivirus or a sync tool is holding open no longer costs you the prices saved from your own unique searches, stash tabs already read, or a map in Session story. After switching league while your Faustus listings are being read, Refresh works for the new league too.
