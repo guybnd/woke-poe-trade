@@ -5,7 +5,7 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { app, shell } from 'electron'
 import { gameInfo } from './game'
-import { renameRetrying } from './data-files'
+import { writeAtomic } from './data-files'
 import { runningGames } from './game'
 
 export interface FilterFileEntry {
@@ -108,9 +108,7 @@ export async function writeFilter (args: { dir?: string, name: string, text: str
   const full = resolveFile(args?.dir, args?.name)
   if (typeof args.text !== 'string' || !args.text) throw new Error('Nothing to write')
   const isNew = await fs.access(full).then(() => false, () => true)
-  const tmp = full + '.tmp'
-  await fs.writeFile(tmp, args.text, 'utf8')
-  await renameRetrying(tmp, full)
+  await writeAtomic(full, args.text, { makeDir: false })
   const created = isNew && (await runningGames(3000).catch(() => [])).length > 0
   return { path: full, created }
 }

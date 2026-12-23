@@ -8,8 +8,10 @@
 // loading them.
 import { createGlobalState } from '@vueuse/core'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
+import { forActiveGame } from '@/web/price-check/trade/poe2-trade'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { createTradePrices, quoteFromListings, SHOW_MS } from './trade-quotes'
+import { tradeSearchUrl } from './trade-url'
 import { VARIABLE_UNIQUE_BASES } from './variable-uniques'
 import { VARIABLE_ITEMS } from './variable-set'
 import type { Stored } from './trade-quotes'
@@ -57,7 +59,7 @@ export function tradeQuery (name: string, unidentified: boolean) {
 
 // Official trade search for unidentified copies of a unique, cheapest first.
 export function unidentifiedTradeUrl (league: string, name: string): string {
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(tradeQuery(name, true)))}`
+  return tradeSearchUrl(league, forActiveGame(tradeQuery(name, true) as unknown as TradeRequest))
 }
 
 // Official trade search for identified copies, cheapest first: the other side
@@ -65,7 +67,7 @@ export function unidentifiedTradeUrl (league: string, name: string): string {
 export function identifiedTradeUrl (league: string, name: string): string {
   const q = tradeQuery(name, false)
   const body = { ...q, query: { ...q.query, filters: { misc_filters: { filters: { identified: { option: 'true' as const } } } } } }
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(body))}`
+  return tradeSearchUrl(league, forActiveGame(body as unknown as TradeRequest))
 }
 
 const STORAGE_KEY = 'woke-boss-trade-prices'
