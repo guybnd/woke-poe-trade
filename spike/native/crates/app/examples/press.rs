@@ -22,6 +22,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
@@ -327,6 +328,23 @@ fn main() {
         while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
     });
     let h = rx.recv().unwrap();
+    // A game draws all the time. On a still screen Windows hands a picture over only
+    // at the next change, so an app that keeps drawing would be read sooner.
+    if std::env::var_os("PRESS_STILL").is_none() {
+        std::thread::spawn(move || unsafe {
+            let hwnd = HWND(h as *mut _);
+            let (a, b) = (CreateSolidBrush(COLORREF(0x0040_3020)), CreateSolidBrush(COLORREF(0x0050_4030)));
+            let at = RECT { left: sw - 60, top: sh - 60, right: sw - 20, bottom: sh - 20 };
+            for n in 0u64.. {
+                let dc = GetDC(Some(hwnd));
+                FillRect(dc, &at, if n % 2 == 0 { a } else { b });
+                let _ = GdiFlush();
+                ReleaseDC(Some(hwnd), dc);
+                // Once a frame of the screen.
+                if DwmFlush().is_err() { std::thread::sleep(Duration::from_millis(4)) }
+            }
+        });
+    }
     // Neither the PC nor its screen goes to sleep meanwhile.
     unsafe { SetThreadExecutionState(0x8000_0003) };
     std::thread::sleep(Duration::from_millis(500));

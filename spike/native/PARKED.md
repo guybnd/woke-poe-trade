@@ -8,30 +8,34 @@ Is a native Windows app (Rust, no Electron, no browser engine for these screens)
 
 Proposed rule, not confirmed by Guy: continue if native is clearly faster in both games on a real PC and stays under about 100 MB. Stop if it only saves memory.
 
-## Numbers so far
+## Final numbers, on a real laptop
 
-All from GitHub's Windows machine, which has no graphics card and draws in software. **The run on a real PC is still open, and it decides.**
+Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a setup, 42 checks a start. It stopped just before the end: today's app with its fade has three starts in PoE 2.
 
-| | Native | Today's app |
+| | PoE 1 | PoE 2 |
 |---|---|---|
-| Private memory after a round of checks (price check only) | about 40 MB | about 230 to 340 MB |
-| Start to first check on screen | about 0.2 s | about 1.5 s |
-| Key press to last changed pixel, PoE 1: middle / slowest | 126 / 143 ms | 99 / 408 ms |
-| Same, PoE 2 | 127 / 145 ms | 178 / 448 ms |
-| Same without a fade, PoE 1 | 63 / 95 ms | not measured |
-| Same without a fade, PoE 2 | 79 / 95 ms | not measured |
+| Half of the checks readable: today, as it ships | 114 ms | 105 ms |
+| Today, no fade | 52 ms | 51 ms |
+| Today, no fade, graphics card on | 52 ms | 52 ms |
+| Native, with its fade | 59 ms | 59 ms |
+| Native, no fade | 19 ms | 17 ms |
+| Launch to a readable check: today / native | 2.5 / 0.3 s | 2.7 / 0.3 s |
+| Private memory after the checks: today / native | 286 / 91 MB | 286 / 80 MB |
 
-- One run, 8 items in PoE 1 and 6 in PoE 2, normal fades unless it says otherwise. Not a fair test yet: today's app also tried a trade search that native skipped offline. `tools/compare` fixes that.
-- Our own work for a check is about 6 ms: reading, building and laying out. The rest is the game's copy and waiting for the screen.
-- The loot filter window open: 59 MB in PoE 1, 46 MB in PoE 2, with only the Currency page.
-- One browser window (WebView2): about 87 MB in 6 processes, all given back on closing.
-- Finished price check, filter, dock and hotkeys: 60 to 100 MB. That is an estimate, not a measurement.
+- The times compare the setups. The real time from key press to screen is longer by a delay that wasn't measured.
+- Today's app here is `9d793972`, with the same `one-piece.ts` as 1.330.47.
+- "No fade" for today's app is its reduced motion setting, which also skips the wait that shows the window in one piece.
+- Today's app looks at the clipboard every 24 ms (`HostClipboard.ts`); native is told of a change. Estimated at 10 to 16 ms of the 34 ms left between them.
+- Native has only the price check, filter and hotkeys, so its memory is not a forecast for a finished app. One browser window (WebView2) adds about 87 MB, measured on GitHub's machine.
+- Not measured: a real game running, the rare slow check, a new item's first check on its own, live trade searches.
+
+**Recommendation: stop.** Dropping today's fade gets most of the speed. By the unconfirmed rule above native passes; the reason to stop is that the fade was most of the gap and shared logic would live in two languages. Guy's pick is on the page: https://claude.ai/artifact/Ds2WRZuRKDpFDaiecUsTqR
 
 ## What works
 
 - **Price check**, both games: item reading, trade searches, filters, presets, listings, bulk exchange, related items, map strips, chips, poe.ninja prices, item tooltips. Compared with today's TypeScript answers on real items ("goldens").
 - **Loot filter writer**: 21 of 21 test filters equal today's file for a fresh profile, in both games.
-- **Loot filter window**: the frame and the Currency page.
+- **Loot filter window**: all pages and the Alt+F card compile and are drawn in both games, 98 unit tests pass.
 
 Never tried by hand over a game: clicking, dragging, pinning, hovering, saved places, sign-in, travel, and a normal trade search over the new cookies and redirects. Try those first.
 
@@ -39,17 +43,9 @@ Never tried by hand over a game: clicking, dragging, pinning, hovering, saved pl
 
 Everything is pushed. `native-spike` is the main one.
 
-| Branch | State |
-|---|---|
-| `native-spike` | Price check, filter writer, filter window base. Builds. The last merge (By value, share tags, item menu, tooltips by name) has not been through its tests |
-| `native-spike-speed` | The same, running only the comparison |
-| `native-spike-loot-tab` | The other Loot tab pages, both games. `4f7432cd` passed its tests and was drawn. The item card and search after it compile but were never seen. The last commit, `dd58073f`, never compiled |
-| `native-spike-loot-gear` | Gear, base ranks, flasks, levelling, Alt+F card, filter chip. Doesn't compile: start at `crates/filter-ui/src/card/score.rs:180` |
-| `native-spike-loot-rules` | Your rules, always on, styles, prices, preview, history, share, tour. Holds the two above, merged by hand, except `dd58073f` (a small layout fix in `priced.rs`). Never compiled |
+`native-spike` holds everything, all filter pages included, and builds. `native-spike-speed` is the same, running only the comparison. The others are already merged into it.
 
-The other `native-spike-*` branches are already in `native-spike`.
-
-To pick the filter up: merge `native-spike` into `native-spike-loot-rules`, push, and fix until `check` passes. Then read the `screens` job and its `loot` pictures.
+Not run since the last merges: the worth and item text tests (`cargo test -p woke-net --lib pob`) and the drawn pictures of the price check. Push with `[run]` to run them.
 
 ## Build and test
 
@@ -65,7 +61,7 @@ The `compare` job packs everything into the artifact `kit` (kept for 90 days; pu
 node run.mjs today\<app>.exe native\woke-app.exe native\press.exe items out 3 3
 ```
 
-The short run is `2 1 today,native` in place of `3 3`, with `COMPARE_REST=8000`. The answer is in `out\table.md`.
+The short run is `2 1 today,native` in place of `3 3`, with `COMPARE_REST=8000`. `COMPARE_SWEEP=42` takes one picture a press and finds when half of the checks are readable: the final numbers used it. The answer is in `out\table.md`.
 
 ## What changed in today's app since
 
@@ -89,7 +85,7 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 - **Loot filter, in part:** gear, presets, ladder, navigation, names, economy, groups, the store. Later: one Alt+F card, one style editor, no single-change list in History, no choice of parts in share codes.
 - **Elsewhere:** the Hybrid, PoE-native, Modern and Classic themes. Whether that touches the default look is still being checked.
 
-Much of `native-spike-loot-rules` may therefore not be worth finishing: compare its pages with the list before fixing its compile errors.
+Much of the filter window may therefore not be worth finishing: compare its pages with the list first.
 
 ## Known gaps in the price check
 
