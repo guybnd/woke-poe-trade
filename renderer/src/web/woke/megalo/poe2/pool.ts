@@ -8,6 +8,7 @@
 //
 // PoE 2 only: MegaloWindow reaches this through import(), never in PoE 1.
 // The pure parts take their data as arguments so the tests load them alone.
+import { statLines } from '../../shared/stat-lines'
 import { tradeSearchUrl } from '../../shared/trade-url'
 import { megaloQuery } from '../score'
 import type { Notable, SearchMode, SearchPick } from '../score'
@@ -42,7 +43,7 @@ export function poe2NotablePool (nodes: readonly TreeNodeLike[], options: Readon
     const name = hash.has(n.name) ? `${n.name} (${first ?? n.id})` : n.name
     if (hash.has(name)) continue
     hash.set(name, n.id)
-    pool.push({ name, stats: n.stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean) })
+    pool.push({ name, stats: n.stats.flatMap(statLines) })
   }
   pool.sort((a, b) => a.name.localeCompare(b.name))
   return { pool, hash, unknown }

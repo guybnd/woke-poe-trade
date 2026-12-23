@@ -16,13 +16,14 @@
       </div>
       <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
-      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="$style.row">
+      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="[$style.row, { [$style.wordy]: wordy(row) }]">
         <span :class="$style.name">
           <WIcon v-if="row.item || hasItems(section)" :src="row.item ? rowIcon(row.item.name) : undefined" />
           <span class="w-trunc" :class="row.dim ? 'w-dim' : undefined">{{ row.label }}</span>
         </span>
-        <span v-if="row.note" class="w-dim w-num" :class="$style.note">{{ row.note }}</span>
-        <WPrice v-if="row.chaos !== undefined" :bulk="!!row.bulk" :chaos="row.chaos" :divine="divine" />
+        <span v-if="row.note" class="w-dim w-num" :class="$style.note" :title="wordy(row) ? row.note : undefined" :data-tip-now="wordy(row) ? '' : undefined">{{ row.note }}</span>
+        <span v-if="row.chaos !== undefined && row.high != null && row.high !== row.chaos" :class="$style.range"><WPrice :chaos="row.chaos" :divine="divine" /> to <WPrice :chaos="row.high" :divine="divine" /></span>
+        <WPrice v-else-if="row.chaos !== undefined" :bulk="!!row.bulk" :chaos="row.chaos" :divine="divine" />
         <span v-else-if="row.value" :class="[$style.value, row.dim ? 'w-dim' : undefined]">{{ row.value }}</span>
         <button v-if="row.action" class="w-icon-btn" :class="$style.rowAct" :title="row.action.label" :aria-label="row.action.label" @click="$emit('act', row.action)"><i :class="'trade' in row.action ? 'fas fa-search' : 'fas fa-arrow-right'" /></button>
       </div>
@@ -75,7 +76,7 @@ import TipInline from '../ui/tooltip/TipInline.vue'
 import TierLadder from '../ui/tooltip/TierLadder.vue'
 import { computed, ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
-import type { LookupAction, LookupCard, LookupField, LookupSection, LookupTableRow } from './lookups/types'
+import type { LookupAction, LookupCard, LookupField, LookupRow, LookupSection, LookupTableRow } from './lookups/types'
 
 const props = defineProps<{ card: LookupCard, divine: number | null, craft?: 'base' | 'unique' | null, craftKey?: string | null }>()
 
@@ -97,6 +98,9 @@ function rowIcon (name: string): string | undefined {
 // A row with nothing to say (a label whose value is empty, no price, item
 // or button) isn't shown: a bare label reads as missing data.
 const shownRows = (section: LookupSection) => (section.rows ?? []).filter(r => r.item || r.action || r.chaos !== undefined || r.note || r.value == null || r.value.trim() !== '')
+// An item with a line of text or a long note beside it: its name stays whole,
+// the text wraps and the note is the one cut (whole on hover).
+const wordy = (row: LookupRow) => !!row.item && ((row.value?.length ?? 0) > 24 || (row.note?.length ?? 0) > 20)
 // Rows without an item keep a blank icon box so the names line up.
 const hasItems = (section: LookupSection) => !!section.rows?.some(r => r.item)
 
@@ -159,7 +163,11 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s3); min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
 /* A long text value (a quest item's use or drop line) wraps before it squeezes the label to "U.". */
 .value { text-align: right; min-width: 0; max-width: 72%; }
+.wordy > .name { flex: none; max-width: 55%; }
+.wordy > .value { flex: 1 1 0; max-width: none; }
+.range { flex: none; white-space: nowrap; }
 .note { flex: none; margin-left: auto; font-size: var(--w-fs-sm); }
+.wordy > .note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .rowAct { flex: none; }
 .name { flex: 1 1 auto; display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
 .table { width: 100%; border-collapse: collapse; margin-top: var(--w-s1); }

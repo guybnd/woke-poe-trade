@@ -1,1 +1,0 @@
-- Price check: a weapon's or armour's numbers, runes and granted skills are now one compact set of tiles, each with its roll bar along the bottom, and DPS sits together with its damage types. Click a tile to search it: it opens its full line under the tiles, like any other mod. Right click and Ctrl + Click work on the tiles too.
