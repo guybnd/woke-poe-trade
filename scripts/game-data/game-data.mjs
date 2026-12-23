@@ -43,7 +43,8 @@ async function download (url, what) {
       const isFinal = res.status < 500 && res.status !== 429
       throw Object.assign(new Error(`${what}: HTTP ${res.status}`), { isFinal })
     } catch (e) {
-      if (e.isFinal || attempt === TRIES) throw e
+      // Five minutes without an end is not worth three more: CI stops a job at 15.
+      if (e.isFinal || e.name === 'TimeoutError' || attempt === TRIES) throw e
       console.warn(`${what}: ${e.cause?.message ?? e.message}, trying again`)
       await new Promise(resolve => setTimeout(resolve, attempt * 2000))
     }
