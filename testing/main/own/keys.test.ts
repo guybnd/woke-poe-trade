@@ -1,8 +1,7 @@
 // ipc/KeyToCode.ts: the key tables and how a hotkey is spelled. Saved settings
 // hold these spellings, and the game's config holds the codes.
 import { describe, it } from 'vitest'
-import fs from 'fs'
-import path from 'path'
+import { UiohookKey } from '../../../main/native/uiohook/keys'
 import { CodeToKey, hotkeyToString, isModKey, KeyToCode, KeyToElectron, mergeTwoHotkeys, RESCUE_HOTKEY, RESERVED_SHORTCUTS } from '../../../ipc/KeyToCode'
 import keys from '../../fixtures/own-main/uiohook-keys.json'
 import { expect } from 'vitest'
@@ -20,10 +19,7 @@ describe('key names', () => {
   })
 
   it('the hook\'s own table is the one the other pinned tests use', () => {
-    const file = path.resolve(__dirname, '../../../main/node_modules/uiohook-napi/dist/index.js')
-    const table = /exports\.UiohookKey = (\{[\s\S]*?\n\});/.exec(fs.readFileSync(file, 'utf8'))![1]
-    // eslint-disable-next-line no-new-func
-    expect(new Function(`return ${table}`)()).toEqual(keys)
+    expect(UiohookKey).toEqual(keys)
   })
 
   it('spells hotkeys', () => {

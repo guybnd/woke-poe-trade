@@ -10,7 +10,7 @@ import { nextTick, on, pin } from './pin'
 import { W } from './world'
 
 vi.mock('electron', async (orig) => ({ ...await orig<object>(), ...(await import('./world')).electronParts }))
-vi.mock('../../../main/node_modules/uiohook-napi/dist/index.js', async () => (await import('./world')).uiohookModule)
+vi.mock('../../../main/native/uiohook', async () => (await import('./world')).uiohookModule)
 vi.mock('../../../main/src/woke/unid-art', async () => {
   const { W } = await import('./world')
   return {
