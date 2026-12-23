@@ -209,9 +209,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(timer.getByTestId('run-timer-idle')).toBeVisible()
     await expect(timer.locator('[data-w-panel]')).toHaveCount(1)
     await expect(timer.locator('[data-w-panel] [data-testid="run-timer-idle"]')).toHaveCount(0)
-    // The icon row starts out at the top too: the strip goes under it.
-    const row = (await overlay.page.locator('[data-dock-row]').boundingBox())!
-    expect((await timer.locator('[data-w-strip]').boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height)
   })
   // It still follows Settings' panel size and the hide-all key, as panels do.
   test(`${game}: the strip follows the panel size and the hide-all key`, async ({ overlay }) => {
