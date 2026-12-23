@@ -61,7 +61,9 @@ const groups = computed(() => blocked.value ? [] : dockGroups.value)
 const shelfEntries = computed(() => groups.value.flatMap(g => [g.host, ...g.extras]))
 watch([groups, size], hoverZonesMoved)
 
-let drag: { dx: number, dy: number } | null = null
+// A double-click that wobbles isn't a drag (it would take the row off centre).
+const DRAG_START_PX = 4
+let drag: { dx: number, dy: number, x: number, y: number, moved: boolean } | null = null
 let stopDrag: (() => void) | null = null
 function startDrag (e: PointerEvent) {
   const el = (e.currentTarget as HTMLElement).parentElement
@@ -69,13 +71,15 @@ function startDrag (e: PointerEvent) {
   // A press while an old drag never heard its end: finish that one first.
   stopDrag?.()
   const r = el.getBoundingClientRect()
-  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }
+  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, moved: false }
   // Ends on letting go, or when the game takes the mouse back (pointer-drag.ts).
   stopDrag = followPointer(onMove, endDrag)
   e.preventDefault()
 }
 function onMove (e: PointerEvent) {
   if (!drag) return
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAG_START_PX) return
+  drag.moved = true
   const d = ensureDockConfig()
   delete d.centred
   d.x = clamp((e.clientX - drag.dx) / window.innerWidth * 100, 0, 97)

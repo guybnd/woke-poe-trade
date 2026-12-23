@@ -56,7 +56,9 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-campaign.hotkeyPrev': 'Goes back one campaign step.',
   'woke-run-timer.hotkeyPause': 'Pauses the run timer. Press it again to carry on.',
   'woke-run-timer.hotkeySplits': 'Shows or hides the time of each act under the run timer.',
-  'woke-trade.stepHotkey': 'Acts on the top offer: Invite, then Trade, then Thanks, then Kick. Each press sends one chat line.',
+  'woke-trade.stepHotkey': `Does the next step for the top offer. Each press sends one chat line.
+- **Selling**: Invite, then Trade, then Thanks, then Kick.
+- **Buying**: go to the seller's hideout, then Thanks.`,
   'woke-trade.busyHotkey': "Tells the top buyer you'll invite them soon.",
   'woke-trade.skipHotkey': 'Moves the top offer behind the others.',
   'woke-net-worth.hotkey': 'Shows or hides the Net worth window.',
@@ -67,7 +69,7 @@ export const TOOL_KEY_HELP: Record<string, string> = {
 
 export function hotkeyHelp (f: HotkeyField, config: Config): string | null {
   if (BY_ID[f.id]) return BY_ID[f.id]
-  if (f.id.startsWith('chat-')) return 'Sends this line in the game chat. Change the text under Chat commands.'
+  if (f.id.startsWith('chat-')) return 'Types this line in the game chat, and sends it if its Enter switch is on. Change it under Chat commands.'
   const sw = /^sw-\d+-([tr])$/.exec(f.id)
   if (sw) return sw[1] === 't' ? 'Starts this stopwatch. Press it again to stop it.' : 'Sets this stopwatch back to zero.'
   const m = /^(\d+)-(.+)$/.exec(f.id)

@@ -5,11 +5,24 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const ITEM = { poe1: 'items/rare-belt-catalysed.txt', poe2: poe2Item('RareRingResLife') }
 
+const area = (id: string) => `2026/11/12 12:00:00 3725546 1186a8a3 [DEBUG Client 25552] Generating level 83 area "${id}" with seed 1`
+const AREA = { poe1: area('HideoutLuxurious'), poe2: area('HideoutFelled') }
+const COUNTER = {
+  wmType: 'woke-drop-counter',
+  wmFlags: ['invisible-on-blur'],
+  anchor: { pos: 'cc', x: 50, y: 50 },
+  items: [{ type: 'Currency', name: 'Divine Orb', drops: [4] }],
+  maps: 10,
+  autoCountMaps: true,
+  layout: 'list',
+  hotkey: null
+}
+
 for (const game of ['poe1', 'poe2'] as const) {
-  const start = async (overlay: import('./harness').Overlay, overlayActive: boolean) => {
+  const start = async (overlay: import('./harness').Overlay, overlayActive: boolean, widgets: Array<typeof COUNTER> = []) => {
     overlay.appDefaults = true
     if (game === 'poe2') await routePoe2(overlay)
-    await overlay.boot({ game, overlayActive, patch: game === 'poe2' ? poe2League : undefined })
+    await overlay.boot({ game, overlayActive, widgets, patch: game === 'poe2' ? poe2League : undefined })
   }
 
   test(`${game}: Ctrl + D's price check stays open when the mouse moves away`, async ({ overlay, fakeApp }) => {
@@ -50,7 +63,32 @@ for (const game of ['poe1', 'poe2'] as const) {
     const to = (await row.boundingBox())!
     expect(Math.abs(to.x - 300)).toBeLessThan(4)
     expect(Math.abs(to.y - 400)).toBeLessThan(4)
-    await expect.poll(() => fakeApp.readConfig()?.woke.dock.centred).toBeUndefined()
+    await expect.poll(() => fakeApp.readConfig()?.woke.dock.y).toBeLessThan(50)
+    expect(fakeApp.readConfig()?.woke.dock.centred).toBeUndefined()
+  })
+
+  test(`${game}: notes and pinned cards stand above the icon row, on screen`, async ({ overlay }) => {
+    await start(overlay, false, [COUNTER])
+    await overlay.log([AREA[game]])
+    const page = overlay.page
+    const row = page.locator('[data-dock-row]')
+    const icon = overlay.dockIcon('drop-counter')
+    await expect(icon).toBeVisible()
+    // Nothing under the mouse, and no check yet to bring back.
+    await overlay.pressHotkey('Ctrl + D')
+    const note = page.getByText(/No item under the mouse/)
+    await expect(note).toBeVisible()
+    const top = (await row.boundingBox())!.y
+    const n = (await note.boundingBox())!
+    expect(n.y + n.height).toBeLessThanOrEqual(top)
+
+    await overlay.pressHotkey('Shift + Space')
+    await icon.locator('[data-woke-frame]').first().click({ button: 'right' })
+    await page.locator('[data-menu-pin-card]').click()
+    const pin = page.locator('[data-pin="dock:drop-counter"]')
+    await expect(pin).toBeVisible()
+    await expect.poll(async () => { const b = (await pin.boundingBox())!; return b.y >= 0 && b.y + b.height <= top }).toBe(true)
+    await overlay.snap(`pin above the row ${game}`)
   })
 
   test(`${game}: Settings › Hotkeys: the main tools come after Price check, each key with a "?"`, async ({ overlay }) => {
