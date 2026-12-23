@@ -1,6 +1,6 @@
-// Net worth (PoE 1): two Magebloods (or Forbidden Flames) of different kinds
-// are priced apart, but share one stash line, so what came or went is booked
-// at the other one's price.
+// Net worth (PoE 1): Magebloods, Forbidden jewels and the like are priced by
+// a mod, so each kind has its own line, and what came or went is booked at its
+// own price. Reads and prices saved when all kinds shared one line still match.
 import { beforeAll, describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
