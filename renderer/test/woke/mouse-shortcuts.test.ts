@@ -36,7 +36,7 @@ describe('paint to tick', () => {
     expect(sweptRange(rows, 'c', 'z')).toEqual([])
   })
 
-  it('skips a mod taken off the item', () => {
+  it('skips an empty row', () => {
     expect(paintable({} as StatFilter)).toBe(true)
     expect(paintable(undefined)).toBe(false)
   })

@@ -3,8 +3,7 @@
 //   Elemental Damage", Insanity's Onslaught, the Desolation set) matched no
 //   tier row, so a PoB or character item's line showed no tier and no source.
 //   Pick A: an "Essence" tag in place of the tier, as crafted lines are tagged.
-// - Jewels and abyss jewels had no tier class: no tiers in their tooltip, no
-//   "Next tier up / All tiers" in the price check's right-click menu. Pick A:
+// - Jewels and abyss jewels had no tier class: no tiers in their tooltip. Pick A:
 //   jewels and abyss jewels (not flasks or tinctures).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

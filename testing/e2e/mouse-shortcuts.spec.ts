@@ -25,7 +25,7 @@ const poe2Leagues = (page: Page) => page.route('**/api/trade2/data/leagues', rou
 
 const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/ArmourHighValueRareItem.txt' } as const
 
-// Plain mods (not a hybrid's line, not a split's part): all, not picked, picked.
+// The mod rows: all, not picked, picked.
 const PLAIN = '[data-stat-row]'
 const LINE = `.w-poe-line${PLAIN}`
 const ROW = `.w-poe-row${PLAIN}`
