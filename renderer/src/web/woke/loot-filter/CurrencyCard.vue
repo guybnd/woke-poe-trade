@@ -133,7 +133,7 @@ import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
+import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, normalMapFrom, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
 import { withHold } from './step-hold'
 import * as write from './currency-edit'
 import { PAGE_LABEL, PAGE_LABEL_FULL } from './page-names'
@@ -354,10 +354,12 @@ const floorLine = computed(() => {
 const placeLine = computed(() => {
   const t = props.tier ?? ''
   if (t === 'mapfloor') {
-    const from = cfg.value.mapFrom
+    // As the filter writes it: the slider, unless normal maps are set to Always show or hide.
+    const from = normalMapFrom(cfg.value)
     const p2 = isPoe2Loot()
     const mt = p2 ? props.facts?.waystoneTier : props.facts?.mapTier
     const [head, plain, one] = p2 ? ['Waystones', 'waystones', 'waystone'] : ['Maps', 'normal maps', 'map']
+    if (cfg.value.mapNormal === 'auto') return `${head}: ${plain} show by price.`
     if (from > 16) return `${head}: every ${p2 ? 'plain waystone' : 'normal map'} hides. Special ${p2 ? 'waystones' : 'maps'} still show.`
     if (from <= 1) return `${head}: ${plain} of every tier show.`
     if (mt != null) return `${head}: ${plain} show from tier ${from}, so this tier ${mt} ${one} ${mt >= from ? 'shows' : 'hides'}.`

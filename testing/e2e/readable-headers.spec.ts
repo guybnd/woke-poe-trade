@@ -18,8 +18,9 @@ async function wholeName (overlay: Overlay, name: string) {
   await expect(label).toHaveText(name, SLOW)
   expect(await cut(label)).toBeLessThanOrEqual(0)
   const base = title.locator('.filter-name-base')
+  // With socket colour tiles on the line there is no base at all.
   const [box, own] = [await title.boundingBox(), await base.boundingBox()]
-  const onLine = own!.y < box!.y + box!.height
+  const onLine = own != null && own.y < box!.y + box!.height
   if (onLine) expect(await cut(base)).toBeLessThanOrEqual(0)
   // Either way the hover says both.
   await expect(label).toHaveAttribute('title', new RegExp(`^${name}\\n.+`))

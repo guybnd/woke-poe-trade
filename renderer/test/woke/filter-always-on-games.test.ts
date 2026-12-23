@@ -33,10 +33,10 @@ describe('Always on: one game at a time', () => {
     }
   })
 
-  it('PoE 2 has no Foulborn, replica or 6-link section', () => {
+  it('PoE 2 has no Foulborn, replica, special roll or 6-link section', () => {
     lootGame.value = 'poe2'
-    for (const id of ['uniqfoul', 'uniqrep', 'uniqlinks']) expect(sectionInGame(id, 'uniques')).toBe(false)
+    for (const id of ['uniqfoul', 'uniqrep', 'uniqspec', 'uniqlinks']) expect(sectionInGame(id, 'uniques')).toBe(false)
     lootGame.value = 'poe1'
-    for (const id of ['uniqfoul', 'uniqrep', 'uniqlinks']) expect(sectionInGame(id, 'uniques')).toBe(true)
+    for (const id of ['uniqfoul', 'uniqrep', 'uniqspec', 'uniqlinks']) expect(sectionInGame(id, 'uniques')).toBe(true)
   })
 })

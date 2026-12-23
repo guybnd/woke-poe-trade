@@ -2412,8 +2412,11 @@ function pendingSub (e: Entry): string {
 .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 88px 88px 88px 52px 52px 52px 50px; }
 /* Short of room the past prices go (their changes stay), so the variant keeps its name. */
 @container (max-width: 560px) {
-  .ago { display: none; }
+  .grid > .ago { display: none; }
   .grid { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 50px; }
+}
+@container (max-width: 710px) {
+  .gridExtra > .ago { display: none; }
   .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 52px 50px; }
 }
 .gridHead { min-height: calc(24px * var(--w-text-scale, 1)); font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); border-bottom: 1px solid var(--w-line); font-family: var(--w-caps-face); }
