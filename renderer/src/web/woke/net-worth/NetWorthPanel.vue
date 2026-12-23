@@ -363,6 +363,7 @@ import { nightRateMs } from '../session-story/night-rate'
 import type { RateWindow } from './play-time'
 import LedgerChart from './LedgerChart.vue'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import ItemTable from './ItemTable.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
@@ -432,17 +433,9 @@ watch(() => props.status?.league, () => { picked.value = false; picking.value = 
 
 // ---------- numbers ----------
 const fmt = (n: number) => formatAmount(n)
-// The chaos behind a divine figure, for hover titles.
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const unit = computed(() => divine.value ? 'd' : 'c')
-const toDiv = (chaos: number) => divine.value ? chaos / divine.value : chaos
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const signed = (n: number) => formatSigned(n, x => x >= 100 ? formatAmount(x) : x.toFixed(1))
+const { toDiv, div, unit, signed, inChaos } = useMoney(() => divine.value)
 const signedPct = (c: number) => formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-const tone = (n: number | null | undefined) => n == null || n === 0 ? '' : n > 0 ? 'w-up' : 'w-down'
+const tone = (n: number | null | undefined) => moneyTone(n)
 const duration = formatDuration
 const moveText = (m: PriceMove) => `${m.name} ${signedPct(m.change)} (${signed(toDiv(m.valueChaos))} ${unit.value})`
 const etaText = (days: number) => days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : days < 60 ? `${Math.round(days)} days` : `${Math.round(days / 30)} months`

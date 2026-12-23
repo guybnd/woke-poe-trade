@@ -124,3 +124,35 @@ describe('the rest of the row', () => {
     expect([0.0125, 45.2, 199.4, 200, 300].map(a.priceText)).toEqual(['0.0125c', '45c', '199c', '1 div', '1.5 div'])
   })
 })
+
+// One rounding on every screen: under 0.01 the first digit that isn't zero
+// (ui/format.ts formatAmount), as the Items table already read.
+describe('one amount on every screen', () => {
+  const all = async (divine: number) => [
+    (await table(divine)).div, (await listed(divine)).div, (await sales(divine)).div, (await row(divine)).amount,
+    (await runs(divine)).amount, (await panel()).div, (await card()).div, (await poe2Card()).amount
+  ]
+  it('PoE 1: 1c at 400c a divine reads 0.003, never 0.00', async () => {
+    poe1()
+    expect((await all(DIV1)).map(f => f(1))).toEqual(Array(8).fill('0.003'))
+  })
+  it('PoE 2: 1 ex at 275 ex a divine reads 0.004, never 0.00', async () => {
+    poe2()
+    expect((await all(DIV2)).map(f => f(EX2))).toEqual(Array(8).fill('0.004'))
+  })
+  it('no divine rate, PoE 1: chaos as every price reads (45, not 45.0)', async () => {
+    const at = [(await table(null)).div, (await listed(null)).div, (await sales(null)).div, (await row(null)).amount, (await runs(null)).amount, (await panel()).div, (await card()).div]
+    expect(at.map(f => f(45))).toEqual(Array(7).fill('45'))
+    expect(at.map(f => f(4.56))).toEqual(Array(7).fill('4.6'))
+  })
+  it('no divine rate, PoE 2: exalts the same way, "ex" on hover', async () => {
+    poe2()
+    rate.ref.value = undefined
+    const [s, l, c] = [await sales(null), await listed(null, true), await poe2Card()]
+    expect([s.div, l.div, c.amount].map(f => f(70 * EX2))).toEqual(['70', '70', '70'])
+    expect([s.inChaos, l.inChaos].map(f => f(4.5 * EX2))).toEqual(['4.5 ex', '4.5 ex'])
+  })
+  it('Add a line: 199.6c at 200c a divine reads 1 div, as elsewhere', async () => {
+    expect((await adder(200)).priceText(199.6)).toBe('1 div')
+  })
+})
