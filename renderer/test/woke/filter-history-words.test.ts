@@ -62,8 +62,8 @@ describe('stepChanges', () => {
       'Levelling · low essences on → off',
       'Levelling · Loot looks apply Everywhere → Maps only',
       'Levelling · rules on → off',
-      'R-G-B linked recipe · step price decides → Small',
-      '6 sockets recipe · step Hidden → price decides'
+      'R-G-B linked recipe · step By price → Small',
+      '6 sockets recipe · step Off → By price'
     ])
     expect(t.join()).not.toMatch(/rc[a-z]|lv[a-z:]/)
   })

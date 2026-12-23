@@ -137,6 +137,20 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
   await overlay.snap('poe2 loot tab, relics')
 })
 
+test('PoE 2 editor: opening the Loot tab for the first time puts nothing in History', async ({ overlay, fakeApp }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...widget(), presets: { currency: { on: true } } }] })
+  await openEditor(overlay, fakeApp)
+  const page = overlay.page
+  await page.getByRole('tab', { name: /^Loot/ }).click()
+  await expect(page.locator('[data-currency-cat="orbs2"]')).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1000)
+  await page.getByRole('tab', { name: /^History/ }).click()
+  await expect(page.locator('[data-filter-history]')).toBeVisible()
+  await expect(page.locator('[data-history-row]', { hasText: /rcmig|By price estimate/ })).toHaveCount(0)
+  await overlay.snap('poe2 history')
+})
+
 test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', async ({ overlay, fakeApp }) => {
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })

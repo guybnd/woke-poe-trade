@@ -203,4 +203,52 @@ describe('the Loot tab opened for the first time after a save', () => {
     await nextTick()
     expect(store.dirty.value).toBe(true)
   })
+  // The review of PR 1870: with an old preset to carry over, a filter without
+  // the mark is another filter than the same settings with it.
+  it('a carried-over value put back by hand is still unsaved, with a row of its own', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    config.presets.lowMaps = { ...config.presets.lowMaps, on: true, tier: 14 }
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    store.undoStep()
+    store.redoStep()
+    migrateLootPresets(config.presets)
+    expect(config.presets.currency.mapFrom).toBe(14)
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
+    store.undoStep()
+    store.redoStep()
+    expect(config.presets.currency.mapFrom).toBe(14)
+    const steps = store.timeline.value.steps.length
+    config.presets.currency.mapFrom = 1
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(steps + 1)
+    expect(store.timeline.value.at).toBe(steps + 1)
+  })
+
+  it('going back past the carry-over is unsaved', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    config.presets.lowMaps = { ...config.presets.lowMaps, on: true, tier: 14 }
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    migrateLootPresets(config.presets)
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(2)
+    config.presets.currency.mapFrom = 1
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    expect(store.dirty.value).toBe(false)
+    store.goToStep(1)
+    expect((config.presets.currency.catMode as Record<string, unknown>).rcmig).toBeUndefined()
+    expect(config.presets.currency.mapFrom).toBe(1)
+    expect(store.dirty.value).toBe(true)
+  })
 })

@@ -254,8 +254,9 @@ describe('a saved timeline', () => {
     it('is not a step', () => {
       const t = walk([marked(false, 1), marked(false), marked(true)])
       expect(t.steps).toHaveLength(1)
-      // Setting the line back is still read as undoing that step.
-      expect(observe(t, marked(true), marked(true, 1), 'x')).toMatchObject({ at: 0 })
+      // A value put back by hand under the mark isn't the unmarked settings:
+      // it gets its own step, never read as an undo.
+      expect(observe(t, marked(true), marked(true, 1), 'x')).toMatchObject({ at: 2 })
     })
 
     it('with a real change it is one', () => {

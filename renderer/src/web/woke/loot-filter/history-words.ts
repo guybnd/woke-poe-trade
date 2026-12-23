@@ -110,6 +110,8 @@ function itemChanges (name: string, b: ItemEdit | undefined, a: ItemEdit | undef
   return out
 }
 
+// As the Recipes page says them.
+const recipeStepName = (s: unknown) => s == null ? 'By price' : s === 0 ? 'Off' : stepName(s)
 // catMode also holds the recipes' steps (`rc<id>`) and the Levelling page's
 // settings (`lv…`), beside the sections' own Always hide / Always show.
 function modeChange (k: string, b: unknown, a: unknown): Change | null {
@@ -117,7 +119,7 @@ function modeChange (k: string, b: unknown, a: unknown): Change | null {
   // Set by the app itself (loot-presets.ts).
   if (k === 'rcmig') return null
   const recipe = RECIPES.find(r => k === `rc${r.id}`)
-  if (recipe) return { ...base, where: `${recipe.name} recipe`, what: 'step', from: stepName(b), to: stepName(a) }
+  if (recipe) return { ...base, where: `${recipe.name} recipe`, what: 'step', from: recipeStepName(b), to: recipeStepName(a) }
   const lv = { ...base, where: 'Levelling' }
   const onOff = (v: unknown) => v === 0 ? 'off' : 'on'
   if (k === 'lvgate') {

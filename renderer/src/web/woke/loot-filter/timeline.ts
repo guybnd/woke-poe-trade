@@ -75,19 +75,17 @@ export function onlyPriceMode (s: TimelineStep): boolean {
 }
 
 // The mark that the old presets carried over to the Loot tab (loot-presets.ts).
-// The app sets it by itself when that tab first opens, so on its own it's
-// neither a step nor an unsaved change.
+// The app sets it by itself when that tab first opens, so on its own it isn't
+// a step.
 type Marked = Record<string, unknown>
-const markOf = (p: Presets) => (p.currency?.catMode as Marked | undefined)?.rcmig
-function withMark (p: Presets, mark: unknown): Presets {
+export const markOf = (p: Presets) => (p.currency?.catMode as Marked | undefined)?.rcmig
+export function withMark (p: Presets, mark: unknown): Presets {
   if (!p.currency || markOf(p) === mark) return p
   const catMode: Marked = { ...p.currency.catMode }
   if (mark === undefined) delete catMode.rcmig
   else catMode.rcmig = mark
   return { ...p, currency: { ...p.currency, catMode: catMode as Presets['currency']['catMode'] } }
 }
-// The same presets, marked as `as` is.
-export const markedAs = (p: Presets, as: Presets): Presets => withMark(p, markOf(as))
 function onlyMark (b: SettingsPart, a: SettingsPart): boolean {
   return Boolean(b.presets && a.presets) && changedParts(b as Settings, a as Settings).join() === 'presets' &&
     same(withMark(b.presets!, undefined), withMark(a.presets!, undefined))
@@ -131,9 +129,7 @@ export function normalizeTimeline (t: unknown): Timeline {
 }
 
 function same3 (s: Settings, part: SettingsPart): boolean {
-  return (Object.keys(part) as Array<keyof Settings>).every(k => k === 'presets' && part.presets
-    ? same(s.presets, markedAs(part.presets, s.presets))
-    : same(s[k], part[k]))
+  return (Object.keys(part) as Array<keyof Settings>).every(k => same(s[k], part[k]))
 }
 
 // Settings moved from `before` to `after`. Going back to what the last step
