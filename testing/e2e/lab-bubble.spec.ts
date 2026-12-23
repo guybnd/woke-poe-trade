@@ -57,7 +57,7 @@ test('Lab layout: goes with the overlay, comes back with it, and leaves a map on
   }).toPass(SLOW)
   await expect(overlay.page.locator('[data-dock="lab"]')).toContainText('Normal Labyrinth')
   await overlay.snap('playing: map on hover')
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await expect(map).toHaveCount(0)
 
   await overlay.pressHotkey(overlayKey)

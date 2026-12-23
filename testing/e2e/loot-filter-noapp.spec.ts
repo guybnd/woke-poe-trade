@@ -48,7 +48,7 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   const page = overlay.page
   const card = page.locator('[data-filter-prices-old]')
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(card).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 60_000 })

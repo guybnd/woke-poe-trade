@@ -508,14 +508,14 @@ export class Overlay {
     await this.moveMouse(x, y)
     this.app.pressMouse(x, y)
     this.app.releaseMouse()
-    await this.moveMouse(1000, 900)
+    await this.moveMouse(300, 500)
   }
 
   async clickDockIconAndLeave (moduleId: string) {
     const box = await this.dockIcon(moduleId).boundingBox()
     if (!box) throw new Error(`Dock icon ${moduleId} is not on screen`)
     this.app.pressMouse(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2))
-    this.app.moveMouse(1000, 900)
+    this.app.moveMouse(300, 500)
   }
 }
 

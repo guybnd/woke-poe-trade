@@ -50,9 +50,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     for (const [width, height] of [[3440, 1440], [2560, 1440], [1920, 1080]]) {
       await page.setViewportSize({ width, height })
       await expect.poll(async () => {
-        const b = await row.boundingBox()
-        return b && Math.abs(b.x + b.width / 2 - width / 2) < 2 && b.y > height * 0.9 && b.y + b.height < height - 20
-      }).toBe(true)
+        const b = (await row.boundingBox())!
+        const ok = Math.abs(b.x + b.width / 2 - width / 2) < 2 && b.y > height * 0.9 && b.y + b.height < height - 20
+        return ok ? 'bottom middle' : `${JSON.stringify(b)} ${await row.getAttribute('style')}`
+      }, { message: `${width}x${height}` }).toBe('bottom middle')
       await overlay.snap(`icon row ${game} ${width}x${height}`)
     }
     const from = (await row.boundingBox())!
@@ -98,7 +99,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     await win.locator('nav').getByText('Hotkeys', { exact: true }).click()
     const reload = win.locator('[data-hotkey-label="Reload the saved loot filter in game"]')
     await expect(reload).toBeVisible()
-    const text = (await win.innerText()).toLowerCase()
+    // From the page's own first section on: the list of pages has the same names.
+    const all = (await win.innerText()).toLowerCase()
+    const text = all.slice(all.indexOf('show / hide the overlay'))
     const at = ['price check', 'toolkit', 'craft', 'loot filter editor', ...(game === 'poe2' ? ['expedition solver'] : []), 'item info'].map(n => text.search(new RegExp(`^${n}$`, 'm')))
     expect(at.every(i => i >= 0), `${at}`).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)

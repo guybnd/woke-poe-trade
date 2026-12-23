@@ -1,10 +1,10 @@
 <template>
   <div v-if="groups.length || wm.active.value" ref="root" :class="[$style.dock, { [$style.vertical]: cfg.vertical }]"
-    :style="dockSpot(cfg.x, cfg.y, size, cfg.centred)" data-w-panel data-dock-row>
+    :style="dockSpot(cfg.x, cfg.y, size, cfg.centred ? middle : null)" data-w-panel data-dock-row>
     <!-- Always takes its space, so the icons don't move when the overlay opens. -->
     <span :class="$style.grip" data-woke-frame :style="{ visibility: wm.active.value ? 'visible' : 'hidden' }" title="Icon row" data-tip-acts="drag:Move|dbl:Stand on its side|right:Dismissed icons"
       @pointerdown="startDrag" @dblclick="flip" @contextmenu="gripMenu"><i class="fas fa-grip-vertical" /></span>
-    <DockIcon v-for="g in groups" :key="g.host.key" :host="g.host" :extras="g.extras" :vertical="cfg.vertical" />
+    <DockIcon v-for="g in groups" :key="g.host.key" :host="g.host" :extras="g.extras" :vertical="cfg.vertical" @busy="on => { setBusy(g.host.key, on) }" />
     <DockShelf :entries="shelfEntries" />
   </div>
 </template>
@@ -59,7 +59,22 @@ const blocked = computed(() => wm.widgets.value.some(w => w.wmZorder === 'exclus
 const groups = computed(() => blocked.value ? [] : dockGroups.value)
 // Every icon in the row, with those shown inside another's card.
 const shelfEntries = computed(() => groups.value.flatMap(g => [g.host, ...g.extras]))
-watch([groups, size], hoverZonesMoved)
+
+// The width the row is centred for. It waits while an icon is under the mouse or
+// has its card open, or the row would slide out from under the mouse as another
+// icon comes or goes, and close the card.
+const busy = shallowRef<ReadonlySet<unknown>>(new Set())
+function setBusy (key: unknown, on: boolean) {
+  const next = new Set(busy.value)
+  if (on) next.add(key)
+  else next.delete(key)
+  busy.value = next
+}
+const middle = shallowRef(0)
+watch([size, busy], () => {
+  if (!busy.value.size || !middle.value) middle.value = size.value.w
+})
+watch([groups, size, middle], hoverZonesMoved)
 
 // A double-click that wobbles isn't a drag (it would take the row off centre).
 const DRAG_START_PX = 4
