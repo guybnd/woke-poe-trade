@@ -43,6 +43,15 @@ history:
     date: '2026-12-23T04:50:15.924Z'
     comment: Updated implementation link.
     id: a-2026-12-23t04-50-15-924z
+  - type: comment
+    user: Agent
+    comment: >-
+      Also open: Zorath's jewel (Reclaimed Malevolence), which Guy marked Fix on
+      the Delivered page. Branch zorath-jewel, in review. The ticket moves to
+      Done when that and PR 1856 are merged.
+    date: '2026-12-23T04:51:55.286Z'
+    selfAttested: true
+    id: c-2026-12-23t04-51-55-286z
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1843'
 ---
 Guy picked this on the Big tasks page (section 4). A tool of its own like Path of Building's: jewel + socket + wanted stats -> ranked seeds -> trade searches. Seed tables are read from the Path of Building install (main/src/woke/pob-timeless.ts). Mocks first. Loads only when opened (perf budgets nearly full). PoE 2 (Heroic Tragedy, Undying Hate): results must be calculated from the seed; unproven, check against real jewels before offering it.
