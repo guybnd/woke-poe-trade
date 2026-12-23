@@ -10,6 +10,8 @@
 //   "check"             the price check window; "check+" with what is open beside it
 //   "all"               everything drawn, for a card over the game with no window
 //   [x, y, w, h]        that part of the page
+// `el` (one selector or several) crops to those elements instead: their boxes
+// are saved with the snapshot, so take it again after changing one.
 // `part` keeps [x, y, w, h] of that, counted from its corner; `trim` cuts
 // [top, right, bottom, left] off it. Empty space around what is
 // drawn on the tests' flat background goes by itself. Pictures come out at
@@ -29,6 +31,16 @@ const CHECK = { 'check': [660, 0, 500, 1080], 'check+': [660, 0, 830, 1080], 'al
 const NOT_WINDOWS = /^dock:|^page$|hotkeys|item-search|image-strip|^price-check$/
 
 export function cropBox (def, boxes, W = 1920, H = 1080) {
+  if (def.el) {
+    const on = [def.el].flat().map(sel => boxes.find(b => b.kind === `el:${sel}`)).filter(Boolean)
+    if (!on.length) throw new Error(`nothing on screen matches ${def.el}`)
+    const [t = 0, r = 0, b = 0, l = 0] = def.trim ?? []
+    const x0 = Math.max(0, Math.min(...on.map(o => o.x)) + l)
+    const y0 = Math.max(0, Math.min(...on.map(o => o.y)) + t)
+    const x1 = Math.min(W, Math.max(...on.map(o => o.x + o.w)) - r)
+    const y1 = Math.min(H, Math.max(...on.map(o => o.y + o.h)) - b)
+    return [x0, y0, x1 - x0, Math.min(y1 - y0, def.maxHeight ?? Infinity)]
+  }
   if (CHECK[def.crop]) return [...CHECK[def.crop]]
   if (Array.isArray(def.crop)) return [...def.crop]
   const kinds = (def.crop ?? '').split(/[\s,]+/).filter(Boolean)

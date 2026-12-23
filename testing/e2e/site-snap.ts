@@ -5,19 +5,39 @@
 // (docs/.vitepress/theme/landing/shots.json) out of that folder.
 import fs from 'fs'
 import path from 'path'
+import { fileURLToPath } from 'url'
 import type { Page } from '@playwright/test'
+import { dressFetch, fillDense, learn } from './site-dress'
+import type { DressState } from './site-dress'
 
 export interface SnapBox { kind: string, x: number, y: number, w: number, h: number }
 
 export const siteDir = process.env.WOKE_SITE_SHOTS ?? null
 export const snapSlug = (s: string) => s.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 70)
 
+// Parts of a window a picture shows, by selector (`el` in shots.json): their
+// boxes are saved with the snapshot, so a crop follows the window's own edges.
+const SHOTS = fileURLToPath(new URL('../../docs/.vitepress/theme/landing/shots.json', import.meta.url))
+let parts: Map<string, string[]> | null = null
+function partsOf (from: string): string[] {
+  if (!parts) {
+    parts = new Map()
+    for (const def of Object.values(JSON.parse(fs.readFileSync(SHOTS, 'utf8'))) as Array<{ from?: string, el?: string | string[] }>) {
+      if (!def.from || !def.el) continue
+      const key = def.from.replace(/^defaults\//, '')
+      parts.set(key, [...parts.get(key) ?? [], ...[def.el].flat()])
+    }
+  }
+  return parts.get(from) ?? []
+}
+
 export async function saveSiteSnap (page: Page, spec: string, name: string, extra: SnapBox[] = []) {
   if (!siteDir) return
   await page.waitForTimeout(400)
   // Item art comes from web.poecdn.com: give it a moment, once per picture.
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 6000 }).catch(() => {})
-  const boxes = await page.evaluate(() => {
+  const from = `${snapSlug(spec)}--${snapSlug(name)}`
+  const { boxes, outline } = await page.evaluate((els) => {
     for (const img of document.images) if (img.complete && !img.naturalWidth) img.style.visibility = 'hidden'
     // The test app's league, named as a real one.
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -56,12 +76,40 @@ export async function saveSiteSnap (page: Page, spec: string, name: string, extr
     // The open card of a dock icon, and other small windows over the game.
     for (const d of document.querySelectorAll('[data-w-popup]')) add(d.closest('[data-dock]') ? 'card' : 'popup', inner(d))
     for (const d of document.querySelectorAll('[data-dock]')) add(`dock:${(d as HTMLElement).dataset.dock}`, inner(d))
+    // What shows of an element: the lists around it that scroll cut it off.
+    const shown = (el: Element): DOMRect => {
+      let { left, top, right, bottom } = el.getBoundingClientRect()
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === 'visible') continue
+        const r = p.getBoundingClientRect()
+        left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom)
+      }
+      return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+    }
+    for (const sel of els) {
+      const hit = [...document.querySelectorAll(sel)].filter(seen).map(shown).filter(r => r.width > 8 && r.height > 8)
+      if (hit.length) add(`el:${sel}`, hit)
+    }
+    // Every part big enough to crop to, to pick an `el` from without the app.
+    const outline: string[] = []
+    const list = (el: Element, depth: number) => {
+      for (const c of el.children) {
+        if (!seen(c) || c.tagName === 'svg') continue
+        const r = shown(c)
+        if (r.width >= 60 && r.height >= 14) {
+          const data = [...c.attributes].filter(a => /^(data-(?!v-)|role|id$|aria-label$)/.test(a.name)).map(a => a.value ? `[${a.name}=${a.value.slice(0, 40)}]` : `[${a.name}]`).join('')
+          outline.push(`${' '.repeat(depth)}${c.tagName.toLowerCase()}${data}.${[...c.classList].slice(0, 6).join('.')} ${[r.x, r.y, r.width, r.height].map(Math.round).join(',')} ${(c as HTMLElement).innerText?.replace(/\s+/g, ' ').slice(0, 40) ?? ''}`)
+        }
+        list(c, depth + 1)
+      }
+    }
+    list(document.body, 0)
     // The page itself, which not every spec has at 1920x1080.
     out.push({ kind: 'page', x: 0, y: 0, w: vw, h: vh })
-    return out
-  })
+    return { boxes: out, outline }
+  }, partsOf(from))
   fs.mkdirSync(siteDir, { recursive: true })
-  const file = path.join(siteDir, `${snapSlug(spec)}--${snapSlug(name)}`)
+  const file = path.join(siteDir, from)
   // WebP straight from Chromium: a full PNG at this size takes seconds to encode.
   const cdp = await page.context().newCDPSession(page)
   // The clip's scale draws the page again at twice the size, whatever the screen's own ratio.
@@ -70,6 +118,7 @@ export async function saveSiteSnap (page: Page, spec: string, name: string, extr
   await cdp.detach()
   fs.writeFileSync(`${file}.webp`, Buffer.from(data, 'base64'))
   fs.writeFileSync(`${file}.json`, JSON.stringify([...extra, ...boxes]))
+  fs.writeFileSync(`${file}.outline.txt`, outline.join('\n'))
 }
 
 // ---- What the pictures' runs change in the app's world (never in a normal run) ----
@@ -97,21 +146,70 @@ export async function liveNinjaPoe2 (requestUrl: string): Promise<string> {
   return await saved.get(key)!
 }
 
-export async function siteWorld (page: Page, game: 'poe1' | 'poe2', config: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
+// PoE 2's week of prices, which the app keeps itself, one row a day it ran:
+// worked back from poe.ninja's own 7-day line, so charts and changes have one.
+// The unique lists, by the app's own name for them (background/poe2/ninja.ts).
+const POE2_ITEM_TYPES: Record<string, string> = { UniqueWeapons: 'UniqueWeapon', UniqueArmours: 'UniqueArmour', UniqueAccessories: 'UniqueAccessory', UniqueFlasks: 'UniqueFlask', UniqueJewels: 'UniqueJewel', UniqueCharms: 'UniqueCharm' }
+const PRICE_TYPES = ['Currency', 'Runes', 'Essences', 'Fragments', 'SoulCores', 'UncutGems', 'Ritual', 'Delirium', 'Breach', 'Abyss', 'Expedition', 'LineageSupportGems', 'Idols', ...Object.keys(POE2_ITEM_TYPES)]
+let week: Promise<string> | null = null
+async function poe2Week (): Promise<string> {
+  const days = Array.from({ length: 6 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10))
+  const prices: Record<string, number[]> = {}
+  for (const type of PRICE_TYPES) {
+    const exchange = !POE2_ITEM_TYPES[type]
+    const url = `https://poe.ninja/poe2/api/economy/${exchange ? 'exchange/current/overview' : 'stash/current/item/overview'}?league=x&type=${type}`
+    const body = await liveNinjaPoe2(url).then(JSON.parse).catch(() => null)
+    const names = new Map((body?.items ?? []).map((i: { id: string, name: string }) => [i.id, i.name]))
+    for (const line of body?.lines ?? []) {
+      const move: Array<number | null> = (line.sparkline ?? line.sparkLine)?.data ?? []
+      const name = line.name ?? names.get(line.id)
+      if (!name || move.length !== 7 || move.some(v => v == null)) continue
+      const today = line.primaryValue * body.core.rates.chaos
+      prices[`${POE2_ITEM_TYPES[type] ?? type}|${name}|`] = move.slice(0, 6).map(v => today * (1 + v! / 100) / (1 + move[6]! / 100))
+    }
+  }
+  return JSON.stringify({ days, prices })
+}
+
+export async function siteWorld (page: Page, game: 'poe1' | 'poe2', config: any, state: DressState) { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!siteDir) return
   await page.addInitScript(css => {
     document.addEventListener('DOMContentLoaded', () => { document.head.append(Object.assign(document.createElement('style'), { textContent: css })) })
   }, SITE_CSS)
-  if (game !== 'poe2') return
+  if (game !== 'poe2') {
+    // The checks' own recording has a few dozen rows: today's list goes under them.
+    await page.context().route('**/dense/overviews*', async route => {
+      try {
+        const body = await fillDense(await (await route.fetch()).json())
+        learn(state, body)
+        await route.fulfill({ json: body })
+      } catch { await route.fallback() }
+    })
+    // The recorded listings, for the specs that set none of their own.
+    await page.context().route('**/api/trade/fetch/**', async route => {
+      try {
+        const reply = await route.fetch()
+        await route.fulfill({ response: reply, json: dressFetch(await reply.json(), state, true) })
+      } catch { await route.fallback() }
+    })
+    return
+  }
   // Not every spec has a league, and without one there are no prices.
   config.woke.poe2 = { leagueId: POE2_LEAGUE, ...config.woke.poe2 }
+  week ??= poe2Week()
+  await page.addInitScript(([key, days]) => {
+    // A frame with no address has no storage.
+    try { if (!localStorage.getItem(key)) localStorage.setItem(key, days) } catch {}
+  }, [`woke.poe2.priceDays.${POE2_LEAGUE}`, await week])
   // On the context, so a spec's own routes (on the page) come first.
   await page.context().route('**/api/trade2/data/leagues', route => route.fulfill({
     json: { result: ['Standard', POE2_LEAGUE, 'Hardcore'].map(id => ({ id, realm: 'poe2', text: id })) }
   }))
   await page.context().route('**/poe.ninja/poe2/api/economy/**', async route => {
     try {
-      await route.fulfill({ contentType: 'application/json', body: await liveNinjaPoe2(route.request().url()) })
+      const body = await liveNinjaPoe2(route.request().url())
+      if (/\/overview/.test(route.request().url())) learn(state, JSON.parse(body))
+      await route.fulfill({ contentType: 'application/json', body })
     } catch { await route.fallback() }
   })
 }

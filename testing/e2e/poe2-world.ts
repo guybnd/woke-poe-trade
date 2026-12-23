@@ -80,6 +80,9 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
     { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }, { amount: 5, currency: 'exalted' },
     { amount: 8, currency: 'exalted' }, { amount: 1, currency: 'divine' }
   ]
+  // The website's pictures: a list like a real one, priced as poe.ninja has the item (site-dress.ts).
+  const siteDefault = Boolean(siteDir) && !opts.listings
+  if (siteDefault) listings.splice(0, listings.length, ...[4, 4, 5, 5, 5, 6, 6, 8, 8, 10].map((amount, ageDays) => ({ amount, currency: 'exalted', ageDays })))
   await page.route('**/api/trade2/data/leagues', route => route.fulfill({
     json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }, { id: POE2_LEAGUE, realm: 'poe2', text: POE2_LEAGUE }, { id: 'Hardcore', realm: 'poe2', text: 'Hardcore' }] }
   }))
@@ -111,6 +114,7 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
       contentType: 'application/json',
       headers: LIMITS,
       body: JSON.stringify({
+        ...(siteDefault ? { siteDefault } : {}),
         result: ids.map(id => {
           const i = Number(id.replace('p2r', ''))
           const l = listings[i]
