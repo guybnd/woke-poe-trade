@@ -84,7 +84,7 @@ export interface Run {
   arrivals?: Arrival[]
   // Your overrides on sales during the run, by sale id.
   saleMarks?: Record<string, SaleMark>
-  // Added with the hotkey: held outside the stash (faustus.ts).
+  // Held outside the stash (faustus.ts), from when a hotkey added them.
   held?: HeldItem[]
   // Left over from the last run (H1): held items, sales not collected.
   carried?: HeldItem[]
@@ -93,7 +93,7 @@ export interface Run {
   carriedFrom?: string
   // Your edits on rows (faustus.ts rowKey): left out, count, price.
   edits?: Record<string, RowEdit>
-  // Items you added by hand: came in (in) or went out (out).
+  // Lines from when items could be added by hand: came in (in) or went out (out).
   manual?: ManualLine[]
 }
 

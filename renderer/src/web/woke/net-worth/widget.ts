@@ -14,9 +14,6 @@ export const NET_WORTH_SPEC: WidgetSpec = { type: NET_WORTH_TYPE, instances: 'mu
 export interface NetWorthWidget extends Widget {
   anchor: Anchor
   hotkey: string | null
-  // Adds the hovered item to the run going, as held outside the stash
-  // (left out: RUN_HOLD_KEY; null: off).
-  runHotkey?: string | null
   // Opens the window straight on the Listed tab (pending sales).
   listedHotkey?: string | null
   dockIcon: boolean
@@ -130,18 +127,12 @@ export function parseListedTarget (target: string): number | null {
   return m ? Number(m[1]) : null
 }
 
-export const RUN_HOLD_TARGET = 'woke-net-worth-run-hold'
-export const RUN_HOLD_KEY = 'Alt + H'
-export const runHotkeyOf = (w: NetWorthWidget): string | null => w.runHotkey === undefined ? RUN_HOLD_KEY : w.runHotkey
-
 // Its hotkeys, as hotkey-defs.ts has the other tools'. PoE 2's window (your
 // sales only) has just its own: no Listed tab, no runs.
 export const NET_WORTH_HOTKEYS = toolHotkeys<NetWorthWidget>('net-worth', [
   // The hotkey also gives the overlay focus, so you can click right away.
   { prop: 'hotkey', label: 'Net worth: show / hide', keepModKeys: true, action: w => ({ type: 'trigger-event', target: hotkeyTarget(w.wmId), focusOverlay: true }) },
-  { prop: 'listedHotkey', label: 'Net worth: open your Faustus listings', games: ['poe1'], keepModKeys: true, action: w => ({ type: 'trigger-event', target: listedTarget(w.wmId), focusOverlay: true }) },
-  // Strategy runs: the hovered item, held outside the stash (K1).
-  { prop: 'runHotkey', unset: RUN_HOLD_KEY, label: 'Net worth: add the hovered item to the run going', games: ['poe1'], action: () => ({ type: 'copy-item', target: RUN_HOLD_TARGET }) }
+  { prop: 'listedHotkey', label: 'Net worth: open your Faustus listings', games: ['poe1'], keepModKeys: true, action: w => ({ type: 'trigger-event', target: listedTarget(w.wmId), focusOverlay: true }) }
 ])
 
 // Registered by enable.ts while the stash reader is on.

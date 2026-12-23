@@ -9,8 +9,6 @@ import type { Game } from '../game-profile'
 export interface HotkeyDef<W extends Widget = Widget> {
   // The window's setting that holds the key.
   prop: keyof W & string
-  // The key while that setting was never set. Left out: no key.
-  unset?: string
   // Its name in Settings.
   label: string
   // The games that have it, when its window works in both. Left out: every
@@ -44,8 +42,7 @@ export function toolHotkeys<W extends Widget> (page: string, keys: Array<HotkeyD
 }
 
 export function hotkeyOf (def: HotkeyDef, w: Widget): string | null {
-  const key = (w as unknown as Record<string, string | null | undefined>)[def.prop]
-  return (key === undefined ? def.unset : key) ?? null
+  return (w as unknown as Record<string, string | null | undefined>)[def.prop] ?? null
 }
 
 // The keys this window has in this game. `widgets`: the config's.

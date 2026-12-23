@@ -343,7 +343,3 @@ export function deleteRun (league: string, id: string) {
     if (isLastRun(last) && last.id === id) await hostRequest('doc-put', { collection: netWorthDocs(), key: lastRunKey(league), value: null }).catch(() => {})
   })
 }
-
-export function addCost (r: Run, c: Omit<CostLine, 'id'>): Run {
-  return { ...r, costs: [...r.costs, { ...c, id: newId() }] }
-}
