@@ -67,7 +67,7 @@ impl Ways {
     }
     /// The room it takes, with the ×N after it or not.
     pub fn width(&self, counts: bool) -> f32 {
-        let plain = if self.icons { 25. } else { 0. } + if counts { 24. } else { -5. };
+        let plain: f32 = if self.icons { 25. } else { 0. } + if counts { 24. } else { -5. };
         plain.max(if self.wide { WIDE } else { 0. })
     }
 }
