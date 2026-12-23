@@ -625,6 +625,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Murder Boots': [69, 2, 2],
   'Murder Mitts': [67, 2, 2],
   'Murderous Eye Jewel': [1, 1, 1],
+  'Mycelium Core': [20, 1, 1],
   'Nailed Fist': [3, 2, 2],
   'Nameless Ring': [68, 1, 1],
   'Necromancer Circlet': [54, 2, 2],

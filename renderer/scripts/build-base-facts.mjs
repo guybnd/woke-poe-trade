@@ -1,5 +1,5 @@
-// PoE 1's gear base facts (drop level and size) and full stack sizes for the
-// loot filter, from the game's own files (scripts/game-data):
+// PoE 1's gear base facts (drop level and size) and both games' full stack
+// sizes for the loot filter, from the games' own files (scripts/game-data):
 //
 //   node scripts/build-base-facts.mjs
 //
@@ -19,9 +19,12 @@ const FILTER = path.join(RENDERER, 'src/web/woke/loot-filter')
 // DEFAULT_STACK in stack-sizes.ts (a test holds them equal).
 export const DEFAULT_STACK = 10
 
-// Copies of a base that doesn't drop: a retired version that kept its name
-// (four quivers), and the Royale mode's.
-const isSpare = b => b.tags.some(t => t === 'trade_market_legacy_item' || t === 'not_for_sale') || /Royale/.test(b.id)
+// A copy of a base that doesn't drop: a retired version that kept its name
+// (four quivers), or the Royale mode's.
+const isRetired = b => b.tags.includes('trade_market_legacy_item') || /Royale/.test(b.id)
+// "not_for_sale" only helps to choose between two copies of a name: ordinary
+// drops have it too (Stygian Vise, Pagan Wand), so it keeps no base out.
+const isSpare = b => isRetired(b) || b.tags.includes('not_for_sale')
 
 /**
  * @param {Array<{ id: string, name: string, cls: string, tags: string[], level: number, w: number, h: number }>} bases
@@ -39,7 +42,7 @@ export function baseFactRows (bases, old, known) {
   const classes = new Set(Object.keys(old).map(n => best.get(n)?.cls).filter(Boolean))
   const out = { ...old }
   for (const [name, b] of best) {
-    if (known.has(name) && (name in old || (classes.has(b.cls) && !isSpare(b)))) out[name] = [b.level, b.w, b.h]
+    if (known.has(name) && (name in old || (classes.has(b.cls) && !isRetired(b)))) out[name] = [b.level, b.w, b.h]
   }
   return out
 }
@@ -69,6 +72,33 @@ function replaceTable (file, head, body) {
   fs.writeFileSync(at, text.slice(0, from + head.length) + eol + body.join(`,${eol}`) + text.slice(to))
 }
 
+const itemNames = dir => new Set(fs.readFileSync(path.join(RENDERER, 'public/data', dir, 'items.ndjson'), 'utf8')
+  .split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.refName))
+
+const stackSizes = (items, classes, currency) => currency
+  // The two games' layouts name these columns differently.
+  .map(c => ({ item: items[c.BaseItemTypesKey ?? c.BaseItemType], stack: c.StackSize }))
+  .filter(({ item }) => item?.Name && classes[item.ItemClassesKey ?? item.ItemClass]?.Id !== 'DivinationCard')
+  .map(({ item, stack }) => ({ name: item.Name.trim(), stack }))
+
+const stackHead = table => `const ${table}: Record<number, string[]> = {`
+
+function readStacks (table) {
+  const text = fs.readFileSync(path.join(FILTER, 'stack-sizes.ts'), 'utf8')
+  const from = text.indexOf(stackHead(table))
+  const out = {}
+  for (const m of text.slice(from, text.indexOf('\n}', from)).matchAll(/^ {2}(\d+): \[(.*)\]/gm)) {
+    for (const n of m[2].matchAll(/'([^']+)'|"([^"]+)"/g)) out[n[1] ?? n[2]] = Number(m[1])
+  }
+  return out
+}
+
+function writeStacks (table, stacks) {
+  const sizes = new Map()
+  for (const n of Object.keys(stacks).sort(byName)) sizes.set(stacks[n], [...sizes.get(stacks[n]) ?? [], n])
+  replaceTable('stack-sizes.ts', stackHead(table), [...sizes.keys()].sort((a, b) => a - b).map(s => `  ${s}: [${sizes.get(s).map(quote).join(', ')}]`))
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { openGame } = await import('../../scripts/game-data/game-data.mjs')
   const game = await openGame('poe1')
@@ -81,7 +111,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const bases = items.filter(b => b.Name).map(b => ({
     id: b.Id, name: b.Name.trim(), cls: classes[b.ItemClassesKey]?.Id, tags: b.TagsKeys.map(t => tags[t]?.Id), level: b.DropLevel, w: b.Width, h: b.Height
   }))
-  const known = new Set(fs.readFileSync(path.join(RENDERER, 'public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.refName))
+  const known = itemNames('en')
 
   const factsText = fs.readFileSync(path.join(FILTER, 'base-facts.ts'), 'utf8')
   const factsHead = 'export const BASE_FACTS: Readonly<Record<string, readonly [number, number, number]>> = {'
@@ -89,20 +119,27 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const facts = baseFactRows(bases, oldFacts, known)
   replaceTable('base-facts.ts', factsHead, Object.keys(facts).sort(byName).map(n => `  ${quote(n)}: [${facts[n].join(', ')}]`))
 
-  const stackText = fs.readFileSync(path.join(FILTER, 'stack-sizes.ts'), 'utf8')
-  const stackHead = 'const BY_SIZE: Record<number, string[]> = {'
-  const oldStacks = {}
-  for (const m of stackText.matchAll(/^ {2}(\d+): \[(.*)\]/gm)) for (const n of m[2].matchAll(/'([^']+)'|"([^"]+)"/g)) oldStacks[n[1] ?? n[2]] = Number(m[1])
-  const stacks = stackRows(currency.map(c => ({ item: items[c.BaseItemTypesKey], stack: c.StackSize })).filter(c => c.item && classes[c.item.ItemClassesKey]?.Id !== 'DivinationCard')
-    .map(c => ({ name: c.item.Name.trim(), stack: c.stack })), oldStacks)
-  const sizes = new Map()
-  for (const n of Object.keys(stacks).sort(byName)) sizes.set(stacks[n], [...sizes.get(stacks[n]) ?? [], n])
-  replaceTable('stack-sizes.ts', stackHead, [...sizes.keys()].sort((a, b) => a - b).map(s => `  ${s}: [${sizes.get(s).map(quote).join(', ')}]`))
+  const poe2 = await openGame('poe2')
+  const [items2, classes2, currency2] = await Promise.all([
+    poe2.table('BaseItemTypes', ['Id', 'Name', 'ItemClass']),
+    poe2.table('ItemClasses', ['Id']),
+    poe2.table('CurrencyItems', ['BaseItemType', 'StackSize'])
+  ])
+  const oldStacks = readStacks('BY_SIZE')
+  const stacks = stackRows(stackSizes(items, classes, currency), oldStacks)
+  writeStacks('BY_SIZE', stacks)
+  // PoE 2's files still hold PoE 1's currency: only names its item data has.
+  const known2 = itemNames('poe2/en')
+  const oldStacks2 = readStacks('BY_SIZE_POE2')
+  const stacks2 = stackRows(stackSizes(items2, classes2, currency2).filter(c => known2.has(c.name)), {})
+  writeStacks('BY_SIZE_POE2', stacks2)
 
   console.log(`patch ${game.version}: ${Object.keys(facts).length} bases (${Object.keys(oldFacts).length} before), ${Object.keys(stacks).length} stack sizes (${Object.keys(oldStacks).length} before)`)
   for (const n of Object.keys(facts)) if (String(facts[n]) !== String(oldFacts[n])) console.log(`  ${n}: ${oldFacts[n] ?? 'new'} -> ${facts[n]}`)
-  const moved = Object.keys(oldStacks).filter(n => (stacks[n] ?? DEFAULT_STACK) !== oldStacks[n])
-  console.log(`  stacks changed (${moved.length}): ${moved.map(n => `${n} ${oldStacks[n]}->${stacks[n] ?? DEFAULT_STACK}`).join(', ')}`)
-  const added = Object.keys(stacks).filter(n => !(n in oldStacks))
-  console.log(`  stacks new (${added.length}): ${added.map(n => `${n} ${stacks[n]}`).join(', ')}`)
+  for (const [label, now, old] of [['PoE 1', stacks, oldStacks], ['PoE 2', stacks2, oldStacks2]]) {
+    const moved = Object.keys(old).filter(n => (now[n] ?? DEFAULT_STACK) !== old[n])
+    const added = Object.keys(now).filter(n => !(n in old))
+    console.log(`  ${label} stacks changed (${moved.length}): ${moved.map(n => `${n} ${old[n]}->${now[n] ?? DEFAULT_STACK}`).join(', ')}`)
+    console.log(`  ${label} stacks new (${added.length}): ${added.map(n => `${n} ${now[n]}`).join(', ')}`)
+  }
 }

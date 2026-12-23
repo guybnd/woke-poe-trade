@@ -135,7 +135,7 @@ describe('currency weights', () => {
   it('finds NeverSink currency with prices, guesses marked', () => {
     const items = currencyItems(parseFilter(SEMI), lookup)
     const by = new Map(items.map(i => [i.name, i]))
-    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 10 })
+    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 20 })
     expect(by.get('Orb of Annulment')?.est).toBe(true)
     expect(by.has('Deafening Essence of Greed')).toBe(true)
     // Splinters wait for the fragments step.
