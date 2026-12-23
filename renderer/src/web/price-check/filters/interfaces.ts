@@ -34,8 +34,8 @@ export interface ItemFilters {
   }
   linkedSockets?: FilterNumeric
   whiteSockets?: FilterNumeric
-  // woke: one tile per socket colour, each "at least this many" (Guy's pick B).
-  socketColours?: Record<keyof SocketColours, FilterNumeric>
+  // woke: one tile per red, green and blue, each "at least this many" (Guy's pick B).
+  socketColours?: Record<Exclude<keyof SocketColours, 'w'>, FilterNumeric>
   // Jewellery: on, the search asks for no quality (no catalyst).
   notCatalysed?: {
     disabled: boolean

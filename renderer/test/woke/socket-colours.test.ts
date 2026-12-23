@@ -47,8 +47,7 @@ describe('Socket colours', () => {
     expect(filters.socketColours).toEqual({
       r: { value: 3, disabled: false },
       g: { value: 2, disabled: false },
-      b: { value: 1, disabled: false },
-      w: { value: 1, disabled: true, suggested: true }
+      b: { value: 1, disabled: false }
     })
     const query = createTradeRequest(filters, []).query
     expect(query.filters.socket_filters?.filters.sockets).toEqual({ r: 3, g: 2, b: 1 })
@@ -57,15 +56,23 @@ describe('Socket colours', () => {
     filters.socketColours!.g.disabled = true
     filters.socketColours!.b.value = 2
     expect(createTradeRequest(filters, []).query.filters.socket_filters?.filters.sockets).toEqual({ r: 3, b: 2 })
-    // A colour it lacks, switched on, asks for one.
-    filters.socketColours!.w.disabled = false
-    expect(createTradeRequest(filters, []).query.filters.socket_filters?.filters.sockets).toEqual({ r: 3, b: 2, w: 1 })
+  })
+
+  it('has no white tile: a white socket is neither shown nor asked for (Guy, 23 Dec)', () => {
+    const filters = createFilters(parseItem(SKIN().replace('R-R-G-B-R-G', 'R-R-R-G-W-W')), OPTS)
+    // A colour it lacks waits at one, off; switched on, it asks for one.
+    expect(filters.socketColours).toEqual({ r: { value: 3, disabled: false }, g: { value: 1, disabled: false }, b: { value: 1, disabled: true, suggested: true } })
+    expect(createTradeRequest(filters, []).query.filters.socket_filters?.filters.sockets).toEqual({ r: 3, g: 1 })
+    filters.socketColours!.b.disabled = false
+    expect(createTradeRequest(filters, []).query.filters.socket_filters?.filters.sockets).toEqual({ r: 3, g: 1, b: 1 })
+    // Nothing but white: no tiles by themselves.
+    expect(createFilters(parseItem(SKIN().replace('R-R-G-B-R-G', 'W-W-W-W-W-W')), OPTS).socketColours).toBeUndefined()
   })
 
   it('offers them off on a corrupted 6L, and not at all on an uncorrupted one', () => {
     const corrupted = parseItem(RARE_6L + '\n--------\nCorrupted')
     const filters = createFilters(corrupted, OPTS)
-    expect(Object.values(filters.socketColours!).map(t => [t.value, t.disabled])).toEqual([[3, true], [2, true], [1, true], [1, true]])
+    expect(Object.values(filters.socketColours!).map(t => [t.value, t.disabled])).toEqual([[3, true], [2, true], [1, true]])
     expect(createTradeRequest(filters, []).query.filters.socket_filters?.filters.sockets).toBeUndefined()
 
     expect(createFilters(parseItem(RARE_6L), OPTS).socketColours).toBeUndefined()

@@ -1084,7 +1084,7 @@ test('price check: socket colour tiles', async ({ overlay }) => {
   await backdrop(overlay, 'frames/town-inventory.jpg')
   await overlay.copyItem('items/unique-skin-of-the-lords.txt')
   const panel = overlay.widget('price-check')
-  await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
   const search = panel.getByRole('button', { name: 'Search', exact: true })
   if (await search.isVisible()) await search.click()
   await expect(panel.locator('.w-pc-sdots').nth(1).locator('.w-pc-sdot')).toHaveCount(6)

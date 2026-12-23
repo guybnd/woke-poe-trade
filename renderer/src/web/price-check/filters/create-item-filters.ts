@@ -27,13 +27,13 @@ export function maxLinks (layout: string): number {
   return Math.max(0, ...layout.trim().split(/ +/).map(g => g.split('-').filter(Boolean).length))
 }
 
-/** The R / G / B / W tiles at the item's own counts; `on` switches on each colour it has.
+/** The R / G / B tiles (no white, Guy 23 Dec) at the item's own counts; `on` switches on each colour it has.
  *  A colour the item lacks waits at 1, dashed, so switching it on asks for one. */
 export function socketColourFilters (colours: SocketColours, on: boolean): NonNullable<ItemFilters['socketColours']> {
   const tile = (n: number) => n > 0
     ? { value: n, disabled: !on }
     : { value: 1, disabled: true, suggested: true }
-  return { r: tile(colours.r), g: tile(colours.g), b: tile(colours.b), w: tile(colours.w) }
+  return { r: tile(colours.r), g: tile(colours.g), b: tile(colours.b) }
 }
 
 export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
@@ -323,7 +323,7 @@ export function createFilters (
   // woke: socket colours, only where nothing can change them: on for "Sockets cannot be
   // modified" (Skin of the Loyal / Lords), offered off on corrupted 5L and 6L items.
   const colours = item.sockets?.colours
-  if (colours && (colours.r + colours.g + colours.b + colours.w) > 0) {
+  if (colours && (colours.r + colours.g + colours.b) > 0) {
     const locked = item.statsByType.some(calc => calc.stat.ref === SOCKETS_LOCKED)
     if (locked || (item.isCorrupted && (item.sockets?.linked ?? 0) >= 5)) {
       filters.socketColours = socketColourFilters(colours, locked)

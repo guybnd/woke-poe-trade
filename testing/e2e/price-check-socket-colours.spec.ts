@@ -77,7 +77,7 @@ test('Skin of the Lords searches its socket colours, and each colour tile turns 
   await overlay.copyItem('items/unique-skin-of-the-lords.txt')
   const panel = overlay.widget('price-check')
 
-  await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
   if (!searches.length) await searchNow(overlay.page, panel, searches)
   expect(searches[0].query.filters.socket_filters.filters.sockets).toEqual({ r: 3, g: 2, b: 1 })
 
@@ -103,10 +103,10 @@ test('right-click Links shows colour tiles on any linked item, off until switche
   await expect(panel.locator('[data-socket-colour]')).toHaveCount(0)
 
   await panel.locator('[data-links-tile]').click({ button: 'right' })
-  await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
   await overlay.snap('colour tiles from right-click')
   // The wider number row stays inside the window here too.
-  await expectTilesInside(overlay.page, 7)
+  await expectTilesInside(overlay.page, 6)
   // Shown off: nothing about colours is searched until a tile is switched on.
   expect(searches.every(s => s.query.filters.socket_filters?.filters.sockets == null)).toBe(true)
 
@@ -115,7 +115,7 @@ test('right-click Links shows colour tiles on any linked item, off until switche
 
   // A second right-click keeps tiles that are on; with all off it hides them.
   await panel.locator('[data-links-tile]').click({ button: 'right' })
-  await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
   await panel.locator('[data-socket-colour="g"]').getByText('G', { exact: true }).click()
   await panel.locator('[data-links-tile]').click({ button: 'right' })
   await expect(panel.locator('[data-socket-colour]')).toHaveCount(0)
@@ -135,8 +135,8 @@ test('Tooltip lines: the colour tiles from right-click wrap inside the window', 
   await expectTilesInside(overlay.page, 3)
 
   await panel.locator('[data-links-tile]').click({ button: 'right' })
-  await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
   await overlay.snap('colour tiles wrap in tooltip lines')
-  // Links, the four colours, iLvl and Quality are wider than the window: Quality ran off its right edge.
-  await expectTilesInside(overlay.page, 7)
+  // Links, the three colours, iLvl and Quality are wider than the window: Quality ran off its right edge.
+  await expectTilesInside(overlay.page, 6)
 })
