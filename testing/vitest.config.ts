@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: { alias: { electron: path.resolve(__dirname, 'fake-host/stubs/electron.ts'), '@': path.resolve(__dirname, '../renderer/src') } },
   test: {
     include: ['vision/**/*.test.ts', 'main/**/*.test.ts'],
+    setupFiles: ['./no-real-input.ts'],
     testTimeout: 60_000,
     hookTimeout: 60_000,
     // One worker per core by default, which stutters a game running alongside.
