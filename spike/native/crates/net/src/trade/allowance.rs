@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn a_refusal_locks() {
         let mut l = Ledger::default();
-        l.record(Kind::Search, 200, &headers("15:60:60", "3:60:0"), 0.);
+        l.record(Kind::Search, 200, &headers("15:300:60", "3:300:0"), 0.);
         l.record(Kind::Fetch, 429, &Headers::default(), 0.);
         let a = l.snapshot(1000.);
         assert_eq!((a.worst(), a.top_share()), (Some(Kind::Fetch), 1.));

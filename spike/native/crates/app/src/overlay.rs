@@ -6,7 +6,7 @@ mod leagues;
 mod place;
 use futures::StreamExt;
 use futures::channel::mpsc;
-use gpui::{prelude::FluentBuilder as _, *};
+use gpui::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
