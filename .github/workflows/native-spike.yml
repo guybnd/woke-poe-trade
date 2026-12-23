@@ -5,14 +5,14 @@ on:
   push:
     branches: ['native-spike*']
     paths: ['spike/native/**', '.github/workflows/native-spike.yml']
-concurrency:
-  group: native-spike-${{ github.sha }}
-  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   # Compile errors, as soon as possible.
   check:
+    concurrency:
+      group: native-check-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -30,6 +30,10 @@ jobs:
           restore-keys: native-check-
       - run: cargo check --workspace --all-targets
   press:
+    concurrency:
+      group: native-press-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
     timeout-minutes: 40
@@ -67,6 +71,10 @@ jobs:
           path: spike/native/out/shots*
   # Pictures of the window, drawn off screen.
   draw:
+    concurrency:
+      group: native-draw-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
@@ -99,6 +107,10 @@ jobs:
           path: spike/native/out/draws
   # Every answer against today's app.
   test:
+    concurrency:
+      group: native-test-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
     timeout-minutes: 40
@@ -117,6 +129,10 @@ jobs:
           restore-keys: native-test-
       - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel
   loot:
+    concurrency:
+      group: native-loot-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
     timeout-minutes: 40
