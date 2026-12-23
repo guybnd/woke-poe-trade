@@ -1,6 +1,8 @@
 // Both apps, the same key presses on the same items, in alternating starts.
 //   node run.mjs <today's exe> <native exe> <press exe> <items folder> <out folder> [rounds] [passes] [variants]
 // The short run, only to see that it works: `2 1 today,native` with COMPARE_REST=8000.
+// With COMPARE_SWEEP=42 each start takes one picture a press, 42 presses, and the
+// first table is where half of the checks are readable. Rounds without it show slow ones.
 // Decide on the `-still` pairs: without fades, which are a choice in either app.
 // Each app keeps its own data in the out folder: no real profile is read or
 // written. Neither asks the trade site anything (searching by itself is off).
@@ -61,12 +63,13 @@ async function setUp (game, gpu) {
 
 class InUse extends Error {}
 let ended = 0
+const sweep = +(process.env.COMPARE_SWEEP ?? 0)
 function press (variant, game, round, band, word = 'measure') {
   const [app, ...how] = variant.split('-'), still = how.includes('still'), gpu = how.includes('gpu')
   const cmd = app === 'today'
     ? [today, '--no-updates', ...(still ? ['--force-prefers-reduced-motion'] : [])]
     : [native, '--log', '--title', TITLES[game]]
-  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
+  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(sweep && band ? { PRESS_SWEEP: String(sweep) } : {}), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
   const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : rest, '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
   ended = Date.now()
@@ -114,7 +117,15 @@ await new Promise(resolve => log.on('close', resolve))
 
 const rows = fs.readFileSync(path.join(out, 'checks.ndjson'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
 const at = (l, p) => { const s = l.slice().sort((a, b) => a - b), v = s[Math.min(s.length - 1, Math.floor(s.length * p))]; return !s.length ? '-' : v === Infinity ? 'never' : Math.round(v) }
-const table = [machine, note, '| Game | App | Checks | Count (not shown, not clean before) | Readable: middle, 9 of 10, slowest | Last pixel: middle, 9 of 10, slowest | Frames a second |', '|---|---|---|---|---|---|---|']
+// Where half are readable: the mean of the moments tried once the steps are small.
+const half = (game, v, what) => {
+  const starts = Map.groupBy(rows.filter(r => r.settle === what && r.game === game && (!v || r.app === v) && r.shown && r.clean), r => r.app + r.round)
+  const each = [...starts.values()].map(l => l.filter(r => r.step <= 4).map(r => r.at)).filter(l => l.length > 4).map(l => l.reduce((a, b) => a + b, 0) / l.length)
+  const all = rows.filter(r => r.settle === what && r.game === game && (!v || r.app === v))
+  return each.length ? `${Math.round(each.reduce((a, b) => a + b, 0) / each.length)} (${each.map(Math.round).sort((a, b) => a - b).join(', ')}) | ${all.length} (${all.filter(r => !r.shown).length}, ${all.filter(r => !r.clean).length})` : '- | 0'
+}
+const sweeps = !rows.some(r => r.settle) ? [] : ['| Game | App | Half are readable at, ms (each start) | Presses (not shown, not clean before) |', '|---|---|---|---|', ...Object.keys(TITLES).flatMap(game => [...variants.map(v => `| ${game} | ${v} | ${half(game, v, 'check')} |`)]), '']
+const table = [machine, note, ...sweeps, '| Game | App | Checks | Count (not shown, not clean before) | Readable: middle, 9 of 10, slowest | Last pixel: middle, 9 of 10, slowest | Frames a second |', '|---|---|---|---|---|---|---|']
 const KINDS = [['first after start', r => r.n === 1], ['an item\'s first time', r => r.n > 1 && r.pass === 0], ['seen before', r => r.pass > 0]]
 for (const game of Object.keys(TITLES)) for (const [kind, is] of KINDS) for (const v of variants) {
   const all = rows.filter(r => r.item && r.game === game && r.app === v && is(r))

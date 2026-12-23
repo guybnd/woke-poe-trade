@@ -79,13 +79,14 @@ fn nudge(dx: i32, dy: i32) {
 }
 
 /// The screen's pixels, as BGRA rows.
-fn grab(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
+fn grab(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> { grab_as(x, y, w, h, SRCCOPY | CAPTUREBLT) }
+fn grab_as(x: i32, y: i32, w: i32, h: i32, op: ROP_CODE) -> Vec<u8> {
     unsafe {
         let screen = GetDC(None);
         let dc = CreateCompatibleDC(Some(screen));
         let bmp = CreateCompatibleBitmap(screen, w, h);
         let old = SelectObject(dc, bmp.into());
-        let _ = BitBlt(dc, 0, 0, w, h, Some(screen), x, y, SRCCOPY | CAPTUREBLT);
+        let _ = BitBlt(dc, 0, 0, w, h, Some(screen), x, y, op);
         let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
         let mut out = vec![0u8; (w * h * 4) as usize];
         GetDIBits(dc, bmp, 0, h as u32, Some(out.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
@@ -114,8 +115,19 @@ fn tree(root: u32) -> Vec<u32> {
         let _ = CloseHandle(snap);
         let mut tree = vec![root];
         let mut i = 0;
-        while i < tree.len() { let p = tree[i]; tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p).map(|a| a.0)); i += 1 }
+        while i < tree.len() { let (p, from) = (tree[i], born(tree[i])); tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p && born(a.0) >= from).map(|a| a.0)); i += 1 }
         tree
+    }
+}
+/// When a process started. Windows gives numbers out again, so a child is only one if it's younger.
+fn born(pid: u32) -> Option<u64> {
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut t = [FILETIME::default(); 4];
+        let [made, gone, kernel, user] = &mut t;
+        let ok = GetProcessTimes(h, made, gone, kernel, user).is_ok();
+        let _ = CloseHandle(h);
+        ok.then_some((t[0].dwHighDateTime as u64) << 32 | t[0].dwLowDateTime as u64)
     }
 }
 /// The app and every process it started: (working set, private) in MB.
@@ -182,6 +194,55 @@ fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
+/// One picture a press, taken `at` ms after it: reading the screen takes 31 ms
+/// here and holds up what is drawn meanwhile, so a second one would already
+/// measure the first. Earlier after a readable one, later after one that isn't:
+/// that settles where half of them are. `go` starts what is timed.
+fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) -> bool, mut go: impl FnMut(), mut end: impl FnMut()) -> bool {
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let (mut at, mut step, mut was, mut empty) = (100f64, 32f64, None, None::<Vec<u8>>);
+    for n in 0..count {
+        if !ready(n) { return false }
+        let before = eye.look();
+        let clean = apart(empty.get_or_insert_with(|| before.clone()), &before) < before.len() as u64 / 50;
+        std::thread::sleep(Duration::from_millis(150));
+        let t = Instant::now();
+        go();
+        // Sleep is coarse: the last bit is spun.
+        while t.elapsed().as_secs_f64() * 1000. < at { if at - t.elapsed().as_secs_f64() * 1000. > 20. { std::thread::sleep(Duration::from_millis(1)) } else { std::hint::spin_loop() } }
+        let (from, one, to) = (t.elapsed(), eye.look(), t.elapsed());
+        std::thread::sleep(Duration::from_millis(800).saturating_sub(t.elapsed()));
+        let whole = eye.look();
+        end();
+        let all = apart(&before, &whole);
+        let shown = all > before.len() as u64 / 2;
+        let there = shown && apart(&one, &whole) * 10 <= all;
+        println!("{{{tag}\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
+        if !shown || !clean { continue }
+        if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
+        was = Some(there);
+        at = (at + if there { -step } else { step }).clamp(1., 700.);
+    }
+    true
+}
+fn sweep(files: &[std::path::PathBuf], count: usize, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let (x, w) = band().unwrap();
+    let mut eye = Eye::new(x, w, sh);
+    settle("check", count, &mut eye, |n| {
+        *ITEM.lock().unwrap() = std::fs::read_to_string(&files[n % files.len()]).unwrap();
+        unsafe { let _ = SetCursorPos(sw * 3 / 4 + (n as i32 % 5) * 9, sh / 2); }
+        std::thread::sleep(Duration::from_millis(300));
+        if !in_front(h, app) { return false }
+        press(&[(VK_CONTROL, true)]);
+        std::thread::sleep(Duration::from_millis(30));
+        true
+    }, || press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]), || {
+        press(&[(VK_CONTROL, false)]);
+        for _ in 0..10 { nudge(16, 16); std::thread::sleep(Duration::from_millis(8)); }
+        std::thread::sleep(Duration::from_millis(250));
+    })
+}
+
 fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let band = band();
     let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -230,6 +291,19 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    // How fast the screen can be read here. Opens nothing, keeps nothing.
+    if a.get(1).is_some_and(|w| w == "probe") {
+        unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
+        println!("exact frame times: {}", Eye::new(1013, 601, 1440).exact());
+        for (w, h) in [(601, 1440), (601, 300), (200, 1440), (601, 8), (8, 8)] {
+            for op in [SRCCOPY | CAPTUREBLT, SRCCOPY] {
+                let t = Instant::now();
+                for _ in 0..30 { std::hint::black_box(grab_as(1013, 100.min(1440 - h), w, h, op)); }
+                println!("{w}x{h} {}: {:.1} ms a picture", if op == SRCCOPY { "plain" } else { "with layered windows" }, t.elapsed().as_secs_f64() * 1000. / 30.);
+            }
+        }
+        return
+    }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let (title, items, shots, word, wait) = (a[1].clone(), &a[2], a[3].clone(), a[4].clone(), a[5].parse::<u64>().unwrap());
     let mut files: Vec<_> = std::fs::read_dir(items).expect("items").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
@@ -269,7 +343,8 @@ fn main() {
         let tag = std::env::var("PRESS_TAG").unwrap_or_default();
         let told = |when: &str| { let (set, own) = memory(pid); println!("{{{tag}\"memory\":\"{when}\",\"working\":{set},\"private\":{own}}}") };
         told("rest");
-        let fine = measure(&files, &shots, (sw, sh), h, pid);
+        let count = std::env::var("PRESS_SWEEP").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+        let fine = if count > 0 && band().is_some() { sweep(&files, count, (sw, sh), h, pid) } else { measure(&files, &shots, (sw, sh), h, pid) };
         std::thread::sleep(Duration::from_secs(5));
         if fine { told("after") }
         drop(app);
