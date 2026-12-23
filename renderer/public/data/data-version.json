@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 121,
+  "version": 122,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -50,7 +50,7 @@
     "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
     "poe2/base-drops.json": "d5f7f74159e584a6da0c051866d88a5eff227cf1d7ca0e511ef8b056638b8bfd",
     "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
-    "poe2/campaign-route.json": "57d0d26cd289f6e5b6b7e168eea0808170cd8a8512cd10bdeed441f4f493128f",
+    "poe2/campaign-route.json": "20467a5e50d476d2d27a411b158504d18001551b7fa52dc897fc190fb38444d3",
     "poe2/corruption.json": "2829fb6b7f278398047c5a90c6556fdfb0938b9c11d1a585a9613d4ebcc0289d",
     "poe2/forgemarks.json": "d51266b2a6c45d1dc9d5943333ba0ebd63aaf2e748b9aec6ed03ebdd19e37286",
     "poe2/emotions.json": "dd4a7f2d55d39c4deadc8b2aef51b2d11f929e5a0140ecb52411ba31bf6703a1",

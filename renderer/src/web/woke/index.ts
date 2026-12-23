@@ -30,13 +30,21 @@ Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   earlyMapCheck.press = { clipboard: e.clipboard, position: e.position }
   earlyMapCheck.at = Date.now()
 })
-// Back in the game by then: it stays closed (as in WidgetMapCheck.vue).
-Host.onEvent('MAIN->OVERLAY::focus-change', (s) => { if (!s.overlay) earlyMapCheck.press = null })
 // The Craft key pressed before the Craft window's code has loaded: see earlyCraft.
 Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== CRAFT_TARGET || earlyCraft.mounted) return
   earlyCraft.press = { clipboard: e.clipboard, position: e.position }
   earlyCraft.at = Date.now()
+  earlyCraft.left = false
+})
+// Back in the game before that code has loaded: all three stay closed (as in
+// WidgetMapCheck.vue), instead of opening over the game once it's ready. A
+// pinned Craft still opens: pinned means it stays when you go back.
+Host.onEvent('MAIN->OVERLAY::focus-change', (s) => {
+  if (s.overlay) return
+  earlySearchPress.pressedAt = 0
+  earlyMapCheck.press = null
+  earlyCraft.left = true
 })
 
 export const wokeWidgets: WidgetComponent[] = [

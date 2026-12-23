@@ -108,7 +108,7 @@
             :sources="sourcesShown.get(filter)!" />
         </template>
         <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood && !filters.picker"
-          class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
+          class="border-b border-gray-700 py-2 px-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
             :stat="stat" :plain="isKnownNoTrade(item, stat, noTradeList())" />

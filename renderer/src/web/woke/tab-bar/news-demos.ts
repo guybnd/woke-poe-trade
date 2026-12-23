@@ -332,7 +332,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse.
-const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-bench-locks'])
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-bench-locks', 'campaign-poe2-acts-5-6'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set<string>()

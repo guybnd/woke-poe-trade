@@ -10,7 +10,27 @@ import { parseLogLine } from '@/web/woke/campaign/log-parse'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 
 const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2', f), 'utf8'))
-const guide = read('campaign-route.json')
+// Acts 1-4 as the guide has them, then how it went on before 1.0: into the
+// interludes, with no Acts 5 and 6.
+const now = read('campaign-route.json')
+const guide = {
+  ...now,
+  areas: { ...now.areas, P1_Town: ['The Refuge', 21, 60, true, true, null, []], P1_1: ['Scorched Farmlands', 21, 60, false, true, 'P1_Town', []], P2_Town: ['The Khari Bazaar', 22, 60, true, true, null, []], P2_3: ['Qimah', 22, 62, false, true, 'P2_Town', []] },
+  route: now.route.slice(0, now.route.indexOf('Enter {enter|G5_1}')) + [
+    '{generic|Doryani}',
+    '#sub Interludes: any order',
+    '#ifdef LEAGUE_START',
+    '{portal|set} to {enter|P2_Town}',
+    '#endif',
+    '#section Act 22',
+    'Reach {enter|P2_3}',
+    '{waypoint|P1_Town}',
+    '{generic|Hooded One}: ogham',
+    '#section Act 21',
+    'Enter {enter|P1_1}',
+    ''
+  ].join('\n')
+}
 // The shipped tables, without any Act 5 or 6 the data has gained since.
 const early: Record<string, Poe2Area> = Object.fromEntries(Object.entries(read('areas.json').areas as Record<string, Poe2Area>).filter(([, a]) => (a.act ?? 0) < 5))
 const zone = (name: string, act: number, level: number, kind: 'act' | 'town' = 'act'): Poe2Area => ({ name, act, level, kind })

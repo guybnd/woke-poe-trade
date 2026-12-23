@@ -30,7 +30,7 @@
             <template v-if="fits(t)">
               <WIcon v-if="artSize(t)" :src="tileArt(t.item.item)" :class="$style.art" :style="{ width: `${artSize(t)}px`, height: `${artSize(t)}px` }" title="" data-tile-art />
               <span :class="nameClass(t)" data-tile-name :data-key="t.item.key" :data-full="t.item.item.name">{{ shortName.get(t.item.key) ?? t.item.item.name }}</span>
-              <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
+              <span v-if="tall(t) && t.item.change != null" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
           <button v-else-if="t.item.kind === 'category'" type="button" :class="$style.tile" :style="tileStyle(t)" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
@@ -38,14 +38,14 @@
             @click="openCategory(t.item.type)">
             <template v-if="fits(t)">
               <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
-              <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
+              <span v-if="tall(t) && t.item.change != null" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </button>
           <div v-else :class="[$style.tile, $style.other]" :style="tileStyle(t)" role="img" :aria-label="`${tileLabel(t.item)}, ${changeText(t.item.change)}`"
             :title="`${t.item.count} items from the smallest categories together, ${changeText(t.item.change)}.`">
             <template v-if="fits(t)">
               <span :class="[nameClass(t), $style.cat]" data-tile-name :data-key="t.item.key" :data-full="tileLabel(t.item)">{{ shortName.get(t.item.key) ?? tileLabel(t.item) }}</span>
-              <span v-if="tall(t)" :class="$style.pct">{{ changeText(t.item.change) }}</span>
+              <span v-if="tall(t) && t.item.change != null" :class="$style.pct">{{ changeText(t.item.change) }}</span>
             </template>
           </div>
         </template>

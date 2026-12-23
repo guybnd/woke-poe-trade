@@ -496,11 +496,24 @@ export function resyncTo (route: Route, areaId: string): number {
 }
 
 // A saved step from before Acts 5 and 6 were on the route, or were laid out
-// another way: past Act 4 it's the last zone's step, else Act 5's first.
-export function stepInLateActs (route: Route, step: number, areaId: string): number {
+// another way: past Act 4 it's the last zone's step, else the start of its act
+// (a zone the guide only names, Asala's Dream), else Act 5's first.
+export function stepInLateActs (route: Route, step: number, areaId: string, act: number | null = null): number {
   const from = route.actStarts.get(5)
   if (from == null || step <= from) return step
-  return Math.max(from, resyncTo(route, areaId))
+  return Math.max(from, resyncTo(route, areaId) || (route.actStarts.get(act ?? 0) ?? 0))
+}
+
+// A saved step on a route that got new steps: the nearest one taken in the
+// zone you were last in, or the same number when the route has none there.
+export function stepNear (route: Route, step: number, areaId: string): number {
+  let best = step
+  let off = Infinity
+  for (const s of route.steps) {
+    const d = Math.abs(s.index - step)
+    if (s.areaBefore === areaId && d < off) { best = s.index; off = d }
+  }
+  return best
 }
 
 export function actOfArea (areaId: string, data: RouteData): number | null {

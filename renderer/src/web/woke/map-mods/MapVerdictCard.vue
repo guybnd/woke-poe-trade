@@ -1,12 +1,10 @@
 <template>
   <WPanel :title="result.name" size-key="verdict" :hotkey="config.hotkey" width="26rem" max-height="80vh">
-    <template #actions>
-      <span class="w-dim text-xs whitespace-nowrap pr-2">{{ result.sub }}</span>
-    </template>
     <div :class="[$style.verdict, isUnsure(result) ? $style.unknown : $style[result.verdict.verdict]]">
       <div :class="$style.badge">{{ isUnsure(result) ? '?' : VERDICT_LABEL[result.verdict.verdict] }}</div>
       <div class="flex flex-col min-w-0">
         <span :class="$style.headline">{{ headline }}</span>
+        <span class="w-dim text-xs">{{ result.sub }}</span>
         <span class="w-dim text-xs w-trunc">Profile: {{ profileName }}</span>
       </div>
     </div>

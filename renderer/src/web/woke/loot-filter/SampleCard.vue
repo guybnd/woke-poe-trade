@@ -167,19 +167,23 @@
     </div>
 
     <template #footer>
-      <div class="flex items-center gap-2 w-full">
+      <!-- Short of room, the status takes a line of its own ("Uns…" said nothing). -->
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 w-full">
         <!-- The editor's footer (Guy's layout A): Unsaved · N changes, the list on hover. -->
-        <span class="text-xs grow min-w-0 truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && unsavedList ? unsavedList : undefined" data-filter-card-status>
+        <span class="text-xs grow min-w-0 max-w-full truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && unsavedList ? unsavedList : undefined" data-filter-card-status>
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else-if="canUndo">Unsaved · <u :class="$style.chg">{{ unsavedCount }}</u></template>
           <template v-else-if="store.dirty.value">Unsaved changes</template>
           <template v-else>{{ store.pendingReload.value ? 'Saved, not in the game until you reload' : (store.lastSaved.value ? 'Saved' : '') }}</template>
         </span>
-        <!-- Undo with its key, while there's a change (Guy's U2, 2026-11-29). -->
-        <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
-        <!-- Go to rule opens the editor, and Save + reload reloads (Guy's M4). -->
-        <WButton v-if="!canGoTo" size="sm" variant="ghost" @click="emit('open-editor')">Open editor</WButton>
-        <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }} <WKbd keys="Ctrl + S" /></WButton>
+        <!-- The buttons stay on one line together. -->
+        <div class="flex items-center gap-2 ml-auto">
+          <!-- Undo with its key, while there's a change (Guy's U2, 2026-11-29). -->
+          <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
+          <!-- Go to rule opens the editor, and Save + reload reloads (Guy's M4). -->
+          <WButton v-if="!canGoTo" size="sm" variant="ghost" @click="emit('open-editor')">Open editor</WButton>
+          <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }} <WKbd keys="Ctrl + S" /></WButton>
+        </div>
       </div>
     </template>
   </WPanel>
