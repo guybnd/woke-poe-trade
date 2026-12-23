@@ -55,6 +55,8 @@ Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   earlyMapCheck.press = { clipboard: e.clipboard, position: e.position }
   earlyMapCheck.at = Date.now()
 })
+// Back in the game by then: it stays closed (as in WidgetMapCheck.vue).
+Host.onEvent('MAIN->OVERLAY::focus-change', (s) => { if (!s.overlay) earlyMapCheck.press = null })
 // The Craft key pressed before the Craft window's code has loaded: see earlyCraft.
 Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== CRAFT_TARGET || earlyCraft.mounted) return

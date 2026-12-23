@@ -185,6 +185,8 @@ test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', a
   await overlay.page.waitForTimeout(300)
   // The waystone checked with Alt+M: tier 15, so a level 79 map.
   await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
+  // Its card is up, not just in the page: that text is there before it opens.
+  await expect(overlay.widget('woke-map-check').getByRole('button', { name: 'Close', exact: true })).toBeVisible(SLOW)
   await expect(overlay.page.locator('body')).toContainText('more Monster Life', SLOW)
   overlay.app.focusGame(true)
   await overlay.page.waitForTimeout(300)
