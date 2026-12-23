@@ -190,16 +190,5 @@ jobs:
             spike/native/target
           key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-loot-
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: renderer
-      - name: Write the goldens
-        run: |
-          sh goldens/loot/run.sh fresh-poe1 fresh-poe2 compose
-          mkdir -p out/goldens && cp goldens/loot/compose-*.json.* goldens/loot/drops-*.json.* out/goldens/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: goldens-loot
-          path: spike/native/out/goldens
       - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure
