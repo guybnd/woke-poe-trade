@@ -8,7 +8,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
 import { NAME, SHORT_NAME, TAGLINE, REPO, DOWNLOAD, DISCORD } from './site.js'
-import { AREAS, STEPS, FEATURES, featuresOf } from './features.js'
+import { AREAS, STEPS, featuresOf } from './features.js'
 import SIZES from './shot-sizes.json'
 
 const LEVELS = ['Soft', 'Regular', 'Strict', 'Very strict', 'Uber strict']
@@ -66,7 +66,9 @@ onMounted(async () => {
   ready.value = true
   // A link to one feature: its card is only there once its game is.
   const target = location.hash && document.getElementById(location.hash.slice(1))
-  if (target) target.scrollIntoView()
+  if (!target) return
+  await document.fonts.ready
+  target.scrollIntoView()
 })
 </script>
 
@@ -288,6 +290,7 @@ article p { margin-top: 10px; text-align: left; color: #d2cabd; }
   .landing .nav .btn { padding: 8px 12px; }
   .top { padding-top: 34px; }
   .lead { font-size: 18px; }
+  .links { gap: 10px 16px; }
   .links a:not(.btn) { padding: 10px 0; }
   .landing .phone-only { display: block; }
   .landing .pc-only { display: none; }

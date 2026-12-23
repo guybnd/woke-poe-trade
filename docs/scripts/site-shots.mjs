@@ -34,8 +34,8 @@ export function cropBox (def, boxes, W = 1920, H = 1080) {
   const kinds = (def.crop ?? '').split(/[\s,]+/).filter(Boolean)
   const on = kinds.length
     ? boxes.filter(b => kinds.includes(b.kind))
-    // The toolbar's widget is a "menu" too: a narrow one.
-    : boxes.filter(b => !NOT_WINDOWS.test(b.kind) && !(b.kind === 'menu' && b.w < 100))
+    // The tool rail is a "menu" and a popup too: a narrow one.
+    : boxes.filter(b => !NOT_WINDOWS.test(b.kind) && !(/^(menu|popup)$/.test(b.kind) && b.w < 100))
   if (!on.length) throw new Error(`no box "${def.crop ?? ''}" (on screen: ${boxes.map(b => b.kind).join(', ')})`)
   const [t = 0, r = 0, b = 0, l = 0] = def.trim ?? []
   const x0 = Math.max(0, Math.min(...on.map(o => o.x)) - PAD + l)
