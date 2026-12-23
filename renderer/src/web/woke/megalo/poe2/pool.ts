@@ -8,7 +8,7 @@
 //
 // PoE 2 only: MegaloWindow reaches this through import(), never in PoE 1.
 // The pure parts take their data as arguments so the tests load them alone.
-import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { tradeSearchUrl } from '../../shared/trade-url'
 import { megaloQuery } from '../score'
 import type { Notable, SearchMode, SearchPick } from '../score'
 
@@ -61,7 +61,7 @@ export function poe2MegaloQuery (picks: readonly SearchPick[], opts: { mode: Sea
 // The trade2 page for a query, on the trade host in use (getTradeEndpoint).
 export function poe2TradeUrl (league: string, query: object, host = 'www.pathofexile.com'): string {
   const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }
-  return `https://${host}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(q))}`
+  return tradeSearchUrl(league, q, { host, poe2: true })
 }
 
 // The window's loader: the tree file and the trade data's option list.
