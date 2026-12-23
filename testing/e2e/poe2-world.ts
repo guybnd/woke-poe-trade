@@ -7,6 +7,7 @@ import path from 'path'
 import type { Route } from '@playwright/test'
 import { FIXTURES } from './harness'
 import type { Overlay } from './harness'
+import { liveNinjaPoe2, siteDir } from './site-snap'
 
 export const POE2_LEAGUE = 'Dawn of the Hunt'
 
@@ -51,6 +52,12 @@ const UNIQUES: Record<string, string> = {
   UniqueSanctumRelics: 'UniqueSanctumRelics'
 }
 
+// A type the fixtures don't have: an empty list, or today's in a run for the website's pictures.
+const noPrices = async (route: Route, empty: Record<string, unknown>) => {
+  const live = siteDir ? await liveNinjaPoe2(route.request().url()).catch(() => null) : null
+  await (live ? route.fulfill({ contentType: 'application/json', body: live }) : route.fulfill({ json: empty }))
+}
+
 // `fee`: an instant buyout (trade2 sends its gold fee; the seller shows offline, as the real ones do).
 // `pass: false`: no hideout_token on it, as the site sends when signed out.
 // `item`: more of the listed item, as the site sends it (a gem's frameType and sockets).
@@ -80,13 +87,13 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
     const type = new URL(route.request().url()).searchParams.get('type') ?? ''
     return EXCHANGE[type]
       ? route.fulfill({ contentType: 'application/json', body: ninja(EXCHANGE[type]) })
-      : route.fulfill({ json: { core: CORE, items: [], lines: [] } })
+      : noPrices(route, { core: CORE, items: [], lines: [] })
   })
   await page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', (route: Route) => {
     const type = new URL(route.request().url()).searchParams.get('type') ?? ''
     return UNIQUES[type]
       ? route.fulfill({ contentType: 'application/json', body: ninja(UNIQUES[type]) })
-      : route.fulfill({ json: { core: CORE, lines: [] } })
+      : noPrices(route, { core: CORE, lines: [] })
   })
   await page.route('**/poe.ninja/poe2/api/economy/exchange/current/details*', route => route.fulfill({ status: 404, json: {} }))
   await page.route('**/api/trade2/search/poe2/**', (route: Route) => {

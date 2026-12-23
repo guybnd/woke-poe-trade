@@ -2,12 +2,13 @@
 // held currency's bar says what it does on such an item, in a few words.
 // PoE 2 has none of these mods, so its bar never says it.
 import { fixtureText, test, expect, type Overlay } from './harness'
+import { siteDir } from './site-snap'
 
 const SLOW = { timeout: 20_000 }
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
 
 async function open (overlay: Overlay, text: string, game?: 'poe2') {
-  await overlay.page.route('**/web.poecdn.com/**', route => route.fulfill({ body: PNG, contentType: 'image/png' }))
+  if (!siteDir) await overlay.page.route('**/web.poecdn.com/**', route => route.fulfill({ body: PNG, contentType: 'image/png' }))
   await overlay.boot(game ? { game } : {})
   await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetCraft'))), SLOW).toBe(true)
   await overlay.copyItem(text, 'Alt + C')

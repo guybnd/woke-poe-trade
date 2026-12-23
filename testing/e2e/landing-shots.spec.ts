@@ -1,22 +1,18 @@
-// Screenshots for the landing page (docs/index.md) and the README: the real
-// overlay drawn over real game screens, for the tools shown as a whole window
-// (landing-highlights.spec.ts takes the close-ups). Not part of the normal run; take them
-// again after a module's look changes (the README has the command for all of them):
+// Pictures for the website and the README of tools shown as a whole window
+// (landing-highlights.spec.ts takes the close-ups). Not part of the normal run:
 //
-//   WOKE_LANDING_SHOTS=1 npx playwright test landing-shots
-//
-// Each shot is written to docs/public/shots/<name>.webp at double resolution, so the page
-// can show it at 1280x720 and stay sharp.
+//   WOKE_SITE_SHOTS=.cache/site npx playwright test landing-shots
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { localIcons } from './profit-showcase'
+import { saveSiteSnap, siteDir } from './site-snap'
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/public/shots')
 
-test.skip(!process.env.WOKE_LANDING_SHOTS, 'Set WOKE_LANDING_SHOTS=1 to take the landing page screenshots')
+test.skip(!siteDir, 'Set WOKE_SITE_SHOTS=<folder> to take the website\'s pictures')
 test.use({ deviceScaleFactor: 2 })
 // Item art from testing/fixtures/icons, so the shots look the same wherever
 // they are taken (web.poecdn.com isn't reachable everywhere).
@@ -59,35 +55,11 @@ async function showGame (overlay: Overlay, fixture: string, backdrop: string) {
   }, `data:image/jpeg;base64,${jpg}`)
 }
 
-// Saves the page, or a 16:9 part of it to zoom in on, as a webp
-// encoded by the page's own canvas.
-async function save (overlay: Overlay, name: string, clip?: { x: number, y: number, width?: number, height?: number }) {
+async function save (overlay: Overlay, name: string) {
   // Tests sharing the machine can trip the app's port notice: not for the picture.
   const notice = overlay.page.getByRole('button', { name: 'Dismiss' })
   if (await notice.count()) await notice.first().click()
-  await overlay.page.waitForTimeout(400)
-  // Item art from web.poecdn that didn't load (offline) would show as broken.
-  await overlay.page.evaluate(() => {
-    for (const img of document.images) if (img.complete && !img.naturalWidth) img.style.visibility = 'hidden'
-  })
-  const png = await overlay.page.screenshot(clip ? { clip: { width: 1440, height: 810, ...clip } } : {})
-  const page = await overlay.page.context().newPage()
-  const webp = await page.evaluate(async (src) => {
-    const img = new Image()
-    img.src = src
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    const scale = Math.min(1, 2560 / img.naturalWidth)
-    canvas.width = img.naturalWidth * scale
-    canvas.height = img.naturalHeight * scale
-    const ctx = canvas.getContext('2d')!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/webp', 0.86)
-  }, `data:image/png;base64,${png.toString('base64')}`)
-  await page.close()
-  fs.mkdirSync(OUT, { recursive: true })
-  fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(webp.split(',')[1], 'base64'))
+  await saveSiteSnap(overlay.page, 'landing', name)
 }
 
 // ---- The tool tour: one stop per tool, each caught at its best moment. ----
@@ -198,7 +170,7 @@ for (const [tab, name, ready] of [
       await overlay.page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
       await expect(overlay.page.getByText(ready).first()).toBeVisible({ timeout: 20_000 })
       await overlay.page.mouse.move(1800, 1000)
-      await save(overlay, name, { x: 0, y: 0 })
+      await save(overlay, name)
     } finally {
       fs.rmSync(folder, { recursive: true, force: true })
     }
@@ -234,7 +206,7 @@ test('tour: boss runs, every boss priced by its drops', async ({ overlay }) => {
   await expect(panel.locator('[data-note="out"]')).toHaveAttribute('title', /rarer than 1 in 20 runs/)
   await expect(panel.getByText('Counted as free (you own them).')).toBeVisible()
   await overlay.page.mouse.move(1800, 1000)
-  await save(overlay, 'tour-boss-runs', { x: 0, y: 0 })
+  await save(overlay, 'tour-boss-runs')
 })
 
 // The README's banner: the name over the hero shot, in the game's type.

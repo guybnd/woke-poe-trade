@@ -103,7 +103,8 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
   // ---- in a map ----
   const lines = logFixture('client-logs/mapping-session.txt')
   await overlay.log(lines.slice(0, lines.findIndex(l => l.includes('You have entered Strand.')) + 1))
-  // Let startup work (price downloads, idle-time saves) finish.
+  // Let startup work (price downloads, idle-time saves, the price check's warm-up) finish.
+  await overlay.priceCheckReady()
   await fakeApp.settled(1000, 15_000)
   await page.waitForTimeout(3000)
 

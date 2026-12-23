@@ -93,7 +93,8 @@
 import { coinSrc } from '@/web/woke/ui/coins'
 // Every price icon here; PoE 2 also marks the currency tier (PriceArt.vue).
 import TierArt from './PriceArt.vue'
-import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import type { ParsedItem } from '@/parser'
 import { ItemCategory } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
@@ -123,9 +124,9 @@ const SAVED_WAIT_MS = 400
 import { WSpark, WKbd, WPrice, WPriceText, agoPhrase, vItemTip } from '../ui'
 import { wheelStep } from '../dock/wheel'
 
-const CardDrops = defineAsyncComponent(() => import('../card-drops/CardDrops.vue'))
-const CardSetLine = defineAsyncComponent(() => import('./CardSetLine.vue'))
-const ImbueChip = defineAsyncComponent(() => import('../soul-cores/ImbueChip.vue'))
+const CardDrops = lazyPart(() => import('../card-drops/CardDrops.vue'))
+const CardSetLine = lazyPart(() => import('./CardSetLine.vue'))
+const ImbueChip = lazyPart(() => import('../soul-cores/ImbueChip.vue'))
 
 const props = defineProps<{
   item: ParsedItem

@@ -6,11 +6,11 @@
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { isPoe2Data } from '@/assets/data'
 
 defineProps<{ src: string, name: string, alt?: string, imgClass?: string }>()
-const TierArt = defineAsyncComponent(() => import('../poe2/TierArt.vue'))
+const TierArt = lazyPart(() => import('../poe2/TierArt.vue'))
 const poe2 = isPoe2Data()
 </script>
 

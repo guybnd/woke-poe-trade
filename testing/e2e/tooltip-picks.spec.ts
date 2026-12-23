@@ -127,10 +127,10 @@ async function keep (overlay: Overlay, panel: Locator, box: Locator, query: stri
   await overlay.page.keyboard.up('Alt')
 }
 
-async function compares (overlay: Overlay, game: 'poe1' | 'poe2', query: string, a: string, b: string) {
+async function compares (overlay: Overlay, game: 'poe1' | 'poe2', a: string, b: string) {
   const { panel, box } = await palette(overlay, game)
-  await keep(overlay, panel, box, query, a, { x: 300, y: 760 })
-  await keep(overlay, panel, box, query, b, { x: 1300, y: 760 })
+  await keep(overlay, panel, box, a.toLowerCase(), a, { x: 300, y: 760 })
+  await keep(overlay, panel, box, b.toLowerCase(), b, { x: 1300, y: 760 })
   const kept = overlay.page.locator('[data-tip-parked]')
   await expect(kept).toHaveCount(2)
   // Drag B by its name onto A: they snap side by side and compare.
@@ -163,9 +163,9 @@ async function compares (overlay: Overlay, game: 'poe1' | 'poe2', query: string,
 }
 
 test('PoE 1: two kept tooltips dropped together compare', async ({ overlay }) => {
-  await compares(overlay, 'poe1', 'orb', 'Orb of Alchemy', 'Divine Orb')
+  await compares(overlay, 'poe1', 'Orb of Alchemy', 'Divine Orb')
 })
 
 test('PoE 2: two kept tooltips dropped together compare', async ({ overlay }) => {
-  await compares(overlay, 'poe2', 'orb', 'Orb of Alchemy', 'Orb of Annulment')
+  await compares(overlay, 'poe2', 'Orb of Alchemy', 'Orb of Annulment')
 })

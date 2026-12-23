@@ -365,6 +365,7 @@
   ],
   "landing-highlights.spec.ts": [],
   "landing-shots.spec.ts": [],
+  "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],
   "levelling-polish.spec.ts": [
    "renderer/src/web/woke/campaign/",
@@ -831,6 +832,13 @@
    "renderer/src/web/woke/price-insight/"
   ],
   "price-check-next-unique.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
+  "price-check-ready.spec.ts": [
+   "main/src/shortcuts/",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",

@@ -1,21 +1,36 @@
-// Checks the built site (npx vitepress build first) at phone and desktop sizes:
-// nothing wider than the screen, thumb-sized plates, phones get the crops and
-// desktops the 1280px copies, the picture strip loads and picks slides, the
-// clip on show plays (and none load with reduced motion), and swiping, "Whole
-// screen" and the "?" cards work. Run from docs/: node scripts/check-phone.mjs
+// Checks the built site (npx vitepress build first) at phone and desktop sizes,
+// in both games: nothing wider than the screen, every feature has its card and
+// a picture that loads, the game picker stays on screen and changes the link,
+// ?game=poe2 opens on PoE 2, Strictness hides the small labels, a label lands on
+// its card and a picture opens large. Run from docs/: node scripts/check-phone.mjs
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { HIGHLIGHTS } from '../.vitepress/theme/landing/content.js'
+import { FEATURES, AREAS, STEPS, featuresOf } from '../.vitepress/theme/landing/features.js'
+import { BASE } from '../.vitepress/theme/landing/site.js'
 
 const PORT = 4179
-const SITE = `http://localhost:${PORT}/woke-poe-trade/`
+const SITE = `http://localhost:${PORT}${BASE}`
 const failures = []
 const fail = (msg) => { failures.push(msg); console.error(`FAIL ${msg}`) }
 
-for (const s of HIGHLIGHTS.flatMap(h => h.slides.flatMap(s => s.folder ?? [s]))) {
-  if (!s.focus) fail(`slide "${s.label}" (${s.shot}) has no focus for its phone crop`)
+// The list itself: a text is three lines at most on a card, so 185 characters.
+const sizes = JSON.parse(fs.readFileSync(new URL('../.vitepress/theme/landing/shot-sizes.json', import.meta.url), 'utf8'))
+const ids = new Set()
+for (const f of FEATURES) {
+  if (ids.has(f.id)) fail(`two features are called "${f.id}"`)
+  ids.add(f.id)
+  if (!STEPS.includes(f.step)) fail(`${f.id}: no step "${f.step}"`)
+  if (!AREAS.some(a => a.id === f.area)) fail(`${f.id}: no area "${f.area}"`)
 }
+const used = new Set()
+for (const f of ['poe1', 'poe2'].flatMap(g => featuresOf(g))) {
+  used.add(f.shot)
+  if (!sizes[f.shot]) fail(`${f.id}: no picture ${f.shot}`)
+  if (f.text.length > 185) fail(`${f.shot}: the text is ${f.text.length} characters, over three lines`)
+}
+for (const name of Object.keys(sizes)) if (!used.has(name)) fail(`picture ${name} is on no card`)
 
 // Not through npx, so killing it stops the server itself.
 const server = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vitepress/bin/vitepress.js', import.meta.url)), 'preview', '--port', String(PORT)], { stdio: 'ignore' })
@@ -29,131 +44,85 @@ try {
     await new Promise(r => setTimeout(r, 500))
   }
   const browser = await chromium.launch()
-  for (const [name, width, height, phone] of [['phone 390', 390, 844, true], ['phone 360', 360, 740, true], ['desktop', 1440, 900, false]]) {
-    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone })
-    const page = await ctx.newPage()
-    page.on('pageerror', e => fail(`${name}: ${e.message}`))
-    // Vue's hydration mismatches only reach the console.
-    page.on('console', m => { if (m.type() === 'error' || /hydration/i.test(m.text())) fail(`${name}: console: ${m.text()}`) })
-    await page.goto(SITE, { waitUntil: 'networkidle' })
-    // Walk down the page so every lazy picture loads.
-    await page.evaluate(async () => {
-      for (let y = 0; y < document.body.scrollHeight; y += 300) { scrollTo(0, y); await new Promise(r => setTimeout(r, 40)) }
-      scrollTo(0, 0)
-    })
-    await page.waitForLoadState('networkidle')
+  for (const [size, width, height, phone] of [['phone 390', 390, 844, true], ['phone 360', 360, 740, true], ['desktop', 1440, 900, false]]) {
+    for (const game of ['poe1', 'poe2']) {
+      const name = `${size}, ${game}`
+      const features = featuresOf(game)
+      const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone })
+      const page = await ctx.newPage()
+      page.on('pageerror', e => fail(`${name}: ${e.message}`))
+      // Vue's hydration mismatches only reach the console.
+      page.on('console', m => { if (m.type() === 'error' || /hydration/i.test(m.text())) fail(`${name}: console: ${m.text()}`) })
+      await page.goto(`${SITE}?game=${game}`, { waitUntil: 'networkidle' })
+      const pressed = () => page.$eval('.picker [aria-pressed="true"]', b => b.textContent.trim())
+      if (await pressed() !== (game === 'poe1' ? 'PoE 1' : 'PoE 2')) fail(`${name}: opened on ${await pressed()}`)
 
-    // A rotating highlight moves to its next clip when one ends.
-    const rotating = HIGHLIGHTS.find(h => h.rotate)
-    if (rotating) {
-      await page.$eval(`#${rotating.id}`, el => el.scrollIntoView({ block: 'center' }))
-      const on = () => page.$eval(`#${rotating.id} .plates [aria-pressed="true"]`, b => b.textContent.trim())
-      await page.waitForFunction((id) => {
-        const v = document.querySelector(`#${id} .stage video.on`)
-        return v && !v.paused && v.readyState >= 2
-      }, rotating.id, { timeout: 15_000 }).catch(() => fail(`${name}: the ${rotating.id} clip did not play`))
-      const first = await on()
-      await page.$eval(`#${rotating.id} .stage video.on`, v => { v.currentTime = Math.max(0, v.duration - 0.3) })
-      await page.waitForFunction(([id, was]) => document.querySelector(`#${id} .plates [aria-pressed="true"]`)?.textContent.trim() !== was,
-        [rotating.id, first], { timeout: 10_000 }).catch(() => fail(`${name}: ${rotating.id} did not move on when "${first}" ended`))
-      const playing = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
-      if (playing > 1) fail(`${name}: ${playing} clips play at once`)
+      // Walk down the page so every lazy picture loads.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo(0, y); await new Promise(r => setTimeout(r, 30)) }
+      })
+      await page.waitForLoadState('networkidle')
+      const picker = await page.$eval('.picker', el => el.getBoundingClientRect().top)
+      if (picker < 0 || picker > 100) fail(`${name}: the game picker is off screen at the bottom of the page`)
+      const pictures = await page.$$eval('.wall img', imgs => imgs.map(i => ({ src: i.getAttribute('src'), w: i.naturalWidth })))
+      if (pictures.length !== features.length) fail(`${name}: ${pictures.length} cards, want ${features.length}`)
+      for (const p of pictures) if (!p.w) fail(`${name}: ${p.src} did not load`)
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+      if (wide > 0) fail(`${name}: the page is ${wide}px wider than the screen`)
       await page.evaluate(() => scrollTo(0, 0))
-    }
 
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    if (wide > 0) fail(`${name}: the page is ${wide}px wider than the screen`)
+      if (phone) {
+        const small = await page.$$eval('.picker button, .nav .btn, .show-all', bs => bs.map(b => b.getBoundingClientRect().height).filter(h => h < 40))
+        if (small.length) fail(`${name}: ${small.length} main buttons are under 40px tall`)
+        await page.click('.show-all')
+      }
+      const labels = () => page.$$eval('.pile .label', ls => ls.filter(l => l.offsetParent).length)
+      if (await labels() !== features.length) fail(`${name}: ${await labels()} labels in the pile, want ${features.length}`)
 
-    const pictures = await page.$$eval('.stage picture.on img', imgs => imgs.map(i => ({ src: i.currentSrc, w: i.naturalWidth })))
-    if (pictures.length !== HIGHLIGHTS.length) fail(`${name}: ${pictures.length} pictures on show, want one for each of the ${HIGHLIGHTS.length} highlights`)
-    for (const p of pictures) {
-      const want = phone ? '/shots/phone/' : '/shots/1280/'
-      if (!p.src.includes(want)) fail(`${name}: showed ${p.src}, not a picture from ${want}`)
-      else if (!p.w) fail(`${name}: ${p.src} did not load`)
-    }
+      // A label lands on its card, under the bars that stay on screen.
+      const last = features.at(-1)
+      await page.click(`.pile a[href="#${last.id}"]`)
+      await page.waitForTimeout(600)
+      const at = await page.$eval(`[id="${last.id}"]`, el => el.getBoundingClientRect().top)
+      if (at < 50 || at > height * 0.8) fail(`${name}: "${last.name}" landed at ${Math.round(at)}px, not on screen`)
 
-    // The picture strip: every thumbnail loaded, and one picks its slide.
-    // (Ones scrolled out of a phone's strip wait until it is swiped to them.)
-    const thumbs = await page.$$eval('.strip img', imgs => imgs.map(i => {
-      const r = i.getBoundingClientRect()
-      const s = i.closest('.strip').getBoundingClientRect()
-      return { src: i.getAttribute('src'), w: i.naturalWidth, shown: r.right > s.left && r.left < s.right }
-    }))
-    const wantThumbs = HIGHLIGHTS.filter(h => h.slides.length > 1).reduce((n, h) => n + h.slides.length, 0)
-    if (thumbs.length !== wantThumbs) fail(`${name}: ${thumbs.length} thumbnails in the strips, want ${wantThumbs}`)
-    for (const t of thumbs) if (t.shown && !t.w) fail(`${name}: thumbnail ${t.src} did not load`)
-    const strip = HIGHLIGHTS.find(h => h.slides.length > 1)
-    await page.click(`#${strip.id} .strip .thumb:nth-child(2)`)
-    if (await page.$eval(`#${strip.id} .plates [aria-pressed="true"]`, b => b.textContent.trim()) !== strip.slides[1].label) {
-      fail(`${name}: the second thumbnail did not pick the second slide`)
-    }
-    await page.click(`#${strip.id} .strip .thumb:nth-child(1)`)
+      // Strictness at its end leaves only the biggest labels.
+      await page.evaluate(() => scrollTo(0, 0))
+      // The hero picture reaches down behind the bar: it must not lie on top of it.
+      const covered = await page.$eval('#strictness', el => {
+        el.scrollIntoView({ block: 'center' })
+        const b = el.getBoundingClientRect()
+        return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) !== el
+      })
+      if (covered) fail(`${name}: something lies over the Strictness bar`)
+      await page.focus('#strictness')
+      await page.keyboard.press('End')
+      const top = features.filter(f => f.step === STEPS.at(-1)).length
+      if (await labels() !== top || await page.locator('.wall article').count() !== top) fail(`${name}: Uber strict shows ${await labels()} labels, want ${top}`)
+      await page.keyboard.press('Home')
 
-    // A section's clip (not the rotating panel's) plays once it is on screen;
-    // clips elsewhere wait.
-    const clipped = HIGHLIGHTS.filter(h => !h.rotate && h.slides[0].clip)
-    if (clipped.length) {
-      await page.$eval(`#${clipped[0].id}`, el => el.scrollIntoView({ block: 'center' }))
-      await page.waitForFunction((id) => {
-        const v = document.querySelector(`#${id} .stage video.on`)
-        return v && !v.paused && v.readyState >= 2
-      }, clipped[0].id, { timeout: 15_000 }).catch(() => fail(`${name}: the ${clipped[0].id} clip did not play`))
-      const playing = await page.$$eval('.landing video', vs => vs.filter(v => !v.paused).length)
-      if (playing > 1) fail(`${name}: ${playing} clips play at once`)
-    }
-
-    if (phone) {
-      const small = await page.$$eval('.plate', ps => ps.map(p => p.getBoundingClientRect().height).filter(h => h < 44))
-      if (small.length) fail(`${name}: ${small.length} plates are under 44px tall`)
-
-      // Swipe the Path of Building picture left: the next plate. Then right.
-      const pressed = () => page.$eval('#pob .plates [aria-pressed="true"]', b => b.textContent.trim())
-      const swipe = (dx) => page.$eval('#pob .stage', (stage, dx) => {
-        const r = stage.getBoundingClientRect()
-        const at = (x) => [new Touch({ identifier: 1, target: stage, clientX: x, clientY: r.top + r.height / 2 })]
-        const x0 = r.left + r.width / 2
-        stage.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, changedTouches: at(x0), touches: at(x0) }))
-        stage.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: at(x0 + dx) }))
-      }, dx)
-      const first = await pressed()
-      await swipe(-120)
-      const second = await pressed()
-      if (second === first) fail(`${name}: swiping left did not move on from "${first}"`)
-      await swipe(120)
-      if (await pressed() !== first) fail(`${name}: swiping right did not go back to "${first}"`)
-
-      await page.click('#pob .whole')
-      if (!await page.$eval('dialog.viewer', d => d.open && !!d.querySelector('img'))) fail(`${name}: "Whole screen" did not open the shot`)
+      await page.click('.wall .shot')
+      if (!await page.$eval('dialog.viewer', d => d.open && !!d.querySelector('img'))) fail(`${name}: a picture did not open`)
       await page.keyboard.press('Escape')
 
-      const withTip = HIGHLIGHTS.find(h => h.slides.some(s => s.more))
-      if (withTip) {
-        await page.click(`#${withTip.id} .plates button:nth-child(${withTip.slides.findIndex(s => s.more) + 1})`)
-        await page.click(`#${withTip.id} .say-more`)
-        const shown = () => page.$eval(`#${withTip.id} .say-card`, c => getComputedStyle(c).display !== 'none')
-        if (!await shown()) fail(`${name}: tapping "?" did not open its card`)
-        await page.mouse.click(5, 5)
-        if (await shown()) fail(`${name}: tapping elsewhere did not close the "?" card`)
-      }
-    } else if (await page.isVisible('.whole')) {
-      fail(`${name}: "Whole screen" shows outside phones`)
+      const other = game === 'poe1' ? 'poe2' : 'poe1'
+      await page.click(`.picker button:nth-child(${other === 'poe1' ? 1 : 2})`)
+      if (new URL(page.url()).searchParams.get('game') !== other) fail(`${name}: picking the other game left the link at ${page.url()}`)
+      if (await page.locator('.wall article').count() !== featuresOf(other).length) fail(`${name}: picking the other game did not change the cards`)
+      await ctx.close()
+      console.log(`${name}: checked`)
     }
-    await ctx.close()
-    console.log(`${name}: checked`)
   }
-  // Visitors who turned motion off get the stills, and no clip loads.
-  const still = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  const page = await still.newPage()
-  const clipLoads = []
-  page.on('request', r => { if (r.url().includes('/clips/')) clipLoads.push(r.url()) })
-  await page.goto(SITE, { waitUntil: 'networkidle' })
-  if (await page.$$eval('.landing video', vs => vs.length)) fail('reduced motion: clips are on the page')
-  if (clipLoads.length) fail(`reduced motion: ${clipLoads.length} clips loaded`)
-  await still.close()
-  console.log('reduced motion: checked')
+  // A link to one feature of PoE 2 opens on it.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  const only = featuresOf('poe2').findLast(f => !f.poe1)
+  await page.goto(`${SITE}?game=poe2#${only.id}`, { waitUntil: 'networkidle' })
+  const at = await page.$eval(`[id="${only.id}"]`, el => el.getBoundingClientRect().top)
+  if (at < 50 || at > 700) fail(`a link to "${only.name}" opened ${Math.round(at)}px from it`)
+  if (await page.$eval('.pile .label', l => getComputedStyle(l).animationName) !== 'none') fail('reduced motion: labels still drop')
   await browser.close()
 } finally {
   server.kill()
 }
 if (failures.length) process.exit(1)
-console.log('Landing page OK at phone and desktop sizes')
+console.log('Landing page OK at phone and desktop sizes, in both games')

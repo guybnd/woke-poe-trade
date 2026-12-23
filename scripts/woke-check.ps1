@@ -179,9 +179,13 @@ function Invoke-Cloud {
   if ($Rerun) {
     $last = Find-Runs $branch $sha | Select-Object -First 1
     if ($last -and $last.status -eq 'completed' -and $last.conclusion -ne 'success') {
-      $r = Invoke-Gh run rerun $last.databaseId --failed
+      # A cancelled run starts over: its other jobs would go back to the machine
+      # that was picked for them, which may be the one that went down.
+      $how = @('run', 'rerun', $last.databaseId)
+      if ($last.conclusion -ne 'cancelled') { $how += '--failed' }
+      $r = Invoke-Gh @how
       if ($r.Code -ne 0) { Fail "couldn't rerun $($last.url):`n$($r.Out)" }
-      Say "rerunning the failed jobs of $($last.url)"
+      Say "rerunning $($last.url)"
       # Wait for the run to leave "completed", or the old result would be read back.
       foreach ($i in 1..12) {
         Start-Sleep -Seconds 10

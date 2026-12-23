@@ -1,0 +1,140 @@
+#!/bin/bash
+# GitHub Actions runners for the Tests workflow on the devbox (Linux). Each runs
+# in its own container: see Dockerfile, and "Runners on the devbox" in DEVELOPING.md.
+#
+#   devbox-runner.sh build      build the image and check the guard in it
+#   devbox-runner.sh install    build, register the runners and start them;
+#                               they start with the machine from then on
+#   devbox-runner.sh update     build again and put the runners on the new image
+#   devbox-runner.sh start      start them again
+#   devbox-runner.sh stop       stop sending runs here, let running jobs finish
+#                               (up to 90 minutes), stop
+#   devbox-runner.sh use MODE   who gets the runs (repo variable WOKE_DEVBOX):
+#                               off     GitHub's machines
+#                               spill   shared: no e2e or performance jobs here,
+#                                       and nothing more while a run's tests are
+#                               always  the devbox only, runs wait for each other
+#   devbox-runner.sh status     what is running, and what the guard refused
+#   devbox-runner.sh uninstall  stop, unregister and delete them
+#
+# Needs docker (through sudo) and gh signed in as the repo's owner.
+set -euo pipefail
+cd "$(dirname "$0")"
+SLUG=guybnd/woke-poe-trade
+IMAGE=woke-runner
+# name, label, CPUs, memory. The big one takes the tests; the small one takes
+# the jobs that only decide or add up, so those never wait behind tests. One big
+# one: the machine's 30 GB are often nearly full of other projects' work.
+RUNNERS=(
+  "woke-devbox-1 woke-devbox 0-7 6g"
+  "woke-devbox-small woke-devbox-small 8-9 1g"
+)
+# All of them together, whatever each is allowed.
+SLICE=wokerunner.slice
+SLICE_MAX=7G
+# Their own docker network, apart from the machine's other containers.
+NET=woke-runner
+
+say () { echo "devbox-runner: $*"; }
+
+build () {
+  local rel v sha pw
+  rel=$(gh api repos/actions/runner/releases/latest)
+  v=$(jq -r '.tag_name | ltrimstr("v")' <<< "$rel")
+  sha=$(jq -r .body <<< "$rel" | grep -oP '(?<=<!-- BEGIN SHA linux-x64 -->)[0-9a-f]{64}')
+  pw=$(jq -r '.packages["node_modules/@playwright/test"].version' ../../testing/package-lock.json)
+  say "runner $v, Playwright $pw"
+  sudo docker build -t $IMAGE --build-arg RUNNER_VERSION="$v" --build-arg RUNNER_SHA256="$sha" --build-arg PLAYWRIGHT_VERSION="$pw" .
+  sudo docker run --rm -i --network none --entrypoint /opt/woke-guard/bin/bash $IMAGE -s < guard-test.sh
+}
+
+slice () {
+  printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=0\nCPUWeight=100\nIOWeight=50\n' $SLICE_MAX | sudo tee /etc/systemd/system/$SLICE > /dev/null
+  sudo systemctl daemon-reload
+}
+
+# No capabilities, no way to gain any, no docker socket, none of the host's
+# folders. The memory cap has no swap on top: a job over it dies, not the machine.
+up () {
+  local name=$1 label=$2 cpus=$3 mem=$4
+  sudo docker network inspect $NET > /dev/null 2>&1 || sudo docker network create $NET > /dev/null
+  sudo docker run -d --init --network $NET --name "$name" --hostname "$name" --restart unless-stopped \
+    --cgroup-parent $SLICE --cpuset-cpus "$cpus" --cpu-shares 128 --memory "$mem" --memory-swap "$mem" --pids-limit 4096 --oom-score-adj 500 \
+    --cap-drop ALL --security-opt no-new-privileges --shm-size 1g \
+    --stop-signal INT --stop-timeout 60 -v "$name:/runner" $IMAGE > /dev/null
+  say "$name up ($label, CPUs $cpus, $mem)"
+}
+
+install () {
+  build
+  slice
+  local r name label cpus mem
+  for r in "${RUNNERS[@]}"; do
+    read -r name label cpus mem <<< "$r"
+    if has "$name"; then say "$name is already here"; continue; fi
+    gh api -X POST "repos/$SLUG/actions/runners/registration-token" --jq .token |
+      sudo docker run --rm -i --init -v "$name:/runner" $IMAGE register $SLUG "$name" "$label"
+    up "$name" "$label" "$cpus" "$mem"
+  done
+}
+
+mode () { local m; m=$(gh api "repos/$SLUG/actions/variables/WOKE_DEVBOX" --jq .value 2>/dev/null) || m=off; echo "$m"; }
+has () { sudo docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
+
+# Runs that started before now and may still send a job here: a run keeps the
+# runners it was given at its start, and its last job comes minutes after the rest.
+unfinished () {
+  for s in queued in_progress; do
+    gh api "repos/$SLUG/actions/workflows/test.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id"
+  done
+}
+
+update () {
+  build
+  local mode r name label cpus mem
+  mode=$(mode)
+  stop
+  for r in "${RUNNERS[@]}"; do
+    read -r name label cpus mem <<< "$r"
+    if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; fi
+  done
+  gh variable set WOKE_DEVBOX -R $SLUG --body "$mode"
+}
+
+stop () {
+  gh variable set WOKE_DEVBOX -R $SLUG --body off
+  say 'new runs go to GitHub'
+  local now left
+  now=$(date -u +%FT%TZ)
+  for _ in $(seq 180); do
+    left=$(unfinished "$now" | wc -l)
+    [ "$left" = 0 ] && break
+    say "waiting for $left runs"; sleep 30
+  done
+  for r in "${RUNNERS[@]}"; do if has "${r%% *}"; then sudo docker stop "${r%% *}" > /dev/null; fi; done
+}
+
+case "${1:-status}" in
+  build) build ;;
+  install) install ;;
+  update) update ;;
+  start) for r in "${RUNNERS[@]}"; do sudo docker start "${r%% *}"; done; say "now: devbox-runner.sh use spill (or always)" ;;
+  stop) stop ;;
+  use)
+    case "${2:-}" in off|spill|always) gh variable set WOKE_DEVBOX -R $SLUG --body "$2" ;; *) say 'use off, spill or always'; exit 1 ;; esac ;;
+  status)
+    say "runs go to: $(mode)"
+    gh api "repos/$SLUG/actions/runners" --jq '.runners[] | "  \(.name): \(.status)\(if .busy then ", busy" else "" end)"'
+    for r in "${RUNNERS[@]}"; do sudo docker exec "${r%% *}" sh -c 'tail -n 5 /runner/guard.log 2>/dev/null' || true; done ;;
+  uninstall)
+    stop
+    for r in "${RUNNERS[@]}"; do
+      name=${r%% *}
+      if has "$name"; then sudo docker rm "$name" > /dev/null; fi
+      gh api "repos/$SLUG/actions/runners" --jq ".runners[] | select(.name == \"$name\") | .id" | xargs -r -I{} gh api -X DELETE "repos/$SLUG/actions/runners/{}"
+      sudo docker volume rm -f "$name" > /dev/null
+    done
+    sudo docker network rm $NET > /dev/null 2>&1 || true
+    sudo rm -f /etc/systemd/system/$SLICE; sudo systemctl daemon-reload ;;
+  *) sed -n '2,24p' "$0"; exit 1 ;;
+esac

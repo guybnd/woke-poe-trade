@@ -869,6 +869,7 @@ let altFromMain: { abort: () => void } | null = null
 function onKeptBlur () { stopDrag?.() }
 onUnmounted(() => {
   window.removeEventListener('blur', onKeptBlur)
+  if (diffTimer) clearTimeout(diffTimer)
   stopDrag?.()
   sized.disconnect()
   if (props.parked) return

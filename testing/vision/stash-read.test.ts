@@ -11,6 +11,14 @@ const readScarabTab = readStashTab
 import { SCARAB_LAYOUTS } from '../../main/src/woke/stash-scarab-data'
 import { DIGITS, DIGIT_HEIGHT, DIGIT_TOP } from '../../main/src/woke/stash-digits-data'
 
+// Time this process spent working, so a busy machine doesn't fail a speed limit.
+function cpuMs (run: () => unknown) {
+  const from = process.cpuUsage()
+  run()
+  const used = process.cpuUsage(from)
+  return (used.user + used.system) / 1000
+}
+
 const SCREENS = path.resolve(__dirname, '../fixtures/screens')
 
 function screen (file: string) {
@@ -118,9 +126,7 @@ describe('reading the scarab tab', () => {
   })
 
   it('reads fast enough to feel instant', () => {
-    const t0 = performance.now()
-    read(tab)
-    const ms = performance.now() - t0
+    const ms = cpuMs(() => read(tab))
     // eslint-disable-next-line no-console
     console.log(`stash read: ${Math.round(ms)} ms`)
     expect(ms).toBeLessThan(1000)
@@ -246,9 +252,7 @@ describe('stack counts', () => {
   it('reads fast enough at 2160p too', () => {
     const s = resized(screen('stash-essence-real.png'), 2160)
     readStashTab(s.data, s.width, s.height)
-    const t0 = performance.now()
-    readStashTab(s.data, s.width, s.height)
-    expect(performance.now() - t0).toBeLessThan(1500)
+    expect(cpuMs(() => readStashTab(s.data, s.width, s.height))).toBeLessThan(1500)
   })
 
   // Real screenshots at these sizes are still to come, so the 1440p ones stand in.
