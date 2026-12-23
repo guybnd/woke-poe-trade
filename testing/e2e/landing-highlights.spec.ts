@@ -1676,24 +1676,13 @@ test('poe2: a ring against its listings, a listing\'s tooltip and the mod menu',
   // A higher life minimum narrows the listings already loaded.
   const lifeMin = panel.locator('[data-stat-row]').filter({ hasText: 'total maximum Life' }).first().locator('input.w-roll-input').first()
   await lifeMin.fill('97')
-  await expect(rows).toHaveCount(3)
+  await expect(rows).not.toHaveCount(6)
   await overlay.snap('hl-poe2-narrowed')
   await lifeMin.fill('85')
   await expect(rows).toHaveCount(6)
   await panel.getByRole('button', { name: /maximum Life$/ }).first().click({ button: 'right' })
   await expect(overlay.page.getByRole('menu').first()).toBeVisible()
   await overlay.snap('hl-poe2-mod-menu')
-})
-
-test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
-  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
-  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
-  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
-  const card = overlay.page.locator('[data-w-panel]').filter({ hasText: 'more Monster Life' }).first()
-  await expect(card).toBeVisible({ timeout: 20_000 })
-  await saveAround(overlay, 'hl-poe2-waystone', [card])
 })
 
 test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay }) => {

@@ -2,14 +2,19 @@
 // page by page on the app's own filter, Quick search query by query, and a few
 // windows in PoE 2. Only runs for the pictures (WOKE_SITE_SHOTS, see
 // site-snap.ts), never with the checks.
-import { test, expect } from './harness'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
 import { openEditor } from './loot-filter-kit'
-import { DIVINE, POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
+import { DIVINE, POE2_LEAGUE, poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
 test.skip(!siteDir, 'Takes the website\'s pictures')
 test.describe.configure({ mode: 'parallel' })
+
+// Where poe2/ninja.ts keeps the app's own week of PoE 2 prices, by league.
+const STORE_KEY = 'woke.poe2.priceDays.'
 
 type Game = 'poe1' | 'poe2'
 const GAMES: Game[] = ['poe1', 'poe2']
@@ -185,8 +190,30 @@ test('poe2: a currency\'s own look, from Alt+F', async ({ overlay, fakeApp }) =>
   await overlay.snap('poe2 look box')
 })
 
+// The app keeps a week of PoE 2 prices itself, one per day it ran. These are
+// the days before today, worked back from poe.ninja's own week in the fixtures.
+function priceWeek () {
+  const days = Array.from({ length: 6 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toISOString().slice(0, 10))
+  const prices: Record<string, number[]> = {}
+  for (const type of ['Currency', 'Runes']) {
+    const { core, items, lines } = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-ninja', `${type}.json`), 'utf8'))
+    for (const line of lines) {
+      const week: Array<number | null> = line.sparkline?.data ?? []
+      const name = items.find((i: { id: string }) => i.id === line.id)?.name
+      if (!name || week.length !== 7 || week.some(v => v == null)) continue
+      const today = line.primaryValue * core.rates.chaos
+      prices[`${type}|${name}|`] = week.slice(0, 6).map(v => today * (1 + v! / 100) / (1 + week[6]! / 100))
+    }
+  }
+  return JSON.stringify({ days, prices })
+}
+
 test('poe2: the Market, its map and an item\'s menu', async ({ overlay }) => {
   await routePoe2(overlay)
+  await overlay.page.addInitScript(([key, week]) => {
+    // A frame with no address has no storage.
+    try { if (!localStorage.getItem(key)) localStorage.setItem(key, week) } catch {}
+  }, [STORE_KEY + POE2_LEAGUE, priceWeek()])
   await overlay.boot({
     game: 'poe2',
     patch: poe2League,
@@ -206,6 +233,14 @@ test('poe2: the Market, its map and an item\'s menu', async ({ overlay }) => {
   await row.click({ button: 'right' })
   await expect(overlay.page.getByRole('menu').first()).toBeVisible()
   await overlay.snap('poe2 item menu')
+})
+
+test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
+  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
+  await expect(overlay.page.locator('body')).toContainText('more Monster Life', { timeout: 20_000 })
+  await overlay.snap('poe2 waystone')
 })
 
 test('poe2: first start', async ({ overlay, fakeApp }) => {

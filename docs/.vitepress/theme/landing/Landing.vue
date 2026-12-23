@@ -68,7 +68,8 @@ onMounted(async () => {
   const target = location.hash && document.getElementById(location.hash.slice(1))
   if (!target) return
   await document.fonts.ready
-  target.scrollIntoView()
+  // The browser moves the page once more for the cards that changed above it.
+  requestAnimationFrame(() => requestAnimationFrame(() => target.scrollIntoView()))
 })
 </script>
 
@@ -120,7 +121,7 @@ onMounted(async () => {
           <article v-for="f in g.features" :id="f.id" :key="f.id">
             <h3><span class="label" :class="f.step">{{ f.name }}</span><span v-if="f.keys" class="keys"><kbd v-for="k in f.keys" :key="k">{{ k }}</kbd></span></h3>
             <button type="button" class="shot" :aria-label="`Enlarge the ${f.name} picture`" @click="view(f)">
-              <img :src="picture(f.shot)" :width="size(f.shot)[0]" :height="size(f.shot)[1]" :alt="f.name" loading="lazy" decoding="async">
+              <img :key="f.shot" :src="picture(f.shot)" :width="size(f.shot)[0]" :height="size(f.shot)[1]" :alt="f.name" loading="lazy" decoding="async">
             </button>
             <p>{{ f.text }}</p>
           </article>

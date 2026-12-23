@@ -186,7 +186,7 @@ export const FEATURES = [
   { id: 'always-on', area: 'filter', step: 'small', name: 'Always on',
     both: 'One list of everything that shows whatever the Strictness, and everything you hid by hand.' },
   { id: 'offline-copy', area: 'filter', step: 'small', name: 'Offline copy',
-    both: 'Saves a frozen copy of the filter at the Strictness you pick, to play with while the app is closed.' },
+    both: 'Saves a frozen copy of the filter, at your Strictness or one step looser, to play with while the app is closed.' },
   { id: 'filter-gems', area: 'filter', step: 'small', name: 'Gems by price',
     poe1: 'Gems by the price of their exact level, quality and corruption: a 21/20 Arc has a rule of its own.',
     poe2: 'Uncut gems by type and level, each at its poe.ninja price.' },
@@ -304,7 +304,7 @@ export const FEATURES = [
   // Profit and prices
   { id: 'market', area: 'money', step: 'big', name: 'Market',
     poe1: 'Every poe.ninja price by category with its week as a line, plus movers and a watchlist.',
-    poe2: 'Every poe.ninja price by category with its week as a line. Items without a price yet get an estimate, marked as one.' },
+    poe2: 'Every poe.ninja price by category. The app keeps the week\'s line itself, one price for each day it runs.' },
   { id: 'market-map', area: 'money', step: 'normal', name: 'Market map',
     both: 'Currencies drawn by how much is traded and coloured by how far the price moved.' },
   { id: 'alerts', area: 'money', step: 'small', name: 'Price alerts',
