@@ -310,14 +310,17 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
     if (hSide) anchor().x += (xFixed - (hSide === 'start' ? now.right : now.left)) / W * 100
     if (vSide) anchor().y += (yFixed - (vSide === 'start' ? now.bottom : now.top)) / H * 100
   }
+  // Losing focus mid-drag can swallow the mouseup: the resize ends there too.
   function onUp () {
     restoreWebviews()
     document.removeEventListener('mousemove', onMove)
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', onUp)
     stopResize?.()
   }
   document.addEventListener('mousemove', onMove)
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', onUp)
 }
 
 // What a double-click on the title does: the word, then the double-click glyph

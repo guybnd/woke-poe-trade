@@ -42,9 +42,13 @@ test('a div card says which maps it drops in, and a map chip lists its cards', a
   await expect(drops.locator('[data-card-drop-source]')).toHaveText(['Divcord', 'Prohibited Library'])
   await expect(drops).not.toContainText('Sources:')
 
-  await chip.hover()
   const tip = overlay.page.getByRole('tooltip')
-  await expect(tip).toContainText('Waste Pool Map')
+  // Hovered again if what loads above the chip moved it from under the mouse.
+  await expect(async () => {
+    await overlay.page.mouse.move(5, 5)
+    await chip.hover()
+    await expect(tip).toContainText('Waste Pool Map', { timeout: 1500 })
+  }).toPass({ timeout: 12_000 })
   await expect(tip).toContainText('Divination cards here')
   await expect(tip).toContainText('The Doctor')
   await overlay.snap('card-drops-search')

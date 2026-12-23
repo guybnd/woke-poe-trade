@@ -17,6 +17,11 @@ describe('a point from the overlay', () => {
   it('keeps the total, divine rate, kinds and counts', () => {
     expect(cleanPoint(POINT)).toEqual(POINT)
   })
+  it('keeps what the gain is worked out from', () => {
+    const p = { ...POINT, units: { '5||Divine Orb': 300 }, own: ['id|a'], out: ['id|b'], scope: '', gain: 12 }
+    expect(cleanPoint(p)).toEqual(p)
+    expect(cleanPoint({ ...POINT, scope: null, gain: null })).toEqual({ ...POINT, scope: null, gain: null })
+  })
   it('turns down what isn\'t a point, and drops bad fields', () => {
     expect(cleanPoint(null)).toBeNull()
     expect(cleanPoint({ at: 'x', chaos: 1 })).toBeNull()

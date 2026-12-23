@@ -1,3 +1,5 @@
+import type { ItemFilters } from './interfaces'
+
 function decimalPlaces (value: number, dp: number | boolean): number {
   if (typeof dp === 'number') {
     return dp
@@ -38,4 +40,11 @@ export function percentRollDelta (
   const res = value + delta * p / 100
   const rounding = Math.pow(10, decimalPlaces(value, dp))
   return method((res + Number.EPSILON) * rounding) / rounding
+}
+
+// PoE 2's Mageblood lookup and an item picker each search like a row
+// (poe2/mageblood.ts, pickers/pickers.ts): what turns every row off turns these
+// off too. A picker with nothing picked searches nothing: not counted.
+export function lookupsOf (filters: ItemFilters): Array<{ disabled: boolean }> {
+  return [filters.mageblood, filters.picker?.picks.length ? filters.picker : undefined].filter(l => l != null)
 }
