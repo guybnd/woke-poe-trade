@@ -263,6 +263,8 @@ const get = (url: string) => {
   if (!live.has(url)) live.set(url, fetch(url).then(async r => { if (!r.ok) throw new Error(`${r.status} ${url}`); return await r.json() }))
   return live.get(url)!
 }
+// poe.ninja's PoE 1 exchange page of one category, with what is traded of each a day.
+export const liveExchange = (type: string) => get(`https://poe.ninja/poe1/api/economy/exchange/current/overview?league=Covens&type=${encodeURIComponent(type)}`)
 export const liveDense = () => get('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
 
 // PoE 2's unique lists, by the app's own name for them (background/poe2/ninja.ts).

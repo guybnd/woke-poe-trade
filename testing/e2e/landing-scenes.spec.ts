@@ -8,7 +8,7 @@ import type { Page } from '@playwright/test'
 import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
-import { liveDense } from './site-dress'
+import { liveDense, liveExchange } from './site-dress'
 import { liveNinjaPoe2, siteDir } from './site-snap'
 import { clearDocs, firstRead, localIcons, showcaseSite } from './profit-showcase'
 
@@ -51,7 +51,9 @@ async function worth (game: Game, type: string, name: string): Promise<number> {
   const dense = await liveDense()
   const div = dense.currencyOverviews[0].lines.find((l: any) => l.name === 'Divine Orb').chaos
   const rows = [...dense.currencyOverviews, ...dense.itemOverviews].flatMap((o: any) => o.type === type ? o.lines : [])
-  return (rows.find((l: any) => l.name === name)?.chaos ?? div) / div
+  // Its plain version: a six-link's price is not what the lists show.
+  const own = rows.filter((l: any) => l.name === name).map((l: any) => l.chaos)
+  return (own.length ? Math.min(...own) : div) / div
 }
 const round = (n: number) => n >= 10 ? Math.round(n) : Number(n.toPrecision(2))
 // Chaos to a divine in PoE 1, exalts in PoE 2.
@@ -839,3 +841,89 @@ for (const game of GAMES) {
     await overlay.snap(`${game} craft log`)
   })
 }
+
+test('poe1: the Market map with a day of trade', async ({ overlay }) => {
+  const { page } = overlay
+  await livePoe1(page)
+  await page.route('**/poe.ninja/poe1/api/economy/exchange/current/overview*', async route => {
+    const type = new URL(route.request().url()).searchParams.get('type') ?? ''
+    await route.fulfill({ json: await liveExchange(type).catch(() => ({ core: { items: [], rates: {} }, items: [], lines: [] })) })
+  })
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 15, y: 15 } }] })
+  const panel = overlay.widget('woke-market-tracker')
+  await panel.getByRole('tab', { name: 'Map' }).click()
+  const tiles = panel.getByRole('group', { name: 'Market map' }).getByRole('button')
+  await expect(tiles.nth(12)).toBeVisible(SLOW)
+  await page.waitForTimeout(1500)
+  await away(overlay)
+  await overlay.snap('poe1 market map')
+})
+
+// An atlas tree as a player would take it: every Breach passive, then Ritual's,
+// each by the shortest way from what is taken already.
+async function mechanicTree (words: RegExp[], max: number): Promise<string> {
+  const res = await fetch('https://raw.githubusercontent.com/grindinggear/atlastree-export/master/data.json')
+  if (!res.ok) throw new Error(`Atlas data answered ${res.status}`)
+  const { nodes } = await res.json() as { nodes: Record<string, { name?: string, stats?: string[], out?: string[], in?: string[], isMastery?: boolean }> }
+  const links = (id: string) => [...(nodes[id]?.out ?? []), ...(nodes[id]?.in ?? [])].filter(x => nodes[x] && x !== 'root' && !nodes[x].isMastery)
+  const start = nodes.root.out![0]
+  const taken = new Set([start])
+  for (const word of words) {
+    const wanted = (id: string) => !taken.has(id) && word.test(`${nodes[id].name} ${(nodes[id].stats ?? []).join(' ')}`)
+    for (;;) {
+      const from = new Map<string, string | null>([...taken].map(id => [id, null]))
+      let goal: string | undefined
+      for (const id of from.keys()) {
+        if (wanted(id)) { goal = id; break }
+        for (const next of links(id)) if (!from.has(next)) from.set(next, id)
+      }
+      const way: string[] = []
+      for (let id: string | null | undefined = goal; id && !taken.has(id); id = from.get(id)) way.push(id)
+      if (!way.length || taken.size - 1 + way.length > max) break
+      way.forEach(id => taken.add(id))
+    }
+  }
+  const ids = [...taken].filter(id => id !== start)
+  const bytes = Buffer.alloc(9 + ids.length * 2)
+  bytes.writeUInt32BE(6, 0)
+  bytes.writeUInt8(ids.length, 6)
+  ids.forEach((id, i) => bytes.writeUInt16BE(Number(id), 7 + i * 2))
+  return `https://www.pathofexile.com/fullscreen-atlas-skill-tree/${bytes.toString('base64url')}`
+}
+test('poe1: an atlas strategy, its tree, setup and what its runs earned', async ({ overlay, fakeApp }) => {
+  await livePoe1(overlay.page)
+  const perDiv = await small('poe1')
+  const dir = path.join(fakeApp.opts.userData, 'woke-docs', 'net-worth')
+  fs.mkdirSync(dir, { recursive: true })
+  const board = path.join(dir, 'Testleague-run-board.json')
+  fs.writeFileSync(board, JSON.stringify({
+    league: 'Testleague',
+    rows: [{ name: 'Breach farm', count: 4, maps: 52, fights: 0, profitChaos: 41.6 * perDiv, perMapChaos: 0.8 * perDiv, perHour: { play: 7.4 * perDiv, hub: 6.1 * perDiv, all: 5.8 * perDiv }, costPerMapChaos: 0.2 * perDiv, perMapNoTopChaos: 0.6 * perDiv, small: false }]
+  }))
+  try {
+    const treeUrl = await mechanicTree([/Breach/, /Ritual/, /Maps? found|chance to drop/i], 118)
+    await overlay.boot({
+      overlayActive: true,
+      widgets: [{
+        wmType: 'woke-atlas-strategies',
+        wmTitle: 'Atlas strategies',
+        wmWants: 'show',
+        wmFlags: ['invisible-on-blur'],
+        anchor: { pos: 'tl', x: 2, y: 8 },
+        dataUrl: '',
+        selectedId: 1,
+        strategies: [
+          { id: 1, name: 'Breach farm', folder: 'Juicing', league: '', tags: [], treeUrl, threads: [{ type: 'Breach', count: 8 }, { type: 'Ritual', count: 4 }], scarabs: '1x Vaal Orb\n1x Orb of Alchemy', device: '', regex: '', notes: 'Clear the Breaches first, the altar last.' },
+          { id: 2, name: 'Alch and go', folder: 'Leaguestart', league: '', tags: [], treeUrl: '', threads: [], scarabs: '', device: '', regex: '', notes: '' }
+        ]
+      } as never]
+    })
+    const atlas = overlay.widget('woke-atlas-strategies')
+    await expect(atlas.getByTitle(/^Breach: \d+ of/)).toBeVisible({ timeout: 60_000 })
+    await atlas.getByTitle(/^Breach: \d+ of/).click()
+    await expect(atlas.locator('[data-result="hour"]')).toContainText('/h')
+    await overlay.page.waitForTimeout(2500)
+    await away(overlay)
+    await overlay.snap('poe1 atlas strategy')
+  } finally { fs.rmSync(board, { force: true }) }
+})
