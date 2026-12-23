@@ -8,21 +8,6 @@
     </div>
     <WToggle v-model="stripOnPriceCheck">Show the verdict strip on price check and item info</WToggle>
 
-    <section v-if="scanOwner" class="flex flex-col gap-2" data-testid="map-scan-settings">
-      <span class="w-group-label flex items-center gap-2" style="padding: 0;">Map scan <w-info text="Reads the tooltip of the map under your mouse on screen and puts the active profile's verdict next to it. No key press per map.
-- **Scan mode**: any map you hover. Rerolling a map in place reads it again.
-- **Rolling mode**: locks onto one map's tooltip and re-reads only that box, for long reroll sessions.
-- Start and stop it from the **Scan** tab of the Map mods window too.
-- Needs Windows and the OCR files (Settings › Screen reading)." /></span>
-      <div class="grid gap-2 items-center" style="grid-template-columns: auto 1fr;">
-        <span>Hotkey: scan mode on / off</span>
-        <w-hotkey-cell v-model="scanHotkey" />
-        <span>Hotkey: rolling mode (lock onto the hovered map)</span>
-        <w-hotkey-cell v-model="scanRollHotkey" />
-      </div>
-      <WToggle v-model="scanAlertOnPass">Flash when a reroll turns a map into a "run"</WToggle>
-    </section>
-
     <section class="flex flex-col gap-2">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="w-group-label" style="padding: 0;">Profile</span>
@@ -67,9 +52,8 @@ import { WButton, WField, WInfo, WSelect } from '../ui'
 import { everyStatLine } from './data'
 import { copyOfProfile, deadRatings } from './rules'
 import type { JuiceWeights } from './rules'
-import { activeProfile, normalizeMapModsWidget, MAP_MODS_TYPE } from './widget'
+import { activeProfile, normalizeMapModsWidget } from './widget'
 import type { MapModsWidget } from './widget'
-import { activeGame } from '../game'
 
 const WEIGHT_KEYS: Array<keyof JuiceWeights> = ['quantity', 'rarity', 'packSize', 'currency', 'scarabs', 'maps', 'divCards']
 const WEIGHT_LABELS: Record<keyof JuiceWeights, string> = {
@@ -93,9 +77,6 @@ export default defineComponent({
     const w = computed(() => props.configWidget)
     const profile = computed(() => activeProfile(w.value))
     const dead = computed(() => deadRatings(profile.value.ratings, everyStatLine()))
-    // Only the first Map mods window scans: its keys are the ones that work.
-    // PoE 2 has no map scan, so its keys are never registered (shortcuts.ts).
-    const scanOwner = computed(() => activeGame.value !== 'poe2' && props.configWidget.wmId === props.config.widgets.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId)
     const profileOptions = computed(() => w.value.profiles.map(p => ({ value: String(p.id), label: p.name || 'Unnamed' })))
 
     function nextId () { return Math.max(0, ...w.value.profiles.map(p => p.id)) + 1 }
@@ -109,15 +90,11 @@ export default defineComponent({
         profile.value.ratings = Object.fromEntries(Object.entries(profile.value.ratings).filter(([m]) => !gone.has(m)))
       },
       profileOptions,
-      scanOwner,
       WEIGHT_KEYS,
       WEIGHT_LABELS,
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),
       regexHotkey: configModelValue(() => props.configWidget, 'regexHotkey'),
       stripOnPriceCheck: configModelValue(() => props.configWidget, 'stripOnPriceCheck'),
-      scanHotkey: configModelValue(() => props.configWidget, 'scanHotkey'),
-      scanRollHotkey: configModelValue(() => props.configWidget, 'scanRollHotkey'),
-      scanAlertOnPass: configModelValue(() => props.configWidget, 'scanAlertOnPass'),
       addProfile () {
         const id = nextId()
         w.value.profiles = [...w.value.profiles, { id, name: `Build ${id}`, ratings: {}, mins: {}, highlight: 'good' }]

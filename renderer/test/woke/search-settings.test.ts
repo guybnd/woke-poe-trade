@@ -64,8 +64,7 @@ describe('settingsHits', () => {
   it('offers a setting only in the game whose page shows it', async () => {
     const { PAGES: real } = await import('@/web/woke/settings/pages')
     const labels = (q: string, game: 'poe1' | 'poe2') => settingsHits(real, q, game).map(h => h.label).filter(Boolean)
-    // Map mods' page has no map scan in PoE 2.
-    for (const label of ['Map scan', 'Scan mode', 'Rolling mode', 'Alert when a map passes']) {
+    for (const label of ['Essence scan']) {
       expect(labels(label, 'poe1'), label).toContain(label)
       expect(labels(label, 'poe2'), label).not.toContain(label)
     }

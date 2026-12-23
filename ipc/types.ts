@@ -243,7 +243,7 @@ type IpcWokeRequest =
     args: unknown
   }>
 
-// Pushed from main to the overlay, e.g. map scan readings.
+// Pushed from main to the overlay, e.g. essence scan readings.
 type IpcWokeEvent =
   Event<'MAIN->CLIENT::woke-event', {
     topic: string

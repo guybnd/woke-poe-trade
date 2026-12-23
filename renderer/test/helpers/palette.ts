@@ -109,8 +109,7 @@ export async function openPalette (game: Game) {
     'woke-trade-searches': { entries: [{ id: 7, name: 'Splinters bulk', url: 'https://www.pathofexile.com/trade/search/Standard/abc', category: 'Breach', tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, openCount: 2 }] },
     'woke-atlas-strategies': { strategies: [{ id: 1, name: 'Essence farm', folder: 'Juicing', league, tags: ['breach'], treeUrl: '', threads: [], scarabs: '', device: '', regex: '', notes: '' }] },
     'woke-market-tracker': { view: 'prices', watchlist: [{ type: 'Currency', name: 'Divine Orb', variant: '' }] },
-    'woke-loot-filter': { reloadViaChat: true, reloadHotkey: 'Ctrl + F9', profiles: [] },
-    'woke-map-mods': { scanHotkey: 'Alt + S' }
+    'woke-loot-filter': { reloadViaChat: true, reloadHotkey: 'Ctrl + F9', profiles: [] }
   }
   if (game === 'poe2') for (const w of [own['woke-regex-library'], own['woke-trade-searches'], own['woke-market-tracker']] as any[]) w.poe2 = { ...w }
   const config = C.defaultConfig()

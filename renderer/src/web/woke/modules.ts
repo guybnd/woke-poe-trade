@@ -84,7 +84,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'scrying', name: 'Scrying', description: 'Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs', group: 'economy', widgetTypes: ['woke-scrying'], icon: { fa: 'fas fa-eye', item: 'Scrying Orb' }, needs: ['prices'] },
   { id: 'boss-runs', name: 'Boss runs', description: 'Profit per boss kill', group: 'economy', widgetTypes: ['woke-boss-runs'], icon: { fa: 'fas fa-skull', mechanic: 'maven' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
 
-  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', poe2Description: 'Danger strip on price check, and map regex', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
+  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, and map regex', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'session-story', name: 'Session story', description: 'A summary card when you log off, a per map run toast, and your map history', group: 'mapping', widgetTypes: ['woke-session-story'], icon: { fa: 'fas fa-moon', item: NIGHT_ART }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'death-recap', name: 'Death recap', description: 'Where you died, and the mods of maps you checked', group: 'mapping', widgetTypes: ['woke-death-recap'], icon: { fa: 'fas fa-skull', item: 'Portal Scroll' }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'runeshape-scan', name: 'Expedition Solver', description: 'PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours', group: 'mapping', widgetTypes: ['woke-runeshape-scan'], icon: { fa: 'fas fa-gem', mechanic: 'runeshape' }, needs: ['ocr', 'hotkeys', 'prices'], games: ['poe2'] },
@@ -112,23 +112,13 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] }
 ])
 
-// Retired for now (Guy, Nov 2026): kept off every list (launcher, dock,
-// Ctrl+Space, Settings, presets) with their code and saved data left alone.
-// Their placed windows stay in config but are never mounted, so their hotkeys
-// stay unregistered. To bring one back, move its entry into MODULES and drop
-// its widget type from removedTypes below.
-export const RETIRED_MODULES: ModuleDef[] = [
-  // Folded into Map mods (WOKEPOET-458): its keys moved there (Config.ts
-  // foldMapScan), so it isn't coming back as its own tool.
-  { id: 'map-scan', name: 'Map scan', description: 'Reads map tooltips on screen', group: 'mapping', widgetTypes: ['woke-map-scan'], icon: { fa: 'fas fa-crosshairs', mechanic: 'map' }, needs: ['ocr', 'hotkeys'] }
-]
-// Tools deleted for good (Guy 2026-11-26): Farming, League investments and the
+// Tools deleted for good: Map scan, Farming, League investments and the
 // Wealthy Exile window. Their placed windows and saved data stay in config, never mounted.
 // The Forbidden pair finder (Dec 2026) is the Jewel searcher's Forbidden tab
 // now: its window is never mounted, and its config keeps that tab's state
 // (forbidden/open.ts forbiddenConfig).
-const DELETED_TYPES = ['woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden']
-const retiredTypes = new Set([...RETIRED_MODULES.flatMap(m => m.widgetTypes), ...DELETED_TYPES])
+const DELETED_TYPES = ['woke-map-scan', 'woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden']
+const retiredTypes = new Set(DELETED_TYPES)
 export function isRetiredWidgetType (wmType: string): boolean {
   return retiredTypes.has(wmType)
 }
@@ -229,7 +219,7 @@ for (const m of MODULES) for (const t of m.widgetTypes) moduleByWidget.set(t, m)
 // Opt-in widget types start out removed, so a widget placed while the stash
 // reader was on stays off after a restart with it off (addModule clears it).
 // woke-market: a dev build's separate Market window, folded into Market's tabs.
-// Retired modules (RETIRED_MODULES) count as removed for good.
+// Deleted tools (DELETED_TYPES) count as removed for good.
 const removedTypes = reactive(new Set<string>(['woke-net-worth', 'woke-market', ...retiredTypes]))
 const optInIds = reactive(new Set<string>())
 

@@ -8,7 +8,7 @@ import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
 import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
-import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
+import { ScreenScanner, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
 import { TreeOverlay } from './tree-overlay'
@@ -106,7 +106,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   // library) instead of a stale copy in a default folder.
   poeWindow.onAttach(() => { gameLog.gameStarted().catch(() => {}) })
   let runeshapeScanner: ScreenScanner | null = null
-  for (const kind of [MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN]) {
+  for (const kind of [ESSENCE_SCAN, RUNESHAPE_SCAN]) {
     const scanner = new ScreenScanner(server, logger, poeWindow, kind)
     if (kind === RUNESHAPE_SCAN) runeshapeScanner = scanner
     const topic = kind.topic
@@ -118,10 +118,9 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     })
     registerWokeHandler(`${topic}-stop`, async () => scanner.stop())
     registerWokeHandler(`${topic}-reread`, async () => scanner.reread())
-    registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, rolling: scanner.isRolling, auto: scanner.isAuto }))
+    registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, auto: scanner.isAuto }))
     registerWokeHandler(`${topic}-auto-start`, async () => await scanner.autoStart())
     registerWokeHandler(`${topic}-auto-stop`, async () => scanner.autoStop())
-    if (kind.canRoll && topic === 'map-scan') registerWokeHandler('map-scan-roll', async () => await scanner.roll())
   }
   registerWokeHandler('essence-scan-once', async () => await readAllEssenceLabels(poeWindow))
   // Expedition Solver's scan area: set by hand, or back to the built-in place.

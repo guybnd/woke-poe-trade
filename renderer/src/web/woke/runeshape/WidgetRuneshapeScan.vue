@@ -556,7 +556,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-/* The two scan tiles, as Map mods' (MapScanBox): lit gold while running,
+/* The two scan tiles: lit gold while running,
    the light inside. Hover only lights the edge. */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px var(--w-pad) 2px; }
 .tile {

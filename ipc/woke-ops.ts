@@ -18,7 +18,7 @@ interface Op<A, R> { args: A, result: R }
 export interface ScanArea { x: number, y: number, width: number, height: number }
 
 type Ok = boolean
-type ScanStatus = { running: boolean, paused?: boolean, rolling?: boolean, auto?: boolean }
+type ScanStatus = { running: boolean, paused?: boolean, auto?: boolean }
 type PobArgs = { dir?: string, relPath: string }
 type FilterDir = { dir?: string }
 type DocKey = { collection: string, key: string }
@@ -253,13 +253,6 @@ export interface WokeOps {
   'ui-trace': Op<{ text: string }, Ok>
 
   // Screen readers
-  'map-scan-start': Op<NoArgs, ScanStatus>
-  'map-scan-stop': Op<NoArgs, ScanStatus>
-  'map-scan-reread': Op<NoArgs, { ok: true }>
-  'map-scan-status': Op<NoArgs, ScanStatus>
-  'map-scan-auto-start': Op<NoArgs, ScanStatus>
-  'map-scan-auto-stop': Op<NoArgs, ScanStatus>
-  'map-scan-roll': Op<NoArgs, { running: boolean, rolling: boolean }>
   'essence-scan-start': Op<NoArgs, ScanStatus>
   'essence-scan-stop': Op<NoArgs, ScanStatus>
   'essence-scan-reread': Op<NoArgs, { ok: true }>

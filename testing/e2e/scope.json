@@ -579,13 +579,6 @@
    "renderer/public/data/poe2/trials.json",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "map-mods-scan.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/map-mods/",
-   "renderer/src/web/woke/search/",
-   "renderer/src/web/woke/settings/"
-  ],
   "map-mods-poe2-planner.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/public/data/poe2/waystone-mods.json"
@@ -611,11 +604,6 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/map-mods/"
-  ],
-  "map-scan.spec.ts": [
-   "main/src/woke/map-scan-vision.ts",
-   "main/src/woke/map-scan.ts",
    "renderer/src/web/woke/map-mods/"
   ],
   "map-toast-mechanics.spec.ts": [

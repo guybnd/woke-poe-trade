@@ -22,7 +22,7 @@ keyboard/mouse hook swapped for a fake game (`fake-host/game.ts`):
 - a game window with focus and a screen (any PNG),
 - a keyboard: keys the app presses are recorded; Ctrl+C copies the hovered
   item, chat lines and stash searches typed by the app are collected,
-- a mouse the app's hook sees (dock icon hovers, map scan cursor),
+- a mouse the app's hook sees (dock icon hovers, essence scan cursor),
 - a Client.txt the tests append to,
 - a clipboard,
 - poe.ninja and the trade site answered from `fixtures/http`.
@@ -31,11 +31,9 @@ The built overlay (`renderer/dist`) runs in Chromium against it, as it would
 inside Electron. Each test boots the overlay with the widgets it needs:
 
 ```ts
-test('Alt+S scans the hovered map', async ({ overlay }) => {
-  await overlay.boot({ widgets: [{ wmType: 'woke-map-scan' }] })
-  await overlay.showScreen('screens/map-real-07.png')
-  await overlay.moveMouse(605, 810)
-  await overlay.pressHotkey('Alt + S')
+test('Alt+M checks the hovered map', async ({ overlay }) => {
+  await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
+  await overlay.copyItem('items/map-rare-t16-deadly.txt', 'Alt + M')
   await expect(overlay.page.getByText('Risky')).toBeVisible()
 })
 ```
@@ -114,8 +112,6 @@ a test's second try; locally, add `--trace on`.
 
 - Two essence screenshots have a monster health bar over the label and read
   wrong; their `.json` has `knownMiss`, and the test expects the miss.
-- Map scan reads from the first property line down, so the tier in the
-  header ("Map (Tier 16)") isn't read or checked.
 - 31 map mods can't be put in a stash search (every word of them is also in
   another mod). `renderer/test/woke/map-mods.test.ts` keeps the list from
   growing.

@@ -159,7 +159,6 @@
  "map-history-2": {"from": "landing-scenes--poe2-maps-this-evening", "crop": "woke-session-analytics"},
  "map-check-1": {"from": "landing-scenes--poe1-map-check-rated"},
  "map-check-2": {"from": "landing-website--poe2-waystone"},
- "map-scan-1": {"from": "landing--hl-map-scan", "crop": [0, 165, 690, 540]},
  "map-regex-1": {"from": "landing--hl-regex-maker", "crop": [470, 110, 970, 650]},
  "map-regex-2": {"from": "poe2-map-mods-presets--poe2-map-mods-presets-cursed-bad", "crop": [470, 88, 972, 940]},
  "planner-1": {"from": "map-mods-bonuses--map-mods-planner"},

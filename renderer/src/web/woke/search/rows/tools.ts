@@ -11,7 +11,7 @@ import { bestName, searchNamed } from '../search'
 
 // Old names of tools folded into another: searching one finds the tool now.
 const TOOL_ALIASES: Record<string, string[]> = {
-  [MAP_MODS_TYPE]: ['Map scan', 'Map check', 'Map planner']
+  [MAP_MODS_TYPE]: ['Map check', 'Map planner']
 }
 
 /** Rows found by their name or an alias. */

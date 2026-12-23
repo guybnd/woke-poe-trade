@@ -11,7 +11,7 @@ import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loo
 import { addEssenceScanWidget } from './woke/essence-scan/widget'
 import { addRuneshapeScanWidget, moveRuneshapeKeys } from './woke/runeshape/widget'
 import type { RuneshapeScanWidget } from './woke/runeshape/widget'
-import { ensureWokeConfig, renameOldDefaultTitles, isModuleOn, WOKE_CONFIG_VERSION } from './woke/modules'
+import { ensureWokeConfig, renameOldDefaultTitles, isModuleOn, isRetiredWidgetType, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
 import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './woke/death-recap/widget'
 import { SESSION_STORY_TYPE, initSessionStoryWidget } from './woke/session-story/widget'
@@ -33,7 +33,6 @@ import { carryRewordedRatings } from './woke/map-mods/rules'
 import type { ModRating } from './woke/map-mods/rules'
 import { movePopupsToNewSpot } from './woke/ui/window-anchor'
 import { foldMarketWindow } from './woke/market/widget'
-import { foldMapScan } from './woke/map-mods/scan'
 import type { WokeModulesConfig } from './woke/modules'
 import type { ItemCheckWidget } from './item-check/widget'
 import { registry as widgetRegistry } from './overlay/widget-registry.js'
@@ -327,6 +326,14 @@ function upgradeConfig (_config: Config): Config {
 
   bringUpToDate(config, wmType => defaultConfig().widgets.find(w => w.wmType === wmType))
   const priceCheck = config.widgets.find(w => w.wmType === 'price-check') as widget.PriceCheckWidget
+  // woke: the keys of tools that are gone would still count as taken below.
+  for (const w of config.widgets) {
+    if (isRetiredWidgetType(w.wmType)) for (const k of Object.keys(w)) if (/hotkey|key$/i.test(k)) w[k] = undefined
+    // Map scan's, on Map mods.
+    if (w.wmType === 'woke-map-mods') { delete w.scanHotkey; delete w.scanRollHotkey; delete w.scanAlertOnPass }
+    // The stash outlines', on Flips.
+    if (w.wmType === 'woke-scarab-flip') { delete w.stashHotkey; delete w.stashTotals }
+  }
   // woke: item lookup bookmarks.
   {
     const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as ItemCheckWidget
@@ -443,16 +450,6 @@ function upgradeConfig (_config: Config): Config {
   // woke: Market is one window with Prices, Movers and Watchlist tabs, opening on Prices.
   if ((modules.woke?.version ?? 0) < 3) {
     foldMarketWindow(config.widgets as unknown as Array<Record<string, unknown> & { wmId: number, wmType: string }>)
-  }
-  // woke: the stash outlines are gone. Their key would still count as taken
-  // when another tool looks for a free one.
-  for (const w of config.widgets as Array<{ wmType: string, stashHotkey?: unknown, stashTotals?: unknown }>) {
-    if (w.wmType === 'woke-scarab-flip') { delete w.stashHotkey; delete w.stashTotals }
-  }
-  // woke: Map scan is part of Map mods; its keys move there once.
-  // A config with no woke block (APT's own) has never had a Map scan window.
-  if (modules.woke && (modules.woke.version ?? 0) < 4) {
-    foldMapScan(config as unknown as Parameters<typeof foldMapScan>[0])
   }
   // woke: the Forbidden pair finder is the Jewel searcher's Forbidden tab now
   // (the Megalomaniac searcher grew tabs). Someone who had the Megalomaniac

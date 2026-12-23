@@ -31,8 +31,6 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-challenges.hotkey': 'Shows or hides the challenge guide. You can scroll and tick right away.',
   'woke-map-mods.hotkey': BY_ID['map-check-default'],
   'woke-map-mods.regexHotkey': 'Types your map search into the open stash, so the maps it matches light up.',
-  'woke-map-mods.scanHotkey': 'Starts or stops map scan: hover any map and its verdict shows beside it, with no key press per map.',
-  'woke-map-mods.scanRollHotkey': 'Locks map scan onto the map under your mouse and reads it again after each reroll. Press it again to stop.',
   'woke-session-story.chipKey': 'Closes the small card that sums up the map you just ran.',
   'woke-drop-counter.hotkey': 'Adds one to the count of the item under your mouse. A new item gets its own line.',
   'woke-craft.hotkey': 'Opens Craft with the item under your mouse: its tiers, free slots, and what each currency can add, with chances.',

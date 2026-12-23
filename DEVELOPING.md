@@ -292,7 +292,7 @@ game patch for saved search stamps (`GAME_PATCH` in
 
 `npm run package` in `main/` unpacks the OCR files (`main/ocr-files`, Brotli,
 hashes in `manifest.json`) into `main/build/cv-ocr` first
-(`build/unpack-ocr.mjs`), so map scan, essence scan and death recap work out
+(`build/unpack-ocr.mjs`), so essence scan and death recap work out
 of the box. An installed app that lost them downloads the same packed files
 from its own release tag, so never move or rename `main/ocr-files`. To change
 one, run `node ocr-files/pack.mjs <folder with the plain files>`.

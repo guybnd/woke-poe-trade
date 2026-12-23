@@ -3,7 +3,7 @@ import * as Comlink from 'comlink'
 import nodeEndpoint from 'comlink/dist/umd/node-adapter'
 import * as Bindings from './wasm-bindings'
 import { ImageData } from './utils'
-import { scanTooltip, scanAreaModList, ocrLine } from '../woke/map-scan-vision'
+import { scanAreaModList, ocrLine } from '../woke/map-scan-vision'
 import type { ScanOptions, LineImage } from '../woke/map-scan-vision'
 import { scanEssenceLabel, scanAllEssenceLabels } from '../woke/essence-scan-vision'
 import { scanRuneshape, readTooltipText } from '../woke/runeshape-scan-vision'
@@ -33,12 +33,7 @@ const WorkerBody = {
     }).catch(() => {})
     await load
   },
-  // woke map scan mode
-  async scanMapTooltip (screenshot: ImageData, opts: ScanOptions) {
-    await _changeLangPromise
-    return scanTooltip(screenshot, opts)
-  },
-  // woke map scan: OCR some of a tooltip's lines (main splits them across workers)
+  // woke scans: OCR a tooltip's lines
   async ocrLines (lines: LineImage[]) {
     await _changeLangPromise
     return lines.map(ocrLine)
