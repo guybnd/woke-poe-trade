@@ -8,7 +8,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use woke_net::table::detail::{Altar, EldritchMark, LineKind, ModLine};
 use woke_net::table::tip::mod_text;
-use woke_price::filters::pseudo::cluster::{ClusterSpot, Side, cluster_spots, size_of};
+use woke_price::filters::pseudo::cluster::{ClusterSpot, cluster_spots, size_of};
+use woke_price::filters::types::Side;
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 

@@ -2,6 +2,7 @@
 //! the logic behind the listing table. Nothing here draws or reads settings:
 //! the caller passes in what it needs.
 
+pub mod art;
 pub mod client;
 pub mod http;
 pub mod job;

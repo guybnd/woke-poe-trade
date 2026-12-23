@@ -1,6 +1,6 @@
 //! The game's own interface art: loading, and the ways CSS draws it that gpui
 //! has no word for (border-image, tiled backgrounds).
-use gpui::{Bounds, Corners, Pixels, RenderImage, Window, bounds, point, px, size};
+use gpui::{App, Bounds, Corners, Pixels, RenderImage, SharedString, Window, bounds, point, px, size};
 use image::Frame;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -18,23 +18,43 @@ pub fn image(path: &str) -> Option<Arc<RenderImage>> {
     if let Some(known) = LOADED.lock().unwrap().get(path) {
         return known.clone();
     }
-    let read = || {
-        let bytes = std::fs::read(ROOT.get()?.join("images").join(path)).ok()?;
-        let mut pixels = image::load_from_memory(&bytes).ok()?.into_rgba8();
-        // A 1px wide strip would blend with its neighbours in the texture when stretched.
-        if pixels.width() == 1 {
-            let strip = pixels;
-            pixels = image::RgbaImage::from_fn(8, strip.height(), |_, y| *strip.get_pixel(0, y));
-        }
-        // gpui draws BGRA.
-        for p in pixels.chunks_exact_mut(4) {
-            p.swap(0, 2);
-        }
-        Some(Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
-    };
-    let loaded = read();
+    let loaded = ROOT.get().and_then(|r| std::fs::read(r.join("images").join(path)).ok()).and_then(|b| decode(&b));
     LOADED.lock().unwrap().insert(path.into(), loaded.clone());
     loaded
+}
+
+fn decode(bytes: &[u8]) -> Option<Arc<RenderImage>> {
+    let mut pixels = image::load_from_memory(bytes).ok()?.into_rgba8();
+    // A 1px wide strip would blend with its neighbours in the texture when stretched.
+    if pixels.width() == 1 {
+        let strip = pixels;
+        pixels = image::RgbaImage::from_fn(8, strip.height(), |_, y| *strip.get_pixel(0, y));
+    }
+    // gpui draws BGRA.
+    for p in pixels.chunks_exact_mut(4) {
+        p.swap(0, 2);
+    }
+    Some(Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
+}
+
+type Fetch = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+static FETCH: OnceLock<Fetch> = OnceLock::new();
+/// How item pictures are had: from a folder, else the game's site. Called off the drawing thread.
+pub fn set_fetch(fetch: impl Fn(&str) -> Option<Vec<u8>> + Send + Sync + 'static) {
+    let _ = FETCH.set(Box::new(fetch));
+}
+
+struct Web;
+impl gpui::Asset for Web {
+    type Source = SharedString;
+    type Output = Option<Arc<RenderImage>>;
+    fn load(url: SharedString, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        async move { decode(&FETCH.get()?(&url)?) }
+    }
+}
+/// An item's picture by its address; `None` until it's in, then the view is drawn again.
+pub fn web(url: &str, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
+    window.use_asset::<Web>(&SharedString::from(url.to_owned()), cx).flatten()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

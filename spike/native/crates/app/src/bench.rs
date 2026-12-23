@@ -1,6 +1,5 @@
 //! Times item text to drawn window for every item in a folder, off screen.
 use crate::overlay::Books;
-use crate::paths;
 use gpui::*;
 use std::time::{Duration, Instant};
 use woke_core::Game;
@@ -19,7 +18,7 @@ pub fn run(args: &[String]) {
     files.sort();
     let shots = args.get(2).cloned();
     gpui_platform::application().run(move |cx| {
-        woke_ui::init(&paths::assets(), cx);
+        crate::overlay::start(true, cx);
         let t = Instant::now();
         let books = Books::read(game).expect("data");
         println!("data {:.1} ms", ms(t.elapsed()));

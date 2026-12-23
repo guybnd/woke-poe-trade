@@ -2,10 +2,11 @@
 use super::numbers::Num;
 use super::Panel;
 use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
+use woke_core::data::Namespace;
 use woke_core::parser::item::ItemRarity;
 use woke_price::*;
 use woke_ui::theme::*;
-use woke_ui::widgets::{chip, picture, tip};
+use woke_ui::widgets::{chip, item_picture, picture, tip};
 
 /// The title's words for a trade category.
 fn category_name(id: &str) -> &'static str {
@@ -121,7 +122,7 @@ impl Panel {
             };
             out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip("Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)."))
                 .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).min_w(px(66.)).justify_center()
-                .child(caption("CORRUPTED")).child(self.orb("Vaal Orb", 0xb03a2e)).child(div().min_w(px(26.)).text_center().child(word))
+                .child(caption("CORRUPTED")).child(self.orb("Vaal Orb", 16.)).child(div().min_w(px(26.)).text_center().child(word))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(k) = &mut this.preset_mut().filters.corrupted {
                         k.search = match k.search {
@@ -154,16 +155,16 @@ impl Panel {
                 })).into_any_element());
         }
         if let Some(r) = &f.rarity && self.item.rarity != Some(ItemRarity::Unique) {
+            let poe2 = self.data.is_poe2();
             let (word, ink, orb) = match r.value.as_str() {
-                _ if r.disabled => ("Any", None, 0xb08a4a),
-                "normal" => ("Normal", Some(NORMAL), 0x9a9a9a),
-                "magic" => ("Magic", Some(MAGIC), 0x5a6ad0),
-                "rare" => ("Rare", Some(RARE), 0xc8b04a),
-                _ => ("Any", None, 0xb08a4a),
+                "normal" if !r.disabled => ("Normal", Some(NORMAL), if poe2 { "Orb of Annulment" } else { "Orb of Scouring" }),
+                "magic" if !r.disabled => ("Magic", Some(MAGIC), if poe2 { "Orb of Transmutation" } else { "Orb of Alteration" }),
+                "rare" if !r.disabled => ("Rare", Some(RARE), "Orb of Alchemy"),
+                _ => ("Any", None, "Chaos Orb"),
             };
             out.push(chip("rarity", ink.is_some()).relative().tooltip(tip("Rarity filter. Click to change: Any, Normal, Magic, Rare."))
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
-                .child(self.orb("rarity", orb)).child(div().min_w(px(40.)).text_center().child(word))
+                .child(self.orb(orb, 16.)).child(div().min_w(px(40.)).text_center().child(word))
                 .on_click(cx.listener(|this, _, _, cx| { this.next_rarity(); this.changed(cx) })).into_any_element());
         }
         // Lit means: this one only.
@@ -193,9 +194,12 @@ impl Panel {
         out
     }
 
-    /// An orb's picture comes with the prices; until then its colour.
-    fn orb(&self, _name: &str, colour: u32) -> AnyElement {
-        div().flex_none().size(px(12.)).mx(px(2.)).rounded_full().bg(vertical(c(colour), ca(colour, 0.45))).border_1().border_color(ca(0, 0.6)).into_any_element()
+    /// A currency's picture by its name.
+    pub(crate) fn orb(&self, name: &str, size: f32) -> AnyElement {
+        match self.data.items_by_ref(Namespace::Item, name).and_then(|i| i.first().map(|i| i.icon.clone())) {
+            Some(icon) => item_picture(&icon, size),
+            None => div().flex_none().size(px(size)).into_any_element(),
+        }
     }
 
     fn next_rarity(&mut self) {

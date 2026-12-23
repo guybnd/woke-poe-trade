@@ -236,7 +236,7 @@ impl ItemTip {
         };
 
         let mut blocks = vec![];
-        let mut lines = |l: Vec<Rc<Rich>>, blocks: &mut Vec<Block>| if !l.is_empty() { blocks.push(Block::Lines(l)) };
+        let lines = |l: Vec<Rc<Rich>>, blocks: &mut Vec<Block>| if !l.is_empty() { blocks.push(Block::Lines(l)) };
         lines(detail.props.iter().map(|l| line(l.iter().flat_map(|p| part(p, true)).collect())).collect(), &mut blocks);
         if !detail.requires.is_empty() { lines(vec![line(detail.requires.iter().flat_map(|p| part(p, false)).collect())], &mut blocks) }
         let groups: Vec<Vec<char>> = tip.sockets.to_lowercase().split(' ').map(|g| g.chars().filter(|c| "rgbw".contains(*c)).collect()).filter(|g: &Vec<char>| !g.is_empty()).collect();

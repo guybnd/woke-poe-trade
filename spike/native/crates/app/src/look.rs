@@ -1,6 +1,5 @@
 //! `woke-app look <poe1|poe2> <item.txt> <out.png> [height]`: one real check with its trade search, drawn off screen.
 use crate::overlay::{Books, market};
-use crate::paths;
 use gpui::*;
 use std::time::Duration;
 use woke_core::Game;
@@ -11,7 +10,7 @@ pub fn run(args: &[String]) {
     let (file, out) = (args[1].clone(), args[2].clone());
     let height = args.get(3).and_then(|h| h.parse().ok()).unwrap_or(1000.);
     gpui_platform::application().run(move |cx| {
-        woke_ui::init(&paths::assets(), cx);
+        crate::overlay::start(false, cx);
         let books = Books::read(game).expect("data");
         let market = market(game == Game::Poe2, || ()).expect("trade client");
         let full = size(px(woke_panel::WIDTH), px(height));

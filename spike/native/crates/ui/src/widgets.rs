@@ -45,6 +45,13 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
 }
 
+/// An item's picture: the game's own (`/images/…`) or from its site, empty until it's in.
+pub fn item_picture(icon: &str, size: f32) -> AnyElement {
+    if let Some(own) = icon.strip_prefix("/images/") { return picture(own, size) }
+    let url: SharedString = icon.to_owned().into();
+    let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| super::art::web(&url, w, cx).map(Ok)));
+    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
+}
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
         Some(img) => gpui::img(img).w(px(size)).h(px(size)).flex_none().into_any_element(),

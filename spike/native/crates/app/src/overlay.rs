@@ -8,6 +8,8 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
+use woke_net::art::Pictures;
+use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
 use woke_panel::{Kit, Market, Panel, PanelEvent};
@@ -228,6 +230,14 @@ impl Render for Overlay {
     }
 }
 
+/// Fonts, art, and where item pictures come from.
+pub fn start(offline: bool, cx: &mut App) {
+    woke_ui::init(&paths::assets(), cx);
+    let http = if offline { None } else { WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>) };
+    let pictures = Pictures { dir: paths::kept().join("pictures"), http };
+    woke_ui::art::set_fetch(move |url| pictures.get(url));
+}
+
 pub fn run(args: &[String]) {
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let log = args.iter().any(|a| a == "--log");
@@ -235,7 +245,7 @@ pub fn run(args: &[String]) {
     // A stand-in window's title, for tests.
     let titles = after("--title").map_or_else(|| vec!["Path of Exile".into(), "Path of Exile 2".into()], |t| vec![t]);
     gpui_platform::application().run(move |cx| {
-        woke_ui::init(&paths::assets(), cx);
+        start(offline, cx);
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let opening = cx.open_window(WindowOptions {

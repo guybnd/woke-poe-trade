@@ -8,11 +8,12 @@ use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
 use woke_panel::item_tip::{has_item_tip, item_tip, set_data_root};
 
-struct Sheet(Vec<AnyView>);
+struct Sheet { tips: Vec<AnyView>, wide: f32, up: f32 }
 impl Render for Sheet {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        // Each tooltip brings its own gap round it.
-        div().size_full().bg(rgb(0x14181c)).flex().flex_wrap().items_start().content_start().p(px(1.)).children(self.0.clone())
+        // Each tooltip brings its own 15px round it: 16px between them in all.
+        div().size_full().overflow_hidden().bg(rgb(0x14181c)).child(div().absolute().left_0().top(px(-self.up)).w(px(self.wide)).flex().flex_wrap().items_start().content_start().pt(px(1.)).pl(px(1.)).pr(px(15.))
+            .children(self.tips.iter().map(|t| div().mr(px(-14.)).mb(px(-14.)).child(t.clone()))))
     }
 }
 
@@ -32,7 +33,7 @@ fn main() {
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
-        }, |_, cx| cx.new(|_| Sheet(vec![])));
+        }, move |_, cx| cx.new(|_| Sheet { tips: vec![], wide: full.width.into(), up: 0. }));
         cx.spawn(async move |cx| {
             let win: AnyWindowHandle = opening.await.unwrap().into();
             win.update(cx, |_, w, _| w.resize(full)).unwrap();
@@ -47,16 +48,28 @@ fn main() {
                     tips.push(item_tip(data.clone(), Arc::new(item))(w, cx));
                     println!("{name}: {:.1} ms", t.elapsed().as_secs_f64() * 1000.);
                 }
-                view.downcast::<Sheet>().unwrap().update(cx, |s, cx| { s.0 = tips; cx.notify() });
+                view.downcast::<Sheet>().unwrap().update(cx, |s, cx| { s.tips = tips; cx.notify() });
             }).unwrap();
-            for pass in 0..3 {
+            // A window can't be taller than the screen: drawn in strips and put together.
+            let strip = 800.;
+            let (wide, high) = ((f32::from(full.width) * scale) as u32, (f32::from(full.height) * scale) as u32);
+            let mut sheet = image::RgbaImage::new(wide, high);
+            let mut up = 0.;
+            while up < f32::from(full.height) {
                 let t = Instant::now();
-                win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
-                println!("draw {pass}: {:.1} ms", t.elapsed().as_secs_f64() * 1000.);
+                win.update(cx, |view, w, cx| {
+                    view.downcast::<Sheet>().unwrap().update(cx, |s, _| s.up = up);
+                    w.refresh();
+                    w.draw(cx).clear(cx);
+                }).unwrap();
+                println!("draw at {up}: {:.1} ms", t.elapsed().as_secs_f64() * 1000.);
+                let part = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
+                let part = image::imageops::crop_imm(&part, 0, 0, wide, (strip * scale) as u32).to_image();
+                image::imageops::replace(&mut sheet, &part, 0, (up * scale) as i64);
+                up += strip;
             }
-            let img = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
-            img.save(&out).unwrap();
-            println!("saved {out} {}x{}", img.width(), img.height());
+            sheet.save(&out).unwrap();
+            println!("saved {out} {wide}x{high}");
             cx.update(|cx| cx.quit());
         }).detach();
     });

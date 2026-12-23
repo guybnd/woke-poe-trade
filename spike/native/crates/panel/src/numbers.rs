@@ -8,7 +8,7 @@ use woke_price::look::order::is_socket_box;
 use woke_price::look::slider::{self, End};
 use woke_price::*;
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::tip;
 
 /// The header's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -258,7 +258,6 @@ impl Panel {
             Num::AreaLevel => "Area Level:",
             Num::SentinelCharge => "Charge:",
             Num::Sockets => "",
-            Num::ItemLevel if both => "iLvl \u{2265}",
             Num::ItemLevel => "iLvl",
             Num::RequiredLevel => "Req \u{2264}",
             Num::Stock => "Stock:",
@@ -291,7 +290,8 @@ impl Panel {
             .on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx)))
             .child(div().id("word").pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit_num(n, |f| f.disabled = !f.disabled); this.changed(cx) }))
-                .map(|d| if n == Num::Sockets { d.child(picture("currency/artificers-orb.png", 18.)) } else { d.child(word) }))
+                .map(|d| if n == Num::Sockets { d.child(self.orb("Artificer's Orb", 18.)) } else { d.child(word) })
+                .when(both && n == Num::ItemLevel, |d| d.flex().gap(px(3.)).child(div().font_family(NUM).child("\u{2265}"))))
             .when(both, |d| d.child(div().id("swap").px(px(2.)).cursor_pointer().text_color(FAINT).hover(|s| s.text_color(GOLD_HI))
                 .tooltip(tip(if n == Num::RequiredLevel { "Swap to item level" } else { "Swap to level requirement" }))
                 .child(icon('\u{f362}', px(9.)))

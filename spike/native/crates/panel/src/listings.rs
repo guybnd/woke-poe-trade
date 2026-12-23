@@ -21,7 +21,7 @@ use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::*;
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::{item_picture, picture, tip};
 
 /// The trade site and today's prices, shared by every check.
 #[derive(Clone)]
@@ -541,7 +541,10 @@ impl Panel {
                 let s = socket_summary(&x.listed_item);
                 div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).child(s).into_any_element()
             }
-            _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().map(|r| div().size(px(9.)).mx(px(3.)).rounded_full().map(|d| if r.name.is_some() { d.bg(DIM) } else { d.border_1().border_color(DIM) }))).into_any_element(),
+            _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().map(|r| match &r.icon {
+                Some(icon) => item_picture(icon, 16.),
+                None => div().size(px(9.)).mx(px(3.)).rounded_full().border_1().border_color(DIM).when(r.name.is_some(), |d| d.bg(DIM)).into_any_element(),
+            })).into_any_element(),
         }, stats, last.into_any_element())
             .id(("listing", i)).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
             .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))

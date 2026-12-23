@@ -1,5 +1,7 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
+pub mod bulk_table;
+pub mod chart;
 mod details;
 mod edits;
 mod header;
@@ -7,7 +9,9 @@ pub mod item_tip;
 mod list;
 mod listings;
 mod menu;
+pub mod ninja;
 mod numbers;
+pub mod rate_chip;
 mod row;
 mod slider;
 mod window;
