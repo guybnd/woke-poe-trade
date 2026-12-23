@@ -21,6 +21,8 @@ async function openSetup (overlay: Overlay, opts: { app: 'poe1' | 'poe2', poe1?:
   // A new profile: no league, no tool choice.
   await overlay.boot({ firstRun: true, game: opts.app, patch: c => { delete c.leagueId; delete c.woke.poe2; delete c.woke.leagues } })
   app.setup.logs = { poe1: opts.poe1 === false ? [] : [POE1_LOG], poe2: opts.poe2 === false ? [] : [POE2_LOG] }
+  // The setup window's own size (main/src/woke/setup.ts).
+  await page.setViewportSize({ width: 820, height: 600 })
   await page.goto(`${app.url}#setup`)
   await page.reload()
   await expect(game(page, 'Automatic')).toBeVisible()
@@ -67,6 +69,7 @@ test('Path of Exile 2 picked while the app runs for PoE 1: every step is PoE 2\'
   await game(page, 'Path of Exile 2').click()
   await expect(page.getByRole('heading', { name: 'Where is Path of Exile 2?' })).toBeVisible()
   await expect(page.getByText(POE2_LOG)).toBeVisible()
+  await overlay.snap('setup game, PoE 2 picked')
   // The PoE 1 app keeps its own hotkeys and Client.txt meanwhile.
   app.clearReceived()
   await expectPoe2(page)
