@@ -1,4 +1,5 @@
 // What a pull request tests (testing/tools/ci-scope.mjs, testing/e2e/scope.json).
+import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'
@@ -30,10 +31,10 @@ describe('the spec map', () => {
   })
 
   it('calls a fixture unit-only when nothing in testing/ names it', () => {
-    const code = (fs.readdirSync(path.join(ROOT, 'testing'), { recursive: true }) as string[])
-      .map(f => f.replace(/\\/g, '/'))
-      .filter(f => /\.(ts|mjs|js|json)$/.test(f) && !/(^|\/)node_modules\/|^fixtures\/|^\.cache\/|^(tools\/ci-scope\.mjs|main\/ci-scope\.test\.ts)$/.test(f))
-      .map(f => fs.readFileSync(path.join(ROOT, 'testing', f), 'utf8'))
+    // Git's own list: builds and reports in testing/ quote the app's data.
+    const code = execFileSync('git', ['ls-files', 'testing'], { cwd: ROOT, encoding: 'utf8' }).split('\n')
+      .filter(f => /\.(ts|mjs|js|json)$/.test(f) && !/^testing\/(fixtures\/|tools\/ci-scope\.mjs$|main\/ci-scope\.test\.ts$)/.test(f))
+      .map(f => path.join(ROOT, f)).filter(f => fs.existsSync(f)).map(f => fs.readFileSync(f, 'utf8'))
     expect(code.length).toBeGreaterThan(200)
     for (const f of UNIT_FIXTURES as string[]) {
       expect(fs.existsSync(path.join(ROOT, f)), f).toBe(true)
@@ -90,8 +91,8 @@ describe('a pull request', () => {
     expect(scope(['.github/workflows/release.yml']).e2e).toBe('all')
     expect(scope(['.github/actions/fake-game-setup/action.yml']).e2e).toBe('all')
     expect(scope(['scripts/game-data/source.mjs'])).toEqual({ e2e: 'all', unit: 'all' })
-    // The fake game: every overlay test, and no unit test imports it.
-    expect(scope(['testing/fake-host/app.ts'])).toEqual({ e2e: 'all', unit: [] })
+    // No unit test imports the fake game; the map says which overlay tests it runs.
+    expect(scope(['testing/fake-host/game.ts']).unit).toEqual([])
   })
 
   it('a parser change runs the specs that copy items', () => {
@@ -134,7 +135,7 @@ describe('the website check', () => {
   // test.yml runs it for docs/ and the few app files the site reads.
   it('runs for every app file the website reads', () => {
     expect(appReads()).toEqual([...APP_FILES].sort())
-    const site = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split('\n').filter(l => l.includes('site=true ;;'))
+    const site = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split('\n').filter(l => /\bsite=true\b.*;;/.test(l))
       .flatMap(l => l.trim().split(')')[0].split('|'))
     for (const f of APP_FILES as string[]) expect(site.some(p => p.endsWith('*') ? f.startsWith(p.slice(0, -1)) : f === p), f).toBe(true)
   })
