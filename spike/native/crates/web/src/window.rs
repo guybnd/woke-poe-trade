@@ -2,7 +2,6 @@
 //! browser's processes off when it closes.
 use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_page, is_signed_in_page, loader};
 use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -347,16 +346,15 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
     }
 }
 
-/// After each of the site's own pages, past the sign-in one: its login cookie,
-/// told once per value.
+/// After each of the site's own pages, past the sign-in one: its login cookie.
+/// Again each time, as signing in may keep a visitor's cookie and change whose it is.
 unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> Result<()> {
-    let told = Rc::new(RefCell::new(String::new()));
     let mut token = 0;
     unsafe {
         let loaded = NavigationCompletedEventHandler::create(Box::new(move |view, _| {
             let Some(view) = view else { return Ok(()) };
             if !is_signed_in_page(&text(|p| view.Source(p))?, &site) { return Ok(()) }
-            let (name, told) = (name.clone(), told.clone());
+            let name = name.clone();
             let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
                 done?;
                 let Some(list) = list else { return Ok(()) };
@@ -366,9 +364,7 @@ unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> R
                     let cookie = list.GetValueAtIndex(i)?;
                     if text(|p| cookie.Name(p))? != name { continue }
                     let value = text(|p| cookie.Value(p))?;
-                    if value.is_empty() || *told.borrow() == value { continue }
-                    *told.borrow_mut() = value.clone();
-                    tell(Event::Login(value));
+                    if !value.is_empty() { tell(Event::Login(value)) }
                 }
                 Ok(())
             }));

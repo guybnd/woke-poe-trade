@@ -55,6 +55,9 @@ pub struct Web {
     trade: Option<Window>,
     login: Option<Window>,
     signing_in: Arc<AtomicBool>,
+    /// The site is being asked whose a cookie is, and one that came meanwhile.
+    asking: bool,
+    next: Option<String>,
     tell: UnboundedSender<(u64, Event)>,
     count: u64,
 }
@@ -66,7 +69,7 @@ impl Web {
         cx.spawn(async move |this, cx| while let Some((id, e)) = heard.next().await {
             if this.update(cx, |this: &mut Web, cx| this.heard(id, e, cx)).is_err() { break }
         }).detach();
-        Web { settings: Settings::read(), client: None, trade: None, login: None, signing_in: Arc::default(), tell, count: 0 }
+        Web { settings: Settings::read(), client: None, trade: None, login: None, signing_in: Arc::default(), asking: false, next: None, tell, count: 0 }
     }
     /// What the panel draws by.
     pub fn for_panel(&self) -> woke_panel::Web {
@@ -140,14 +143,22 @@ impl Web {
 
     /// The site's cookie on one of its pages. A visitor has one too, so the site is asked whose it is.
     fn try_login(&mut self, id: u64, value: String, cx: &mut Context<Self>) {
+        if self.asking { self.next = Some(value); return }
         let (Some(client), Some(secret)) = (self.client.clone(), Secret::new(value)) else { return };
+        self.asking = true;
         let before = client.session();
         client.set_session(Some(&secret));
         let asked = { let c = client.clone(); cx.background_spawn(async move { c.account().wait() }) };
         cx.spawn(async move |this, cx| {
             let account = asked.await;
             let _ = this.update(cx, |this, cx| {
-                if !matches!(account, Ok(Account::In(_))) { return client.set_session(before.as_ref()) }
+                this.asking = false;
+                let next = this.next.take();
+                if !matches!(account, Ok(Account::In(_))) {
+                    client.set_session(before.as_ref());
+                    if let Some(value) = next { this.try_login(id, value, cx) }
+                    return;
+                }
                 // The site may have given a newer one with its answer.
                 let kept = client.session().unwrap_or(secret);
                 if let Err(e) = vault::save(&login_file(), kept.expose()) { cx.emit(WebEvent::Log(format!("the login isn't kept: {e}"))) }
