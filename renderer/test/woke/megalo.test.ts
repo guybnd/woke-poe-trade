@@ -31,10 +31,10 @@ describe('megalo tags', () => {
 })
 
 describe('notablePool', () => {
-  it('drops cluster keystones and splits wrapped lines', () => {
+  it('drops cluster keystones and joins a line that carries on the one before', () => {
     const pool = notablePool(NAMED)
     expect(pool.map(n => n.name)).not.toContain('Disciple of Kitava')
-    expect(pool.find(n => n.name === 'Purposeful Harbinger')!.stats).toEqual(['Auras from your Skills have 8% increased Effect on you for', 'each Herald affecting you, up to a maximum of 40%'])
+    expect(pool.find(n => n.name === 'Purposeful Harbinger')!.stats).toEqual(['Auras from your Skills have 8% increased Effect on you for each Herald affecting you, up to a maximum of 40%'])
   })
 })
 
