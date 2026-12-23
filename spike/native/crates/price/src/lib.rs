@@ -1,6 +1,7 @@
 //! The price check without its window: filters, presets and the trade site's
 //! request bodies. No drawing, no network, no Windows calls.
 
+pub mod actions;
 pub mod filters;
 pub mod look;
 pub mod tables;

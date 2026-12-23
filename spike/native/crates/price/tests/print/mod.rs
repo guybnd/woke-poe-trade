@@ -1,6 +1,7 @@
 //! Presets written the way the goldens write today's: TypeScript's names, and
 //! nothing for undefined, null, false, an empty box or an empty list.
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 use woke_core::parser::modifiers::StatSource;
 use woke_price::*;
 
@@ -10,7 +11,7 @@ fn n(v: f64) -> Value {
 }
 fn on(v: Option<f64>) -> Value { v.map_or(Value::Null, n) }
 
-fn plain(v: Value) -> Value {
+pub fn plain(v: Value) -> Value {
     match v {
         Value::Bool(false) => Value::Null,
         Value::Array(a) if a.is_empty() => Value::Null,
@@ -156,4 +157,35 @@ fn short(v: &Value) -> String {
         _ => v.to_string(),
     };
     s.chars().take(700).collect()
+}
+
+/// What was compared, and the first few that differ, by where they do.
+#[derive(Default)]
+pub struct Tally {
+    pub equal: usize,
+    pub not: usize,
+    wrong: BTreeMap<String, (usize, Vec<String>)>,
+}
+impl Tally {
+    pub fn check(&mut self, at: &str, found: Vec<(String, String)>) {
+        if found.is_empty() {
+            self.equal += 1;
+            return;
+        }
+        self.not += 1;
+        for (path, text) in found {
+            let w = self.wrong.entry(path).or_default();
+            w.0 += 1;
+            if w.1.len() < 3 { w.1.push(format!("{at}\n      {text}")) }
+        }
+    }
+    pub fn show(&self, what: &str) {
+        println!("{what}: {} equal, {} not", self.equal, self.not);
+        let mut wrong: Vec<_> = self.wrong.iter().collect();
+        wrong.sort_by_key(|(_, w)| std::cmp::Reverse(w.0));
+        for (path, (count, some)) in wrong {
+            println!("  {path}: {count}");
+            for s in some { println!("    {s}") }
+        }
+    }
 }

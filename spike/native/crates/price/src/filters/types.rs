@@ -94,7 +94,7 @@ pub struct TradeOptions {
 }
 
 /// `None` is a filter the item has no use for, so no chip and nothing sent.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ItemFilters {
     pub search_exact: SearchFilter,
     pub search_relaxed: Option<RelaxedSearch>,

@@ -56,7 +56,7 @@ impl Tables {
     }
 }
 
-fn read<T: for<'de> Deserialize<'de>>(folder: &Path, name: &str) -> Result<T, TableError> {
+pub(crate) fn read<T: for<'de> Deserialize<'de>>(folder: &Path, name: &str) -> Result<T, TableError> {
     let text = std::fs::read_to_string(folder.join(name)).map_err(|e| TableError(format!("{name}: {e}")))?;
     serde_json::from_str(&text).map_err(|e| TableError(format!("{name}: {e}")))
 }

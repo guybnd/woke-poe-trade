@@ -34,6 +34,10 @@ impl<'a> Env<'a> {
     pub fn new(data: &'a GameData, tables: &'a Tables, item: &'a ParsedItem, next: u32) -> Env<'a> {
         Env { data, tables, item, rare_auto_tick: true, next: Cell::new(next) }
     }
+    /// The first id not given out.
+    pub fn next_id(&self) -> u32 {
+        self.next.get()
+    }
     pub fn new_id(&self) -> RowId {
         let id = self.next.get();
         self.next.set(id + 1);

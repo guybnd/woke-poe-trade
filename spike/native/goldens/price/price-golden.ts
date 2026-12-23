@@ -34,7 +34,7 @@ import { tierBound } from '@/web/woke/price-insight/pseudo-split'
 import { wheelTop } from '@/web/woke/price-insight/mod-tip'
 import { highRoll } from '@/web/woke/price-insight/unique-roll'
 import { raisedBy } from '@/web/woke/price-insight/catalyst-filter'
-import { isBlankRareSearch, ninjaFitsSearch, skipsTopMods } from '@/web/woke/price-insight/search-scope'
+import { isBlankRareSearch, ninjaFitsSearch, skipsTopMods, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeRollOf, activeRollPreset, applyRollPreset, applyRollToFilter, canPickRoll, canUseHighRolls, canUseRollPresets } from '@/web/woke/price-insight/roll-presets'
 import { isBaseOn, toggleBase } from '@/web/woke/price-insight/base-preset'
 import { applyValueChanges, estimateWorth, valueChanges } from '@/web/woke/price-insight/mod-worth'
@@ -216,7 +216,7 @@ function scope (p: Panel) {
   const high = highRoll(stats, item)
   return plain({
     blankRare: isBlankRareSearch(item, p.filters, stats),
-    ninjaFits: ninjaFitsSearch(item, stats, p.filters.corrupted?.search, false, p.filters.addedMods),
+    ninjaFits: ninjaFitsSearch(item, stats, p.filters.corrupted?.search, socketColoursOn(p.filters), p.filters.addedMods),
     skipsTop: skipsTopMods(item, stats),
     highRoll: high && [high.pct, high.lines.map(f => p.indexOf(f))],
     magicClash: magicAffixClash(stats),

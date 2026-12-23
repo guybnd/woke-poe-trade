@@ -9,7 +9,7 @@ pub mod pseudo;
 pub mod resolve;
 pub mod round;
 pub mod stat_filters;
-mod tweaks;
+pub(crate) mod tweaks;
 pub mod types;
 pub mod wanted;
 

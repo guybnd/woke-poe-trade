@@ -6,46 +6,16 @@ mod print;
 #[allow(dead_code)]
 mod saved;
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use woke_core::{Game, GameData};
 use serde_json::Value;
+use print::Tally;
 use woke_price::tables::Tables;
 use woke_price::trade::{bulk, exchange_body, map_exchange, search_body};
 use woke_price::*;
 
 fn native() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder").to_path_buf()
-}
-
-#[derive(Default)]
-struct Tally {
-    equal: usize,
-    not: usize,
-    wrong: BTreeMap<String, (usize, Vec<String>)>,
-}
-impl Tally {
-    fn check(&mut self, at: &str, found: Vec<(String, String)>) {
-        if found.is_empty() {
-            self.equal += 1;
-            return;
-        }
-        self.not += 1;
-        for (path, text) in found {
-            let w = self.wrong.entry(path).or_default();
-            w.0 += 1;
-            if w.1.len() < 3 { w.1.push(format!("{at}\n      {text}")) }
-        }
-    }
-    fn show(&self, what: &str) {
-        println!("{what}: {} equal, {} not", self.equal, self.not);
-        let mut wrong: Vec<_> = self.wrong.iter().collect();
-        wrong.sort_by_key(|(_, w)| std::cmp::Reverse(w.0));
-        for (path, (count, some)) in wrong {
-            println!("  {path}: {count}");
-            for s in some { println!("    {s}") }
-        }
-    }
 }
 
 fn body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup], today: &Value) -> Vec<(String, String)> {

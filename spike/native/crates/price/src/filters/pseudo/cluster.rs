@@ -23,6 +23,16 @@ fn counts_for(row: &StatFilter) -> Option<f64> {
     LINES.iter().find(|l| l.0 == row.stat_ref).map(|l| l.2)
 }
 
+/// The line search id, scaled so its own number is compared with the total.
+fn scaled_id(l: &(&str, &str, f64)) -> String {
+    if l.2 == 1.0 { l.1.to_owned() } else { format!("{{div_by_{}}}{}", l.2, l.1) }
+}
+/// A row made here: "any one of these lines".
+pub fn is_resistance_total(f: &StatFilter) -> bool {
+    let elements = LINES.iter().filter(|l| l.2 == 1.0).map(scaled_id);
+    f.is_kind(ModifierType::Pseudo) && (LINES.iter().map(scaled_id).eq(f.trade_id.iter().cloned()) || elements.eq(f.trade_id.iter().cloned()))
+}
+
 /// A Fire jewel is priced with the Cold and Lightning ones. The site's totals
 /// don't count these lines, so the row searches "any one of them".
 pub fn add_resistance_total(ctx: &mut Ctx) -> Result<(), Error> {
@@ -74,10 +84,7 @@ pub fn add_resistance_total(ctx: &mut Ctx) -> Result<(), Error> {
             let sources = vec![StatSource { contributes: Some(times(roll, n)), ..source.clone() }];
             let calc = StatCalculated { stat: Arc::new(stat), kind: ModifierType::Pseudo, sources };
             let mut total = row_of(ctx.env, &calc, ctx.range)?;
-            let scaled = |l: &(&str, &str, f64)| {
-                if l.2 == 1.0 { l.1.to_owned() } else { format!("{{div_by_{}}}{}", l.2, l.1) }
-            };
-            total.trade_id = LINES.iter().map(scaled).collect();
+            total.trade_id = LINES.iter().map(scaled_id).collect();
             total.disabled = false;
             ctx.filters[at] = total;
         }
