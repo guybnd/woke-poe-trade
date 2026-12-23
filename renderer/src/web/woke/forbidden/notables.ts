@@ -5,37 +5,18 @@
 // both jewels must name the same notable; the notable comes from the jewels'
 // class (any of its three ascendancies, plus one notable that only these
 // jewels give); each jewel is Limited to 1, so a build has one pair.
+import { ASCENDANCY_CLASS } from '../pob-builds/ascendancy'
+import type { ClassName } from '../pob-builds/ascendancy'
+
+export type { ClassName }
 
 export const FLAME = 'Forbidden Flame'
 export const FLESH = 'Forbidden Flesh'
 export const FLAME_BASE = 'Crimson Jewel'
 export const FLESH_BASE = 'Cobalt Jewel'
 
-export const CLASSES = ['Duelist', 'Marauder', 'Ranger', 'Scion', 'Shadow', 'Templar', 'Witch'] as const
-export type ClassName = typeof CLASSES[number]
+export const CLASSES = ['Duelist', 'Marauder', 'Ranger', 'Scion', 'Shadow', 'Templar', 'Witch'] as const satisfies readonly ClassName[]
 
-// The tree's ascendancy ids, with each one's class.
-const ASC_CLASS: Record<string, ClassName> = {
-  Slayer: 'Duelist',
-  Gladiator: 'Duelist',
-  Champion: 'Duelist',
-  Juggernaut: 'Marauder',
-  Berserker: 'Marauder',
-  Chieftain: 'Marauder',
-  Deadeye: 'Ranger',
-  Raider: 'Ranger',
-  Pathfinder: 'Ranger',
-  Ascendant: 'Scion',
-  Assassin: 'Shadow',
-  Saboteur: 'Shadow',
-  Trickster: 'Shadow',
-  Inquisitor: 'Templar',
-  Hierophant: 'Templar',
-  Guardian: 'Templar',
-  Necromancer: 'Witch',
-  Occultist: 'Witch',
-  Elementalist: 'Witch'
-}
 // The tree still calls the Warden "Raider" (it replaced Raider in 3.25).
 const ASC_SHOWN: Record<string, string> = { Raider: 'Warden' }
 // What PoB or the game may call an ascendancy, to the tree's id.
@@ -57,21 +38,21 @@ export const ONLY_HERE = 'Only on Forbidden jewels'
 // The class a Forbidden pair's notable belongs to: its ascendancy's, or the
 // class whose only-on-these-jewels notable it is. Null for any other node.
 export function notableClass (name: string, asc?: string): ClassName | null {
-  return asc ? ASC_CLASS[asc] ?? null : CLASS_ONLY[name] ?? null
+  return asc ? ASCENDANCY_CLASS[asc] ?? null : CLASS_ONLY[name] ?? null
 }
 
 // A class or ascendancy name (PoB's, the game's, the tree's) to its class.
 export function classOf (name: string | null | undefined): ClassName | null {
   if (!name) return null
   if ((CLASSES as readonly string[]).includes(name)) return name as ClassName
-  return ASC_CLASS[ASC_ALIAS[name] ?? name] ?? null
+  return ASCENDANCY_CLASS[ASC_ALIAS[name] ?? name] ?? null
 }
 
 // The ascendancy as shown ("Warden" for the tree's Raider), or null for a class.
 export function ascendancyShown (name: string | null | undefined): string | null {
   if (!name || (CLASSES as readonly string[]).includes(name)) return null
   const id = ASC_ALIAS[name] ?? name
-  return ASC_CLASS[id] ? (ASC_SHOWN[id] ?? id) : null
+  return ASCENDANCY_CLASS[id] ? (ASC_SHOWN[id] ?? id) : null
 }
 
 export interface StatLike { ref: string, trade?: { ids: Record<string, string[] | undefined> } }
@@ -116,7 +97,7 @@ export function forbiddenNotables (stats: Iterable<StatLike>, tree: (id: number)
     if (!h.flame || !h.flesh) continue
     const t = tree(node)
     if (!t) continue
-    const cls = t.asc ? ASC_CLASS[t.asc] : CLASS_ONLY[h.name]
+    const cls = t.asc ? ASCENDANCY_CLASS[t.asc] : CLASS_ONLY[h.name]
     if (!cls) continue
     out.push({
       name: h.name,
