@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseLogLine } from '@/web/woke/campaign/log-parse'
 import {
-  HISTORY_LIMIT, SUB_SPLITS, applyBossSpeech, applyRunEvent, gameRestarted, runElapsed, townElapsed, bestSegments, endRun, isCleanRun, newRun, personalBest, startRun, sumOfBest
+  HISTORY_LIMIT, SUB_SPLITS, applyBossSpeech, applyRunEvent, gameRestarted, runElapsed, townElapsed, bestSegments, endRun, isCleanRun, newRun, personalBest, startRun, sumOfBest, sumOfBestNow
 } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun, RunTimerWidget } from '@/web/woke/campaign/run-timer'
 
@@ -268,5 +268,20 @@ describe('a new character before the first split', () => {
     applyRunEvent(w, parseLogLine(lvl('Beta', 2))!, 11 * MIN)
     expect(w.run).toBe(run)
     expect(w.run!.level).toBe(4)
+  })
+})
+
+describe('sum of best during a run', () => {
+  it("counts the current run's gold splits at once, and never its slower ones", () => {
+    const history = [finished(1, Array<number>(10).fill(30))]
+    const run = finished(2, [20, 40])
+    run.act = 3
+    run.finished = false
+    expect(sumOfBestNow({ history, run: null })).toBe(300 * MIN)
+    expect(sumOfBestNow({ history, run })).toBe(290 * MIN)
+    expect(sumOfBestNow({ history: [], run })).toBeNull()
+    // Ended, then deleted from the past runs: gone from here too.
+    run.finished = true
+    expect(sumOfBestNow({ history, run })).toBe(300 * MIN)
   })
 })

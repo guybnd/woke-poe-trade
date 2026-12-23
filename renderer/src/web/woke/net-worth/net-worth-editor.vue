@@ -6,8 +6,6 @@
       <template v-if="!poe2">
       <span>Hotkey: open your Faustus listings (Listed tab)</span>
       <w-hotkey-cell v-model="listedHotkey" />
-      <span>Hotkey: add the hovered item to the run going (held outside the stash)</span>
-      <w-hotkey-cell v-model="runHotkey" />
       <span>"Hide &lt;" in divines</span>
       <w-field v-model="hideBelow" type="number" suffix="div" />
       <span>"Hide &lt;" in chaos</span>
@@ -40,7 +38,7 @@ import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { activeGame } from '../game'
-import { SECTIONS, hideBelowChaosOf, hideBelowOf, runHotkeyOf, sectionOn, setSection } from './widget'
+import { SECTIONS, hideBelowChaosOf, hideBelowOf, sectionOn, setSection } from './widget'
 import type { NetWorthWidget } from './widget'
 
 export default defineComponent({
@@ -58,10 +56,6 @@ export default defineComponent({
       listedHotkey: computed({
         get: () => w().listedHotkey ?? null,
         set: (v: string | null) => { w().listedHotkey = v }
-      }),
-      runHotkey: computed({
-        get: () => runHotkeyOf(w()),
-        set: (v: string | null) => { w().runHotkey = v }
       }),
       countListed: computed({
         get: () => w().countListed !== false,
