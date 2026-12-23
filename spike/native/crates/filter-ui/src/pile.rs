@@ -60,6 +60,11 @@ fn xorshift(seed: u32) -> impl FnMut() -> f32 {
     }
 }
 
+/// The scale that makes a label this wide fit the ground; 1 when it does.
+pub fn fit(w: f32, width: f32) -> f32 {
+    let room = width - 6.;
+    if w <= room || room <= 0. { 1. } else { ((room - 18.) / (w - 18.)).max(0.5) }
+}
 /// Labels scattered over the ground, none on another; the ground grows to fit.
 pub fn lay(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -> (Vec<Rect>, f32) {
     let mut h = height;

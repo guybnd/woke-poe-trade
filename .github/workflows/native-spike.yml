@@ -154,7 +154,7 @@ jobs:
           key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-loot-
       - run: cargo test --no-fail-fast -p woke-loot
-  # The loot filter's screens: their tests, and what they cost the app.
+  # The loot filter's screens: their tests and pictures.
   screens:
     concurrency:
       group: native-screens-${{ github.ref }}
@@ -182,8 +182,44 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
       - run: node tools/assets/pack.mjs
-      - name: Size, start and memory, without and with the loot filter
+      - run: cargo run -p woke-filter-ui --example pages -- out/draws/loot
         if: always()
+        env:
+          WOKE_NATIVE_DATA: ../../renderer/public
+          WOKE_NATIVE_ASSETS: out/assets
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loot
+          path: spike/native/out/draws/loot
+  # What the loot filter costs the app: size, start, memory.
+  cost:
+    concurrency:
+      group: native-cost-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
+    if: github.ref_name == 'native-spike-loot'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-cost-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-cost-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - name: Size, start and memory, without and with the loot filter
         run: |
           export WOKE_NATIVE_DATA=$PWD/../../renderer/public WOKE_NATIVE_ASSETS=$PWD/out/assets WOKE_NATIVE_KEPT=$PWD/out/kept CARGO_TARGET_DIR=$PWD/target
           mkdir -p out/items

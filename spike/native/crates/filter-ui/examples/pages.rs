@@ -48,7 +48,18 @@ use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
 const CURRENCY: Loot = Loot::Priced(Kind::Currency);
-const ONE: &[Shot] = &[("currency", &[Go(Tab::Loot, CURRENCY)]), ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]), ("search", &[Go(Tab::Loot, CURRENCY), Find("essence greed")])];
+const ONE: &[Shot] = &[
+    ("currency", &[Go(Tab::Loot, CURRENCY)]),
+    ("open", &[Click(280., 338.)]),
+    ("tooltip", &[Hover(290., 382.)]),
+    ("card", &[Click(290., 382.)]),
+    ("all-loot", &[Go(Tab::Loot, CURRENCY), Click(280., 338.), Click(60., 142.)]),
+    ("profiles", &[Click(60., 142.), Click(906., 20.)]),
+    ("unsaved", &[Key("escape"), Click(347., 132.)]),
+    ("offline", &[Click(838., 742.)]),
+    ("search", &[Key("escape"), Find("essence of greed")]),
+    ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
+];
 const TWO: &[Shot] = ONE;
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {

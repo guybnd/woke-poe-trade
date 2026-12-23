@@ -163,7 +163,7 @@ impl Render for Editor {
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
             .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
-            .child(div().absolute().top_0().right(px(48.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, cx)).child(info("how", HOW)))
+            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, cx)).child(info("how", HOW)))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .children(self.toast.clone().map(|t| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(div().max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t))))
             .child(self.p.popups.clone())

@@ -103,6 +103,37 @@ pub fn cycle(e: Option<&ItemEdit>, can_pin: bool) -> ItemEdit {
     }
 }
 
+/// What an item's own card can say: the three of a section, or a set step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Show { Auto, Off, Always, At(u8) }
+/// None: it has no say of its own, so its section's stands.
+pub fn own_show(e: &ItemEdit) -> Option<Show> {
+    match (e.step, e.supply) {
+        (Some(0), _) => Some(Show::Off),
+        (Some(s), _) => Some(Show::At(s)),
+        (None, Some(1.)) => Some(Show::Always),
+        _ if e.priced => Some(Show::Auto),
+        _ => None,
+    }
+}
+/// `section`: its section's mode; "by price" is only said aloud against another.
+pub fn set_show(e: &mut ItemEdit, to: Show, section: Mode) {
+    if e.supply == Some(1.) { e.supply = None }
+    (e.step, e.priced) = (None, false);
+    match to {
+        Show::Auto => e.priced = section != Mode::Auto,
+        Show::Off => e.step = Some(0),
+        Show::Always => e.supply = Some(1.),
+        Show::At(s) => e.step = Some(s),
+    }
+}
+/// The sizes a stack floor can be: always shown from that many.
+pub fn floors(full: f64) -> Vec<f64> {
+    let mut out: Vec<f64> = [2., 3., 5., 10., 20., 50., 100., 200., 500., 1000., 5000.].into_iter().filter(|n| *n < full).collect();
+    if full > 1. { out.push(full) }
+    out
+}
+
 // ---- steps and rulers ----
 
 /// Whose steps a ruler sets: every page's, a page's or a section's.
@@ -347,6 +378,16 @@ pub fn reset_section(c: &mut Currency, cat: Cat) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_item_says_what_it_shows() {
+        let mut e = ItemEdit { mult: Some(1.5), ..Default::default() };
+        for (to, section, own) in [(Show::At(4), Mode::Auto, Some(Show::At(4))), (Show::Always, Mode::Auto, Some(Show::Always)), (Show::Auto, Mode::Auto, None), (Show::Auto, Mode::Off, Some(Show::Auto)), (Show::Off, Mode::Auto, Some(Show::Off))] {
+            set_show(&mut e, to, section);
+            assert_eq!((own_show(&e), e.mult), (own, Some(1.5)));
+        }
+        assert_eq!(floors(20.), [2., 3., 5., 10., 20.]);
+        assert!(floors(1.).is_empty());
+    }
     fn fresh() -> Currency { Currency::defaults(Game::Poe1) }
     #[test]
     fn rows_cycle_through_their_states() {

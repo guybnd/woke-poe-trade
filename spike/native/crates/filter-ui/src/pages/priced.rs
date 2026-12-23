@@ -34,6 +34,8 @@ const INFO: &str = "In maps (area level 68+), currency show by poe.ninja price, 
 const SAMPLES: [Cat; 5] = [Cat::Orbs, Cat::Essences, Cat::Oils, Cat::Fossils, Cat::Catalysts];
 const SAMPLES2: [Cat; 4] = [Cat::Orbs2, Cat::Essences2, Cat::Omens2, Cat::Catalysts2];
 const SIDE: f32 = 352.;
+/// The page gives way with the drops preview, down to what its ruler needs.
+const PAGE: (f32, f32) = (960., 576.);
 
 pub fn view(p: &PageCx, kind: Kind, _: &mut Window, cx: &mut App) -> AnyView {
     if names::sections(kind, p.filter.read(cx).poe2()).is_none() { return soon(names::page_name(kind), cx) }
@@ -44,8 +46,8 @@ pub fn view(p: &PageCx, kind: Kind, _: &mut Window, cx: &mut App) -> AnyView {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Panel { Look, Steps }
 type FactsKey = ((u64, usize), SharedString, Only);
-struct Pile { key: ((u64, usize), u32, i32), drops: Vec<Fallen>, height: f32 }
-struct Fallen { name: Str, words: SharedString, look: Patch, step: u8, hidden: bool, at: Rect }
+struct Pile { key: ((u64, usize), u32, i32, bool), drops: Vec<Fallen>, hidden: usize, height: f32 }
+struct Fallen { name: Str, words: SharedString, fit: f32, look: Patch, step: u8, hidden: bool, at: Rect }
 
 pub struct Priced {
     p: PageCx,
@@ -82,6 +84,18 @@ impl Priced {
         if self.key.as_ref().is_none_or(|k| k.0.1 != key.0.1) { self.rows = Arc::new(b.rows.iter().filter(|r| r.cat.kind() == self.kind).cloned().collect()) }
         self.facts = Arc::new(facts::page(&eff, &self.rows, s, &key.1, self.only));
         self.key = Some(key);
+    }
+    /// Opens an item's row, with its card.
+    fn go_to(&mut self, name: &Str, cx: &mut Context<Self>) {
+        self.only = Only::All;
+        self.p.nav.update(cx, |n, cx| n.search("".into(), cx));
+        self.read(cx);
+        if let Some(r) = self.facts.rows.iter().find(|r| r.name == *name) {
+            self.open.insert((r.cat, ""));
+            if let Some(g) = names::group_of(name, r.cat) { self.open.insert((r.cat, g)); }
+            self.picked = Some(name.clone());
+        }
+        cx.notify();
     }
     fn set_only(&mut self, only: Only, cx: &mut Context<Self>) { self.only = only; self.read(cx) }
     /// A search or a chip opens every section.
@@ -154,11 +168,11 @@ impl Priced {
     fn heads(&self) -> AnyElement {
         let h = |id: &'static str, sign: char, title: &'static str| div().id(id).child(icon(sign, XS)).tooltip(tip(title));
         div().flex().flex_none().items_center().gap(px(10.)).px(px(9.)).max_w(px(960.)).num(XS).text_color(FAINT)
-            .child(div().flex_none().w(px(10.))).child(div().flex_none().w(px(18.))).child(div().flex_none().w(px(NAME_W)))
-            .child(div().w(px(LADDER)).child(h("looks", '\u{f53f}', "Looks: the section's label on each step")))
-            .child(div().w(px(67.)).child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
-            .child(div().flex_1().child(h("by-step", '\u{f5fd}', "By step: its items on each step")))
-            .child(div().w(px(MODE_W)).child(h("when", '\u{f017}', "When they show: by price, always or hidden"))).into_any_element()
+            .child(div().flex_none().w(px(10.))).child(div().flex_none().w(px(18.))).child(div().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.))
+            .child(div().flex_none().w(px(LADDER)).child(h("looks", '\u{f53f}', "Looks: the section's label on each step")))
+            .child(div().flex_none().w(px(67.)).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
+            .child(div().flex_1().min_w(px(64.)).child(h("by-step", '\u{f5fd}', "By step: its items on each step")))
+            .child(div().flex_none().w(px(MODE_W)).child(h("when", '\u{f017}', "When they show: by price, always or hidden"))).into_any_element()
     }
 
     // ---- sections ----
@@ -184,7 +198,7 @@ impl Priced {
         let set = { let filter = self.p.filter.clone(); on(move |m: Mode, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_mode(c, cat, m)))) };
         let head = header(format!("head-{}", cat.as_str()), is_open, { let this = this.clone(); on(move |(), _, cx| this.update(cx, |p, cx| p.fold((cat, ""), cx))) }).group(group.clone())
             .child(picture(f, s.art, 18.))
-            .child(div().flex().flex_none().items_center().w(px(NAME_W)).child(name(s.name, s.edited).w(px(NAME_W - 44.))).child(div().flex_1())
+            .child(div().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.).child(name(s.name, s.edited).flex_1().min_w_0()).child(div().flex_none().w(px(2.)))
                 .child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: {}'s colour, map icon and beam{}", s.name, if look_set { " (custom)" } else { "" })))
                 .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() })))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
@@ -280,7 +294,7 @@ impl Priced {
             let cut = g.cuts.get(i).map(|c| self.cut(*c, s.cat, cx));
             let row = self.row(*i, window, cx);
             let r = &self.facts.rows[*i];
-            let under = (self.picked.as_ref() == Some(&r.name)).then(|| item_card::card(&self.p, &r.name, window, cx));
+            let under = (self.picked.as_ref() == Some(&r.name)).then(|| item_card::card(&self.p, &self.rows[r.at], window, cx));
             cut.into_iter().chain([row]).chain(under)
         }).collect() } else { vec![] };
         div().flex().flex_col().children(head).children(rows).into_any_element()
@@ -352,7 +366,7 @@ impl Priced {
 
     fn drop_pile(&mut self, width: f32, window: &Window, cx: &App) {
         let f = self.p.filter.read(cx);
-        let key = (f.stamp(), self.seed, width as i32);
+        let key = (f.stamp(), self.seed, width as i32, self.ghosts);
         if self.pile.as_ref().is_some_and(|p| p.key == key) { return }
         let Some(eff) = f.eff() else { return };
         let c = f.currency();
@@ -371,49 +385,57 @@ impl Priced {
             let words = if d.stack > 1. { format!("{}{} {}", js::num(d.stack), if r.kind == "gold" { "" } else { "x" }, r.name) } else { r.name.to_string() };
             (r.name.clone(), words, look, step, step == 0 && !dim)
         }).collect();
-        let sizes: Vec<(f32, f32)> = fallen.iter().map(|x| { let h = text_px(x.2.font_size.unwrap_or(SIZE), 1.); ((text_width(&x.1, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) }).collect();
+        let hidden = fallen.iter().filter(|x| x.4).count();
+        let fallen: Vec<_> = fallen.into_iter().filter(|x| self.ghosts || !x.4).collect();
+        let size = |x: &(Str, String, Patch, u8, bool), fit: f32| { let h = text_px(x.2.font_size.unwrap_or(SIZE), fit); ((text_width(&x.1, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
+        // A label wider than the ground shrinks just enough, never cut.
+        let fits: Vec<f32> = fallen.iter().map(|x| pile::fit(size(x, 1.).0, width)).collect();
+        let sizes: Vec<(f32, f32)> = fallen.iter().zip(&fits).map(|(x, k)| size(x, *k)).collect();
         let (rects, height) = pile::lay(&sizes, width, 200., self.seed, 36.);
-        let drops = fallen.into_iter().zip(rects).map(|((name, words, look, step, hidden), at)| Fallen { name, words: words.into(), look, step, hidden, at }).collect();
-        self.pile = Some(Pile { key, drops, height });
+        let drops = fallen.into_iter().zip(fits).zip(rects).map(|(((name, words, look, step, hidden), fit), at)| Fallen { name, words: words.into(), fit, look, step, hidden, at }).collect();
+        self.pile = Some(Pile { key, drops, hidden, height });
     }
     fn side(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let side = div().flex().flex_none().h_full().border_l_1().border_color(LINE).bg(PANEL);
+        let side = div().flex().h_full().border_l_1().border_color(LINE).bg(PANEL);
         if !self.ground {
-            return side.child(div().id("strip").flex().flex_col().items_center().gap(px(2.)).w(px(24.)).py(px(10.)).label(MD).text_color(ACCENT).cursor_pointer().hover(|s| s.bg(PANEL_2))
+            return side.flex_none().child(div().id("strip").flex().flex_col().items_center().gap(px(2.)).w(px(24.)).py(px(10.)).label(MD).text_color(ACCENT).cursor_pointer().hover(|s| s.bg(PANEL_2))
                 .child(icon('\u{f053}', XS)).children("Drops preview".chars().map(|c| div().line_height(px(12.)).child(c.to_string())))
                 .tooltip(tip("Open the drops preview: how this page's loot drops as it is now")).on_click(cx.listener(|this, _, _, cx| { this.ground = true; cx.notify() }))).into_any_element();
         }
         let (width, sizer) = measured("ground", SIDE - 18., window, cx);
         self.drop_pile(width, window, cx);
         let nav = self.p.nav.clone();
-        let hidden = self.pile.as_ref().map_or(0, |p| p.drops.iter().filter(|d| d.hidden).count());
+        let hidden = self.pile.as_ref().map_or(0, |p| p.hidden);
         let ghosts = self.ghosts;
-        let this = cx.entity();
+        let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
+        let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| { this.ground = false; cx.notify() })))
-            .child(div().label(MD).text_color(GOLD).child("Drops preview"))
+            .child(div().label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview"))
             .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Legend, None, cx))))
-            .child(div().flex_1())
-            .child(toggle("ghosts", ghosts, format!("{hidden} hidden"), on(move |v, _, cx: &mut App| this.update(cx, |p, cx| { p.ghosts = v; cx.notify() }))).num(XS))
-            .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })));
+            .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
+            .child(chip("falls", '\u{f06e}', all - hidden).tooltip(tip(format!("{} of {all} drops show", all - hidden))))
+            .child(chip("ghosts", '\u{f070}', hidden).cursor_pointer().when(ghosts, |d| d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT))
+                .tooltip(tip(format!("Show filtered: also show the {hidden} drops the filter hides, struck through. Click a label to open its item"))).on_click(cx.listener(|this, _, _, cx| { this.ghosts = !this.ghosts; cx.notify() })));
         let ground = self.pile.as_ref().map(|p| {
-            div().relative().w_full().h(px(p.height)).rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c_(0x24221d), c_(0x191814))).child(sizer)
-                .children(p.drops.iter().enumerate().filter(|(_, d)| ghosts || !d.hidden).map(|(i, d)| {
-                    let nav = self.p.nav.clone();
-                    let (q, r) = (d.name.to_string(), d.at);
+            div().relative().w_full().h(px(p.height)).overflow_hidden().rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c_(0x24221d), c_(0x191814))).child(sizer)
+                .children(p.drops.iter().filter(|d| d.step > 0).filter_map(|d| {
+                    let ink = game_colour(&d.look.effect.clone().flatten()?.color);
+                    Some(div().absolute().top_0().left(px(d.at.x + d.at.w / 2. - 1.)).w(px(3.)).h(px(d.at.y + 2.)).opacity(0.85).bg(vertical(gpui::Rgba { a: 0., ..ink }, ink)))
+                }))
+                .children(p.drops.iter().enumerate().map(|(i, d)| {
+                    let (q, r) = (d.name.clone(), d.at);
                     let frame = self.rows.iter().find(|x| x.name == d.name).map_or("currency", frame_of);
-                    let beam = d.look.effect.clone().flatten().filter(|_| d.step > 0);
                     div().id(i).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).cursor_pointer()
-                        .children(beam.map(|b| div().absolute().bottom(px(r.h)).left(relative(0.5)).w(px(3.)).h(px(34.)).bg(vertical(gpui::Rgba { a: 0., ..game_colour(&b.color) }, game_colour(&b.color)))))
-                        .child(label(d.words.clone(), &d.look, 1., d.hidden)).tooltip(name_tip(&self.p.filter, d.name.to_string(), frame, None))
-                        .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.search(q.clone().into(), cx)))
+                        .hover(|s| s.border_1().border_color(ACCENT)).child(label(d.words.clone(), &d.look, d.fit, d.hidden)).tooltip(name_tip(&self.p.filter, d.name.to_string(), frame, None))
+                        .on_click(cx.listener(move |this, _, _, cx| this.go_to(&q, cx)))
                 }))
         });
-        side.w(px(SIDE)).child(div().id("side").flex().flex_col().size_full().overflow_y_scroll().px(px(8.)).pt(px(6.)).pb(px(10.)).child(head).children(ground)).into_any_element()
+        side.flex_basis(px(SIDE)).flex_shrink(1.).min_w(px(224.)).child(div().id("side").flex().flex_col().size_full().overflow_y_scroll().px(px(8.)).pt(px(6.)).pb(px(10.)).child(head).children(ground)).into_any_element()
     }
 }
 
-const NAME_W: f32 = 190.;
+const NAME_W: f32 = 224.;
 const LADDER: f32 = 90.;
 const MODE_W: f32 = 168.;
 const PRICE: f32 = 64.;
@@ -459,7 +481,7 @@ impl Render for Priced {
             ghost("clear").child(icon('\u{f00d}', XS)).child("Show all").on_click(cx.listener(move |this, _, _, cx| { nav.update(cx, |n, cx| n.search("".into(), cx)); this.set_only(Only::All, cx) }))
         });
         div().flex().size_full().min_h_0().child(
-            div().id("page").flex().flex_col().flex_1().min_w_0().h_full().overflow_y_scroll().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(10.))
+            div().id("page").flex().flex_col().flex_basis(px(PAGE.0)).flex_grow(1.).flex_shrink(1.).min_w(px(PAGE.1)).h_full().overflow_y_scroll().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(10.))
                 .child(self.top(&cats, cx)).child(self.page_card(window, cx)).child(div().flex().items_center().child(self.chips(cx)).child(div().flex_1()).children(clear)).child(self.heads()).children(list).children(none))
             .child(side)
     }
