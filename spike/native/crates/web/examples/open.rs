@@ -66,16 +66,19 @@ fn memory(pid: u32) -> (f64, f64) {
 }
 
 /// A page that says when it was drawn. It hands out a made-up login cookie.
-fn serve(tell: impl Fn(String) + Send + 'static) -> u16 {
+fn serve(tell: impl Fn(String) + Clone + Send + 'static) -> u16 {
     let server = TcpListener::bind("127.0.0.1:0").expect("port");
     let port = server.local_addr().expect("address").port();
     std::thread::spawn(move || {
+        // The browser opens spare connections and sends nothing on them: none may hold up another.
         for mut s in server.incoming().flatten() {
+            let tell = tell.clone();
+            std::thread::spawn(move || {
             let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
             let mut buf = [0; 4096];
             let n = s.read(&mut buf).unwrap_or(0);
             let head = String::from_utf8_lossy(&buf[..n]).into_owned();
-            let Some(path) = head.split(' ').nth(1).map(String::from) else { continue };
+            let Some(path) = head.split(' ').nth(1).map(String::from) else { return };
             let page = format!(
                 "<!doctype html><title>Local</title><body style='margin:0;background:{PAGE}'><script>\
                  requestAnimationFrame(()=>requestAnimationFrame(()=>fetch('/drawn')));window.open('/popup');\
@@ -87,6 +90,7 @@ fn serve(tell: impl Fn(String) + Send + 'static) -> u16 {
                 page.len()
             );
             tell(path);
+            });
         }
     });
     port
