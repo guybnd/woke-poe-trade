@@ -83,7 +83,8 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
   const isMap = category === ItemCategory.Map
   if (isMap && info.area?.blighted) {
     const map = ITEM_BY_REF('ITEM', 'Map')![0]
-    return { searchExact: { baseType: info.name, baseTypeTrade: inTrade(map), discriminatorTrade: 'map', sub: area() } }
+    // A white Tier 16's copy names no area: any blighted map of its tier.
+    return { searchExact: { baseType: info.name, baseTypeTrade: inTrade(map), discriminatorTrade: 'map', sub: mapArea && area() } }
   }
   if (!isMap) {
     // Any area of its kind, with this one as a chip.
