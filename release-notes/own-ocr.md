@@ -1,0 +1,1 @@
+- Reliability: screen reading files come from our own repo, and the atlas tree, passive tree art and PoE 2 loot filter have a spare copy in the app for when their site can't be reached.
