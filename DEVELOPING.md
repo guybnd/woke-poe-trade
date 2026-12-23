@@ -269,8 +269,12 @@ own files and the trade site's lists every three hours and opens a pull request
 when they changed. Read its changed and dropped lines, then merge it as usual;
 players' apps download it within 30 minutes during a league's first two weeks.
 Any PC can do the same with `node scripts/refresh-english-data.mjs --pr`, from an
-up to date master. If a patch changed the game's tables, the run fails and says
-which: `scripts/game-data/README.md`, "Patch day". New wordings the item parser
+up to date master. It reads
+only the live patch's files: if the patch changed the game's tables, that game
+fails and the run says which (`scripts/game-data/README.md`, "Patch day"). It also
+stops when a trade list lost a tenth of a group, which is nearly always a partial
+reply; `node scripts/poe2-trade-sync.mjs snapshot --trust` accepts it. Push your
+own commit to its branch and it leaves the pull request to you. New wordings the item parser
 has to know are found by the weekly "Game wording" workflow.
 
 Russian, Korean and Chinese item data stays as it last was: English only for now.

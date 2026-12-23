@@ -17,7 +17,7 @@
 //   node scripts/refresh-poe1-stats.mjs [--trade <stats.json>] [--steam <PoE 1 install>]
 //
 // Lines are built with poe2-stat-build.mjs's rules (shared with PoE 2).
-import { readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
@@ -296,4 +296,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { lines, report } = refreshStats(prev, freshStats(files, tradeStats, areaOnlyStats(mods)), tradeStats, oneNumberHashes(files))
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`, report)
+  if (process.env.REFRESH_REPORT) appendFileSync(process.env.REFRESH_REPORT, report.unplacedOptions.map(id => JSON.stringify(`${id}: an option of a stat we have no line for`) + '\n').join(''))
 }

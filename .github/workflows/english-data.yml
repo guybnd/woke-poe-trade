@@ -8,7 +8,8 @@ name: English item data
 #
 #   node scripts/refresh-english-data.mjs --pr
 #
-# On a pull request that changes the scripts it only runs them, to show they work.
+# On a pull request that changes the scripts it only runs them, to show they
+# work, with a token that can only read.
 #
 # Needs Settings > Actions > General > "Allow GitHub Actions to create and
 # approve pull requests".
@@ -21,41 +22,58 @@ on:
       - scripts/refresh-english-data.mjs
       - scripts/game-data/**
       - scripts/poe2-trade-sync.mjs
+      - scripts/poe2-exchange-groups.mjs
       - renderer/scripts/refresh-poe1-items.mjs
       - renderer/scripts/refresh-poe1-stats.mjs
       - renderer/scripts/refresh-poe2-data.mjs
       - renderer/scripts/poe2-stat-build.mjs
       - renderer/scripts/poe2-item-build.mjs
+      - renderer/scripts/released-apps.mjs
+      - renderer/scripts/build-poe2-client-strings.mjs
+      - renderer/src/assets/bump-data-version.mjs
       - .github/workflows/english-data.yml
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
+# One at a time: by hand and on schedule they push the same branch.
 concurrency:
-  group: english-data-${{ github.head_ref || github.ref_name }}
+  group: english-data-${{ github.event_name == 'pull_request' && github.head_ref || 'refresh' }}
   cancel-in-progress: false
 
 jobs:
-  refresh:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+  try:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      with:
-        ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'master' }}
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: 22
     - name: Install the game data reader
       run: npm ci --prefix scripts/game-data
     - name: Refresh both games
-      if: github.event_name == 'pull_request'
       run: node scripts/refresh-english-data.mjs
+
+  refresh:
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: master
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Install the game data reader
+      run: npm ci --prefix scripts/game-data
     - name: Refresh both games and open the pull request
-      if: github.event_name != 'pull_request'
       env:
         GH_TOKEN: ${{ github.token }}
       run: |

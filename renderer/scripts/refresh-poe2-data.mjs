@@ -12,7 +12,8 @@
 //    our column layouts may not read a changed table yet.
 // 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
 //    or with --offline the saved ones (testing/fixtures/poe2-trade2). If the
-//    live lists fail it stops: the saved ones are the old game's.
+//    live lists fail or look partial it stops: the saved ones are the old
+//    game's. A run on the live lists saves them there, for the tests.
 // 3. Builds stats.ndjson (poe2-stat-build.mjs) and items.ndjson
 //    (poe2-item-build.mjs). A few things no export carries are kept from the
 //    files being replaced: item art, a unique's fixed stats, a notable's
@@ -28,8 +29,8 @@
 //    lost an item or stat the trade site lists. The comparison includes the
 //    trade sync's additions (6), so --check shows what a run writes.
 // 6. Applies scripts/poe2-trade-sync.mjs (skip with --no-trade-sync): ids,
-//    stats and items only the trade site lists yet; after writing, its apply
-//    runs again for the exchange group file.
+//    stats and items only the trade site lists yet; and writes the exchange
+//    group file.
 //
 // --check builds and compares without writing anything.
 //
@@ -52,7 +53,6 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
 import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
@@ -269,13 +269,14 @@ export function buildAll (src, opts = {}) {
  *  wiki's uniques, the game's flasks and charms (item-text.json), which gems the game (gem-levels.json, from its files)
  *  and the trade site (the trade sync's saved list) still have, and which base and
  *  unique names the game (filter-names.json, scripts/poe2-unique-names.json) and
- *  the trade site (its saved item and exchange lists) still have. */
-export function finishSources () {
+ *  the trade site (its item and exchange lists: `live`, else the saved ones) still have.
+ * @param {{ items: any[], static: any[] }} [live] the lists the build read: an item new on them isn't gone */
+export function finishSources (live) {
   const read = f => JSON.parse(fs.readFileSync(path.join(DATA, 'poe2', f), 'utf8'))
   const tradeFile = path.join(ROOT, 'testing/fixtures/poe2-trade2/items.json')
-  const trade = fs.existsSync(tradeFile) ? JSON.parse(fs.readFileSync(tradeFile, 'utf8')) : []
+  const trade = live ? live.items : fs.existsSync(tradeFile) ? JSON.parse(fs.readFileSync(tradeFile, 'utf8')) : []
   const staticFile = path.join(ROOT, 'testing/fixtures/poe2-trade2/static.json')
-  const tradeStatic = fs.existsSync(staticFile) ? JSON.parse(fs.readFileSync(staticFile, 'utf8')) : []
+  const tradeStatic = live ? live.static : fs.existsSync(staticFile) ? JSON.parse(fs.readFileSync(staticFile, 'utf8')) : []
   const uniquesFile = path.join(ROOT, 'renderer/scripts/poe2-unique-names.json')
   const filterNames = read('filter-names.json')
   return {
@@ -414,10 +415,9 @@ async function main () {
   // every line is built afresh from the site's lists, and a line the build
   // lacks is kept as it was (see rebuiltItems).
   const oldFirst = process.argv.includes('--launch-notes') && process.argv.includes('--offline')
-  const items = statsOnly ? readLines(before.items) : rebuiltItems(built.items, readLines(before.items), finishSources(), { oldFirst })
+  const items = statsOnly ? readLines(before.items) : rebuiltItems(built.items, readLines(before.items), finishSources(trade), { oldFirst })
   // The trade sync's additions (option stats split per value, uniques, exchange
   // tags) before the comparison, so the lines below are what gets written.
-  // The sync runs again after writing (below) for its exchange group file.
   if (!process.argv.includes('--no-trade-sync')) {
     const sync = await import('../../scripts/poe2-trade-sync.mjs')
     const report = { ...sync.compare(trade, stats, items), ...sync.compareStatic(trade.static ?? [], items) }
@@ -470,10 +470,14 @@ async function main () {
   fs.writeFileSync(readme, setSource(fs.readFileSync(readme, 'utf8'), `${src.source} and the trade site's lists, ${today}.`))
   console.log(`written: stats.ndjson, ${statsOnly ? '' : 'items.ndjson, '}client_strings.js, README.md`)
 
-  if (process.argv.includes('--no-trade-sync')) return
-  const sync = path.join(ROOT, 'scripts/poe2-trade-sync.mjs')
-  const run = (...args) => execFileSync(process.execPath, [sync, 'apply', ...args], { stdio: 'inherit', cwd: ROOT, timeout: 300_000 })
-  run(...(process.argv.includes('--offline') ? ['--offline'] : []))
+  // From the same replies the build read, so the offline tests hold the data to
+  // the lists it was made with. The saved lists (--offline) have no groups.
+  if (process.argv.includes('--no-trade-sync') || !trade.groups) return
+  const { writeSnapshot } = await import('../../scripts/poe2-trade-sync.mjs')
+  const { writeGroups } = await import('../../scripts/poe2-exchange-groups.mjs')
+  writeSnapshot({ ...trade, items: tradeListed })
+  writeGroups(trade.groups, trade.static)
+  console.log('written: exchange-groups.json, the saved trade lists')
 }
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
