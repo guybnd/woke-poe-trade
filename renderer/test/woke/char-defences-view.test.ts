@@ -8,6 +8,7 @@ import { useCharacterDefences } from '@/web/woke/pob-builds/char-defences-view'
 import { buildClusters } from '@/web/woke/pob-builds/cluster-graph'
 import { readNodes } from '@/web/woke/pob-builds/passive-tree'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
+import { wornItem } from '../../../main/src/woke/personal/worn-items'
 import { loadGameData } from '../helpers/game-data'
 const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/tree/passive-tree.json'), 'utf8'))
 const tips = (f: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/tips', f), 'utf8'))
@@ -60,6 +61,19 @@ it('points spent on a cluster jewel\'s passives count', async () => {
   expect(small).toHaveLength(4)
   read({ readAt: 2, tree: { nodes: [node], clusterNodes: grown.map(n => n.id), masteries: {}, jewels: [{ x: slot, item: jewel }] } })
   expect((await view()).now.res.Chaos).toBe(-60 + 4 * 5)
+})
+it('a cluster whose enchant runs over two lines counts too', async () => {
+  const slot = (file.jewelSlots as number[]).findIndex(id => file.clusters.sockets[id]?.size === 2)
+  const node = file.jewelSlots[slot]
+  const enchant = file.clusters.jewels['Large Cluster Jewel'].skills.affliction_axe_and_sword_damage.enchant as string[]
+  expect(enchant).toHaveLength(2)
+  // As the site sends it: one entry with a line break.
+  const jewel = wornItem({ frameType: 2, name: 'Doom Spark', typeLine: 'Large Cluster Jewel', baseType: 'Large Cluster Jewel', enchantMods: ['Adds 8 Passive Skills', enchant.join('\n')], explicitMods: ['Added Small Passive Skills also grant: +5% to Chaos Resistance'] }) as PobItem
+  const split = { ...jewel, implicits: jewel.implicits.flatMap(l => l.split('\n')) }
+  const grown = buildClusters(file.clusters, readNodes(file.nodes), id => id === node ? split : undefined, 0).nodes
+  expect(grown).toHaveLength(8)
+  read({ readAt: 5, tree: { nodes: [node], clusterNodes: grown.map(n => n.id), masteries: {}, jewels: [{ x: slot, item: jewel }] } })
+  expect((await view()).now.res.Chaos).toBe(-60 + 8 * 5)
 })
 it('a build with a staff doesn\'t keep your shield', async () => {
   read({
