@@ -127,7 +127,7 @@ impl Finder {
         cx.stop_propagation();
         let title = got.0.clone();
         (self.pasted, self.found) = (Some(got), None);
-        self.field.update(cx, |f, cx| { f.set(&title, cx); cx.emit(FieldEvent::Changed) });
+        self.field.update(cx, |f, cx| { f.set(title, cx); cx.emit(FieldEvent::Changed) });
     }
 }
 /// Goes to a rule's page; the search is done.

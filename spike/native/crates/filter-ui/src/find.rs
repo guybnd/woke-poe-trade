@@ -214,7 +214,7 @@ fn same(a: &Cond, b: &Cond) -> bool {
 /// caught it has, else the plain one of its name, else the dearest that fits.
 pub fn row<'a>(rows: &'a [Row], f: &Facts, rule: &[Cond], game: Game) -> Option<&'a Row> {
     let name = f.base_type.as_ref().unwrap_or(&f.name).as_str();
-    let conds = |r: &'a Row| r.conds.as_deref().unwrap_or(&[]);
+    fn conds(r: &Row) -> &[Cond] { r.conds.as_deref().unwrap_or(&[]) }
     // A unique's row is never a magic, rare or white item's.
     let its = |r: &&Row| r.cat.kind() != Kind::Uniques || f.rarity.as_deref().is_none_or(|x| x == "Unique");
     let gem = f.item_class.as_deref().is_some_and(|c| c.ends_with(" Gems"));
@@ -223,7 +223,7 @@ pub fn row<'a>(rows: &'a [Row], f: &Facts, rule: &[Cond], game: Game) -> Option<
         let mine: Vec<&Row> = rows.iter().filter(|r| r.cat.kind() == Kind::Gems && r.bt.as_deref() == Some(name)).collect();
         if rule.iter().any(|c| c.key == "GemLevel") {
             let want = band(rule);
-            let hit = mine.iter().find(|r| { let b = band(conds(r)); !b.is_empty() && b.len() == want.len() && b.iter().zip(&want).all(|(a, b)| same(a, b)) });
+            let hit = mine.iter().copied().find(|r| { let b = band(conds(r)); !b.is_empty() && b.len() == want.len() && b.iter().zip(&want).all(|(a, b)| same(a, b)) });
             if let Some(r) = hit { return Some(r) }
         }
         let fits = |r: &&Row| crate::names::gem_variant(&r.name).is_some_and(|(l, q, c)| f.gem_level.unwrap_or(1.) >= l as f64 && f.quality.unwrap_or(0.) >= q as f64 && (!c || f.corrupted == Some(true)));
@@ -242,7 +242,7 @@ pub fn row<'a>(rows: &'a [Row], f: &Facts, rule: &[Cond], game: Game) -> Option<
 /// The rule an item's own rule was made from, else the rule itself.
 pub fn origin<'a>(b: &'a Block, edits: &'a [woke_loot::edits::Edit]) -> (&'a str, &'a str) {
     let made = b.edit_id.filter(|_| b.kind == "woke->own").and_then(|id| edits.iter().find(|e| e.id == id)).and_then(|e| match &e.what { woke_loot::edits::What::Item { tier, .. } => Some((e.rule.as_str(), tier.as_str())), _ => None });
-    made.unwrap_or((&b.kind, &b.tier))
+    made.unwrap_or((b.kind.as_str(), b.tier.as_str()))
 }
 
 #[cfg(test)]
