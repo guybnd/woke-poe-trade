@@ -316,64 +316,6 @@ test('poe2: the drop counter\'s card in a map', async ({ overlay }) => {
   await overlay.snap('poe2 drop counter in a map')
 })
 
-test('poe2: a death four minutes into a map', async ({ overlay, fakeApp }) => {
-  fs.rmSync(path.join(fakeApp.opts.userData, 'woke-death-recap-poe2'), { recursive: true, force: true })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
-  const icon = overlay.dockIcon('death-recap')
-  await overlay.log(enter('HideoutFelled', 'Felled Hideout', 65))
-  await overlay.page.waitForTimeout(4000)
-  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
-  await expect(overlay.page.locator('body')).toContainText('more Monster Life', SLOW)
-  overlay.app.focusGame(true)
-  await overlay.page.waitForTimeout(300)
-  // As in poe2-tools.spec.ts: a fresh map until the log is followed.
-  for (let i = 0; i < 4 && !(await icon.isVisible()); i++) {
-    const later = (sec: number) => new Date(Date.now() + (i * 300 + sec) * 1000)
-    await overlay.log([...enter('MapCrypt', 'Crypt', 79, 42 + i, later(0)), info(': Exile_one has been slain.', later(247))])
-    await icon.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
-  }
-  const card = overlay.page.locator('[data-death-card]')
-  await expect(async () => {
-    await overlay.hoverDockIcon('death-recap')
-    await expect(card).toBeVisible({ timeout: 1500 })
-  }).toPass(SLOW)
-  await expect(card).toContainText('Crypt')
-  await overlay.snap('poe2 death recap in a map')
-})
-
-for (const game of GAMES) {
-  test(`${game}: the glance bar four minutes into a map`, async ({ overlay }) => {
-    const start = Date.now() - 251_000
-    const when = (sec: number) => new Date(start + sec * 1000)
-    if (game === 'poe2') await routePoe2(overlay)
-    await overlay.boot({
-      ...(game === 'poe2' ? { game } : {}),
-      patch: (c: any) => {
-        if (game === 'poe2') poe2League(c)
-        const w = c.widgets.find((w: any) => w.wmType === 'woke-session-story')
-        Object.assign(w, { glance: true, glanceFields: ['map', 'time', 'deaths', 'mechanics', 'maps', 'session'], glanceShow: 'game', glancePos: { x: 0.5, y: 0.3 } })
-      }
-    })
-    const at = (sec: number) => {
-      const d = when(sec)
-      const p = (n: number) => String(n).padStart(2, '0')
-      return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} 3725546 1186a8a3`
-    }
-    const log = (t: string, area: string, name: string, level: number) => [`${t} [DEBUG Client 25552] Generating level ${level} area "${area}" with seed ${level}`, `${t} [INFO Client 25552] : You have entered ${name}.`]
-    if (game === 'poe1') {
-      await backdrop(overlay, 'cave-fight.jpg')
-      await overlay.log([...log(at(-60), 'HideoutArenaSearingExarch', 'Searing Hideout', 60), ...log(at(0), 'MapWorldsStrand', 'Strand', 83), `${at(70)} [INFO Client 25552] Einhar, Beastmaster: Hello there.`, `${at(130)} [INFO Client 25552] : Tarnhollow has been slain.`])
-    } else {
-      await overlay.log([...enter('HideoutFelled', 'Felled Hideout', 65, 1, when(-60)), ...enter('MapCrypt', 'Crypt', 79, 11, when(0)), info(': Exile_one has been slain.', when(130))])
-    }
-    const bar = overlay.page.locator('[data-glance-bar]')
-    await expect(bar.locator('[data-glance-map]')).toContainText(game === 'poe1' ? 'Strand' : 'Crypt', SLOW)
-    await overlay.page.waitForTimeout(1500)
-    await overlay.snap(`${game} glance bar in a map`)
-  })
-}
-
 test('poe2: a build\'s loot filter rules, the build in use', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({

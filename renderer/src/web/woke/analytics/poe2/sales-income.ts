@@ -1,4 +1,4 @@
-// Session analytics in PoE 2: profit from your sales (WOKEPOET brief 19).
+// Sessions in PoE 2: profit from your sales (WOKEPOET brief 19).
 // PoE 2 has no stash reader (the character window ignores realm=poe2), so the
 // stash reads that give PoE 1 its profit don't exist. What you sold on the
 // trade site (trade2 history, Net worth's sales file) stands in for them: a

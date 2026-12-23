@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { MapLog, keepMap, mapItemName, npcOf, tierText, usualMapMs } from '@/web/woke/session-story/map-log'
 import type { BaseType } from '@/assets/data/interfaces'
-import { chipLines, clampToastSize, compareMap } from '@/web/woke/session-story/chip'
+import { usualFor } from '@/web/woke/session-story/usual'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
 
 const stamp = (time: string) => `2026/11/05 ${time} 18884906 1186a8a3`
@@ -15,16 +15,15 @@ const level = (time: string, n: number, who = 'whekq') => info(time, `: ${who} (
 const say = (time: string, who: string) => info(time, `${who}: Hello there.`)
 
 function follow (lines: string[]) {
-  const left: MapRecord[] = []
   const done: MapRecord[] = []
-  const log = new MapLog({ onLeave: r => { left.push({ ...r, npcs: [...r.npcs] }) }, onDone: r => { done.push(r) } })
+  const log = new MapLog(r => { done.push(r) })
   for (const line of lines) log.feed(line, 0)
-  return { log, left, done }
+  return { log, done }
 }
 
 describe('maps from Client.txt', () => {
   it('reads time, deaths, NPCs and level-ups for one map, across a portal and a side area', () => {
-    const { log, left, done } = follow([
+    const { log, done } = follow([
       level('20:59:00', 94),
       area('21:00:00', 'HideoutChurch', '1', 68),
       area('21:02:00', 'MapWorldsStrand', '11'),
@@ -42,24 +41,22 @@ describe('maps from Client.txt', () => {
       area('21:10:00', 'HideoutChurch', '1', 68),
       area('21:11:00', 'MapWorldsCemetery', '13')
     ])
-    expect(left.map(r => r.mapMs)).toEqual([4 * 60_000, 7 * 60_000])
-    expect(done).toHaveLength(1)
+    expect(done.map(r => r.mapMs)).toEqual([7 * 60_000])
     expect(done[0]).toMatchObject({ name: 'Strand', areaLevel: 83, deaths: 1, npcs: ['Einhar', 'Delirium'], char: 'whekq', charLevel: 94, levelsGained: 1 })
     expect(log.current?.name).toBe('Cemetery')
     expect(log.current?.charLevel).toBe(95)
   })
 
   it('counts a side area you portal back into from the hideout as the map', () => {
-    const { log, left, done } = follow([
+    const { log, done } = follow([
       area('21:00:00', 'MapWorldsStrand', '11'),
       area('21:02:00', 'MapSideArea1', '12'),
       area('21:03:00', 'HideoutChurch', '1', 68),
       area('21:05:00', 'MapSideArea1', '12'),
       area('21:06:00', 'HideoutChurch', '1', 68)
     ])
-    expect(left.map(r => r.mapMs)).toEqual([3 * 60_000, 4 * 60_000])
     expect(done).toHaveLength(0)
-    expect(log.current?.name).toBe('Strand')
+    expect(log.current).toMatchObject({ name: 'Strand', mapMs: 4 * 60_000 })
   })
 
   it('learns the character from a level-up inside the first map', () => {
@@ -80,7 +77,7 @@ describe('maps from Client.txt', () => {
   })
 
   it('keeps one run across a crash when you go back into the same map soon', () => {
-    const { done, left } = follow([
+    const { done } = follow([
       area('23:50:00', 'MapWorldsFortress', '390826414'),
       info('23:51:40', '[SHADER] Delay: OFF'),
       `${stamp('23:51:44')} ***** LOG FILE OPENING *****`,
@@ -89,8 +86,6 @@ describe('maps from Client.txt', () => {
       area('23:53:40', 'HideoutChurch', '1', 68),
       area('23:55:00', 'MapWorldsCemetery', '13')
     ])
-    // The crash leaves no toast; the real exit does, with both stretches.
-    expect(left.map(r => [r.name, r.mapMs])).toEqual([['Fortress', 190_000]])
     expect(done.map(r => [r.name, r.mapMs, r.enteredAt])).toEqual([['Fortress', 190_000, new Date('2026-11-05T23:50:00').getTime()]])
   })
 
@@ -170,7 +165,7 @@ describe('maps from Client.txt', () => {
 
   it('marks a map whose Starfall Crater you went into, keeping one run, as Client.txt logs it', () => {
     const loading = (time: string, name: string) => info(time, `[LOADING SCREEN] (${name}) Duration = 1.37694 seconds`)
-    const { done, left, log } = follow([
+    const { done, log } = follow([
       area('20:03:28', 'MapWorldsFortress', '3822646249'),
       entered('20:03:30', 'Fortress'),
       loading('20:03:30', 'Fortress'),
@@ -186,7 +181,6 @@ describe('maps from Client.txt', () => {
       area('20:09:00', 'MapWorldsFortress', '288524962'),
       entered('20:09:01', 'Fortress')
     ])
-    expect(left.map(r => r.name)).toEqual(['Fortress'])
     expect(done.map(r => [r.name, r.npcs, r.mapMs])).toEqual([['Fortress', ['Starfall Crater'], 5 * 60_000]])
     expect(log.current?.npcs).toEqual([])
   })
@@ -229,24 +223,18 @@ describe('maps from Client.txt', () => {
     expect(mins(third.reduce(keepMap, saved))["Zealot's Vault"]).toEqual([6, 1])
   })
 
-  it("compares a map with the same map's last hour and with the run before", () => {
+  it("holds a map to the same map's last hour, else to your last maps", () => {
     const M = 60_000
-    const rec = (name: string, at: number, ms: number, extra: Partial<MapRecord> = {}) =>
-      ({ key: `${name}:${at}`, name, areaLevel: 83, enteredAt: at, mapMs: ms, deaths: 0, npcs: [], levelsGained: 0, charLevel: null, ...extra } as unknown as MapRecord)
+    const rec = (name: string, at: number, ms: number) =>
+      ({ key: `${name}:${at}`, name, areaLevel: 83, enteredAt: at, mapMs: ms, deaths: 0, npcs: [], levelsGained: 0, charLevel: null } as unknown as MapRecord)
     const now = 100 * M
+    // The 90-minute-old Fortress and the quick look in are out of the hour's average.
     const recent = [rec('Strand', now - 5 * M, 3 * M), rec('Fortress', now - 10 * M, 2 * M), rec('Fortress', now - 30 * M, 2.5 * M), rec('Fortress', now - 90 * M, 9 * M), rec('Fortress', now - 40 * M, 0.2 * M)]
-    const done = rec('Fortress', now, 1.5 * M, { deaths: 1, npcs: ['Einhar'] })
-    const cmp = compareMap(done, recent)
-    expect(cmp).toMatchObject({ hourAvg: 2.25 * M, hourRuns: 2, prev: { name: 'Strand', mapMs: 3 * M }, usual: null })
-    // Oldest first, ending with this run; the 90-minute-old run and the quick look are out.
-    expect(cmp.runs).toEqual([2.5 * M, 2 * M, 1.5 * M])
-    expect(cmp.best).toBe(1.5 * M)
-    const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
-    expect(chipLines(done, cmp, clock)).toEqual(['Fortress T16 · 1:30', '1h avg 2:15 (2) ▼0:45 · Last (Strand) 3:00 ▼1:30 · 1 death · Einhar'])
+    expect(usualFor(rec('Fortress', now, 1.5 * M), recent)).toBe(2.25 * M)
     // First run of a map this hour: against your usual.
-    const first = compareMap(rec('Grotto', now, M), recent)
-    expect(first.hourAvg).toBeNull()
-    expect(first.usual).toBeCloseTo((3 + 2 + 2.5 + 9) / 4 * M)
+    expect(usualFor(rec('Grotto', now, M), recent)).toBeCloseTo((3 + 2 + 2.5 + 9) / 4 * M)
+    // Too few maps to say.
+    expect(usualFor(rec('Grotto', now, M), recent.slice(0, 1))).toBeNull()
   })
 
   it('names NPCs and tiers', () => {
@@ -266,8 +254,8 @@ describe('maps from Client.txt', () => {
 })
 
 describe('vaults in the map log', () => {
-  it('saves a vault for Map history, with no toast, across a portal back in', () => {
-    const { log, left, done } = follow([
+  it('saves a vault for Map history, across a portal back in', () => {
+    const { log, done } = follow([
       area('21:02:00', 'MapWorldsStrand', '11'),
       entered('21:02:01', 'Strand'),
       area('21:08:00', 'HideoutChurch', '1', 68),
@@ -278,29 +266,13 @@ describe('vaults in the map log', () => {
       entered('21:13:01', "Zealot's Vault"),
       area('21:14:00', 'HideoutChurch', '1', 68)
     ])
-    expect(left.map(r => r.name)).toEqual(['Strand'])
     log.finish(0)
     expect(done.map(r => [r.name, r.mapMs])).toEqual([['Strand', 6 * 60_000], ["Zealot's Vault", 3 * 60_000]])
   })
 
-  it('fires no map entry for a vault, known by its id alone', () => {
-    let entered = 0
-    const log = new MapLog({ onLeave: () => {}, onDone: () => {}, onEnter: () => { entered++ } })
-    log.feed(area('21:10:00', 'MapWorldsMemoryVault2', '21', 84), 0)
+  it('names a vault by its id alone', () => {
+    const { log } = follow([area('21:10:00', 'MapWorldsMemoryVault2', '21', 84)])
     expect(log.current?.name).toBe("Zealot's Vault")
-    expect(entered).toBe(0)
-  })
-})
-
-describe('map toast', () => {
-  it('keeps its saved size in range', () => {
-    expect(clampToastSize(undefined)).toBe(null)
-    expect(clampToastSize(1.5)).toBe(null) // an old zoom value: back to as designed
-    expect(clampToastSize({ w: 'x' })).toBe(null)
-    expect(clampToastSize({ w: 100 })).toEqual({ w: 340 })
-    expect(clampToastSize({ w: 5000, h: 9000 })).toEqual({ w: 960, h: 600 })
-    expect(clampToastSize({ w: 512.4, h: 180.6 })).toEqual({ w: 512, h: 181 })
-    expect(clampToastSize({ w: 500, h: -3 })).toEqual({ w: 500 })
   })
 })
 

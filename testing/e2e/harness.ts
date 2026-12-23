@@ -542,6 +542,11 @@ function layoutBaseline () {
 
 // A temp folder for a test or a spec file, removed when its worker ends.
 const madeDirs: string[] = []
+// A boot patch that opens a window every config already has (a seed would place a second one).
+export const openWindow = (wmType: string) => (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  config.widgets.find((w: { wmType: string }) => w.wmType === wmType).wmWants = 'show'
+}
+
 export function tempDir (prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
   madeDirs.push(dir)

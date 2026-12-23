@@ -125,7 +125,7 @@ test('All tools counts what is new; pointing at a tool clears its seal; Net wort
   const count = page.locator('[data-news-count]')
   // Search is one window and the price check a popup: neither has a row in All
   // tools, so their lines show only in the dock. A line that opens a Settings
-  // page for a tool with a row (Session analytics) still seals that row.
+  // page for a tool with a row (Sessions) still seals that row.
   const tools = new Set(NEWS.filter(n => n.wmType !== 'woke-search' && n.wmType !== 'price-check').map(n => n.wmType)).size
   // Read from NEWS, so adding a line breaks nothing: the launcher shows a tool's first unseen line.
   const tool = NEWS.find(n => !['woke-search', 'price-check', 'settings', 'woke-net-worth'].includes(n.wmType))!

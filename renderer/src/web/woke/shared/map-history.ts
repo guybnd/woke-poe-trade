@@ -1,5 +1,5 @@
-// Session story's map history: one record per map run, saved one file per
-// day (woke-docs/map-history). Session story writes it; Net worth's Runs and
+// Sessions' map history: one record per map run, saved one file per
+// day (woke-docs/map-history). Sessions writes it; Net worth's Runs and
 // Ctrl+Space read it. Kept out of either tool so neither imports the other.
 import { hostRequest } from './host'
 import { localDay } from './numbers'
@@ -77,7 +77,7 @@ export function lastDays (now: number, n: number): string[] {
   }
   return out
 }
-// The last few maps, in Session story's own collection (nightsCollection).
+// The last few maps, in Sessions' own collection (nightsCollection).
 export const RECENT_MAPS_KEY = 'recent-maps'
 
 export async function readMapDay (key: string, collection = mapsCollection()): Promise<MapRecord[]> {

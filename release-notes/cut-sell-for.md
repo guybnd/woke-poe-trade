@@ -1,0 +1,1 @@
+- Flips: the Sell for tab (divines or chaos per currency) is gone. It was the only tab in PoE 2, so Flips is now a PoE 1 tool; Ctrl + Space still answers "flip" there with the Currency Exchange's best flips.

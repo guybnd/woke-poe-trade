@@ -76,7 +76,7 @@ describe('PoE 2 map cards', () => {
     expect(card.sections.find(s => s.label === 'Rules')?.text).toContain('All items dropped are converted to Gold')
     expect(mapLookup(file.maps, null)('unique maps', ctx)[0].sections.length).toBe(file.maps.filter(m => m.unique).length)
   })
-  it('counts your runs this league from Session story', () => {
+  it('counts your runs this league from Sessions', () => {
     const runs = runsByMap(logged, 'Rise')
     expect(runs.get('MapBurialBog')).toEqual({ runs: 2, topTier: 15, last: now - 2 * H })
     const card = mapCard(file.maps.find(m => m.id === 'MapBurialBog')!, runs.get('MapBurialBog'))

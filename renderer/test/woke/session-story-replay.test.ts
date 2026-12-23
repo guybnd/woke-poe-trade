@@ -1,5 +1,5 @@
-// Session story after an app restart: the log's tail is read again, and only
-// what came after the last saved map counts. The real widget and store; the
+// Sessions after an app restart: the log's tail is read again, and only
+// what came after the last saved map counts. The real recorder and store; the
 // log file, the saved docs and the UI around it are stand-ins.
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 
@@ -41,7 +41,7 @@ afterEach(() => { vi.useRealTimers() })
 
 it.each(['poe1', 'poe2'] as const)('%s: a map gone back into is not added again; a later visit and the map left open are', { timeout: 60_000 }, async (game) => {
   const { hideout, maps: [a, b, c, d] } = GAMES[game]
-  const { createRenderer, h, nextTick, reactive, ref, ssrContextKey } = await import('vue')
+  const { createRenderer, nextTick } = await import('vue')
   const { activeGame } = await import('@/web/woke/game')
   activeGame.value = game
   if (game === 'poe2') {
@@ -51,8 +51,7 @@ it.each(['poe1', 'poe2'] as const)('%s: a map gone back into is not added again;
     ;(await import('@/web/woke/shared/area-rules')).useAreaRules(poe2AreaRules(await loadPoe2Areas()))
   }
   const { nightsCollection, RECENT_MAPS_KEY } = await import('@/web/woke/shared/map-history')
-  const { default: Story } = await import('@/web/woke/session-story/WidgetSessionStory.vue')
-  const { initSessionStoryWidget } = await import('@/web/woke/session-story/widget')
+  const { recordPlay } = await import('@/web/woke/session-story/record')
   const { useNights } = await import('@/web/woke/session-story/store')
 
   // Saved before the restart: map A in 5 minutes, B, then A again for 4 with a
@@ -78,10 +77,7 @@ it.each(['poe1', 'poe2'] as const)('%s: a map gone back into is not added again;
     insert () {}, remove () {}, createElement: node, createText: node, createComment: node, setText () {}, setElementText () {},
     parentNode: () => null, nextSibling: () => null, patchProp () {}
   })
-  const config = reactive(initSessionStoryWidget(1) as any)
-  const app = createApp({ render: () => h({ ...(Story as any), render: () => null, ssrRender: undefined }, { config }) } as never)
-  app.provide('wm', { active: ref(false), widgets: ref([]), show () {}, hide () {}, size: ref({ width: 1920, height: 1080 }) } as never)
-  app.provide(ssrContextKey, {} as never)
+  const app = createApp({ setup () { recordPlay(() => undefined); return () => null } } as never)
   app.config.warnHandler = () => {}
   const settle = async () => { for (let i = 0; i < 10; i++) { await nextTick(); await new Promise(resolve => setTimeout(resolve, 2)) } }
   app.mount(node())

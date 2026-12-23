@@ -1,4 +1,4 @@
-// Resizing a window (WPanel) and moving or resizing the map toast: every drag
+// Resizing a window (WPanel) and moving a pop-up by its handle: every drag
 // ends when the button is let go, and also when the window never hears it (the
 // game took the mouse back). Shared by both games.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,6 @@ stubPage()
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], language: 'en' }), saveConfig: () => {}, saveConfigQuietly: () => {} }))
 
 const { default: WPanel } = await import('@/web/woke/ui/WPanel.vue')
-const { default: MapToast } = await import('@/web/woke/session-story/MapToast.vue')
 const { dragSpot } = await import('@/web/woke/ui/drag-spot')
 
 type Fn = (e: unknown) => void
@@ -43,16 +42,6 @@ async function panel () {
   return { width: () => cfg.wokeSizes.panel?.w, ended: () => ended }
 }
 
-// The toast's handle and its box: 400 wide, its centre in the middle of the screen.
-async function toast (size: { w: number, h?: number } | null = null) {
-  const moves: Array<[{ x: number, y: number }, boolean]> = []
-  const sizes: Array<[{ w: number, h?: number }, boolean]> = []
-  const t = await inside(MapToast, { chip: null, closeKey: null, size, onMove: (p: { x: number, y: number }, done: boolean) => moves.push([p, done]), onResize: (s: { w: number, h?: number }, done: boolean) => sizes.push([s, done]) })
-  const parentElement = { getBoundingClientRect: () => rect(W / 2 - 200, 300, 400, 200), style: { minHeight: '' } }
-  const handle = { ...target(), parentElement, setPointerCapture () {} }
-  return { t, moves, sizes, handle }
-}
-
 describe('resizing a window', () => {
   it('follows the pointer until the button is let go', async () => {
     const p = await panel()
@@ -62,37 +51,6 @@ describe('resizing a window', () => {
     expect(p.ended()).toBe(1)
     moveTo(900, 300, 0)
     expect(p.width()).toBe(550)
-    expect(live()).toBe(0)
-  })
-})
-
-describe('the map toast', () => {
-  it('moves by its title bar, the spot saved when let go', async () => {
-    const { t, moves, handle } = await toast()
-    t.startMove(press(960, 310, handle))
-    moveTo(864, 418)
-    letGo()
-    expect(moves[0][0].x).toBeCloseTo(0.45)
-    expect(moves[0][0].y).toBeCloseTo(408 / H)
-    expect(moves[moves.length - 1]).toEqual([moves[0][0], true])
-    expect(moves.filter(m => m[1])).toHaveLength(1)
-    expect(live()).toBe(0)
-  })
-  it('a press that barely moves is a click: nothing moves', async () => {
-    const { t, moves, handle } = await toast()
-    t.startMove(press(960, 310, handle))
-    moveTo(962, 311)
-    letGo()
-    expect(moves).toEqual([])
-    expect(t.resizing.value).toBe(false)
-  })
-  it('resizes by its corner, twice the drag sideways, saved when let go', async () => {
-    const { t, sizes, handle } = await toast()
-    t.startResize(press(1160, 500, handle))
-    moveTo(1185, 500)
-    letGo()
-    expect(sizes[0][0].w).toBe(450)
-    expect(sizes[sizes.length - 1]).toEqual([sizes[0][0], true])
     expect(live()).toBe(0)
   })
 })
@@ -121,27 +79,13 @@ describe.each([['focus lost', () => { fire('blur') }], ['a move with no button',
     moveTo(900, 300)
     expect(p.width()).toBe(550)
   })
-  it('a map toast move and resize', async () => {
-    const { t, moves, sizes, handle } = await toast()
-    t.startMove(press(960, 310, handle))
+  it('a pop-up drag', () => {
+    const spots: boolean[] = []
+    const el = { ...target(), setPointerCapture () {}, getBoundingClientRect: () => rect(W / 2 - 200, 300, 400, 200) } as unknown as HTMLElement
+    dragSpot(press(960, 310) as unknown as PointerEvent, el, (_s, done) => { spots.push(done) })
     moveTo(864, 418)
     end()
-    expect(moves.map(m => m[1])).toEqual([false, true])
-    t.startResize(press(1160, 500, handle))
-    moveTo(1185, 500)
-    end()
-    expect(sizes.map(m => m[1])).toEqual([false, true])
+    expect(spots).toEqual([false, true])
     expect(live()).toBe(0)
-  })
-})
-
-describe('the map toast at the screen edge', () => {
-  it('stays whole on screen, both sides', async () => {
-    const { t, moves, handle } = await toast()
-    t.startMove(press(960, 310, handle))
-    moveTo(5000, 310)
-    moveTo(-5000, 310)
-    expect(moves[0][0].x).toBeCloseTo(1 - 200 / W)
-    expect(moves[1][0].x).toBeCloseTo(200 / W)
   })
 })

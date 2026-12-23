@@ -1,5 +1,5 @@
 // PoE 2 prices read in exalts and divines, never chaos: Ctrl+Space sums,
-// Session analytics' small unit. Stored prices stay in chaos; with no exalt rate (PoE 1) everything reads as before.
+// Sessions' small unit. Stored prices stay in chaos; with no exalt rate (PoE 1) everything reads as before.
 import { afterEach, describe, expect, it } from 'vitest'
 import { exaltChaos, smallLabel, smallSuffix, toSmall } from '@/web/woke/ui/small-unit'
 import { currencyLookup } from '@/web/woke/search/lookups/answers'
@@ -87,7 +87,7 @@ describe('currency conversions in PoE 2', () => {
   })
 })
 
-describe('Session analytics small unit', () => {
+describe('Sessions small unit', () => {
   it('rateFor is an exalt in PoE 2, 1 in PoE 1', () => {
     expect(rateFor({ divine: 90 }, 'chaos', null)).toBe(1)
     expect(rateFor({ divine: 90 }, 'chaos', null, EX)).toBe(EX)

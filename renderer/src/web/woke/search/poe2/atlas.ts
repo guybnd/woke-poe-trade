@@ -1,5 +1,5 @@
 // Atlas progress's provider (registry.ts): "atlas" or "towers" reads every
-// map Session story saved (once per 5 minutes) and the area table, and
+// map Sessions saved (once per 5 minutes) and the area table, and
 // answers with atlas-progress.ts.
 import { shallowRef } from 'vue'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'

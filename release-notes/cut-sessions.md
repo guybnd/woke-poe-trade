@@ -1,0 +1,1 @@
+- Sessions: Session analytics, Session story and Death recap are one tool now, Sessions, with your play sessions and every map you ran. A map you died in is marked, and a click on it shows each death and the map's mods. The pop-up after each map, the thin bar during a map and the card when you log off are gone. Your saved sessions, maps and deaths are all still there.

@@ -100,7 +100,7 @@ export interface DockEntry {
 
 // Fixed order, so icons don't jump around as they come and go.
 export const DOCK_ORDER = [
-  'toolkit', 'whats-new', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'death-recap', 'session-story',
+  'toolkit', 'whats-new', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'session-analytics',
   'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
   // Last, where they sat before they were listed: an icon missing here can't
   // be brought back once dismissed (dismissedIcons, Settings › Icon row).
@@ -109,7 +109,7 @@ export const DOCK_ORDER = [
 
 // Icons that grow into a line when something happens: "no pop-ups" means
 // something for these.
-export const DOCK_PEEKS = new Set(['campaign', 'session-story', 'drop-counter', 'lab', 'loot-filter', 'trade', 'trade-live'])
+export const DOCK_PEEKS = new Set(['campaign', 'drop-counter', 'lab', 'loot-filter', 'trade', 'trade-live'])
 
 export const DOCK_NAMES: Record<string, string> = {
   'toolkit': 'Toolkit health',
@@ -122,8 +122,7 @@ export const DOCK_NAMES: Record<string, string> = {
   'challenges': 'Challenge guide',
   'mechanics': 'League mechanics',
   'wickerman': 'Wickerman',
-  'death-recap': 'Death recap',
-  'session-story': 'Session analytics',
+  'session-analytics': 'Sessions',
   'drop-counter': 'Drop counter',
   'stacked-decks': 'Stacked decks',
   'boss-runs': 'Boss runs',

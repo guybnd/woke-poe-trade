@@ -4,7 +4,7 @@ import type { SavedLoot } from '@/web/woke/analytics/types'
 
 const line = (name: string, qty: number, chaos: number | null): SavedLoot => ({ type: 'DivinationCard', name, variant: '', qty, chaos })
 
-describe('Session analytics loot lines (shared line item)', () => {
+describe('Sessions loot lines (shared line item)', () => {
   it('a left-out line stays listed but is not counted', () => {
     const lines = [line('The Apothecary', 1, 500), { ...line('Rain of Chaos', 4, 1), out: true as const }]
     expect(lootValue(lines)).toBe(500)

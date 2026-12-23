@@ -141,9 +141,8 @@ const area = (ago: number, level: number, id: string, seed: number) =>
 const entered = (ago: number, name: string) => `${stamp(ago)} 3727812 cffb065b [INFO Client 25552] : You have entered ${name}.`
 const slain = (ago: number) => `${stamp(ago)} 3727812 cffb065b [INFO Client 25552] : Tester has been slain.`
 
-// Ten Strand maps over the run's two hours, hideout between; one death. The
-// last ends a few minutes ago, so its card is up (a map is saved to the
-// history when the next one starts: nine there).
+// Ten Strand maps over the run's two hours, hideout between; one death. A
+// map is saved to the history when the next one starts: nine there.
 export function mapLog (): string[] {
   const lines: string[] = []
   const times = [8.2, 7.6, 9.1, 7.9, 8.4, 7.4, 8.8, 7.7, 8.0, 7.5]
@@ -157,13 +156,6 @@ export function mapLog (): string[] {
   })
   return lines
 }
-// The way out of the last map, logged apart: a map is saved when the next one
-// starts, before this leave compares to it (as map-toast-resize.spec.ts does).
-export function lastLeave (): string[] {
-  const at = 112 - 10 * 2.5 - [8.2, 7.6, 9.1, 7.9, 8.4, 7.4, 8.8, 7.7, 8.0, 7.5].reduce((a, b) => a + b, 0)
-  return [area(at, 60, 'HideoutArenaSearingExarch', 1), entered(at, 'Searing Hideout')]
-}
-
 // A clean start: the worker's fake app keeps saved docs between tests.
 export function clearDocs (fakeApp: FakeApp) {
   fs.rmSync(path.join(fakeApp.opts.userData, 'woke-docs'), { recursive: true, force: true })

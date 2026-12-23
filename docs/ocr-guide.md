@@ -2,7 +2,7 @@
 title: OCR Guide
 ---
 
-Essence scan and death recap read the game screen with OCR.
+Essence scan and Sessions read the game screen with OCR.
 The installer ships the OCR files, and if they go missing (an antivirus can
 remove them) the app downloads them again on its own the first time a scan
 starts. This guide is for setting them up by hand when that download fails.

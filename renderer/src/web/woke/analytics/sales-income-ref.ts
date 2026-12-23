@@ -1,4 +1,4 @@
-// PoE 2's profit from sales (poe2/sales-income.ts), for Session story's night
+// PoE 2's profit from sales (poe2/sales-income.ts), for Sessions' night
 // card, nights list and Map history. null in PoE 1 (stash reads), and until
 // the chunk is in: PoE 1 never loads it.
 import { shallowRef } from 'vue'

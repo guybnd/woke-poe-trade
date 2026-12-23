@@ -36,9 +36,18 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     expect(found('Gilded runes').includes('runeshape-scan')).toBe(game === 'poe2')
   })
 
-  it('finds the death recap on the Map mods page', async () => {
+  it('finds the death recap on the Sessions page', async () => {
     shell.query = 'death recap'
-    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(true)
+    expect(shell.results.map((r: any) => r.page.id)).toEqual(['farming'])
+  })
+
+  it('names Flips on the Market page only where the tool is', async () => {
+    const { PAGE_BY_ID, nameOf } = await import('@/web/woke/settings/pages')
+    expect(nameOf(PAGE_BY_ID.get('market')!, game)).toBe(game === 'poe1' ? 'Market & flips' : 'Market')
+    shell.query = 'flips'
+    expect(shell.results.some((r: any) => r.page.id === 'market')).toBe(game === 'poe1')
+    shell.query = 'watchlist'
+    expect(shell.results.some((r: any) => r.page.id === 'market')).toBe(true)
   })
 
   it('Ctrl+Space offers none of them', async () => {

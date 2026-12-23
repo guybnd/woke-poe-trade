@@ -2,6 +2,7 @@
 // Threads, Delirium and Oils tabs, and Settings weights.
 import type { Page } from '@playwright/test'
 import { test, expect, fixtureText } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -247,4 +248,47 @@ test('flips: Ctrl+Space says whether a Thread is worth flipping', async ({ overl
   await expect(search.getByText('One recipe')).toBeVisible()
   await expect(search.getByText('costs 0.6 c, gives back 0.3 c to 4 c', { exact: true })).toBeVisible()
   await overlay.snap('search flips thread')
+})
+
+test('flips: a panel left on the old Sell for tab opens on the first one', async ({ overlay }) => {
+  await routePrices(overlay)
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'sell-for', sellSort: { key: 'gap', dir: 'asc' } } as never] })
+  const panel = overlay.widget('woke-scarab-flip')
+  await expect(panel.getByRole('tab').first()).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('tab', { name: 'Sell for' })).toHaveCount(0)
+  await expect(panel.locator('[data-flip-source]')).toBeVisible()
+  expect(overlay.errors).toEqual([])
+})
+
+// Flips is PoE 1's: a PoE 1 player's open panel is nowhere in PoE 2.
+test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({
+    game: 'poe2',
+    overlayActive: true,
+    patch: poe2League,
+    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }]
+  })
+  const menu = overlay.widget('menu')
+  await menu.getByRole('button', { name: 'All tools', exact: true }).click()
+  const launcher = overlay.page.locator('[class*="launcher"]')
+  await expect(launcher.locator('[class*="_row_"]').filter({ hasText: 'Market' }).first()).toBeVisible()
+  await expect(launcher.locator('[class*="_row_"]').filter({ hasText: 'Flips' })).toHaveCount(0)
+  await overlay.snap('poe2 all tools without flips')
+  await overlay.page.mouse.click(1700, 900)
+  await expect(launcher).toHaveCount(0)
+  await expect(overlay.widget('woke-scarab-flip')).toHaveCount(0)
+  await expect(overlay.dockIcon('scarab-flip')).toHaveCount(0)
+
+  if (!await menu.locator('.fa-cog').isVisible()) await overlay.pressHotkey('Shift + Space')
+  await menu.locator('.fa-cog').click()
+  const settings = overlay.widget('settings')
+  await settings.getByText('Market', { exact: true }).first().click()
+  await expect(settings.getByText(/flips/i)).toHaveCount(0)
+  await overlay.snap('poe2 settings market page')
+  await settings.getByText('Hotkeys', { exact: true }).first().click()
+  await expect(settings.locator('[data-hotkey-label]').first()).toBeVisible()
+  await expect(settings.locator('[data-hotkey-label^="Flips"]')).toHaveCount(0)
+  expect(overlay.savedWidget('woke-scarab-flip')).toMatchObject({ family: 'oils' })
+  expect(overlay.errors).toEqual([])
 })
