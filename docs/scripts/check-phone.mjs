@@ -88,6 +88,13 @@ try {
 
       // Strictness at its end leaves only the biggest labels.
       await page.evaluate(() => scrollTo(0, 0))
+      // The hero picture reaches down behind the bar: it must not lie on top of it.
+      const covered = await page.$eval('#strictness', el => {
+        el.scrollIntoView({ block: 'center' })
+        const b = el.getBoundingClientRect()
+        return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) !== el
+      })
+      if (covered) fail(`${name}: something lies over the Strictness bar`)
       await page.focus('#strictness')
       await page.keyboard.press('End')
       const top = features.filter(f => f.step === STEPS.at(-1)).length

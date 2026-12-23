@@ -100,7 +100,7 @@ onMounted(async () => {
           <p class="note pc-only">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
           <p class="note phone-only">On a phone? Open this page on your PC to install.</p>
         </div>
-        <p class="how">Every label below is a feature. The bigger and brighter it is, the more it matters. Click one to see it.</p>
+        <p class="how">Every label below is a feature. The bigger and brighter it is, the more it matters. Pick one to see it.</p>
       </div>
 
       <div class="bar">
@@ -296,7 +296,7 @@ article p { margin-top: 10px; text-align: left; color: #d2cabd; }
   .landing .phone-only { display: block; }
   .landing .pc-only { display: none; }
   .how { margin-top: 26px; font-size: 17px; }
-  .bar { position: static; justify-content: flex-start; }
+  .bar { position: relative; top: 0; justify-content: flex-start; }
   .bar input { flex: 1; width: auto; min-width: 0; height: 44px; }
   .bar output { width: 100%; }
   .pile { padding-block: 18px 26px; gap: 7px 6px; }
