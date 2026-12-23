@@ -106,7 +106,7 @@ import { gamePath, setGamePath } from '../game-paths'
 import { followChar, setFollowChar } from '../campaign/follow-char'
 import type { FollowHolder } from '../campaign/follow-char'
 
-// Personal only (personal.flag): never loaded otherwise.
+// Only while the stash reader is on.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
 
 const props = defineProps<{ config: Config }>()

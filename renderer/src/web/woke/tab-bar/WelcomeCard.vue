@@ -11,11 +11,6 @@
         </template>
         <span :class="$style.ic"><i class="fas fa-th" /></span><span>All tools. Pin the ones you use to this rail.</span>
         <span :class="$style.ic"><i class="fas fa-cog" /></span><span>Settings: hotkeys, league, and which tools are on</span>
-        <template v-if="!netWorthOn">
-          <span :class="$style.ic"><i class="fas fa-wallet" /></span>
-          <span>Net worth tracks what your stash is worth. It's off until you turn it on in Settings.
-            <w-button variant="ghost" size="sm" data-welcome-net-worth @click="emit('net-worth')">Open in Settings</w-button></span>
-        </template>
       </div>
       <template #footer>
         <div class="w-actions">
@@ -38,23 +33,20 @@ import { WButton, WKbd, WPanel } from '../ui'
 import { fieldKey, hotkeyFields } from '../settings/hotkey-fields'
 import { SEARCH_TYPE } from '../search/widget'
 import { openDiscord } from '../app/report'
-import { personalOn } from '../personal'
 import { HELP_URL } from './welcome'
-import { gameProfile } from '../game'
 
 defineProps<{ pos: Record<string, string> }>()
-const emit = defineEmits<{ (e: 'done' | 'net-worth' | 'try'): void }>()
+const emit = defineEmits<{ (e: 'done' | 'try'): void }>()
 
 const priceKey = computed(() => {
-  const pc = hotkeyFields(AppConfig()).find(f => f.id === 'pc' && !f.off)
+  const set = hotkeyFields(AppConfig()).filter(f => !f.off && fieldKey(f))
+  const pc = set.find(f => f.id === 'pc') ?? set.find(f => f.id === 'pc-locked')
   return pc ? fieldKey(pc) : null
 })
 const searchKey = computed(() => {
   const w = AppConfig().widgets.find(w => w.wmType === SEARCH_TYPE) as { hotkey?: string | null } | undefined
   return w?.hotkey ?? null
 })
-// Net worth is a PoE 1 tool: PoE 2's card leaves its line out.
-const netWorthOn = computed(() => personalOn.value || gameProfile().id !== 'poe1')
 
 function openHelp () { window.open(HELP_URL) }
 </script>

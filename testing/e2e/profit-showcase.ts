@@ -11,7 +11,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { expect } from './harness'
+import { expect, signInStash } from './harness'
 import type { FakeApp, Overlay } from './harness'
 
 const LEAGUE = 'Testleague'
@@ -180,18 +180,12 @@ export async function showcaseSite (fakeApp: FakeApp) {
   return state
 }
 
-// Turns the stash reader on and reads both tabs once. Returns the window.
+// Signs in to the stash reader and reads both tabs once. Returns the window.
 export async function firstRead (overlay: Overlay) {
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // The fake app keeps the reader on from an earlier test in the worker.
-  const reader = settings.getByRole('switch', { name: 'Net worth' })
-  if (await reader.getAttribute('aria-checked') !== 'true') {
-    await reader.click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-  }
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
   await expect(settings).toBeHidden()
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()

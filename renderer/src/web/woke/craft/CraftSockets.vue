@@ -1,7 +1,7 @@
 <template>
   <!-- What the sockets can hold: hover a rune to see it on the item. -->
-  <div :class="[css.side, isShut('sock') && css.shut]" data-craft-socketed>
-    <div :class="css.sideHead" data-craft-fold @click="flip('sock')"><span><span :class="css.fold"><WFoldCaret :open="!isShut('sock')" /></span>Socketed</span><span :class="css.use">{{ item.sockets - free }}/{{ item.sockets }}</span></div>
+  <div :class="[css.side, isShut(fold) && css.shut]" data-craft-socketed>
+    <div :class="css.sideHead" data-craft-fold @click="flip(fold)"><span><span :class="css.fold"><WFoldCaret :open="!isShut(fold)" /></span>Socketed</span><span :class="css.use">{{ item.sockets - free }}/{{ item.sockets }}</span></div>
     <div class="w-dim" :class="css.small">{{ head }}</div>
     <section v-for="g in groups" :key="g.id" :class="[css.group, isShut(`r|${g.id}`) && css.shut]" :data-craft-rune-group="g.id">
       <CraftGroupHead :fold="`r|${g.id}`" tone="#8fd8ff" :title="g.title" :count="g.runes.length"><span v-if="g.sub" :class="css.headNote">{{ g.sub }}</span></CraftGroupHead>
@@ -37,7 +37,7 @@ import { freeSockets, type SimItem } from './sim'
 import type { Rune, RuneGroup } from './poe2/runes'
 import css from './craft-lists.module.css'
 
-const props = defineProps<{ item: SimItem, runes: Rune[] }>()
+const props = defineProps<{ item: SimItem, runes: Rune[], fold: string }>()
 const emit = defineEmits<{ hover: [Rune | null], socket: [Rune] }>()
 
 const free = computed(() => freeSockets(props.item))

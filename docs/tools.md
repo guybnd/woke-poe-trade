@@ -50,7 +50,7 @@ title: Tools
 | Price check (Awakened PoE Trade) | Item info hotkeys | Item info, wiki, poedb, Craft of Exile, similar items |
 <!-- modules:end -->
 
-**Net worth** reads your own stash tabs to chart what you're worth and what each map earned. It's off until you turn it on under Settings, **All modules**, Economy, because it signs in to pathofexile.com through a page GGG doesn't support for tools.
+**Net worth** reads your own stash tabs to chart what you're worth and what each map earned. It reads nothing until you sign in to pathofexile.com from its window, which uses a page GGG doesn't support for tools. Turn it off under Settings, **All modules**, Economy.
 
 ### What tools need
 

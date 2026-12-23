@@ -13,7 +13,7 @@ import { loadGameData } from '../helpers/game-data'
 const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/tree/passive-tree.json'), 'utf8'))
 const tips = (f: string) => JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/tips', f), 'utf8'))
 vi.mock('@/web/woke/ui/tooltip/item-tip', () => ({ loadTipBases: async () => tips('bases.json'), loadTipGems: async () => tips('gems.json') }))
-vi.mock('@/web/woke/personal', () => ({ personalOn: ref(true) }))
+vi.mock('@/web/woke/personal', () => ({ personalSignedIn: ref(true) }))
 vi.mock('@/web/background/IPC', () => ({ Host: {}, MainProcess: { onEvent: () => ({ off () {} }) } }))
 
 const item = (over: Partial<PobItem>): PobItem => ({ rarity: 'RARE', name: 'Doom Spark', base: '', sockets: '', implicits: [], mods: [], ...over })

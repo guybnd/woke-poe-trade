@@ -104,7 +104,7 @@ import { liveBuildXml } from './live-pob'
 import { pastedBuildFile } from './import-paste'
 import { useGoto } from '../tab-bar/goto'
 import { passiveTreeJewelSlots } from './passive-tree'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { buildPinChoices, moveBuildPins, treePin } from './build-pins'
 import { buildRegexFolder, moveRegexFolder } from '../regex-library/folders'
 import { isPinned as isPiecePinned, pins, togglePin as togglePinned } from '../pins/pins'
@@ -229,7 +229,7 @@ if (!poe2) startCharacterSync(() => active.charName.value, () => props.config.ch
 let liveSaved = 0
 watch(() => {
   const s = characterStatus.value.snapshot
-  if (!s || !personalOn.value || props.config.characterLiveBuild === false) return null
+  if (!s || !personalSignedIn.value || props.config.characterLiveBuild === false) return null
   return characterTreeNodes() ? s : null
 }, (s) => {
   if (!s || s.readAt === liveSaved) return

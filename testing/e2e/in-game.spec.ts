@@ -28,7 +28,7 @@ test('regex library icon: resting on it opens the card, and its strings can be c
 
   // Over a string the game keeps focus (keys still reach it) while the card takes
   // the click. Away first: main remembers the mouse from the test before.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.hoverDockIcon('regex-library')
   await expect(entry).toBeVisible({ timeout: 2000 })
   expect(fakeApp.game.focused).toBe(true)
@@ -58,7 +58,7 @@ test('league mechanics icon: shows in a mechanic zone, hides in the hideout', as
   await overlay.hoverDockIcon('mechanics')
   await expect(icon).toContainText('Bestiary', { timeout: 5000 })
   await overlay.snap('bestiary card from the dock icon')
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   // Back in the hideout: gone.
   const hideout = upTo('Generating level 68 area "Delve_Main"').slice(einhar.length, -1)
   await overlay.log(hideout)
@@ -151,7 +151,7 @@ test('a click on an icon opens its full window straight away, and the card makes
   const entry = icon.getByRole('button', { name: 'No reflect', exact: true })
 
   // Main remembers the mouse on this spot from the test before.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.hoverDockIcon('regex-library')
   await expect(entry).toBeVisible({ timeout: 2000 })
   expect(fakeApp.game.focused).toBe(true)
@@ -172,7 +172,7 @@ test('a card\'s Open row opens the full window', async ({ overlay, fakeApp }) =>
   await overlay.boot({ widgets: [{ wmType: 'woke-mechanics' }] })
   await overlay.log(logFixture('client-logs/mapping-session.txt').slice(0, 3)) // The hideout.
   const icon = overlay.dockIcon('regex-library')
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.hoverDockIcon('regex-library')
   const row = icon.getByRole('button', { name: /^Open / })
   await expect(row).toBeVisible({ timeout: 2000 })
@@ -196,7 +196,7 @@ test('moving from icon to icon shows one card at a time', async ({ overlay }) =>
 
   // Hover until the card shows (the offer's message line may still be up).
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('regex-library')
     await expect(regex).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 15_000 })
@@ -204,7 +204,7 @@ test('moving from icon to icon shows one card at a time', async ({ overlay }) =>
   await expect(trade).toBeVisible({ timeout: 2000 })
   // At once, not after the usual delay on leaving.
   await expect(regex).toHaveCount(0, { timeout: 100 })
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
 })
 
 test('with hover switched off, a card opens only on a click', async ({ overlay, fakeApp }) => {
@@ -216,7 +216,7 @@ test('with hover switched off, a card opens only on a click', async ({ overlay, 
   const icon = overlay.dockIcon('regex-library')
   const entry = icon.getByRole('button', { name: 'No reflect', exact: true })
 
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.hoverDockIcon('regex-library')
   await overlay.page.waitForTimeout(400)
   await expect(entry).toHaveCount(0)
@@ -227,7 +227,7 @@ test('with hover switched off, a card opens only on a click', async ({ overlay, 
   fakeApp.pressMouse(x, y)
   fakeApp.releaseMouse()
   await expect(entry).toBeVisible({ timeout: 1000 })
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await expect(entry).toHaveCount(0, { timeout: 2000 })
 
   // A second click closes it, and the same click reaching the page doesn't reopen it.

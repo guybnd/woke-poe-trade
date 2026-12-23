@@ -62,11 +62,6 @@
           :title="`${r.label}: lands ${STEP_SHORT[r.step]} (${pointsText(r.pts)})`" :data-score-rank="r.key" @click="setRank(r.key)">{{ r.label }}</button>
       </div>
 
-      <div v-if="level === 'base' && view.rankLabel && !flask && rankRow" :class="$style.line" data-score-extra>
-        <span class="w-dim">{{ EXTRA_LABEL }}</span>
-        <ExtraScore :value="ownExtra(rankRow)" :label="`Extra score for ${rankRow.name}`" title="Extra score, on top of the rank" @set="n => setExtra(config, [rankRow!.name], n)" @step="n => stepExtra(config, [rankRow!.name], n)" />
-      </div>
-
       <div :class="$style.terms" data-no-item-tip="the parts of the item's score; the item itself is named in the card title">
         <div :class="$style.sh">Score<WInfo :text="PARTS_HELP" /></div>
         <template v-if="view.rankLabel">
@@ -82,7 +77,9 @@
           <div :class="[$style.term, { [$style.off]: !t.counts, [$style.opener]: t.tunable }]" :data-score-term="t.key" :data-score-open="t.tunable ? t.key : undefined" @click="t.tunable && toggle(t.key)">
             <i :class="t.icon" aria-hidden="true" />
             <span class="grow" :title="t.title">{{ t.label }}<small v-if="t.group"> · {{ t.group }}</small><small v-if="t.hint" :class="$style.hint"> {{ t.hint }}</small><i v-if="t.tunable" :class="['fas', open === t.key ? 'fa-caret-up' : 'fa-caret-down', $style.caret]" aria-hidden="true" /></span>
-            <span :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(fit.rows[ti] ?? t.pts) }}</span>
+            <!-- Yours, set right here (Guy 2026-12-24). -->
+            <ExtraScore v-if="t.extraOf" :value="t.pts" :label="`Extra score for ${t.extraOf}`" :title="t.title" @set="n => changeExtra(t, setExtra, n)" @step="n => changeExtra(t, stepExtra, n)" />
+            <span v-else :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(fit.rows[ti] ?? t.pts) }}</span>
           </div>
           <ScoreSection v-if="open === t.key" :rows="sectionRows(t.key)" :step-to="stepTo" :edit="level === 'all'" @bump="bump" />
         </template>
@@ -195,7 +192,7 @@ function commitLine (p: number) {
 const GROUP_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, g]))) as Record<WeightKey, typeof WEIGHT_GROUPS[number]>
 const RANK_SET = new Set<string>(RANK_KEYS)
 
-interface Row { key: WeightKey | string, icon: string, label: string, group: string, pts: number, counts: boolean, tunable: boolean, title: string, hint?: string }
+interface Row { key: WeightKey | string, icon: string, label: string, group: string, pts: number, counts: boolean, tunable: boolean, title: string, hint?: string, extraOf?: string }
 interface View { id?: boolean, pts: number, line: number, loud: number[], step: number, rank: RankKey, rankLabel: string, rankPts: number, ranks: Array<{ key: RankKey, label: string, pts: number, step: number }>, rows: Row[] }
 
 // Identified gear (Guy's pick A, 2026-11-28): its mods' points, not its base.
@@ -210,12 +207,21 @@ const idItem = computed(() => {
 onMounted(() => { loadAffixTable() })
 // The base's own extra score and its class's, parts like the rest.
 const ownExtra = (x: { extra?: number, extraCls?: number }) => (x.extra ?? 0) - (x.extraCls ?? 0)
+const clsStepped = ref(false)
+watch(() => props.facts, () => { clsStepped.value = false })
+// The class's row stays at 0 while you change it, by step, wheel or typing.
+function changeExtra (t: Row, how: typeof setExtra, n: number) {
+  if (t.key === 'extraCls') clsStepped.value = true
+  how(props.config, [t.extraOf!], n)
+}
 function extraRow (it: { extra?: number, extraCls?: number } | null): Row[] {
-  if (!it) return []
+  const base = rankRow.value
+  if (!it || !base) return []
   const row = { icon: 'fas fa-plus-minus', label: EXTRA_LABEL, counts: true, tunable: false }
   return [
-    ...(ownExtra(it) ? [{ ...row, key: 'extra', group: 'This base', pts: ownExtra(it), title: 'Your extra score for this base, on top of its rank' }] : []),
-    ...(it.extraCls ? [{ ...row, key: 'extraCls', group: `All ${rankRow.value?.cls ?? 'of its class'}`, pts: it.extraCls, title: 'Your extra score for the whole class (Gear › Base ranks)' }] : [])
+    { ...row, key: 'extra', group: 'This base', pts: ownExtra(it), title: 'Your extra score for this base, on top of its rank', extraOf: base.name },
+    // The whole class's only when it has one (or just had, while you step it).
+    ...(base.cls && (it.extraCls || clsStepped.value) ? [{ ...row, key: 'extraCls', group: `All ${base.cls}`, pts: it.extraCls ?? 0, title: `Your extra score for all ${base.cls}`, extraOf: base.cls }] : [])
   ]
 }
 const ID_ICON = WEIGHT_GROUPS.find(g => g.key === 'idmods')?.icon ?? ''
@@ -338,7 +344,7 @@ const rankRow = computed(() => got.value?.row ?? gotId.value?.row ?? null)
 const wasLabel = computed(() => rankRow.value?.was ? WEIGHT_LABEL[rankRow.value.was] : null)
 const pinnedBy = computed(() => {
   const v = view.value
-  if (!got.value || !v || v.step !== 1 || v.pts >= v.line) return null
+  if (!got.value || !v || v.step !== 1 || stepOf(fromPoints(v.pts), fromPoints(v.line)) > 0) return null
   const has = new Set(termsOf(got.value.it))
   // The pins the filter writes at this level (6-links always, 5-links through Strict).
   return pinnedKeys({ ...w.value, level: props.store.lineLevel.value }).find(k => has.has(k)) ?? null

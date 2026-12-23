@@ -187,7 +187,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   registerWokeHandler('atlas-shot-points', async (args) => { atlasShots.setPoints(args); return null })
   registerWokeHandler('atlas-shot-read', async (args) => atlasShots.readImage(args, ATLAS_PICTURE_FIT))
 
-  // The stash reader: off unless the player turned it on (or personal.flag).
+  // The stash reader: on unless the player turned it off, silent until they sign in.
   // Off, nothing is registered but these three answers.
   const personalOps = new Set<WokeOp>()
   const personal = initPersonal({

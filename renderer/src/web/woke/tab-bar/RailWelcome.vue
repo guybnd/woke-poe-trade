@@ -1,5 +1,5 @@
 <template>
-  <welcome-card v-if="cardOn && cardPos" :pos="cardPos" @done="endCard" @net-worth="netWorth" @try="tryIt" />
+  <welcome-card v-if="cardOn && cardPos" :pos="cardPos" @done="endCard" @try="tryIt" />
   <template v-if="labelsOn">
     <div v-for="l in labels" :key="l.text" data-rail-label :class="[$style.label, { [$style.left]: l.left, [$style.flat]: flat }]"
       :style="{ left: `${l.x}px`, top: `${l.y}px` }">
@@ -16,7 +16,6 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { AppConfig, saveConfigQuietly } from '@/web/Config'
 import { WKbd } from '../ui'
-import { openSettingsPage } from '../dock/dock'
 import { SEARCH_TYPE, searchRequest } from '../search/widget'
 import WelcomeCard from './WelcomeCard.vue'
 import { ICON_TOOL_NAMES } from './tools'
@@ -136,10 +135,6 @@ const TRY_QUERY = 'mageblood'
 function tryIt () {
   endCard()
   nextTick(() => { searchRequest.value = { query: TRY_QUERY } })
-}
-function netWorth () {
-  endCard()
-  openSettingsPage(wm, 'All modules')
 }
 </script>
 

@@ -4,7 +4,7 @@
 // tooltip gate (tip-audit.ts).
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, fixtureText } from './harness'
+import { test, expect, FIXTURES, fixtureText, signInStash } from './harness'
 
 const LIST = fs.readFileSync(path.join(FIXTURES, 'stash/tab-list.json'), 'utf8')
 const DUMP = fs.readFileSync(path.join(FIXTURES, 'stash/tab-dump.json'), 'utf8')
@@ -30,24 +30,7 @@ test('a holding falling all week shows under the Falling chip and in Ctrl+Space'
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // Settled first (as in net-worth.spec): a click while the page is still
-  // loading was lost on a loaded runner, so Turn on never showed. The fake
-  // app is shared by a worker's tests, so the reader may already be on, its
-  // tabs picked (net-worth.spec ran first).
-  const reader = settings.getByRole('switch', { name: 'Net worth' })
-  await expect(reader).toBeVisible()
-  await expect(reader).toHaveAttribute('aria-checked', /true|false/)
-  const wasOn = await reader.getAttribute('aria-checked') === 'true'
-  if (!wasOn) {
-    const turnOn = settings.getByRole('button', { name: 'Turn on' })
-    await expect(async () => {
-      if (!await turnOn.isVisible()) await reader.click()
-      await expect(turnOn).toBeVisible({ timeout: 2000 })
-    }).toPass({ timeout: 20_000 })
-    await turnOn.click()
-    await expect(reader).toHaveAttribute('aria-checked', 'true')
-  }
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()

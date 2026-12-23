@@ -1,0 +1,1 @@
+- Loot filter: Base ranks lines its numbers up and names each column (Level, Build, Extra, Rank). On the Alt + F card a base's extra score is a row in the score list that you change right there. Gear that scores exactly what a step needs now reaches it (mostly PoE 2): at Very strict, a rank 2 PoE 2 rare at item level 82 (+25 on a +25 line) shows instead of hiding.
