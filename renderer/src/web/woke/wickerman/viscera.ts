@@ -4,7 +4,7 @@
 //
 // League module: remove this folder, its entry in modules.ts, the strip in
 // CheckedItem.vue and the lookup in WidgetSearch.vue when the league ends.
-import { dataFileUrl, onSharedDataChange } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 import { STAT_BY_MATCH_STR } from '@/assets/data'
 
 export type VisceraSlot = 'Head' | 'Torso' | 'Upper Limb' | 'Lower Limb'
@@ -41,20 +41,13 @@ export interface VisceraTable {
   byName: Map<string, Viscera>
 }
 
-let job: Promise<VisceraTable | null> | null = null
-onSharedDataChange(() => { job = null })
+const file = liveJson('league/viscera.json',
+  (d: Omit<VisceraTable, 'byName'>): VisceraTable => ({ ...d, byName: new Map(d.viscera.map(v => [v.name.toLowerCase(), v])) }),
+  { orNull: true, failed: (e) => { console.warn('[wickerman] No Viscera table', e) } })
 
 // Null when the file can't be read; a later call tries again.
 export function loadViscera (): Promise<VisceraTable | null> {
-  job ??= fetch(dataFileUrl('league/viscera.json'))
-    .then(res => res.ok ? res.json() : Promise.reject(new Error(`viscera.json: ${res.status}`)))
-    .then((d: Omit<VisceraTable, 'byName'>) => ({ ...d, byName: new Map(d.viscera.map(v => [v.name.toLowerCase(), v])) }))
-    .catch((e) => {
-      console.warn('[wickerman] No Viscera table', e)
-      job = null
-      return null
-    })
-  return job
+  return file.load()
 }
 
 // ---- which version an item is ----
