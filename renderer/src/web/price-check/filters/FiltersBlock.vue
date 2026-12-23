@@ -152,6 +152,7 @@ import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
 import { isHeaderBoxRow } from './uses-box'
 import { lookupsOf } from './util'
+import { tradeTag } from '../trade/common'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
@@ -271,6 +272,8 @@ export default defineComponent({
     const isMap = computed(() => props.item.category === ItemCategory.Map)
     const canAddMods = computed(() =>
       !isBeast.value &&
+      // Sold on the currency exchange (a scarab, a rune): no mods to search by.
+      tradeTag(props.item) == null &&
       (Object.values(ItemRarity) as string[]).includes(props.item.rarity as string) &&
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 
@@ -556,8 +559,9 @@ export default defineComponent({
       // No toggle when it would list nothing, a split total's mods being their own rows.
       hasAnySources: computed(() => sourcesFound.value.size > 0),
       // "Mods 0 of 2": the lines on show, never the hidden ones (Guy's compact pick A, Dec 12).
-      totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length),
-      countedRows: computed(() => countedStats.value.length),
+      // The Mageblood lookup and an item picker are one more line each, as for the All box.
+      totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length + lookups().filter(l => !l.disabled).length),
+      countedRows: computed(() => countedStats.value.length + [props.filters.mageblood, props.filters.picker].filter(l => l != null).length),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
       presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),

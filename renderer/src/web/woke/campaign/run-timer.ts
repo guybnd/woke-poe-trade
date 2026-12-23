@@ -580,6 +580,10 @@ export function runStats (shape: RunShape) {
     return total
   }
 
+  // The same with the current run's finished chapters in: a gold split counts at once.
+  const sumOfBestNow = (w: Pick<RunTimerWidget, 'history' | 'run'>): number | null =>
+    sumOfBest(w.run ? [...w.history, w.run] : w.history)
+
   // The oldest runs drop off, but never the personal best, nor the best of the
   // runs that can't be it (PoE 2's Early Access).
   function saveToHistory (w: Pick<RunTimerWidget, 'history'> & { timelineTrash?: number[] }, run: CampaignRun) {
@@ -704,6 +708,7 @@ export function runStats (shape: RunShape) {
     comparisonRun,
     bestSegments,
     sumOfBest,
+    sumOfBestNow,
     saveToHistory,
     endRun,
     archiveRun,
@@ -735,7 +740,7 @@ const POE1_STATS = runStats({
 })
 
 export const {
-  runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest,
+  runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest, sumOfBestNow,
   endRun, archiveRun, startRun, splitRows
 } = POE1_STATS
 const saveToHistory = POE1_STATS.saveToHistory
@@ -843,7 +848,7 @@ export interface RunRules {
   isComplete: (run: CampaignRun) => boolean
   personalBest: (history: CampaignRun[]) => CampaignRun | null
   comparisonRun: (w: Pick<RunTimerWidget, 'compareTo' | 'history' | 'run'>) => CampaignRun | null
-  sumOfBest: (runs: CampaignRun[]) => number | null
+  sumOfBestNow: (w: Pick<RunTimerWidget, 'history' | 'run'>) => number | null
   splitRows: (run: CampaignRun | null, cmp: CampaignRun | null, history: CampaignRun[], now: number) => SplitRow[]
 }
 
@@ -871,7 +876,7 @@ export const POE1_RUN_RULES: RunRules = {
   isComplete,
   personalBest,
   comparisonRun,
-  sumOfBest,
+  sumOfBestNow,
   splitRows
 }
 
