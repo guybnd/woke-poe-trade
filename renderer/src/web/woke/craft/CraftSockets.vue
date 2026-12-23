@@ -27,15 +27,15 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { WIcon, vItemTip } from '../../ui'
-import WFoldCaret from '../../ui/WFoldCaret.vue'
-import CraftGroupHead from '../CraftGroupHead.vue'
-import CraftText from '../CraftText.vue'
-import { flip, isShut } from '../folds'
-import { craftOnly } from '../rune-craft-only'
-import { freeSockets, type SimItem } from '../sim'
-import type { Rune, RuneGroup } from './runes'
-import css from '../craft-lists.module.css'
+import { WIcon, vItemTip } from '../ui'
+import WFoldCaret from '../ui/WFoldCaret.vue'
+import CraftGroupHead from './CraftGroupHead.vue'
+import CraftText from './CraftText.vue'
+import { flip, isShut } from './folds'
+import { craftOnly } from './rune-craft-only'
+import { freeSockets, type SimItem } from './sim'
+import type { Rune, RuneGroup } from './poe2/runes'
+import css from './craft-lists.module.css'
 
 const props = defineProps<{ item: SimItem, runes: Rune[] }>()
 const emit = defineEmits<{ hover: [Rune | null], socket: [Rune] }>()
