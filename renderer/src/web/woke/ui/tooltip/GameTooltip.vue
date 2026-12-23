@@ -311,9 +311,10 @@ const listing = computed(() => tip.value?.content.kind === 'item' ? tip.value.co
 const itemCompare = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.compare ?? null : null)
 
 // A weapon's damage block, worked out from its base (the tooltip's base file)
-// for items with no game numbers: a build's items, your character's.
+// for items with no game numbers: a build's items, your character's. At once: a
+// kept copy's item is there from the start and never changes.
 const tipBases = shallowRef<TipPack['bases'] | null>(null)
-watch(item, (i) => { if (i && !tipBases.value) loadTipBases().then((b) => { tipBases.value = b }, () => {}) })
+watch(item, (i) => { if (i && !tipBases.value) loadTipBases().then((b) => { tipBases.value = b }, () => {}) }, { immediate: true })
 const weapon = computed(() => {
   const i = item.value
   if (!i || listing.value) return null
@@ -353,7 +354,7 @@ const hit = (h: [number, number]) => `${h[0]}-${h[1]}`
 // them (mod-tiers.ts). Uniques' mods have no tiers.
 const tierData = shallowRef<TierData | null>(null)
 onSharedDataChange(() => { tierData.value = null })
-watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadTipTiers().then((d) => { tierData.value = d }, () => {}) })
+watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadTipTiers().then((d) => { tierData.value = d }, () => {}) }, { immediate: true })
 const tierKey = computed(() => {
   const i = item.value
   if (!i || listing.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC' || !i.mods.length) return null
