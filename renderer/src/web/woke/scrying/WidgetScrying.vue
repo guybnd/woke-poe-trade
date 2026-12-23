@@ -2,7 +2,7 @@
   <!-- The frame is always placed; nothing inside runs (no card data, no
        prices) until the first time it's opened. -->
   <Widget :config="config" move-handles="corners" :inline-edit="false" readonly :removable="false">
-    <ScryingWindow v-if="opened" :config="config" />
+    <ScryingWindow v-if="opened" :key="taken" :config="config" />
     <span v-else class="sr-only">Scrying</span>
   </Widget>
 </template>
@@ -14,7 +14,7 @@ export default { widget: widgetScryingSpec }
 </script>
 
 <script setup lang="ts">
-import { defineAsyncComponent, inject, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, inject, shallowRef, toRaw, watch } from 'vue'
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { onSavedOpen } from '../shared/saved-open'
@@ -47,6 +47,14 @@ onSavedOpen(SCRYING_TYPE, (map) => {
   wm.show(props.config.wmId)
 })
 
+// A save in Settings replaces the whole config, and the window keeps hold of
+// the one it opened with: start it again on the new one, or picks go nowhere.
+// Not on screen, it waits for the next time it's opened.
+const taken = shallowRef(0)
 const opened = shallowRef(false)
+watch(() => toRaw(props.config), () => {
+  if (props.config.wmWants === 'show') taken.value++
+  else opened.value = false
+})
 watch(() => props.config.wmWants, (w) => { if (w === 'show') opened.value = true }, { immediate: true })
 </script>

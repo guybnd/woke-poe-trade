@@ -49,7 +49,6 @@ main/build/THIRD_PARTY_NOTICES.txt
 .flux/open-prompts.json.tmp
 .flux/memory/
 .flux-store/
-.upstream-data-pr.md
 testing/e2e/layout-baseline.new
 
 # Game bundles downloaded by scripts/game-data

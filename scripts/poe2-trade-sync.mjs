@@ -23,6 +23,8 @@
 //   node scripts/poe2-trade-sync.mjs probe      search each option stat both ways
 //                                               and check POE2_OPTION_BY_ID
 //   add --offline to check or apply to read the saved lists instead
+//   add --trust when the live lists really lost a group or a tenth of one:
+//                                               without it that stops the run
 //
 // After `apply`, run `snapshot` too and commit both: the test then holds the
 // data to the lists it was synced with.
@@ -290,12 +292,43 @@ export function keepEmptyGroups (live, saved, liveGroups) {
   return [...live, ...saved.filter(r => empty.has(r[0]))]
 }
 
+/**
+ * Groups of the saved lists the live ones lack, or have less than nine tenths
+ * of: a partial reply reads as if the site had dropped those ids, names and
+ * exchange tags. Groups under ten entries may come and go.
+ */
+export function shortGroups (live, saved) {
+  const count = (rows, of) => {
+    const out = new Map()
+    for (const r of rows) out.set(of(r), (out.get(of(r)) ?? 0) + 1)
+    return out
+  }
+  const out = []
+  for (const [list, of] of [['stats', r => groupOf(r[0])], ['items', r => r[0]], ['static', r => r[0]]]) {
+    const now = count(live[list], of)
+    for (const [group, n] of count(saved[list], of)) {
+      const has = now.get(group) ?? 0
+      if (n >= 10 && has < n * 0.9) out.push(`${list} "${group}": ${has}, ${n} before`)
+    }
+  }
+  return out
+}
+
+/** Saves the live lists for the offline test, one entry per line: a later diff shows what the site changed. */
+export function writeSnapshot (trade) {
+  fs.mkdirSync(SNAPSHOT, { recursive: true })
+  for (const name of ['stats', 'items', 'static']) fs.writeFileSync(path.join(SNAPSHOT, `${name}.json`), '[\n' + trade[name].map(r => JSON.stringify(r)).join(',\n') + '\n]\n')
+}
+
 export async function readLive () {
   const staticGroups = await fetchList('static')
-  const saved = fs.existsSync(path.join(SNAPSHOT, 'static.json')) ? readSnapshot().static : []
+  const before = fs.existsSync(path.join(SNAPSHOT, 'stats.json')) ? readSnapshot() : null
+  const saved = before?.static ?? []
   const trade = { stats: compactStats(await fetchList('stats')), items: compactItems(await fetchList('items')), static: keepEmptyGroups(compactStatic(staticGroups), saved, staticGroups), groups: staticGroups }
   // A short or broken list would read as hundreds of dead ids.
   if (trade.stats.length < 5000 || trade.items.length < 2000) throw new Error(`The trade site's lists look short (${trade.stats.length} stats, ${trade.items.length} items): not trusting them`)
+  const short = before && !process.argv.includes('--trust') ? shortGroups(trade, before) : []
+  if (short.length) throw new Error(`The trade site's lists look partial (${short.join('; ')}): not trusting them. If the site really dropped these, run node scripts/poe2-trade-sync.mjs snapshot --trust`)
   return trade
 }
 
@@ -369,12 +402,7 @@ async function main () {
   const offline = process.argv.includes('--offline')
   if (mode === 'snapshot') {
     const trade = await readLive()
-    fs.mkdirSync(SNAPSHOT, { recursive: true })
-    // One entry per line: a later snapshot's diff shows what the site changed.
-    const write = (name, rows) => fs.writeFileSync(path.join(SNAPSHOT, name), '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n')
-    write('stats.json', trade.stats)
-    write('items.json', trade.items)
-    write('static.json', trade.static)
+    writeSnapshot(trade)
     // The exchange groups: poe.ninja's PoE 2 categories and the Market's item lists.
     writeGroups(trade.groups, trade.static)
     console.log(`Saved ${trade.stats.length} stats, ${trade.items.length} items and ${trade.static.length} exchange entries to ${path.relative(ROOT, SNAPSHOT)}`)

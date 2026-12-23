@@ -156,7 +156,7 @@ WOKE_DEVBOX` does the same from any machine:
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.
 Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
 jobs", which sends them back to the devbox. "Windows package" needs
-Windows, so it always runs on GitHub's.
+Windows: it runs on the laptop below, or on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders. It can reach the internet but not the home network
@@ -174,6 +174,40 @@ times over:
 A Playwright update that needs new system packages, or a change to these files,
 needs `devbox-runner.sh update`.
 
+## Runner on the laptop
+
+`scripts/windows-runner/windows-runner.ps1` keeps one GitHub Actions runner on
+a Windows machine (label `woke-windows`) for "Windows package". The owner's runs
+use it only while its heartbeat (repo variable `WOKE_WINDOWS_SEEN`) is under
+150 s old, and everything else runs on GitHub's Windows machines. The heartbeat
+beats only while the runner is online and idle, the laptop is on mains power,
+Path of Exile isn't open and 3 GB of memory are free. If the laptop goes to
+sleep with a job already sent to it, the job waits: cancel the run and start it
+again.
+
+- `install` tests the guard, downloads GitHub's runner and sets it up as a
+  service (one admin prompt). `heartbeat -AtLogon` starts taking jobs, now and
+  at every logon; `pause` stops, `status` shows it, `uninstall` removes it all.
+- Jobs run as a Windows user of their own, `woke-runner`: not an admin, no access
+  to the `-Private` folder (`C:\GitHub`), no windows on the desktop, priority
+  below normal.
+- The guard (`job-started.js`) gives the same answers as the devbox's and kills
+  the runner's worker on a refusal. `guard-test.mjs` checks it.
+- Jobs can't change the runner's own files, so it never updates itself. GitHub
+  stops giving jobs to one about a month behind: run `update`. Unlike the devbox
+  there is no container here: what a job writes in its own user's folders stays.
+
+## Stand-in game test (Windows)
+
+`npm run test:windows` in `testing/` runs the real app over a plain window with
+the game's title, for both games, with an empty data folder and no internet. It
+checks that the overlay finds the game, follows a move, a resize and a minimise,
+gives and takes focus, and that hotkeys fire and are let go. Build `main` and
+`renderer` first. It presses real keys for about a minute a game, so ask
+whoever is at the PC. `-- --hidden` runs only the start, out of sight, without
+keys. Run it for any change to `main/native`, `main/src/windowing` or
+`main/src/shortcuts`.
+
 # How to build
 
 ```shell
@@ -188,6 +222,14 @@ npm run build
 # install without errors
 CSC_NAME="Certificate name in Keychain" npm run package
 ```
+
+# The website editor
+
+Guy edits the landing page's texts and features on a private artifact page, built from `docs/scripts/editor`. The page holds the site's content as it was when the page was published, and stores only what Guy changed, so an older page never brings an old text back.
+
+- **After any website change is merged**, publish the page again from the newest master: `node docs/scripts/editor/build.mjs <folder>`, then publish that folder over the same artifact. Saved edits stay.
+- **When Guy sends edits** (a `sent` document in the page's store, `state: "sent"`): save its `edits` to a file, run `node docs/scripts/editor/apply.mjs <file>` on a branch from the newest master, read the printed list, and open a website PR. A `CLASH` line means the site changed that text after Guy did: ask Guy.
+- **Once it is live**, set that document's `state` to `live`, delete the `edits` documents that went out, and publish the page again.
 
 # Releasing Woke PoE Trade (woke)
 
@@ -264,11 +306,20 @@ prices including a new league's own currency category, trade searches, the
 NeverSink filter, the atlas tree and lab layouts. Items the item data doesn't
 have yet are searched on trade by name until it does.
 
-Item and stat data: the "Upstream item data" workflow checks upstream Awakened
-PoE Trade every hour and opens a pull request when its data changes. Review and
-merge it as usual; players' apps download it within 30 minutes during a league's
-first two weeks. The pull request also lists upstream's code changes since the
-last copy: merge league parser fixes from there by hand.
+Item and stat data, both games: the "English item data" workflow reads the game's
+own files and the trade site's lists every three hours and opens a pull request
+when they changed. Read its changed and dropped lines, then merge it as usual;
+players' apps download it within 30 minutes during a league's first two weeks.
+Any PC can do the same with `node scripts/refresh-english-data.mjs --pr`, from an
+up to date master. It reads
+only the live patch's files: if the patch changed the game's tables, that game
+fails and the run says which (`scripts/game-data/README.md`, "Patch day"). It also
+stops when a trade list lost a tenth of a group, which is nearly always a partial
+reply; `node scripts/poe2-trade-sync.mjs snapshot --trust` accepts it. Push your
+own commit to its branch and it leaves the pull request to you. New wordings the item parser
+has to know are found by the weekly "Game wording" workflow.
+
+Russian, Korean and Chinese item data stays as it last was: English only for now.
 
 By hand, once the league is out (one Event Horizon ticket each):
 

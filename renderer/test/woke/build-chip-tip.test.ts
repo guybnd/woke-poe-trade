@@ -10,7 +10,7 @@ vi.mock('@/web/woke/pob-builds/active', () => ({
     details: ref(null), level: ref(90), act: ref(10), charName: ref(''), loadout: ref(undefined), className: ref('Templar'), relPath: ref('a.xml')
   })
 }))
-vi.mock('@/web/woke/personal', () => ({ personalOn: computed(() => false) }))
+vi.mock('@/web/woke/personal', () => ({ personalSignedIn: computed(() => false) }))
 
 /* eslint-disable import-x/first */
 import BuildFitChip from '@/web/woke/pob-builds/BuildFitChip.vue'

@@ -67,7 +67,7 @@
         </button>
       </div>
       <div :class="$style.total">
-        <span class="w-faint">Rank {{ pointsText(rowPts(w, level, drop.rank)) }}</span>
+        <span class="w-faint">Rank {{ pointsText(rowPts(w, level, drop.rank)) }}<span v-if="drop.extra" data-rare-try-extra> · {{ EXTRA_LABEL }} {{ pointsText(drop.extra) }}</span></span>
         <span class="grow" />
         <span>Total <b>{{ pointsText(tried.pts) }}</b> → <b :style="{ color: tried.step ? STEP_CSS[tried.step] : 'var(--w-down, #c46a5a)' }">{{ STEP_SHORT[tried.step] }}</b></span>
       </div>
@@ -82,7 +82,7 @@ import ScoreRuler from './ScoreRuler.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { WEIGHT_LABEL, termsOf, weightLabel } from './weights'
+import { EXTRA_LABEL, WEIGHT_LABEL, termsOf, weightLabel } from './weights'
 import type { RankKey, WeightItem, WeightKey } from './weights'
 import { pointsText } from './weight-samples'
 import { setWeightRank, weightRow } from './weight-rank'
@@ -103,7 +103,7 @@ const own = ref<Omit<WeightItem, 'rank'> | null>(null)
 function reset () { own.value = got.value ? unidDrop(got.value.it) : null }
 watch(() => props.facts, reset, { immediate: true })
 const drop = computed<WeightItem | null>({
-  get: () => own.value && got.value ? { ...own.value, rank: got.value.row.rank } : null,
+  get: () => own.value && got.value ? { ...own.value, rank: got.value.row.rank, extra: got.value.row.extra } : null,
   set: v => { own.value = v }
 })
 function set (p: Partial<WeightItem>) { if (drop.value) drop.value = { ...drop.value, ...p } }

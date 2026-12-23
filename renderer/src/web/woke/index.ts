@@ -10,39 +10,15 @@
 import './shared/perf'
 import './ui'
 import WokeOverlayRoot from './WokeOverlay.vue'
-import { defineAsyncComponent } from 'vue'
-import type { Component } from 'vue'
 import * as specs from './widget-specs'
-import { pushHostConfig } from '@/web/Config'
+import { lazyWidget as lazy } from './lazy-widget'
+import type { WidgetComponent } from './lazy-widget'
 import { Host } from '@/web/background/IPC'
 import { SEARCH_TARGET, earlySearchPress } from './search/widget'
 import { MAP_MODS_TARGET } from './map-mods/widget'
 import { earlyMapCheck } from './map-mods/map-check'
 import { earlyCraft } from './craft/early'
 import { CRAFT_TARGET } from './craft/widget'
-import type { WidgetSpec } from '@/web/overlay/interfaces'
-
-type WidgetComponent = Component & { widget: WidgetSpec }
-
-// Each widget's code loads the first time one of its type is mounted. The
-// overlay mounts only widgets of switched-on modules, so a tool that's off
-// never loads. The spec stays at hand for the registry and config defaults.
-function lazy (spec: WidgetSpec, load: () => Promise<{ default: Component }>): WidgetComponent {
-  return Object.assign(defineAsyncComponent(() => load().then(m => { hostConfigAfterMount(); return m })), { widget: spec })
-}
-
-// A widget fills in config defaults (its hotkeys among them) when it mounts.
-// The overlay sends main its hotkeys once at start, before a lazy widget is
-// in; so send them again just after one mounts. Several at once send once.
-let hostConfigQueued = false
-function hostConfigAfterMount () {
-  if (hostConfigQueued) return
-  hostConfigQueued = true
-  setTimeout(() => {
-    hostConfigQueued = false
-    pushHostConfig()
-  }, 50)
-}
 
 // Ctrl+Space pressed before the palette's code has loaded: see earlySearchPress.
 Host.onEvent('MAIN->CLIENT::widget-action', (e) => {
@@ -54,13 +30,21 @@ Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   earlyMapCheck.press = { clipboard: e.clipboard, position: e.position }
   earlyMapCheck.at = Date.now()
 })
-// Back in the game by then: it stays closed (as in WidgetMapCheck.vue).
-Host.onEvent('MAIN->OVERLAY::focus-change', (s) => { if (!s.overlay) earlyMapCheck.press = null })
 // The Craft key pressed before the Craft window's code has loaded: see earlyCraft.
 Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== CRAFT_TARGET || earlyCraft.mounted) return
   earlyCraft.press = { clipboard: e.clipboard, position: e.position }
   earlyCraft.at = Date.now()
+  earlyCraft.left = false
+})
+// Back in the game before that code has loaded: all three stay closed (as in
+// WidgetMapCheck.vue), instead of opening over the game once it's ready. A
+// pinned Craft still opens: pinned means it stays when you go back.
+Host.onEvent('MAIN->OVERLAY::focus-change', (s) => {
+  if (s.overlay) return
+  earlySearchPress.pressedAt = 0
+  earlyMapCheck.press = null
+  earlyCraft.left = true
 })
 
 export const wokeWidgets: WidgetComponent[] = [

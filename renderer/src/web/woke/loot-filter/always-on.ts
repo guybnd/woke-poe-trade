@@ -8,6 +8,7 @@ import type { ComputedRef } from 'vue'
 import { setItemField, withKey } from './currency-edit'
 import { ALL_CATEGORIES, CSTEP_NAMES, kindOf, sectionMode } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, LootKind } from './currency-weights'
+import { sectionInGame } from './loot-game'
 import { PAGE_LABEL } from './page-names'
 
 // Why a row is on the page: a section Always (or Hide) by default, something
@@ -53,7 +54,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   for (const it of items) count.set(it.cat, (count.get(it.cat) ?? 0) + 1)
   const sections = (mode: 'always' | 'off'): AlwaysRow[] => ALL_CATEGORIES
     // Special gear lives on the Gear tab, where its own list is.
-    .filter(x => sectionMode(c, x.id) === mode && kindOf(x.id) !== 'special')
+    .filter(x => sectionMode(c, x.id) === mode && kindOf(x.id) !== 'special' && sectionInGame(x.id, kindOf(x.id)))
     .map(x => {
       const mine = c.catMode?.[x.id] != null
       const n = count.get(x.id) ?? null

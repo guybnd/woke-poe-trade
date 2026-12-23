@@ -3,7 +3,7 @@
        underline, not a box): Enter or leaving saves, Esc puts it back. Once
        clicked into, the wheel steps it and saves on its own; over a number
        not clicked into, the wheel scrolls the page. -->
-  <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="value" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
+  <span :class="[$style.wrap, { [$style.plus]: signed && value > 0 }]"><input ref="el" :value="shown()" :placeholder="mixed ? 'mixed' : undefined" type="number" :min="signed ? undefined : min" :step="step" :aria-label="label" :title="title" :class="[$style.num, { [$style.left]: signed }]" :style="{ width: `${mixed ? 5.5 : Math.max(2, String(value).length) + 0.8}ch` }" v-bind="$attrs"
     @input="typed" @wheel="wheel" @keydown.enter.prevent="el?.blur()" @keydown.esc.prevent.stop="cancel" @blur="commit">{{ unit }}</span>
 </template>
 
@@ -23,16 +23,21 @@ const props = withDefaults(defineProps<{
   signed?: boolean
   // An emptied box sends clear (ordered rows: back to the step before).
   clearable?: boolean
-}>(), { unit: '', min: 0.01, step: 'any', title: undefined, signed: false, clearable: false })
+  // Stands for several numbers that differ: empty until typed in.
+  mixed?: boolean
+  // Typing the number it already shows sends it too (it also sets others).
+  always?: boolean
+}>(), { unit: '', min: 0.01, step: 'any', title: undefined, signed: false, clearable: false, mixed: false, always: false })
 const emit = defineEmits<{ set: [n: number], clear: [] }>()
 const el = ref<HTMLInputElement | null>(null)
 let cancelled = false
+const shown = () => props.mixed ? '' : String(props.value)
 // Wheel steps save once the wheel rests (a burst is one change), without Enter.
 const saver = wheelSaver(n => {
   if (n !== props.value && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
   // A box left before the save gets no blur to tidy it: show what was kept
   // (the page may round or refuse the number).
-  nextTick(() => { const box = el.value; if (box && !saver.pending && document.activeElement !== box) box.value = String(props.value) }).catch(() => {})
+  nextTick(() => { const box = el.value; if (box && !saver.pending && document.activeElement !== box) box.value = shown() }).catch(() => {})
 })
 onBeforeUnmount(() => saver.flush())
 const notch = wheelNotches()
@@ -59,7 +64,7 @@ function typed () {
 function cancel () {
   saver.cancel()
   cancelled = true
-  if (el.value) { el.value.value = String(props.value); el.value.blur() }
+  if (el.value) { el.value.value = shown(); el.value.blur() }
 }
 function commit () {
   const box = el.value
@@ -70,11 +75,12 @@ function commit () {
   const n = Number(typed)
   const keep = cancelled
   cancelled = false
-  box.value = String(props.value)
+  box.value = shown()
+  const again = (props.mixed || props.always) && !!box.dataset.touched
   if (!keep && props.clearable && typed === '' && box.dataset.touched) { delete box.dataset.touched; emit('clear'); return }
   delete box.dataset.touched
   // Only what was typed over: a click away leaves it as it was.
-  if (!keep && typed && typed !== String(props.value) && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
+  if (!keep && typed && (again || typed !== String(props.value)) && Number.isFinite(n) && (props.signed || n > 0)) emit('set', n)
 }
 </script>
 

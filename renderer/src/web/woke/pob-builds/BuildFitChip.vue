@@ -27,7 +27,7 @@ import { hideTip, showTipAt } from '../ui/tooltip/tooltip'
 import type { PobItem, PobStats } from './widget'
 import { isWarmItem } from '@/web/price-check/warm-state'
 import { askWornGear, worn, WORN_STALE_MS } from './worn-gear'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { formatTimeOfDay } from '../ui/format'
 import { activeGame } from '../game'
 
@@ -36,7 +36,7 @@ const build = useActiveBuild()
 // PoE 2: the build is PoB (PoE 2)'s, and what you wear can't be read (the
 // character window is PoE 1 only), so the swap compares with PoB's set.
 const poe2 = computed(() => activeGame.value === 'poe2')
-const readsWorn = computed(() => personalOn.value && !poe2.value)
+const readsWorn = computed(() => personalSignedIn.value && !poe2.value)
 
 interface Fit { label: string, title: string }
 

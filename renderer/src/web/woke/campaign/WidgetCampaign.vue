@@ -135,7 +135,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, stepNear, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -236,7 +236,23 @@ watch(() => game.value?.lateActs?.(), (now) => {
   for (const c of [p, ...Object.values(p.chars ?? {})]) { c.state.listDone = []; c.state.townTrip = undefined }
   if (!now) return
   for (const c of [p, ...Object.values(p.chars ?? {})]) {
-    const step = stepInLateActs(route.value, c.step, c.state.areaId)
+    const step = stepInLateActs(route.value, c.step, c.state.areaId, game.value?.actOf(c.state.areaId))
+    if (step === c.step) continue
+    c.step = step
+    c.state.stepStarts = {}
+  }
+  lastOwn.charName = ''
+}, { immediate: true })
+
+// A new edition of PoE 2's guide has other step numbers: each character's place
+// is found again by the zone they were last in.
+watch(() => game.value?.edition?.(), (now) => {
+  const p = P()
+  if (!now || now === p.edition) return
+  p.edition = now
+  for (const c of [p, ...Object.values(p.chars ?? {})]) {
+    if (!c.step || !c.state.areaId) continue
+    const step = stepNear(route.value, c.step, c.state.areaId)
     if (step === c.step) continue
     c.step = step
     c.state.stepStarts = {}

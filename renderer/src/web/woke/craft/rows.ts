@@ -57,6 +57,9 @@ export interface ModRow {
 // What "could it roll at all" means: a plain add, any level.
 const PLAIN: CraftAction = { id: 'plain', name: 'plain', game: 'poe2', group: 'basic', takes: ['normal', 'magic', 'rare'], op: 'add', count: 1, text: '' }
 
+// The tiers in a row's box: "T1–T9", or "T3".
+const span = (ts: number[]) => ts.length ? (ts.length > 1 ? `T${Math.min(...ts)}–T${Math.max(...ts)}` : `T${ts[0]}`) : ''
+
 const shown = (m: ItemMod) => m.lines.map(l => l.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1').replace(/ \((?:desecrated|fractured|crafted)\)$/, '')).join('\n')
 
 /** Whether a currency's outcome has chances of its own to show. */
@@ -99,7 +102,6 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       onItem: on?.mod === t.mod,
       belowGrade: t.mod.level < min
     }))
-    const span = (ts: number[]) => ts.length ? (ts.length > 1 ? `T${Math.min(...ts)}–T${Math.max(...ts)}` : `T${ts[0]}`) : ''
     const row: ModRow = { key: `${side}|${l.family}|${template(l.text)}`, gen: side, state: 'can', text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [best]), badge: '', why: '', chance: p, tiers, family: l.family, weight: fit.reduce((n, t) => n + (t.mod.weight || 0), 0), range: span(fit.map(t => t.mod.tier)) || `T${best.tier}` }
     if (on) {
       row.state = 'on'
@@ -113,8 +115,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
     } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
       // Which tiers this press can give: "T4-T7", or "T3".
-      const can = fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)
-      row.badge = can.length ? (can.length > 1 ? `T${Math.min(...can)}–T${Math.max(...can)}` : `T${can[0]}`) : 'Can roll'
+      row.badge = span(fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)) || 'Can roll'
       if (p == null && !row.weight) row.unknown = true
     } else {
       row.state = 'blocked'
@@ -264,7 +265,7 @@ export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSectio
         gen: side,
         state: on ? 'on' : !fit.length || by || free[side] <= 0 ? 'blocked' : 'can',
         text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [l.tiers[l.tiers.length - 1].mod]),
-        badge: on ? 'On item' : fit.length > 1 ? `T${Math.min(...fit.map(t => t.mod.tier))}–T${Math.max(...fit.map(t => t.mod.tier))}` : fit.length ? `T${fit[0].mod.tier}` : `Level ${l.tiers[l.tiers.length - 1].mod.level}`,
+        badge: on ? 'On item' : span(fit.map(t => t.mod.tier)) || `Level ${l.tiers[l.tiers.length - 1].mod.level}`,
         why: on ? '' : !fit.length ? `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : '',
         chance: on || !fit.length ? null : share,
         tiers: l.tiers.map(t => ({ mod: t.mod, tier: t.mod.tier, level: t.mod.level, text: t.mod.text, chance: t.mod.level <= item.itemLevel && fitting ? 1 / fitting : null, tooHigh: t.mod.level > item.itemLevel, onItem: on?.mod === t.mod, belowGrade: false })),
