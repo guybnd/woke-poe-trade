@@ -129,3 +129,55 @@ describe('rate limit penalties', () => {
     expect(searchBudget(1)).toMatchObject({ left: 0, waitMs: 30_000 })
   })
 })
+
+// Both games send through these limiters.
+describe('the PC clock put back an hour while the app runs', () => {
+  beforeEach(() => {
+    clock += 60 * 60 * 1000
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(clock)
+    RATE_LIMIT_RULES.SEARCH.clear()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('a penalty never grows past what was left of it', () => {
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '60' }))
+    vi.setSystemTime(clock + 20_000)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
+    vi.setSystemTime(clock + 20_000 - 3_600_000)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
+    vi.setSystemTime(clock + 60_000 - 3_600_000)
+    expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(0)
+  })
+
+  it('a taken slot is waited for no longer than its window', async () => {
+    const limiter = new RateLimiter(1, 10)
+    await limiter.wait()
+    vi.setSystemTime(clock - 3_600_000)
+    expect(RateLimiter.estimateTime(1, [limiter])).toBe(10_000)
+  })
+})
+
+describe('a limiter replaced by the server\'s new limits while a request waits on another', () => {
+  it('the request counts against the new one, and nothing is left unhandled', async () => {
+    const unhandled: unknown[] = []
+    const seen = (e: unknown) => { unhandled.push(e) }
+    process.on('unhandledRejection', seen)
+    try {
+      const free = new RateLimiter(5, 10)
+      const full = new RateLimiter(1, 0.05)
+      const limits = new Set([free, full])
+      await full.wait()
+      const sent = RateLimiter.waitMulti(limits)
+      const fresh = new RateLimiter(8, 10)
+      limits.delete(free)
+      limits.add(fresh)
+      free.destroy()
+      await sent
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect({ unhandled: unhandled.map(String), counted: fresh.stack.length }).toEqual({ unhandled: [], counted: 1 })
+    } finally {
+      process.off('unhandledRejection', seen)
+    }
+  })
+})

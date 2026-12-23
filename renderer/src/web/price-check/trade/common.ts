@@ -55,16 +55,23 @@ export const RATE_LIMIT_RULES = {
 
 // When the server's penalty ends, per policy. A penalty runs longer than the
 // rate limit window, so the limiters alone would let a request through too soon.
-const restrictedUntil = new WeakMap<Set<RateLimiter>, number>()
+// `seen`: the clock when last read. Put back since, the end moves back with it.
+const restrictedUntil = new WeakMap<Set<RateLimiter>, { until: number, seen: number }>()
 const UNKNOWN_PENALTY_SECONDS = 60
 
 export function restrictedMs (clientLimits: Set<RateLimiter>): number {
-  return Math.max((restrictedUntil.get(clientLimits) ?? 0) - Date.now(), 0)
+  const penalty = restrictedUntil.get(clientLimits)
+  if (!penalty) return 0
+  const now = Date.now()
+  if (now < penalty.seen) penalty.until -= penalty.seen - now
+  penalty.seen = now
+  return Math.max(penalty.until - now, 0)
 }
 
 function restrictFor (clientLimits: Set<RateLimiter>, seconds: number): void {
-  const until = Date.now() + seconds * 1000
-  restrictedUntil.set(clientLimits, Math.max(restrictedUntil.get(clientLimits) ?? 0, until))
+  const ms = Math.max(restrictedMs(clientLimits), seconds * 1000)
+  const now = Date.now()
+  restrictedUntil.set(clientLimits, { until: now + ms, seen: now })
 }
 
 // Each rule's state is `hits:window:seconds restricted`.

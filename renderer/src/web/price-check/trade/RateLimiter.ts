@@ -53,7 +53,9 @@ export class RateLimiter {
       }
     }
 
-    if (_limiters.every(rl => !rl.isFullyUtilized)) {
+    // One can be replaced by the server's new limits while another was waited for:
+    // its wait() would throw with nobody to catch it, and the new one go uncounted.
+    if (_limiters.every(rl => !rl.isFullyUtilized && !rl._destroyed)) {
       _limiters.forEach(rl => { rl.wait() })
     } else {
       return this.waitMulti(limiters)
@@ -75,7 +77,8 @@ export class RateLimiter {
         stack: ignoreState
           ? []
           : l.stack
-              .map(entry => entry.releasedAt - now)
+              // Never longer than its window: the PC's clock can be put back.
+              .map(entry => Math.min(entry.releasedAt - now, l.window * 1000))
               .sort((a, b) => a - b)
       }))
     }
