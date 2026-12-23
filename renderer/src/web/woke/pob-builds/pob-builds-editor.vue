@@ -35,7 +35,7 @@ Nothing reads the screen until you press it.">
         <WToggle v-model="treeRefunds" />
       </WSettingRow>
     </template>
-    <template v-if="personalOn">
+    <template v-if="personalSignedIn">
       <WSettingRow label="Mark gems against your character"
         hint="In the build window, beside each gem:
 - Your level/quality in amber where yours is lower.
@@ -66,7 +66,7 @@ import type { PobBuildsWidget } from './widget'
 import { treeHotkeyOf } from './widget'
 import { activeGame } from '../game'
 import { WSettingRow, WToggle } from '../ui'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 
@@ -88,7 +88,7 @@ export default defineComponent({
         get: () => props.configWidget.treeRefunds !== false,
         set: (on: boolean) => { props.configWidget.treeRefunds = on }
       }),
-      personalOn,
+      personalSignedIn,
       characterGemMarks: computed({
         get: () => props.configWidget.characterGemMarks === true,
         set: (on: boolean) => { props.configWidget.characterGemMarks = on }

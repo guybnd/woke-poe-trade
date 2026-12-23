@@ -18,7 +18,7 @@ export async function ownAccount (): Promise<string | null> {
 // so a quiet refresh never holds up a price check's fetches.
 export async function readFaustus (league: string, since: number, now = Date.now(), opts?: { yieldToSearches?: boolean }): Promise<FaustusRead> {
   const account = await ownAccount()
-  if (!account) throw new Error('Sign in to the stash reader, or set your account name in Settings, to read your Faustus listings')
+  if (!account) throw new Error('Sign in to pathofexile.com, or set your account name in Settings, to read your Faustus listings')
   const { lastTradeSearchAt, requestResults, requestTradeResultList } = await import('@/web/price-check/trade/pathofexile-trade')
   const search = await requestTradeResultList(listingsQuery(account) as unknown as Parameters<typeof requestTradeResultList>[0], league, true)
   const ours = lastTradeSearchAt()

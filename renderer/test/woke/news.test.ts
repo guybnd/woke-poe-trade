@@ -89,6 +89,8 @@ describe("What's new lines", () => {
     expect(hasShowMe({ id: 'search-recent-queries', wmType: 'woke-search' })).toBe(false)
     // Net worth with the stash reader off has nothing to show.
     expect(hasShowMe({ id: 'x', wmType: 'woke-net-worth', goto: 'holdings' }, true, false)).toBe(false)
+    // Its sign-in is what this line is about.
+    expect(hasShowMe({ id: 'net-worth-default', wmType: 'woke-net-worth', goto: 'holdings' }, true, false)).toBe(true)
   })
 
   it('offers no Show me for a build spot while no build is imported', () => {

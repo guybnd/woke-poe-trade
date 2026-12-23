@@ -31,6 +31,8 @@ export interface WokePersonalState {
   // personal.flag: can't be turned off.
   forced: boolean
   unlocked: boolean
+  // The player has signed in to pathofexile.com here (an expired login counts).
+  signedIn: boolean
 }
 
 export interface WokeAuthStatus {

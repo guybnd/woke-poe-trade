@@ -596,6 +596,13 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
   }
 })
 
+// Settings › All modules is open: signs in to the test's pathofexile.com from
+// Net worth's row (`site.reply` answers /my-account as Tester#1234).
+export async function signInStash (settings: Locator) {
+  await settings.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+}
+
 // Presses a price check's Search without moving the mouse. The mouse coming
 // onto the Search row from the filters searches at once (hover to search), so
 // on a busy machine the results replaced the button mid-click and the click
