@@ -39,6 +39,8 @@ export interface CampaignGame {
   // PoE 2: what its acts past 4 are made of ('', a zone list or the guide).
   // A change moves the steps there, so saved places are found again.
   lateActs?: () => string
+  // PoE 2: which edition of the guide the route is. A new one renumbers the steps.
+  edition?: () => string
   // PoE 2: the acts that are a plain zone list, played in any order.
   listedActs?: () => number[]
   // Credit line in Settings.

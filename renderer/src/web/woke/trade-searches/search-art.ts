@@ -44,3 +44,19 @@ export function searchArt (entry: { name: string, url: string }): string | null 
   if (art) found.set(key, art)
   return art
 }
+
+// The unique a saved search asks for by name, for the item tooltip on its row.
+const named = new Map<string, { name: string } | null>()
+export function searchItem (entry: { url: string }): { name: string } | null {
+  let item = named.get(entry.url)
+  if (item === undefined) {
+    item = null
+    try {
+      const q = new URL(entry.url).searchParams.get('q')
+      const name = q ? (JSON.parse(q) as { query?: { name?: unknown } }).query?.name : null
+      if (typeof name === 'string' && name) item = { name }
+    } catch {}
+    named.set(entry.url, item)
+  }
+  return item
+}

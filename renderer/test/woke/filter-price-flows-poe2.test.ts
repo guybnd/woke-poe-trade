@@ -417,4 +417,21 @@ describe('a filter file the game has not listed yet', () => {
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
     expect(store.pendingReload.value).toBe(false)
   })
+  it('still knows after an app restart with the game open (a first setup ends with one)', async () => {
+    host.reportCreated = true
+    const { store, config } = await opened()
+    await store.save({ reloadNow: true })
+    // The app starts again: a new store on the same settings and folder.
+    host.reportCreated = false
+    const again = make(() => config)
+    await again.load()
+    await vi.waitFor(() => expect(again.newInGame.value).toBe(true))
+    expect(again.pendingReload.value).toBe(true)
+    await again.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    again.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    // Listed now, so a third start doesn't ask again.
+    expect(host.unlisted.size).toBe(0)
+  })
 })

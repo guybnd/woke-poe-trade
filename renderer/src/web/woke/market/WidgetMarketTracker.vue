@@ -8,7 +8,7 @@
           <div v-for="w in alerted" :key="key(w)" class="flex justify-between gap-2">
             <span v-item-tip="w" class="w-trunc">{{ w.name }}<span v-if="w.variant" class="w-dim"> {{ w.variant }}</span></span>
             <span class="w-num whitespace-nowrap" :class="w.alertState === 'above' ? 'w-up' : 'w-down'">
-              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" :exalt="exaltFor(w.name)" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ alertShown(w, w.alertState === 'above' ? 'aboveDiv' : 'belowDiv') }}{{ alertUnitOf(w) }}
+              <WPrice :chaos="priceNow(w)" :divine="latest?.divine" :exalt="exaltFor(w.name)" /> {{ w.alertState === 'above' ? '≥' : '≤' }} {{ alertText(alertShown(w, w.alertState === 'above' ? 'aboveDiv' : 'belowDiv')) }}{{ alertUnitOf(w) }}
             </span>
           </div>
           <div v-if="latest?.divine" class="w-faint text-xs mt-1">Divine {{ exalt ? `${Math.round(latest.divine / exalt)} ex` : `${Math.round(latest.divine)}c` }} · poe.ninja</div>
@@ -145,7 +145,7 @@
             <template v-if="hasAlert(w.item)">
               <span v-for="side in alertSides(w.item)" :key="side.side" class="w-chip" :class="[$style.achip, side.hit ? (side.side === 'aboveDiv' ? $style.hitUp : $style.hitDown) : '']"
                 :data-alert-side="side.side === 'aboveDiv' ? 'above' : 'below'">
-                {{ side.side === 'aboveDiv' ? '≥' : '≤' }} <span class="w-num">{{ side.value }}</span><WIcon :currency="alertCoin(w.item)" /></span>
+                {{ side.side === 'aboveDiv' ? '≥' : '≤' }} <span class="w-num">{{ alertText(side.value) }}</span><WIcon :currency="alertCoin(w.item)" /></span>
             </template>
             <i v-else class="fas fa-bell" :class="$style.bellOff" />
           </button>
@@ -332,6 +332,9 @@ function alertShown (w: WatchedItem, side: 'aboveDiv' | 'belowDiv'): number | nu
   return typedNumber(d ? v * alertScale(w.name, d) / alertU(w).chaos : v)
 }
 
+// "455,220": the amount as a price reads, its typed digits kept.
+const alertText = (n: number | null) => n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 6 })
+
 // Same unit for both prices in a row; the Divine Orb itself stays in chaos.
 function unitFor (m: { name: string, now: number }) {
   const div = latest.value?.divine
@@ -474,7 +477,7 @@ function checkAlerts (snap: Snapshot) {
 function notify (w: WatchedItem, chaos: number, state: 'above' | 'below') {
   const limit = alertShown(w, state === 'above' ? 'aboveDiv' : 'belowDiv')
   const u = alertUnitOf(w)
-  const body = `${typedNumber(chaos / alertU(w).chaos)}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${limit}${u} alert`
+  const body = `${alertText(typedNumber(chaos / alertU(w).chaos))}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${alertText(limit)}${u} alert`
   try {
     if (typeof Notification === 'undefined') return
     const show = () => { const n = new Notification(`${w.name}${w.variant ? ` (${w.variant})` : ''}`, { body, silent: false }); n.onclick = null }
@@ -490,8 +493,8 @@ function hasAlert (w: WatchedItem) {
 function alertTitle (w: WatchedItem) {
   if (!hasAlert(w)) return 'Set a price alert'
   const parts = []
-  if (w.aboveDiv) parts.push(`≥ ${alertShown(w, 'aboveDiv')}${alertUnitOf(w)}`)
-  if (w.belowDiv) parts.push(`≤ ${alertShown(w, 'belowDiv')}${alertUnitOf(w)}`)
+  if (w.aboveDiv) parts.push(`≥ ${alertText(alertShown(w, 'aboveDiv'))}${alertUnitOf(w)}`)
+  if (w.belowDiv) parts.push(`≤ ${alertText(alertShown(w, 'belowDiv'))}${alertUnitOf(w)}`)
   return `Alert at ${parts.join(' or ')}`
 }
 
@@ -514,7 +517,7 @@ function alertLevels (row: { item: WatchedItem }) {
   if (!d || !hasAlert(w)) return []
   return alertSides(w).map(a => ({
     value: (w[a.side] as number) * alertScale(w.name, d) / alertU(w).chaos,
-    title: `Alert ${a.side === 'aboveDiv' ? '≥' : '≤'} ${a.value}${alertUnitOf(w)}`
+    title: `Alert ${a.side === 'aboveDiv' ? '≥' : '≤'} ${alertText(a.value)}${alertUnitOf(w)}`
   }))
 }
 

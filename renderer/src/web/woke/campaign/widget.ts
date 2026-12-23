@@ -84,6 +84,8 @@ export interface CampaignWidget extends Widget {
 export type CampaignProgress = Pick<CampaignWidget, 'step' | 'state' | 'route' | 'chars' | 'craftsFolded'> & {
   // CampaignGame.lateActs the saved steps are numbered for.
   lateActs?: string
+  // CampaignGame.edition they are numbered for.
+  edition?: string
 }
 
 export interface CharProfile {

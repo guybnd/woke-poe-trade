@@ -273,7 +273,9 @@ export class Overlay {
         wmWants: wmWants ?? 'hide',
         wmZorder: null,
         wmFlags: wmFlags ?? ['uninitialized'],
-        ...rest
+        ...rest,
+        // A given list stays as given: the ready-made Levelling folder has its own spec (smarter-search).
+        ...wmType === 'woke-trade-searches' && 'entries' in rest && !('levelling' in rest) ? { levelling: true, poe2: { entries: [], levelling: true, ...(rest as { poe2?: object }).poe2 } } : {}
       })
     }
     // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.

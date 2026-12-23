@@ -3,8 +3,8 @@ import { tagHeader, type TradeCallTag } from '@/web/woke/trade-allowance/type-la
 import type { VisceraSlot } from '@/parser/ParsedItem'
 import { ItemFilters, StatFilter, FilterOrGroup, INTERNAL_TRADE_IDS, InternalTradeId, FilterTag, AddedMod } from '../filters/interfaces'
 import { addedGroupsOf, modsInGroup, isWeighted, weightOf, groupRange } from '../filters/added-groups'
-import { setProperty as propSet } from 'dot-prop'
-import { DateTime } from 'luxon'
+import { setPath as propSet } from '@/util/set-path'
+import { relativeTime } from '@/util/relative-time'
 import { Host } from '@/web/background/IPC'
 import { TradeResponse, Account, getTradeEndpoint, adjustRateLimits, RATE_LIMIT_RULES, preventQueueCreation, throwIfRateLimited, throwIfRestricted, isOwnAccount } from './common'
 import { stat, STAT_BY_REF_V2, pseudoStatByRef, isPoe2Data } from '@/assets/data'
@@ -1050,7 +1050,7 @@ export async function requestResults (
       quality: result.item.properties?.find(prop => prop.type === 6)?.values[0][0],
       level: result.item.properties?.find(prop => prop.type === 5)?.values[0][0],
       corruptLevel: corruptLevelOf(result.item.properties),
-      relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',
+      relativeDate: relativeTime(result.listing.indexed, 'short') ?? '',
       indexedAt: result.listing.indexed,
       tipItem: listingTipItem(result.item),
       listedItem: result.item,

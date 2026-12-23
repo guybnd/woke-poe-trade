@@ -9,7 +9,7 @@ import { template } from '@/web/woke/craft/pool'
 import type { CraftModFile } from '@/web/woke/craft/pool'
 import { kindsOf } from '@/web/woke/search/lookups/gear-lists'
 import { CLASS_WORDS, parseClass } from '@/web/woke/search/lookups/unique-lists'
-import { forgetNames, namedItem, readTradeWords, STAT_WORDS, statTradeIds, tradeQueryOf, tradeWordsLookup } from '@/web/woke/search/lookups/trade-words'
+import { forgetNames, namedItem, readTradeWords, STAT_WORDS, statTradeIds, takeMaxLevel, takeUses, tradeQueryOf, tradeWordsLookup } from '@/web/woke/search/lookups/trade-words'
 import type { ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -169,7 +169,63 @@ describe.each(['poe1', 'poe2'] as const)('%s', game => {
     const [card] = look('trade ring 70 life 5 zorp')
     expect(card.sections.some(s => s.text?.[0].includes('5 zorp'))).toBe(true)
   })
+  it('"max level 30" anywhere, totals and the site\'s own boxes', () => {
+    for (const q of ['boots 20 ms max level 30', 'boots max level 30 20 ms', 'max level 30 boots 20 ms', 'boots 20 ms, lvl 30', 'boots 20 ms up to level 30']) {
+      const [card] = look(`trade ${q}`)
+      expect({ q, sub: card.sub }).toEqual({ q, sub: '1 stat filter · up to level 30' })
+      expect((card.actions[0] as { url: string }).url).toContain('"req_filters":{"filters":{"lvl":{"max":30}}}')
+    }
+    const { url } = look('trade weapon 100 dps')[0].actions[0] as { url: string }
+    expect(url).toContain('"weapon_filters":{"filters":{"dps":{"min":100}}}')
+    expect((look('trade ring 50 total res')[0].actions[0] as { url: string }).url).toContain('pseudo.pseudo_total_elemental_resistance')
+  })
+  it('the Max level box writes the level into the words and keeps the card', () => {
+    const [card] = look('trade ring 70 life')
+    const field = card.sections[0].fields![0]
+    expect(field).toMatchObject({ label: 'Max level', value: null })
+    expect(field.search(30)).toBe('trade ring 70 life max level 30')
+    expect(look(field.search(30))[0].id).toBe(card.id)
+    expect(look(field.search(30))[0].sections[0].fields![0].search(null)).toBe('trade ring 70 life')
+  })
   it('only "trade ..." searches', () => {
     expect(look('ring 70 life')).toEqual([])
   })
+})
+
+it('PoE 1: "4 links" is a box; PoE 2 has no links', async () => {
+  await load('poe1')()
+  expect(tradeQueryOf(readTradeWords('body armour 4 links', statTradeIds, namedItem)[0]).filters).toMatchObject({ socket_filters: { filters: { links: { min: 4 } } } })
+  await load('poe2')()
+  expect(readTradeWords('body armour 4 links', statTradeIds, namedItem)[0].unknown).toEqual(['4 links'])
+})
+
+it('reads a level and uses out of the words, and leaves others alone', () => {
+  expect(takeMaxLevel('ring 70 life')).toEqual({ rest: 'ring 70 life', value: null })
+  expect(takeMaxLevel('ring max level 0').value).toBeNull()
+  for (const q of ['boots 30 ms item level 82', 'helmet lvl 84', 'boots ilvl 40']) expect(takeMaxLevel(q)).toEqual({ rest: q, value: null })
+  expect(takeMaxLevel('helmet max level 84')).toEqual({ rest: 'helmet', value: 84 })
+  expect(takeUses('breach tablet 10 uses left')).toEqual({ rest: 'breach tablet', value: 10 })
+  expect(takeUses('breach tablet uses 5+')).toEqual({ rest: 'breach tablet', value: 5 })
+  expect(takeUses('breach tablet')).toEqual({ rest: 'breach tablet', value: null })
+})
+
+describe('tablets', () => {
+  const look = (q: string) => tradeWordsLookup(poe2StatIds(() => pools), namedItem, q => JSON.stringify(q))(q, ctx)
+  const query = (q: string) => JSON.parse((look(q)[0].actions[0] as { url: string }).url)
+  describe('PoE 2', () => {
+    beforeAll(load('poe2'))
+    it.each(['breach tablet 10 uses', 'breach precursor tablet 10 uses', 'trade breach tablet 10 uses left', 'breach tablets uses 10'])('"%s"', (q) => {
+      expect(query(q)).toMatchObject({ type: 'Breach Tablet', stats: [{ filters: [{ id: 'pseudo.pseudo_number_of_uses_remaining', value: { min: 10 } }] }] })
+      expect(look(q)[0].sub).toBe('10+ uses left')
+    })
+    it('any tablet; the box; no uses asked', () => {
+      expect(query('any tablet 5 uses').filters.type_filters.filters.category).toEqual({ option: 'map.tablet' })
+      const [card] = look('breach tablet')
+      expect(card.sub).toBe('any uses left')
+      expect(card.sections[0].fields![0].search(10)).toBe('breach tablet 10 uses')
+      expect(look('breach tablet 10 uses')[0].id).toBe(card.id)
+      expect(look('zorp tablet')).toEqual([])
+    })
+  })
+  it('PoE 1 has none', async () => { await load('poe1')(); expect(look('breach tablet 10 uses')).toEqual([]) })
 })

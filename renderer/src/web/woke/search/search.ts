@@ -54,6 +54,18 @@ export interface PriceGroup {
   low: number
 }
 
+// A price row's name in its table. poe.ninja puts a unique's base in some
+// variants ("4 Flasks, Heavy Belt", "Fire, Onyx Amulet, 6L"): when every row
+// has the same one it says nothing, and it cut the part that differs.
+// `bases`: the bases the unique comes on.
+export function variantLabels (group: PriceGroup, bases: readonly string[]): Map<PriceItem, string> {
+  const parts = group.variants.map(v => v.variant.split(', '))
+  const base = parts.length > 1 && /^Unique/.test(group.type)
+    ? bases.find(b => parts.every(p => p.length > 1 && p.includes(b)))
+    : undefined
+  return new Map(group.variants.map((v, i) => [v, (base ? parts[i].filter(p => p !== base).join(', ') : v.variant) || group.name]))
+}
+
 // The item tooltip for a whole result: one price is that price, several a range.
 export function groupTip (group: PriceGroup): ItemTipRef {
   if (group.variants.length === 1) return group.variants[0]

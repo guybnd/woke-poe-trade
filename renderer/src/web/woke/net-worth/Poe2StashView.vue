@@ -342,11 +342,11 @@ function clearFilters () {
 .hub { background: var(--w-gold); }
 .off { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
 .off .segText { color: var(--w-fg); }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--w-line); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); border-bottom: 1px solid var(--w-line); }
 .cols > div { padding: var(--w-s2) var(--w-pad); min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cols > div + div { border-left: 1px solid var(--w-line); }
 .sideHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--w-s2); margin-bottom: 4px; }
-.where { margin-top: var(--w-s2); }
+.where:not(:first-child) { margin-top: var(--w-s2); }
 .line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: var(--w-fs-sm); min-height: 20px; }
 .line > :last-child { white-space: nowrap; }
 .icon { width: 16px; height: 16px; object-fit: contain; flex: none; }

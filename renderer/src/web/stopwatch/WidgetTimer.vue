@@ -24,7 +24,6 @@ import { defineComponent, PropType, inject, ref, onUnmounted, computed } from 'v
 import { useI18n } from 'vue-i18n'
 import Widget from '../overlay/Widget.vue'
 import { MainProcess } from '@/web/background/IPC'
-import { Duration } from 'luxon'
 import { WidgetManager, StopwatchWidget, WidgetSpec } from '../overlay/interfaces'
 import { stopwatchButtons } from './stopwatch-tips'
 
@@ -81,13 +80,9 @@ export default defineComponent({
     })
 
     const formatted = computed(() => {
-      const dur = Duration.fromMillis(millis.value).shiftTo('hours', 'minutes', 'seconds')
-
-      return {
-        h: String(dur.hours).padStart(2, '0'),
-        m: String(dur.minutes).padStart(2, '0'),
-        s: String(Math.floor(dur.seconds)).padStart(2, '0')
-      }
+      const s = Math.floor(Math.max(0, millis.value) / 1000)
+      const two = (n: number) => String(n).padStart(2, '0')
+      return { h: two(Math.floor(s / 3600)), m: two(Math.floor(s / 60) % 60), s: two(s % 60) }
     })
 
     // The buttons' themed tips carry the player's own hotkeys.

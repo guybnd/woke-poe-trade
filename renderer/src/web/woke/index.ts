@@ -9,7 +9,6 @@
 
 import './shared/perf'
 import './ui'
-import './app/prefetch'
 import WokeOverlayRoot from './WokeOverlay.vue'
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'

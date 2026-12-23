@@ -93,7 +93,9 @@ function leaves (tab: HistoryTab, key: string, where: string, b: unknown, a: unk
     return keysOf(b, a).flatMap(k => leaves(tab, `${key}.${k}`, where, (b as Record<string, unknown>)?.[k], (a as Record<string, unknown>)?.[k], [...path, k]))
   }
   const what = path.length ? path.map(p => p.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()).join(' › ') : 'changed'
-  return [{ tab, key, where, what, from: plain(b) ?? 'none', to: plain(a) ?? 'none' }]
+  // A switch left alone isn't kept, so it was (or is again) the other way round.
+  const unset = (set: unknown) => typeof set === 'boolean' ? (set ? 'off' : 'on') : 'none'
+  return [{ tab, key, where, what, from: plain(b) ?? unset(a), to: plain(a) ?? unset(b) }]
 }
 
 function itemChanges (name: string, b: ItemEdit | undefined, a: ItemEdit | undefined): Change[] {

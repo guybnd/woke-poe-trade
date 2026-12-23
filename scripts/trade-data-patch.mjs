@@ -1,5 +1,4 @@
-// Our own item and stat data for a new league, before upstream Awakened PoE
-// Trade ships it (WOKEPOET-154). Reads the trade site's stat, item and static
+// Our own item and stat data for a new league, on launch day (WOKEPOET-154). Reads the trade site's stat, item and static
 // lists, compares them with a snapshot taken before the patch, and adds what
 // the patch brought to the English data files:
 //
@@ -11,7 +10,7 @@
 //   one is clear (3.30's granted skills and socketed supports), else dropped
 //
 // Only the difference between the two trade lists is used. Comparing the trade
-// lists with our data directly would add thousands of lines upstream leaves
+// lists with our data directly would add thousands of lines the data leaves
 // out on purpose (Crucible, Sanctum, legacy uniques).
 //
 //   node scripts/trade-data-patch.mjs snapshot   before the patch: save the lists
@@ -23,8 +22,8 @@
 //                                                implicit stats its items carry
 //
 // After `apply`, run `node renderer/src/assets/bump-data-version.mjs` and
-// commit: players get the files without a release. Other languages keep the
-// upstream text until upstream catches up.
+// commit: players get the files without a release. Other languages keep
+// the text they have.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

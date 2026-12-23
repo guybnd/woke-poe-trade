@@ -101,6 +101,32 @@ export function runningGames (timeoutMs = 10_000): Promise<Game[]> {
   })
 }
 
+// The same with each process's start time (ISO, UTC) after a second tab.
+export const PROCESS_START_COMMAND = 'Get-Process PathOfExile* -ErrorAction SilentlyContinue | ForEach-Object { [string]$_.Path + [char]9 + $_.MainWindowTitle + [char]9 + $(if ($_.StartTime) { $_.StartTime.ToUniversalTime().ToString(\'o\') }) }'
+
+// When the active game started. null: it isn't running. NaN: it is, but
+// Windows won't say since when (a game run as admin).
+export function gameStartIn (out: string, game: Game = active): number | null {
+  for (const line of out.split(/\r?\n/)) {
+    const [exe, title, at] = line.split('\t')
+    if (at === undefined) continue
+    if ((gameOfTitle(title) ?? gameOfPath(exe.trim())) === game) return Date.parse(at)
+  }
+  return null
+}
+
+// Rejects when the list can't be read.
+export function activeGameStart (timeoutMs = 10_000): Promise<number | null> {
+  if (process.platform !== 'win32') return Promise.resolve(null)
+  return new Promise((resolve, reject) => {
+    execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', PROCESS_START_COMMAND],
+      { windowsHide: true, timeout: timeoutMs }, (err, stdout) => {
+        if (err) reject(err)
+        else resolve(gameStartIn(stdout))
+      })
+  })
+}
+
 // The game for this start. A fixed choice wins; auto takes the running game
 // (the last one played when both or neither are running).
 export function pickGame (choice: GameChoice, running: Game[], last: Game | null): Game {

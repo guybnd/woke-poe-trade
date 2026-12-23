@@ -116,4 +116,13 @@ describe('Market tracker alerts kept in divines', () => {
     expect(minDivOf(state([]))).toBe(MIN_DIV)
     expect(minDivOf({ ...state([]), minDiv: 0.5 })).toBe(0.5)
   })
+
+  it('shows no more digits than a price has once the divine has moved', () => {
+    // 8 chaos kept in divines at 150, read back at 147.4.
+    expect(typedNumber(8 / 150 * 147.4)).toBe(7.86)
+    expect(typedNumber(224.195)).toBe(224.2)
+    expect(typedNumber(5240.73)).toBe(5241)
+    expect(typedNumber(0.054321)).toBe(0.0543)
+    for (const typed of [0.05, 0.125, 1.5, 12.55, 125.5, 1234, 455220]) expect(typedNumber(typed / 150 * 150)).toBe(typed)
+  })
 })

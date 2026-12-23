@@ -90,6 +90,7 @@ export function livePatch (game, { timeoutMs = 15_000 } = {}) {
 export async function choosePatch ({ live, lastGood, readable, have, stayLive = false }) {
   let version
   try { version = await live() } catch (e) {
+    if (stayLive) throw e
     return { version: lastGood, problems: [], note: `can't learn the live patch (${e.message}); trying ${lastGood}, the last one that read clean` }
   }
   if (version === lastGood || stayLive) return { version, problems: [] }
