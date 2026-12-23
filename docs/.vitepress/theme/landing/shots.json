@@ -52,7 +52,6 @@
  "quest-items-1": {"from": "quest-items--poe1-quest-item-baleful-gem", "crop": "all"},
  "quest-items-2": {"from": "quest-items--poe2-quest-item-sacrificial-heart", "crop": "all"},
  "related-1": {"from": "defaults/related-recipe--headhunter-foulborn-folded", "crop": "all"},
- "gem-targets-1": {"from": "defaults/gem-instant-card--gem-instant-card-targets", "crop": "all"},
  "gem-targets-2": {"from": "defaults/gem-instant-card--poe2-lineage-gem-instant-card", "crop": "all"},
  "filter-chip-1": {"from": "defaults/loot-filter-weights--filter-chip-Fix-menu", "crop": "check+"},
  "filter-chip-2": {"from": "defaults/price-check-header--price-check-filter-chip-poe2", "crop": "check+"},

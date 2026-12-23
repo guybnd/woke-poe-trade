@@ -12,7 +12,7 @@ import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, parseGemVariant, randomDropsFirst, tieredMapBase } from './tip-content'
 import { isNinjaRowType } from './ninja-row-types'
-import type { TipCorpse, TipKind, TipModel, TipPack } from './tip-content'
+import type { TipKind, TipModel, TipPack } from './tip-content'
 import { isCorpse } from '../../shared/corpses'
 import { hideTip, marketFromRow, onTipHide, showTipAt, tip } from './tooltip'
 import { levelWheel } from './level-wheel'
@@ -143,13 +143,6 @@ export async function loadTipGems (): Promise<TipPack['gems'] | null> {
 export async function loadTipBases (): Promise<TipPack['bases'] | null> {
   await loadFile('bases')
   return pack.bases ?? null
-}
-
-// A corpse's spectre: its category and abilities (tips/corpses.json), only
-// read for a corpse.
-export async function loadTipCorpse (name: string): Promise<TipCorpse | null> {
-  await loadFile('corpses')
-  return pack.corpses?.[name] ?? null
 }
 
 // Card rewards and stack sizes, currency texts: the tooltip's item file.

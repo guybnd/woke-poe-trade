@@ -91,18 +91,6 @@ export function flipText (f: Flip | null): string | null {
   return f && f.gain >= MIN_GAIN ? `Flip ${pct(f.gain)}: buy with ${PAIR_SHORT[f.buy.id]}, sell for ${PAIR_SHORT[f.sell.id]}` : null
 }
 
-// The price card's Exchange block: the currency's pairs (not against itself),
-// each as the exchange reads it and whether too little goes through it, and
-// its flip line when one is worth a look.
-export interface CardPair { id: string, text: string, thin: boolean }
-export function cardPairs (item: ExchangeItem, values: PairValues | null): { pairs: CardPair[], flip: string | null } {
-  const own = nameToId(item.name)
-  const pairs = item.pairs
-    .filter(p => PAIR_NAMES[p.id] && p.id !== own)
-    .map(p => ({ id: p.id, text: ratioText(p.rate, p.id), thin: p.volume < MIN_VOLUME }))
-  return { pairs, flip: values ? flipText(bestFlip(item, values)) : null }
-}
-
 export const EXCHANGE_GROUP = 'Currency Exchange'
 
 export function flipsCard (items: readonly ExchangeItem[], values: PairValues, ctx: LookupContext): LookupCard {
