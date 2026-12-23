@@ -96,5 +96,8 @@ export async function entryText (info: BaseType): Promise<string | null> {
     return uniqueText(info.refName, base.refName, cls, mods?.implicits ?? [], mods?.explicits ?? [])
   }
   const cls = await classOf(info)
-  return cls ? baseText(info.refName, cls) : null
+  if (!cls) return null
+  // With its damage or defences and its implicit; bare when those can't be loaded.
+  const full = await import('./base-copy').then(m => m.fullBaseCopy(info, BASE_ITEM_LEVEL)).catch(() => null)
+  return full ?? baseText(info.refName, cls)
 }

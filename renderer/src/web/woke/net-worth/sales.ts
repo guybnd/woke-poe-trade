@@ -5,6 +5,7 @@
 import { mapBase, stashKey } from './valuation'
 import type { PriceOf } from './valuation'
 import { matchRank } from '../search/search'
+import { kindlessKey } from '../shared/unique-mod-variant'
 
 // What main sends (trade-history.ts Sale).
 export interface Sale {
@@ -295,10 +296,25 @@ export function salesInWindow (sales: Sale[], from: number | null, to: number): 
   return sales.filter(s => s.at <= to && (from == null ? s.at > to - 3_600_000 : s.at > from))
 }
 
+// The mod lines a listing or sale kept (its tooltip data): a 3.30 map's Elder
+// guardian or conqueror is only there, and its base is named by it (mapBase).
+export function saleMods (o: Pick<Sale, 'tip'>): string[] {
+  const out: string[] = []
+  for (const k of ['implicitMods', 'explicitMods']) {
+    const list = o.tip?.[k]
+    if (!Array.isArray(list)) continue
+    for (const m of list) {
+      const text = typeof m === 'string' ? m : m && typeof m === 'object' && typeof (m as { description?: unknown }).description === 'string' ? (m as { description: string }).description : null
+      if (text) out.push(text)
+    }
+  }
+  return out
+}
+
 // The stash's key for a sale's item (valuation.ts stashKey), to find its line.
 // identify: the unique an unidentified one is (PriceOf.identify).
 export function saleKey (s: Sale, identify?: PriceOf['identify']): string {
-  return stashKey({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: s.stack, icon: s.icon, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links }, identify)
+  return stashKey({ name: s.name, typeLine: s.typeLine, baseType: s.baseType, frame: s.frameType, stack: s.stack, icon: s.icon, gemLevel: s.gemLevel, quality: s.quality, mapTier: s.mapTier, corrupted: s.corrupted, links: s.links, mods: saleMods(s) }, identify)
 }
 
 // The change list's lines with the sold items taken out of their removed
@@ -307,7 +323,13 @@ export function saleKey (s: Sale, identify?: PriceOf['identify']): string {
 export function withoutSold<L extends { key: string, count: number, chaos: number, dir: 'add' | 'remove' }> (lines: L[], sales: Sale[], identify?: PriceOf['identify']): L[] {
   if (!sales.length) return lines
   const sold = new Map<string, number>()
-  for (const s of sales) { const k = saleKey(s, identify); sold.set(k, (sold.get(k) ?? 0) + s.stack) }
+  for (const s of sales) {
+    const k = saleKey(s, identify)
+    sold.set(k, (sold.get(k) ?? 0) + s.stack)
+    // Changes saved before a mod-priced unique's kinds had their own keys.
+    const old = kindlessKey(k)
+    if (old != null && old !== k) sold.set(old, (sold.get(old) ?? 0) + s.stack)
+  }
   const out: L[] = []
   for (const l of lines) {
     const n = l.dir === 'remove' ? sold.get(l.key) ?? 0 : 0

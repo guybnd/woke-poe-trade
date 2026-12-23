@@ -41,3 +41,11 @@ describe('regex words', () => {
     expect(regexWordsLookup('poe1')('fire res 40', ctx)).toEqual([])
   })
 })
+
+describe('a number typed with a plus', () => {
+  it.each(['poe1', 'poe2'] as const)('%s: "life 70+" and "25%%+ ms" read as "life 70" and "25%% ms"', game => {
+    expect(readRegexWords('life 70+', game)).toEqual(readRegexWords('life 70', game))
+    expect(readRegexWords('life 70+', game)?.min).toBe(70)
+    expect(readRegexWords('25%+ ms', game)?.min).toBe(25)
+  })
+})

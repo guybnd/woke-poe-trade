@@ -199,6 +199,8 @@ export function defaultCurrency (): CurrencySettings {
 }
 
 const NAME = /^[^"\n]{1,80}$/
+// A page or section id; PoE 2's sections end in a 2 ("orbs2").
+export const SECTION_ID = /^[a-z]{1,20}2?$/
 const num = (v: unknown, lo: number, hi: number): number | null => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null
 const int = (v: unknown, lo: number, hi: number): number | null => Number.isInteger(v) ? num(v, lo, hi) : null
 
@@ -234,7 +236,7 @@ function offOf (c: Partial<CurrencySettings> & { off?: unknown } | undefined): R
   const src: Record<string, unknown> = c?.offBy && typeof c.offBy === 'object' ? { ...c.offBy } : { all: c?.off }
   if (!('all' in src)) { src.all = src.currency; delete src.currency }
   const out: Record<string, number[]> = { all: [] }
-  for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v)) out[k] = [1, 2, 3, 4].filter(n => v.includes(n))
+  for (const [k, v] of Object.entries(src)) if (SECTION_ID.test(k) && Array.isArray(v)) out[k] = [1, 2, 3, 4].filter(n => v.includes(n))
   return out
 }
 
@@ -242,7 +244,7 @@ function rulersOf (v: unknown): Record<string, number[]> {
   const out: Record<string, number[]> = {}
   if (v && typeof v === 'object') {
     for (const [k, r] of Object.entries(v)) {
-      if (/^[a-z]{1,20}$/.test(k) && Array.isArray(r) && r.length === 5 && r.every((x, i) => num(x, 0.01, 1e6) != null && (!i || x >= r[i - 1]))) out[k] = [...r]
+      if (SECTION_ID.test(k) && Array.isArray(r) && r.length === 5 && r.every((x, i) => num(x, 0.01, 1e6) != null && (!i || x >= r[i - 1]))) out[k] = [...r]
     }
   }
   return out
@@ -260,7 +262,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
   const old = (c as { nudge?: unknown } | undefined)?.nudge
   const src = c?.bias && typeof c.bias === 'object' ? c.bias : old && typeof old === 'object' ? Object.fromEntries(Object.entries(old).map(([k, n]) => [k, int(n, -4, 4) != null ? Math.round(100 * 1.25 ** -n) : 0])) : {}
   const bias: Record<string, number> = {}
-  for (const [k, v] of Object.entries(src)) if (/^[a-z]{1,20}$/.test(k) && v !== 100 && int(v, BIAS_MIN, BIAS_MAX) != null) bias[k] = v as number
+  for (const [k, v] of Object.entries(src)) if (SECTION_ID.test(k) && v !== 100 && int(v, BIAS_MIN, BIAS_MAX) != null) bias[k] = v as number
   const items: Record<string, ItemEdit> = {}
   if (c?.items && typeof c.items === 'object') {
     for (const [n, e] of Object.entries(c.items)) {
@@ -275,7 +277,7 @@ export function normalizeCurrency (c: Partial<CurrencySettings> | undefined): Cu
     bias,
     items,
     steps: patches(c?.steps, /^[1-5]$/),
-    cats: patches(c?.cats, /^[a-z]{1,20}$/),
+    cats: patches(c?.cats, SECTION_ID),
     mult: num(c?.mult, MULT_MIN, MULT_MAX) ?? null,
     offBy: offOf(c),
     rulers: rulersOf(c?.rulers),

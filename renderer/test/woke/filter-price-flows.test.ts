@@ -677,4 +677,30 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(store.priceReview.value[0].snoozed).toBeGreaterThan(Date.now())
     expect(where('Orb of Annulment')).toBe(before)
   })
+
+  it('Apply, then quit at once: the answer is still there on the next start', async () => {
+    const { store, config } = await ownOpened(true)
+    // The first hold is written (its 2 s wait).
+    await new Promise(resolve => setTimeout(resolve, 2200))
+    const before = where('Orb of Annulment')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    expect(store.reviewCount.value).toBe(1)
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    const applied = where('Orb of Annulment')
+    expect(applied).not.toBe(before)
+    // What the widget hands beforeQuitSave; then only what's on disk is left.
+    store.flushHistory()
+    const disk = new Map(host.docs)
+    expect(disk.has('loot-filter/step-hold')).toBe(true)
+    scopes.splice(0).forEach(s => { s.stop() })
+    host.docs = disk
+    const next = make(() => config)
+    await next.load()
+    for (let i = 0; i < 6; i++) await settled()
+    expect(next.reviewCount.value).toBe(0)
+    expect(where('Orb of Annulment')).toBe(applied)
+  })
 })

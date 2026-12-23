@@ -259,14 +259,10 @@ export function poe2Facts (facts: ItemFacts, lines: readonly string[]): void {
   const tier = waystoneTierOf(lines, facts.itemClass)
   if (tier != null) facts.waystoneTier = tier
   if (facts.itemClass === 'Waystones' && tier != null) facts.baseType = `Waystone (Tier ${tier})`
-  // "Uncut Skill Gem (Level 19)": filters name the base "Uncut Skill Gem" and
-  // read the level as GemLevel.
-  const uncut = facts.itemClass?.startsWith('Uncut') ? /^(Uncut .+ Gem) \(Level (\d+)\)$/.exec(facts.baseType ?? '') : null
-  if (uncut) {
-    if (facts.name === facts.baseType) facts.name = uncut[1]
-    facts.baseType = uncut[1]
-    facts.gemLevel = Number(uncut[2])
-  }
+  // "Uncut Skill Gem (Level 19)": the game has a base per level, which is what
+  // our filter's per-level rules name; the level also counts as GemLevel.
+  const uncut = facts.itemClass?.startsWith('Uncut') ? /^Uncut .+ Gem \(Level (\d+)\)$/.exec(facts.baseType ?? '') : null
+  if (uncut) facts.gemLevel = Number(uncut[1])
   const sockets = line('Sockets:')
   facts.socketCount = sockets ? sockets.replace(/[^A-Za-z]/g, '').length : 0
   facts.socketGroups = undefined

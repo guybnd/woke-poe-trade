@@ -90,6 +90,9 @@ export interface RareMod {
 
 const NUM = /\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g
 
+// Its first two numbers are one damage range: "(1-5) to (3-7)".
+const PAIR = /^[^\d(]*\(?[\d.-]+\)? to \(?[\d.-]+\)? /
+
 /** "+(76-95) to Armour" -> "# to Armour" (as craft/pool.ts template). */
 export function wording (text: string): string {
   return text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#')
@@ -148,9 +151,10 @@ export function rareMods (file: JewelModFile, pool: RarePool, emotions?: JewelEm
   const out: RareMod[] = []
   for (const [key, r] of rows) {
     const text = mergeTiers(r.texts)
-    // "Adds # to #": the trade site's value is the average of the two.
+    // "Adds # to #", "# to # Added", "Minions deal # to #": the trade site's
+    // value is the average of the two.
     const nums = ranges(text)
-    const first: [number, number] | undefined = /^Adds \S+ to \S+ /.test(text) && nums.length >= 2 ? [(nums[0][0] + nums[1][0]) / 2, (nums[0][1] + nums[1][1]) / 2] : nums[0]
+    const first: [number, number] | undefined = PAIR.test(text) && nums.length >= 2 ? [(nums[0][0] + nums[1][0]) / 2, (nums[0][1] + nums[1][1]) / 2] : nums[0]
     out.push({
       key,
       gen: r.gen,
