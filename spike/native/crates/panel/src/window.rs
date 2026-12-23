@@ -22,7 +22,6 @@ impl Render for Panel {
         let set = self.set();
         let head = self.header(window, cx);
         let mods = self.mods(window, cx);
-        let added = self.added(window, cx);
         let maps = self.map_strips(window, cx);
         let search = self.search_row(cx);
         let results = self.results(window, cx);
@@ -50,7 +49,7 @@ impl Render for Panel {
                     .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                         .child(head).children(chart).children(maps)
                         .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
-                        .child(div().pt(px(4.)).child(mods)).child(added))
+                        .child(div().pt(px(4.)).child(mods)))
                    .children(search).children(tabs).children(results.filter(|_| !self.on_flip())).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

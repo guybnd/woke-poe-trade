@@ -217,10 +217,10 @@ impl Panel {
             (RollPreset::Near, "Near", "Near this roll: a tight window around it"),
             (RollPreset::Top, "Top", "Top rolls: the best quarter of this range"),
         ];
-        Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().body(XS).line_height(px(16.)).text_color(DIM)
+        Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(FRAME).rounded(px(2.)).overflow_hidden().label(MD).line_height(px(16.)).text_color(GOLD)
             .children(options.into_iter().enumerate().map(|(i, (p, word, help))| div().id(word).flex_1().px(px(2.)).text_center().cursor_pointer()
-                .when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT)).hover(|s| s.text_color(FG))
-                .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(ACCENT)).tooltip(tip(help)).child(word)
+                .when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT)).hover(|s| s.text_color(GOLD_HI))
+                .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI)).tooltip(tip(help)).child(word)
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.roll_one(id, p, cx) })))).into_any_element())
     }
 }
