@@ -2,7 +2,7 @@
 //! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
 use super::Panel;
 use super::maps::*;
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollWheelEvent, Window, div, prelude::*, px};
+use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::time::Duration;
 use woke_price::maps::check::Verdict;
 use woke_price::maps::settings::{Goal, Rating};
@@ -269,7 +269,7 @@ impl Panel {
             .when(t.faded, |d| d.opacity(0.55).hover(|s| s.opacity(1.)))
             .child(body).children(min)
             .on_click(cx.listener(move |this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_prop(at, label))))
-            .on_scroll_wheel(cx.listener(move |this, e: &ScrollWheelEvent, _, cx| {
+            .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
                 cx.stop_propagation();
                 let y: f32 = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
                 if y != 0. && this.strip_edit(|s, at| s.wheel(at, label, y > 0.)) == Some(true) { this.changed(cx) }
@@ -289,7 +289,7 @@ impl Panel {
                     field.update(cx, |f, cx| f.set_value(kept, cx));
                     this.changed(cx);
                 }
-                FieldEvent::Submit => w.blur(),
+                FieldEvent::Submit => w.blur(cx),
                 _ => {}
             });
             self.maps.mins.insert(label, (field, events));

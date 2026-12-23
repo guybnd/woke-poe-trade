@@ -10,7 +10,7 @@ use crate::filters::types::*;
 use std::collections::{HashMap, HashSet};
 use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory;
-use woke_core::parser::modifiers::{ModifierMechanic, ModifierType};
+use woke_core::parser::modifiers::ModifierMechanic;
 use woke_core::{GameData, js};
 
 /// Each number's label and the row that searches it.
@@ -615,6 +615,7 @@ pub fn tile_text(t: &Tile) -> String { t.value.map_or("\u{2013}".into(), |v| for
 #[cfg(test)]
 mod tests {
     use super::*;
+    use woke_core::parser::modifiers::ModifierType;
 
     fn line(ref_: &str) -> StatFilter {
         let mut f = StatFilter::new(vec!["x".into()], ref_, ref_, FilterTag::Type(ModifierType::Implicit));
