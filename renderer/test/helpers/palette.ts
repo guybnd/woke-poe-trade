@@ -180,7 +180,7 @@ export async function searchInFull (palette: { state: any, widget: any }, query:
   return out.join('\n')
 }
 
-/** The same, short enough to keep in a file: each group's first rows, and what Enter says. */
+/** The same in short: each group's first rows, and what Enter says. */
 export async function searchInShort ({ state }: { state: any }, query: string): Promise<string> {
   state.query = query
   await settle(2)

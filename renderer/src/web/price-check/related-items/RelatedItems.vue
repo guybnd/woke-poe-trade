@@ -1081,7 +1081,8 @@ export default defineComponent({
 .fold:hover { filter: brightness(1.15); }
 .chev { flex: none; width: 10px; font-size: var(--w-fs-xs); color: var(--w-faint); transition: transform .12s; }
 .fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Uniques on Runemastered Knight Armour" wraps rather than losing the base. */
+.title { min-width: 0; overflow-wrap: anywhere; }
 .top { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
 .more { display: block; width: 100%; padding: 3px 12px 4px 48px; text-align: left; font-size: var(--w-fs-sm); color: var(--w-faint); cursor: pointer; }
 .more:hover { color: var(--w-fg); }

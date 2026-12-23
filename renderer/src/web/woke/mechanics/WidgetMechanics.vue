@@ -45,7 +45,7 @@
                 </button>
                 <span class="w-trunc">{{ row.member }}</span>
                 <span class="w-trunc w-dim" :title="rewardTitle(row)">{{ rewardFirst(row.reward) }}</span>
-                <WPrice :chaos="row.chaos" :divine="divine" class="justify-end" :class="{ 'w-up': isHot(row.chaos) }" />
+                <WPrice v-if="row.chaos != null" :chaos="row.chaos" :divine="divine" class="justify-end" :class="{ 'w-up': isHot(row.chaos) }" />
               </div>
             </template>
             <template v-else>
@@ -499,7 +499,8 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 }
 :global([data-woke-art]) .tips li::marker { color: #ab774c; }
 .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px var(--w-pad) 4px; }
-.btrGrid { grid-template-columns: 22px 70px minmax(0, 1fr) 60px; }
+/* A reward with no price leaves its text the whole row. */
+.btrGrid { grid-template-columns: 22px 70px minmax(0, 1fr) auto; }
 .scarabGrid { grid-template-columns: minmax(0, 1fr) minmax(64px, max-content); }
 .count { margin-left: 4px; font-family: var(--w-num); letter-spacing: 0; }
 .tipsHead { display: flex; white-space: nowrap; }

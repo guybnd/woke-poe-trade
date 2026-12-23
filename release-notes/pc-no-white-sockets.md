@@ -1,1 +1,0 @@
-- Price check: the socket colour boxes are red, green and blue only. White is gone, and white sockets are no longer searched.

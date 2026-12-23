@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the palette's own setup state */
-// Every kind of result Ctrl+Space has in PoE 1, on real searches: which groups,
-// in what order, their first rows and what Enter does. The whole list, down to
-// each card, row pane and key, goes to WOKE_PALETTE_DUMP=<folder> when set: run
+// Every kind of result Ctrl+Space has in PoE 1, on real searches. The whole list, down
+// to each card, row pane and key, goes to WOKE_PALETTE_DUMP=<folder> when set: run
 // it before and after moving code and compare the two files.
 import fs from 'fs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -27,6 +26,8 @@ const QUERIES = [
   "dictator's siege axe", 'dictators siege axe', 'dictator axe', 'dictator', 'hale sapphire ring of tzteosh', 'dictator siege axe max level 60',
   'trade ring 70 life max level 30', 'trade bow 300 dps 6 links'
 ]
+// Those with only the web links to offer.
+const NO_ANSWER = ['spell suppression', 'zzzzqq', 'transfigured', 'ring anoint', 'quality map', 'crossbow bases', 'ghazzy']
 
 describe('Ctrl+Space in PoE 1', () => {
   let palette: Awaited<ReturnType<typeof openPalette>>
@@ -43,10 +44,15 @@ describe('Ctrl+Space in PoE 1', () => {
     expect(palette.tookRequest).toBe(true)
   })
 
-  it('finds the same things, in the same order', async () => {
-    const out: string[] = []
-    for (const q of QUERIES) out.push(await searchInShort(palette, q))
-    await expect(out.join('\n\n') + '\n').toMatchFileSnapshot('fixtures/search/poe1.txt')
+  // Not which rows: the item data changes on its own, every few hours at most.
+  it('finds something for every search that had an answer', async () => {
+    const nothing: string[] = []
+    for (const q of QUERIES) {
+      const groups = (await searchInShort(palette, q)).split('\n').slice(1)
+      if (groups.every(g => g.startsWith('  Search the web'))) nothing.push(q)
+    }
+    expect(nothing).toContain('zzzzqq')
+    expect(nothing.filter(q => !NO_ANSWER.includes(q))).toEqual([])
   }, 120_000)
 
   it('keeps a card picked while its number box changes the search', async () => {

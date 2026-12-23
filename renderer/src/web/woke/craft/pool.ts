@@ -137,13 +137,27 @@ export class ModPool {
    *  A name can sit on more than one mod: the tier and the item's lines narrow it. */
   find (name: string, gen: Gen | undefined, tier: number | undefined, lines: readonly string[]): CraftMod | undefined {
     let all = [...this.mods, ...this.desecrated, ...this.unlocked].filter(m => m.name === name && (!gen || m.gen === gen))
-    if (all.length > 1 && lines.length) {
+    if (all.length && lines.length) {
       const want = new Set(lines.map(itemLineWording))
       const same = all.filter(m => m.text.split('\n').every(l => want.has(template(l))))
+      // The name is another mod's by now (an item from an older patch): its wording says more.
       if (same.length) all = same
+      else {
+        const worded = this.byWording(gen, lines)
+        if (worded) return worded
+        // No mod here is worded like it: the name's only if it is the same stat reworded ("+4.4% to
+        // Critical Hit Chance", now "(47-56)% increased Critical Hit Chance"), never another stat.
+        all = all.filter(m => statWords(m.text.split('\n')) === statWords(lines))
+        if (!all.length) return undefined
+      }
     }
     const named = (tier != null ? all.find(m => m.tier === tier) : undefined) ?? all[0]
-    return named ?? this.byWording(gen, lines)
+    if (!named) return this.byWording(gen, lines)
+    // The copy prints another range than the data has for that name, and its roll
+    // isn't in the data's: the patch between them moved the tiers. The one holding the roll.
+    // A mod with no range to print ("15% increased Movement Speed"): its tier number says so.
+    const moved = otherRange(named, lines) || (tier != null && named.tier !== tier && !lines.some(l => printed(l).length))
+    return moved && !holds(named, lines) ? this.byWording(gen, lines) ?? named : named
   }
 
   /** A mod only an essence gives ("of the Essence"), by its wording: as the item
@@ -159,7 +173,7 @@ export class ModPool {
   }
 
   /** A mod by its wording alone, for a name the data doesn't know (an item
-   *  from an older patch): the tier whose ranges hold the item's numbers. */
+   *  from an older patch): the tier whose ranges hold the item's numbers, else the closest. */
   byWording (gen: Gen | undefined, lines: readonly string[]): CraftMod | undefined {
     if (!lines.length) return undefined
     const want = lines.map(itemLineWording)
@@ -170,7 +184,7 @@ export class ModPool {
     })
     if (same.length <= 1) return same[0]
     const values = lines.map(l => rolled(l))
-    return same.find(m => m.text.split('\n').every((l, i) => fits(l, values[i]))) ?? same[0]
+    return same.find(m => m.text.split('\n').every((l, i) => fits(l, values[i]))) ?? closest(same, values)
   }
 }
 
@@ -190,9 +204,31 @@ export function itemLineWording (line: string) {
 // An item line's rolled numbers: "Adds 12(1-12) to 221(202-234)" -> [12, 221].
 const rolled = (line: string) => (line.replace(/\(-?[\d.]+--?[\d.]+\)/g, '').match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
 // Whether a data line's ranges ("+(85-99) to ...") hold these numbers.
+const rangesOf = (text: string) => [...text.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g)]
+  .map(m => m[3] != null ? [Number(m[3]), Number(m[3])] : [Number(m[1]), Number(m[2])].sort((a, b) => a - b))
 function fits (text: string, values: number[]) {
-  const ranges = [...text.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)|(-?\d+(?:\.\d+)?)/g)].map(m => m[3] != null ? [Number(m[3]), Number(m[3])] : [Number(m[1]), Number(m[2])])
-  return ranges.length === values.length && ranges.every(([a, b], i) => values[i] >= Math.min(a, b) && values[i] <= Math.max(a, b))
+  const ranges = rangesOf(text)
+  return ranges.length === values.length && ranges.every(([a, b], i) => values[i] >= a && values[i] <= b)
+}
+// Whether the mod holds an item's numbers, line by line (in any order: a copy may list them its own way).
+const holds = (mod: CraftMod, lines: readonly string[]) => mod.text.split('\n').every(l =>
+  lines.some(x => itemLineWording(x) === template(l) && fits(l, rolled(x))))
+// Whether a copy's lines print a tier range the data's mod doesn't have ("+44(40-45)%" on a "(42-45)%" mod).
+const printed = (text: string) => [...text.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)/g)].map(m => [Number(m[1]), Number(m[2])].sort((a, b) => a - b).join(' '))
+const otherRange = (mod: CraftMod, lines: readonly string[]) => mod.text.split('\n').some(l => {
+  const line = lines.find(x => itemLineWording(x) === template(l))
+  const [own, data] = [printed(line ?? ''), printed(l)]
+  return own.length > 0 && (own.length !== data.length || own.some((r, i) => r !== data[i]))
+})
+// The stat a mod is about, however it's phrased: its capitalised words, and "more" or "less".
+const statWords = (lines: readonly string[]) => lines.map(l => (l.match(/\b(?:[A-Z][a-z]+|more|less)\b/g) ?? []).sort().join(' ')).sort().join('\n')
+// The mod whose ranges' middles are nearest these numbers, each in its own size.
+function closest (mods: CraftMod[], values: number[][]): CraftMod {
+  const off = (m: CraftMod) => m.text.split('\n').reduce((n, l, i) => n + rangesOf(l).reduce((k, [a, b], j) => {
+    const v = values[i][j] ?? 0
+    return k + Math.abs(v - (a + b) / 2) / Math.max(1, Math.abs(v))
+  }, 0), 0)
+  return mods.reduce((best, m) => off(m) < off(best) ? m : best)
 }
 
 /** Families as a set of single families: "A+B" -> A, B. Two mods sharing

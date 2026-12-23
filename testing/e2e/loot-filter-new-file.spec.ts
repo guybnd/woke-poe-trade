@@ -24,6 +24,11 @@ async function firstSave (overlay: Overlay, fakeApp: FakeApp, game: string) {
   await expect(popup).toBeVisible({ timeout: 20_000 })
   await expect(popup).toContainText(`${game} can't see a new filter`)
   await expect(popup.getByRole('listitem')).toHaveText(['In game, open Options and go to the Game tab.', 'Next to Item Filter, press Reload.', 'Pick Loot filter (woke) in that list.'])
+  await expect(popup).toContainText('Finish this in game')
+  // The line beside Save says it whole, with Undo showing too (PoE 2 cut it off).
+  const foot = page.locator('[data-filter-foot]')
+  await expect(foot).toHaveText(/Loot filter \(woke\)\.filter\s*· not in game yet/)
+  expect(await foot.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   await overlay.snap('first save pop-up')
 
   // Later: gone until the next save. Nothing typed in the game.

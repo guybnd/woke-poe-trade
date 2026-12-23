@@ -1,1 +1,0 @@
-- PoE 2 price check: "Add a mod" offers only the Augment lines a rune, soul core or idol can give on the item being checked, rune lines show their "+" sign, and shields and bucklers now list the rune lines they were missing (shield lines on bucklers, targe-only and tower or crest shield-only lines).

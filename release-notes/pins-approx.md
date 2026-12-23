@@ -1,1 +1,0 @@
-- Campaign icon: the pinned plus or minus and the boss countdown show a ~ when you're racing a run timed before town and AFK time were kept, because those numbers are rough.

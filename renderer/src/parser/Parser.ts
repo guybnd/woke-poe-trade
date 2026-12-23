@@ -131,7 +131,28 @@ export const STEP = {
 // no stat matcher has.
 const ZERO_WIDTH_SPACE = /\u200B/g
 
+// woke: why the last copy gave the "error while parsing" box, for the app log: the kind
+// of error and where in the code. Never the error's own message: it can quote the copy.
+let parseFailure = ''
+export const lastParseFailure = () => parseFailure
+export function failureReason (e: unknown): string {
+  try {
+    if (!(e instanceof Error)) return 'unknown error'
+    const kind = /^Cannot read properties of (?:undefined|null)/.exec(e.message)?.[0] ?? e.constructor.name
+    // Past the message, which the stack repeats. Not found: only the kind is safe to log.
+    const stack = e.stack ?? ''
+    const from = e.message ? stack.indexOf(e.message) : -1
+    if (from < 0) return kind
+    const at = stack.slice(from + e.message.length).split('\n').filter(l => l.startsWith('    at ')).slice(0, 3)
+      .map(l => /([\w.-]{1,80}\.(?:js|ts|vue))(?:\?[^\s:)]*)?(:\d+:\d+)\)?$/.exec(l)).flatMap(m => m ? [m[1] + m[2]] : [])
+    return at.length ? `${kind} at ${at.join(' < ')}` : kind
+  } catch {
+    return 'unknown error'
+  }
+}
+
 export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
+  parseFailure = ''
   clipboard = clipboard.replace(ZERO_WIDTH_SPACE, '')
   try {
     let sections = itemTextToSections(clipboard)
@@ -176,6 +197,7 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
     return Object.freeze(parsed)
   } catch (e) {
     console.log(e)
+    parseFailure = failureReason(e)
     return err('item.parse_error')
   }
 }
@@ -439,6 +461,7 @@ function parseNamePlate (section: string[]) {
   if (line?.startsWith(_$.RARITY)) {
     section.unshift(line)
   } else if (!line?.startsWith(_$.ITEM_CLASS)) {
+    parseFailure = "no item class or rarity line in the app's language"
     return err('item.parse_error')
   }
 
@@ -453,6 +476,7 @@ function parseNamePlate (section: string[]) {
   if (line != null) {
     name = markupConditionParser(line)
   } else {
+    parseFailure = 'the copy ends before the name'
     return err('item.parse_error')
   }
 

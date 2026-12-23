@@ -5,7 +5,7 @@ import type { BaseType } from '@/assets/data/interfaces'
 import { itemRefFromName } from '../ui/tooltip/item-text-ref'
 import { beastKindLabel } from '../mechanics/beast-kinds'
 import { basesOfUnique } from '../shared/uniques-on-base'
-import { baseUniqueName, groupKey, groupTip, typeLabel } from './search'
+import { baseUniqueName, groupKey, groupTip, typeLabel, variantLabels } from './search'
 import type { PriceGroup } from './search'
 import type { Section } from './groups'
 import type { LookupCard } from './lookups/types'
@@ -55,6 +55,12 @@ export function priceEntry (group: PriceGroup): PriceEntry {
     sub: group.variants.length > 1 ? `${group.variants.length} prices` : (group.variants[0].variant || kindLabel(group.type, group.name)),
     group
   }
+}
+
+// What each price row of a group is called: its variant, or its base when a
+// unique comes on several.
+export function rowLabels (group: PriceGroup) {
+  return variantLabels(group, group.variants.length > 1 && nsOf(group.type) === 'UNIQUE' ? basesOfUnique(baseUniqueName(group.name)) : [])
 }
 
 // A unique found through its base says which base: one of `shown` if it's on

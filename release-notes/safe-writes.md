@@ -1,1 +1,0 @@
-- Your app settings (updates, stash reader, game choice and the like) no longer reset when another program, such as antivirus, holds their file while the app starts, and a damaged file is kept aside. The lab layout and shared build links now say which site stopped answering, instead of "The app did not respond".
