@@ -1,0 +1,359 @@
+//! PoE 2's own rows and chips, added to the presets the shared code makes
+//! (TypeScript's poe2/rows.ts and poe2/mageblood.ts).
+
+use super::item_filters::{Options, create_filters, is};
+use super::pseudo::properties::{Prop, prop_row};
+use super::stat_filters::{Env, Mode, exact_rows, row_of};
+use super::types::*;
+use crate::Error;
+use std::sync::Arc;
+use woke_core::data::{Decimals, GameData, Stat, StatMatcher, StatOrGroup};
+use woke_core::js;
+use woke_core::parser::item::{ItemRarity, ParsedItem};
+use woke_core::parser::meta::ItemCategory::*;
+use woke_core::parser::modifiers::{ModifierType, StatCalculated, StatRoll, StatSource};
+use woke_core::parser::mods::{ModOrigin, ParsedModifier};
+use woke_core::parser::q20::{PropStats, prop_base, prop_bounds};
+use woke_core::parser::stats::{ParsedStat, Roll};
+
+const SPIRIT: PropStats = PropStats { flat: &["# to Spirit"], incr: &["#% increased Spirit"] };
+/// A granted skill this high is worth asking for on its own.
+const HIGH_SKILL_LEVEL: f64 = 19.0;
+
+/// A row searched from the item's own number up.
+fn number_row(env: &Env, range: f64, ref_: &str, id: &str, value: f64, ticked: bool, tip: String) -> Result<StatFilter, Error> {
+    let roll = StatRoll { value, min: value, max: value };
+    let mut row = prop_row(env, Prop::new(ref_, id, Some(roll), ticked), range)?;
+    if let Some(roll) = &mut row.roll {
+        roll.min = Some(value);
+        roll.default.min = value;
+    }
+    row.tip = Some(tip);
+    Ok(row)
+}
+
+/// "Level 17 Eternal Screams (Max Level 18)": name, level and the skill's cap.
+pub fn parse_skill_line(line: &str) -> Option<(&str, f64, Option<f64>)> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let (level, name) = line.strip_prefix("Level ")?.split_once(' ')?;
+    if !digits(level) || name.is_empty() {
+        return None;
+    }
+    let level = js::number(level);
+    let capped = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (Max Level "));
+    match capped.filter(|(name, max)| !name.is_empty() && digits(max)) {
+        Some((name, max)) => Some((name, level, Some(js::number(max)))),
+        None => Some((name, level, None)),
+    }
+}
+
+fn skill_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
+    let mut out = Vec::new();
+    for line in env.item.granted_skills.iter().flatten() {
+        let Some((name, level, max)) = parse_skill_line(line) else { continue };
+        let grants = env.data.strings.grants_skill.unwrap_or("Grants Skill: ");
+        let Some((stat, _)) = env.data.stat_by_match(&format!("{grants}Level # {name}")) else { continue };
+        let Some(ids @ [first, ..]) = stat.trade.ids.get("skill") else { continue };
+        let ticked = is(env.item, Sceptre) || level >= HIGH_SKILL_LEVEL || max.is_some_and(|max| level >= max);
+        let tip = format!("The skill this base grants: {name}, level {level}. Searched at this level or higher.");
+        let mut row = number_row(env, range, &format!("Grants Skill: {name}"), first, level, ticked, tip)?;
+        row.trade_id = ids.to_vec();
+        row.item_tip = Some(name.to_owned());
+        row.fold = Some(Fold::Skill);
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// The stat behind a socketed rune's or soul core's line. Core's mod kinds have
+/// no "rune", so its own reader can't be asked for one.
+fn rune_stat(data: &GameData, line: &str) -> Option<ParsedStat> {
+    // The line's numbers, and the text around them.
+    let mut texts = vec![String::new()];
+    let mut numbers: Vec<&str> = Vec::new();
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+        let sign = usize::from(matches!(c, '+' | '-'));
+        let whole = digits(&rest[sign..]);
+        if whole == 0 {
+            texts.last_mut()?.push(c);
+            rest = &rest[c.len_utf8()..];
+            continue;
+        }
+        let mut end = sign + whole;
+        let decimals = rest[end..].strip_prefix('.').map_or(0, digits);
+        if decimals > 0 {
+            end += 1 + decimals;
+        }
+        numbers.push(&rest[..end]);
+        texts.push(String::new());
+        rest = &rest[end..];
+    }
+    // A number can be part of the wording: every way to keep some, most kept first.
+    let mut masks: Vec<u32> = (0..1u32 << numbers.len().min(4)).collect();
+    masks.sort_by_key(|m| std::cmp::Reverse(m.count_ones()));
+    for mask in masks {
+        let kept = |i: usize| i < 4 && mask & (1 << i) != 0;
+        let mut text = texts[0].clone();
+        for (i, number) in numbers.iter().enumerate() {
+            text.push_str(if kept(i) { number } else { "#" });
+            text.push_str(&texts[i + 1]);
+        }
+        let Some((stat, matcher)) = find_rune(data, &text) else { continue };
+        let left: Vec<&str> = (0..numbers.len()).filter(|&i| !kept(i)).map(|i| numbers[i]).collect();
+        let sign = if matcher.negates() { -1.0 } else { 1.0 };
+        let values: Vec<f64> = left.iter().map(|n| js::number(n) * sign).collect();
+        let value = match values[..] {
+            [] => js::truthy(matcher.value),
+            [a, b] => Some((a + b) / 2.0),
+            [a, ..] => Some(a),
+        };
+        let decimals = Decimals::Flag(left.iter().any(|n| n.contains('.')));
+        let roll = value.map(|value| Roll {
+            unscalable: true,
+            generation: None,
+            dp: stat.dp.filter(|dp| dp.is_on()).unwrap_or(decimals),
+            value,
+            min: value,
+            max: value,
+            pair: if let [a, b] = values[..] { Some([a, b]) } else { None },
+            ranges: None,
+        });
+        return Some(ParsedStat { stat: Arc::new(stat), translation: matcher, roll });
+    }
+    None
+}
+
+fn find_rune(data: &GameData, text: &str) -> Option<(Stat, StatMatcher)> {
+    let stats = match data.stat_or_group_by_match(text)? {
+        StatOrGroup::Stat(stat) => vec![*stat],
+        StatOrGroup::Group(group) => group.stats,
+    };
+    let stat = stats.into_iter().find(|s| s.trade.ids.has("rune") && s.matcher(text).is_some())?;
+    let matcher = stat.matcher(text)?.clone();
+    Some((stat, matcher))
+}
+
+fn rune_rows(env: &Env, range: f64) -> Result<Vec<StatFilter>, Error> {
+    let mut out = Vec::new();
+    for line in env.item.rune_mods.iter().flatten() {
+        let Some(parsed) = rune_stat(env.data, line) else { continue };
+        let ids = parsed.stat.trade.ids.get("rune").unwrap_or_default().to_vec();
+        if ids.is_empty() {
+            continue;
+        }
+        let contributes = parsed.roll.as_ref().map(|r| StatRoll { value: r.value, min: r.min, max: r.max });
+        let modifier = Arc::new(ParsedModifier::new(ModifierType::Enchant, vec![parsed.clone()]));
+        let stat = parsed.stat.clone();
+        let sources = vec![StatSource { modifier, stat: parsed, contributes }];
+        let mut row = row_of(env, &StatCalculated { stat, kind: ModifierType::Enchant, sources }, range)?;
+        row.trade_id = ids;
+        row.tag = FilterTag::Type(ModifierType::Enchant);
+        row.oils.clear();
+        row.origin = Some(Origin::Rune);
+        row.tip = Some("From a socketed rune or soul core. Searched as an augment.".into());
+        row.disabled = true;
+        row.fold = Some(Fold::Rune);
+        if let Some(roll) = &mut row.roll {
+            roll.min = Some(roll.value);
+            roll.default.min = roll.value;
+        }
+        out.push(row);
+    }
+    Ok(out)
+}
+
+/// Quality doesn't raise Spirit in PoE 2, and every sceptre base has the same:
+/// ticked only when mods raised it.
+fn spirit_row(env: &Env, spirit: f64, range: f64) -> Result<StatFilter, Error> {
+    let prop = prop_bounds(env.data, spirit, &SPIRIT, env.item)?;
+    let raised = !prop.sources.is_empty() || prop_base(env.data, spirit, &SPIRIT, env.item)? < spirit - 0.5;
+    let ticked = is(env.item, Sceptre) && raised;
+    let prop = Prop { sources: prop.sources, ..Prop::new("Spirit: #", "item.spirit", Some(prop.roll), ticked) };
+    let mut row = prop_row(env, prop, range)?;
+    let tip = "Spirit: the base and its Spirit mods. Quality doesn't raise Spirit. Ticked only when mods raised it.";
+    row.tip = Some(tip.into());
+    Ok(row)
+}
+
+/// The gear runes and soul cores go in.
+pub fn takes_rune_sockets(item: &ParsedItem) -> bool {
+    matches!(
+        item.category,
+        Some(
+            BodyArmour | Helmet | Gloves | Boots | Shield | Buckler | Focus | Bow | Crossbow | Claw | Dagger
+                | Flail | Spear | Sceptre | Wand | Staff | Warstaff | Talisman | OneHandedAxe | OneHandedMace
+                | OneHandedSword | TwoHandedAxe | TwoHandedMace | TwoHandedSword | Trap
+        )
+    )
+}
+/// What a base can have without corruption.
+pub fn usual_rune_sockets(item: &ParsedItem) -> u32 {
+    let two = matches!(
+        item.category,
+        Some(
+            TwoHandedAxe | TwoHandedMace | TwoHandedSword | Staff | Warstaff | Talisman | Bow | Crossbow | BodyArmour
+        )
+    );
+    if two { 2 } else { 1 }
+}
+
+/// `base`: the base item preset, where nothing its mods or runes give is a row.
+fn top_rows(env: &Env, range: f64, base: bool) -> Result<Vec<StatFilter>, Error> {
+    let item = env.item;
+    let mut rows = Vec::new();
+    if let Some(spirit) = js::truthy(item.spirit).filter(|_| !base) {
+        rows.push(spirit_row(env, spirit, range)?);
+    }
+    let sockets = item.rune_sockets.unwrap_or(0);
+    if sockets > 0 || takes_rune_sockets(item) {
+        let usual = usual_rune_sockets(item);
+        let extra = sockets > usual;
+        let tip = if extra {
+            format!("More augmentable sockets than this base usually has ({usual}). Ticked for you.")
+        } else {
+            "Augmentable sockets, for runes and soul cores.".into()
+        };
+        let ref_ = "Augmentable Sockets: #";
+        rows.push(number_row(env, range, ref_, "item.rune_sockets", f64::from(sockets), extra, tip)?);
+    }
+    if let Some(n) = item.gem_sockets.filter(|&n| n > 0) {
+        let tip = "Support gem sockets on this skill gem.".into();
+        rows.push(number_row(env, range, "Gem Sockets: #", "item.gem_sockets", f64::from(n), false, tip)?);
+    }
+    rows.iter_mut().for_each(|r| r.fold = Some(Fold::Item));
+    rows.extend(skill_rows(env, range)?);
+    if !base {
+        rows.extend(rune_rows(env, range)?);
+    }
+    Ok(rows)
+}
+
+/// A ticked Spirit row already counts the Spirit mods.
+fn untick_spirit_mods(stats: &mut [FilterOrGroup]) {
+    let is_spirit = |r: &StatFilter| r.trade_id.first().is_some_and(|id| id == "item.spirit");
+    let spirit = stats.iter().find_map(|s| match s {
+        FilterOrGroup::Row(r) if is_spirit(r) => Some(!r.disabled),
+        _ => None,
+    });
+    if spirit != Some(true) {
+        return;
+    }
+    for stat in stats {
+        if let FilterOrGroup::Row(row) = stat
+            && (SPIRIT.flat.contains(&row.stat_ref.as_str()) || SPIRIT.incr.contains(&row.stat_ref.as_str()))
+        {
+            row.disabled = true;
+        }
+    }
+}
+
+/// A row whose every mod is desecrated (or crafted) wears that look.
+fn mark_origins(stats: &mut [FilterOrGroup]) {
+    let mark = |row: &mut StatFilter| {
+        if row.origin.is_some() || row.is_kind(ModifierType::Pseudo) || row.tag == FilterTag::Property {
+            return;
+        }
+        let Some(origin) = row.sources.first().and_then(|s| s.modifier.info.origin) else { return };
+        if row.sources.iter().all(|s| s.modifier.info.origin == Some(origin)) {
+            row.origin = Some(match origin {
+                ModOrigin::Desecrated => Origin::Desecrated,
+                ModOrigin::Crafted => Origin::Crafted,
+            });
+        }
+    };
+    for stat in stats {
+        match stat {
+            FilterOrGroup::Row(row) => mark(row),
+            FilterOrGroup::Group(group) => group.stats.iter_mut().for_each(mark),
+        }
+    }
+}
+
+fn tweak_filters(item: &ParsedItem, filters: &mut ItemFilters, base: bool) {
+    let own = |value, disabled| FilterNumeric { value, max: None, disabled, suggested: false };
+    // A unique's granted skill gets its level from the item level.
+    let levelled = item.granted_skills.iter().flatten().any(|line| parse_skill_line(line).is_some());
+    if item.rarity == Some(ItemRarity::Unique) && filters.item_level.is_none() && levelled {
+        filters.item_level = js::truthy(item.item_level).map(|level| own(level, true));
+    }
+    // A waystone's quality isn't something to ask for.
+    if is(item, Map) && filters.quality.is_some_and(|q| q.suggested) {
+        filters.quality = None;
+    }
+    // Trials: the area level is the item, not its item level.
+    if ["Djinn Barya", "Inscribed Ultimatum"].contains(&item.info.ref_name.as_str())
+        && let Some(level) = js::truthy(item.area_level)
+    {
+        if let Some(item_level) = &mut filters.item_level {
+            item_level.disabled = true;
+        }
+        filters.area_level = Some(own(level, false));
+    }
+    if item.is_sanctified {
+        filters.sanctified = Some(Switch { disabled: base, hidden: false });
+    }
+}
+
+pub(super) fn add_rows(env: &Env, out: &mut Presets, opts: &Options) -> Result<(), Error> {
+    let item = env.item;
+    let range = opts.search_stat_range;
+    // A magic waystone's numbers, as a rare one's: its own preset, first.
+    if is(item, Map)
+        && item.rarity == Some(ItemRarity::Magic)
+        && item.waystone.is_some()
+        && !out.presets.iter().any(|p| p.id == "filters.preset_pseudo")
+    {
+        let rows = exact_rows(env, &item.stats_by_type, range, Mode::Props)?;
+        let own = FilterPreset {
+            id: "filters.preset_pseudo",
+            filters: create_filters(env.data, item, opts, true)?,
+            stats: rows.into_iter().map(FilterOrGroup::Row).collect(),
+        };
+        out.active = own.id;
+        out.presets.insert(0, own);
+    }
+    for preset in &mut out.presets {
+        let base = preset.id == "filters.preset_base_item";
+        tweak_filters(item, &mut preset.filters, base);
+        use_mageblood(item, preset);
+        mark_origins(&mut preset.stats);
+        let rows = top_rows(env, range, base)?;
+        if rows.is_empty() {
+            continue;
+        }
+        // Under the item's own properties.
+        let is_property = |s: &FilterOrGroup| matches!(s, FilterOrGroup::Row(r) if r.tag == FilterTag::Property);
+        let at = preset.stats.iter().position(|s| !is_property(s)).unwrap_or(preset.stats.len());
+        preset.stats.splice(at..at, rows.into_iter().map(FilterOrGroup::Row));
+        untick_spirit_mods(&mut preset.stats);
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ Mageblood
+
+const LEGACY_REF: &str = "Legacy of #";
+/// A belt rolls this many legacies.
+pub const LEGACY_SLOTS: u32 = 4;
+
+/// The belt's legacies ticked and its copies counted, in place of their rows.
+fn use_mageblood(item: &ParsedItem, preset: &mut FilterPreset) {
+    if item.info.ref_name != "Mageblood" {
+        return;
+    }
+    let lines = item.stats_by_type.iter().filter(|c| c.stat.ref_ == LEGACY_REF).flat_map(|c| &c.sources);
+    let mut picks: Vec<u32> = lines.filter_map(|s| s.stat.roll.as_ref()).map(|r| r.value as u32).collect();
+    let all = picks.len();
+    picks.sort_unstable();
+    picks.dedup();
+    let extra = (all - picks.len()) as u32;
+    preset.filters.mageblood = Some(MagebloodFilter { picks, extra, copies_of_picks: true, disabled: false });
+    preset.stats.retain(|s| !matches!(s, FilterOrGroup::Row(r) if r.stat_ref == LEGACY_REF));
+}
+
+/// The most extra copies the ticks leave room for.
+pub fn max_extra(filter: &MagebloodFilter) -> u32 {
+    LEGACY_SLOTS.saturating_sub((filter.picks.len() as u32).max(1))
+}

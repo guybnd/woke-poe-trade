@@ -68,6 +68,7 @@ pub enum Cmd {
 
 #[derive(Debug)]
 pub enum Event {
+    GameFound { title: String },
     GameRect { rect: Rect, scale: f32 },
     GameGone,
     Focus { game: bool, overlay: bool },
@@ -257,7 +258,7 @@ fn find_game() {
 
 fn set_game(w: HWND) {
     if with(|s| std::mem::replace(&mut s.game, w.0 as isize)) == w.0 as isize { return }
-    log(format!("game window found: {}", title_of(w)));
+    emit(Event::GameFound { title: title_of(w) });
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(w, Some(&mut pid));

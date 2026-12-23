@@ -106,6 +106,10 @@ impl Field {
     pub fn is_focused(&self, window: &Window) -> bool {
         self.focus.is_focused(window)
     }
+    /// Call while drawing: doesn't ask for another draw.
+    pub fn set_colour(&mut self, colour: impl Into<Hsla>) {
+        self.colour = colour.into();
+    }
     /// Puts a text in without telling anyone.
     pub fn set(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         let text = text.into();

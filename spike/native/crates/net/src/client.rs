@@ -1,0 +1,351 @@
+//! The handle the window uses. One per app: every call shares its rate limits,
+//! cookies and caches.
+
+use crate::http::{Request, Response, Transport};
+use crate::job::{CANCELLED, Cancel, Job, lock};
+use crate::js;
+use crate::trade::bulk::{self, BulkQuery, BulkSearch};
+use crate::trade::cache::{Cache, key_of};
+use crate::trade::leagues::{self, League};
+use crate::trade::listing::{Listing, RawListing, SearchResult, raw_listings, read_listing};
+use crate::trade::poe2::{self, Kind};
+use crate::trade::ratelimit::{Limits, prevent_queue};
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub const USER_AGENT: &str = "poe-price-overlay/0.1 (native test)";
+
+/// Time, so tests can move it.
+pub trait Clock: Send + Sync {
+    /// Milliseconds on a clock that only runs forward.
+    fn now(&self) -> f64;
+    /// The PC's time, milliseconds since 1970.
+    fn wall(&self) -> f64;
+    fn sleep(&self, ms: f64);
+}
+
+pub struct SystemClock(Instant);
+impl Default for SystemClock {
+    fn default() -> Self {
+        SystemClock(Instant::now())
+    }
+}
+impl Clock for SystemClock {
+    fn now(&self) -> f64 {
+        self.0.elapsed().as_secs_f64() * 1000.0
+    }
+    fn wall(&self) -> f64 {
+        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+    }
+    fn sleep(&self, ms: f64) {
+        std::thread::sleep(Duration::from_secs_f64(ms.max(0.0) / 1000.0));
+    }
+}
+
+/// The settings the calls read. Change them any time with `Client::set_options`.
+#[derive(Clone, Debug)]
+pub struct ClientOptions {
+    pub poe2: bool,
+    /// The trade site's host. PoE 2 always uses the international one.
+    pub trade_host: String,
+    /// Seconds added to each rate limit window.
+    pub api_latency_seconds: f64,
+    /// Your account, to know your own listings.
+    pub account_name: String,
+}
+
+impl Default for ClientOptions {
+    fn default() -> Self {
+        ClientOptions { poe2: false, trade_host: poe2::INTL_SITE.into(), api_latency_seconds: 2.0, account_name: String::new() }
+    }
+}
+
+impl ClientOptions {
+    pub fn host(&self) -> &str {
+        if self.poe2 { poe2::INTL_SITE } else { &self.trade_host }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Policy {
+    Search,
+    Exchange,
+    Fetch,
+}
+
+pub(crate) struct Inner {
+    pub transport: Box<dyn Transport>,
+    pub clock: Box<dyn Clock>,
+    options: RwLock<ClientOptions>,
+    search: Mutex<Limits>,
+    exchange: Mutex<Limits>,
+    fetch: Mutex<Limits>,
+    searches: Mutex<Cache<SearchResult>>,
+    pages: Mutex<Cache<Vec<RawListing>>>,
+    bulks: Mutex<Cache<Value>>,
+    pub(crate) poeprices: Mutex<Cache<Value>>,
+    last_search: Mutex<f64>,
+}
+
+#[derive(Clone)]
+pub struct Client(pub(crate) Arc<Inner>);
+
+/// A trade search: `body` in PoE 1's layout (what crates/price builds), laid
+/// out for PoE 2 here unless `as_is`.
+#[derive(Clone, Debug, Default)]
+pub struct Search {
+    pub body: Value,
+    pub league: String,
+    /// Skips the cache.
+    pub fresh: bool,
+    pub as_is: bool,
+}
+
+/// The site answers an error as JSON with its own text.
+fn site_error(answer: &Value) -> Result<(), String> {
+    match answer.get("error").filter(|e| !e.is_null()) {
+        Some(e) => Err(e.get("message").and_then(Value::as_str).unwrap_or("Unknown error").to_string()),
+        None => Ok(()),
+    }
+}
+
+impl Inner {
+    pub fn options(&self) -> ClientOptions {
+        self.options.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub fn limits(&self, policy: Policy) -> &Mutex<Limits> {
+        match policy {
+            Policy::Search => &self.search,
+            Policy::Exchange => &self.exchange,
+            Policy::Fetch => &self.fetch,
+        }
+    }
+
+    /// Fails, naming the wait, if one more request of these kinds would queue.
+    pub fn prevent_queue(&self, policies: &[Policy]) -> Result<(), String> {
+        let now = self.clock.now();
+        let mut held: Vec<_> = policies.iter().map(|p| lock(self.limits(*p))).collect();
+        let mut targets: Vec<(u32, &mut Limits)> = held.iter_mut().map(|l| (1, &mut **l)).collect();
+        prevent_queue(&mut targets, now)
+    }
+
+    /// Waits for a slot under every rule and takes it. A penalty can start
+    /// meanwhile: then nothing may be sent.
+    fn take_turn(&self, policy: Policy, cancel: &Cancel) -> Result<(), String> {
+        loop {
+            if cancel.is_cancelled() {
+                return Err(CANCELLED.into());
+            }
+            let mut limits = lock(self.limits(policy));
+            let now = self.clock.now();
+            match limits.try_take(now) {
+                Ok(()) => return limits.check_restricted(now),
+                Err(wait) => {
+                    drop(limits);
+                    // In short steps: new limits and a cancel are seen soon.
+                    self.clock.sleep(wait.min(100.0));
+                }
+            }
+        }
+    }
+
+    fn call(&self, policy: Policy, req: &Request) -> Result<Response, String> {
+        let answer = self.transport.send(req)?;
+        let margin = self.options().api_latency_seconds;
+        let now = self.clock.now();
+        let mut limits = lock(self.limits(policy));
+        limits.adjust(&answer.headers, margin, now);
+        limits.check_answer(&answer, now)?;
+        Ok(answer)
+    }
+
+    pub fn search(&self, s: &Search, cancel: &Cancel) -> Result<Arc<SearchResult>, String> {
+        let opts = self.options();
+        let key = key_of(&json!([s.body, s.league, opts.poe2, opts.host()]));
+        if !s.fresh
+            && let Some(hit) = lock(&self.searches).get(&key, self.clock.now())
+        {
+            return Ok(hit);
+        }
+        *lock(&self.last_search) = self.clock.wall();
+        self.prevent_queue(&[Policy::Search, Policy::Fetch])?;
+        self.take_turn(Policy::Search, cancel)?;
+        let body = if s.as_is { s.body.clone() } else { poe2::for_game(&s.body, opts.poe2) };
+        let answer = self.call(Policy::Search, &Request::post(opts.host(), poe2::api_path(Kind::Search, &s.league, opts.poe2), body.to_string()))?;
+        let data: Value = answer.json()?;
+        site_error(&data)?;
+        let data: Arc<SearchResult> = Arc::new(serde_json::from_value(data).map_err(|_| "The answer could not be read".to_string())?);
+        lock(&self.searches).set(key, data.clone(), self.clock.now());
+        Ok(data)
+    }
+
+    /// Ten listings at most. `sent` is called once the request has its slot,
+    /// so a page asked for right after can't overtake it.
+    pub fn fetch(&self, query_id: &str, ids: &[String], fresh: bool, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
+        let opts = self.options();
+        let key = ids.join(",");
+        let hit = if fresh { None } else { lock(&self.pages).get(&key, self.clock.now()) };
+        let raw = match hit {
+            Some(raw) => {
+                sent();
+                raw
+            }
+            None => {
+                lock(&self.fetch).check_restricted(self.clock.now())?;
+                self.take_turn(Policy::Fetch, cancel)?;
+                sent();
+                let answer = self.call(Policy::Fetch, &Request::get(opts.host(), poe2::fetch_path(ids, query_id, opts.poe2)))?;
+                let mut data: Value = answer.json()?;
+                site_error(&data)?;
+                let raw = Arc::new(raw_listings(data.get_mut("result").map(Value::take).unwrap_or_default()));
+                lock(&self.pages).set(key, raw.clone(), self.clock.now());
+                raw
+            }
+        };
+        let now = self.clock.wall();
+        Ok(raw.iter().map(|r| read_listing(r, &opts.account_name, now)).collect())
+    }
+
+    /// `wait`: a search the app makes by itself takes its turn instead of failing.
+    pub fn bulk(&self, q: &BulkQuery, wait: bool, cancel: &Cancel) -> Result<Vec<Option<BulkSearch>>, String> {
+        let opts = self.options();
+        let body = q.body();
+        let key = key_of(&json!([body, q.league, opts.poe2, opts.host()]));
+        let hit = lock(&self.bulks).get(&key, self.clock.now());
+        let data = match hit {
+            Some(data) => data,
+            None => {
+                if !wait {
+                    self.prevent_queue(&[Policy::Exchange])?;
+                }
+                self.take_turn(Policy::Exchange, cancel).map_err(|e| if e == CANCELLED { bulk::STALE.into() } else { e })?;
+                let answer = self.call(Policy::Exchange, &Request::post(opts.host(), poe2::api_path(Kind::Exchange, &q.league, opts.poe2), body.to_string()))?;
+                let data: Value = answer.json()?;
+                site_error(&data)?;
+                let data = Arc::new(data);
+                lock(&self.bulks).set(key, data.clone(), self.clock.now());
+                data
+            }
+        };
+        Ok(bulk::split_answer(&data, &q.have, &opts.account_name, self.clock.wall()))
+    }
+
+    pub fn leagues(&self) -> Result<Vec<League>, String> {
+        let opts = self.options();
+        let path = if opts.poe2 { "/api/trade2/data/leagues" } else { "/api/leagues?type=main&realm=pc" };
+        let answer = self.transport.send(&Request::get(opts.host(), path))?;
+        if !answer.ok() {
+            // Today's app shows the answer's headers as the error.
+            let headers: serde_json::Map<String, Value> = answer.headers.iter().map(|(k, v)| (k.to_string(), v.into())).collect();
+            return Err(Value::Object(headers).to_string());
+        }
+        let data: Value = answer.json()?;
+        let list = if opts.poe2 { leagues::poe2_listed(&data) } else { leagues::poe1_listed(&data) };
+        // An empty answer would leave no league at all.
+        if list.is_empty() { Err("The league list came back empty".into()) } else { Ok(list) }
+    }
+}
+
+impl Client {
+    #[cfg(windows)]
+    pub fn new(options: ClientOptions) -> Result<Self, String> {
+        Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
+    }
+
+    pub fn with(options: ClientOptions, transport: Box<dyn Transport>, clock: Box<dyn Clock>) -> Self {
+        Client(Arc::new(Inner {
+            transport,
+            clock,
+            options: RwLock::new(options),
+            search: Mutex::default(),
+            exchange: Mutex::default(),
+            fetch: Mutex::default(),
+            searches: Mutex::default(),
+            pages: Mutex::default(),
+            bulks: Mutex::default(),
+            poeprices: Mutex::default(),
+            last_search: Mutex::new(0.0),
+        }))
+    }
+
+    pub fn options(&self) -> ClientOptions {
+        self.0.options()
+    }
+    pub fn set_options(&self, options: ClientOptions) {
+        *self.0.options.write().unwrap_or_else(|e| e.into_inner()) = options;
+    }
+
+    /// Forgets kept searches and listings.
+    pub fn clear_trade_cache(&self) {
+        lock(&self.0.searches).clear();
+        lock(&self.0.pages).clear();
+    }
+
+    /// When the last trade search went out (ms since 1970; 0: none yet).
+    pub fn last_search_at(&self) -> f64 {
+        *lock(&self.0.last_search)
+    }
+
+    /// Runs `work` with this client on a thread of its own.
+    pub(crate) fn job<T: Send + 'static>(&self, work: impl FnOnce(&Inner, &Cancel) -> Result<T, String> + Send + 'static) -> Job<T> {
+        let inner = self.0.clone();
+        Job::spawn(move |cancel| work(&inner, cancel))
+    }
+
+    pub fn search(&self, s: Search) -> Job<Arc<SearchResult>> {
+        self.job(move |c, cancel| c.search(&s, cancel))
+    }
+
+    /// Ten listing ids at most.
+    pub fn fetch(&self, query_id: String, ids: Vec<String>, fresh: bool) -> Job<Vec<Listing>> {
+        self.job(move |c, cancel| c.fetch(&query_id, &ids, fresh, cancel, || {}))
+    }
+
+    /// One answer for each currency in `q.have`, in that order. Dropping the
+    /// job before its turn comes sends nothing.
+    pub fn bulk(&self, q: BulkQuery, wait: bool) -> Job<Vec<Option<BulkSearch>>> {
+        self.job(move |c, cancel| c.bulk(&q, wait, cancel))
+    }
+
+    pub fn leagues(&self) -> Job<Vec<League>> {
+        self.job(|c, _| c.leagues())
+    }
+
+    /// A price guess for a PoE 1 rare, from poeprices.info.
+    /// `exalted`: an Exalted Orb in chaos, for an answer given in exalts.
+    pub fn poeprices(&self, item_text: String, league: String, exalted: Option<f64>, rates: crate::prices::units::Rates) -> Job<crate::prices::poeprices::RarePrice> {
+        self.job(move |c, _| crate::prices::poeprices::request(c, &item_text, &league, exalted, &rates))
+    }
+
+    /// How long until one more search and its listings could go out, in ms.
+    pub fn search_wait(&self) -> f64 {
+        let now = self.0.clock.now();
+        [Policy::Search, Policy::Fetch]
+            .iter()
+            .map(|p| {
+                let mut l = lock(self.0.limits(*p));
+                l.release(now);
+                l.restricted_ms(now).max(l.estimate(1, now, false))
+            })
+            .fold(0.0, f64::max)
+    }
+
+    pub fn now(&self) -> f64 {
+        self.0.clock.wall()
+    }
+}
+
+/// A trade link's query for a league and body, and the site's page for a search already run.
+pub fn trade_link(opts: &ClientOptions, league: &str, body: &Value, result_id: Option<&str>) -> String {
+    match result_id {
+        Some(id) => poe2::result_url(opts.host(), league, id, opts.poe2),
+        None => poe2::search_url(opts.host(), league, &poe2::for_game(body, opts.poe2), opts.poe2),
+    }
+}
+
+/// `num` for callers that print a price as today's app does.
+pub fn number_text(x: f64) -> String {
+    js::num(x)
+}

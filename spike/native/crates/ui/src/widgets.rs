@@ -20,6 +20,14 @@ pub fn separator() -> Div {
     div().h(px(1.)).mx(px(30.)).my(px(6.)).bg(GOLD_FADE)
 }
 
+/// Text over busy art: the letters with a soft black edge, as CSS text-shadow gives.
+pub fn shaded(text: SharedString) -> Div {
+    let copy = |x: f32, y: f32, a: f32| div().absolute().left(px(x)).top(px(y)).text_color(ca(0, a)).child(text.clone());
+    let ring = |r: f32, a: f32| [(r, 0.), (-r, 0.), (0., r), (0., -r), (r * 0.7, r * 0.7), (-r * 0.7, r * 0.7), (r * 0.7, -r * 0.7), (-r * 0.7, -r * 0.7)].map(|(x, y)| copy(x, y, a));
+    div().relative().whitespace_nowrap().children(ring(3., 0.12)).children(ring(2., 0.2)).children(ring(1., 0.45)).child(copy(0., 1., 0.9))
+        .child(div().relative().child(text.clone()))
+}
+
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

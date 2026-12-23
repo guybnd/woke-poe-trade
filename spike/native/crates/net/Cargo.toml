@@ -1,0 +1,20 @@
+[package]
+name = "woke-net"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-core = { path = "../core" }
+memchr = "2"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde = { workspace = true }
+# float_roundtrip: prices must read as JavaScript reads them, to the last bit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+unicode-normalization = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinHttp"] }
+
+[dev-dependencies]
+flate2 = "1"

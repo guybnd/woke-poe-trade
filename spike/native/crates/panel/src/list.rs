@@ -94,7 +94,7 @@ impl Panel {
         if l.tiles.is_none() && l.chips.is_empty() { return None }
         let groups = l.tiles.iter().flat_map(|t| &t.groups).map(|g| {
             let strip = g.len() > 1;
-            div().flex().when(strip, |d| d.w_full())
+            div().flex().flex_grow(1.).when(strip, |d| d.w_full())
                 .children(g.iter().enumerate().map(|(i, cell)| self.tile(cell, strip, i > 0, cx)))
         }).collect::<Vec<_>>();
         let chips = l.chips.iter().map(|at| self.chip(*at, cx)).collect::<Vec<_>>();
@@ -106,21 +106,21 @@ impl Panel {
         let row = cell.row.map(|at| self.stats()[at].head());
         let on = row.is_some_and(|r| !r.disabled);
         let id = row.map(|r| r.id);
-        let ink = if let [one] = cell.paint[..] && one != Paint::Plain { paint(one) } else { FG };
+        let (from, to) = match cell.paint[..] { [] | [Paint::Plain] => (FRAME, GOLD_HI), [one] => (paint(one), paint(one)), [first, .., last] => (paint(first), paint(last)) };
         let mut hint = cell.name.to_string();
         if let Some(r) = &cell.range { hint += &format!("\n{} to {}{}", r.min, r.max, if r.note.is_empty() { String::new() } else { format!(" {}", r.note) }) }
         if cell.row.is_some() { hint += if on { "\nClick to stop searching for it." } else { "\nClick to search for it." } }
-        div().id(cell.key).relative().flex().items_center().justify_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
+        div().id(cell.key).relative().flex().items_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
-            .when(strip, |d| d.flex_1()).when(joined, |d| d.ml(px(-1.)))
+            .flex_grow(1.).when(joined, |d| d.ml(px(-1.)))
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
             .tooltip(tip(hint))
-            .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(ink).child(cell.text.clone()))
+            .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(if on { GOLD_HI } else { FG }).child(cell.text.clone()))
             .child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase()))
             .when_some(cell.fill.filter(|_| !cell.fixed), |d, k| d.child(
                 div().absolute().left_0().right_0().bottom_0().h(px(4.)).bg(c(0x2a2114))
                     .child(div().absolute().left_0().top_0().bottom_0().w(relative(k as f32)).bg(gpui::linear_gradient(90.,
-                        gpui::linear_color_stop(FRAME, 0.), gpui::linear_color_stop(GOLD_HI, 1.))))
+                        gpui::linear_color_stop(from, 0.), gpui::linear_color_stop(to, 1.))))
                     .child(div().absolute().top(px(-2.)).bottom_0().left(relative(k as f32)).ml(px(-2.)).w(px(2.)).bg(c(0xf4ead2)))))
             .when_some(id, |d, id| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI)).on_click(cx.listener(move |this, _, _, cx| this.pick_tile(id, cx))))
             .into_any_element()

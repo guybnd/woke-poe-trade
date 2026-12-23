@@ -1,5 +1,5 @@
-# Throwaway: builds and tests the native spike (spike/native) on a Windows
-# machine with a desktop session. Never merged to master.
+# Throwaway: builds the native spike (spike/native) on a Windows machine with a
+# desktop session and checks items with real key presses. Never merged to master.
 name: Native spike
 on:
   push:
@@ -11,18 +11,38 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  click-through:
+  press:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
-            spike/native/probe-gpui/target
-          key: probe-${{ hashFiles('spike/native/probe-gpui/Cargo.lock') }}
-      - run: cargo build --release
-        working-directory: spike/native/probe-gpui
-      - run: ./target/release/probe-gpui.exe
-        working-directory: spike/native/probe-gpui
+            spike/native/target
+          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build --release -p woke-app --bin woke-app --example press
+      - name: Check items in both games
+        run: |
+          export WOKE_NATIVE_DATA=../../renderer/public WOKE_NATIVE_ASSETS=out/assets
+          F=../../testing/fixtures
+          mkdir -p out/i1 out/i2
+          for f in rare-body-armour-tiers rare-eldritch rare-sword-ele-chaos rare-belt-catalysed unique-impresence-fire map-rare-t16 rare-fractured beast-black-morrigan; do cp $F/items/$f.txt out/i1/; done
+          for f in HighDamageRareItem RareStaffSanctified BowThreeAugments UniqueKeystone RareTrap RareWaystoneT15Corrupted; do cp $F/poe2/$f.txt out/i2/; done
+          ls -la target/release/woke-app.exe
+          ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --title "Path of Exile"
+          ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --title "Path of Exile 2"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: spike/native/out/shots*

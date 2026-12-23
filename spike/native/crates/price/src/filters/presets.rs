@@ -1,0 +1,152 @@
+//! The presets a check opens with (TypeScript's create-presets.ts).
+
+use super::item_filters::{Options, create_filters, is, is_any};
+use super::magic_base::apply_magic_base;
+use super::stat_filters::{Env, Mode, exact_rows, mod_rows};
+use super::types::*;
+use super::{pickers, poe2, pseudo::mercenary};
+use crate::Error;
+use crate::tables::Tables;
+use std::sync::Arc;
+use woke_core::data::GameData;
+use woke_core::js;
+use woke_core::parser::item::{ItemRarity, ParsedItem};
+use woke_core::parser::meta::ItemCategory::*;
+use woke_core::parser::modifiers::{ModifierType, sum_stats_by_mod_type};
+
+const PSEUDO: &str = "filters.preset_pseudo";
+const EXACT: &str = "filters.preset_exact";
+const BULK: &str = "filters.preset_bulk";
+const BASE: &str = "filters.preset_base_item";
+const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
+
+/// The presets of an item and which one opens. Fails where today's app throws.
+pub fn create_presets(data: &GameData, tables: &Tables, item: &ParsedItem, opts: &Options) -> Result<Presets, Error> {
+    let mut env = Env::new(data, tables, item, 1);
+    env.rare_auto_tick = opts.rare_auto_tick;
+    let mut out = game_presets(&env, opts)?;
+    if data.is_poe2() {
+        poe2::add_rows(&env, &mut out, opts)?;
+    }
+    for preset in out.presets.iter_mut().filter(|p| p.id != BASE) {
+        pickers::use_picker(item, &mut preset.filters, &mut preset.stats, data.is_poe2());
+    }
+    apply_magic_base(item, &mut out.presets, &opts.magic_base);
+    Ok(out)
+}
+
+fn game_presets(env: &Env, opts: &Options) -> Result<Presets, Error> {
+    let item = env.item;
+    let range = opts.search_stat_range;
+    let exact = |id, stats| -> Result<FilterPreset, Error> {
+        Ok(FilterPreset { id, filters: create_filters(env.data, item, opts, true)?, stats })
+    };
+    let as_is = |id, mode| -> Result<FilterPreset, Error> {
+        let rows = exact_rows(env, &item.stats_by_type, range, mode)?;
+        exact(id, rows.into_iter().map(FilterOrGroup::Row).collect())
+    };
+    let only = |preset: FilterPreset| Presets { active: preset.id, presets: vec![preset] };
+
+    // A PoE 2 0.5 Logbook has no areas: plain currency.
+    let areas = item.logbook_area_mods.as_deref().unwrap_or_default();
+    if item.info.ref_name == "Expedition Logbook" && !areas.is_empty() {
+        let mut presets = Vec::new();
+        for (id, area) in ROMAN.into_iter().zip(areas) {
+            let mods: Vec<_> = area.iter().cloned().map(Arc::new).collect();
+            let rows = exact_rows(env, &sum_stats_by_mod_type(&mods), range, Mode::Plain)?;
+            presets.push(exact(id, rows.into_iter().map(FilterOrGroup::Row).collect())?);
+        }
+        return Ok(Presets { active: ROMAN[0], presets });
+    }
+    if item.info.ref_name == "Mercenary Warrant" {
+        return Ok(only(exact(EXACT, mercenary::rows(env)?)?));
+    }
+
+    let unique = item.rarity == Some(ItemRarity::Unique);
+    if searched_as_it_is(item) {
+        let map = is(item, Map) && item.map_completion_reward.is_none();
+        if unique || !(map || is(item, Chart)) {
+            return Ok(only(as_is(EXACT, Mode::Plain)?));
+        }
+        let bulk = as_is(BULK, Mode::Bulk)?;
+        let blighted = item.info.area.as_ref().is_some_and(|a| a.blighted == Some(true));
+        if item.rarity != Some(ItemRarity::Rare) || item.is_unidentified || blighted {
+            return Ok(only(bulk));
+        }
+        let props = as_is(PSEUDO, Mode::Props)?;
+        let special = is(item, Chart) && {
+            let area = item.map_area.as_ref().and_then(|a| a.area.as_ref());
+            area.ok_or(Error("a chart without its area"))?.special == Some(true)
+        };
+        return Ok(Presets { active: if special { BULK } else { PSEUDO }, presets: vec![props, bulk] });
+    }
+
+    let mut finished = FilterPreset {
+        id: PSEUDO,
+        filters: create_filters(env.data, item, opts, false)?,
+        stats: mod_rows(env, range)?,
+    };
+    if is_overquality(item) {
+        base_with_quality(&mut finished);
+    }
+    let likely_finished = unique
+        || item.stats_by_type.iter().any(|c| c.kind == ModifierType::Crafted)
+        // Over 20 can be a base for sale; under 20 drops sometimes.
+        || (item.quality == Some(20.0) && js::truthy(item.memory_strands).is_none())
+        || item.is_corrupted
+        || item.is_mirrored;
+    let jewel = is(item, Jewel);
+    let worth_crafting = item.is_synthesised
+        || item.is_fractured
+        || !item.influences.is_empty()
+        || is(item, ClusterJewel)
+        || (jewel && item.rarity == Some(ItemRarity::Magic))
+        || (!jewel && !is(item, AbyssJewel) && item.item_level.is_some_and(|l| l >= 82.0));
+    let mut out = only(finished);
+    if !likely_finished && worth_crafting {
+        out.presets.push(as_is(BASE, Mode::Plain)?);
+    }
+    Ok(out)
+}
+
+/// Not by its totals: bases, maps, flasks...
+fn searched_as_it_is(item: &ParsedItem) -> bool {
+    let unique = item.rarity == Some(ItemRarity::Unique);
+    (item.info.craftable.is_none() && !unique)
+        || item.is_unidentified
+        || item.rarity == Some(ItemRarity::Normal)
+        || (!unique && is_any(item, |c| matches!(c, Flask | Tincture | SanctumRelic | Idol | Charm)))
+        || is_any(item, |c| {
+            matches!(c, Map | MemoryLine | Invitation | HeistContract | HeistBlueprint | Chart | Sentinel)
+        })
+}
+
+/// Quality above 20 is what such an item is worth.
+pub fn is_overquality(item: &ParsedItem) -> bool {
+    item.quality.is_some_and(|q| q > 20.0)
+        && item.rarity != Some(ItemRarity::Unique)
+        && item.info.craftable.is_some()
+        && is_any(item, |c| c.is_weapon() || c.is_armour() || matches!(c, Flask | Tincture))
+}
+
+/// The search starts as that base with at least that quality and item level,
+/// mods off. A leading fractured mod stays ticked.
+fn base_with_quality(preset: &mut FilterPreset) {
+    let filters = &mut preset.filters;
+    if let Some(relaxed) = &mut filters.search_relaxed {
+        relaxed.disabled = true;
+    }
+    for number in [&mut filters.quality, &mut filters.item_level].into_iter().flatten() {
+        number.disabled = false;
+    }
+    if let Some(rarity) = filters.rarity.as_mut().filter(|r| r.value == "magic" && !r.disabled) {
+        rarity.value = "nonunique".into();
+    }
+    for stat in &mut preset.stats {
+        match stat {
+            FilterOrGroup::Row(row) if !row.frac_lead => row.disabled = true,
+            FilterOrGroup::Row(_) => {}
+            FilterOrGroup::Group(group) => group.untick(),
+        }
+    }
+}

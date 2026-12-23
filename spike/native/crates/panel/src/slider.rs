@@ -9,10 +9,13 @@ use woke_price::*;
 use woke_ui::text_input::show_number;
 use woke_ui::theme::*;
 
+const OPEN: f64 = 4503599627370495.;
+
 impl Panel {
     pub(crate) fn roll_bar(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let r = f.roll.as_ref()?;
-        let b = r.bounds?;
+        // Map numbers have no top: a placeholder stands in for it.
+        let b = r.bounds.filter(|b| b.max > b.min && b.max.abs() < OPEN && b.min.abs() < OPEN)?;
         let id = f.id;
         let (lo, hi) = slider::handles(r, b);
         let catalysed = slider::only_catalysed(r).is_some();

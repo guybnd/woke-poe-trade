@@ -5,6 +5,7 @@
 //! undefined alike; goldens write both as null).
 
 use std::sync::Arc;
+use woke_core::data::Stat;
 use woke_core::parser::item::{ItemInfluence, ParsedItem};
 use woke_core::parser::meta::ItemCategory;
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType, StatSource};
@@ -140,6 +141,22 @@ pub struct ItemFilters {
     pub trade: TradeOptions,
 }
 
+impl ItemFilters {
+    /// No chips: only how to trade.
+    pub fn new(trade: TradeOptions) -> ItemFilters {
+        ItemFilters {
+            search_exact: SearchFilter::default(), search_relaxed: None, rarity: None, linked_sockets: None,
+            white_sockets: None, socket_colours: None, not_catalysed: None, corrupted: None, fractured: None,
+            imbued_gem: false, mirrored: None, split: None, foil: None, foulborn: None, vestigial: None,
+            influences: Vec::new(), quality: None, gem_level: None, map_tier: None, map_blighted: None,
+            map_completion_reward: None, item_level: None, required_level: None, stack_size: None,
+            unidentified: None, veiled: None, area_level: None, sentinel_charge: None, sanctified: None,
+            mageblood: None, picker: None, added_mods: Vec::new(), added_groups: Vec::new(),
+            template_not: Vec::new(), trade,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -241,6 +258,8 @@ pub struct RowRoll {
     pub plain: Option<Range>,
     pub trade_invert: bool,
     pub dp: bool,
+    /// A stat with its own count of decimals (one stat has 2); `dp` is true too.
+    pub dp_places: Option<u8>,
     pub is_negated: bool,
     pub goodness: Option<f64>,
     /// 1 higher is better, -1 lower is better, 0 not comparable (after negation).
@@ -258,6 +277,8 @@ pub enum Side { Front, Middle, Back }
 pub struct MercenaryRow { pub icon: Option<String>, pub tier: Option<f64>, pub max_tier: bool }
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyOf { pub label: String, pub ids: Vec<String>, pub exact: Vec<String> }
+/// family: "elder", "citadel" or "originator". pick: "not" (none of them), "off",
+/// "has" (it's there) or "has:1,2" (one of these options).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MapKindRow { pub family: String, pub pick: String }
 #[derive(Debug, Clone, PartialEq)]
@@ -303,7 +324,12 @@ pub struct StatFilter {
     pub fold: Option<Fold>,
     pub tip: Option<String>,
     pub item_tip: Option<String>,
+    /// Points to reach it, and its side when the jewel's notables differ.
     pub cluster_spot: Option<(u32, Option<Side>)>,
+    /// Its place on the jewel's ring, and how many places the ring has.
+    pub cluster_ring: Option<(u32, u32)>,
+    /// A mercenary's 6-Link row: the support gem families the skill can have.
+    pub families: Vec<Vec<Arc<Stat>>>,
 }
 
 impl StatFilter {
@@ -315,7 +341,7 @@ impl StatFilter {
             in_total: false, frac_lead: false, map_mod: false, map_line: false, valdo_void: false, map_kind: None,
             map_extra: false, room_strip: false, any_of: None, oils: Vec::new(), mercenary: None,
             reminder_text: None, swap_pick: None, origin: None, fold: None, tip: None, item_tip: None,
-            cluster_spot: None,
+            cluster_spot: None, cluster_ring: None, families: Vec::new(),
         }
     }
 }
@@ -333,3 +359,16 @@ impl FilterOrGroup {
 /// An open check: the item as read and its presets as the player has them.
 #[derive(Debug, Clone)]
 pub struct Check { pub item: Arc<ParsedItem>, pub presets: Presets }
+
+impl FilterGroup {
+    /// The group and every row in it off.
+    pub fn untick(&mut self) {
+        self.meta.disabled = true;
+        self.stats.iter_mut().for_each(|f| f.disabled = true);
+    }
+}
+impl StatFilter {
+    pub(crate) fn is_kind(&self, kind: ModifierType) -> bool {
+        self.tag == FilterTag::Type(kind)
+    }
+}

@@ -135,7 +135,7 @@ impl Panel {
         let mut ends = div().flex().flex_none().gap(px(1.));
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
-                let b = self.box_of(NumberBox::Row(id, end), hint, window, cx);
+                let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
                 ends = ends.child(woke_ui::text_input::well(false).w(px(48.)).h(px(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
         }

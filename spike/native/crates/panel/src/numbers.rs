@@ -1,7 +1,7 @@
 //! Number boxes: the header's chips and a row's min and max. Type, scroll or
 //! drag sideways.
 use super::{Drag, Panel, PanelEvent};
-use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
+use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use woke_price::look::order::is_socket_box;
 use woke_price::look::slider::{self, End};
@@ -223,8 +223,9 @@ impl Panel {
     }
 
     /// The box itself, with a cover that takes drags until it's typed in.
-    pub(crate) fn box_of(&mut self, id: NumberBox, placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
+    pub(crate) fn box_of(&mut self, id: NumberBox, placeholder: &'static str, ink: Rgba, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let field = self.number_box(id, placeholder, window, cx);
+        field.update(cx, |f, _| f.set_colour(ink));
         let typing = field.read(cx).is_focused(window);
         div().relative().on_scroll(cx.listener(move |this, e, _, cx| this.wheel(id, e, cx)))
             .child(field)
@@ -270,8 +271,8 @@ impl Panel {
         };
         let less = arrow("less", "\u{2039}", -1, cx);
         let more = arrow("more", "\u{203a}", 1, cx);
-        let value = self.box_of(id, "", window, cx).w(wide(Some(f.value)));
-        let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", window, cx).w(wide(f.max)));
+        let value = self.box_of(id, "", ink, window, cx).w(wide(Some(f.value)));
+        let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
         Some(div().id(("num", n as usize)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(8.)).pr(px(2.))
             .label(text).text_color(ink).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)])
             .border_color(if on { c(0xc8a25a) } else { c(0x3a2c18) })
@@ -284,10 +285,10 @@ impl Panel {
                 .tooltip(tip(if n == Num::RequiredLevel { "Swap to item level" } else { "Swap to level requirement" }))
                 .child(icon('\u{f362}', px(9.)))
                 .on_click(cx.listener(move |this, _, _, cx| this.swap_level(n, cx)))))
-            .when(!slim, |d| d.child(less))
+            .child(div().flex_1()).child(less)
             .child(value.num(MD).semibold())
             .children(max.map(|m| div().flex().items_center().num(MD).child("\u{2013}").child(m.semibold())))
-            .when(!slim, |d| d.child(more))
+            .child(more)
             .into_any_element())
     }
 

@@ -39,6 +39,11 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
     }
 }
 
+/// What a chip's "Not" and "Any" are about, over it.
+fn caption(text: &'static str) -> gpui::Div {
+    div().absolute().left(px(-8.)).right(px(-8.)).top(px(-14.)).text_center().whitespace_nowrap().label(px(10.)).line_height(px(10.)).text_color(FAINT).child(text)
+}
+
 impl Panel {
     fn heading(&self) -> SharedString {
         let f = &self.preset().filters;
@@ -79,11 +84,12 @@ impl Panel {
         let mut columns = Vec::new();
         for part in nums.chunks(rows) {
             let list: Vec<AnyElement> = part.iter().filter_map(|n| self.num_chip(*n, slim, window, cx)).collect();
-            columns.push(div().flex().flex_col().items_end().gap(px(if slim { 2. } else { 6. })).children(list));
+            columns.push(div().flex().flex_col().gap(px(if slim { 2. } else { 6. })).children(list));
         }
         let colours = self.preset().filters.socket_colours.is_some()
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 
+        let captioned = self.preset().filters.corrupted.is_some() || self.preset().filters.rarity.is_some();
         let title = div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
             .child(div().min_w_0().truncate().child(name))
             .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
@@ -98,7 +104,7 @@ impl Panel {
                 .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
                     .children(base.map(|b| div().min_w_0().truncate().label(px(12.)).text_color(DIM).child(b)))
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
-                .child(div().flex().flex_wrap().items_center().gap(px(6.)).children(self.switches(cx))))
+                .child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(self.switches(cx))))
             .child(div().flex().flex_none().gap(px(6.)).children(columns))
             .into_any_element()
     }
@@ -113,8 +119,9 @@ impl Panel {
                 CorruptedSearch::Corrupted => "Corr",
                 CorruptedSearch::NotCorrupted => "Not",
             };
-            out.push(chip("corrupted", k.search != CorruptedSearch::Any).tooltip(tip("Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)."))
-                .child(self.orb("Vaal Orb", 0xb03a2e)).child(div().min_w(px(26.)).text_center().child(word))
+            out.push(chip("corrupted", k.search != CorruptedSearch::Any).relative().tooltip(tip("Corrupted filter. Click to change: Any, Corr (corrupted only), Not (uncorrupted only)."))
+                .when(k.search != CorruptedSearch::Any, |d| d.bg(ACCENT_SOFT)).min_w(px(66.)).justify_center()
+                .child(caption("CORRUPTED")).child(self.orb("Vaal Orb", 0xb03a2e)).child(div().min_w(px(26.)).text_center().child(word))
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(k) = &mut this.preset_mut().filters.corrupted {
                         k.search = match k.search {
@@ -154,8 +161,8 @@ impl Panel {
                 "rare" => ("Rare", Some(RARE), 0xc8b04a),
                 _ => ("Any", None, 0xb08a4a),
             };
-            out.push(chip("rarity", ink.is_some()).tooltip(tip("Rarity filter. Click to change: Any, Normal, Magic, Rare."))
-                .when_some(ink, |d, ink| d.border_color(ink).text_color(ink))
+            out.push(chip("rarity", ink.is_some()).relative().tooltip(tip("Rarity filter. Click to change: Any, Normal, Magic, Rare."))
+                .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
                 .child(self.orb("rarity", orb)).child(div().min_w(px(40.)).text_center().child(word))
                 .on_click(cx.listener(|this, _, _, cx| { this.next_rarity(); this.changed(cx) })).into_any_element());
         }

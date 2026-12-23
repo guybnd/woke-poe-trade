@@ -1,0 +1,736 @@
+//! The search a check sends to the trade site (TypeScript's createTradeRequest).
+//! Rows that are off go along as `disabled`, so the site lists them unticked
+//! when the search is opened there.
+
+use super::{category, poe2};
+use crate::Error;
+use crate::filters::pseudo::maps::KIND_FAMILIES;
+use crate::filters::resolve::{ids_of, pseudo_by_ref};
+use crate::filters::types::*;
+use crate::filters::{pickers, poe2 as poe2_rows};
+use serde_json::{Map, Value, json};
+use woke_core::data::{GameData, Stat, StatOrGroup};
+use woke_core::js;
+use woke_core::parser::item::ItemInfluence;
+use woke_core::parser::modifiers::ModifierType;
+
+/// A number as JavaScript writes it: 30, not 30.0, and null for what JSON can't hold.
+pub(super) fn number(v: f64) -> Value {
+    if v.fract() == 0.0 && v.abs() < 9e15 { json!(v as i64) } else { json!(v) }
+}
+
+/// min and max, each only when set.
+fn range(min: Option<f64>, max: Option<f64>) -> Map<String, Value> {
+    let ends = [("min", min), ("max", max)];
+    ends.into_iter().filter_map(|(k, v)| Some((k.to_owned(), number(v?)))).collect()
+}
+
+/// One of the site's stat groups.
+#[derive(Default)]
+pub(crate) struct Group {
+    kind: &'static str,
+    value: Option<Map<String, Value>>,
+    disabled: Option<bool>,
+    filters: Vec<Value>,
+}
+impl Group {
+    fn json(self) -> Value {
+        let mut out = json!({ "type": self.kind, "filters": self.filters });
+        if let Some(value) = self.value {
+            out["value"] = value.into();
+        }
+        if let Some(disabled) = self.disabled {
+            out["disabled"] = disabled.into();
+        }
+        out
+    }
+}
+fn count(min: f64, disabled: Option<bool>, filters: Vec<Value>) -> Group {
+    Group { kind: "count", value: Some(range(Some(min), None)), disabled, filters }
+}
+
+struct Query {
+    /// By group and key: "misc_filters", "ilvl".
+    filters: Map<String, Value>,
+    and: Vec<Value>,
+    not: Vec<Value>,
+    groups: Vec<Group>,
+}
+
+impl Query {
+    fn at(&mut self, group: &str, key: &str) -> &mut Value {
+        let group = self.filters.entry(group).or_insert_with(|| json!({ "filters": {} }));
+        &mut group["filters"][key]
+    }
+    fn option(&mut self, group: &str, key: &str, option: impl Into<Value>) {
+        self.at(group, key)["option"] = option.into();
+    }
+    fn number(&mut self, group: &str, key: &str, end: &str, value: f64) {
+        self.at(group, key)[end] = number(value);
+    }
+    /// The site gets the filter with neither end too.
+    fn range(&mut self, group: &str, key: &str, min: Option<f64>, max: Option<f64>) {
+        *self.at(group, key) = range(min, max).into();
+    }
+    /// A chip's number, when the chip is on.
+    fn at_least(&mut self, group: &str, key: &str, chip: Option<FilterNumeric>, cap: bool) {
+        let Some(chip) = chip.filter(|c| !c.disabled) else { return };
+        self.number(group, key, "min", chip.value);
+        if let Some(max) = js::truthy(chip.max).filter(|_| cap) {
+            self.number(group, key, "max", max);
+        }
+    }
+    /// Every id of a row is one of the site's "any of these".
+    fn row(&mut self, row: &Row) {
+        match row.ids {
+            [id] => self.and.push(row.filter(id)),
+            _ => self.groups.push(count(1.0, Some(row.disabled), row.all())),
+        }
+    }
+}
+
+/// What of a row the request reads.
+struct Row<'a> {
+    ids: &'a [String],
+    disabled: bool,
+    value: Option<f64>,
+    min: Option<f64>,
+    max: Option<f64>,
+    invert: bool,
+    option: Option<f64>,
+}
+
+impl<'a> Row<'a> {
+    fn new(ids: &'a [String], disabled: bool) -> Row<'a> {
+        Row { ids, disabled, value: None, min: None, max: None, invert: false, option: None }
+    }
+    fn of(f: &'a StatFilter) -> Row<'a> {
+        let roll = f.roll.as_ref();
+        Row {
+            value: roll.map(|r| r.value),
+            min: roll.and_then(|r| r.min),
+            max: roll.and_then(|r| r.max),
+            invert: roll.is_some_and(|r| r.trade_invert),
+            option: f.option,
+            ..Row::new(&f.trade_id, f.disabled)
+        }
+    }
+    fn added(m: &'a AddedMod) -> Row<'a> {
+        Row { min: m.min, max: m.max, ..Row::new(&m.trade_id, m.disabled) }
+    }
+    fn all(&self) -> Vec<Value> {
+        self.ids.iter().map(|id| self.filter(id)).collect()
+    }
+    /// An id can start with how its number is searched: "{empty}" without one,
+    /// "{empty_if_100}" without one at 100, "{div_by_3}" a third of it.
+    fn filter(&self, id: &str) -> Value {
+        let (rule, id) = id.strip_prefix('{').and_then(|i| i.split_once('}')).unwrap_or(("", id));
+        let open = rule == "empty" || (rule == "empty_if_100" && self.value == Some(100.0));
+        let by = rule.strip_prefix("div_by_").map_or(1.0, js::number) * if self.invert { -1.0 } else { 1.0 };
+        let end = |v: Option<f64>| v.filter(|_| !open).map(|v| v / by);
+        let (min, max) = (end(self.min), end(self.max));
+        let mut value = if self.invert { range(max, min) } else { range(min, max) };
+        if let Some(option) = self.option {
+            value.insert("option".into(), number(option));
+        }
+        json!({ "id": id, "value": value, "disabled": self.disabled })
+    }
+}
+
+fn is_internal(row: &StatFilter) -> bool {
+    row.trade_id.first().is_some_and(|id| id.starts_with("item."))
+}
+
+fn with_disc(name: &str, disc: Option<&String>) -> Value {
+    match disc.filter(|d| !d.is_empty()) {
+        Some(disc) => json!({ "discriminator": disc, "option": name }),
+        None => json!(name),
+    }
+}
+
+/// The body of a search, laid out for the open game's site. Fails where
+/// today's app throws.
+pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
+    let trade = &filters.trade;
+    let mut q = Query { filters: Map::new(), and: Vec::new(), not: Vec::new(), groups: Vec::new() };
+    let mut query = json!({ "status": { "option": match trade {
+        t if t.offline => "any",
+        t if t.merchant_only => "securable",
+        _ => "available",
+    } } });
+
+    let relaxed = filters.search_relaxed.as_ref().filter(|r| !r.disabled);
+    let mut search = relaxed.map_or(&filters.search_exact, |r| &r.search);
+    if let Some(sub) = search.sub.as_ref().filter(|s| !s.disabled) {
+        search = &sub.search;
+    }
+    let set = |v: &Option<String>| js::filled(v.as_deref()).map(str::to_owned);
+    if let Some(name) = set(&search.name_trade).or(set(&search.name)) {
+        query["name"] = with_disc(&name, search.discriminator_trade.as_ref());
+    }
+    if let Some(base) = set(&search.base_type_trade).or(set(&search.base_type)) {
+        query["type"] = with_disc(&base, search.discriminator_trade.as_ref());
+    }
+    if let Some(category) = &search.category {
+        let own = search.category_trade.as_deref();
+        let id = own.or(category::trade_id(category)).ok_or(Error("a category the trade site doesn't have"))?;
+        q.option("type_filters", "category", id);
+    }
+    chips(&mut q, filters);
+    for stat in stats {
+        if let FilterOrGroup::Row(row) = stat {
+            let id = row.trade_id.first().ok_or(Error("a row without a trade id"))?;
+            if id == "item.has_empty_modifier" {
+                open_affix(data, &mut q, row)?;
+            } else if id.starts_with("item.") && !row.disabled {
+                item_number(&mut q, id, row, data.is_poe2())?;
+            }
+        }
+    }
+    if data.is_poe2() {
+        if filters.sanctified.is_some_and(|s| !s.disabled) {
+            q.option("misc_filters", "sanctified", "true");
+        }
+        if let Some(filter) = &filters.mageblood {
+            mageblood(&mut q, filter);
+        }
+    }
+    if let Some(picker) = &filters.picker {
+        picks(&mut q, picker);
+    }
+
+    for stat in stats {
+        if let FilterOrGroup::Group(group) = stat {
+            let all = || group.stats.iter().flat_map(|s| Row::of(s).all()).collect();
+            let off = group.meta.disabled;
+            match group.kind {
+                GroupKind::Not => {
+                    q.groups.push(Group { kind: "not", value: None, disabled: Some(off), filters: all() });
+                }
+                GroupKind::One => {
+                    let off = off || group.stats.iter().all(|s| s.disabled);
+                    q.groups.push(count(1.0, Some(off), all()));
+                }
+                GroupKind::Mercenary => mercenary(&mut q, &group.meta, &group.stats)?,
+            }
+        }
+    }
+    for stat in stats {
+        match stat {
+            FilterOrGroup::Row(row) if !is_internal(row) && !(row.map_extra && row.disabled) => stat_row(&mut q, row),
+            _ => {}
+        }
+    }
+    if let Some(veiled) = &filters.veiled {
+        for name in &veiled.stat_refs {
+            let found = data.stat_by_ref(name).ok_or(Error("a veiled mod the data doesn't have"))?;
+            let all: &[Stat] = match &found {
+                StatOrGroup::Stat(stat) => std::slice::from_ref(stat),
+                StatOrGroup::Group(group) => &group.stats,
+            };
+            let ids: Vec<String> =
+                all.iter().filter_map(|s| s.trade.ids.get("veiled")?.first().cloned()).collect();
+            q.row(&Row::new(&ids, veiled.disabled));
+        }
+    }
+    for influence in &filters.influences {
+        let ids = ids_of(&pseudo_by_ref(data, influence_ref(influence.value))?, ModifierType::Pseudo);
+        q.row(&Row::new(&ids, influence.disabled));
+    }
+    added_mods(&mut q, filters);
+    for m in &filters.template_not {
+        q.not.extend(m.trade_id.iter().map(|id| json!({ "id": id, "disabled": false })));
+    }
+
+    let and = Group { kind: "and", filters: q.and, ..Group::default() };
+    let not = Group { kind: "not", filters: q.not, ..Group::default() };
+    let not = (!not.filters.is_empty()).then_some(not);
+    query["stats"] = std::iter::once(and).chain(q.groups).chain(not).map(Group::json).collect();
+    query["filters"] = q.filters.into();
+    let body = json!({ "query": query, "sort": { "price": "asc" } });
+    Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+}
+
+/// Everything the chips say, how to trade included.
+fn chips(q: &mut Query, f: &ItemFilters) {
+    let trade = &f.trade;
+    if let Some(currency) = js::filled(trade.currency.as_deref()) {
+        q.option("trade_filters", "price", currency);
+    }
+    if trade.collapse_listings == Collapse::Api
+        && (trade.offline || !trade.merchant_only || trade.collapse_merchant)
+    {
+        q.option("trade_filters", "collapse", "true");
+    }
+    if let Some(listed) = js::filled(trade.listed.as_deref()) {
+        q.option("trade_filters", "indexed", listed);
+    }
+
+    if f.foil.is_some_and(|s| !s.disabled) {
+        q.option("type_filters", "rarity", "uniquefoil");
+    } else if let Some(rarity) = &f.rarity {
+        q.option("type_filters", "rarity", if rarity.disabled { "nonunique" } else { &rarity.value });
+    }
+
+    let misc = "misc_filters";
+    let yes_no = |b: bool| if b { "true" } else { "false" };
+    if let Some(c) = f.corrupted.filter(|c| c.search != CorruptedSearch::Any) {
+        q.option(misc, "corrupted", yes_no(c.search == CorruptedSearch::Corrupted));
+    }
+    if let Some(fractured) = f.fractured {
+        q.option(misc, "fractured_item", yes_no(fractured));
+    }
+    if f.imbued_gem {
+        q.option(misc, "gem_imbued", "false");
+    }
+    if f.split.is_some_and(|s| s.disabled) {
+        q.option(misc, "split", "false");
+    }
+    if let Some(foulborn) = f.foulborn.filter(|v| !v.value || v.only) {
+        q.option(misc, "foulborn_item", yes_no(foulborn.value));
+    }
+    if f.vestigial == Some(false) {
+        q.option(misc, "vestigial", "false");
+    }
+    if f.mirrored.is_some_and(|s| s.disabled) {
+        q.option(misc, "mirrored", "false");
+    }
+    if f.unidentified.is_some_and(|s| !s.disabled) {
+        q.option(misc, "identified", "false");
+    }
+    q.at_least(misc, "gem_level", f.gem_level, false);
+    if f.not_catalysed.is_some_and(|s| !s.disabled) {
+        q.number(misc, "quality", "max", 0.0);
+    }
+    q.at_least(misc, "quality", f.quality, false);
+    if let Some(level) = f.required_level.filter(|l| !l.disabled) {
+        q.number("req_filters", "lvl", "max", level.value);
+    }
+    q.at_least(misc, "ilvl", f.item_level, true);
+    q.at_least(misc, "stack_size", f.stack_size, false);
+
+    // Links can have a cap: 6-links are 5-linked too.
+    q.at_least("socket_filters", "links", f.linked_sockets, true);
+    if let Some(white) = f.white_sockets.filter(|w| !w.disabled) {
+        q.number("socket_filters", "sockets", "w", white.value);
+    }
+    for (colour, tile) in ["r", "g", "b"].into_iter().zip(f.socket_colours.into_iter().flatten()) {
+        if !tile.disabled && tile.value > 0.0 {
+            q.number("socket_filters", "sockets", colour, tile.value);
+        }
+    }
+
+    let map = "map_filters";
+    if let Some(tier) = f.map_tier.filter(|t| !t.disabled) {
+        q.range(map, "map_tier", Some(tier.value), Some(tier.value));
+    }
+    match f.map_blighted {
+        Some(MapBlighted::Blighted) => q.option(map, "map_blighted", "true"),
+        Some(MapBlighted::BlightRavaged) => q.option(map, "map_uberblighted", "true"),
+        Some(MapBlighted::No) => {
+            q.option(map, "map_blighted", "false");
+            q.option(map, "map_uberblighted", "false");
+        }
+        None => {}
+    }
+    if let Some(reward) = f.map_completion_reward.as_ref().filter(|r| !r.disabled) {
+        q.option(map, "map_completion_reward", reward.name_trade.as_str());
+    }
+    q.at_least(map, "area_level", f.area_level, true);
+    q.at_least("sentinel_filters", "sentinel_durability", f.sentinel_charge, false);
+}
+
+/// A row that is a number of the item, not a mod: one of the site's own filters.
+fn item_number(q: &mut Query, id: &str, row: &StatFilter, poe2: bool) -> Result<(), Error> {
+    if id == "item.heist_target_priceless" {
+        q.option("heist_filters", "heist_objective_value", "priceless");
+        return Ok(());
+    }
+    let (group, key) = match id {
+        "item.base_percentile" => ("armour_filters", "base_defence_percentile"),
+        "item.armour" => ("armour_filters", "ar"),
+        "item.evasion_rating" => ("armour_filters", "ev"),
+        "item.energy_shield" => ("armour_filters", "es"),
+        "item.ward" => ("armour_filters", "ward"),
+        "item.block" => ("armour_filters", "block"),
+        "item.total_dps" => ("weapon_filters", "dps"),
+        "item.physical_dps" => ("weapon_filters", "pdps"),
+        "item.elemental_dps" => ("weapon_filters", "edps"),
+        "item.crit" => ("weapon_filters", "crit"),
+        "item.aps" => ("weapon_filters", "aps"),
+        "item.memory_strands" => ("misc_filters", "memory_level"),
+        "item.stored_experience" => ("misc_filters", "stored_experience"),
+        "item.map_item_quantity" => ("map_filters", "map_iiq"),
+        "item.map_atlas_drops" | "item.map_drop_chance" => ("map_filters", "map_bonus"),
+        "item.map_item_rarity" => ("map_filters", "map_iir"),
+        "item.map_pack_size" => ("map_filters", "map_packsize"),
+        "item.map_magic_monsters" => ("map_filters", "map_magic_monsters"),
+        "item.map_rare_monsters" => ("map_filters", "map_rare_monsters"),
+        "item.map_revives" => ("map_filters", "map_revives"),
+        "item.chart_sulphur" => ("map_filters", "chart_sulphur"),
+        "item.heist_job_agility" => ("heist_filters", "heist_agility"),
+        "item.heist_job_bruteforce" => ("heist_filters", "heist_brute_force"),
+        "item.heist_job_counterthaumaturgy" => ("heist_filters", "heist_counter_thaumaturgy"),
+        "item.heist_job_deception" => ("heist_filters", "heist_deception"),
+        "item.heist_job_demolition" => ("heist_filters", "heist_demolition"),
+        "item.heist_job_engineering" => ("heist_filters", "heist_engineering"),
+        "item.heist_job_lockpicking" => ("heist_filters", "heist_lockpicking"),
+        "item.heist_job_perception" => ("heist_filters", "heist_perception"),
+        "item.heist_job_trapdisarmament" => ("heist_filters", "heist_trap_disarmament"),
+        "item.heist_wings_revealed" => ("heist_filters", "heist_wings"),
+        "item.heist_wings_total" => ("heist_filters", "heist_max_wings"),
+        "item.spirit" if poe2 => ("equipment_filters", "spirit"),
+        "item.rune_sockets" if poe2 => ("equipment_filters", "rune_sockets"),
+        "item.gem_sockets" if poe2 => ("misc_filters", "gem_sockets"),
+        _ => return Ok(()),
+    };
+    let roll = row.roll.as_ref().ok_or(Error("a number row without its number"))?;
+    let (mut min, mut max) = (roll.min, roll.max);
+    if id == "item.stored_experience" {
+        // The row reads in millions.
+        min = min.map(|v| (v * 1e6).floor());
+        max = max.map(|v| (v * 1e6).ceil());
+    } else if id.starts_with("item.heist_job_") {
+        min = min.or(Some(1.0));
+    }
+    q.range(group, key, min, max);
+    Ok(())
+}
+
+/// The open-affix row: how many empty slots, and on which side.
+fn open_affix(data: &GameData, q: &mut Query, row: &StatFilter) -> Result<(), Error> {
+    let side = match row.option {
+        Some(0.0) => "",
+        Some(1.0) => "Prefix ",
+        Some(2.0) => "Suffix ",
+        _ => return Err(Error("an open-affix row without its side")),
+    };
+    let off = row.disabled;
+    let id_of = |ref_: &str| -> Result<String, Error> {
+        let ids = ids_of(&pseudo_by_ref(data, ref_)?, ModifierType::Pseudo);
+        ids.into_iter().next().ok_or(Error("a pseudo stat without a trade id"))
+    };
+    let filter = |id: &str, min: Option<f64>, max: Option<f64>| {
+        json!({ "id": id, "value": range(min, max), "disabled": off })
+    };
+    let roll = row.roll.as_ref();
+    let wanted = roll.and_then(|r| r.min).filter(|&n| n >= 1.0).map_or(1.0, f64::floor);
+    let cap = roll.and_then(|r| r.max).filter(|&max| max >= wanted);
+    let and = |filters| Group { kind: "and", value: None, disabled: Some(off), filters };
+
+    let empty = id_of(&format!("# Empty {side}Modifiers"));
+    if data.is_poe2() {
+        // No bench crafts to count.
+        if let Ok(empty) = empty {
+            q.groups.push(and(vec![filter(&empty, Some(wanted), cap)]));
+        }
+        return Ok(());
+    }
+    let empty = empty?;
+    let crafted = id_of(&format!("# Crafted {side}Modifiers"))?;
+    let open_on_item = roll.map_or(1.0, |r| r.default.max);
+    if wanted > 1.0 || cap.is_some() || open_on_item > 1.0 {
+        // That many empty, or one fewer and a crafted mod to take off.
+        let either = vec![filter(&empty, Some(wanted), None), filter(&crafted, Some(1.0), None)];
+        q.groups.push(count(1.0, Some(off), either));
+        if wanted > 1.0 || cap.is_some() {
+            q.groups.push(and(vec![filter(&empty, js::truthy(Some(wanted - 1.0)), cap)]));
+        }
+        return Ok(());
+    }
+    // One slot: empty or crafted, and not an item with six mods besides.
+    let total = id_of("# Modifiers")?;
+    for (id, min) in [(&crafted, 1.0), (&total, 6.0)] {
+        let filters = vec![filter(&empty, Some(1.0), Some(1.0)), filter(id, Some(min), None)];
+        let value = Some(range(Some(1.0), Some(1.0)));
+        q.groups.push(Group { kind: "count", value, disabled: Some(off), filters });
+    }
+    Ok(())
+}
+
+fn stat_row(q: &mut Query, row: &StatFilter) {
+    if row.map_kind.is_some() {
+        map_kind(q, row);
+    } else if row.not {
+        q.not.extend(Row::of(row).all());
+    } else if row.tag == FilterTag::MercenaryPrimary {
+        // A warrant is always searched by its main skill.
+        q.row(&Row { disabled: false, ..Row::of(row) });
+    } else {
+        q.row(&Row::of(row));
+    }
+}
+
+/// An option stat without an option matches nothing, so each influence goes in
+/// by its options.
+fn map_kind(q: &mut Query, row: &StatFilter) {
+    let Some(kind) = row.map_kind.as_ref().filter(|_| !row.disabled) else { return };
+    let Some(family) = KIND_FAMILIES.iter().find(|f| f.name == kind.family) else { return };
+    let by_option = |option: u32| json!({ "id": family.id, "value": { "option": option } });
+    let bare = json!({ "id": family.id });
+    match kind.pick.as_str() {
+        "off" => {}
+        "not" if family.options.is_empty() => q.not.push(bare),
+        "not" => q.not.extend(family.options.iter().map(|&o| by_option(o))),
+        pick => {
+            let list = pick.strip_prefix("has:").filter(|_| !family.options.is_empty());
+            let options: Option<Vec<Value>> =
+                list.map(|l| l.split(',').filter_map(|o| o.parse().ok()).map(by_option).collect());
+            match options {
+                None => q.and.push(bare),
+                Some(one) if one.len() == 1 => q.and.extend(one),
+                Some(some) => q.groups.push(count(1.0, None, some)),
+            }
+        }
+    }
+}
+
+fn influence_ref(influence: ItemInfluence) -> &'static str {
+    match influence {
+        ItemInfluence::Shaper => "Has Shaper Influence",
+        ItemInfluence::Crusader => "Has Crusader Influence",
+        ItemInfluence::Hunter => "Has Hunter Influence",
+        ItemInfluence::Elder => "Has Elder Influence",
+        ItemInfluence::Redeemer => "Has Redeemer Influence",
+        ItemInfluence::Warlord => "Has Warlord Influence",
+    }
+}
+
+// ------------------------------------------------------------ mercenaries
+
+/// All of `all`, and at least `min` of `some`: a listing's matches are summed,
+/// so each of `all` counts for more than `some` can have to spare.
+fn weighted(all: &[&[String]], min: f64, some: &[Vec<String>]) -> Group {
+    let weight = (some.len() as f64 - min).max(0.0) + 1.0;
+    let mut ids: Vec<&String> = Vec::new();
+    for id in all.iter().copied().flatten() {
+        ids.extend(std::iter::repeat_n(id, weight as usize));
+    }
+    ids.extend(some.iter().flatten());
+    Group {
+        kind: "mercenary",
+        value: Some(range(Some(min + all.len() as f64 * weight), None)),
+        disabled: Some(false),
+        filters: ids.into_iter().map(|id| json!({ "id": id })).collect(),
+    }
+}
+
+/// A skill of the mercenary with its supports.
+fn mercenary(q: &mut Query, skill: &StatFilter, stats: &[StatFilter]) -> Result<(), Error> {
+    if skill.tag == FilterTag::MercenaryPrimary || !skill.disabled {
+        q.row(&Row { disabled: false, ..Row::of(skill) });
+    }
+    let supports: Vec<&StatFilter> = stats.iter().filter(|s| !s.not && !is_internal(s)).collect();
+    // A support is required (1) or one of the optional ones (0).
+    let ticked = |option: f64| -> Vec<&StatFilter> {
+        supports.iter().copied().filter(|s| !s.disabled && s.option == Some(option)).collect()
+    };
+    let (optional, required) = (ticked(0.0), ticked(1.0));
+    let is_six_link = |s: &StatFilter| s.trade_id.first().is_some_and(|id| id == "item.mercenary_6link");
+    let has_six_link = stats.iter().any(is_six_link);
+    let nots: Vec<&StatFilter> = stats.iter().filter(|s| has_six_link && s.not && !s.disabled).collect();
+
+    if !skill.disabled && required.len() != 5 {
+        for stat in stats {
+            if stat.not {
+                if !has_six_link && !stat.disabled {
+                    q.not.extend(Row::of(stat).all());
+                }
+            } else if is_six_link(stat) && (!stat.disabled || !nots.is_empty()) {
+                six_link(q, skill, stat, &nots, &optional, &required)?;
+            }
+        }
+    }
+
+    if optional.len() >= 2 {
+        let ids = |s: &&StatFilter| s.trade_id.clone();
+        let mut all = vec![skill.trade_id.as_slice()];
+        all.extend(required.iter().map(|s| s.trade_id.as_slice()));
+        let some: Vec<Vec<String>> = optional.iter().map(ids).collect();
+        q.groups.push(weighted(&all, optional.len() as f64 - 1.0, &some));
+        return Ok(());
+    }
+    let mut filters = Row::of(skill).all();
+    for s in &supports {
+        let disabled = s.option == Some(0.0) || s.disabled;
+        filters.extend(Row { option: None, disabled, ..Row::of(s) }.all());
+    }
+    let some = !skill.disabled && !required.is_empty();
+    q.groups.push(Group {
+        kind: "mercenary",
+        value: some.then(|| range(Some(1.0 + required.len() as f64), None)),
+        disabled: Some(skill.disabled || required.is_empty()),
+        filters,
+    });
+    Ok(())
+}
+
+/// Five supports of those the skill can have, some of them at their top tier.
+fn six_link(
+    q: &mut Query,
+    skill: &StatFilter,
+    row: &StatFilter,
+    nots: &[&StatFilter],
+    optional: &[&StatFilter],
+    required: &[&StatFilter],
+) -> Result<(), Error> {
+    let canonical = |s: &Stat| s.mercenary.as_ref().and_then(|m| m.canonical.clone());
+    let excluded = |first: &Stat| {
+        nots.iter().any(|n| n.stat_ref == first.ref_ || canonical(first).as_ref() == Some(&n.stat_ref))
+    };
+    let mut families = Vec::new();
+    for family in &row.families {
+        let first = family.first().ok_or(Error("an empty support family"))?;
+        if !excluded(first) {
+            families.push((first, family));
+        }
+    }
+    let top = |list: &[&StatFilter]| {
+        list.iter().filter(|s| s.mercenary.as_ref().is_some_and(|m| m.max_tier)).count() as f64
+    };
+    let ticked_top = top(required) + if optional.len() >= 2 { top(optional) - 1.0 } else { 0.0 };
+    let mut best = row.roll.as_ref().and_then(|r| r.min).map_or(0.0, |min| min.clamp(0.0, 5.0));
+    if (row.disabled && !nots.is_empty()) || ticked_top >= best {
+        best = 0.0;
+    }
+    let ids = |s: &Stat| ids_of(s, ModifierType::Pseudo);
+    let skill = [skill.trade_id.as_slice()];
+    if best < 5.0 {
+        let good = |(first, family): &(&std::sync::Arc<Stat>, &Vec<std::sync::Arc<Stat>>)| {
+            let synthetic = first.mercenary.as_ref().and_then(|m| m.synthetic_family) == Some(true);
+            let lowest = if family.len() < 3 { 0 } else if synthetic { 3 } else { 2 };
+            let tier = |s: &Stat| s.mercenary.as_ref().and_then(|m| m.tier).unwrap_or(0);
+            family.iter().filter(|s| tier(s) >= lowest).flat_map(|s| ids(s)).collect()
+        };
+        let some: Vec<Vec<String>> = families.iter().map(good).collect();
+        q.groups.push(weighted(&skill, 5.0, &some));
+    }
+    if best > 0.0 {
+        let last = |f: &(_, &Vec<std::sync::Arc<Stat>>)| f.1.last().map(|s| ids(s)).unwrap_or_default();
+        let some: Vec<Vec<String>> = families.iter().map(last).collect();
+        q.groups.push(weighted(&skill, best, &some));
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ what the player adds
+
+/// A mod whose group is gone sits in the first one.
+pub fn group_of<'g>(m: &AddedMod, groups: &'g [AddedGroup]) -> Option<&'g AddedGroup> {
+    groups.iter().find(|g| g.id == m.group).or(groups.first())
+}
+
+fn added_mods(q: &mut Query, filters: &ItemFilters) {
+    let first = [AddedGroup { id: 0, kind: AddedGroupType::And, min: None, max: None }];
+    let groups = if filters.added_groups.is_empty() { &first[..] } else { &filters.added_groups };
+    for group in groups {
+        let mine = |m: &&AddedMod| group_of(m, groups).is_some_and(|g| g.id == group.id);
+        let mods: Vec<&AddedMod> = filters.added_mods.iter().filter(mine).collect();
+        if mods.is_empty() {
+            continue;
+        }
+        let kind = match group.kind {
+            AddedGroupType::And => {
+                mods.iter().for_each(|m| q.row(&Row::added(m)));
+                continue;
+            }
+            AddedGroupType::Not => {
+                mods.iter().for_each(|m| q.not.extend(Row::added(m).all()));
+                continue;
+            }
+            AddedGroupType::If => "if",
+            AddedGroupType::Count => "count",
+            AddedGroupType::Weight => "weight",
+            AddedGroupType::Weight2 => "weight2",
+        };
+        let is_count = kind == "count";
+        let has_range = kind != "if";
+        // Count with no min means at least 1.
+        let min = group.min.or(is_count.then_some(1.0));
+        let mut all = Vec::new();
+        for m in &mods {
+            for mut filter in Row::added(m).all() {
+                if has_range && !is_count {
+                    let weight = m.weight.filter(|w| w.is_finite()).unwrap_or(1.0);
+                    filter["value"]["weight"] = number(weight);
+                }
+                all.push(filter);
+            }
+        }
+        q.groups.push(Group {
+            kind,
+            value: Some(range(min, group.max)).filter(|r| has_range && !r.is_empty()),
+            disabled: Some(mods.iter().all(|m| m.disabled)),
+            filters: all,
+        });
+    }
+}
+
+// ------------------------------------------------------------ pickers and Mageblood
+
+fn picks(q: &mut Query, picker: &PickerFilter) {
+    if picker.disabled {
+        return;
+    }
+    let finite = |v: Option<f64>| v.filter(|v| v.is_finite());
+    let level = picker.num.filter(|_| picker.kind == PickerKind::Prism);
+    let level = level.map_or_else(Map::new, |(min, max)| range(finite(min), finite(max)));
+    let filters = |key: &String| -> Vec<Value> {
+        let one = |(id, option): (String, Option<f64>)| {
+            let mut value = level.clone();
+            if let Some(option) = option {
+                value.insert("option".into(), number(option));
+            }
+            json!({ "id": id, "value": value, "disabled": false })
+        };
+        pickers::key_filters(key).into_iter().map(one).collect()
+    };
+    let list = &picker.picks[..picker.picks.len().min(picker.kind.max())];
+    if picker.kind == PickerKind::Megalo {
+        let (must, want): (Vec<&String>, Vec<&String>) = list.iter().partition(|k| picker.must.contains(k));
+        q.and.extend(must.iter().flat_map(|k| filters(k)));
+        // Three notables, or as few as asked for while there is a choice.
+        let all = match picker.need {
+            Some(need) if must.len() < 2 && list.len() > 2 => need as usize,
+            _ => 3,
+        };
+        let left = all.saturating_sub(must.len()).min(want.len());
+        if left > 0 {
+            q.groups.push(count(left as f64, None, want.iter().flat_map(|k| filters(k)).collect()));
+        }
+    } else if picker.kind.counts() {
+        if !list.is_empty() {
+            let need = picker.need.map_or(list.len(), |n| n as usize).clamp(1, list.len());
+            q.groups.push(count(need as f64, None, list.iter().flat_map(filters).collect()));
+        }
+    } else {
+        q.and.extend(list.iter().flat_map(filters));
+    }
+}
+
+/// "Legacy of #" has an option for each of the 14 legacies, and its value is
+/// how many times that legacy is on the belt.
+fn mageblood(q: &mut Query, filter: &MagebloodFilter) {
+    if filter.disabled {
+        return;
+    }
+    let slots = poe2_rows::LEGACY_SLOTS;
+    let id = |legacy: u32| format!("explicit.stat_264262054|{legacy}");
+    let there = |legacy: u32| json!({ "id": id(legacy), "disabled": false });
+    let picks = &filter.picks[..filter.picks.len().min(slots as usize)];
+    q.and.extend(picks.iter().map(|&p| there(p)));
+    let extra = filter.extra.min(poe2_rows::max_extra(filter));
+    if extra == 0 {
+        return;
+    }
+    if filter.copies_of_picks && !picks.is_empty() {
+        let copies = |&pick: &u32| {
+            [2, 3, 4].map(|min| json!({ "id": id(pick), "value": { "min": min }, "disabled": false }))
+        };
+        q.groups.push(count(f64::from(extra), None, picks.iter().flat_map(copies).collect()));
+    } else {
+        // N copies among 4 lines leave 4 - N different legacies.
+        let value = Some(range(None, Some(f64::from(slots - extra))));
+        q.groups.push(Group { kind: "count", value, disabled: None, filters: (1..=14).map(there).collect() });
+    }
+}

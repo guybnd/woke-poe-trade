@@ -3,7 +3,7 @@ use super::{Panel, PanelEvent};
 use gpui::{Context, MouseButton, Window, bounds, canvas, div, point, prelude::*, px, size};
 use woke_ui::art::{self, Set};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::{picture, shaded, tip};
 
 pub const WIDTH: f32 = 460.;
 const TITLE: f32 = 40.;
@@ -33,7 +33,7 @@ impl Render for Panel {
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
-            .child(div().absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(self.title.clone()))
+            .child(div().absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(self.title.clone().into())))
             .child(div().id("close").absolute().top(px(7.)).right(px(if set == Set::Poe2 { 14. } else { 10. })).size(px(22.)).cursor_pointer().tooltip(tip("Close"))
                 .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))

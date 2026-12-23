@@ -1,0 +1,384 @@
+//! What a unique sells for unidentified: its price when a hidden roll sets its
+//! worth. Looked up on the trade site on a click, one at a time and well
+//! spaced (it spends the same rate limit as price checks), and kept a while.
+
+use super::card::num;
+use super::trust::median;
+use super::units::{PriceUnit, Rates, worth_a_divine};
+use super::variable::{POE1, is_variable};
+use crate::client::{Client, Search, trade_link};
+use crate::job::{Job, lock};
+use crate::trade::listing::Listing;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
+use woke_core::{GameData, Namespace};
+
+// ---- the search ----
+
+/// A unique's one base. Those on several (Grand Spectrum) have none: searching
+/// the first would hide the others.
+fn unique_base(data: &GameData, name: &str) -> Option<String> {
+    let mut bases = data.items_by_ref(Namespace::Unique, name)?.into_iter().map(|u| u.unique.as_ref().map(|x| x.base.clone()));
+    let first = bases.next()??;
+    bases.all(|b| b.as_ref() == Some(&first)).then_some(first)
+}
+
+/// Instant buyouts of a named unique, card or base, cheapest first. Plain
+/// "online" finds next to nothing now. `identified`: None for either.
+pub fn trade_query(data: &GameData, name: &str, identified: Option<bool>) -> Value {
+    let poe2 = data.is_poe2();
+    let listed = POE1.iter().find(|(n, _)| !poe2 && *n == name).map(|(_, b)| b.to_string());
+    let broken = (name == "The Broken Elegy").then(|| "Foul Staff".to_string());
+    let base = listed.or(broken).or_else(|| unique_base(data, name));
+    let is_unique = is_variable(name, poe2) || data.items_by_ref(Namespace::Unique, name).is_some();
+    let mut query = json!({ "status": { "option": "securable" } });
+    match base {
+        Some(base) => {
+            query["name"] = name.into();
+            query["type"] = base.into();
+        }
+        None => query[if is_unique { "name" } else { "type" }] = name.into(),
+    }
+    query["stats"] = json!([]);
+    query["filters"] = match identified {
+        Some(yes) => json!({ "misc_filters": { "filters": { "identified": { "option": yes.to_string() } } } }),
+        None => json!({}),
+    };
+    json!({ "query": query, "sort": { "price": "asc" } })
+}
+
+/// The trade site's page for unidentified (or identified) copies.
+pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, identified: bool) -> String {
+    trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
+}
+
+/// The middle of the cheapest few in chaos, so a bait listing doesn't set the
+/// price. None with fewer than `min` priced.
+pub fn quote(listings: &[Listing], divine: f64, min: usize) -> Option<f64> {
+    let chaos = |l: &Listing| match l.price_currency.as_str() {
+        "chaos" => Some(l.price_amount),
+        "divine" => Some(l.price_amount * divine),
+        _ => None,
+    };
+    let prices: Vec<f64> = listings.iter().filter_map(chaos).filter(|c| *c > 0.0).collect();
+    (prices.len() >= min.max(1)).then(|| median(&prices))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Quote {
+    /// None: looked, and found too few listings.
+    pub chaos: Option<f64>,
+    pub listings: f64,
+    pub ts: f64,
+}
+
+/// Looks one name up. An unidentified price replaces poe.ninja's, so it needs a few listings.
+fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, divine: f64) -> Job<Quote> {
+    client.job(move |c, cancel| {
+        let unid = is_variable(&name, data.is_poe2());
+        let body = trade_query(&data, &name, unid.then_some(false));
+        let found = c.search(&Search { body, league, ..Default::default() }, cancel)?;
+        let ids = &found.result[..found.result.len().min(10)];
+        let (chaos, listings) = if ids.is_empty() {
+            (None, 0.0)
+        } else {
+            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, divine, if unid { 3 } else { 1 }), found.total)
+        };
+        Ok(Quote { chaos, listings, ts: c.clock.wall() })
+    })
+}
+
+// ---- which to look up, and when ----
+
+const HOUR: f64 = 3_600_000.0;
+const DAY: f64 = 24.0 * HOUR;
+/// Asked for again when older than this.
+const FRESH_MS: f64 = HOUR;
+const SHOW_MS: f64 = 7.0 * DAY;
+/// In a league's first week prices move many-fold in days.
+const EARLY_SHOW_MS: f64 = 2.0 * DAY;
+const RETRY_MS: f64 = 5.0 * 60_000.0;
+/// Six searches a minute at most, against the site's limit of 15.
+const GAP_MS: f64 = 10_000.0;
+/// So a penalty doesn't drain the whole queue.
+const FAILED_GAP_MS: f64 = 60_000.0;
+const TIMEOUT: Duration = Duration::from_secs(30);
+
+type Stored = BTreeMap<String, BTreeMap<String, Quote>>;
+
+/// How long a quote taken at `ts` stands in for poe.ninja.
+fn show_ms(ts: f64, league_start: Option<f64>) -> f64 {
+    if league_start.is_some_and(|s| ts < s + 7.0 * DAY) { EARLY_SHOW_MS } else { SHOW_MS }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Next {
+    Nothing,
+    /// Milliseconds.
+    Wait(f64),
+    LookUp { league: String, name: String, divine: f64 },
+}
+
+/// The saved quotes and the queue; pure, with the time passed in.
+#[derive(Default)]
+pub struct Quotes {
+    stored: Stored,
+    queue: Vec<String>,
+    /// Asked for one at a time: kept when a panel replaces its own list.
+    asked: Vec<String>,
+    failed: HashMap<(String, String), f64>,
+    league: String,
+    league_start: Option<f64>,
+    divine: f64,
+    busy: bool,
+    next_at: f64,
+}
+
+impl Quotes {
+    pub fn new(mut stored: Stored, now: f64) -> Self {
+        stored.values_mut().for_each(|quotes| quotes.retain(|_, q| now - q.ts <= SHOW_MS));
+        stored.retain(|_, quotes| !quotes.is_empty());
+        Quotes { stored, ..Default::default() }
+    }
+
+    fn saved(&self, league: &str, name: &str) -> Option<&Quote> {
+        self.stored.get(league)?.get(name)
+    }
+
+    /// The quote to show, while it's recent enough.
+    pub fn get(&self, league: &str, name: &str, now: f64) -> Option<Quote> {
+        let start = self.league_start.filter(|_| self.league == league);
+        self.saved(league, name).filter(|q| q.chaos.is_some() && now - q.ts <= show_ms(q.ts, start)).copied()
+    }
+
+    /// Looked up within the hour and found too few listings to price it.
+    pub fn none_listed(&self, league: &str, name: &str, now: f64) -> bool {
+        self.saved(league, name).is_some_and(|q| q.chaos.is_none() && now - q.ts < FRESH_MS)
+    }
+
+    pub fn is_pending(&self, name: &str) -> bool {
+        self.queue.iter().any(|n| n == name)
+    }
+
+    fn is_due(&self, name: &str, now: f64) -> bool {
+        let fresh = self.saved(&self.league, name).is_some_and(|q| now - q.ts < FRESH_MS);
+        let failed = self.failed.get(&(self.league.clone(), name.to_string()));
+        !fresh && failed.is_none_or(|at| now - at >= RETRY_MS)
+    }
+
+    /// The league played, when it opened, and a Divine Orb in chaos. Another
+    /// league's queue is dropped.
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, divine: f64) {
+        if self.league != league {
+            self.queue.clear();
+            self.asked.clear();
+            self.league = league.into();
+        }
+        (self.league_start, self.divine) = (start, divine);
+    }
+
+    /// Replaces what's queued: the names on screen, the most wanted first.
+    pub fn request(&mut self, names: &[&str], now: f64) {
+        let mut seen = HashSet::new();
+        let all: Vec<String> = self.asked.iter().cloned().chain(names.iter().map(|n| n.to_string())).collect();
+        self.queue = all.into_iter().filter(|n| seen.insert(n.clone()) && self.is_due(n, now)).collect();
+    }
+
+    /// One name, first in line.
+    pub fn ask(&mut self, name: &str, now: f64) {
+        if !self.is_due(name, now) {
+            return;
+        }
+        for list in [&mut self.asked, &mut self.queue] {
+            list.retain(|n| n != name);
+            list.insert(0, name.into());
+        }
+    }
+
+    /// Drops the panel's list, not the names asked for one at a time.
+    pub fn stop(&mut self) {
+        let asked = &self.asked;
+        self.queue.retain(|n| asked.contains(n));
+    }
+
+    pub fn next(&mut self, now: f64) -> Next {
+        let Some(name) = self.queue.first().filter(|_| !self.busy) else { return Next::Nothing };
+        if self.next_at > now {
+            return Next::Wait(self.next_at - now);
+        }
+        self.busy = true;
+        self.next_at = now + GAP_MS;
+        Next::LookUp { league: self.league.clone(), name: name.clone(), divine: self.divine }
+    }
+
+    pub fn done(&mut self, league: &str, name: &str, answer: Result<Quote, String>, now: f64) {
+        self.busy = false;
+        match answer {
+            Ok(q) => {
+                self.stored.entry(league.into()).or_default().insert(name.into(), q);
+            }
+            Err(_) => {
+                self.failed.insert((league.into(), name.into()), now);
+                self.next_at = now + FAILED_GAP_MS;
+            }
+        }
+        // The same name in a league picked meanwhile still needs its own.
+        if self.league == league {
+            self.queue.retain(|n| n != name);
+            self.asked.retain(|n| n != name);
+        }
+    }
+}
+
+struct Shared {
+    client: Client,
+    file: PathBuf,
+    state: Mutex<(Quotes, Option<Arc<GameData>>, bool)>,
+    wake: Condvar,
+    changed: Box<dyn Fn() + Send + Sync>,
+}
+
+/// The app's one store of unidentified prices. Dropping it stops it.
+pub struct UnidPrices(Arc<Shared>);
+
+impl UnidPrices {
+    /// `changed` is called from a worker thread after each lookup.
+    pub fn new(client: &Client, store_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
+        let file = store_dir.join("unid-prices.json");
+        let stored = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let state = Mutex::new((Quotes::new(stored, client.now()), None, false));
+        let shared = Arc::new(Shared { client: client.clone(), file, state, wake: Condvar::new(), changed: Box::new(changed) });
+        let working = shared.clone();
+        let _ = std::thread::Builder::new().name("woke-unid".into()).spawn(move || work(&working));
+        UnidPrices(shared)
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut Quotes, f64) -> T) -> T {
+        let out = f(&mut lock(&self.0.state).0, self.0.client.now());
+        self.0.wake.notify_all();
+        out
+    }
+    /// Call when the league, its rate or the game changes.
+    pub fn set_league(&self, data: Arc<GameData>, league: &str, start: Option<f64>, divine: f64) {
+        lock(&self.0.state).1 = Some(data);
+        self.with(|q, _| q.set_league(league, start, divine));
+    }
+    pub fn get(&self, league: &str, name: &str) -> Option<Quote> {
+        self.with(|q, now| q.get(league, name, now))
+    }
+    pub fn none_listed(&self, league: &str, name: &str) -> bool {
+        self.with(|q, now| q.none_listed(league, name, now))
+    }
+    pub fn is_pending(&self, name: &str) -> bool {
+        self.with(|q, _| q.is_pending(name))
+    }
+    pub fn request(&self, names: &[&str]) {
+        self.with(|q, now| q.request(names, now));
+    }
+    pub fn ask(&self, name: &str) {
+        self.with(|q, now| q.ask(name, now));
+    }
+    pub fn stop(&self) {
+        self.with(|q, _| q.stop());
+    }
+}
+
+impl Drop for UnidPrices {
+    fn drop(&mut self) {
+        lock(&self.0.state).2 = true;
+        self.0.wake.notify_all();
+    }
+}
+
+fn work(s: &Shared) {
+    let mut state = lock(&s.state);
+    loop {
+        if state.2 {
+            return;
+        }
+        let next = if state.1.is_some() { state.0.next(s.client.now()) } else { Next::Nothing };
+        match (next, state.1.clone()) {
+            (Next::LookUp { league, name, divine }, Some(data)) => {
+                drop(state);
+                // A request that never answers mustn't stop every later one.
+                let answer = look_up(&s.client, data, league.clone(), name.clone(), divine).wait_for(TIMEOUT);
+                state = lock(&s.state);
+                let found = answer.is_ok();
+                state.0.done(&league, &name, answer, s.client.now());
+                let json = serde_json::to_vec(&state.0.stored).ok().filter(|_| found);
+                drop(state);
+                if let (Some(json), Some(dir)) = (json, s.file.parent()) {
+                    let _ = std::fs::create_dir_all(dir);
+                    let _ = std::fs::write(&s.file, json);
+                }
+                (s.changed)();
+                state = lock(&s.state);
+            }
+            (Next::Wait(ms), _) => {
+                state = s.wake.wait_timeout(state, Duration::from_secs_f64(ms / 1000.0)).unwrap_or_else(|e| e.into_inner()).0;
+            }
+            _ => state = s.wake.wait(state).unwrap_or_else(|e| e.into_inner()),
+        }
+    }
+}
+
+// ---- identify it, or sell it unidentified ----
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Spread {
+    pub low: f64,
+    pub high: f64,
+    /// Runs high: every version counts once, not by how often it rolls.
+    pub median: f64,
+    pub count: usize,
+}
+
+/// poe.ninja's identified versions of one unique.
+pub fn identified_spread(prices: &[f64]) -> Option<Spread> {
+    let v: Vec<f64> = prices.iter().copied().filter(|c| *c > 0.0).collect();
+    let (low, high) = v.iter().fold((f64::INFINITY, 0.0f64), |(lo, hi), c| (lo.min(*c), hi.max(*c)));
+    (v.len() >= 2).then(|| Spread { low, high, median: median(&v), count: v.len() })
+}
+
+/// Both ends in one unit: "0.3 to 2.5 div".
+pub fn range_text(low: f64, high: f64, rates: &Rates) -> String {
+    let of = |unit: f64, name: &str| format!("{} to {}{name}", num(low / unit), num(high / unit));
+    match (rates.divine.filter(|d| *d > 0.0), rates.small_exalt()) {
+        (Some(d), _) if rates.pick == PriceUnit::Divine || worth_a_divine(high, d) => of(d, " div"),
+        (_, Some(e)) => of(e, " ex"),
+        _ => of(1.0, "c"),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UnidRead {
+    Identify,
+    Unid,
+    Even,
+}
+
+/// Which way the numbers point, past half as much again.
+pub fn unid_read(unid: f64, spread: &Spread) -> UnidRead {
+    if spread.median >= unid * 1.5 {
+        UnidRead::Identify
+    } else if unid >= spread.median * 1.5 {
+        UnidRead::Unid
+    } else {
+        UnidRead::Even
+    }
+}
+
+impl UnidRead {
+    pub fn text(self) -> &'static str {
+        match self {
+            UnidRead::Identify => "The identified median is higher, but it counts every version once, not by how often it rolls: rough",
+            UnidRead::Unid => "Unid sells for more than the identified median: selling unid looks better",
+            UnidRead::Even => "Unid and the identified median are about the same: identify only if you want the gamble",
+        }
+    }
+}

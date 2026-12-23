@@ -1,0 +1,183 @@
+//! Plays the game's part and the player's: a window that answers Ctrl+C with an
+//! item's text, real key presses, and a clock on the pixels of the screen.
+//!
+//! `press <title> <items folder> <shots folder> <log word> <ready ms> -- <app> [args]`
+//! The app is started with its output read here; it's ready once a line has the
+//! log word (or after `ready ms` for one that prints nothing).
+//! It takes the keyboard and mouse: only for a machine nobody is using.
+use std::io::{BufRead, BufReader};
+use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::DataExchange::*;
+use windows::Win32::System::Memory::*;
+use windows::Win32::System::ProcessStatus::*;
+use windows::Win32::System::Threading::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCWSTR, w};
+
+static ITEM: Mutex<String> = Mutex::new(String::new());
+/// The game takes about this long to copy.
+const COPY_MS: u32 = 8;
+
+unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    unsafe {
+        match m {
+            WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => { SetTimer(Some(h), 7, COPY_MS, None); }
+            WM_TIMER if wp.0 == 7 => {
+                let _ = KillTimer(Some(h), 7);
+                let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
+                if OpenClipboard(Some(h)).is_ok() {
+                    let _ = EmptyClipboard();
+                    let g = GlobalAlloc(GMEM_MOVEABLE, text.len() * 2).unwrap();
+                    std::ptr::copy_nonoverlapping(text.as_ptr(), GlobalLock(g) as *mut u16, text.len());
+                    let _ = GlobalUnlock(g);
+                    let _ = SetClipboardData(13, Some(HANDLE(g.0)));
+                    let _ = CloseClipboard();
+                }
+            }
+            _ => return DefWindowProcW(h, m, wp, lp),
+        }
+        LRESULT(0)
+    }
+}
+
+fn press(keys: &[(VIRTUAL_KEY, bool)]) {
+    let list: Vec<INPUT> = keys.iter().map(|(k, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
+        wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { Default::default() } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
+    } } }).collect();
+    unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
+}
+
+/// The screen's pixels, as BGRA rows.
+fn grab(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
+    unsafe {
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let bmp = CreateCompatibleBitmap(screen, w, h);
+        let old = SelectObject(dc, bmp.into());
+        let _ = BitBlt(dc, 0, 0, w, h, Some(screen), x, y, SRCCOPY | CAPTUREBLT);
+        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+        let mut out = vec![0u8; (w * h * 4) as usize];
+        GetDIBits(dc, bmp, 0, h as u32, Some(out.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
+        SelectObject(dc, old);
+        let _ = DeleteObject(bmp.into());
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+        out
+    }
+}
+fn save(path: &str, x: i32, y: i32, w: i32, h: i32) {
+    let mut p = grab(x, y, w, h);
+    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
+    image::save_buffer(path, &p, w as u32, h as u32, image::ColorType::Rgba8).unwrap();
+}
+
+/// The app and every process it started: (working set, private) in MB.
+fn memory(root: u32) -> (u64, u64) {
+    use windows::Win32::System::Diagnostics::ToolHelp::*;
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).unwrap();
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut all = vec![];
+        let mut on = Process32FirstW(snap, &mut e).is_ok();
+        while on { all.push((e.th32ProcessID, e.th32ParentProcessID)); on = Process32NextW(snap, &mut e).is_ok() }
+        let _ = CloseHandle(snap);
+        let mut tree = vec![root];
+        let mut i = 0;
+        while i < tree.len() { let p = tree[i]; tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p).map(|a| a.0)); i += 1 }
+        let mut sum = (0, 0);
+        for pid in &tree {
+            let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, false, *pid) else { continue };
+            let mut c = PROCESS_MEMORY_COUNTERS_EX::default();
+            if GetProcessMemoryInfo(h, &mut c as *mut _ as *mut _, size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32).is_ok() {
+                sum.0 += c.WorkingSetSize as u64 >> 20;
+                sum.1 += c.PrivateUsage as u64 >> 20;
+            }
+            let _ = CloseHandle(h);
+        }
+        println!("memory: {} processes, working set {} MB, private {} MB", tree.len(), sum.0, sum.1);
+        sum
+    }
+}
+
+struct Kill(Child);
+impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let cut = a.iter().position(|x| x == "--").expect("-- <app>");
+    let (title, items, shots, word, wait) = (a[1].clone(), &a[2], a[3].clone(), a[4].clone(), a[5].parse::<u64>().unwrap());
+    let mut files: Vec<_> = std::fs::read_dir(items).expect("items").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
+    files.sort();
+    std::fs::create_dir_all(&shots).unwrap();
+    let (tx, rx) = mpsc::channel();
+    unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    std::thread::spawn(move || unsafe {
+        let wide: Vec<u16> = title.encode_utf16().chain([0]).collect();
+        let wc = WNDCLASSW { lpfnWndProc: Some(game), lpszClassName: w!("WokeGame"), hbrBackground: CreateSolidBrush(COLORREF(0x0040_3020)), ..Default::default() };
+        RegisterClassW(&wc);
+        let h = CreateWindowExW(Default::default(), w!("WokeGame"), PCWSTR(wide.as_ptr()), WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, None, None, None, None).unwrap();
+        let _ = SetForegroundWindow(h);
+        tx.send(h.0 as isize).unwrap();
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+    });
+    let h = rx.recv().unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    println!("screen {sw}x{sh}, stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
+    let start = Instant::now();
+    let mut app = Kill(Command::new(&a[cut + 1]).args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
+    let pid = app.0.id();
+    let (line, lines) = mpsc::channel();
+    let out = BufReader::new(app.0.stdout.take().unwrap());
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    let ready = loop {
+        let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
+        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(&word) => break Some(t - start), Ok(_) => {} Err(_) => break None }
+    };
+    match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
+    std::thread::sleep(Duration::from_millis(1500));
+    println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
+    memory(pid);
+    let mut times = vec![];
+    for (i, f) in files.iter().enumerate() {
+        *ITEM.lock().unwrap() = std::fs::read_to_string(f).unwrap();
+        // On the right half: the window stands left of the inventory.
+        unsafe { let _ = SetCursorPos(sw * 3 / 4 + (i as i32 % 5) * 9, sh / 2); }
+        std::thread::sleep(Duration::from_millis(150));
+        // A strip across the screen's middle, away from the mouse.
+        let strip = || grab(0, 60, sw * 2 / 3, 2);
+        let before = strip();
+        press(&[(VK_CONTROL, true)]);
+        std::thread::sleep(Duration::from_millis(30));
+        let t = Instant::now();
+        press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+        let (mut first, mut last, mut seen) = (None, None, before.clone());
+        while t.elapsed() < Duration::from_millis(900) {
+            let now = strip();
+            if now != seen { first.get_or_insert(t.elapsed()); last = Some(t.elapsed()); seen = now }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        let name = f.file_stem().unwrap().to_string_lossy().into_owned();
+        save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+        press(&[(VK_CONTROL, false)]);
+        unsafe { let _ = SetCursorPos(sw * 3 / 4 + 160, sh / 2 + 160); }
+        std::thread::sleep(Duration::from_millis(30));
+        unsafe { let _ = SetCursorPos(sw * 3 / 4 + 200, sh / 2 + 200); }
+        std::thread::sleep(Duration::from_millis(500));
+        let gone = strip() == before;
+        let ms = |d: Option<Duration>| d.map_or("never".into(), |d| format!("{:.0} ms", d.as_secs_f64() * 1000.));
+        println!("{name}: first pixel {}, fully shown {}, closes on moving away: {gone}", ms(first), ms(last));
+        if let Some(l) = last { times.push(l.as_secs_f64() * 1000.) }
+    }
+    memory(pid);
+    let first = times.first().copied().unwrap_or(0.);
+    times.sort_by(f64::total_cmp);
+    if !times.is_empty() { println!("fully shown: first check {first:.0} ms, middle {:.0} ms, slowest {:.0} ms of {}", times[times.len() / 2], times[times.len() - 1], times.len()) }
+}
