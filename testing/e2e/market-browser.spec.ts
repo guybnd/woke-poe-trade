@@ -152,32 +152,6 @@ test('the Prices tab lists every category and filters and sorts one', async ({ o
   expect(overlay.errors).toEqual([])
 })
 
-test('a separate Market window from a dev build folds back into one window with tabs', async ({ overlay, fakeApp }) => {
-  await overlay.boot({
-    patch: (config) => {
-      config.woke.version = 2
-      config.widgets = config.widgets.filter((w: { wmType: string }) => w.wmType !== 'woke-market' && w.wmType !== 'woke-market-tracker')
-      const id = Math.max(...config.widgets.map((w: { wmId: number }) => w.wmId)) + 1
-      const base = { wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 20, y: 12 } }
-      config.widgets.push(
-        { ...base, wmId: id, wmType: 'woke-market-tracker', wmTitle: 'Movers', view: 'watchlist', period: '24h', minChaos: 5, typeFilter: '', watchlist: [] },
-        { ...base, wmId: id + 1, wmType: 'woke-market', wmTitle: 'Market', category: 'Essence', sort: 'value', desc: true, unit: 'chaos', hideThin: false, corrupted: 'any' }
-      )
-      const menu = config.widgets.find((w: { wmType: string }) => w.wmType === 'menu')
-      menu.pinned = [id + 1, id]
-    }
-  })
-  fakeApp.clearReceived()
-  await overlay.page.evaluate(() => window.dispatchEvent(new Event('blur')))
-  const config = JSON.parse((await fakeApp.waitForReceived('CLIENT->MAIN::save-config')).contents as string) as
-    { widgets: Array<{ wmId: number, wmType: string, wmTitle: string, view?: string, priceCategory?: string, pinned?: number[] }> }
-  expect(config.widgets.some(w => w.wmType === 'woke-market')).toBe(false)
-  const market = config.widgets.find(w => w.wmType === 'woke-market-tracker')!
-  expect(market).toMatchObject({ wmTitle: 'Market', view: 'prices', priceCategory: 'Essence' })
-  expect(config.widgets.find(w => w.wmType === 'menu')?.pinned).toEqual([market.wmId])
-  expect(overlay.errors).toEqual([])
-})
-
 test('a Viscera tooltip lists each of its effects with its price', async ({ overlay }) => {
   const recorded = fs.readFileSync(new URL('../fixtures/http/poe.ninja/poe1/api/economy/current/dense/overviews.json', import.meta.url), 'utf8')
   const rows = [

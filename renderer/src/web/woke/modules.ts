@@ -330,23 +330,6 @@ export function setModuleOn (config: ConfigLike & { woke: WokeModulesConfig }, i
   config.woke.off = off
 }
 
-// Default titles that saved configs may still hold. A title you typed stays.
-const OLD_DEFAULT_TITLES: Record<string, string> = {
-  'woke-market-tracker|Market tracker': 'Market',
-  'woke-map-mods|Map mod checker': 'Map mods',
-  'woke-campaign|Campaign tracker': 'Campaign',
-  'woke-run-timer|Campaign run timer': 'Run timer',
-  'woke-runeshape-scan|Runeshape scan': 'Expedition Solver',
-  'woke-session-analytics|Session analytics': 'Sessions'
-}
-
-export function renameOldDefaultTitles (widgets: Array<{ wmType: string, wmTitle?: string }>) {
-  for (const w of widgets) {
-    const title = OLD_DEFAULT_TITLES[`${w.wmType}|${w.wmTitle}`]
-    if (title) w.wmTitle = title
-  }
-}
-
 export function ensureWokeConfig<T extends ConfigLike> (config: T): T & { woke: WokeModulesConfig } {
   // A new config needs none of Config.ts's one-time upgrades.
   config.woke ??= { setupDone: false, version: WOKE_CONFIG_VERSION, off: presetOff(PRESETS.find(p => p.id === FIRST_PRESET)!) }
