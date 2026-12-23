@@ -16,7 +16,8 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { DUST_ILVL, applyPresetChanges, defaultPresets, isNeverSinkDustTier, normalizePresets, presetBlocks } from '@/web/woke/loot-filter/presets'
+import { DUST_ILVL, applyPresetChanges, isNeverSinkDustTier, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
 
 const at84 = (quality: number) => ({ itemLevel: 84, quality, influences: 0, corruptionImplicits: 0 })
 const price = (type: string, name: string, chaos: number, variant = '', gaps = 0): PriceItem => ({ type, name, variant, chaos, gaps })

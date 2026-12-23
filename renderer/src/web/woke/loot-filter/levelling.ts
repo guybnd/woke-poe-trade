@@ -10,6 +10,7 @@
 //
 // Settings live in the Loot tab's catMode (numbers and `lv:` keys), so the
 // settings that load at startup don't grow (startup JS is at its budget).
+import { cond } from './filter-parts'
 import type { FilterCondition } from './parse'
 import type { CStep, CurrencySettings } from './currency-settings'
 import { isPoe2Loot } from './loot-game'
@@ -39,7 +40,6 @@ export const LV_GATES: ReadonlyArray<{ value: LvGate, label: string, note: strin
 
 type Mode = Pick<CurrencySettings, 'catMode'>
 const mode = (c: Mode) => c.catMode as Record<string, unknown>
-const cond = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) })
 
 export function lvGate (c: Mode): LvGate {
   const v = mode(c).lvgate

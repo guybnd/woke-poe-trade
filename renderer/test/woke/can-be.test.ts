@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canBeRows } from '@/web/woke/loot-filter/can-be'
 import type { DropUnique } from '@/web/woke/loot-filter/economy'
-import type { CStep } from '@/web/woke/loot-filter/currency-weights'
+import type { CStep } from '@/web/woke/loot-filter/currency-settings'
 
 const u = (name: string, chaos: number, extra: Partial<DropUnique> = {}): DropUnique => ({ name, chaos, tier: 4, counted: true, chase: false, out: false, ...extra })
 const step = (v: number): CStep => v >= 10 ? 4 : v >= 3 ? 3 : v >= 1 ? 2 : 1

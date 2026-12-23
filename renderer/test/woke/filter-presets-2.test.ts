@@ -11,11 +11,10 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { RULE_TYPE, ruleBlocks } from '@/web/woke/loot-filter/rules'
-import {
-  applyPresetChanges, cheapCards, cheapSplinters, cheapStacks, cheapUniqueBases, defaultPresets, mapTierCap,
-  normalizePresets, presetBlocks, presetsOn, toggleWeaponClass
-} from '@/web/woke/loot-filter/presets'
-import type { Presets, UniqueBreakdown } from '@/web/woke/loot-filter/presets'
+import { applyPresetChanges, cheapCards, cheapSplinters, cheapStacks, cheapUniqueBases, mapTierCap, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets, normalizePresets, presetsOn, toggleWeaponClass } from '@/web/woke/loot-filter/presets'
+import type { Presets } from '@/web/woke/loot-filter/presets'
+import type { UniqueBreakdown } from '@/web/woke/loot-filter/preset-rules'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 
 const NS = fs.readFileSync(path.join(FIXTURES, 'filters/neversink-presets.filter'), 'utf8')

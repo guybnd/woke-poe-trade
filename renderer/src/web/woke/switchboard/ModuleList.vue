@@ -68,8 +68,8 @@ const groups = computed(() => MODULE_GROUPS
   // The stash reader's module has its own row (StashReaderRow).
   .map(g => ({ ...g, modules: MODULES.filter(m => m.group === g.id && !m.optIn) })))
 
-// Clicking Economy 5 times in Settings shows the experimental rows, the AI
-// link (experimental.ts, loaded on the first click).
+// Clicking Economy 5 times in Settings shows the experimental row
+// (experimental.ts, loaded on the first click).
 function onGroupLabel (id: ModuleGroup, e: MouseEvent) {
   if (!props.showStatus || id !== 'economy' || !Host.isElectron) return
   if (experimentalUnlocked.value) return

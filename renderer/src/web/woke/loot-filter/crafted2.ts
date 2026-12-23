@@ -7,7 +7,7 @@
 // changes nothing in game. Its own file: own-lists2.ts loads late.
 export const CRAFTED2 = /^Legacy of |^Rune(forged|mastered) /
 export const craftedOnly2 = (name: string): boolean => CRAFTED2.test(name)
-// Their sections (own-lists2.ts category2, currency-weights.ts currencyItems).
+// Their sections (own-lists2.ts category2, priced-rows.ts currencyItems).
 export const CRAFTED_CATS: ReadonlySet<string> = new Set(['legacy2', 'uniqcraft2'])
 // Never on the ground, so never in a drops preview (the Loot tab's pile, the
 // Preview tab's).

@@ -14,7 +14,8 @@ import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { defaultPresets, priceGuard } from '@/web/woke/loot-filter/presets'
+import { defaultPresets } from '@/web/woke/loot-filter/presets'
+import { priceGuard } from '@/web/woke/loot-filter/preset-rules'
 import {
   FILTERS, PRECIOUS, SETUPS, allowedLoss, blockLook, breaches, compose, dropLook, facts, hostilePrices,
   isNeverSinkBlock, presets, source

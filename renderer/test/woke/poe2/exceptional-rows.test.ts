@@ -5,7 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { EXCEPTIONAL_KINDS, exceptionalKinds } from '@/web/woke/loot-filter/currency-weights'
+import { EXCEPTIONAL_KINDS, exceptionalKinds } from '@/web/woke/loot-filter/exceptional-uniques'
 
 beforeAll(setupPoe2Filter, 60000)
 afterAll(teardownPoe2Filter)

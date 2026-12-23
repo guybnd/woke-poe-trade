@@ -4,7 +4,8 @@
 // waystone rules and never compiles these.
 import { describe, it, expect } from 'vitest'
 import { PLAIN_MAP_STEPS, withPlainMapFloor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyCompiled, CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyCompiled } from '@/web/woke/loot-filter/loot-rules'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { FilterBlock, FilterDoc } from '@/web/woke/loot-filter/parse'

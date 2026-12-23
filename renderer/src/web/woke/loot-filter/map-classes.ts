@@ -28,7 +28,7 @@ export const NORMAL_MAP_CAT = 'mapnormal'
 export const normalMapTier = (name: string): number | null => { const m = /^Map \(Tier (\d+)\)$/.exec(name); return m ? Number(m[1]) : null }
 
 // Each kind's tint (Guy 2026-11-28): the card's fill from Normal up
-// (currency-weights.ts mapCard; plain maps stay white), the beam and the
+// (loot-looks.ts mapCard; plain maps stay white), the beam and the
 // minimap icon. Map icons are
 // always squares in the kind's tint (Guy: "always square with content
 // tint"). Red stays Tink's.
@@ -116,6 +116,9 @@ export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
   { from: 6, style: { text: [0, 0, 0, 255], border: [120, 120, 120, 255], background: [190, 190, 190, 255] } },
   { from: 1, style: { text: [180, 180, 180, 255], border: [70, 70, 70, 255], background: [0, 0, 0, 200] } }
 ]
+
+// A normal map's look by its tier, with the icon they all have.
+export const normalMapLook = (tier: number): StylePatch => ({ ...MAP_BANDS.find(b => tier >= b.from)!.style, icon: { size: 2, color: 'White', shape: 'Square' } })
 
 // Normal maps' Show it (Guy 2026-11-30, M2 style): From tier follows the
 // slider (the default), By price estimate judges each tier row by its price,
