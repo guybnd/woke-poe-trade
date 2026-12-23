@@ -1,1 +1,0 @@
-- PoE 2 price check: "identified on trade" on an unidentified unique whose price depends on its roll now opens the PoE 2 trade site, not the PoE 1 one.

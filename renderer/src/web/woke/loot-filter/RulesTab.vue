@@ -26,13 +26,13 @@
           <span :class="$style.groupTitle">Rules you made</span>
           <span class="w-faint text-xs">top of the filter, first one wins</span>
         </div>
-        <button v-for="r in config.rules" :key="r.id" class="w-focusable" :class="[$style.tierRow, { [$style.active]: r.id === editingRuleId, [$style.off]: !r.on || ruleProblem(r, ruleNames) }]"
+        <button v-for="r in config.rules" :key="r.id" class="w-focusable" :class="[$style.tierRow, { [$style.active]: r.id === editingRuleId, [$style.off]: !r.on || ruleProblem(r, ruleNames, kinds) }]"
           @click="editingRuleId = r.id" @contextmenu="ruleMenu($event, r)">
           <span :class="$style.tierName" :title="r.name">{{ r.name }}</span>
           <LabelPreview :text="r.conditions.find(c => c.key === 'BaseType')?.values[0] ?? r.name" :style-override="r.patch" :visibility="r.visibility" style="max-width: 100%; overflow: hidden;" />
           <span :class="$style.bases" class="w-trunc">
-            <span v-if="ruleProblem(r, ruleNames)" style="color: var(--w-warn);">{{ ruleProblem(r, ruleNames) }}</span>
-            <template v-else>{{ r.on ? '' : 'off · ' }}{{ ruleSummary(r) }}</template>
+            <span v-if="ruleProblem(r, ruleNames, kinds)" style="color: var(--w-warn);">{{ ruleProblem(r, ruleNames, kinds) }}</span>
+            <template v-else>{{ r.on ? '' : 'off · ' }}{{ ruleSummary(r, kinds) }}</template>
           </span>
         </button>
       </template>
@@ -284,7 +284,7 @@ import { CLUSTER_GROUP } from './rule-select'
 import type { RuleSelect, RulesCtx } from './rule-select'
 import { useRuleStacks } from './rule-stacks'
 import { useRuleTiers } from './rule-tiers'
-import { RULE_TYPE, nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
+import { RULE_TYPE, gameKinds, nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
 import type { OwnRule } from './rules'
 import { STACK_MAX, tierStack } from './stack'
 import type { LootFilterStore } from './store'
@@ -395,6 +395,7 @@ function baseTip (base: string) {
 const editingRule = computed(() => props.config.rules.find(r => r.id === editingRuleId.value) ?? null)
 // What a rule may name: the game refuses a whole filter over a name it doesn't know.
 const ruleNames = computed(() => nameCheck(props.store.doc.value))
+const kinds = gameKinds()
 
 function selectRules () {
   emit('clear-search')
