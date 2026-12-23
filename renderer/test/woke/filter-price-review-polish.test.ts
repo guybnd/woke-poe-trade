@@ -3,11 +3,13 @@
 // poe.ninja (the week's line, thin markets). Run with a PoE 1 card and a
 // PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootDivine, lootGame, lootPriceDiv } from '@/web/woke/loot-filter/loot-game'
 import { stepChanges } from '@/web/woke/loot-filter/history-words'
 import { DAY_MS, byJump, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'

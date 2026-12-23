@@ -8,6 +8,7 @@
 // trade, 160 listings), so the white rows keep a guess from trade instead.
 // The quality rows count their cheapest base there as a floor, marked est.
 // Rows never overlap. Below area level 68 the levelling rules decide.
+import { cond as cnd } from './filter-parts'
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
 
@@ -52,7 +53,6 @@ export interface FlaskRow {
   conds: FilterCondition[]
 }
 
-const cnd = (key: string, op: string, values: string[]): FilterCondition => ({ key, op, count: null, values } as FilterCondition)
 const PLAIN = [cnd('Mirrored', '', ['False']), cnd('Corrupted', '', ['False']), cnd('Rarity', '', ['Normal', 'Magic'])]
 // A magic one is left to its mods (Equipment's identified rules).
 const WHITE = [cnd('Mirrored', '', ['False']), cnd('Corrupted', '', ['False']), cnd('Rarity', '', ['Normal'])]
