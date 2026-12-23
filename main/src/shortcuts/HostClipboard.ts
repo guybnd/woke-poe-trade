@@ -54,10 +54,10 @@ export class HostClipboard {
 
   private async waitForItem (): Promise<string> {
     let textBefore = clipboard.readText()
-    const hadItem = isItem(textBefore)
-    // The item from last time would pass for the new one, so it goes for good.
-    if (hadItem) textBefore = ''
     const imageBefore = this.shouldRestore && !textBefore ? keepImage() : null
+    // The item from last time would pass for the new one, so it goes for good.
+    const hadItem = isItem(textBefore)
+    if (hadItem) textBefore = ''
     const restore = () => {
       if (!this.shouldRestore) return
       if (imageBefore) clipboard.writeImage(imageBefore)
