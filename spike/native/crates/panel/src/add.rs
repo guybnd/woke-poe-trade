@@ -54,7 +54,7 @@ impl Panel {
     fn on_map(&self) -> bool { self.item.category == Some(woke_core::parser::meta::ItemCategory::Map) }
 
     /// Anything with a rarity has mods the trade site can search for.
-    fn can_add(&self) -> bool {
+    pub(crate) fn can_add(&self) -> bool {
         self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
     }
     pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
