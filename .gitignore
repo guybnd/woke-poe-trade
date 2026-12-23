@@ -12,3 +12,5 @@ boot-index.json
 spend-ledger.jsonl
 daily-budget.json
 daily-budget.json.tmp
+worktree-claims/
+process-holds/
