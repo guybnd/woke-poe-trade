@@ -1,2 +1,3 @@
 - PoE 2 Net worth: Today, Per hour and Since last sync count items gained and lost only, as in PoE 1. Price changes on what you had are in their own Price moves row. Syncs saved before this keep their place on the chart but count as neither a gain nor a loss.
 - PoE 2 stash sync: a sync that used its share of the trade site's allowance waits up to 5 minutes and carries on by itself, counting down on the Net worth window, so most stashes are read in one go.
+- Loot filter, Price updates tab: Automatic, Ask about drops or Ask about every move saves by itself and works at once. It no longer marks the filter Unsaved, which held every price move back until you saved.

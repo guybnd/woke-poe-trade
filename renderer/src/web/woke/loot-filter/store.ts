@@ -36,7 +36,7 @@ import { lookChanges } from './look'
 import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
 import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
-import { describeStep, measureSteps, observe, settingsAt } from './timeline'
+import { describeStep, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
@@ -54,7 +54,7 @@ import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
 import { answerReview, lastUndo, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
-import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold, StepMove } from './step-hold'
+import type { PriceReview, ReviewAnswer, ReviewMode, ReviewUndo, StepHold, StepMove } from './step-hold'
 import { useMoveLog } from './move-log'
 import type { LoggedMove } from './move-log'
 import { publishActiveFilter } from './active-filter'
@@ -218,8 +218,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const moveKey = (m: PriceMove) => [m.type, m.base, m.from, m.to]
   // The look strip counts only while it changes something, so saves from
   // before it existed don't read as changed.
-  const presetsSig = () => {
-    const p = cfg().presets
+  // How prices update saves by itself (Guy's pick, 2026-12-23), so it isn't in
+  // here. withMode: as saves before that had it (adoptOldSave).
+  const presetsSig = (withMode: boolean) => {
+    const p = withMode ? cfg().presets : withoutPriceMode(cfg().presets)
     // Cluster prices count once you change them, like the look strip; keys
     // keep their order, so saves from before them still match.
     const drop = (k: string) => (k === 'look' && !lookChanges(p.look)) ||
@@ -227,24 +229,38 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
-  const extraSig = () => {
+  const extraSig = (withMode = false) => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(), presetList.value)
+    if (presetsOn(cfg().presets)) parts.push(presetsSig(withMode), presetList.value)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
-  const signature = () => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig()])
+  const signature = (withMode = false) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(withMode)])
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = () => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig() : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
+  const userSig = (withMode = false) => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(withMode) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])
   const savedEdits = ref(startSig())
+  // A save from when the Prices tab's choice still counted as a change: marked
+  // as today's saves are, so changing the choice doesn't read as unsaved.
+  let oldSaveChecked = false
+  function adoptOldSave () {
+    if (oldSaveChecked || cfg().presets.currency.review === undefined) return
+    const user = userSig()
+    const all = signature()
+    if (cfg().savedUserSig != null && cfg().savedUserSig === userSig(true)) cfg().savedUserSig = user
+    if (savedEdits.value === signature(true)) {
+      savedEdits.value = all
+      if (cfg().savedExtraSig != null) cfg().savedExtraSig = extraSig()
+    }
+    oldSaveChecked = savedEdits.value === all && (cfg().savedUserSig == null || cfg().savedUserSig === user)
+  }
   // woke: until a save records it, an old config counts as saved if its edits
   // match what the last save wrote.
   // The slider moved strictness and nothing saved it yet (Guy 2026-11-30).
@@ -587,6 +603,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         statuses.value = statuses.value.filter(s => !stale.has(s.edit.id))
       }
     }
+    adoptOldSave()
     priceMoved = c.outOfPlace
     doc.value = settleDoc(c.doc)
     publishActiveFilter(api)
@@ -787,6 +804,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (at < 0 || at > t.steps.length || at === t.at) return
     const part = settingsAt(t, at)
     const c = cfg()
+    // Only how prices update: just that goes back, so nothing reads as unsaved.
+    if (t.steps.slice(Math.min(at, t.at), Math.max(at, t.at)).every(onlyPriceMode)) {
+      putPriceMode(part.presets?.currency.review)
+      delete part.presets
+    }
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
     if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
@@ -796,6 +818,21 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     settled = copySettings()
     clearUndoToasts()
     rebuild()
+  }
+
+  function putPriceMode (mode: ReviewMode | undefined) {
+    const c = cfg().presets.currency
+    if (mode) c.review = mode
+    else delete c.review
+  }
+  // How prices update (the Prices tab, Guy's pick 2026-12-23): saved by itself
+  // and at work at once. A step of its own, so Undo takes back only this.
+  function setPriceMode (mode: ReviewMode) {
+    if ((cfg().presets.currency.review ?? false) === mode) return
+    settle()
+    putPriceMode(mode)
+    if (baseText.value != null) rebuild()
+    settle()
   }
 
   // Back to a copy taken earlier (an Alt+F card's own Undo). The change is
@@ -821,7 +858,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const unsavedSteps = computed(() => {
     const t = timeline.value
     const from = cfg().savedStepTs ?? 0
-    const out = t.steps.slice(0, t.at).filter(x => x.ts > from).map(x => ({ ts: x.ts, label: x.label })).reverse()
+    const out = t.steps.slice(0, t.at).filter(x => x.ts > from && !onlyPriceMode(x)).map(x => ({ ts: x.ts, label: x.label })).reverse()
     if (levelUnsaved()) out.unshift({ ts: -1, label: `Strictness: ${LEVEL_NAMES[cfg().savedLevel!] ?? '?'} → ${LEVEL_NAMES[cfg().neversink.level] ?? '?'}` })
     return out
   })
@@ -836,7 +873,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const before = copySettings()
     // A strictness the slider moved goes back too, without saving.
     const lvlBefore = levelUnsaved() ? cfg().neversink.level : null
-    restoreSettings(to)
+    // How prices update is saved already: it stays as you have it.
+    const { review } = cfg().presets.currency
+    const presets = withoutPriceMode(to.presets)
+    restoreSettings({ ...to, presets: review ? { ...presets, currency: { ...presets.currency, review } } : presets })
     if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true, keepMult: true }).catch(() => {})
     return () => {
       restoreSettings(before)
@@ -1649,6 +1689,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (cfg().activeProfile !== leaving || !switchProfileData(c, id)) return false
       // Taken from the profile, as on start.
       savedEdits.value = startSig()
+      oldSaveChecked = false
       settled = copySettings()
       lastSaved.value = null
       sourceChanged.value = false
@@ -1714,6 +1755,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     canUndoPrices,
     canUndoSoon,
     undoPrices,
+    setPriceMode,
     lockItem,
     unmovePrice,
     goToStep,

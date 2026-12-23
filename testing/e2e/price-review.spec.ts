@@ -247,6 +247,8 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(page.locator('[data-price-review-fold="later"]')).toBeVisible()
   // Review drops only: the sure rises leave the list; the doubtful one stays.
   await page.locator('[data-price-review-mode="drops"]').click()
+  // The choice saves by itself.
+  await expect(page.locator('[data-price-review-saved]')).toBeVisible()
   await expect(page.locator('[data-price-review-fold="up"]')).toHaveCount(0)
   await expect(second).toBeVisible()
   await overlay.snap(`${label} prices tab, review drops only`)

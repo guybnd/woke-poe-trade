@@ -6,6 +6,7 @@ import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { dayOf } from '@/web/woke/loot-filter/move-log'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
@@ -702,5 +703,99 @@ describe('own filter: Loot steps follow prices into the file', () => {
     for (let i = 0; i < 6; i++) await settled()
     expect(next.reviewCount.value).toBe(0)
     expect(where('Orb of Annulment')).toBe(applied)
+  })
+
+  // How prices update saves by itself (Guy's pick, 2026-12-23): it changes
+  // nothing in the file, so it never holds price moves back as an unsaved edit.
+  describe('how prices update saves by itself', () => {
+    const flush = async () => { await settled(); await settled() }
+    const start = () => ownOpened(false)
+
+    it('never reads as unsaved, and works at once', async () => {
+      const { store, config } = await start()
+      const file = host.files.get([...host.files.keys()].at(-1)!)
+      store.setPriceMode(true)
+      await flush()
+      expect(store.dirty.value).toBe(false)
+      expect(store.userDirty()).toBe(false)
+      expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+      const before = where('Orb of Annulment')
+      P.lookup.value = prices({ 'Orb of Annulment': 8 })
+      await flush()
+      expect(store.reviewCount.value).toBe(1)
+      expect(where('Orb of Annulment')).toBe(before)
+      // Back to Automatic: the waiting move goes into the file by itself.
+      store.setPriceMode(false)
+      await flush()
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(where('Orb of Annulment')).not.toBe(before)
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('leaves your other unsaved changes unsaved, and Discard keeps the choice', async () => {
+      const { store, config } = await start()
+      // The settings as every start of the app reads them.
+      config.presets = normalizePresets(config.presets)
+      await flush()
+      await store.save()
+      const file = host.files.get([...host.files.keys()].at(-1)!)
+      config.presets.currency.line = 7
+      await flush()
+      store.setPriceMode('drops')
+      await flush()
+      expect(store.userDirty()).toBe(true)
+      expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+      expect(store.unsavedSteps.value).toHaveLength(1)
+      expect(store.unsavedSteps.value[0].label).not.toMatch(/Price moves/)
+      store.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.review).toBe('drops')
+      expect(config.presets.currency.line).not.toBe(7)
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('Undo and Redo take only the choice back and forth, still nothing unsaved', async () => {
+      const { store, config } = await start()
+      config.presets.currency.palette = 'vivid'
+      await flush()
+      await store.save()
+      store.setPriceMode('drops')
+      await flush()
+      expect(store.lastStep.value).toBe('Price moves: Ask about drops')
+      store.undoStep()
+      await flush()
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(config.presets.currency.palette).toBe('vivid')
+      expect(store.dirty.value).toBe(false)
+      store.redoStep()
+      await flush()
+      expect(config.presets.currency.review).toBe('drops')
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('a filter saved before this, with the choice counted in, reads as saved', async () => {
+      const { store, config } = await start()
+      // As saves were marked: the choice among the presets.
+      const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+      const mark = (mode: boolean) => {
+        const p = JSON.parse(JSON.stringify(config.presets))
+        Object.assign(p, { look: undefined, clusterPrices: undefined, chancing: undefined })
+        if (!mode) delete p.currency.review
+        return hash(JSON.stringify([config.edits, 'null', config.priceTiers.on, [], config.rules, config.sourceName, config.sourceOnline, config.saveMode, p, ['own', config.neversink.level], null]))
+      }
+      store.setPriceMode('drops')
+      await store.save()
+      expect(config.savedUserSig).toBe(mark(false))
+      config.savedUserSig = mark(true)
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = make(() => config)
+      await next.load()
+      await flush()
+      expect(next.userDirty()).toBe(false)
+      next.setPriceMode(false)
+      await flush()
+      expect(next.userDirty()).toBe(false)
+      expect(next.dirty.value).toBe(false)
+    })
   })
 })
