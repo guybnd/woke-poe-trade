@@ -1,5 +1,6 @@
 //! The search box over the pages and what it finds (ItemSearchField.vue).
 use crate::find::{self, Found, Place};
+use crate::drops::Drop;
 use crate::ground::text_colour;
 use crate::look::*;
 use crate::model::Filter;
@@ -20,7 +21,7 @@ use woke_loot::style::{Colour, Patch};
 use woke_ui::text_input::{Field, FieldEvent, Paste};
 
 const RARITIES: [&str; 3] = ["Normal", "Magic", "Rare"];
-struct Hit { name: Str, art: Str, frame: &'static str, gear: bool, words: SharedString, look: Patch, hidden: bool, line: SharedString, title: String, place: Option<Place>, rule: Option<SharedString> }
+struct Hit { facts: Facts, name: Str, art: Str, frame: &'static str, gear: bool, words: SharedString, look: Patch, hidden: bool, line: SharedString, title: String, place: Option<Place>, rule: Option<SharedString> }
 type Key = ((u64, usize), String, usize);
 
 pub struct Finder {
@@ -80,7 +81,7 @@ impl Finder {
                 else if unique { format!("{} · ", i.name) } else if i.gear { format!("{rarity} · ") } else { String::new() };
             let place = got.rule.filter(|b| !b.kind.is_empty()).and_then(|r: &Block| { let (kind, tier) = find::origin(r, &f.cfg.edits); find::place(kind, tier, &r.conditions, Some(facts), &b.rows, b.game) });
             Hit {
-                name: i.name.clone(), art: if unique { i.name.clone() } else { i.base.clone() }, gear: i.gear, words: facts.base_type.as_ref().unwrap_or(&i.name).to_string().into(), look, hidden: got.hidden(), line: format!("{who}{hidden}{rule}").into(),
+                facts: facts.clone(), name: i.name.clone(), art: if unique { i.name.clone() } else { i.base.clone() }, gear: i.gear, words: facts.base_type.as_ref().unwrap_or(&i.name).to_string().into(), look, hidden: got.hidden(), line: format!("{who}{hidden}{rule}").into(),
                 frame: match i.sort { find::Sort::Unique => "unique", find::Sort::Gem => "gem", find::Sort::Currency => "currency", _ => "normal" },
                 title: if pasted { format!("{}, as you copied it", i.name) } else { format!("{}, as it drops in an area of level {}", i.name, find::AREA) }, place, rule: got.rule.filter(|b| !b.kind.is_empty()).map(|_| rule.into()),
             }
@@ -94,6 +95,11 @@ impl Finder {
         self.look(cx);
         let Some(h) = self.found.as_ref().and_then(|f| f.1.get(i)) else { return };
         self.open = false;
+        if self.p.nav.read(cx).tab == Tab::Preview {
+            // It lies on the ground there, and the box is ready for the next one.
+            let drop = Drop { label: h.words.to_string(), facts: h.facts.clone() };
+            return self.p.nav.update(cx, |n, cx| { n.search("".into(), cx); n.drop_item(drop, cx) });
+        }
         let (place, rule) = (h.place.clone(), h.rule.clone());
         match (place, rule) {
             (Some(p), _) => self.p.nav.update(cx, |n, cx| go(n, p, cx)),

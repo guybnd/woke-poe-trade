@@ -113,6 +113,7 @@ const RULES: &[Shot] = &[
     ("preview", &[Go(Tab::Preview, Loot::AlwaysOn)]),
     ("preview-real", &[Click(500., 108.)]),
     ("preview-menu", &[Right(300., 300.)]),
+    ("preview-pick", &[Key("escape"), Click(5., 400.), Type("grace"), Key("enter")]),
     ("history", &[Go(Tab::History, Loot::AlwaysOn)]),
     ("history-open", &[Click(400., 190.)]),
 ];
