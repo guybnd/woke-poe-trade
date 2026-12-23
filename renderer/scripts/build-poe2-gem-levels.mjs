@@ -2,41 +2,22 @@
 // 1, 5, 10, 15 and 20 (cost, cooldown, reservation, what it deals or does),
 // its lines that never change, its quality line (and the Gemling's extra one,
 // altQuality), and the supports GGG
-// recommends for it. From the game's own files (scripts/game-data/poe2-gems.mjs),
-// or with --repoe from RePoE's PoE 2 export of them
-// (https://repoe-fork.github.io/poe2/skill_gems.min.json and skills.min.json).
+// recommends for it. From the game's own files (scripts/game-data/poe2-gems.mjs).
 // Ctrl+Space's gem cards (search/poe2/cards.ts) show it, as PoE 1's gem
 // tooltips show their levels.
 //
-//   node scripts/build-poe2-gem-levels.mjs [--repoe]
-//
-// RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
-// RePoE's export has no Gemling quality lines (alt_quality_stats): a --repoe
-// build leaves every altQuality out.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+//   node scripts/build-poe2-gem-levels.mjs
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { wrapsOnto } from '../../scripts/game-data/poe2-gems.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/gem-levels.json')
-const CACHE = join(RENDERER, '.poe2-repoe-cache')
-const BASE = 'https://repoe-fork.github.io/poe2/'
 // The app's own PoE 2 item data: only gems it knows.
 const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
 // Every level a gem goes to without corruption, for the level table.
 export const LEVELS = Array.from({ length: 40 }, (_, i) => i + 1)
-
-async function cached (file) {
-  const path = join(CACHE, file)
-  if (!existsSync(path)) {
-    const res = await fetch(BASE + file, { signal: AbortSignal.timeout(300_000) })
-    if (!res.ok) throw new Error(`${file}: ${res.status}`)
-    mkdirSync(CACHE, { recursive: true })
-    writeFileSync(path, await res.text())
-  }
-  return JSON.parse(readFileSync(path, 'utf8'))
-}
 
 // "[Fire|Fire] Damage" -> "Fire Damage". A text over several lines is several
 // lines; empty ones are left out.
@@ -299,19 +280,14 @@ export function hoistRequires (gems) {
 
 async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'GEM').map(i => i.name))
-  const repoe = process.argv.includes('--repoe')
-  let src
-  if (repoe) src = { gems: await cached('skill_gems.min.json'), skills: await cached('skills.min.json') }
-  else {
-    const { openGame } = await import('../../scripts/game-data/game-data.mjs')
-    const { poe2Gems } = await import('../../scripts/game-data/poe2-gems.mjs')
-    const game = await openGame('poe2')
-    src = { ...await poe2Gems(game, LEVELS), version: game.version }
-  }
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { poe2Gems } = await import('../../scripts/game-data/poe2-gems.mjs')
+  const game = await openGame('poe2')
+  const src = await poe2Gems(game, LEVELS)
   const { requires, gems } = hoistRequires(readGems(src.gems, src.skills, known))
   const n = Object.keys(gems).length
-  if (n < 300) throw new Error(`only ${n} gems read: has the ${repoe ? 'export' : 'game data'} changed?`)
-  const source = repoe ? `${BASE}skill_gems.min.json + skills.min.json` : `the game's skill gem tables (${src.version})`
+  if (n < 300) throw new Error(`only ${n} gems read: has the game data changed?`)
+  const source = `the game's skill gem tables (${game.version})`
   const body = Object.entries(gems).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n    ')
   writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "levels": ${JSON.stringify(LEVELS)},\n${requires ? `  "requires": ${JSON.stringify(requires)},\n` : ''}  "gems": {\n    ${body}\n  }\n}\n`)
   console.log(`${n} gems, ${Object.values(gems).filter(g => g.levels).length} with levels, ${Object.values(gems).filter(g => g.supports).length} with supports -> ${OUT}`)
