@@ -1,9 +1,9 @@
-// The drop corpus (WOKEPOET-859, Guy's pick A on the NeverSink gap page):
-// real PoE 1 drops, from Guy's stash, his trade sales and the item fixtures,
-// each with the step it should land on. The real filter store builds the
-// filter a fresh profile gets (our own filter, Regular, Loot and Equipment
-// on, the safety net on) over a frozen price snapshot, saves it, and every
-// drop goes through the file the game would read.
+// The drop corpus (Guy's pick A on the NeverSink gap page): real PoE 1
+// drops, from Guy's stash, his trade sales and the item fixtures, each with
+// the step it should land on. The real filter store builds the filter a
+// fresh profile gets (our own filter, Regular, Loot and Equipment on, the
+// safety net on) over a frozen price snapshot, saves it, and every drop goes
+// through the file the game would read.
 //
 // A drop on another step fails with its name: either the filter broke, or
 // the change was meant and the drop's `expect` in

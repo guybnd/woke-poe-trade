@@ -1,7 +1,6 @@
-// The session card's totals as two rows of tiles (Guy's pick s1 B,
-// 2026-12-20): always the same ten, label over value, in the same places, so
-// Profit and Per hour never move. A value the night hasn't got is null (the
-// card draws a dash).
+// The session card's totals as two rows of tiles: always the same ten, label
+// over value, in the same places, so Profit and Per hour never move. A value
+// the night hasn't got is null (the card draws a dash).
 import { outOfMapsRows } from './story'
 import type { NightStory } from './story'
 import { HOUR_MS, MIN_NIGHT_RATE_MS, ratePerHour } from '../shared/per-hour'

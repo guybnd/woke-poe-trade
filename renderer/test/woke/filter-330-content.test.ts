@@ -1,5 +1,5 @@
-// 3.30 (Covens of Umbra) in our own loot filter lists (WOKEPOET-191): the
-// preview's drop table, the safety net and NeverSink 8.21's real filter.
+// 3.30 (Covens of Umbra) in our own loot filter lists: the preview's drop
+// table, the safety net and NeverSink 8.21's real filter.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { ITEM_BY_REF } from '@/assets/data'
 import { dropWindows, everyDrop, rollDrops, tableNames, THREADS } from '@/web/woke/loot-filter/drops'

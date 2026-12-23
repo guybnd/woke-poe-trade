@@ -119,7 +119,7 @@ describe('identified mods', () => {
         const facts = { name: row.name, baseType: row.name, itemClass: row.cls, rarity, itemLevel: 84, areaLevel: 83, width: row.width, height: row.height, identified: true, corrupted: false, corruptedMods: 0, mirrored: false, influences: [], socketGroups: [], quality: 0, memoryStrands: 0, fractured: false, synthesised: false, fated: false, anyEnchantment: false, crucibleTree: false, exarchTier: 0, eaterTier: 0, explicitModNames: names } as unknown as ItemFacts
         // Its score as the card counts it, the names the rules can't tell apart left out.
         const counted = itemMods(TABLE, row.cls, names, DEFAULT_SEED, w.mult).filter(x => listed.includes(x.name))
-        // A rare adds its base rank (Guy, 2026-11-29).
+        // A rare adds its base rank.
         const score = pts(w.mult[rarity === 'Rare' ? 'idr' : 'idm']) + (rarity === 'Rare' ? pts(w.mult[row.rank]) : 0) + counted.reduce((s, x) => s + x.pts, 0)
         const want = stepOf(Math.pow(2, score / 10) * (1 + 1e-9), w.need, w.loud)
         const res = matchItem(doc, facts)

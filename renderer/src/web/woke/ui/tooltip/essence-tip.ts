@@ -1,6 +1,6 @@
-// An essence's tooltip: the mod it forces on each slot (Guy's pick I6 in the
-// tooltip audit, 2026-11-25), from tips/essences.json (scripts/
-// build-essence-data.mjs, from the game's own files). Pure.
+// An essence's tooltip: the mod it forces on each slot, from
+// tips/essences.json (scripts/ build-essence-data.mjs, from the game's own
+// files). Pure.
 import type { TipLine, TipPart } from './tip-content'
 import { poe1Tags, tagPart } from './gear-groups'
 
@@ -31,8 +31,8 @@ export function essenceSections (groups: Array<[string[], string[], ('P' | 'S')?
   if (!groups?.length) return []
   return [[
     [part('Forces one of these, by slot:', 'label')],
-    // The slot words as tags with art (gear-groups.ts, Guy's pick 5C).
-    // Each with its prefix or suffix mark (Guy, 20 Dec: "isn't this a suffix").
+    // The slot words as tags with art (gear-groups.ts). Each with its prefix or
+    // suffix mark ("isn't this a suffix").
     ...groups.map(([slots, lines, affix]): TipLine => { const label = slotLabel(slots); return [{ ...tagPart(poe1Tags(label), `${label}: `), ...(affix ? { affix } : {}) }, part(lines.join(', '), 'mod')] })
   ]]
 }

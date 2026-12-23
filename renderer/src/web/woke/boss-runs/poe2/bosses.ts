@@ -8,7 +8,7 @@
 // - Entry: the fragment the fight takes, where it's known. Unknown entries
 //   keep profit hidden until you count the entry as free.
 // - Chances: none are public. Until you log kills, one unique a kill is
-//   spread evenly over the boss's list (pick A), marked as an estimate.
+//   spread evenly over the boss's list, marked as an estimate.
 import type { Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { GAME_PROFILES } from '../../game-profile'
 import type { Boss, BossDrop, BossEntry } from '../bosses'

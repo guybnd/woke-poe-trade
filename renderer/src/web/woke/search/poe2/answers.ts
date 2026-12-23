@@ -1,7 +1,7 @@
-// Ctrl+Space's PoE 2 answers that aren't items (WOKEPOET-803), a provider
-// (registry.ts): the next launch's countdown, the league's day, and PoE 2's
-// recipe (the Reforging Bench, Forgemaster's Bench from 1.0). The web search
-// is item-lookup/poe2/search.ts; PoE 1's own answers stay PoE 1's.
+// Ctrl+Space's PoE 2 answers that aren't items, a provider (registry.ts):
+// the next launch's countdown, the league's day, and PoE 2's recipe (the
+// Reforging Bench, Forgemaster's Bench from 1.0). The web search is
+// item-lookup/poe2/search.ts; PoE 1's own answers stay PoE 1's.
 import { GAME_PROFILES } from '../../game-profile'
 import { poe2LeagueStart } from '@/web/background/poe2/league-dates'
 import type { Lookup, LookupCard } from '../lookups/types'
@@ -65,7 +65,7 @@ export const poe2Answers: Lookup = (query, ctx) => {
 }
 
 // PoE 2 has no vendor recipes: three items make one at the Reforging Bench
-// (poe2wiki, 2026-11-30).
+// (poe2wiki).
 const REFORGE: LookupCard = {
   id: 'poe2:reforge',
   group: 'Vendor recipes',

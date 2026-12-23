@@ -1,5 +1,5 @@
 // A unique tooltip's Foulborn swap, Vestigial implicit and the cards that
-// give it (tooltip audit picks I2, I3), on the real tooltip data.
+// give it, on the real tooltip data.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

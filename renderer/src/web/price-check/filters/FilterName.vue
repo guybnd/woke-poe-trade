@@ -1,11 +1,11 @@
 <template>
-  <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name, then the search's
-       switches and quiet facts about the item. Its numbers stack at the right, beside both. -->
+  <!-- woke: two lines (then the compact pick A of Dec 12): the name, then the search's switches and quiet
+       facts about the item. Its numbers stack at the right, beside both. -->
   <div class="filter-name w-poe-head">
     <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
         <!-- woke: with a Generic/Base choice, clicking the name switches it: the category, or this base type. -->
-        <!-- woke: a cluster jewel's title picks another size and type (WOKEPOET-366). -->
+        <!-- woke: a cluster jewel's title picks another size and type. -->
         <cluster-type-pick v-if="clusterSize && stats" :item="item" :filters="filters" :stats="stats" :own-size="clusterSize" />
         <button v-else-if="filters.searchRelaxed" type="button" class="filter-name-label filter-name-cycle" data-scope-cycle
           :data-rarity="titleRarity" :title="scopeTitle" :data-goto-spot="filters.searchRelaxed.magicGroup ? 'magic-base' : undefined"
@@ -16,15 +16,15 @@
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
         <span v-if="baseName" class="filter-name-base" :title="baseName">{{ baseName }}</span>
       </div>
-      <!-- woke: one tile per socket colour, each "at least this many" (Guy's pick B), beside the Links box;
-           on the name's line, so the switches under it keep their words (Guy, 23 Dec). -->
+      <!-- woke: one tile per socket colour, each "at least this many", beside the Links box; on the name's
+           line, so the switches under it keep their words. -->
       <div v-if="filters.socketColours" class="filter-name-colours">
         <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
           <filter-btn-numeric :limit="NUMERIC_LIMITS.sockets"
             :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
         </span>
       </div>
-      <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
+      <!-- woke: poe.ninja's mark sits in the window's title bar, out of the header. -->
       <Teleport defer to="#price-window [data-pc-title-ninja]">
         <span class="filter-name-ninja"><slot name="ninja" /></span>
       </Teleport>
@@ -36,7 +36,7 @@
           class="filter-name-corrupted" :class="{ on: filters.searchRelaxed.disabled }"
           :title="filters.searchRelaxed.disabled ? 'Searching this size only. Click to search every size.' : 'Searching every size. Click to search this size only.'"
           @click="setScope(filters.searchRelaxed.disabled ? 'generic' : 'base')">{{ filters.searchRelaxed.disabled ? 'This size' : 'Any size' }}</button>
-        <!-- woke: a caption over the corrupted and rarity chips says what their "Not" and "Any" are about (Guy's pick B, 16 Dec). -->
+        <!-- woke: a caption over the corrupted and rarity chips says what their "Not" and "Any" are about. -->
         <button v-if="filters.corrupted" type="button" data-corrupted-chip data-caption="Corrupted"
           class="filter-name-corrupted" :class="{ on: filters.corrupted.search !== 'any' }" :data-search="filters.corrupted.search"
           :title="filters.corrupted.twice
@@ -53,7 +53,7 @@
         </button>
         <filter-btn-logical v-if="searchSub"
           :filter="searchSub" :text="searchSub.name ?? searchSub.baseType!" />
-        <!-- woke: a Valdo map's reward is on the Valdo strip (ValdoStrip.vue), not here too (Guy: "why twice?"). -->
+        <!-- woke: a Valdo map's reward is on the Valdo strip (ValdoStrip.vue), not here too ("why twice?"). -->
         <template v-if="filters.influences">
           <span v-for="influence of filters.influences" :key="influence.value" class="filter-name-influence" :title="influence.value">
             <filter-btn-logical :filter="influence" :text="influence.value" :aria-label="influence.value" :img="`/images/influence-${influence.value}.png`" />
@@ -82,11 +82,11 @@
           :filter="filters.split" :text="t(filters.split.disabled ? 'item.not_split' : 'item.split')" />
       </div>
       <!-- woke: quiet facts (loot filter mark, dust) ride the switches' row instead of a
-           line of their own (Guy's compact pick A, Dec 12). -->
+           line of their own. -->
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
     </div>
-    <!-- woke (Guy's pick C, 22 Dec): the numbers in one column of slim chips at the right,
-         three of them as tall as the name and switch lines; a fourth starts a second column. -->
+    <!-- woke: the numbers in one column of slim chips at the right, three of them as tall as the
+         name and switch lines; a fourth starts a second column. -->
     <div class="filter-name-tiles">
       <!-- woke: right-click Links to show or hide the socket colour tiles. -->
       <span v-if="filters.linkedSockets" class="filter-name-links" data-links-tile data-goto-spot="links-box"
@@ -112,7 +112,7 @@
       <span v-if="usesBox" data-uses-box data-goto-spot="uses-box"
         title="Uses left: tablets with this many uses or more."><filter-btn-numeric :limit="NUMERIC_LIMITS.uses"
         :filter="usesBox" name="Uses ≥" /></span>
-      <!-- woke (Guy, Dec 22-23): one level chip. Its label switches on and off; with both sides, a small ⇄
+      <!-- woke (Dec 22-23): one level chip. Its label switches on and off; with both sides, a small ⇄
            swaps item level (at least) and level requirement (at most). -->
       <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
         :title="levelTitle"><filter-btn-numeric @swap="levelSwap"
@@ -295,7 +295,7 @@ export default defineComponent({
         ? 'Level requirement: items that need this level or lower.'
         : 'Item level: items of this level or higher.'
     })
-    // ⇄: the other side, on if this one was. The label only switches on and off (Guy, 23 Dec).
+    // ⇄: the other side, on if this one was. The label only switches on and off.
     function levelSwap (wasDisabled: boolean) {
       const { itemLevel, requiredLevel } = props.filters
       if (!itemLevel || !requiredLevel) return
@@ -331,7 +331,7 @@ export default defineComponent({
     })
 
     const rarityChip = computed(() => hasRarityChip(props.item))
-    // The title takes the colour of the rarity the chip searches (Guy, 21 Dec): Normal white, Magic blue.
+    // The title takes the colour of the rarity the chip searches: Normal white, Magic blue.
     const titleRarity = computed(() => {
       const r = props.filters.rarity
       if (!rarityChip.value || !r || r.disabled) return props.item.rarity
@@ -345,7 +345,7 @@ export default defineComponent({
       let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
       // The box's own edits: remembered, so the box isn't made anew mid-typing.
       // Corrupted is never changed here: exceptional bases hold more sockets
-      // uncorrupted (Guy, 22 Dec).
+      // uncorrupted.
       const changed = () => {
         const row = find()
         if (row && boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
@@ -437,7 +437,7 @@ export default defineComponent({
 }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
 /* Facts about the item (Filter, dust), small and quiet, at the right end of the switches'
-   line, against the number boxes (Guy, 23 Dec); gone when there are none. */
+   line, against the number boxes; gone when there are none. */
 .filter-name-facts {
   display: flex;
   flex: 0 1 auto;
@@ -547,9 +547,9 @@ export default defineComponent({
   gap: 6px;
 }
 .filter-name-chips:empty { display: none; }
-/* The caption over a chip (data-caption): small, quiet, centred above it (Guy's pick D+A, 16 Dec).
-   It sits in the chip's own grid, in a row with no height drawn above the border, so the chip
-   is at least as wide as its caption: "Corrupted" over a short "Not" ran into "Rarity". */
+/* The caption over a chip (data-caption): small, quiet, centred above it (Guy's pick D+A). It sits
+   in the chip's own grid, in a row with no height drawn above the border, so the chip is at least
+   as wide as its caption: "Corrupted" over a short "Not" ran into "Rarity". */
 /* The room goes on the whole line, so the number tiles stay level with the chips. */
 .filter-name-line2:has(> .filter-name-chips > [data-caption]) { padding-top: calc(11px * var(--w-text-scale, 1)); }
 .filter-name-chips:has(> [data-caption]) { row-gap: calc(15px * var(--w-text-scale, 1)); }
@@ -599,8 +599,8 @@ export default defineComponent({
 .filter-name-corrupted-labels > span { grid-area: 1 / 1; visibility: hidden; }
 .filter-name-corrupted-labels > span.shown { visibility: visible; }
 .filter-name-corrupted:hover { color: var(--w-fg); }
-/* A chip that narrows the search is lit, one that doesn't is dim (Guy, 14 Dec):
-   Corr is red, every other narrowing chip lit like a toggle. The game look is in ui/controls.css. */
+/* A chip that narrows the search is lit, one that doesn't is dim: Corr is red, every other narrowing
+   chip lit like a toggle. The game look is in ui/controls.css. */
 .filter-name-chips > .filter-name-corrupted:not(.on) { color: var(--w-faint); }
 .filter-name-chips > .filter-name-corrupted:not(.on):hover { color: var(--w-fg); }
 .filter-name-corrupted.on {
@@ -630,7 +630,7 @@ export default defineComponent({
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: auto auto;
-  /* One or two keep the switches' size: the first level with the name, the second with the switches (Guy, 23 Dec). */
+  /* One or two keep the switches' size: the first level with the name, the second with the switches. */
   align-content: space-between;
   gap: 2px 4px;
   min-width: 0;

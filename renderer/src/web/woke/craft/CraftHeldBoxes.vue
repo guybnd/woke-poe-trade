@@ -1,6 +1,6 @@
 <template>
   <!-- The two boxes on the right while the held currency has results of its own
-       (Guy, 24 Dec, layout A): same places and sizes as Prefixes and Suffixes. -->
+       (layout A): same places and sizes as Prefixes and Suffixes. -->
   <template v-if="corrupting">
     <div :class="[css.side, css.box]" data-craft-box data-craft-outcomes>
       <div :class="css.sideHead"><span>What {{ corrupting.what }} can do</span><span class="w-dim" :class="css.small" data-craft-each>{{ corrupting.each === 1 ? 'always' : `each ${pct(corrupting.each)}` }} <i :class="css.help" :title="corrupting.why">?</i></span></div>

@@ -55,7 +55,7 @@ export interface ItemFacts {
   exarchTier?: number
   eaterTier?: number
   // 3.30's drop tier of unidentified magic and rare gear (UnidentifiedItemTier).
-  // The copy doesn't show it yet (WOKEPOET-153), so it stays unknown there.
+  // The copy doesn't show it yet, so it stays unknown there.
   unidentifiedItemTier?: number
   corruptedMods?: number
   enchantmentPassiveNum?: number

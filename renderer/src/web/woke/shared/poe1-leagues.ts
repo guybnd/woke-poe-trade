@@ -1,9 +1,9 @@
 // PoE 1 challenge leagues and when they opened (ms, UTC), oldest first. GGG's
 // league list names only the leagues running now, so the past ones are a
 // table here (dates from poewiki's events table). Add each new league: until
-// then a new league still finds the newest one here as its last league.
-// Read by "same day, last league" on the price history chart (WOKEPOET-912).
-// PoE 2 has its own table (background/poe2/league-dates.ts POE2_LEAGUES).
+// then a new league still finds the newest one here as its last league. Read
+// by "same day, last league" on the price history chart. PoE 2 has its own
+// table (background/poe2/league-dates.ts POE2_LEAGUES).
 
 export interface LeagueDates { name: string, start: number }
 

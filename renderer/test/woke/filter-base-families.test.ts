@@ -1,4 +1,4 @@
-// Base families on Base ranks (Guy, 2026-11-28): read from the item art.
+// Base families on Base ranks: read from the item art.
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'

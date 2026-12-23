@@ -4,8 +4,8 @@
       :style="{ opacity: solid ? 1 : pin.opacity / 100, zoom: pinScale * uiSize / 10000 }">
       <!-- While you play the head is the icon and title only; with the mouse on
            the pin its controls fade in, in space the head always keeps for them,
-           and the half-moon's slider takes the title's place (polish round 2,
-           pick A): nothing in or under the pin moves. -->
+           and the half-moon's slider takes the title's place (polish round 2):
+           nothing in or under the pin moves. -->
       <div :class="[$style.head, { [$style.showCtrls]: showControls, [$style.sliding]: sliderOpen }]"
         title="Drag to move. It keeps one spot in towns and hideouts and another everywhere else."
         @pointerdown="startDrag">

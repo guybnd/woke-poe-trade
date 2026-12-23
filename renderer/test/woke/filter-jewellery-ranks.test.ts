@@ -1,8 +1,8 @@
-// Guy 2026-12-17: rings, belts and amulets are worth their mods, so nearly
-// every one is a rank 1 crafting base in both games. Only the low ones sit at
-// rank 2: Iron and Paua Ring (and PoE 2's Emerald and Lazuli, Guy's Base ranks
-// page 2026-12-17), and the regen amulets (Coral and Paua in PoE 1,
-// Crimson and Azure in PoE 2). Exotic bases keep their own lanes.
+// Rings, belts and amulets are worth their mods, so nearly every one is a rank
+// 1 crafting base in both games. Only the low ones sit at rank 2: Iron and
+// Paua Ring (and PoE 2's Emerald and Lazuli), and the regen amulets (Coral and
+// Paua in PoE 1, Crimson and Azure in PoE 2). Exotic bases keep their own
+// lanes.
 import { describe, expect, it } from 'vitest'
 import table from '@/web/woke/loot-filter/base-ranks.json'
 import table2 from '@/web/woke/loot-filter/poe2/shadow/base-ranks2.json'

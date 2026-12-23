@@ -1,6 +1,6 @@
-// Guy's rule: every row naming an item shows the item tooltip on hover. The
-// fake-game tests check what they render (testing/e2e/tip-audit.ts), finding
-// rows by `data-item-tip`; this checks the source for what they can't see.
+// Every row naming an item shows the item tooltip on hover. The fake-game
+// tests check what they render (testing/e2e/tip-audit.ts), finding rows by
+// `data-item-tip`; this checks the source for what they can't see.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'

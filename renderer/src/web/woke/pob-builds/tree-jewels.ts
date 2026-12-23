@@ -1,6 +1,6 @@
-// Jewels in the passive tree (WOKEPOET-205): what sits in each socket, the
-// ring of a jewel with a radius, and the passives inside a ring that the
-// jewel changes (Timeless jewels and the radius uniques).
+// Jewels in the passive tree: what sits in each socket, the ring of a jewel
+// with a radius, and the passives inside a ring that the jewel changes
+// (Timeless jewels and the radius uniques).
 import type { TreeNode } from './passive-tree'
 import type { PobItem } from './widget'
 

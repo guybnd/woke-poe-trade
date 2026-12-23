@@ -1,5 +1,5 @@
-// Round amounts of a currency in chaos and divines, for the search detail pane
-// (Guy's pick B, 2026-11-14).
+// Round amounts of a currency in chaos and divines, for the search detail
+// pane.
 
 export interface ConversionRow {
   amount: number

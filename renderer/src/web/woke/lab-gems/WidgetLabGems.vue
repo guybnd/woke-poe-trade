@@ -14,8 +14,8 @@
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Lab gems'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="30rem">
-      <!-- Guy's pick A (2026-12-20): the two switches are pressed-look icon
-           buttons at the right of the tab row; their hover keeps the words. -->
+      <!-- The two switches are pressed-look icon buttons at the right of the
+           tab row; their hover keeps the words. -->
       <template #tabs>
         <div :class="$style.tabRow">
           <WTabs v-model="config.view" :options="[{ value: 'color', label: 'Colour roll' }, { value: 'specific', label: 'Specific gem' }]" />
@@ -61,9 +61,9 @@
 
       <WSkeleton v-if="!snapshot" :rows="8" />
       <template v-else-if="config.view === 'color'">
-        <!-- Guy's pick A (2026-12-20): socket colours for heads, the best cell per
-             colour in the gold box, orbs on every value, the row you bring on the
-             gold edge of a picked row. -->
+        <!-- Socket colours for heads, the best cell per colour in the gold box,
+             orbs on every value, the row you bring on the gold edge of a picked
+             row. -->
         <div class="w-row w-row--head" :class="$style.stateGrid" title="Colour-roll EV for each level / quality you could bring">
           <span>Bring</span>
           <span v-for="c in (['r', 'g', 'b'] as const)" :key="c" class="text-right" :aria-label="COLOR_NAMES[c]"><SocketDots :colours="[c]" /></span>
@@ -98,9 +98,8 @@
         <WEmpty v-if="!picks.length" :art="{ mechanic: 'lab' }">No gems match these filters.</WEmpty>
         <template v-else>
           <div class="w-row w-row--head" :class="$style.pickGrid"><span /><span /><span>Base gem</span><span class="text-right">Base</span><span class="text-right">Value</span><span class="text-right">Profit</span></div>
-          <!-- Guy's pick A (2026-12-20): the fold caret leads the row; opened, the
-               versions sit on a bronze guide line, the one that makes the Value
-               marked "best". -->
+          <!-- The fold caret leads the row; opened, the versions sit on a bronze
+               guide line, the one that makes the Value marked "best". -->
           <template v-for="p in picks" :key="p.baseName">
             <button class="w-row w-full text-left" :class="$style.pickGrid" :aria-expanded="expanded === p.baseName" @click="toggle(p.baseName)"
               @contextmenu="gemMenu($event, p.baseName)">

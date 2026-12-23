@@ -1,7 +1,7 @@
-// PoE 2 parity hunt (12 Dec 2026), price check: weapon elemental damage lines,
-// physical maces/flails/talismans, Vaal Orb enchantments, the open-affix row,
-// magic tablets, Mageblood's charm slots and the Sanctified chip on the base
-// preset. Each on a real PoE 2 copy, with PoE 1 checked unchanged.
+// PoE 2 parity hunt, price check: weapon elemental damage lines, physical
+// maces/flails/talismans, Vaal Orb enchantments, the open-affix row, magic
+// tablets, Mageblood's charm slots and the Sanctified chip on the base preset.
+// Each on a real PoE 2 copy, with PoE 1 checked unchanged.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadGameData, fixture, parseItem } from '../../helpers/game-data'

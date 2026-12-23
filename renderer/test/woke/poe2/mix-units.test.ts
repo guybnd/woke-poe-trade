@@ -1,6 +1,6 @@
-// PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): under 1c reads in
-// exalts, 1c and up in chaos, a divine and up in divines. Exalted and Divines
-// keep one unit; PoE 1 has no exalt rate and is unchanged.
+// PoE 2 with Chaos picked mixes by size: under 1c reads in exalts, 1c and up
+// in chaos, a divine and up in divines. Exalted and Divines keep one unit;
+// PoE 1 has no exalt rate and is unchanged.
 import { afterEach, describe, expect, it } from 'vitest'
 import { formatChaos, formatPrice } from '@/web/woke/ui/format'
 import { exaltFor, setDivineRate, setExaltRate, setSmallUnitPick } from '@/web/woke/ui/small-unit'

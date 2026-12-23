@@ -1,7 +1,7 @@
-// The trade allowance card's words and numbers (Guy's picks, 2026-12-08:
-// hover D2 by tool + item types, act A2 advice with buttons plus his item type
-// chart with Exclude, lock L2 the error says why). Pure: the snapshot comes
-// from main (main/src/woke/trade-allowance.ts).
+// The trade allowance card's words and numbers (hover D2 by tool + item types,
+// act A2 advice with buttons plus his item type chart with Exclude, lock L2
+// the error says why). Pure: the snapshot comes from main
+// (main/src/woke/trade-allowance.ts).
 import type { WokeTradeAllowance, WokeTradeAllowanceKind, WokeTradeAllowanceWindow, WokeTradeCalls, WokeTradeUsage } from '@ipc/woke-ops'
 
 export type AllowanceKind = 'search' | 'fetch'
@@ -158,8 +158,8 @@ export function cardFor (a: WokeTradeAllowance, kind: AllowanceKind, labels: Lab
   return { kind, label: KIND_LABEL[kind], window: w, level, clearsIn, blockedFor, tools, types, advice, tips, syncShare: ours ? sync / ours : 0 }
 }
 
-// The lockout's why (pick L2): "16 searches in 60 s (limit 15): 11 price
-// checks, 4 stash sync, 1 other." Null when nothing's known.
+// The lockout's why: "16 searches in 60 s (limit 15): 11 price checks, 4
+// stash sync, 1 other." Null when nothing's known.
 export function lockWhy (a: WokeTradeAllowance | null): { line: string, sync: number } | null {
   const kind = worstKind(a)
   if (!a || !kind) return null

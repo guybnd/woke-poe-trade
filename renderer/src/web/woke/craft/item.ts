@@ -182,7 +182,7 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
 }
 
 /** Each item mod with the data's mod it is, where the data has it, and that
- *  mod's tier: the card, the lists and the rolls then say the same one (Guy, 24 Dec). */
+ *  mod's tier: the card, the lists and the rolls then say the same one. */
 export function matchMods (item: CraftItem, pool: ModPool): CraftItem {
   return {
     ...item,

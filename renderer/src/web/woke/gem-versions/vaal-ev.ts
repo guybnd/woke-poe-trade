@@ -1,7 +1,6 @@
-// What a Vaal Orb on a max-level, 20% gem is worth on average (Guy,
-// 2026-11-21: from a 20/20, and 3/20 for exceptional supports). Odds are the community's, GGG has published none: four
-// results at 25% each, no change, the Vaal form, level +1 or -1, quality
-// +1 to +10 or -1 to -10 (cap 23). Prices come from the poe.ninja versions.
+// What a Vaal Orb on a max-level, 20% gem is worth on average (from a 20/20, and 3/20 for exceptional supports). Odds
+// are the community's, GGG has published none: four results at 25% each, no change, the Vaal form, level +1 or -1,
+// quality +1 to +10 or -1 to -10 (cap 23). Prices come from the poe.ninja versions.
 import { cheapestRow } from '../shared/price-row'
 import type { GemVersion } from './versions'
 
@@ -97,7 +96,7 @@ export function vaalEv (rows: GemVersion[], vaalOrb: number | null, hasVaalForm:
     out[0].label = 'No change · no Vaal form'
   }
   add('level-up', `Level ${level + 1}`, 0.125, corruptedPrice(rows, false, level + 1, quality))
-  // Guy (2026-11-21): a lost level is a loss, worth a corrupted level 1.
+  // A lost level is a loss, worth a corrupted level 1.
   add('level-down', `Level ${level - 1}`, 0.125, atLeast(rows, 1, quality))
 
   // Quality: each of the 20 steps (+1..+10, -1..-10) equally likely.

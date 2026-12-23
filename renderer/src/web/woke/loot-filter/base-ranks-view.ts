@@ -1,6 +1,6 @@
-// Base ranks, the paper doll (Guy's pick B, 2026-12-01): which bases a view
-// shows, in what order, and which moves a rank choice makes. Kept apart from
-// BaseRanks.vue so it can be tested.
+// Base ranks, the paper doll: which bases a view shows, in what order, and
+// which moves a rank choice makes. Kept apart from BaseRanks.vue so it can
+// be tested.
 import type { GearMove } from './gear-drop'
 import { isPoe2Loot } from './loot-game'
 
@@ -130,9 +130,9 @@ export function catsOf (slot: string | null, kind: string | null): string[] | nu
   return v.doll.find(d => slotKey(d.key) === slot)?.cats ?? v.groups.find(g => g.key === slot)?.cats ?? null
 }
 
-// PoE 2's weapon kinds (Guy 2026-12-12: the doll's weapon slot and most kind
-// tiles were empty, PoE 1's "One-Handed Sword" isn't a PoE 2 category). Off
-// hands: shields, bucklers and foci share the right hand cell.
+// PoE 2's weapon kinds (the doll's weapon slot and most kind tiles were
+// empty, PoE 1's "One-Handed Sword" isn't a PoE 2 category). Off hands:
+// shields, bucklers and foci share the right hand cell.
 export const ONE_HAND2 = ['Dagger', 'One Hand Sword', 'One Hand Axe', 'One Hand Mace', 'Flail', 'Spear', 'Sceptre', 'Wand', 'TrapTool']
 export const TWO_HAND2 = ['Bow', 'Crossbow', 'Staff', 'Warstaff', 'Talisman', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace']
 const WEAPONS2 = [...ONE_HAND2, ...TWO_HAND2]

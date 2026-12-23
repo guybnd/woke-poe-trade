@@ -1,7 +1,7 @@
-// Every PoE 2 stackable Ctrl+Space lists has its tooltip text (Guy, 22 Dec:
-// Wombgifts showed only their name). A Wombgift has no CurrencyItems row:
-// its text is its BrequelFruitRewardTypes row (scripts/game-data/poe2-item-text.mjs).
-// Also the card's poe.ninja row for an item poe.ninja doesn't list.
+// Every PoE 2 stackable Ctrl+Space lists has its tooltip text (Wombgifts showed only
+// their name). A Wombgift has no CurrencyItems row: its text is its
+// BrequelFruitRewardTypes row (scripts/game-data/poe2-item-text.mjs). Also the card's
+// poe.ninja row for an item poe.ninja doesn't list.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

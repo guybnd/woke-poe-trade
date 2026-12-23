@@ -1,9 +1,8 @@
-// PoE 2 gems can gain a level from corruption ("+1 Level from Corruption").
-// The trade site has no filter for it: its Gem Level counts it in (a live
-// Falling Thunder listing "19 Levels from Gem" + "+1 Level from Corruption"
-// matched gem_level min 20, 22 Dec). So the price check searches the total
-// level, and each listing shows its corruption part ("20 +1").
-// Real items: Guy's Falling Thunder (18 + 1, Twice Corrupted) and the live listing's properties.
+// PoE 2 gems can gain a level from corruption ("+1 Level from Corruption"). The trade site has
+// no filter for it: its Gem Level counts it in (a live Falling Thunder listing "19 Levels from
+// Gem" + "+1 Level from Corruption" matched gem_level min 20). So the price check searches the
+// total level, and each listing shows its corruption part ("20 +1"). Real items: Guy's Falling
+// Thunder (18 + 1, Twice Corrupted) and the live listing's properties.
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, loadGameData, parseItem } from '../../helpers/game-data'

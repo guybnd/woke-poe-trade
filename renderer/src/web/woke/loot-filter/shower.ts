@@ -17,7 +17,7 @@ export interface ShownDrop {
   // The block itself: a Loot step rule's click opens the item's own row.
   block?: FilterBlock
   // Shown by a levelling rule (below maps), not by its price or the
-  // strictness (Guy 2026-11-29: Preview should say so).
+  // strictness (Preview should say so).
   levelling?: boolean
 }
 

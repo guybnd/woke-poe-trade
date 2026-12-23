@@ -58,7 +58,7 @@ const color = computed(() => {
 
 <style module>
 .spark { display: block; flex: none; }
-/* Patch marks: the price chart's light blue dashed line (pick A), no label at this size. */
+/* Patch marks: the price chart's light blue dashed line, no label at this size. */
 .mark, .markSeen { stroke: #7fb5d6; stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.75; pointer-events: none; }
 .markSeen { opacity: 0.5; }
 .hit { stroke: transparent; stroke-width: 5; }

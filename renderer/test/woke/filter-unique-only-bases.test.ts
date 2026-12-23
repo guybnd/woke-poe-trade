@@ -1,6 +1,6 @@
-// Bases that only exist as one unique (Guy, 2026-12-01): plain Ring is only
-// ever Kalandra's Touch, Ruby Amulet only Star of Wraeclast. They show that
-// unique's art, since they have none of their own.
+// Bases that only exist as one unique: plain Ring is only ever Kalandra's
+// Touch, Ruby Amulet only Star of Wraeclast. They show that unique's art,
+// since they have none of their own.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ITEM_BY_REF } from '@/assets/data'
 import { UNIQUE_ONLY, baseInfo } from '@/web/woke/loot-filter/gear-bases'

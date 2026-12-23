@@ -1,9 +1,9 @@
-// Guy's pick (2026-12-16): a rare's mods sit under Prefixes and Suffixes, each
-// heading with its count ("Prefixes 2/3"). A side with room has a "1 empty"
-// chip at the right end of its heading; clicking it adds that side's
-// open-affix row, ticked, and clicking again takes it off. The old row at the
-// bottom of the list is gone. The row's count is its min box, in its text and
-// in the search. Checked in PoE 1 and PoE 2.
+// A rare's mods sit under Prefixes and Suffixes, each heading with its count
+// ("Prefixes 2/3"). A side with room has a "1 empty" chip at the right end of
+// its heading; clicking it adds that side's open-affix row, ticked, and
+// clicking again takes it off. The old row at the bottom of the list is gone.
+// The row's count is its min box, in its text and in the search. Checked in
+// PoE 1 and PoE 2.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 

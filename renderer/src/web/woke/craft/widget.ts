@@ -6,8 +6,8 @@ import { sortKeys } from '../loot-filter/hotkey-match'
 export const CRAFT_TYPE = 'woke-craft'
 // The item key's target: main copies the hovered item and sends it here.
 export const CRAFT_TARGET = 'woke-craft-item'
-// Alt + C (Guy, 2026-12-17), in place of Craft of Exile; it was Alt + V, which
-// went to the screen scans (shared/scan-key.ts).
+// Alt + C, in place of Craft of Exile; it was Alt + V, which went to the
+// screen scans (shared/scan-key.ts).
 export const CRAFT_DEFAULT_KEY = 'Alt + C'
 const OLD_CRAFT_KEY = 'Alt + V'
 
@@ -16,9 +16,9 @@ export interface CraftWidget extends Widget {
   // Dragged by the user: stays there instead of following the stash/inventory side.
   moved: boolean
   hotkey: string | null
-  // The old default key has been moved to the new one, once.
-  // Moved to Alt + C / Alt + V once (2026-12-17). keyMoved: the first try,
-  // which stopped on a scan's own Alt + C key.
+  // The old default key has been moved to the new one, once. Moved to Alt +
+  // C / Alt + V once. keyMoved: the first try, which stopped on a scan's
+  // own Alt + C key.
   keyMoved?: boolean
   keysCV?: boolean
   // Pinned: stays open when the game takes focus back.
@@ -30,7 +30,7 @@ export interface CraftWidget extends Widget {
   // The base and item level last set up or started from scratch.
   lastBase: string | null
   lastLevel: number | null
-  // The left column's width in px, dragged on the bar beside it (Guy, 20 Dec); unset is the default.
+  // The left column's width in px, dragged on the bar beside it; unset is the default.
   leftW?: number | null
 }
 

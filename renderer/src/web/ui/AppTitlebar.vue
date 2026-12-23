@@ -1,7 +1,7 @@
 <template>
   <div :class="$style.titlebar" data-price-title>
     <slot />
-    <!-- woke: the title sits in the middle of the bar, whatever the side buttons take (Guy: "not centred"). -->
+    <!-- woke: the title sits in the middle of the bar, whatever the side buttons take ("not centred"). -->
     <div :class="$style.middle">
       <button @click="emit('click')" class="truncate" data-price-title-text :title="hint">{{ title }}</button>
     </div>

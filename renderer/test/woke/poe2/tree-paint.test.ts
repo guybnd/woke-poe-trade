@@ -1,8 +1,8 @@
 // PoE 2's tree drawing (pob-builds/poe2/tree-paint.ts) stays cheap: the
 // overlay draws without the graphics card by default, and a tree that redrew
-// every node's art on each mouse move froze it (13 Dec). Zoomed out, specks
-// are dots in one path per colour; panning inside the cache draws nothing new;
-// the mouse finds a node anywhere on its art. Real PoE 2 tree data and art.
+// every node's art on each mouse move froze it. Zoomed out, specks are dots in
+// one path per colour; panning inside the cache draws nothing new; the mouse
+// finds a node anywhere on its art. Real PoE 2 tree data and art.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

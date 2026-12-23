@@ -37,11 +37,11 @@
 .rowWrap + .rowWrap, .group > .row + .row { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 .chip { --tone: var(--w-text-dim); justify-self: start; align-self: center; padding: 0 6px; border-radius: var(--w-r-pill, 999px); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rowWrap { display: flex; flex-direction: column; }
-/* Rows on one line where they can (Guy, 17 Dec): a narrow tier column, the chance as wide as it needs. */
+/* Rows on one line where they can: a narrow tier column, the chance as wide as it needs. */
 .row { display: grid; grid-template-columns: var(--row-cols, 1em 4.2rem minmax(0, 1fr) minmax(2.6rem, auto)); gap: var(--w-s1) var(--w-s2); align-items: center; font-size: var(--w-fs-md); line-height: 1.3; padding: 3px var(--w-s1); cursor: default; }
 .row:hover { background: var(--w-row-fade, rgba(255, 255, 255, 0.04)); }
 .dimRow { opacity: 0.6; }
-/* What the held currency can't touch keeps its place, faded (Guy, 24 Dec, pick B); clearer under the mouse. */
+/* What the held currency can't touch keeps its place, faded; clearer under the mouse. */
 .fade { opacity: 0.32; transition: opacity 0.12s; }
 .fade:hover { opacity: 0.75; }
 /* "on item" and "✕ remove" share one cell, so the swap on hover never moves anything */

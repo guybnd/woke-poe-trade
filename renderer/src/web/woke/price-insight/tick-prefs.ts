@@ -1,7 +1,7 @@
-// "Always tick" / "Never tick" a mod, from the price check's right-click menu
-// (Guy's pick, 2026-11-18): remembered per mod in the price check's settings
-// and laid over every new price check's ticks. It changes only what the first
-// search looks for; it never searches by itself.
+// "Always tick" / "Never tick" a mod, from the price check's right-click
+// menu: remembered per mod in the price check's settings and laid over every
+// new price check's ticks. It changes only what the first search looks for;
+// it never searches by itself.
 
 import { AppConfig, saveConfigQuietly } from '@/web/Config'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'

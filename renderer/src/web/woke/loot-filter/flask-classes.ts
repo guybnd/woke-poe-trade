@@ -1,13 +1,13 @@
-// Life and mana flasks on the Loot tab (NeverSink retirement M4a,
-// 2026-11-28). Utility flasks and tinctures score on Equipment; these are
-// the ones worth picking up in maps for crafting: the top bases with
-// quality over 20% (only a corrupted or Harvest flask gets there) or a high
-// item level, where the top mods roll. poe.ninja's Flask page lists the
-// bases by item level (82, 83, 84+), but its prices aren't what a white base
-// sells for (2026-12-01: 7-10c for a Divine Life Flask that sells for 1c on
-// trade, 160 listings), so the white rows keep a guess from trade instead.
-// The quality rows count their cheapest base there as a floor, marked est.
-// Rows never overlap. Below area level 68 the levelling rules decide.
+// Life and mana flasks on the Loot tab (NeverSink retirement M4a). Utility
+// flasks and tinctures score on Equipment; these are the ones worth picking
+// up in maps for crafting: the top bases with quality over 20% (only a
+// corrupted or Harvest flask gets there) or a high item level, where the top
+// mods roll. poe.ninja's Flask page lists the bases by item level (82, 83,
+// 84+), but its prices aren't what a white base sells for (7-10c for a
+// Divine Life Flask that sells for 1c on trade, 160 listings), so the white
+// rows keep a guess from trade instead. The quality rows count their
+// cheapest base there as a floor, marked est. Rows never overlap. Below area
+// level 68 the levelling rules decide.
 import { cond as cnd } from './filter-parts'
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
@@ -60,21 +60,20 @@ const q = (op: string, n: number) => cnd('Quality', op, [String(n)])
 const ilvl = (op: string, n: number) => cnd('ItemLevel', op, [String(n)])
 const LIFE_CLS = 'Life Flasks|Mana Flasks|Hybrid Flasks'
 
-// Guesses at the default steps: 20 Big, 5 Decent, 1.5 Normal, 0.4 Small;
-// 0.1 hides. A quality row uses its guess when poe.ninja has no line.
-// White rows: the cheap end of trade's asks for item level 83-84
-// (2026-12-01), never poe.ninja (see the top).
-// White ones are Off in maps by default (Guy's pick, 13 Dec, pick page
-// "flasks" B: a white one sells for little and drops often, as the reference
-// filter hides them); Soft, or a step or price of your own, shows them. Below
-// area level 68 the levelling rules still show them.
+// Guesses at the default steps: 20 Big, 5 Decent, 1.5 Normal, 0.4 Small; 0.1
+// hides. A quality row uses its guess when poe.ninja has no line. White rows:
+// the cheap end of trade's asks for item level 83-84, never poe.ninja (see
+// the top). White ones are Off in maps by default (pick page "flasks" B: a
+// white one sells for little and drops often, as the reference filter hides
+// them); Soft, or a step or price of your own, shows them. Below area level
+// 68 the levelling rules still show them.
 const white = (name: string, bases: string[], guess: number): FlaskRow =>
   ({ cat: 'flasklife', name, cls: LIFE_CLS, bts: bases, tip: bases[0], guess, off: true, conds: [...WHITE, q('<=', 20), ilvl('>=', 82)] })
 export const FLASK_ROWS: FlaskRow[] = [
   { cat: 'flasklife', name: 'Top life or mana flask, quality 30%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 5, ninja: { bases: TOP_LIFE_MANA, max: true }, conds: [...PLAIN, q('>=', 30), ilvl('>=', 82)] },
   { cat: 'flasklife', name: 'Top life or mana flask, quality 21-29%', cls: LIFE_CLS, bts: TOP_LIFE_MANA, tip: 'Divine Life Flask', guess: 1.5, ninja: { bases: TOP_LIFE_MANA }, conds: [...PLAIN, q('>=', 21), q('<=', 29), ilvl('>=', 82)] },
   // Any other base or item level over 20% quality (3.30's over-quality
-  // flasks, Guy 2026-11-28): always shows.
+  // flasks): always shows.
   { cat: 'flasklife', name: 'Life or mana flask, quality 21%+', cls: LIFE_CLS, bts: LIFE_MANA, tip: 'Divine Life Flask', guess: 1.5, floor: 3, conds: [...PLAIN, q('>=', 21)] },
   // White top bases, a row each (the mana ones sell alike).
   white('White Divine Life Flask, item level 82+', ['Divine Life Flask'], 1),

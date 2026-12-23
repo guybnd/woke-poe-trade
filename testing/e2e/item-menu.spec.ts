@@ -1,5 +1,5 @@
-// The right-click item menu (pick C): the item's name over a strip of big
-// buttons, on top of the row's own entries.
+// The right-click item menu: the item's name over a strip of big buttons,
+// on top of the row's own entries.
 import { test, expect } from './harness'
 
 test('right-clicking an item gives its strip: price check, stash search, watch', async ({ overlay, fakeApp }) => {

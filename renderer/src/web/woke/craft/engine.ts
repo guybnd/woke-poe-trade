@@ -587,8 +587,8 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   if (sidesOf(essence).length > 1) o.notes.push(`Adds ${sidesOf(essence).map(g => `a ${g}`).join(' or ')} (${essence.text.replace(/\n/g, ' / ')}).`)
   if (magicOnly(item.kind)) return refuse(o, NO_RARE)
   if (item.game === 'poe2') {
-    // One essence modifier per item (Guy, 17 Dec).
-    // Alloys share the essences' table, so Craft counts them in this rule (open: the game's own rule isn't published).
+    // One essence modifier per item. Alloys share the essences' table, so Craft counts them in this rule (open: the
+    // game's own rule isn't published).
     if (hasEssenceMod(item, pool)) return refuse(o, 'The item already has an essence or alloy modifier: one per item.')
     const swap = POE2_SWAP_ESSENCE.test(essence.essence)
     const takes: Rarity = swap ? 'rare' : 'magic'

@@ -1,5 +1,5 @@
-// Guy (2026-11-16): a fractured item is priced as a base, so its base type
-// filter starts ticked. Other rares keep the category (generic) search.
+// A fractured item is priced as a base, so its base type filter starts
+// ticked. Other rares keep the category (generic) search.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'
@@ -36,8 +36,8 @@ describe('fractured item base type default', () => {
   })
 })
 
-// Guy (2026-11-16): an overquality item starts as just its base, its quality
-// and its item level; mods off.
+// An overquality item starts as just its base, its quality and its item
+// level; mods off.
 describe('overquality item defaults', () => {
   beforeAll(loadGameData)
 

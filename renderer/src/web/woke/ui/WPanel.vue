@@ -49,10 +49,10 @@
 </template>
 
 <script setup lang="ts">
-// Widget shell for every woke module (pick H2): game icon, title, data age and
-// the hotkey that opens it, then optional banner/tabs/toolbar/meta, a
-// scrolling body and a footer. Keyboard (P8): arrow keys move between rows,
-// "/" jumps to the first search field, Esc leaves a field.
+// Widget shell for every woke module: game icon, title, data age and the
+// hotkey that opens it, then optional banner/tabs/toolbar/meta, a scrolling
+// body and a footer. Keyboard (P8): arrow keys move between rows, "/" jumps to
+// the first search field, Esc leaves a field.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots, watch } from 'vue'
 import { usePanelHold } from './panel-hold'
 import { releaseWebviewsForDrag } from './drag'
@@ -91,12 +91,12 @@ const props = withDefaults(defineProps<{
   hotkey?: string | null
   // The window's own keys (useWindowKeys), listed under a "?" in the title.
   keys?: HelpKey[]
-  // A refresh is running: keeps the rows and shows a thin bar (pick L2).
+  // A refresh is running: keeps the rows and shows a thin bar.
   busy?: boolean
   // Rows are old data shown under an error banner: dims the body.
   stale?: boolean
-  // Edge resize (pick R2), remembered in the widget config under sizeKey.
-  // Give secondary panels in the same widget their own key.
+  // Edge resize, remembered in the widget config under sizeKey. Give
+  // secondary panels in the same widget their own key.
   resizable?: boolean
   sizeKey?: string
   // The smallest a resize makes it, in px at 100%.
@@ -187,7 +187,7 @@ const vSides = computed<ResizeSide[]>(() => cfg?.canMove ? BOTH_SIDES : [cfg?.an
 
 const MINIMIZED_WIDTH = '16rem'
 
-// ---- Holding its height while it fills (panel-hold.ts, pick B, 22 Dec) ----
+// ---- Holding its height while it fills (panel-hold.ts) ----
 // Kept per tool and per open tab: the tab rows inside tell the panel theirs.
 const bodyEl = ref<HTMLElement | null>(null)
 const openTabs = new Map<symbol, string>()

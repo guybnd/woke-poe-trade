@@ -26,7 +26,7 @@ test('instilling: the notables that give it, cheapest emotions first', async ({ 
   }).toPass({ timeout: 20_000 })
   // Each emotion in a row is its item, priced beside it.
   await expect(panel.locator('table tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
-  // Each emotion shows its game art before its short name (Guy, Dec 3).
+  // Each emotion shows its game art before its short name.
   const emotions = panel.locator('table tbody tr').first().locator('[data-cell-item]')
   await expect(emotions.locator('img.w-game-icon')).toHaveCount(3)
   for (let i = 0; i < 3; i++) {

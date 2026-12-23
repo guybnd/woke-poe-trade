@@ -1,7 +1,7 @@
-// A step's drop look as a small label on the Prices tab (Guy's pick label=A,
-// 2026-12-15, WOKEPOET-1002): the step's own background, border and text at
-// full strength. Where the filter draws pale text on a pale box (Big, Tink),
-// the text takes the border's colour, or black or white, so it reads.
+// A step's drop look as a small label on the Prices tab: the step's own
+// background, border and text at full strength. Where the filter draws pale
+// text on a pale box (Big, Tink), the text takes the border's colour, or
+// black or white, so it reads.
 import type { Colour } from './edits'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 
@@ -16,8 +16,8 @@ export function contrast (a: Colour, b: Colour): number {
   const x = lum(a); const y = lum(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
-// Thin 13px small caps on a light box read pale at 3 (Guy 2026-12-15: Big
-// and Tink on white): text contrast, 4.5.
+// Thin 13px small caps on a light box read pale at 3 (Big and Tink on
+// white): text contrast, 4.5.
 export const TAG_CONTRAST = 4.5
 
 export function readableTag (look: { text?: Colour, background?: Colour, border?: Colour | null }): { color: string, background: string, borderColor: string } {

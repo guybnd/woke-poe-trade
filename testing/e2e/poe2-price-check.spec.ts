@@ -124,7 +124,7 @@ test('bulk: Space on the card asks PoE 2\'s Currency Exchange, exalts first', as
 })
 
 // The trade site's PoE 2 bulk exchange is nearly empty (one AFK seller of
-// Divine Orbs on 2 Dec 2026): the list says too few to trust (Guy's pick A).
+// Divine Orbs on 2 Dec 2026): the list says too few to trust.
 test('bulk: one seller online says too few to trust', async ({ overlay }) => {
   await routePoe2(overlay, { offers: [{ pay: 'exalted', amount: 12, stock: 40 }] })
   await overlay.boot({ game: 'poe2', patch: poe2League })
@@ -162,8 +162,8 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
 })
 
 // PoE 2's own rows (Augmentable Sockets, Spirit, Gem Sockets) have no app string:
-// they read their own words, never the raw key "ITEM.RUNE_SOCKETS" (Guy, Dec 3).
-// Augmentable sockets are the Sockets box by iLvl (Guy's pick A, 22 Dec).
+// they read their own words, never the raw key "ITEM.RUNE_SOCKETS". Augmentable
+// sockets are the Sockets box by iLvl.
 test('rows: a PoE 2 bow with three augment sockets shows a Sockets box, not its raw key', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })

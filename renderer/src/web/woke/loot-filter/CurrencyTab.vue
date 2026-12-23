@@ -1,11 +1,11 @@
 <template>
   <!-- The page on the left, its ground in a side panel on the right that
-       folds to a strip (Guy's S1, 2026-11-29). -->
+       folds to a strip. -->
   <div :class="[$style.shell, { [$style.embedded]: onlyCat }]">
   <div :class="$style.wrap" class="w-scroll">
-    <!-- onlyCat: one section unfolded on the Always on page (Guy's 1A, 2026-11-30), its rows only. -->
+    <!-- onlyCat: one section unfolded on the Always on page, its rows only. -->
     <div v-if="!onlyCat" :class="$style.top" data-goto-spot="loot-on">
-      <!-- Short label, the rest on hover (Guy 2026-11-30: less text, detail on hover). -->
+      <!-- Short label, the rest on hover (less text, detail on hover). -->
       <WToggle v-model="c.on" :aria-label="TOGGLE_NAME" :title="`${TOGGLE_NAME}. ${statusText}`">Prices decide</WToggle>
       <WInfo :text="INFO" />
       <span v-if="!statusOk" class="w-faint text-xs">{{ statusText }}</span>
@@ -15,14 +15,14 @@
       <WButton v-if="changed" size="sm" variant="ghost" icon="fas fa-undo" aria-label="Defaults" title="Defaults: min price, step prices and section price bias back to the start. Your item edits stay" data-loot-defaults @click="reset" />
     </div>
 
-    <!-- All loot (Guy's H1, 2026-11-28): one card above the page list and the page, so it reads as the global one: Strictness, Maps and the ruler every page and section follows. -->
+    <!-- All loot: one card above the page list and the page, so it reads as the global one: Strictness, Maps and the ruler every page and section follows. -->
     <Teleport v-if="!onlyCat" :to="topTo || 'body'" :disabled="!topTo" defer>
     <div :class="$style.allCard" data-loot-all>
-    <!-- One line unless opened (Guy 2026-11-28: it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
+    <!-- One line unless opened (it took too much room): Strictness, Maps and the step prices; open it to drag the ruler. -->
     <div :class="$style.allLine" data-currency-main-ruler data-currency-all-steps data-currency-min data-goto-spot="own-filter">
       <button type="button" :class="$style.allFold" :aria-expanded="allOpen" :title="`All loot: every page and section, unless it has custom steps${ownCount ? ` (${ownCount} on this page do)` : ''}. Steps start at ${allPrices.map(p => `${p.name} ${p.off ? 'off' : p.price}`).join(', ')}. Click to ${allOpen ? 'fold' : 'open'} the step prices`" data-loot-all-open @click="allOpen = !allOpen"><i class="fas text-xs" :class="allOpen ? 'fa-chevron-down' : 'fa-chevron-right'" /> <b>All loot</b></button>
       <StrictnessSlider :store="store" :config="config" tune />
-      <!-- Palette as an icon (Guy 2026-11-30); the native select sits over it, see-through. -->
+      <!-- Palette as an icon; the native select sits over it, see-through. -->
       <label :class="$style.palBtn" data-goto-spot="palette" :title="`Palette: ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.name}. ${PALETTES.find(p => p.id === (c.palette ?? 'classic'))!.desc}`">
         <i class="fas fa-palette" aria-hidden="true" />
         <select :value="c.palette ?? 'classic'" aria-label="Palette" data-loot-palette @change="setPalette(($event.target as HTMLSelectElement).value as Palette)">
@@ -38,9 +38,9 @@
     </div>
     </Teleport>
 
-    <!-- The category's own bar (Guy 2026-11-28: "1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
+    <!-- The category's own bar ("1 bar at the top for all loot, then one per category that override it"): a full ruler, All loot's until you drag a handle or click a dot here. -->
     <div v-if="kind !== 'gold' && !onlyCat" :class="$style.pageCard" data-currency-page-ruler>
-      <!-- The page's name sits on its bar's line, the how-to in its hover (Guy 2026-11-30). -->
+      <!-- The page's name sits on its bar's line, the how-to in its hover. -->
       <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
         <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${pageInText(kind)} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" role="img" aria-label="custom" /></b>
         <span :class="$style.pageActs">
@@ -57,7 +57,7 @@
     <!-- Gold has no price: its page's ruler steps piles by size. -->
     <div v-if="kind === 'gold' && !onlyCat" :class="$style.goldRuler">
       <StepRuler gold toggles page-name="Gold" :c="c" :eff="eff" cat="gold" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, 'gold')" :samples="{}" :faint-active="faintActive" @look="setStepPatch" @faint="setFaint" @set="setGold" @toggle="toggleGoldOff" @gold-small="setGoldSmall" />
-      <!-- One switch for every gold sound (Guy 2026-11-30). -->
+      <!-- One switch for every gold sound. -->
       <WToggle :model-value="c.goldSound !== false" data-loot-gold-sound title="Big and Tink gold piles play a sound of their own (14), which no other drop uses. Smaller piles are always silent" @update:model-value="(v: boolean) => { if (v) delete c.goldSound; else c.goldSound = false }">Gold sound</WToggle>
     </div>
 
@@ -65,7 +65,7 @@
 
     <div v-if="!onlyCat" :class="$style.tools">
       <input v-if="!shared" v-model="query" type="search" placeholder="Find an item" :class="$style.search" aria-label="Find an item">
-      <!-- Icons and numbers, the words on hover (Guy 2026-11-30). Edited counts a custom price bias too. -->
+      <!-- Icons and numbers, the words on hover. Edited counts a custom price bias too. -->
       <WChip clickable :active="only === 'all'" title="All items" :aria-label="`All ${rows.length}`" @click="only = 'all'"><i class="fas fa-list" aria-hidden="true" /> {{ rows.length }}</WChip>
       <WChip clickable :active="only === 'shown'" title="Can show" :aria-label="`Can show ${shownCount}`" @click="only = 'shown'"><i class="fas fa-eye" aria-hidden="true" /> {{ shownCount }}</WChip>
       <WChip clickable :active="only === 'hidden'" title="Always hidden: never shows in maps" :aria-label="`Always hidden ${rows.length - shownCount}`" data-currency-hidden @click="only = 'hidden'"><i class="fas fa-eye-slash" aria-hidden="true" /> {{ rows.length - shownCount }}</WChip>
@@ -73,7 +73,7 @@
     </div>
 
     <div v-if="!rows.length" class="w-faint text-sm">{{ emptyText }}</div>
-    <!-- Icons, the words on hover, like the item rows' head (Guy's pick A, WOKEPOET-1093: no uppercase eyebrows). -->
+    <!-- Icons, the words on hover, like the item rows' head (no uppercase eyebrows). -->
     <div v-else :class="$style.colHead" data-loot-col-head><span /><span /><span /><span title="Looks: the section's label on each step" aria-label="Looks"><i class="fas fa-palette" aria-hidden="true" /></span><span :class="$style.num" title="Shows: how many of its items can show" aria-label="Shows"><i class="fas fa-eye" aria-hidden="true" /></span><span :class="$style.wide" title="By step: its items on each step" aria-label="By step"><i class="fas fa-layer-group" aria-hidden="true" /></span><span title="When they show: by price, always or hidden" aria-label="When they show"><i class="fas fa-sliders-h" aria-hidden="true" /></span></div>
     <Teleport to="body">
       <div v-if="ladTip" :class="$style.ladCard" :style="{ left: `${ladTip.x}px`, top: `${ladTip.y}px` }" data-currency-ladder-card data-no-item-tip="label look samples, not item rows">
@@ -88,7 +88,7 @@
         <i class="fas text-xs w-dim" :class="isOpen(g.cat.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <WIcon :src="sectionIcon(g.cat).src ?? undefined" :fallback="sectionIcon(g.cat).fa" :title="g.cat.name" size="sm" />
         <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} custom</span>
-          <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
+          <!-- The section's settings are two icons that show on hover; one that's set stays lit. -->
           <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
             <button v-if="g.cat.id !== 'mapnormal'" type="button" class="w-icon-btn" :class="{ [$style.lit]: write.sectionLookSet(c, g.cat.id), [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
               :title="`Look: how every item in ${g.cat.name} looks and sounds${write.sectionLookSet(c, g.cat.id) ? ' (custom)' : ''}`" :data-goto-spot="g.cat.id === 'orbs' ? 'section-look' : undefined" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
@@ -126,7 +126,7 @@
             <button v-if="secCustom(g.cat.id)" type="button" class="w-icon-btn" :title="`${g.cat.name}: steps, step prices and price bias back to ${secBase}'s`" :aria-label="`${g.cat.name} back to ${secBase}'s`" data-cat-custom-reset @click="resetSec(g.cat.id)"><i class="fas fa-undo" aria-hidden="true" /></button>
           </div>
         </div>
-        <!-- Guy's A (2026-11-30): icons over the item columns, kept on top while the rows scroll. -->
+        <!-- Icons over the item columns, kept on top while the rows scroll. -->
         <div v-if="kind !== 'gold'" :class="[$style.row, $style.rowHead]" data-loot-row-head>
           <span />
           <span><i class="fas fa-eye" title="Click a row's spot here: the price decides, hidden, or always shown (pinned)" aria-label="Shows" /></span>
@@ -149,7 +149,7 @@
             <StateChip :model-value="sg.step" :options="sg.step === 'mixed' ? [...SECTION_MODES, MIXED] : SECTION_MODES" :title="`Every ${sg.name} item`" dflt="auto" data-loot-whole-mode @update:model-value="v => setSubMode(sg.all, v)" /></span>
         </div>
         <template v-for="r in (sg.name && !isOpen(`${g.cat.id}/${sg.name}`) ? [] : sg.rows)" :key="r.it.name">
-          <!-- Guy's D1: a line where one of an item stops reaching a step. -->
+          <!-- A line where one of an item stops reaching a step. -->
           <div v-if="sg.cuts.get(r.it.name)" :class="$style.cut" :title="cutTip(sg.cuts.get(r.it.name)!)" data-loot-step-cut>
             <span :class="$style.cutChip" :style="miniLook(sg.cuts.get(r.it.name)!.step, g.cat.id)">{{ CSTEP_NAMES[sg.cuts.get(r.it.name)!.step] }}</span>
             <span v-if="sg.cuts.get(r.it.name)!.price != null" :class="$style.cutPrice">{{ chaosText(sg.cuts.get(r.it.name)!.price!) }}</span>
@@ -161,7 +161,7 @@
             <span :class="$style.price" data-loot-price :title="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null ? 'No price: a filter can\'t see which implicit or mods it has, so it shows at a set step. Set a step or price to change it' : r.it.type === 'gold' ? 'No price: the Gold ruler steps each pile by its size' : r.it.own ? 'Your price' : r.it.none ? (isPoe2Loot() ? 'No price now or last league: always shown. Set a step or price to change it' : `No price now or last league: counts as ${lootPriceText(1)}. Set a step or price to change it`) : r.it.free ? `No price on poe.ninja: counts as ${lootPriceText(1)}` : r.it.why ? `${r.it.why}. Set a step or price to change it` : r.it.est ? 'No usable price: a guess. Set a step or price to change it' : r.it.held ? heldTitle(r.it.held) : 'poe.ninja'">
               <template v-if="r.it.type === 'gold'">by size</template><template v-else-if="fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) != null"><WPrice :chaos="null" none="No price: a filter can't see which implicit or mods a jewel has, so it shows at a set step" /></template><template v-else-if="r.it.none"><WPrice :chaos="null" none="No price on poe.ninja now or last league" /></template><template v-else>{{ chaosText(r.it.chaos, r.it.name) }}</template>
             </span>
-            <!-- The price's tag in its own column, so every price's digits line up (Guy's pick, WOKEPOET-1093). -->
+            <!-- The price's tag in its own column, so every price's digits line up. -->
             <span :class="$style.est"><template v-if="r.it.type !== 'gold' && fixedOf(r.it, c.items[r.it.name], sectionMode(c, r.it.cat)) == null && !r.it.none"><template v-if="r.it.est">est.</template><span v-else-if="r.it.held" data-loot-held :title="heldTitle(r.it.held)">{{ r.it.held.review ? 'waits' : r.it.held.kept ? 'kept' : r.it.held.snoozed != null ? 'later' : 'held' }}<template v-if="r.it.held.live > 0 && r.it.held.ref"> · now {{ chaosText(r.it.chaos * r.it.held.live / r.it.held.ref, r.it.name) }}</template></span></template></span>
             <span v-if="r.segs" :class="$style.stack" :title="r.pills.map(p => p.text).join(' · ')" role="img" :aria-label="r.pills.map(p => p.text).join(', ')" data-loot-stack-bar>
               <span :class="$style.stackBar"><i v-for="(sg, j) in r.segs" :key="j" :class="{ [$style.segOff]: !sg.step || sg.off, [$style.segPin]: r.pinnable && !r.pinned && !sg.step && !sg.off }" :style="{ width: `${r.widths![j]}%`, ...(sg.step && !sg.off ? segLook(sg.step, r.it.cat) : {}) }" :title="segText(sg, CSTEP_NAMES, r.under, r.why) + (r.pinnable && !r.pinned && !sg.step && !sg.off ? `. Click to always show ${rowName(r.it)} (at least Small)` : '')" :data-loot-pin-seg="r.pinnable && !r.pinned && !sg.step && !sg.off ? '' : undefined" data-tip-now @click="e => { if (r.pinnable && !r.pinned && !sg.step && !sg.off) { e.stopPropagation(); togglePin(r.it.name) } }">{{ sg.step && !sg.off ? CSTEP_NAMES[sg.step][0] : '' }}</i></span>
@@ -174,7 +174,7 @@
 
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <!-- Guy's L1 (2026-11-30): the row opens its settings under it. -->
+          <!-- The row opens its settings under it. -->
           <div v-if="sel === r.it.name" :class="$style.rowBody" data-currency-editor data-goto-spot="loot-kit">
             <CurrencyCard :store="store" :config="config" :row="baseByName.get(r.it.name) ?? r.it" />
           </div>
@@ -207,9 +207,9 @@ import { LEVEL_NAMES } from './strictness'
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, ref, watch, inject } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
 import { NORMAL_MAP_MODES } from './map-classes'
-// Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
-// the steps and where they start, one ground pile, then every item in its
-// category, each with the stack it needs for each step and an editor.
+// Currency weights (beta, currency-weights.ts), Guy's design A: the steps
+// and where they start, one ground pile, then every item in its category,
+// each with the stack it needs for each step and an editor.
 import type { Ref } from 'vue'
 import { closeOnHide } from './close-on-hide'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
@@ -300,8 +300,8 @@ Only this profile. Your own rules, build rules and presets still win.`
 const c = computed(() => props.config.presets.currency)
 // PoE 2's Uniques page: the exceptional unique multipliers.
 const showExceptional = computed(() => props.kind === 'uniques' && isPoe2Loot())
-// Pages and sections whose steps or ruler win over All loot (Guy's K2): said
-// on the All loot line, a click opens Always on.
+// Pages and sections whose steps or ruler win over All loot: said on the All
+// loot line, a click opens Always on.
 const ownAll = computed(() => alwaysOf(props.store, props.config).value.shown.find(g => g.id === 'ownsteps')?.rows.length ?? 0)
 const openAlways = inject<(() => void) | null>('lootOpenAlways', null)
 const STEP_CSS = LOOT_STEP_CSS
@@ -365,10 +365,10 @@ function rowName (it: CurrencyItem): string {
   return gemCorrupted(it) ? it.name.replace(/c$/, '') : it.name
 }
 
-// Every section: Hide / By price / Always (Guy 2026-11-27; words W1 2026-11-28).
+// Every section: Hide / By price / Always (words W1 2026-11-28).
 const setMapNormal = (v: string) => { write.setMapNormal(c.value, v) }
 const setCatMode = (cat: string, v: string) => { write.setSectionMode(c.value, cat, v) }
-// Faint (Guy's T1): on below a Strictness you choose.
+// Faint: on below a Strictness you choose.
 const faintActive = computed(() => page.value.faintActive.value)
 const faintSample = computed(() => faintLook(catColour(sampleCat.value, c.value).rgb))
 
@@ -376,8 +376,8 @@ const rows = computed(() => page.value.rows.value)
 const shownCount = computed(() => rows.value.filter(r => r.shows).length)
 const editedCount = computed(() => rows.value.filter(r => r.edited).length)
 
-// On the Loot tab the editor's toolbar search filters this page (Guy's pick
-// A, WOKEPOET-1093); elsewhere (Equipment's Special gear) the page keeps its own box.
+// On the Loot tab the editor's toolbar search filters this page; elsewhere
+// (Equipment's Special gear) the page keeps its own box.
 const toolbarSearch = inject<Ref<string> | null>('lootSearch', null)
 const shared = !!toolbarSearch && !!props.topTo && !props.onlyCat
 const query = shared ? toolbarSearch! : ref('')
@@ -406,10 +406,10 @@ const groups = computed(() => CATS.value.map(cat => {
   return { cat, all: all.length, shown: all.filter(r => r.shows).length, edited: all.filter(r => r.edited).length, rows: rowsHere, subs, steps: stepsOf(all), sample: normalSample(all) }
 }).filter(g => g.rows.length))
 
-// Guy's D1 (2026-11-30): rows run priciest first, so a line goes above the
-// first row where one of an item no longer reaches a step, with that step and
-// the price it starts at. Rows a rule decides (a step by hand, a set step)
-// don't count. Uniques get no price: slots and the size cut make one number wrong.
+// Rows run priciest first, so a line goes above the first row where one of an item
+// no longer reaches a step, with that step and the price it starts at. Rows a rule
+// decides (a step by hand, a set step) don't count. Uniques get no price: slots
+// and the size cut make one number wrong.
 interface Cut { step: 1 | 2 | 3 | 4 | 5, price: number | null }
 function cutsOf (list: Row[], cat: string): Map<string, Cut> {
   const out = new Map<string, Cut>()
@@ -437,14 +437,14 @@ function cutsOf (list: Row[], cat: string): Map<string, Cut> {
   return out
 }
 const cutTip = (k: Cut) => k.price != null ? `Above: one shows as at least ${CSTEP_NAMES[k.step]}. Below: one is under ${chaosText(k.price)}` : `Above: one shows as at least ${CSTEP_NAMES[k.step]}. Below: one doesn't`
-// Guy's L1: the section's Look shows an item that's on Normal now (the middle
-// one by price), or the section's own art when none is.
+// The section's Look shows an item that's on Normal now (the middle one by
+// price), or the section's own art when none is.
 function normalSample (list: Row[]): CurrencyItem | null {
   const at = list.filter(r => r.one === 2 && !r.note).map(r => r.it).sort((a, b) => a.chaos - b.chaos)
   return at.length ? at[Math.floor(at.length / 2)] : null
 }
-// Show it for every item of a sub-group (Guy's M2): the one they all have,
-// 'mixed' when they differ.
+// Show it for every item of a sub-group: the one they all have, 'mixed'
+// when they differ.
 const MIXED = { value: 'mixed', label: 'Mixed', desc: 'Its items are set differently.', dot: 'var(--w-faint)', hollow: true }
 const modeOf = (e: ItemEdit | undefined) => e?.step === 0 ? 'off' : (e?.step ?? 0) > 0 || (e?.supply === 1 && e?.step == null) ? 'always' : 'auto'
 function wholeStep (list: Row[]): string {
@@ -461,7 +461,7 @@ function setSubMode (list: Row[], v: string) {
 const open = ref(new Set<string>(props.onlyCat ? [props.onlyCat] : props.kind === 'gold' ? ['gold'] : []))
 const filtering = computed(() => query.value.trim() !== '' || only.value !== 'all')
 const isOpen = (id: string) => filtering.value || open.value.has(id)
-// One open settings panel at a time, under its section's header (Guy's H4).
+// One open settings panel at a time, under its section's header.
 const secOpen = ref<{ cat: string, p: 'look' | 'steps' } | null>(null)
 const panelIs = (cat: string, p: 'look' | 'steps') => secOpen.value?.cat === cat && secOpen.value.p === p && isOpen(cat)
 function openPanel (cat: string, p: 'look' | 'steps') {
@@ -477,7 +477,7 @@ function secCustomText (cat: string) {
   const off = c.value.offBy[cat]
   return [off != null ? (off.length ? `${off.map(s => CSTEP_NAMES[s]).join(', ')} off` : 'every step on') : '', c.value.rulers[cat] ? 'step prices' : '', (c.value.bias[cat] ?? 100) !== 100 ? `price bias ${c.value.bias[cat]}%` : ''].filter(Boolean).join(', ')
 }
-// A short label only (Guy 2026-11-30: no hint sentences); the why on hover.
+// A short label only (no hint sentences); the why on hover.
 function secStateText (cat: string) {
   if (c.value.rulers[cat]) return 'Custom step prices'
   if (c.value.rulers[props.kind]) return `${PAGE_LABEL} step prices`
@@ -542,8 +542,8 @@ const SAMPLE_CATS = (isPoe2Loot() ? SAMPLE_CATS2[props.kind] : undefined) ?? ({ 
 // The colours the step ruler shows.
 const sampleCat = ref(SAMPLE_CATS[0])
 // Each step card's sample: an item of the picked category that one of shows
-// at that step, the one in the middle of the step's price range (Guy: the
-// sample should be something that really lands there).
+// at that step, the one in the middle of the step's price range (the sample
+// should be something that really lands there).
 const stepSample = computed(() => {
   const out: Record<number, string> = {}
   for (const s of [1, 2, 3, 4, 5]) {
@@ -563,8 +563,8 @@ function loudOnly (p: StylePatch): StylePatch {
   if (p.icon !== undefined) out.icon = p.icon
   return out
 }
-// A section's own ruler (Guy's pick A): starts where its steps are now
-// (main ruler × its bias), before Strictness; undo returns to the main one.
+// A section's own ruler: starts where its steps are now (main ruler × its
+// bias), before Strictness; undo returns to the main one.
 const setRuler = (cat: string, r: number[] | null) => { write.setRuler(c.value, cat, r) }
 // The Strictness level's name, for the rulers' hover on a step it puts off.
 const levelName = computed(() => LEVEL_NAMES[liveLevel.value])
@@ -594,20 +594,20 @@ function setOwn (cat: string, i: number, shown: number) {
   setRuler(cat, r)
 }
 
-// Steps off (Guy's H1, 2026-11-28): the ruler's dots are All loot's, every
-// page and section; a section's own Steps row is that section's only. No
-// page level: a page's steps saved before go to each of its sections that
-// had none, the first time the page opens.
+// Steps off: the ruler's dots are All loot's, every page and section; a
+// section's own Steps row is that section's only. No page level: a page's
+// steps saved before go to each of its sections that had none, the first
+// time the page opens.
 const allOff = computed(() => c.value.offBy.all ?? [])
 // The folded All loot line's step prices, after Strictness; a step turned
-// off everywhere is left out.
-// Each shows as its own label (Guy 2026-11-28: colour coded, labels not
-// numbers); a step off everywhere is struck through, as on the ruler.
+// off everywhere is left out. Each shows as its own label (colour coded,
+// labels not numbers); a step off everywhere is struck through, as on the
+// ruler.
 const allPrices = computed(() => stepStarts({ ...eff.value, rulers: {} }).map((v, i) => ({ step: (i + 1) as CStep, name: CSTEP_NAMES[i + 1], price: chaosText(v), off: allOff.value.includes(i + 1) })))
 // A step turned on or off on All loot goes to every page and section that
-// sets its own steps too (Guy 2026-11-30: Normal off on All loot, yet single
-// tattoos still showed Normal from the Tattoos section's own list); a list
-// left the same as the one above it follows again.
+// sets its own steps too (Normal off on All loot, yet single tattoos still
+// showed Normal from the Tattoos section's own list); a list left the same
+// as the one above it follows again.
 function toggleAll (s: number) {
   c.value.offBy = stepDown(c.value.offBy, 'all', s, !allOff.value.includes(s))
 }
@@ -638,8 +638,8 @@ function toggleSecOff (cat: string, s: number) {
   const list = flip(stepsOffIn(c.value, cat), s)
   setOff(cat, list.join() === pageOff.value.join() ? null : list)
 }
-// Step looks: loudness only, for every category (Guy's L1); the ruler step
-// popover's edits (null: back to built-in).
+// Step looks: loudness only, for every category; the ruler step popover's
+// edits (null: back to built-in).
 function setStepPatch (s: number, p: StylePatch | null) {
   setStepLook(s, p && { ...c.value.steps[String(s)], ...loudOnly(p) })
 }
@@ -673,15 +673,14 @@ const SIZE_CUTS = [
   { value: 'on', label: 'On', desc: 'Big uniques always count part of their price.', dot: 'var(--w-gold-hi)' },
   { value: 'off', label: 'Off', desc: 'Every unique counts its whole price.', dot: 'var(--w-faint)', hollow: true }
 ]
-// The palette (Guy 2026-11-29): Classic, the default, or Colourful.
+// The palette: Classic, the default, or Colourful.
 function setPalette (id: Palette) {
   if (id === 'classic') delete c.value.palette
   else c.value.palette = id
 }
-// The section's look from Small to Tink, as a strip on its header (Guy
-// 2026-11-29, idea 8).
+// The section's look from Small to Tink, as a strip on its header (idea 8).
 const LADDER_STEPS = [1, 2, 3, 4, 5] as const
-// Items per step, Hidden first (Guy's R2: one even bar per section).
+// Items per step, Hidden first (one even bar per section).
 function stepsOf (list: Array<{ one: number }>): number[] {
   const n = [0, 0, 0, 0, 0, 0]
   for (const r of list) n[r.one] = (n[r.one] ?? 0) + 1
@@ -691,8 +690,8 @@ function stepsOf (list: Array<{ one: number }>): number[] {
 function barOf (steps: number[]) {
   return steps.map((n, step) => ({ step, n })).filter(b => b.n > 0).reverse()
 }
-// The swatches' hover card (Guy's L2): each step's name, its look and how many items are on it.
-// Each step shows a real item of the section that lands on it (Guy 2026-11-29): the middle one by price, so it's typical.
+// The swatches' hover card: each step's name, its look and how many items are on it. Each step shows a real item of the
+// section that lands on it: the middle one by price, so it's typical.
 const ladTip = ref<{ name: string, cat: string, picks: Array<CurrencyItem | null>, steps: number[], x: number, y: number } | null>(null)
 onBeforeUnmount(closeOnHide(() => { ladTip.value = null }))
 function showLad (g: { cat: { id: string, name: string }, steps: number[] }, e: MouseEvent) {
@@ -704,7 +703,7 @@ function showLad (g: { cat: { id: string, name: string }, steps: number[] }, e: 
 function miniLook (s: 1 | 2 | 3 | 4 | 5, cat: string) {
   return lookOf(currencyFullLook(s, cat, c.value))
 }
-// Guy's Y: a stack bar piece in its step's label look; Hidden keeps the stripes.
+// A stack bar piece in its step's label look; Hidden keeps the stripes.
 function segLook (s: CStep, cat: string) {
   const l = lookOf(currencyFullLook(s, cat, c.value))
   return { background: l.background === 'transparent' ? '#2a261e' : l.background, color: l.color, boxShadow: `inset 0 0 0 1px ${l.borderColor}` }
@@ -714,19 +713,19 @@ function lookOf (l: ReturnType<typeof currencyFullLook>) {
 }
 const setBias = (cat: string, v: number) => { write.setBias(c.value, cat, v) }
 
-// Collecting (Guy's star N): the card shows at least Normal, at any stack.
+// Collecting: the card shows at least Normal, at any stack.
 const toggleCollect = (name: string) => { write.toggleCollect(c.value, name) }
-// Always show (Guy's pin, 2026-12-15, WOKEPOET-1004): every stack shows, at
-// least Small, whatever its price or Strictness. The same as the editor's
-// stack of 1. Pinning a row you'd unticked shows it again (row-pin.ts).
+// Always show: every stack shows, at least Small, whatever its price or
+// Strictness. The same as the editor's stack of 1. Pinning a row you'd
+// unticked shows it again (row-pin.ts).
 function togglePin (name: string) {
   setEdit(name, pinEdit(c.value.items[name]))
 }
-// Every row's tick box (Guy 2026-11-28, the Jewels way on every section):
-// the header decides for all rows; untick hides this one (its own Off,
-// which wins over the section's Always), ticked again it follows the
-// header. A section on Hide greys the boxes out, unless the row has its
-// own rule that shows it (its own step, Always or Collecting).
+// Every row's tick box (the Jewels way on every section): the header
+// decides for all rows; untick hides this one (its own Off, which wins over
+// the section's Always), ticked again it follows the header. A section on
+// Hide greys the boxes out, unless the row has its own rule that shows it
+// (its own step, Always or Collecting).
 const ownShow = (e: ItemEdit | undefined) => e?.supply === 1 || (e?.step != null && e.step !== 0) || !!e?.min
 function rowLocked (it: CurrencyItem): boolean {
   const e = c.value.items[it.name]
@@ -737,7 +736,7 @@ function rowTip (r: { it: CurrencyItem, state: RowState, pinnable: boolean }): s
   const now = r.state === 'hidden' ? 'Hidden by you' : r.state === 'always' ? 'Always shows: every stack, at least Small, at every Strictness' : 'Shows in maps as its price decides'
   return `${now}. Click: ${STATE_WORDS[nextState(r)]}`
 }
-// The row's one state spot (Guy's pick, WOKEPOET-1093): price, hidden, always.
+// The row's one state spot: price, hidden, always.
 const STATE_WORDS: Record<RowState, string> = { price: 'the price decides', hidden: 'hidden by you', always: 'always shows (pinned)' }
 const STATE_ICON: Record<RowState, string> = { price: 'fas fa-eye', hidden: 'fas fa-eye-slash', always: 'fas fa-thumbtack' }
 function nextState (r: { state: RowState, pinnable: boolean }): RowState {
@@ -830,8 +829,8 @@ const chaosText = lootPriceText
 .cat { border: 1px solid var(--w-line); border-radius: var(--w-r-sm); max-width: 60rem; }
 .count { font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .count b { color: var(--w-fg); font-weight: 600; }
-/* Guy's R2: every part of a section row in a fixed column, so the rows line up.
-   The bar is the only column that stretches; on a narrow page it and the tags drop out. */
+/* Every part of a section row in a fixed column, so the rows line up. The bar is the only
+   column that stretches; on a narrow page it and the tags drop out. */
 .catHead, .colHead { display: grid; grid-template-columns: 10px 18px minmax(7rem, 14rem) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) minmax(2.5rem, 1fr) calc(10.5rem * var(--w-text-scale, 1)); align-items: center; column-gap: 10px; padding: 4px 8px; }
 .catHead { cursor: pointer; }
 .colHead { padding-block: 0; color: var(--w-faint, #7d735f); font-size: var(--w-fs-xs); max-width: 60rem; }
@@ -899,7 +898,7 @@ div.secPanel { display: flex; flex-direction: column; gap: 4px; }
   border-radius: var(--w-r-sm);
 }
 .sel { background: var(--w-panel-2); }
-/* Solid (the panel colour is see-through): rows scrolling under it don't show (Guy's pick, WOKEPOET-1093). */
+/* Solid (the panel colour is see-through): rows scrolling under it don't show. */
 .rowHead { position: sticky; top: -6px; z-index: 2; background: var(--w-panel-solid-base, #0e0b08); box-shadow: 0 3px 4px -2px #000; color: var(--w-faint); font-size: var(--w-fs-xs); padding-block: 3px; border-bottom: 1px solid var(--w-line); white-space: nowrap; }
 .rowHead :global(img) { width: 14px; height: 14px; vertical-align: middle; }
 .cut { display: flex; align-items: center; gap: 6px; padding: 3px 2px 1px 28px; font-size: var(--w-fs-xs); color: var(--w-faint); }

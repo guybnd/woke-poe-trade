@@ -1,7 +1,7 @@
-// Exotic "other" bases (Guy 2026-12-01, the NeverSink diff's pick page): at
-// ×8 (30 points) they sat under Regular's Small step below item level 86,
-// where NeverSink shows every one loud. Guy: high enough to show up to Very
-// strict even as a plain white; above that they may hide. Now ×56.
+// Exotic "other" bases (the NeverSink diff's pick page): at ×8 (30 points)
+// they sat under Regular's Small step below item level 86, where NeverSink
+// shows every one loud. Guy: high enough to show up to Very strict even as
+// a plain white; above that they may hide. Now ×56.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
@@ -37,8 +37,8 @@ describe('exotic bases', () => {
     expect(shown('1-REGULAR', 68, 'Normal')).toBe(1)
   })
 
-  // Uber keeps a Small line (+44, Guy's pick B on the Woke tuned page,
-  // 2026-12-02); Uber plus has none.
+  // Uber keeps a Small line (+44, Guy's pick B on the Woke tuned page);
+  // Uber plus has none.
   it('a plain white one hides at Uber plus, unless one cell high (Tiny counts extra)', () => {
     expect(shown('6-UBER-PLUS-STRICT', 83, 'Normal', true)).toBe(0)
     // Uber's Small line keeps them.

@@ -1,4 +1,4 @@
-// Our own filter skeleton (NeverSink retirement M3, WOKEPOET-716): the file
+// Our own filter skeleton (NeverSink retirement M3): the file
 // woke writes its rules into when NeverSink's isn't used. Every rule woke
 // makes goes on top of it, as it goes on top of NeverSink's file today; this
 // only holds what is left once ours have had their say:
@@ -66,9 +66,9 @@ const UNIQUE_SPECIALS: Array<[tier: string, conds: string[]]> = [
   ['5link', ['LinkedSockets 5']],
   ['vestige', ['Vestigial True']]
 ]
-// 6-links green, 5-links cyan (Guy 2026-11-29, as the Loot tab's 6-links
-// section); the other specials the game's own unique brown text (Guy
-// 2026-11-29: text says the rarity) on maroon, a white edge.
+// 6-links green, 5-links cyan (as the Loot tab's 6-links section); the
+// other specials the game's own unique brown text (text says the rarity) on
+// maroon, a white edge.
 function specialLook (tier: string): string[] {
   const l = tier === '6link' ? SIXLINK_LOOK : tier === '5link' ? FIVELINK_LOOK : null
   if (!l) return ['\tSetBorderColor 255 255 255 255', '\tSetBackgroundColor 53 13 13 255', '\tMinimapIcon 1 Brown Star']
@@ -150,7 +150,7 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
   const jewelsOff = level >= t.rareJewelsOffFrom
   const newestFlasks = level <= t.newestFlasksUntil
   // A tuning whose Soft shows everything: the skeleton's hides show small
-  // and plain instead (neither tuning does now: Guy's pick B, 2026-12-02).
+  // and plain instead (neither tuning does now: Guy's pick B).
   const soft = level === 0 && t.softShowsAll
   const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
   return [
@@ -263,10 +263,10 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     // Gold piles under the Gold ruler's first step, and anything a class of
     // the game's has that no Loot row took (unpriced, or a kind the tab has
     // no section for yet): shown in their class's plain look, not the pink
-    // catch-all (Guy's walk, 2026-11-28: shards, small gold, Wombgifts).
-    // The cheapest shards and essences hide in maps, as NeverSink's did.
-    // Rare gear no rule above took (the rare weights off, or a mark they
-    // don't score): the game's rare look.
+    // catch-all (shards, small gold, Wombgifts). The cheapest shards and
+    // essences hide in maps, as NeverSink's did. Rare gear no rule above
+    // took (the rare weights off, or a mark they don't score): the game's
+    // rare look.
     `Show # $type->${OWN_REST_TYPE} $tier->rares`,
     '\tRarity Rare',
     `\tClass == ${quoted(GEAR_CLASSES)}`,

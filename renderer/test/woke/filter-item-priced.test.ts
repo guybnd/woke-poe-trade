@@ -1,5 +1,5 @@
-// Guy 2026-11-30: By price estimate on one item, over its section's Always
-// show or Always hide (ItemEdit.priced).
+// By price estimate on one item, over its section's Always show or Always
+// hide (ItemEdit.priced).
 import { describe, it, expect } from 'vitest'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { forcedHidden, itemMode, stacksFor } from '@/web/woke/loot-filter/loot-steps'

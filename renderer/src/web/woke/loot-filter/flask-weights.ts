@@ -1,9 +1,7 @@
-// Flasks on the Equipment tab (Guy's F1, 2026-11-27): a utility flask's
-// score is its base rank × quality × item level, on its own line (Guy's
-// flasks A, 2026-11-28) and Rare weights' steps. Ranks are yours (saved with the rare base ranks); quality matters
-// because 20% is worth crafting on, item level because 85+ rolls the top
-// mods. Tinctures score the same way (Guy 2026-11-28), on the same line.
-// Life and mana flasks are Loot's; levelling stays the levelling rules'.
+// Flasks on the Equipment tab: a utility flask's score is its base rank × quality × item level, on its own line
+// and Rare weights' steps. Ranks are yours (saved with the rare base ranks); quality matters because 20% is worth
+// crafting on, item level because 85+ rolls the top mods. Tinctures score the same way, on the same line. Life and
+// mana flasks are Loot's; levelling stays the levelling rules'.
 import { cond as c } from './filter-parts'
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { stepActions, stepOf } from './weights'
@@ -17,8 +15,8 @@ export const FLASK_BASES = ['Amethyst Flask', 'Aquamarine Flask', 'Basalt Flask'
 export const TINCTURE_BASES = ['Ashbark Tincture', 'Blood Sap Tincture', 'Borealwood Tincture', 'Fulgurite Tincture', 'Ironwood Tincture', 'Oakbranch Tincture', 'Poisonberry Tincture', 'Prismatic Tincture', 'Rosethorn Tincture', 'Sporebloom Tincture'] as const
 // PoE 2's: charms (its utility flasks) and the life and mana flasks, which
 // in maps go by quality and item level the same way (the parity table's
-// g-flasks and g-charms rows, 2026-12-12). Every one the game drops
-// (base-facts2.json; a test checks the lists against it).
+// g-flasks and g-charms rows). Every one the game drops (base-facts2.json;
+// a test checks the lists against it).
 export const CHARM_BASES = ['Amethyst Charm', 'Antidote Charm', 'Cleansing Charm', 'Dousing Charm', 'Golden Charm', 'Grounding Charm', 'Ruby Charm', 'Sapphire Charm', 'Silver Charm', 'Staunching Charm', 'Stone Charm', 'Thawing Charm', 'Topaz Charm'] as const
 const SIZES2 = ['Lesser', 'Medium', 'Greater', 'Grand', 'Giant', 'Colossal', 'Gargantuan', 'Transcendent', 'Ultimate']
 export const LIFE_MANA_BASES = [...SIZES2.flatMap(s => [`${s} Life Flask`, `${s} Mana Flask`]), 'Anemic Flask'] as const
@@ -37,7 +35,7 @@ export type FlaskSetId = FlaskSetKey
 // The item level whose mods are the best: 85 in PoE 1, 81 in PoE 2 (its
 // flask and charm mods' last tiers, mod-tiers.json).
 export const flaskTopIlvl = (): number => isPoe2Loot() ? 81 : 85
-// Fresh-profile ranks: Guy's own (screenshot, 2026-11-30). Yours replace them.
+// Fresh-profile ranks: Guy's own (screenshot). Yours replace them.
 const DEFAULT_RANK: Record<string, RankKey> = {
   'Ashbark Tincture': 'r3',
   'Blood Sap Tincture': 'r3',
@@ -89,7 +87,7 @@ export const flaskRank = (w: Pick<WeightSettings, 'ranks'>, base: string): RankK
 }
 export const FLASK_RANK_LABEL: Record<FlaskRank, string> = { r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', rj: "Don't care" }
 
-// Each set its own settings (Guy's F3): flasks or tinctures.
+// Each set its own settings: flasks or tinctures.
 export const flaskSetOf = (base: string): FlaskSetKey => (TINCTURE_BASES as readonly string[]).includes(base) ? 'tinctures'
   : (CHARM_BASES as readonly string[]).includes(base) ? 'charms'
       : (LIFE_MANA_BASES as readonly string[]).includes(base) ? 'lifemana' : 'flasks'
@@ -126,8 +124,8 @@ export function flaskStep (w: Pick<WeightSettings, 'ranks' | 'flasks'>, base: st
 export const FLASK_Q_BANDS = [0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
 // From Strict, deep in maps, plain ones (white or magic, under 20% quality)
 // hide whatever their rank: everything drops at the top item level there, so
-// the item level bonus put every size over the line (Guy 2026-12-17). Special
-// bases stay on their points.
+// the item level bonus put every size over the line. Special bases stay on
+// their points.
 export const PLAIN_FLASKS_OFF_FROM = 3
 export const PLAIN_FLASKS_AREA = 75
 const SPECIAL_FLASKS: readonly string[] = ['Anemic Flask']
@@ -163,8 +161,8 @@ export function compileFlasks (w: WeightSettings, classic = true, level = REF_LE
 }
 
 // Rare weights' loudness, but the flasks' own map icon: a pink raindrop for
-// flasks and tinctures on the Classic palette (Guy 2026-11-29: one icon per
-// class; gear is the hexagon). Colourful keeps the gear icon.
+// flasks and tinctures on the Classic palette (one icon per class; gear is
+// the hexagon). Colourful keeps the gear icon.
 export function flaskActions (step: Step, classic = true): ReturnType<typeof stepActions> {
   if (!classic) return stepActions(step)
   return stepActions(step).map(x => x.key === 'MinimapIcon' ? { ...x, args: [x.args[0], 'Pink', 'Raindrop'] } : x.key === 'PlayEffect' ? { ...x, args: ['Pink', ...x.args.slice(1)] } : x)

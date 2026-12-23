@@ -1,7 +1,7 @@
 // UI size: one setting that grows panels, the price check and pins together.
 import { test, expect } from './harness'
 
-// The full window for currency, not the instant card by the item (WOKEPOET-480).
+// The full window for currency, not the instant card by the item.
 const windowCheck = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
 }
@@ -19,7 +19,7 @@ test('UI size grows the price check window and the panel zoom together, never th
   const page = overlay.page
   const panel = page.locator('#price-window')
   await expect(panel).toContainText('Divine Orb')
-  // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
+  // An exchange item poe.ninja prices waits for a click before searching.
   await panel.getByTestId('ninja-verdict-live').click()
   const row = panel.getByTestId('bulk-each').first()
   const width = (await panel.boundingBox())!.width

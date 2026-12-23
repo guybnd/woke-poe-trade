@@ -1,7 +1,7 @@
 <template>
-  <!-- What Per hour counts, as one chip (Guy's pick A, 2026-12-19): the time
-       (rate-time.ts, shared by every tool) and Loot / + Inflation (inflation.ts).
-       A click or right-click opens both switches in one menu. -->
+  <!-- What Per hour counts, as one chip: the time (rate-time.ts, shared by every
+       tool) and Loot / + Inflation (inflation.ts). A click or right-click opens
+       both switches in one menu. -->
   <WChip clickable :title="tip" data-counts-chip @click="open" @contextmenu.prevent="open">
     <span class="w-num">{{ timeLabel }} · {{ lootLabel }}</span><i class="fas fa-caret-down" :class="$style.caret" aria-hidden="true" />
   </WChip>

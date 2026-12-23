@@ -1,6 +1,6 @@
-// A base's own extra score (Guy 2026-12-23: "obliterator bow to be +10"), on
-// top of its rank's points: in both games every drop lands where its score
-// says, in the written filter as on the cards.
+// A base's own extra score ("obliterator bow to be +10"), on top of its
+// rank's points: in both games every drop lands where its score says, in the
+// written filter as on the cards.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import { validateFilter } from '@/web/woke/loot-filter/validate'

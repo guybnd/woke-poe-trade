@@ -1,10 +1,10 @@
-// A base with an affix by its name in Ctrl+Space (Guy's pick, 21 Dec: "Allow
-// fuzzy like dictator"), PoE 1 and PoE 2: "Dictator's Siege Axe", "dictator
-// longsword", "sapphire ring of tzteosh", "dictator axe", "dictator" alone.
-// Enter opens a trade search for that base with at least that tier's roll.
-// The words split into an item (a base, or a class) and the affix names around
-// it; an apostrophe, a missing "s" or one wrong letter still finds a name.
-// Plain functions over the Craft tool's mod lists, so they test without the palette.
+// A base with an affix by its name in Ctrl+Space ("Allow fuzzy like dictator"), PoE
+// 1 and PoE 2: "Dictator's Siege Axe", "dictator longsword", "sapphire ring of
+// tzteosh", "dictator axe", "dictator" alone. Enter opens a trade search for that
+// base with at least that tier's roll. The words split into an item (a base, or a
+// class) and the affix names around it; an apostrophe, a missing "s" or one wrong
+// letter still finds a name. Plain functions over the Craft tool's mod lists, so
+// they test without the palette.
 import { ITEMS_ITERATOR, STATS_ITERATOR, STAT_BY_REF_V2, isPoe2Data } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import type { ItemCategory } from '@/parser/meta'

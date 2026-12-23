@@ -1,8 +1,8 @@
-// The icon on each Loot section row (Guy's picks, 2026-11-30, WOKEPOET-771).
-// A section's `art` is also its sample label's text (a base for uniques, a
-// card for cards), so the icon is kept apart from it: the item named here,
-// whatever kind it is (base, unique, gem, card), or art shipped in /images
-// where the game data has none. Sections not listed use their `art`.
+// The icon on each Loot section row. A section's `art` is also its sample
+// label's text (a base for uniques, a card for cards), so the icon is kept
+// apart from it: the item named here, whatever kind it is (base, unique,
+// gem, card), or art shipped in /images where the game data has none.
+// Sections not listed use their `art`.
 import { artByName } from '../ui/game-icons'
 
 export interface SectionIcon { item?: string, src?: string, fa?: string }

@@ -1,6 +1,6 @@
-// PoE 2: a white base opens on Normal in the price check (Guy's pick B,
-// 2026-12-21), and trade2 gets rarity "normal". Real items: a white Superior
-// Divine Crown (item level 81) and a rare ring.
+// PoE 2: a white base opens on Normal in the price check, and trade2 gets
+// rarity "normal". Real items: a white Superior Divine Crown (item level 81)
+// and a rare ring.
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

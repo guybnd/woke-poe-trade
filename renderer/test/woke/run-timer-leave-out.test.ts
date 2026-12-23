@@ -1,6 +1,6 @@
-// Leaving town, hideout and AFK time out of the run timer's splits (pick T1),
-// both games. The AFK lines are real ones from Client.txt (PoE 1, 1 Dec);
-// PoE 2 writes the same text.
+// Leaving town, hideout and AFK time out of the run timer's splits, both
+// games. The AFK lines are real ones from Client.txt (PoE 1); PoE 2 writes
+// the same text.
 import { describe, it, expect, afterEach } from 'vitest'
 import { parseLogLine } from '@/web/woke/campaign/log-parse'
 import { parsePoe2Line } from '@/web/woke/poe2/client-log'

@@ -358,8 +358,8 @@ const styles = useCssModule()
   height: 32px; min-width: 32px; border-radius: 0; border: 0; background: none; opacity: 1;
 }
 :global([data-woke-art]) .icon { --slot-tint: rgba(24, 17, 10, 0.45); --slot-line: rgba(168, 136, 79, 0.6); --slot-edge: rgba(0, 0, 0, 0.7); }
-/* Smoked slot (Guy's pick A, 2026-12-20): the slot art at half strength over a
-   warm tint, so the game shows through; a bronze line inside, a dark edge outside. */
+/* Smoked slot: the slot art at half strength over a warm tint, so the game shows
+   through; a bronze line inside, a dark edge outside. */
 :global([data-woke-art]) .glyph {
   width: 32px; height: 32px; flex: none; position: relative; isolation: isolate;
   background: var(--slot-tint); box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);
@@ -374,8 +374,8 @@ const styles = useCssModule()
   box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px #a8834c, inset 0 0 12px rgba(214, 160, 80, 0.45), 0 0 8px rgba(214, 160, 80, 0.35);
 }
 :global([data-woke-art]) .hot { box-shadow: none; }
-/* One plate (Guy's pick A): the slot and its readout share one tinted plate,
-   one outline, a thin divider; the text centred in it. */
+/* One plate: the slot and its readout share one tinted plate, one outline, a
+   thin divider; the text centred in it. */
 :global([data-woke-art]) .withRead {
   gap: 9px; padding-right: 10px; background: rgba(24, 17, 10, 0.55);
   box-shadow: 0 0 0 1px var(--slot-edge), inset 0 0 0 1px var(--slot-line);

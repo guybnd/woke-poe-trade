@@ -1,5 +1,5 @@
 // Every row in the Market's Prices tab gets the game's item tooltip, not just
-// the price strip (Guy's rule: every line item has a hover tooltip).
+// the price strip (every line item has a hover tooltip).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

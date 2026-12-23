@@ -1,7 +1,7 @@
-// The trade allowance card (WOKEPOET-942, Guy's picks D2 / A2 / L2 and his item
-// type chart with Exclude), PoE 1: real items give the price check's item
-// types, and a PoE 1 allowance (no stash sync) gives the card and the
-// lockout's why. PoE 2 is in poe2/trade-allowance.test.ts.
+// The trade allowance card (Guy's picks D2 / A2 / L2 and his item type chart
+// with Exclude), PoE 1: real items give the price check's item types, and a PoE
+// 1 allowance (no stash sync) gives the card and the lockout's why. PoE 2 is in
+// poe2/trade-allowance.test.ts.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { WokeTradeAllowance } from '@ipc/woke-ops'
 import { tradeTypeLabel, tagHeader, priceCheckTag } from '@/web/woke/trade-allowance/type-label'
@@ -11,7 +11,7 @@ import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 const NOW = Date.UTC(2026, 11, 8, 7)
 const calls = (searches: number, fetches: number) => ({ searches, fetches })
 
-// Real PoE 1 limits (8 Dec): 30 of 100 reads in 5 min would be 30%; here 64%.
+// Real PoE 1 limits: 30 of 100 reads in 5 min would be 30%; here 64%.
 export function poe1Allowance (): WokeTradeAllowance {
   const w = (rule: string, max: number, period: number, hits: number) => ({ rule, max, period, penalty: 60, hits, share: hits / max })
   const fetchW = [w('Account', 6, 4, 1), w('Ip', 12, 4, 2), w('Ip', 16, 12, 3), w('Ip', 100, 300, 64), w('Ip', 1000, 10800, 310)]

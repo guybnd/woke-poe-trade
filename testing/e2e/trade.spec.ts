@@ -198,8 +198,8 @@ test('by default the bubble counts down 30 seconds, and the icon stays', async (
   await expect(icon).toBeVisible()
 })
 
-// Guy, 20 Dec: the bubble times out, and an offer you never looked at leaves a
-// "!" on the icon until you open its card.
+// The bubble times out, and an offer you never looked at leaves a "!" on the
+// icon until you open its card.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: an offer you haven't looked at leaves a ! on the icon once the bubble ends`, async ({ overlay, fakeApp }) => {
     clearHistory(fakeApp.opts.userData)

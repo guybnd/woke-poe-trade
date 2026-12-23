@@ -59,8 +59,8 @@ export function extraFilters (): Array<{ name: string, text: string }> {
 }
 
 // The newest NeverSink release (8.21.2, testing/fixtures/filters/neversink-latest):
-// the yardstick the strictness corpus compares with (Guy 2026-12-02: "use
-// NeverSink's up to date models"). Refresh the files when NeverSink releases.
+// the yardstick the strictness corpus compares with ("use NeverSink's up to date
+// models"). Refresh the files when NeverSink releases.
 const LATEST = path.join(FIXTURES, 'filters/neversink-latest')
 export function neverSinkLatest (level: Level): string {
   const key = `latest:${level}`

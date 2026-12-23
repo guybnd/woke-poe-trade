@@ -1,7 +1,7 @@
-// The League items page's sample pile (Guy's League A, 2026-11-28): logbooks,
-// contracts and blueprints of every item level band, enchanted ones,
-// Chronicles, Viscera, Reliquary keys, Ultimatums, Sanctum research, charts
-// and warrants. Each is an ItemFacts the matcher runs through the filter.
+// The League items page's sample pile (Guy's League A): logbooks, contracts
+// and blueprints of every item level band, enchanted ones, Chronicles,
+// Viscera, Reliquary keys, Ultimatums, Sanctum research, charts and warrants.
+// Each is an ItemFacts the matcher runs through the filter.
 import type { FilterRarity, ItemFacts } from './item-facts'
 import type { MapDrop } from './map-pile'
 

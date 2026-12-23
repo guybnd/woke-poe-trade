@@ -4,8 +4,8 @@
 // the faint rows fading in while a window fills) are skipped. Each one makes
 // the browser regroup the page's layers as it starts and again as it stops,
 // and without the graphics card every regroup redraws the whole screen: a page
-// swap in the loot filter drew 8 to 10 full 2560x1440 frames and felt like
-// 20 fps (Guy, 23 Dec). theme.css, controls.css and motion.ts read the mark.
+// swap in the loot filter drew 8 to 10 full 2560x1440 frames and felt like 20
+// fps. theme.css, controls.css and motion.ts read the mark.
 import { Host } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
 

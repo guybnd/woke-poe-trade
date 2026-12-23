@@ -1,6 +1,6 @@
-// PoE 2's passive tree answers (WOKEPOET-801), a Ctrl+Space provider
-// (registry.ts): keystones, notables and ascendancy notables from PoE 2's own
-// tree, by name or by what they do, with their anoints and granted skills.
+// PoE 2's passive tree answers, a Ctrl+Space provider (registry.ts):
+// keystones, notables and ascendancy notables from PoE 2's own tree, by name
+// or by what they do, with their anoints and granted skills.
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
 import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'

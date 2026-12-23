@@ -1,5 +1,5 @@
-// Craft's item setup (Guy, 16 Dec): start from a base with no hovered item,
-// then change the item level, rarity and base and go back to white. Both games.
+// Craft's item setup: start from a base with no hovered item, then change the
+// item level, rarity and base and go back to white. Both games.
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -32,7 +32,7 @@ for (const [game, type, sub, base, other, only] of [
     await row.click()
     await expect(menu).toHaveCount(0)
     await start.locator('[data-craft-scratch-ilvl]').fill('75')
-    // The white item Start makes, as a card (Guy, 19 Dec, pick A).
+    // The white item Start makes, as a card.
     await expect(start.locator('[data-craft-scratch-card]')).toContainText(base)
     await expect(start.locator('[data-craft-scratch-card]')).toContainText('item level 75')
     await overlay.snap(`craft-scratch-${game}`)

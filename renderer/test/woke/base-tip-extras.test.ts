@@ -1,5 +1,5 @@
-// A gear base's tooltip line on the item level its best tiers need (tooltip
-// audit pick I7), on the real tier data.
+// A gear base's tooltip line on the item level its best tiers need, on the
+// real tier data.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

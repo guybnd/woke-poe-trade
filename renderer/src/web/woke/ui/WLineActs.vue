@@ -1,7 +1,7 @@
 <template>
-  <!-- A profit line's hover actions (pick A4): ⊘ leave out (or ↺ count it
-       again) and ⋯ for the rest. The row needs the w-line class: they lie
-       over its right edge on hover, taking no room of their own. -->
+  <!-- A profit line's hover actions: ⊘ leave out (or ↺ count it again) and
+       ⋯ for the rest. The row needs the w-line class: they lie over its
+       right edge on hover, taking no room of their own. -->
   <span class="w-line-acts" :class="$style.acts">
     <button v-if="canLeaveOut" type="button" :class="$style.act" :title="out ? COUNT_AGAIN : `${LEAVE_OUT}: it stops counting`" :aria-label="out ? `${COUNT_AGAIN}: ${name}` : `${LEAVE_OUT} ${name}`" :aria-pressed="out" data-line-out
       @click.stop="emit('out', !out)"><i :class="out ? 'fas fa-undo' : 'fas fa-ban'" /></button>

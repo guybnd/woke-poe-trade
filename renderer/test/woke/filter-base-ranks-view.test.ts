@@ -1,5 +1,5 @@
-// Base ranks, the paper doll (Guy's pick B, 2026-12-01): rank choices, the
-// moves they make, the keys and what a slot shows.
+// Base ranks, the paper doll: rank choices, the moves they make, the keys
+// and what a slot shows.
 import { describe, expect, it } from 'vitest'
 import { DOLL, GROUPS, WEAPONS, catsOf, choicesFor, laneOfKey, movesFor, slotKey, sortBases } from '@/web/woke/loot-filter/base-ranks-view'
 

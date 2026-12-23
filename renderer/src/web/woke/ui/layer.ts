@@ -1,5 +1,5 @@
-// Overlay-wide layer for the shared right-click menu (pick C1) and the
-// done/undo notes (pick T1). Both render in OverlayLayer.vue, mounted once.
+// Overlay-wide layer for the shared right-click menu and the done/undo
+// notes. Both render in OverlayLayer.vue, mounted once.
 import { shallowRef } from 'vue'
 
 export type MenuEntry =
@@ -21,8 +21,8 @@ export type MenuEntry =
   // With a heading: a small title over the lines that follow it, with its own
   // icon (menu-icons.ts picks one from the words when none is given).
   | { separator: true, heading?: string, headingIcon?: string }
-  // One choice with several states, as a switch (Guy's pick A, 2026-12-17):
-  // every state shows, the current one lit. A click keeps the menu open.
+  // One choice with several states, as a switch: every state shows, the
+  // current one lit. A click keeps the menu open.
   | { switch: true, options: MenuSwitchOption[] }
 
 export interface MenuSwitchOption {
@@ -34,8 +34,8 @@ export interface MenuSwitchOption {
   title?: string
 }
 
-// The item a menu is about (pick C): its name, art and price at the top, then a
-// strip of big icon buttons for what any item can do (item-menu.ts).
+// The item a menu is about: its name, art and price at the top, then a strip of
+// big icon buttons for what any item can do (item-menu.ts).
 export interface MenuItemAction {
   label: string
   icon: string // Font Awesome class

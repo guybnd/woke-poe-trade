@@ -1,7 +1,7 @@
-// Map mods data files (map mods polish, WOKEPOET-1098): a failed read says so
-// and the next ask reads again, in PoE 1 (map-bonuses.json) and PoE 2
-// (waystone-mods.json, expedition-mods.json). Before, the failed read stayed
-// cached and the tab showed "Loading…" until the app restarted.
+// Map mods data files (map mods polish): a failed read says so and the next
+// ask reads again, in PoE 1 (map-bonuses.json) and PoE 2 (waystone-mods.json,
+// expedition-mods.json). Before, the failed read stayed cached and the tab
+// showed "Loading…" until the app restarted.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules() })

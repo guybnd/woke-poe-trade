@@ -253,7 +253,7 @@ const watchMarks = usePatchMarks(() => {
 const divMove = shallowRef<number | null>(null)
 const alertKey = shallowRef<string | null>(null)
 
-// The player's unit (small-unit.ts), the same in every window (Guy's pick where A, 2026-12-19).
+// The player's unit (small-unit.ts), the same in every window.
 const unit = computed(() => priceUnit.value === 'div' ? 'div' : 'chaos')
 const corrupted = computed({
   get: () => props.config.corrupted ?? 'any',

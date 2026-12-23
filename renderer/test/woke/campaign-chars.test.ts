@@ -1,4 +1,4 @@
-// The campaign tracker keeps one route per character (WOKEPOET-90).
+// The campaign tracker keeps one route per character.
 import { describe, it, expect } from 'vitest'
 import { emptyState, saveCharacter, shouldSwitch, switchCharacter, MAX_SAVED_CHARS, SWITCH_QUIET_MS } from '@/web/woke/campaign/widget'
 import type { CampaignWidget } from '@/web/woke/campaign/widget'

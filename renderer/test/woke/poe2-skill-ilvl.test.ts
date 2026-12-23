@@ -1,6 +1,6 @@
-// PoE 2: a unique's granted skill level and item level (Guy 2026-12-15, Screamcatcher):
-// skill rows read "(Max Level 18)", ticked when the level stands out; an item level
-// chip on skill-granting uniques; folding sections; the listing tooltip and columns.
+// PoE 2: a unique's granted skill level and item level (Screamcatcher): skill rows read
+// "(Max Level 18)", ticked when the level stands out; an item level chip on
+// skill-granting uniques; folding sections; the listing tooltip and columns.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'

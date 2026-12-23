@@ -1,6 +1,6 @@
-// Equipment › Rare gear › Special (Guy 2026-12-15): PoE 2 lists Extra socket
-// (an exceptional base, one socket over its class), pinned to always show.
-// PoE 1 has no such row: its sockets are links.
+// Equipment › Rare gear › Special: PoE 2 lists Extra socket (an exceptional
+// base, one socket over its class), pinned to always show. PoE 1 has no such
+// row: its sockets are links.
 import { test, expect, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'

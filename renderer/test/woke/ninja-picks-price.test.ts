@@ -1,4 +1,4 @@
-// PoE 1 price picks (2026-12-20), read off item copies and looked up in real
+// PoE 1 price picks, read off item copies and looked up in real
 // Covens poe.ninja rows:
 // - an imbued gem by gem and support (ImbuedGem list): before, no row at all;
 // - a Scrying Orb by its map area (ScryingOrb list): before, its plain name,

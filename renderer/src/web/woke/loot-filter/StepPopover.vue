@@ -1,7 +1,7 @@
 <template>
-  <!-- A ruler step's settings (Guy's pick A, 2026-11-30): a popover under the
-       step name you clicked, with a caret, over the page (nothing below
-       moves). ✕, Esc or a click outside closes it. -->
+  <!-- A ruler step's settings: a popover under the step name you clicked,
+       with a caret, over the page (nothing below moves). ✕, Esc or a click
+       outside closes it. -->
   <Teleport to="body">
     <div ref="pop" data-w-popup :class="$style.pop" :style="popStyle" role="dialog" :aria-label="`${pfx}${name} settings`" data-currency-step-editor :data-currency-step-pop="s" @keydown.esc.stop.prevent="escape">
       <span :class="$style.caret" :style="{ left: `${caretX}px` }" aria-hidden="true" />

@@ -108,8 +108,8 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
     searchExact,
     searchRelaxed: compact({
       category,
-      // A fractured item is priced as a base (Guy, 2026-11-16): the fractured
-      // mod only means something on that base, so base type starts ticked.
+      // A fractured item is priced as a base: the fractured mod only means
+      // something on that base, so base type starts ticked.
       disabled: BASE_FIRST.has(category) || (!KIND_FIRST.has(category) && (opts.exact || item.isFractured === true)),
       categoryTrade: category === ItemCategory.Viscera && item.visceraSlot ? VISCERA_SLOT_TRADE_ID[item.visceraSlot] : undefined
     })
@@ -165,8 +165,8 @@ function goodsChips (item: ParsedItem, opts: CreateOptions): Chips {
   }
   return {
     stackSize,
-    // Incubators, Wombgifts. A corpse's item level doesn't change its price
-    // (Guy, 2026-11-26): the chip starts off.
+    // Incubators, Wombgifts. A corpse's item level doesn't change its
+    // price: the chip starts off.
     itemLevel: item.itemLevel ? { value: item.itemLevel, disabled: isCorpse(refName) } : undefined
   }
 }
@@ -223,7 +223,7 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
     sentinelCharge: item.sentinelCharge != null ? { value: item.sentinelCharge, disabled: false } : undefined,
 
     // Jewellery without catalyst quality: a chip to find only uncatalysed
-    // copies. Off by default (Guy's pick).
+    // copies. Off by default.
     notCatalysed: JEWELLERY.has(category!) && !item.quality ? { disabled: true } : undefined,
     quality: qualityOf(item, opts),
     ...socketChips(sockets, item),
@@ -240,8 +240,8 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
       ? item.influences.map(value => ({ value, disabled: !opts.exact }))
       : undefined,
 
-    // To find what a levelling character can wear (Guy, 2026-12-22). Off at
-    // first, and a unique's is the same on every copy.
+    // To find what a levelling character can wear. Off at first, and a
+    // unique's is the same on every copy.
     requiredLevel: item.requiredLevel && !isUnique && !NO_REQUIRED_LEVEL.has(category)
       ? { value: item.requiredLevel, disabled: true }
       : undefined,
@@ -331,7 +331,7 @@ function socketChips (sockets: ParsedItem['sockets'], { category, statsByType, i
     chips.linkedSockets = { value: linked, disabled: false }
   } else if (layout && FIVE_LINK_GEAR.has(category) && socketCount(layout) >= 2) {
     // Under 5 links the box shows the item's own links, off, so a 4-link can
-    // ask for 6 (Guy's pick A, 22 Dec), on gear that can be 5+ linked only.
+    // ask for 6, on gear that can be 5+ linked only.
     chips.linkedSockets = { value: maxLinks(layout), disabled: true }
   }
 
@@ -353,7 +353,7 @@ export function maxLinks (layout: string): number {
   return Math.max(0, ...layout.trim().split(/ +/).map(g => g.split('-').filter(Boolean).length))
 }
 
-/** The R / G / B tiles (no white, Guy 23 Dec) at the item's own counts; `on` switches on each colour it has.
+/** The R / G / B tiles (no white) at the item's own counts; `on` switches on each colour it has.
  *  A colour the item lacks waits at 1, dashed, so switching it on asks for one. */
 export function socketColourFilters (colours: SocketColours, on: boolean): NonNullable<ItemFilters['socketColours']> {
   const tile = (n: number) => n > 0
@@ -448,10 +448,10 @@ function rarityOf (item: ParsedItem, { exact }: CreateOptions): ItemFilters['rar
       return { value: 'magic', disabled: true }
     }
   }
-  // A white base is priced against white bases (Guy's pick B, 2026-12-21).
-  // Crafted rares and junk magic copies of the same base would bury it (a white
-  // ilvl 86 Helical Ring: 2 div rares first, the white at 22 div). The rarity
-  // chip steps on to Magic, Rare and Any.
+  // A white base is priced against white bases. Crafted rares and junk magic
+  // copies of the same base would bury it (a white ilvl 86 Helical Ring: 2 div
+  // rares first, the white at 22 div). The rarity chip steps on to Magic, Rare
+  // and Any.
   if (rarity === ItemRarity.Normal && hasChip && !KEEP_ANY_WHITE.has(category!)) return { value: 'normal', disabled: false }
 
   // Gear and rolled items always get the rarity chip (Any / Normal / Magic / Rare).
@@ -467,9 +467,9 @@ const isPlainRarity = (rarity: ItemRarity | undefined) =>
 
 // Items that get the rarity chip (Any / Normal / Magic / Rare, RarityChip.vue):
 // gear and jewels, and the other rolled items the trade site sorts by rarity:
-// maps, waystones, PoE 2 tablets, flasks, charms, relics (Guy, 22 Dec: "I can't
-// search a normal tablet"). Flasks, charms, relics and tinctures are never rare,
-// so their chip has no Rare step (rarityStepsFor in rarity-chip.ts).
+// maps, waystones, PoE 2 tablets, flasks, charms, relics ("I can't search a
+// normal tablet"). Flasks, charms, relics and tinctures are never rare, so their
+// chip has no Rare step (rarityStepsFor in rarity-chip.ts).
 const RARITY_CHIP_ITEM = new Set<string>([
   ...ARMOUR,
   ...WEAPON,
@@ -494,7 +494,7 @@ RARITY_CHIP_ITEM.delete(ItemCategory.Voidstone)
 // White maps, waystones, charts, heist contracts and flask-like items still open
 // on Any: they sell in bulk or by base with no regard to rarity, so a white-only
 // search would be thin. The chip steps to Normal when wanted. White tablets do
-// open on Normal (Guy, 22 Dec), as white gear does.
+// open on Normal, as white gear does.
 const KEEP_ANY_WHITE = new Set<string>([
   ItemCategory.Map,
   ItemCategory.Chart,

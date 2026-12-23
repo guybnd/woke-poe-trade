@@ -1,7 +1,7 @@
 // A popup drawn on <body> (Teleport) lives outside its window, so it closes on
 // its own when the overlay goes inactive or hides (alt-tab to the game), or
-// when what it hangs from stops being shown (its window hidden). Guy
-// 2026-11-30: the step popover stayed over the game after an alt-tab.
+// when what it hangs from stops being shown (its window hidden). The step
+// popover stayed over the game after an alt-tab.
 import { Host } from '@/web/background/IPC'
 
 export function closeOnHide (close: () => void, anchor?: () => Element | null | undefined): () => void {

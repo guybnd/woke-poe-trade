@@ -1,7 +1,7 @@
-// Asking for sockets or links the item hasn't got (Guy's picks A + A, 22 Dec).
-// PoE 2: a Sockets box on all gear (an Artificer's Orb for its label), 0 and off
-// with no sockets; Corrupted is left alone. PoE 1: a Links box on body armour and
-// two-handers with 2+ sockets, at its own links and off under 5.
+// Asking for sockets or links the item hasn't got. PoE 2: a Sockets box on all
+// gear (an Artificer's Orb for its label), 0 and off with no sockets; Corrupted
+// is left alone. PoE 1: a Links box on body armour and two-handers with 2+
+// sockets, at its own links and off under 5.
 import type { Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 

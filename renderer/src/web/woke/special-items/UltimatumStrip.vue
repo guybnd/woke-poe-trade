@@ -1,5 +1,5 @@
 <template>
-  <!-- Guy's mock pick A (2026-12-03): reward, sacrifice and the net in three rows (WOKEPOET-907). -->
+  <!-- Guy's mock pick A: reward, sacrifice and the net in three rows. -->
   <div v-if="deal" :class="$style.strip" data-woke-ultimatum data-goto-spot="ultimatum-deal">
     <div :class="$style.row" data-ultimatum-reward>
       <span :class="$style.label">Reward</span>

@@ -1,5 +1,5 @@
-// Net worth in PoE 2 (WOKEPOET-805, pick C): with the stash reader on, the
-// tool is offered in PoE 2 as your sales only, with just its own hotkey.
+// Net worth in PoE 2: with the stash reader on, the tool is offered in PoE
+// 2 as your sales only, with just its own hotkey.
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/web/Config', () => ({

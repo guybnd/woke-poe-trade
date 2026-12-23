@@ -1,12 +1,12 @@
 <template>
   <div ref="box" :class="[$style.chart, { [$style.axes]: axes }]" data-ledger-chart :style="height ? { height: `${height}px` } : undefined" @mousemove="onMove" @mouseleave="hover = null" @click="onClick">
-    <!-- Maps (pick D): a faint column per map, behind the line; the best one named. -->
+    <!-- Maps: a faint column per map, behind the line; the best one named. -->
     <span v-for="m in mapCols" :key="'m' + m.from" :class="[$style.mapCol, { [$style.mapBest]: m.best }]" :style="{ left: m.x + '%', width: m.w + '%' }" />
     <span v-if="bestMap" :class="$style.mapLabel" :style="bestMap.x > 70 ? { right: (100 - bestMap.x - bestMap.w) + '%' } : { left: bestMap.x + '%' }">{{ bestMap.name }} {{ signed(bestMap.gainDiv!) }}<Coin /></span>
     <svg :viewBox="`0 0 ${W} ${H}`" preserveAspectRatio="none" :class="$style.svg" aria-hidden="true">
       <template v-if="mode === 'total'">
         <path v-if="area" :d="area" :class="$style.area" />
-        <!-- At Faustus (pick A): a band on top of the stash, so its top edge is all you own. -->
+        <!-- At Faustus: a band on top of the stash, so its top edge is all you own. -->
         <template v-if="band">
           <path :d="band.d" :class="$style.listed" data-listed-band />
           <path :d="band.top" :class="$style.listedTop" vector-effect="non-scaling-stroke" />
@@ -18,18 +18,18 @@
       </template>
       <line v-if="goalY != null" x1="0" :x2="W" :y1="goalY" :y2="goalY" :class="$style.goal" vector-effect="non-scaling-stroke" />
     </svg>
-    <!-- Axes (Guy, 2026-11-25): round values up the left with faint lines
-         across, round times underneath. The line is zoomed to its range, so
-         the values say where it starts. -->
+    <!-- Axes: round values up the left with faint lines across, round times
+         underneath. The line is zoomed to its range, so the values say
+         where it starts. -->
     <template v-if="axes && series.length >= 2">
       <span v-for="t in yTicks" :key="'y' + t.v" :class="$style.grid" :style="{ top: t.y + '%' }"><i :class="$style.yLabel" class="w-num">{{ fmt(t.v) }}</i></span>
       <span v-for="t in xTicks" :key="'x' + t.at" :class="$style.xLabel" class="w-num" :style="{ left: t.x + '%' }">{{ t.text }}</span>
     </template>
     <!-- The live run's start (runs.ts): a gold line where it counts from. -->
     <span v-if="runLine != null" :class="$style.runStart" :style="{ left: runLine + '%' }" />
-    <!-- Sales (Guy's pick S2, 2026-11-24): a small tick on the bottom edge per
-         slot of time with a sale, off the line; the hover card counts them.
-         Sales left out of your totals stay, dimmed (pick, 2026-11-25). -->
+    <!-- Sales: a small tick on the bottom edge per slot of time with a sale,
+         off the line; the hover card counts them. Sales left out of your
+         totals stay, dimmed (pick). -->
     <span v-for="(m, i) in saleTicks" :key="'t' + i + ':' + m.at" :class="[$style.saleTick, { [$style.saleOut]: m.out }]" :style="{ left: m.x + '%' }" data-sale-tick />
     <template v-if="shown">
       <span :class="$style.dot" :style="{ left: shown.x + '%', top: shown.y + '%' }" />
@@ -45,8 +45,8 @@
         <span v-else-if="shownSales.out" class="w-dim w-num">Sold {{ shownSales.out }} {{ shownSales.out === 1 ? 'item' : 'items' }}, left out</span>
         <span v-if="shown.p.spentDiv" :class="$style.spendText">Purchase: {{ fmt(shown.p.spentDiv) }}<Coin />, not counted as a loss</span>
         <span v-if="shown.p.daily" class="w-dim">That day's last read</span>
-        <!-- What sold shows on hover too (Guy, 2026-11-24). The card ignores the
-             mouse until pinned, so no item tooltip pops over it on hover. -->
+        <!-- What sold shows on hover too. The card ignores the mouse until
+             pinned, so no item tooltip pops over it on hover. -->
         <span v-for="(x, i) in shownSales.list" :key="'s' + i" :class="[$style.soldRow, { [$style.soldOut]: x.out }]"><img v-if="x.icon" :src="x.icon" alt="" :class="$style.soldIcon"><span v-item-tip="x.tip ?? null" :class="$style.item" :style="x.colour ? { color: x.colour } : undefined">{{ x.text }}</span><span v-if="x.fact" class="w-dim">{{ x.fact }}</span><span v-if="x.price" class="w-num">{{ x.price }}</span><span v-if="x.out" class="w-dim"> · left out</span></span>
         <span v-if="shownSales.more" class="w-dim">+{{ shownSales.more }} more sold</span>
         <span v-if="pinned && shown.p.top.length">
@@ -109,10 +109,10 @@ const props = defineProps<{
   runFrom?: boolean
   // The live run's start, drawn as a line.
   runStartAt?: number | null
-  // At Faustus at each point of `series` (pick A), in the chart's unit; left
-  // out or all 0: no band.
+  // At Faustus at each point of `series`, in the chart's unit; left out or
+  // all 0: no band.
   listed?: number[]
-  // Your maps (pick D): a column each.
+  // Your maps: a column each.
   maps?: ChartMap[]
 }>()
 // Mark or unmark a refresh as a purchase; amount in the chart's unit.
@@ -258,7 +258,7 @@ const bands = computed(() => {
 // Only while it lies inside the chart (a goal passed long ago would draw under it).
 const goalY = computed(() => props.goalDiv && props.goalDiv <= span.value.hi && props.goalDiv >= span.value.lo ? yOf(props.goalDiv) : null)
 
-// One tick per slot of time with a sale, on the bottom edge (pick S2).
+// One tick per slot of time with a sale, on the bottom edge.
 const saleTicks = computed(() => {
   if (props.mode !== 'total' || props.series.length < 2 || !props.sales?.length) return []
   const { t0, t1 } = span.value

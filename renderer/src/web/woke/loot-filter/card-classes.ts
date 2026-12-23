@@ -1,9 +1,9 @@
-// Divination cards on the Loot tab (Guy's picks, 2026-11-27: Cards A, folded
-// by what the set turns into; D2, priced like currency plus a Collecting
-// list). Cards ride the currency ladder: a pile counts its poe.ninja price ×
-// the stack, capped at the card's set size. The reward and set size come
-// from the tooltip data (card-facts.ts); until it's read a card sits in
-// Other rewards with a set of 10.
+// Divination cards on the Loot tab (Cards A, folded by what the set turns
+// into; D2, priced like currency plus a Collecting list). Cards ride the
+// currency ladder: a pile counts its poe.ninja price × the stack, capped at
+// the card's set size. The reward and set size come from the tooltip data
+// (card-facts.ts); until it's read a card sits in Other rewards with a set
+// of 10.
 import type { LootCategory } from './fragment-classes'
 
 export const CARD_CATEGORIES: LootCategory[] = [

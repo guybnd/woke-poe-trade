@@ -1,13 +1,13 @@
 <template>
-  <!-- The Gear page (Guy's S5, 2026-11-30): one screen. Strictness and the
-       score ruler on top, the marks as cards under it, the marks that compete
-       in one "Best one counts" box, and the test drops in a side panel that
-       opens over the cards from the right edge. -->
+  <!-- The Gear page: one screen. Strictness and the score ruler on top, the
+       marks as cards under it, the marks that compete in one "Best one
+       counts" box, and the test drops in a side panel that opens over the
+       cards from the right edge. -->
   <div :class="$style.wrap" @paste="onPaste">
     <div :class="$style.top">
       <WToggle v-model="w.on" :title="w.on ? 'Weights decide endgame gear' : 'Off: our own gear rules decide'" aria-label="Weights decide endgame gear" />
       <WInfo :text="infoText" />
-      <!-- One Strictness (Guy's A, 2026-11-29): the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
+      <!-- One Strictness: the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
       <span :class="$style.strict" data-gear-strictness data-goto-spot="gear-strictness">
         <StrictnessSlider :store="store" :config="config" />
         <span :class="$style.bias" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
@@ -45,7 +45,7 @@
       </div>
       <RareLegend v-else-if="panel === 'legend'" :look="w.look" :bases="bases" :swatch="LOOK_SWATCH" />
 
-      <!-- Guy 2026-11-30: the sections on top, every mark that competes in one box under them. -->
+      <!-- The sections on top, every mark that competes in one box under them. -->
       <div v-else :class="$style.cards">
         <div :class="$style.top4">
           <div :class="$style.col">
@@ -131,8 +131,8 @@
             </div>
           </div>
           <div v-if="!POE2" :class="$style.col">
-            <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
-            <!-- League mods as three cards (Guy 2026-12-01: pack tighter). -->
+            <!-- Special gear's rows, as points on this line: off has no rule, the pin always shows. -->
+            <!-- League mods as three cards (pack tighter). -->
             <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
               <h4 :class="$style.head" title="Veiled mods" style="color: #00f0be"><WIcon :src="LEAGUE_ART.veiled" size="sm" title="Veiled" /> Veiled</h4>
               <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
@@ -156,7 +156,7 @@
       </div>
       </div>
 
-      <!-- The drops preview: a tab on the right edge; it opens over the cards (Guy's S5). -->
+      <!-- The drops preview: a tab on the right edge; it opens over the cards. -->
       <button v-if="!previewOpen" type="button" :class="$style.ajar" :aria-expanded="false" :aria-label="`Drops preview: ${shownCount} of ${samples.length} shown`" title="Drops preview: click to slide it open. The test drops, best first, and why each one shows." data-gear-preview-tab @click="previewOpen = true">
         <span :class="$style.ajarHead"><i class="fas fa-chevron-left" /> {{ shownCount }} of {{ samples.length }}</span>
         <span :class="$style.ajarList" aria-hidden="true">
@@ -354,7 +354,7 @@ async function pasteFromClipboard () {
 
 // The drops' scores. Matching them against the filter (the NeverSink side,
 // "decided by") is left to nsLooks and shownOther, only when needed: it ran
-// on every edit for every drop, twice (Gear page perf, 2026-12-01).
+// on every edit for every drop, twice (Gear page perf).
 const samples = computed(() => {
   if (!props.store.doc.value) return []
   const m = live.value
@@ -405,13 +405,12 @@ const shownOther = computed(() => {
   return hit && hit.type !== WEIGHT_TYPE ? `decided by ${ruleLabel(hit.type, hit.tier)}` : ''
 })
 
-// ---- The drops preview: the test rares, best first (Guy's S5) ------------------
+// ---- The drops preview: the test rares, best first ------------------
 
 const focus = ref(0)
 const pinned = ref<number | null>(null)
 const shown = computed(() => samples.value[pinned.value ?? focus.value] ?? null)
-// The shown drop's counted chips as whole points that add up to its total
-// (Guy 2026-12-01).
+// The shown drop's counted chips as whole points that add up to its total.
 const shownFit = computed<Partial<Record<WeightKey | 'extra', number>>>(() => {
   const d = shown.value
   if (!d) return {}
@@ -525,7 +524,7 @@ function setHandle (key: number, p: number) {
 // While a handle is dragged only the ruler and its shares move.
 function previewHandle (key: number | null, p: number) { drag.value = key == null ? null : { key, p } }
 
-// ---- The cards (Guy's S5): each mark's icon, bar and points -------------------
+// ---- The cards: each mark's icon, bar and points -------------------
 
 // Each row's icon and its colour.
 const KEY_ICON: Partial<Record<WeightKey, [string, string]>> = {
@@ -584,10 +583,10 @@ const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? []).f
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past
 // leagues' marks fold under Legacy. Mirrored always counts: with Corruption.
 const SPECIAL_ROWS = pick(['xsock', 'fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
-// Special gear's rows as special cases (Guy's S5), by card. Names stay the
-// rows' own (your edits are kept by name); a subhead shortens them.
+// Special gear's rows as special cases, by card. Names stay the rows' own
+// (your edits are kept by name); a subhead shortens them.
 const CASE_ICON: Record<string, [string, string]> = { sgveil: ['fas fa-wand-sparkles', '#00f0be'], sgmods: ['fas fa-crown', '#82e696'], sgvar: ['fas fa-bolt', '#96beff'], sginfl: ['fas fa-crown', '#c8a0ff'], sgclass: ['fas fa-star', '#ffaa5a'], sgshroud: ['fas fa-circle-dot', '#e6b478'], sgidol: ['fas fa-circle-dot', '#e6b478'] }
-// Guy's icon picks (2026-12-01): league icons for league mods, the game's own synthesised symbol.
+// Guy's icon picks: league icons for league mods, the game's own synthesised symbol.
 const LEAGUE_ART = { veiled: '/images/veiled.png', temple: '/images/incursion.png', delve: '/images/delve.png', mercenary: '/images/mercenary.png', beast: '/images/league/bestiary.png', synth: '/images/league/synthesised.png' }
 const CASE_ART: Record<string, string> = { sgveil: LEAGUE_ART.veiled, sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
 const caseArt = (r: SpecialRow): string | undefined => /[Tt]emple/.test(r.name) ? LEAGUE_ART.temple : /Imbued/.test(r.name) ? "Gemcutter's Prism" : /Mercenary/.test(r.name) ? LEAGUE_ART.mercenary : /^Unique/.test(r.name) ? 'Tabula Rasa' : /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? LEAGUE_ART.delve : /Haunted/.test(r.name) ? 'Allflame Ember of the Gilded' : /Double corrupted/.test(r.name) ? 'Tainted Chaos Orb' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Searching Eye Jewel' : /Synthesised/.test(r.name) ? LEAGUE_ART.synth : /Beast/.test(r.name) ? LEAGUE_ART.beast : CASE_ART[r.cat]
@@ -637,7 +636,7 @@ function setPts (k: WeightKey, p: number) {
   const m = p <= PTS_FLOOR ? 0 : Number(fromPoints(p).toPrecision(4))
   w.value.mult[k] = Math.min(hi, Math.max(lo, m))
 }
-// Game art per row (Guy 2026-11-30: thematic PoE art, not font icons).
+// Game art per row (thematic PoE art, not font icons).
 const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Searching Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: LEAGUE_ART.synth, links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
@@ -649,8 +648,8 @@ function toggleOff (k: WeightKey) {
   const off = w.value.off ?? []
   w.value.off = off.includes(k) ? off.filter(x => x !== k) : [...off, k]
 }
-// An emptied box on an ordered row (Guy 2026-11-30): the step before's value;
-// the first step, its default.
+// An emptied box on an ordered row: the step before's value; the first step,
+// its default.
 function clearPts (k: WeightKey) {
   const row = ORDERED_ROWS.find(r => r.includes(k))
   const i = row?.indexOf(k) ?? -1
@@ -757,7 +756,7 @@ function reset () { resetWeights(w.value, cur.value) }
 .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
-/* Guy 2026-12-01: cards pack into balanced columns, no dead space under short ones. */
+/* Cards pack into balanced columns, no dead space under short ones. */
 .top4 { columns: 4 200px; column-gap: 6px; }
 .top4 .col, .marks .col { display: contents; }
 .top4 .card, .marks .card { break-inside: avoid; margin-bottom: 6px; }

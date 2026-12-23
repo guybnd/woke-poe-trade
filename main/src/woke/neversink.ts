@@ -1,5 +1,5 @@
-// What's left of NeverSink's PoE 1 filter in the app (retired for good,
-// WOKEPOET-764): what the game says about the filter it loaded.
+// What's left of NeverSink's PoE 1 filter in the app (retired for good):
+// what the game says about the filter it loaded.
 import { promises as fs } from 'fs'
 import ini from 'ini'
 

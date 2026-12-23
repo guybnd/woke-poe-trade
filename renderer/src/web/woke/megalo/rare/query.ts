@@ -1,6 +1,6 @@
-// The Rare jewels tab's trade search (Guy's picks, WOKEPOET-1066): raw
-// trade-site weights, an optional Min roll per mod, Must mods every result
-// has. No app imports: the tests load it alone.
+// The Rare jewels tab's trade search: raw trade-site weights, an optional
+// Min roll per mod, Must mods every result has. No app imports: the tests
+// load it alone.
 import type { JewelCol, RareMod, RarePool } from './pool'
 
 export type RareMode = 'count' | 'weight'

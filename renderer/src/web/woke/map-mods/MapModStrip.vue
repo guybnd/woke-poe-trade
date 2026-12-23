@@ -1,8 +1,7 @@
 <template>
-  <!-- Guy's pick A (2026-11-20): one section. Its top line is shared: Trade
-       search on the left, the verdict (reason, badge) and Juice on the right.
-       The counts, the number chips and the mod list (Any / Has / Not) follow. Worth running (a Nightmare
-       Map) sits under it. Each mod is listed once. -->
+  <!-- One section. Its top line is shared: Trade search on the left, the verdict (reason, badge) and
+       Juice on the right. The counts, the number chips and the mod list (Any / Has / Not) follow. Worth
+       running (a Nightmare Map) sits under it. Each mod is listed once. -->
   <div v-if="result" :class="[$style.strip, isUnsure(result) ? $style.unknown : $style[result.verdict.verdict]]" data-map-strip @click.capture="ensureMapModsConfig()">
     <section :class="$style.zone" data-map-run data-map-trade>
       <button type="button" :class="$style.row" @click="open = !open"
@@ -25,13 +24,13 @@
       <div v-if="summary || picked" :class="$style.summary">
         {{ summary }}<template v-if="summary && picked"> · </template><template v-if="picked">Search: <span :class="$style.picked" data-map-mod-picked>{{ picked }}</span></template>
       </div>
-      <!-- Guy's pick (veteran review, 2026-11-24): what you farm decides which numbers start on. Remembered. -->
+      <!-- What you farm decides which numbers start on. Remembered. -->
       <div v-if="propFilters.length && isMap" :class="$style.goalRow" data-map-goal-row>
         <span class="w-dim text-xs" :class="$style.rowLabel">Farming</span>
         <span :class="$style.seg" role="radiogroup" aria-label="Farming goal" data-map-goal>
           <button v-for="g in FARM_GOALS" :key="g" type="button" role="radio" :aria-checked="!template && goal === g"
             :class="!template && goal === g && $style.on_any" :data-goal="g" :title="GOAL_TITLE[g]" @click="setGoal(g)"><WIcon v-if="GOAL_ICON[g]" v-bind="GOAL_ICON[g]" size="sm" />{{ FARM_GOAL_LABEL[g] }}</button>
-          <!-- Guy's pick F (2026-11-24): your own farming templates, saved from the current picks. -->
+          <!-- Your own farming templates, saved from the current picks. -->
           <template v-for="t in templates" :key="t.id">
             <button type="button" role="radio" :aria-checked="template?.id === t.id" :class="template?.id === t.id && $style.on_any"
               :data-goal="`t:${t.name}`" :title="templateTitle(t)" @click="pickTemplate(t)">{{ t.name }}</button>
@@ -44,14 +43,14 @@
         <button v-else type="button" :class="$style.tool" data-template-save
           title="Save what you picked (numbers and their mins, Kind, mods set to Not) as a Farming button for the next maps"
           @click="startSave"><i class="fas fa-plus" />Save</button>
-        <!-- Guy's pick: the template's Not mods in every search, even ones this map hasn't got.
-             Off by default, lit while on, remembered on the template. -->
+        <!-- The template's Not mods in every search, even ones this map hasn't got. Off by
+             default, lit while on, remembered on the template. -->
         <button v-if="template?.not?.length && filters && addMods" type="button" :class="[$style.tool, excludeOn && $style.toolOn]"
           :aria-pressed="excludeOn" :title="excludeTitle" data-map-exclude-bad @click="toggleExclude"><i class="fas fa-ban" />Exclude my bad mods</button>
       </div>
-      <!-- Guy (2026-11-24): a map's kind is its influence: normal, Elder, Shaper, a conqueror's, each with
-           the Originator or without. The search finds only this map's kind; the menu picks another, Any
-           Originator or Any kind. Replaces No Elder. Picking never searches. -->
+      <!-- A map's kind is its influence: normal, Elder, Shaper, a conqueror's, each with the Originator or
+           without. The search finds only this map's kind; the menu picks another, Any Originator or Any
+           kind. Replaces No Elder. Picking never searches. -->
       <div v-if="kindFs.length || hasFilters" :class="$style.goalRow" data-map-kind-row>
         <template v-if="kindFs.length">
           <span class="w-dim text-xs" :class="$style.rowLabel">Kind</span>
@@ -65,7 +64,7 @@
           </span>
         </template>
         <span class="flex-1" />
-        <!-- Guy (2026-11-24): one click to search the plain map; again brings the picks back. Never searches. -->
+        <!-- One click to search the plain map; again brings the picks back. Never searches. -->
         <button v-if="hasFilters" type="button" :class="[$style.tool, baseOnly && $style.toolOn]" :aria-pressed="baseOnly"
           :title="baseTitle" data-map-base @click="toggleBase"><img :src="MAP_ICON" alt="" :class="$style.ic">Base map</button>
       </div>
@@ -77,9 +76,9 @@
           <KindIcons :icons="iconsFor(c.key)" />{{ c.label }}<template v-if="c.key === ownKey"> (this map)</template>
         </button>
       </div>
-      <!-- Guy's pick A (2026-11-23): every number is a filter. Layout A (2026-11-24): a grid of tiles,
-           game icon and name on top, the value and its typed minimum below. Off: dashed and faded. -->
-      <!-- Guy (2026-11-24): the + sits beside the tiles as a slim button, not a tile of its own row. -->
+      <!-- Every number is a filter. Layout A: a grid of tiles, game icon and name on top, the value
+           and its typed minimum below. Off: dashed and faded. -->
+      <!-- The + sits beside the tiles as a slim button, not a tile of its own row. -->
       <div v-if="result.props.length || extras.length" :class="$style.tileRow">
       <div :class="$style.tiles">
         <template v-for="p in result.props" :key="p.label">
@@ -99,8 +98,8 @@
             <span :class="$style.tileVal" class="w-num">{{ p.value }}%</span>
           </div>
         </template>
-        <!-- Guy (2026-11-24): a number this map hasn't got, added from the + tile. A goal's
-             own More X one shows off (Guy, 2026-11-27: never search a number the map hasn't got unasked). -->
+        <!-- A number this map hasn't got, added from the + tile. A goal's own More X one shows off (never
+             search a number the map hasn't got unasked). -->
         <div v-for="label in extraTiles" :key="'x:' + label" :class="[$style.tile, isOn(label) ? $style.propOn : $style.propOff, $style.extra, goalKeys.includes(label) && $style.goalKey]"
           data-own-wheel data-map-tile data-map-extra @wheel.prevent.stop="wheelMin(label, $event)">
           <button type="button" :class="$style.propBtn" :aria-pressed="isOn(label)" :data-map-prop="label"
@@ -131,15 +130,15 @@
           :class="[$style.mod, row.filter && $style[stateOf(row.filter)], isRareOnly(row) && $style.rareOnly]"
           :data-rare-only="isRareOnly(row) || undefined" data-map-mod
           :title="row.filter ? 'Click to cycle Has, Not, Any' : undefined" @click="row.filter && cycleState(row.filter)">
-          <!-- Guy (2026-11-24): the chip is the rating; click it to change it, saved to the active Map mods profile. -->
+          <!-- The chip is the rating; click it to change it, saved to the active Map mods profile. -->
           <WRateChip v-if="row.rated" :rating="row.mod.rating" :save-to="profileName" @rate="rate(row.mod.matcher, $event)" />
           <span v-else :class="$style.rateGap" />
-          <!-- Guy (2026-11-24): rare-only map mods are yellow in game and worth filtering for. -->
+          <!-- Rare-only map mods are yellow in game and worth filtering for. -->
           <span v-if="isRareOnly(row)" :class="$style.rareIcon" title="Rare-only map mod" />
           <span v-mod-tip="modTip(row)" :class="[$style.text, { 'w-dim': row.mod.rating === 'ok' && !row.filter }]">{{ row.mod.text }}</span>
-          <!-- Guy (2026-11-24): any Evocator (or buried Sentinel) does the job, so Has and Not
-               take all three until unticked. A tick box with a fixed label, left of the switches
-               so they stay in one column ("which one am I clicking for?"). -->
+          <!-- Any Evocator (or buried Sentinel) does the job, so Has and Not take all three
+               until unticked. A tick box with a fixed label, left of the switches so they stay
+               in one column ("which one am I clicking for?"). -->
           <label v-if="row.filter?.anyOf" @click.stop :class="[$style.anyOf, isAnyOf(row.filter) && $style.anyOfOn]" :title="anyOfTitle(row.filter)">
             <input type="checkbox" :checked="isAnyOf(row.filter)" data-map-any-of @change="toggleAnyOf(row.filter)">any {{ row.filter.anyOf.label }}
           </label>
@@ -149,10 +148,10 @@
               @click="setState(row.filter, opt)">{{ STATE_LABEL[opt] }}</button>
           </span>
         </div>
-        <!-- Guy: any other mod goes in from here; the price check's own rows keep only special ones (enchants). -->
+        <!-- Any other mod goes in from here; the price check's own rows keep only special ones (enchants). -->
         <FilterAddMod v-if="filters && addMods" :filters="filters" map data-map-add-mod />
       </div>
-      <!-- Folded, the mods' place says so and opens them (Guy, 2026-11-28: "hard to see that its closed"). -->
+      <!-- Folded, the mods' place says so and opens them ("hard to see that its closed"). -->
       <button v-else type="button" :class="$style.unfold" data-map-unfold @click="open = true">
         <i class="fas fa-chevron-down" />Show the map mods<span v-if="rows.length" class="w-dim">{{ rows.length }}</span>
       </button>
@@ -194,9 +193,9 @@ import type { FarmGoal } from './goal'
 // worth: the worth slot is filled (a Nightmare Map).
 const props = defineProps<{ item: ParsedItem, stats?: FilterOrGroup[], filters?: ItemFilters, addMods?: boolean, worth?: boolean }>()
 
-// Trade search is open on every check, unless Worth running is (Guy, 2026-11-28:
-// "open always unless another panel is open"). Folding it by hand lasts for
-// this item only, so it is never left folded for the next map.
+// Trade search is open on every check, unless Worth running is ("open always
+// unless another panel is open"). Folding it by hand lasts for this item only,
+// so it is never left folded for the next map.
 const open = shallowRef(true)
 
 // No "are you sure": delete now, offer Undo (P9).
@@ -205,7 +204,7 @@ function removeTemplate (t: FarmTemplate) {
   if (undo) toast(`${t.name} template deleted`, { undo })
 }
 
-// Game art on each number tile (layout A, 2026-11-24): the item players link with what it raises.
+// Game art on each number tile (layout A): the item players link with what it raises.
 type IconProps = { src?: string, item?: string, fallback: string, title: string }
 const PROP_ICON: Record<string, IconProps> = {
   'Drops': { src: '/images/increased.png', fallback: 'fas fa-arrow-up', title: '' },
@@ -218,7 +217,7 @@ const PROP_ICON: Record<string, IconProps> = {
   'Div cards': { item: 'Stacked Deck', fallback: 'fas fa-clone', title: '' }
 }
 const MAP_ICON = '/images/maps/normal.png'
-// The farming goal buttons draw what they farm (Guy 2026-11-25: icons on chips).
+// The farming goal buttons draw what they farm (icons on chips).
 const GOAL_ICON: Partial<Record<FarmGoal, IconProps>> = {
   currency: { get src () { return coinSrc('chaos') }, fallback: 'fas fa-coins', title: '' },
   atlas: { src: MAP_ICON, fallback: 'fas fa-map', title: '' }
@@ -231,10 +230,9 @@ const result = computed(() => {
   return checkMap(props.item, config)
 })
 
-// With Worth running in the slot (a Nightmare Map), one of it and the mod list
-// is open at a time, so neither pushes the other out of the window (Guy, 2026-11-20).
-// The strip is reused from item to item, so it watches the worth prop rather
-// than checking once at setup.
+// With Worth running in the slot (a Nightmare Map), one of it and the mod list is
+// open at a time, so neither pushes the other out of the window. The strip is reused
+// from item to item, so it watches the worth prop rather than checking once at setup.
 // Folding Worth running opens Trade search again.
 const worthOpen = useFold('nightmare-strip', true)
 const accordion = computed(() => !!props.worth && !!result.value)
@@ -275,9 +273,9 @@ const summary = computed(() => {
 
 const headline = computed(() => {
   const v = result.value!.verdict
-  // The badge says how bad; this says why, once (the warn chip is gone).
-  // Deadly first; risky ones too, so a folded strip still names them.
-  // Guy (2026-11-24): the rated mods are named once, on their rows (the dots), not here too.
+  // The badge says how bad; this says why, once (the warn chip is gone). Deadly first; risky
+  // ones too, so a folded strip still names them. Guy: the rated mods are named once, on
+  // their rows (the dots), not here too.
   if (v.deadly.length || v.warn.length) return ''
   if (result.value!.unknown.length) return "Couldn't read every mod"
   return ''
@@ -317,7 +315,7 @@ const rows = computed<Row[]>(() => {
   }))
   return [...rest, ...rated]
 })
-// Guy (2026-11-24): a word chip per mod, clicked through Bad (red), Care (yellow), Want (green).
+// A word chip per mod, clicked through Bad (red), Care (yellow), Want (green).
 const profileName = computed(() => {
   const config = stripMapModsConfig()
   return config ? activeProfile(config).name : ''
@@ -361,7 +359,7 @@ function stateOf (f: StatFilter): ModState {
 // at most a bad one), put back when Has follows Not.
 const madeWith = new WeakMap<StatFilter, { min: number | '' | undefined, max: number | '' | undefined }>()
 // Has searches this map's roll as the filter was made; Not wants none of it, any roll.
-// Guy (2026-11-24): clicking a mod row cycles it, as in the price check: Has, Not, Any.
+// Guy: clicking a mod row cycles it, as in the price check: Has, Not, Any.
 const NEXT_STATE: Record<ModState, ModState> = { any: 'has', has: 'not', not: 'any' }
 function cycleState (f: StatFilter) {
   setState(f, NEXT_STATE[stateOf(f)])
@@ -572,7 +570,7 @@ function applyTemplate (t: FarmTemplate) {
     if (f.roll && pct != null && !f.disabled) f.roll.min = templateMin(pct, f.roll.value)
   }
   // Only numbers the template added by hand (+) are searched on a map without
-  // them; one it had as the map's own shows off (Guy, 2026-11-27).
+  // them; one it had as the map's own shows off.
   for (const f of extras.value) {
     const label = PROP_LABEL[f.tradeId[0]]
     const min = t.extraMin?.[label]
@@ -627,9 +625,9 @@ function confirmSave () {
   const not = notToSave(prev, here, searchable.value.filter(f => f.mapMod && stateOf(f) === 'not').map(f => f.statRef))
   saveTemplate({ name, on, minPct, extraMin, extraV: 2, kind, not, ...(prev?.excludeNot ? { excludeNot: true } : {}) })
 }
-// "Exclude my bad mods" (Guy's pick): a template's Not mods go in the search's
-// Not group even when this map hasn't got them, so the results can't hold maps
-// with the mods you avoid. Base map pauses it for this item.
+// "Exclude my bad mods": a template's Not mods go in the search's Not group
+// even when this map hasn't got them, so the results can't hold maps with the
+// mods you avoid. Base map pauses it for this item.
 const excludePaused = shallowRef(false)
 watch(() => props.item, () => { excludePaused.value = false })
 const excludeOn = computed(() => !!template.value?.excludeNot && !excludePaused.value)
@@ -670,9 +668,9 @@ function applyGoal (g: FarmGoal) {
     // An Always / Never tick you set on a number wins (price-insight/tick-prefs.ts).
     if (f && off !== undefined && !tickPref(f)) f.disabled = off
   }
-  // A More X number the map hasn't got is never turned on by a goal (Guy,
-  // 2026-11-27): the goal's own shows as an off tile (extraTiles), one click
-  // away. One the goal doesn't want goes off; one it wants stays as you set it.
+  // A More X number the map hasn't got is never turned on by a goal: the goal's
+  // own shows as an off tile (extraTiles), one click away. One the goal doesn't
+  // want goes off; one it wants stays as you set it.
   for (const f of extras.value) {
     if (goalShowsExtra(PROP_LABEL[f.tradeId[0]], g) === false && !tickPref(f)) f.disabled = true
   }
@@ -682,10 +680,10 @@ function applyGoal (g: FarmGoal) {
 // clicks after that are kept. The strip loads lazily, which keeps this out of
 // the startup budget.
 const goalApplied = new WeakSet<object>()
-// Guy (2026-11-25, "only yellow content"): rare-only (yellow) content adds to a
-// map's worth, so it starts Has and the price is for a map with it (a Mirror of
-// Delirium, the Viridian Wildwood, a Mirage, an Evocator). Not one you rated Bad
-// or Care, and not a buried Sentinel (Guy, 2026-11-24: never searched by default).
+// Guy ("only yellow content"): rare-only (yellow) content adds to a map's worth,
+// so it starts Has and the price is for a map with it (a Mirror of Delirium, the
+// Viridian Wildwood, a Mirage, an Evocator). Not one you rated Bad or Care, and
+// not a buried Sentinel (never searched by default).
 function wantedMods (): StatFilter[] {
   return rows.value.filter(r => r.filter?.mapMod && r.filter.disabled && isRareOnly(r) && !tickPref(r.filter) &&
     (r.mod.rating === 'ok' || r.mod.rating === 'good') && !/buried \w+ Sentinel/.test(r.mod.text))
@@ -706,7 +704,7 @@ watch(() => [props.stats, result.value] as const, () => {
 const propFilters = computed(() => result.value!.props.map(p => propFilter(p.label)).filter((f): f is StatFilter => f != null))
 // Every filter other than the map's own mods (those are Any / Has / Not): chips and rows.
 // The map's influence (Originator, Elder, Shaper, a guardian, a conqueror's Citadel) is what
-// the base map is (Guy, 2026-11-24), so Base map never touches it.
+// the base map is, so Base map never touches it.
 const INFLUENCE = /^(Area is influenced by|Map is occupied by|Map contains \S+ Citadel)/i
 const isMapIdentity = (s: FilterOrGroup) => !s.group && INFLUENCE.test(s.statRef)
 const plainFilters = computed(() => (props.stats ?? []).filter(s => s.group || (!s.mapMod && !s.mapLine && !s.mapKind && !isMapIdentity(s))))
@@ -808,7 +806,7 @@ const picked = computed(() => {
 .careful .headline { color: var(--w-warn); }
 .run .headline { color: var(--w-up); }
 .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-/* Guy (2026-11-24): every number on one row. A narrow tile keeps its icon, value and min; the name moves to the hover. */
+/* Every number on one row. A narrow tile keeps its icon, value and min; the name moves to the hover. */
 .tile { container-type: inline-size; }
 .tileName { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -848,7 +846,7 @@ const picked = computed(() => {
 .unfold { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 4px; padding: 3px 0; font-size: var(--w-fs-sm); color: var(--w-fg); border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); }
 .unfold:hover { background: var(--w-chip-ground); border-style: solid; }
 .unfold .fas { font-size: var(--w-fs-xs); color: var(--w-accent); }
-/* Guy's pick B (2026-11-29): a row set to Has or Not is tinted whole, with a solid edge on its left. */
+/* A row set to Has or Not is tinted whole, with a solid edge on its left. */
 .mod { display: flex; align-items: center; gap: 6px; font-size: var(--w-fs-sm); padding: 1px 2px; border-radius: var(--w-r-sm); border-left: 3px solid transparent; }
 .mod[title] { cursor: pointer; }
 .mod[title]:hover { background: var(--w-chip-ground); }
@@ -897,7 +895,7 @@ const picked = computed(() => {
 .anyOf { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: var(--w-fs-xs); color: var(--w-dim); cursor: pointer; white-space: nowrap; }
 .anyOf input { margin: 0; accent-color: var(--w-accent); cursor: pointer; }
 .anyOf:hover, .anyOfOn { color: var(--w-fg); }
-/* Guy (2026-11-29): rare-only mods (Mirage, Evocator, Shaper-Touched...) keep their gold in every state, gold as in game. */
+/* Rare-only mods (Mirage, Evocator, Shaper-Touched...) keep their gold in every state, gold as in game. */
 .rareOnly .text { color: #e3b95a; }
 .rareIcon { flex: none; width: 14px; height: 14px; background: url('/images/rareonly.png') center / contain no-repeat; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: var(--w-r-sm); background: var(--w-panel-3); }

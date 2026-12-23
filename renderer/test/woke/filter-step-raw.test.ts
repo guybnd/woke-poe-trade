@@ -1,5 +1,5 @@
-// Steps Strictness squeezes out (Guy 2026-11-30): stepStarts holds every step
-// at the line; stepStartsRaw keeps each at its own price, for the rulers.
+// Steps Strictness squeezes out: stepStarts holds every step at the line;
+// stepStartsRaw keeps each at its own price, for the rulers.
 import { describe, it, expect } from 'vitest'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { stepStarts, stepStartsRaw } from '@/web/woke/loot-filter/loot-steps'

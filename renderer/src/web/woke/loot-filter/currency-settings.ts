@@ -26,20 +26,20 @@ function exceptionalOf (raw: unknown): { exceptional?: Partial<Record<Exceptiona
 }
 
 // The line: a pile worth less than this (in chaos, after the stack bias) hides.
-// Per slot the line is Semi-strict's Small, so a line you lowered at Uber
-// plus can sit under 0.1c (Guy's F1, 2026-11-29).
+// Per slot the line is Semi-strict's Small, so a line you lowered at Uber plus
+// can sit under 0.1c.
 export const LINE_MIN = 0.01
 export const LINE_MAX = 10
-// A Price bias, in % of the price (Guy 2026-11-28: 0.2 to 3x, 5% steps or 1%):
-// a section's (every item in it) or an item's own.
+// A Price bias, in % of the price (0.2 to 3x, 5% steps or 1%): a section's
+// (every item in it) or an item's own.
 export const BIAS_MIN = 20
 export const BIAS_MAX = 300
-// The strictness multiplier on every step's price (Guy 2026-11-27): it
-// follows NeverSink's strictness, ×1.25 a level, until set by hand in 0.05s.
+// The strictness multiplier on every step's price: it follows NeverSink's
+// strictness, ×1.25 a level, until set by hand in 0.05s.
 export const MULT_MIN = 0.25
 export const MULT_MAX = 4
 
-// The steps, quiet to loud (Guy's pick S2, 2026-11-27). 0 is hidden.
+// The steps, quiet to loud. 0 is hidden.
 export type CStep = 0 | 1 | 2 | 3 | 4 | 5
 export const CSTEP_NAMES = ['Hidden', 'Small', 'Normal', 'Decent', 'Big', 'Tink'] as const
 
@@ -55,8 +55,8 @@ export interface ItemEdit {
   mult?: number
   // Its own look, on top of its step's.
   look?: StylePatch
-  // Shows at least this step at any stack: a card you collect (Guy's star,
-  // 2026-11-27: Collecting shows at least Normal).
+  // Shows at least this step at any stack: a card you collect (Collecting
+  // shows at least Normal).
   min?: CStep
   // By price, on a row that has a fixed step (a jewel row with no price).
   priced?: true
@@ -79,60 +79,60 @@ export interface CurrencySettings {
   steps: Record<string, StylePatch>
   // A category's look changed by hand (text colour, map icon), on Small to Big.
   cats: Record<string, StylePatch>
-  // Steps turned off (1..4): piles that would get one hide instead (Guy
-  // 2026-11-27: "turn an entire section off like small off"). 'all' is
-  // every Loot page; a class page ('currency', 'uniques'...) or a section
-  // that sets its own wins over it (Guy 2026-11-28: all, then page, then section).
+  // Steps turned off (1..4): piles that would get one hide instead ("turn an
+  // entire section off like small off"). 'all' is every Loot page; a class page
+  // ('currency', 'uniques'...) or a section that sets its own wins over it (all,
+  // then page, then section).
   offBy: Record<string, number[]>
-  // A section's own ruler (Guy's pick A, 2026-11-28): where Small, Normal,
-  // Decent, Big and Tink start in it, before Strictness. It leaves the main
-  // ruler and the section's Price bias; Strictness still moves it.
+  // A section's own ruler: where Small, Normal, Decent, Big and Tink start
+  // in it, before Strictness. It leaves the main ruler and the section's
+  // Price bias; Strictness still moves it.
   rulers: Record<string, number[]>
   // Every step's price × this; null follows the filter's strictness.
   mult: number | null
-  // A whole category set by hand (Guy 2026-11-27, Loot tab: Off / Weighted /
-  // Always on every section). Off hides it; Always shows every pile at least
-  // Small. An item's own Off or Always wins over its category's.
+  // A whole category set by hand (Loot tab: Off / Weighted / Always on every
+  // section). Off hides it; Always shows every pile at least Small. An
+  // item's own Off or Always wins over its category's.
   catMode: Record<string, SectionMode>
-  // The Faint step (Guy's T1 and X1): piles under the line show small and
-  // see-through in the category colour instead of hiding, while the
-  // Strictness multiplier is under `until`.
+  // The Faint step: piles under the line show small and see-through in the
+  // category colour instead of hiding, while the Strictness multiplier is
+  // under `until`.
   faint: FaintSettings
-  // Maps: normal maps under this tier hide (Guy's M1 slider); 1 shows all.
+  // Maps: normal maps under this tier hide; 1 shows all.
   mapFrom: number
-  // Normal maps' Show it (Guy 2026-11-30): unset is From tier (the slider);
-  // By price estimate judges each tier row by its price; Always show / hide.
+  // Normal maps' Show it: unset is From tier (the slider); By price estimate
+  // judges each tier row by its price; Always show / hide.
   mapNormal?: 'auto' | 'always' | 'off'
   // Gold: the pile size where Small, Normal, Decent, Big and Tink start
-  // (Guy 2026-11-28: its own sections to slide).
+  // (its own sections to slide).
   gold: number[]
   // The Chase uniques look, a CHASE_LOOKS id (unique-classes.ts); unset is
-  // the default one (Guy 2026-11-28: a picker on the section's header).
+  // the default one (a picker on the section's header).
   chaseLook?: string
   // Special maps' style (mapCard in loot-looks.ts), saved before; unset is the
-  // tinted card (Guy 2026-11-28: a style picker in the maps category).
+  // tinted card (a style picker in the maps category).
   mapLook?: 'tint' | 'dark' | 'edge'
-  // The palette, a PALETTES id (loot-looks.ts); unset is Classic
-  // (Guy 2026-11-29), 'vivid' the look before, each section its own colours.
+  // The palette, a PALETTES id (loot-looks.ts); unset is Classic, 'vivid'
+  // the look before, each section its own colours.
   palette?: 'classic' | 'vivid'
-  // Gold piles' sound (Guy 2026-11-30: a switch in the Gold section for all
-  // of gold): false turns it off on every step; unset is on.
+  // Gold piles' sound (a switch in the Gold section for all of gold): false
+  // turns it off on every step; unset is on.
   goldSound?: false
   // Small gold piles shown at Strictness levels that squeeze Small out (Very
   // strict up): true when you turned gold's Small on there; unset follows
-  // Strictness (Guy 2026-12-19: "why i cant press on small on gold").
+  // Strictness ("why i cant press on small on gold").
   goldSmall?: true
-  // Uniques left out of their base's average drop (Guy 2026-11-28: a special
-  // drop like Precursor's Emblem); toggleNotAvg flips one.
+  // Uniques left out of their base's average drop (a special drop like
+  // Precursor's Emblem); toggleNotAvg flips one.
   notAvg?: string[]
-  // Boss uniques counted in their base's average anyway (Guy 2026-11-30:
-  // farming that boss); toggleBossIn flips one. None by default.
+  // Boss uniques counted in their base's average anyway (farming that
+  // boss); toggleBossIn flips one. None by default.
   bossIn?: string[]
-  // Size cut on big uniques (Guy's picks S2, Z1, W2, E1, 2026-11-28): 'on',
-  // 'off', or unset for Auto (on from Strict, ×1.25, up).
+  // Size cut on big uniques: 'on', 'off', or unset for Auto (on from
+  // Strict, ×1.25, up).
   sizeCut?: 'on' | 'off'
-  // PoE 2's exceptional uniques: a kind's multiplier set by hand (Guy
-  // 2026-12-16), by EXCEPTIONAL_IDS; left out, the built-in one.
+  // PoE 2's exceptional uniques: a kind's multiplier set by hand, by
+  // EXCEPTIONAL_IDS; left out, the built-in one.
   exceptional?: Partial<Record<ExceptionalId, number>>
   // Worked out by scaled() from sizeCut and the strictness; never saved.
   sizeOn?: boolean
@@ -155,14 +155,14 @@ export interface CurrencySettings {
   // The league you turned league start mode off in.
   startOff?: string
   // 1: Strictness sets a min price per inventory slot and the step prices
-  // stay where you put them (Guy's pick F1, 2026-11-29). 0: saved before,
-  // when every step price moved ×1.25 a level; the store moves it once
-  // (slotFollows) so nothing you see changes.
+  // stay where you put them. 0: saved before, when every step price moved
+  // ×1.25 a level; the store moves it once (slotFollows) so nothing you see
+  // changes.
   slotV: number
-  // 2: PoE 2's prices are in chaos, like PoE 1 (Guy 2026-12-19). Unset or 1:
-  // saved in exalts or in two-hundredths of a divine before; the store resets
-  // your own PoE 2 steps, line, rulers and prices to the defaults once
-  // (loot-numbers2.ts). PoE 1 leaves it unset (chaos, as before).
+  // 2: PoE 2's prices are in chaos, like PoE 1. Unset or 1: saved in exalts
+  // or in two-hundredths of a divine before; the store resets your own PoE 2
+  // steps, line, rulers and prices to the defaults once (loot-numbers2.ts).
+  // PoE 1 leaves it unset (chaos, as before).
   divV?: 1 | 2
   // The tuning (tuning.ts): Standard (the default, unset) or Woke tuned.
   tuning?: TuningId

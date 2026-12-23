@@ -1,7 +1,7 @@
 // The Market's poe.ninja categories for 3.30 (Covens): Threads replaced
-// Scarabs, and Scrying Orbs, Forbidden jewels, Shrine belts,
-// Incursion temples and flask bases are poe.ninja pages of their own
-// (categories seen in the Covens dense overview, 2026-12-20).
+// Scarabs, and Scrying Orbs, Forbidden jewels, Shrine belts, Incursion
+// temples and flask bases are poe.ninja pages of their own (categories seen
+// in the Covens dense overview).
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 

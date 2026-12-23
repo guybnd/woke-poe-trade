@@ -1,6 +1,6 @@
-// One unit per game for every price (Guy's picks, 2026-12-19): PoE 2
-// Exalted / Chaos / Divines, PoE 1 Chaos / Divines, switched in Settings ›
-// General or by right-clicking any price.
+// One unit per game for every price: PoE 2 Exalted / Chaos / Divines, PoE 1
+// Chaos / Divines, switched in Settings › General or by right-clicking any
+// price.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'

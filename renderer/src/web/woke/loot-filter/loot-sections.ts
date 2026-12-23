@@ -100,7 +100,7 @@ export function categoryOf (name: string, type: string): string {
   // PoE 2's own rows carry their category (own-lists2.ts).
   if (type.startsWith('p2->')) return type.slice(4)
   if (type === 'fragments' && !THREAD.test(name)) return fragmentCategoryOf(name)
-  // NeverSink lists it with the Allflame Embers too; it's a fragment (Guy 2026-11-27).
+  // NeverSink lists it with the Allflame Embers too; it's a fragment.
   if (name === 'Divine Vessel') return 'fragother'
   if (BY_TYPE[type]) return BY_TYPE[type]
   if (/Crystallised Lifeforce$/.test(name)) return 'harvest'
@@ -114,12 +114,12 @@ export function categoryOf (name: string, type: string): string {
   return 'other'
 }
 
-// Sub-groups inside a category, loudest first (Guy 2026-11-27: essences by
-// tier, so a whole tier can be looked over or switched off at once).
+// Sub-groups inside a category, loudest first (essences by tier, so a whole
+// tier can be looked over or switched off at once).
 const ESSENCE_TIERS = ['Deafening', 'Shrieking', 'Screaming', 'Wailing', 'Weeping', 'Muttering', 'Whispering'] as const
-// Gems by level and quality (Guy 2026-11-28: "these sections very dense"),
-// corrupted ones first with bands of their own (his pick C). Vaal gems are
-// always corrupted, so they only get the bands.
+// Gems by level and quality ("these sections very dense"), corrupted ones
+// first with bands of their own. Vaal gems are always corrupted, so they
+// only get the bands.
 const PLAIN_BANDS = ['20/20', '20/0', '1/20', '1/0+']
 const GEM_BANDS = [...['21/23', '21/20', '20/23', ...PLAIN_BANDS].map(b => `Corrupted · ${b}`), ...PLAIN_BANDS]
 const GEM_BANDED = new Set(['gemtrans', 'gemvaal', 'gemsup', 'gemskill'])
@@ -127,8 +127,7 @@ export const SUBGROUPS: Record<string, readonly string[]> = {
   essences: [...ESSENCE_TIERS, 'Special'],
   ...Object.fromEntries([...GEM_BANDED].map(id => [id, GEM_BANDS])),
   gemvaal: ['21/23', '21/20', '20/23', ...PLAIN_BANDS],
-  // Cluster jewels fold by size (WOKEPOET-726).
-  // Rows for every size (fractured) first.
+  // Cluster jewels fold by size. Rows for every size (fractured) first.
   jewclus: ['Any size', ...CLUSTER_SIZES.map(s => `${s} Cluster Jewel`)]
 }
 function gemBandOf (name: string, cat: string): string {

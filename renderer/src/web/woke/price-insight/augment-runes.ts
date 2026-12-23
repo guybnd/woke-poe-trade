@@ -1,9 +1,9 @@
 // PoE 2: what each rune, soul core and idol gives on a kind of gear (the item
-// list's `augment` field), for the price check's Augment lines (Guy's picks
-// 2026-12-19, WOKEPOET-1101): "Add a mod" finds a line by the rune's name, and
-// an Augment row's hover names the runes that give its line. The trade site
-// matches the line, never the rune, so these are only words and hints.
-// PoE 1's items have no `augment` field: every list here is empty there.
+// list's `augment` field), for the price check's Augment lines: "Add a mod"
+// finds a line by the rune's name, and an Augment row's hover names the runes
+// that give its line. The trade site matches the line, never the rune, so
+// these are only words and hints. PoE 1's items have no `augment` field: every
+// list here is empty there.
 import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 

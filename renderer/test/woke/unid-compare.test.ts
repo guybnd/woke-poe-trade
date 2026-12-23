@@ -1,4 +1,4 @@
-// Identify or sell unid, for gamble uniques (WOKEPOET-542).
+// Identify or sell unid, for gamble uniques.
 import { describe, expect, it } from 'vitest'
 import { identifiedSpread, unidRead, rangeText } from '@/web/woke/price-insight/unid-compare'
 

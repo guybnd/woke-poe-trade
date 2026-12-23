@@ -1,7 +1,7 @@
 <template>
-  <!-- How the filter works (Guy's pick C): a page over the window, under its
-       title bar, of one tile per part: a small picture of the real control,
-       one line, and Show me. Close, × or Esc closes it. -->
+  <!-- How the filter works: a page over the window, under its title bar, of
+       one tile per part: a small picture of the real control, one line, and
+       Show me. Close, × or Esc closes it. -->
   <div :class="$style.page" :style="{ top: `${top}px` }" role="dialog" aria-label="How the filter works" data-filter-help data-no-item-tip="Tutorial text" @mousedown.stop>
     <div :class="$style.head">
       <span :class="$style.title">How the filter works</span>

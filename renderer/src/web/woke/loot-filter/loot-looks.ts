@@ -27,23 +27,23 @@ export function currencyActions (step: CStep): FilterAction[] {
     case 1: return [act('SetFontSize', 32), act('SetTextColor', 235, 210, 150, 255), act('SetBorderColor', 106, 95, 68, 255), act('SetBackgroundColor', 0, 0, 0, 215)]
     case 2: return [act('SetFontSize', 37), act('SetTextColor', 255, 219, 111, 255), act('SetBorderColor', 255, 219, 111, 255), act('SetBackgroundColor', 51, 44, 22, 255), act('PlayAlertSound', 2, 180), act('MinimapIcon', 2, 'Yellow', 'Circle')]
     case 3: return [act('SetFontSize', 41), act('SetTextColor', 0, 0, 0, 255), act('SetBorderColor', 235, 210, 150, 255), act('SetBackgroundColor', 255, 190, 0, 255), act('PlayAlertSound', 3, 250), act('PlayEffect', 'Yellow', 'Temp'), act('MinimapIcon', 1, 'Yellow', 'Circle')]
-    // Big: sound 3, calmer than Tink's 6 (Guy 2026-12-18: sound 1 was too close).
+    // Big: sound 3, calmer than Tink's 6 (sound 1 was too close).
     case 4: return [act('SetFontSize', 45), act('SetTextColor', 0, 0, 0, 255), act('SetBorderColor', 235, 210, 150, 255), act('SetBackgroundColor', 255, 93, 27, 255), act('PlayAlertSound', 3, 300), act('PlayEffect', 'Yellow'), act('MinimapIcon', 0, 'Yellow', 'Circle')]
     case 5: return topStepActions('currency')
   }
 }
 
-// Each category's own colour (Guy 2026-11-27: "the colouring all being the
-// same for every item type feels lame"): text on Small to Big, and the map
-// icon's colour and shape where the step has one (Decent, Big). Tink stays
-// the shared red on white.
+// Each category's own colour ("the colouring all being the same for every
+// item type feels lame"): text on Small to Big, and the map icon's colour
+// and shape where the step has one (Decent, Big). Tink stays the shared red
+// on white.
 export const CAT_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   orbs: { text: [235, 210, 150], color: 'Yellow', shape: 'Circle' },
   influence: { text: [200, 160, 255], color: 'Purple', shape: 'Circle' },
   catalysts: { text: [120, 220, 230], color: 'Cyan', shape: 'Circle' },
   atlas: { text: [140, 185, 255], color: 'Blue', shape: 'Circle' },
   expedition: { text: [255, 170, 90], color: 'Orange', shape: 'Circle' },
-  // Not red: red beams and map icons are kept for Tink (sure profit, Guy 2026-11-27).
+  // Not red: red beams and map icons are kept for Tink (sure profit).
   tainted: { text: [235, 95, 95], color: 'Purple', shape: 'Circle' },
   essences: { text: [230, 140, 240], color: 'Pink', shape: 'Circle' },
   fossils: { text: [220, 205, 175], color: 'Brown', shape: 'Circle' },
@@ -59,9 +59,9 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   runegrafts: { text: [255, 120, 160], color: 'Pink', shape: 'Circle' },
   gold: { text: [255, 211, 90], color: 'Yellow', shape: 'Cross' },
   other: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' },
-  // PoE 2's sections (Guy 2026-12-12: each its own colour, as PoE 1's): the
-  // same colour as PoE 1's section of the same kind, a new one where PoE 1
-  // has none. Before this they all fell back to Other's grey.
+  // PoE 2's sections (each its own colour, as PoE 1's): the same colour as
+  // PoE 1's section of the same kind, a new one where PoE 1 has none.
+  // Before this they all fell back to Other's grey.
   orbs2: { text: [235, 210, 150], color: 'Yellow', shape: 'Circle' },
   essences2: { text: [230, 140, 240], color: 'Pink', shape: 'Circle' },
   omens2: { text: [150, 200, 255], color: 'Blue', shape: 'Circle' },
@@ -71,7 +71,7 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   augments2: { text: [200, 170, 255], color: 'Purple', shape: 'Circle' },
   legacy2: { text: [175, 150, 215], color: 'Purple', shape: 'Circle' },
   catalysts2: { text: [120, 220, 230], color: 'Cyan', shape: 'Circle' },
-  // Orchid, not Delirium's white (Guy 2026-12-18: "white reads too common").
+  // Orchid, not Delirium's white ("white reads too common").
   emotions2: { text: [215, 120, 255], color: 'Purple', shape: 'Circle' },
   splinters2: { text: [180, 220, 255], color: 'Cyan', shape: 'Circle' },
   // PoE 1's Abyss jewel green, so Abyss is one colour in both games.
@@ -84,22 +84,18 @@ export const CAT_LOOK: Record<string, { text: [number, number, number], color: s
   currother2: { text: [210, 190, 140], color: 'Grey', shape: 'Circle' }
 }
 
-// The ladder (Guy 2026-11-27, O2C: the orange the game's players know).
-// Small: the category colour on black. Normal: a vivid category colour on a
-// dark box of it. Decent and Big: currency black on amber and on orange, edged
-// in the category colour; other classes their own fills (CLASS_FILL). Tink: red on white with the category's border and map
-// icon (beam red).
-// A step sets loudness only (size, sound, beam, icon size): its edits apply to
-// every category. A category sets its colour and map icon.
+// The ladder (O2C: the orange the game's players know). Small: the category colour on black. Normal: a vivid category
+// colour on a dark box of it. Decent and Big: currency black on amber and on orange, edged in the category colour; other
+// classes their own fills (CLASS_FILL). Tink: red on white with the category's border and map icon (beam red). A step sets
+// loudness only (size, sound, beam, icon size): its edits apply to every category. A category sets its colour and map icon.
 const mixTo = (c: number[], to: number, f: number) => c.map(v => Math.round(v + (to - v) * f))
 // The colour pushed 80% further from grey (Normal: "as now but more saturated").
 const vivid = (c: number[]) => { const g = (c[0] + c[1] + c[2]) / 3; return c.map(v => Math.max(0, Math.min(255, Math.round(v + (v - g) * 0.8)))) }
-// Each class's own Decent and Big (Guy 2026-11-28: "it all looks the same as
-// currency"). Currency keeps the amber and orange boxes players know; every
-// other class fills with its own colour, so a gem reads teal, a unique brown,
-// a card blue, a special map its kind's tint and a fragment purple at a glance. Decent: dark
-// text on the class colour. Big: light text on the class colour deepened,
-// with a light edge. Loudness still comes from size, sound, beam and icon.
+// Each class's own Decent and Big ("it all looks the same as currency"). Currency keeps the
+// amber and orange boxes players know; every other class fills with its own colour, so a gem
+// reads teal, a unique brown, a card blue, a special map its kind's tint and a fragment
+// purple at a glance. Decent: dark text on the class colour. Big: light text on the class
+// colour deepened, with a light edge. Loudness still comes from size, sound, beam and icon.
 // Red stays Tink's.
 type Rgb = [number, number, number]
 const CLASS_FILL: Partial<Record<LootKind, { decent: { bg: Rgb, text: Rgb }, big: { bg: Rgb, text: Rgb, edge: Rgb } }>> = {
@@ -119,23 +115,22 @@ const CLASS_FILL: Partial<Record<LootKind, { decent: { bg: Rgb, text: Rgb }, big
 const CAT_FILL: Record<string, NonNullable<typeof CLASS_FILL[LootKind]>> = {}
 const fillOf = (cat: string) => CAT_FILL[cat] ?? CLASS_FILL[kindOf(cat)]
 
-// Gold piles (Guy 2026-11-30, picks C, 14, G1, T2: "never outlines", "always
-// some sort of transparent", "always a gold tint", and "i dont want to mix in
-// drops sounds with gold sounds"): one dark gold glass on every step, no
-// edge, the text brighter each step; Small to Decent make no sound, Big and
-// Tink play sound 14, which no drop step uses; Tink's beam and cross are
-// orange, not red. Size, beam and cross make a step louder. Both palettes.
+// Gold piles (14, T2: "never outlines", "always some sort of transparent",
+// "always a gold tint", and "i dont want to mix in drops sounds with gold
+// sounds"): one dark gold glass on every step, no edge, the text brighter
+// each step; Small to Decent make no sound, Big and Tink play sound 14, which
+// no drop step uses; Tink's beam and cross are orange, not red. Size, beam
+// and cross make a step louder. Both palettes.
 const GOLD_GLASS: Rgb = [45, 33, 0]
 const GOLD_GLASS_ALPHA = 179
 const GOLD_TEXT: Rgb[] = [[170, 140, 70], [215, 180, 90], [245, 205, 105], [255, 225, 140], [255, 245, 200]]
 export const GOLD_SOUND = '14'
 const GOLD_VOLUME: Array<number | null> = [null, null, null, 200, 300]
-// Special maps from Normal to Big (Guy 2026-11-28, "too similar to a normal
-// T16"; picked A), one style for every map kind: Plain maps stay black on white with a grey edge
-// (map-floor.ts), so a coloured card or edge says "special". Size, sound and
-// beam make the step louder.
-// tint, black on the kind's colour. 'dark' and 'edge' (black on white) come
-// from settings saved when the section had a style menu.
+// Special maps from Normal to Big ("too similar to a normal T16"; picked A), one style for every
+// map kind: Plain maps stay black on white with a grey edge (map-floor.ts), so a coloured card
+// or edge says "special". Size, sound and beam make the step louder. tint, black on the kind's
+// colour. 'dark' and 'edge' (black on white) come from settings saved when the section had a
+// style menu.
 type MapStyle = NonNullable<CurrencySettings['mapLook']>
 const lum = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255
 // Black text, or white on a dark colour you picked for the section.
@@ -151,12 +146,12 @@ const mapCard = (step: CStep, rgb: number[], style: MapStyle | undefined): { bg:
   return { bg, edge: step === 4 ? [255, 255, 255] : mixTo(rgb, 0, step === 3 ? 0.45 : 0.35), text: ink(bg) }
 }
 
-// The palettes (Guy 2026-11-29: "not loving the default currency looks
-// compared to classic poe ones"; picked B, then one palette for every class).
-// Classic, the default: each class one NeverSink-style ladder, Small its
-// colour on a dark box, Normal to Big a lighter to deeper fill, the section's
-// colour on the edge; one map icon shape and colour per class. Colourful: the
-// look before, each section its own colours.
+// The palettes ("not loving the default currency looks compared to classic
+// poe ones"; picked B, then one palette for every class). Classic, the
+// default: each class one NeverSink-style ladder, Small its colour on a dark
+// box, Normal to Big a lighter to deeper fill, the section's colour on the
+// edge; one map icon shape and colour per class. Colourful: the look before,
+// each section its own colours.
 export const PALETTES = [
   { id: 'classic', name: 'Classic', desc: 'One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge' },
   { id: 'vivid', name: 'Colourful', desc: 'Each section its own colours and map icon colour' }
@@ -173,13 +168,13 @@ const CUR_LADDER: Pair[] = [[[190, 178, 135], DK], [BK, [210, 178, 135]], [BK, [
 const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
   currency: CUR_LADDER,
   // League items steel, flasks olive, jewels rose, uniques brown text on
-  // every step (Guy 2026-11-29, ideas 1, 2 and 11: each class its own hue,
-  // and an item with a rarity keeps its rarity colour as the text; see
-  // rarityText). Dark grounds so any rarity colour reads on them.
+  // every step (ideas 1, 2 and 11: each class its own hue, and an item with
+  // a rarity keeps its rarity colour as the text; see rarityText). Dark
+  // grounds so any rarity colour reads on them.
   league: [[[190, 200, 215], DK], [[190, 200, 215], [40, 50, 65]], [[210, 220, 235], [60, 75, 95]], [WH, [85, 100, 125]]],
   flasks: [[[136, 136, 255], DK], [[136, 136, 255], [40, 40, 10]], [[136, 136, 255], [70, 70, 15]], [[136, 136, 255], [100, 100, 20]]],
-  // Big: light brown on a deep brown, not NeverSink's brown on white (Guy
-  // 2026-12-18: "big looks much like tink"); white stays Tink's.
+  // Big: light brown on a deep brown, not NeverSink's brown on white ("big
+  // looks much like tink"); white stays Tink's.
   uniques: [[[175, 96, 37], DK], [[175, 96, 37], [53, 13, 13]], [[175, 96, 37], [95, 35, 10]], [[255, 215, 170], [125, 55, 15]]],
   cards: [[[39, 141, 192], DK], [BK, [39, 141, 192]], [BK, [0, 220, 240]], [WH, [0, 20, 180]]],
   fragments: [[[175, 120, 230], DK], [BK, [175, 120, 230]], [BK, [180, 0, 255]], [WH, [110, 0, 170]]],
@@ -190,25 +185,25 @@ const CLASSIC_LADDER: Partial<Record<LootKind, Pair[]>> = {
 // Each Classic step's league ground: the section colour scaled so its
 // brightest channel is this (Small darkest, Big brightest).
 const LEAGUE_GROUND = [64, 76, 88, 100]
-// PoE 2's league-mechanic currency (Guy 2026-12-12, Crimson Copper looked
-// like any orb: "league currency should have special color").
+// PoE 2's league-mechanic currency (Crimson Copper looked like any orb:
+// "league currency should have special color").
 export const LEAGUE_CURRENCY2: ReadonlySet<string> = new Set(['forge2', 'alloys2', 'verisium2', 'exped2', 'abyss2', 'emotions2', 'catalysts2', 'splinters2', 'wombgifts2'])
 // Core crafting currency: the yellow currency circle on Classic. Every other
-// currency section is a mechanic's (Guy's picks 2026-12-18, "like PoE 1"):
-// in both games it keeps the currency ladder with its colour on the edge,
-// and takes that colour for its map icon and beam too.
+// currency section is a mechanic's ("like PoE 1"): in both games it keeps
+// the currency ladder with its colour on the edge, and takes that colour for
+// its map icon and beam too.
 export const CORE_CURRENCY: ReadonlySet<string> = new Set(['orbs', 'other', 'orbs2', 'essences2', 'omens2', 'runes2', 'cores2', 'idols2', 'augments2', 'legacy2', 'currother2'])
 const mechanicIcon = (cat: string) => kindOf(cat) === 'league' || (kindOf(cat) === 'currency' && !CORE_CURRENCY.has(cat))
 const leagueLook = (cat: string) => kindOf(cat) === 'league'
-// League items on Big (Guy's pick 2026-12-18): gold text on a deep tint of
-// the mechanic, its colour on the edge, so Big reads as big in any colour.
+// League items on Big: gold text on a deep tint of the mechanic, its colour
+// on the edge, so Big reads as big in any colour.
 const LEAGUE_BIG_TEXT: Rgb = [255, 214, 90]
 const LEAGUE_BIG_GROUND = 70
 const tintDark = (c: number[], top: number) => { const m = Math.max(1, ...c); return c.map(v => Math.round(v * top / m)) }
-// One map icon per class on Classic (Guy's shapes: square maps, circle
-// currency, cross gold, house fragments, moon cards, hexagon gear, raindrop
-// flasks and tinctures). Maps keep each kind's colour (special maps), gold
-// its cross; red stays Tink's.
+// One map icon per class on Classic (square maps, circle currency, cross
+// gold, house fragments, moon cards, hexagon gear, raindrop flasks and
+// tinctures). Maps keep each kind's colour (special maps), gold its cross;
+// red stays Tink's.
 export const CLASS_ICON: Partial<Record<LootKind, { color: string, shape: string }>> = {
   currency: { color: 'Yellow', shape: 'Circle' },
   uniques: { color: 'Brown', shape: 'Star' },
@@ -220,7 +215,7 @@ export const CLASS_ICON: Partial<Record<LootKind, { color: string, shape: string
   league: { color: 'Grey', shape: 'Pentagon' },
   flasks: { color: 'Pink', shape: 'Raindrop' }
 }
-// Sections that keep their own look on Classic too (Guy's picks).
+// Sections that keep their own look on Classic too.
 const OWN_LOOK = new Set(['uniqchase', SIXLINK_CAT, 'gold'])
 const classicOf = (cat: string, c: Pick<CurrencySettings, 'palette'>) => c.palette !== 'vivid' && !OWN_LOOK.has(cat)
 
@@ -229,9 +224,9 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   const own = c.cats[cat]
   const strict = classicOf(cat, c) ? CLASS_ICON[kindOf(cat)] : undefined
   // League and mechanic currency sections keep their own icon colour on
-  // Classic too (Guy 2026-12-12: "why do sanctum relics not have a special
-  // color"; 2026-12-18 for PoE 1's mechanic currency): the shape says the
-  // class, its colour which mechanic.
+  // Classic too ("why do sanctum relics not have a special color";
+  // 2026-12-18 for PoE 1's mechanic currency): the shape says the class,
+  // its colour which mechanic.
   if (strict && mechanicIcon(cat)) return { rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text, color: own?.icon?.color ?? d.color, shape: own?.icon?.shape ?? strict.shape }
   return {
     rgb: own?.text ? [own.text[0], own.text[1], own.text[2]] : d.text,
@@ -241,11 +236,11 @@ export function catColour (cat: string, c: Pick<CurrencySettings, 'cats' | 'chas
   }
 }
 
-// PoE 2's Precursor tablets (Guy's picks 2026-12-19, louder tablet drops):
-// each base in its mechanic's colour (the shared mechanic palette), and never
-// quieter than size 40 with a medium map icon and game sound 5 ("Big map").
-// A tablet priced on Decent or Big keeps that step's box, sound and beam, in
-// its mechanic's colour. Tink stays Tink.
+// PoE 2's Precursor tablets (louder tablet drops): each base in its
+// mechanic's colour (the shared mechanic palette), and never quieter than
+// size 40 with a medium map icon and game sound 5 ("Big map"). A tablet
+// priced on Decent or Big keeps that step's box, sound and beam, in its
+// mechanic's colour. Tink stays Tink.
 export const TABLET_LOOK: Record<string, { rgb: Rgb, color: string }> = {
   Breach: { rgb: [176, 92, 255], color: 'Purple' },
   Ritual: { rgb: [255, 92, 158], color: 'Pink' },
@@ -308,13 +303,13 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     // (A dark colour of your own as Small's text: its ground goes darker still.)
     const ground = league ? tintDark(rgb, step === 1 && c.cats[cat]?.text ? Math.min(LEAGUE_GROUND[0], Math.max(...rgb) * 0.4) : step === 4 ? LEAGUE_BIG_GROUND : LEAGUE_GROUND[step - 1]) : b
     // League items: the mechanic's colour itself on the edge (it was mixed
-    // half way to white and read as white, Guy 2026-12-18).
+    // half way to white and read as white).
     const edge = step === 1 || league ? rgb : lum(ground) < 0.3 ? mixTo(rgb, 255, 0.5) : mixTo(rgb, 0, 0.35)
     Object.assign(out, { text: col(text), border: col(edge), background: col(ground) })
   }
   const card = kindOf(cat) === 'maps' ? mapCard(step, rgb, c.mapLook) : undefined
   if (card) Object.assign(out, { text: col(card.text), border: col(card.edge), background: col(card.bg) })
-  // Tink's icon is red, in the category's shape (Guy 2026-11-27); gold's orange.
+  // Tink's icon is red, in the category's shape; gold's orange.
   const top = cat === 'gold' ? 'Orange' : 'Red'
   out.icon = size == null ? null : { size, color: step === 5 ? top : color, shape }
   out.effect = effect ? { ...effect, color: step === 5 ? top : color } : null
@@ -327,13 +322,12 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     const v = GOLD_VOLUME[step - 1]
     out.sound = v == null || c.goldSound === false ? null : { id: GOLD_SOUND, volume: v }
   }
-  // Chase uniques (Guy 2026-11-28: "the T0 unique container", "needs a
-  // special look for itself"): one look below Tink whatever the price, picked
-  // from CHASE_LOOKS, with its own sound. Your own
-  // colour and icon for the section win.
-  // 6-linked uniques (Guy 2026-11-28: "a unique look to not bait into
-  // tink"): one look below Tink whatever the price, SIXLINK_LOOK (brown on
-  // maroon, green edge, beam and star). Your own colour sets the edge.
+  // Chase uniques ("the T0 unique container", "needs a special look for
+  // itself"): one look below Tink whatever the price, picked from
+  // CHASE_LOOKS, with its own sound. Your own colour and icon for the section
+  // win. 6-linked uniques ("a unique look to not bait into tink"): one look
+  // below Tink whatever the price, SIXLINK_LOOK (brown on maroon, green edge,
+  // beam and star). Your own colour sets the edge.
   if (cat === SIXLINK_CAT && step < 5) {
     const t = c.cats[cat]?.text
     Object.assign(out, {
@@ -358,12 +352,11 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     out.effect = { color, temp: true }
     if (own.sound === undefined) out.sound = { id: '3', volume: 250 }
   }
-  // The section's own look (Guy 2026-11-30, full section looks): its size,
-  // edge, ground, sound and beam on every step from Small to Big; its text
-  // colour and map icon tint the steps above. Tink stays Tink. An item's own
-  // look still goes on top of this.
-  // Lineage supports: a gold edge on every step, Tink too (Guy's note on
-  // pick B: "special color border like gold/unique").
+  // The section's own look (full section looks): its size, edge, ground,
+  // sound and beam on every step from Small to Big; its text colour and map
+  // icon tint the steps above. Tink stays Tink. An item's own look still
+  // goes on top of this. Lineage supports: a gold edge on every step, Tink
+  // too (Guy's note on pick B: "special color border like gold/unique").
   if (cat === LINEAGE_CAT) out.border = col(LINEAGE_EDGE)
   const sec = c.cats[cat]
   if (sec && step < 5) {
@@ -388,8 +381,8 @@ export function sectionLook (cat: string, c: Parameters<typeof currencyFullLook>
   }
 }
 
-// Faint's look (Guy's X1): the category colour at 40% opacity, small text,
-// no box, no sound.
+// Faint's look: the category colour at 40% opacity, small text, no box, no
+// sound.
 export function faintLook (rgb: readonly number[]): StylePatch {
   return {
     fontSize: 20,
@@ -401,10 +394,10 @@ export function faintLook (rgb: readonly number[]): StylePatch {
   }
 }
 
-// The text colour the game draws for a section's items when a rule sets
-// none (rarityText): its usual rarity, for previews (Legend, header strips,
-// cards, piles), so they show what the game shows (Guy 2026-11-29: text says
-// the rarity, in every section).
+// The text colour the game draws for a section's items when a rule sets none
+// (rarityText): its usual rarity, for previews (Legend, header strips,
+// cards, piles), so they show what the game shows (text says the rarity, in
+// every section).
 const GAME_RARE: Rgb = [255, 255, 119]
 // League items are mostly normal items (Chronicles, Ultimatums, keys...),
 // white; Heist and Expedition ones rare.
@@ -417,12 +410,11 @@ function gameTextOf (cat: string, conds?: readonly FilterCondition[] | null): Rg
   if (r?.values.length === 1 && RARITY_RGB[r.values[0]]) return RARITY_RGB[r.values[0]]
   return RARE_LEAGUE.has(cat) ? GAME_RARE : GAME_TEXT[kindOf(cat)] ?? [200, 200, 200]
 }
-// Text says the rarity, in every section (Guy 2026-11-29, idea 11): on
-// Classic, a shown rule for a section with rarities (uniques, jewels,
-// special gear, flasks, league items) sets no text colour, so the game draws
-// the item's own rarity colour (white, magic blue, rare yellow, unique
-// brown; currency in a league section its own tan) with no extra rules.
-// Your own text colour wins.
+// Text says the rarity, in every section (idea 11): on Classic, a shown rule
+// for a section with rarities (uniques, jewels, special gear, flasks, league
+// items) sets no text colour, so the game draws the item's own rarity colour
+// (white, magic blue, rare yellow, unique brown; currency in a league
+// section its own tan) with no extra rules. Your own text colour wins.
 const RARITY_KINDS = new Set<LootKind>(['uniques', 'jewels', 'special', 'flasks', 'league'])
 // Whether a section's rule at this step leaves the text to the item's rarity.
 export const rarityTextOn = (step: CStep, cat: string, cfg: Pick<CurrencySettings, 'cats'> & Partial<Pick<CurrencySettings, 'palette'>>): boolean =>

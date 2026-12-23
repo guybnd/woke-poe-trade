@@ -1,6 +1,6 @@
-// PoE 2 strictness corpus (Guy 2026-12-02: "prepare the same checks for PoE 2
-// and tune the default accordingly"): our PoE 2 filter (compose.ts, with the
-// day-one prices) beside NeverSink's PoE 2 filter
+// PoE 2 strictness corpus ("prepare the same checks for PoE 2 and tune the
+// default accordingly"): our PoE 2 filter (compose.ts, with the day-one
+// prices) beside NeverSink's PoE 2 filter
 // (testing/fixtures/filters/neversink2-1.0, its newest release, all seven
 // levels) on PoE 2 items at campaign and map area levels.
 //
@@ -36,10 +36,9 @@ const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRI
 const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from the reference filter's (only ever goes down).
 // Set 2026-12-23, when this file moved from the retired PoE 2 editor's filter (10,143)
-// to the one players get since PR 1485.
-// 21,818 to 21,821 on purpose: Guy's own weights (2026-12-23) hide a plain
-// white Divine Crown at Soft, which the reference filter shows.
-// To 21,848 on purpose: from Uber no currency shows Small (Guy 2026-12-23).
+// to the one players get since PR 1485. 21,818 to 21,821 on purpose: Guy's own weights
+// hide a plain white Divine Crown at Soft, which the reference filter shows. To 21,848
+// on purpose: from Uber no currency shows Small.
 const GAP_BUDGET = 21848
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')

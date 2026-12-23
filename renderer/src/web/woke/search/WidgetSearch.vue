@@ -7,7 +7,7 @@
       <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :class="$style.ago" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right" :class="$style.ago">24h ago</span><span class="text-right" :class="$style.ago">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
       <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && isVariantRow(v, shownVariant), [$style.gridExtra]: extraRange }]" data-search-price-row>
         <span class="w-trunc">{{ rowLabels(group).get(v) }}
-          <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
+          <!-- A sudden step up: the price check's doubt line, here as a mark. -->
           <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
         <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
         <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" :class="$style.ago" />
@@ -36,7 +36,7 @@
         </div>
       </template>
     </DefineConv>
-    <!-- Full height from the moment it opens: only the list inside changes as you type (pick C, 22 Dec). -->
+    <!-- Full height from the moment it opens: only the list inside changes as you type. -->
     <WPanel v-if="open" width="66rem" height="72vh" max-height="72vh" :scroll="false" :min-width="576" :min-height="288">
       <div :class="$style.root" data-search-palette @click="keepTyping" @keydown="onHotkey" @keyup="onHotkeyUp" @pointerdown="forgetHeld" @input="forgetHeld">
         <div v-if="pins.length" :class="$style.pins">
@@ -71,7 +71,7 @@
             <div v-if="noMatch" :class="$style.noMatch" data-search-no-match>No item, tool or setting has all these words.</div>
             <template v-for="section in sections" :key="section.label">
               <div v-if="!section.more" :class="$style.head" :data-search-group="section.label"><span :class="$style.headText"><span data-search-head>{{ section.label }}</span><span v-if="section.note" data-search-mod-note> · {{ section.note }}</span><template v-if="section.capped"> · first {{ PRICE_GROUP_LIMIT }}, keep typing</template></span>
-                <!-- The group's size, folded rows included (Guy's pick, 19 Dec). -->
+                <!-- The group's size, folded rows included. -->
                 <span v-if="section.total != null" :class="$style.headN" :title="`${section.total} in ${section.label}`" data-search-count>{{ section.total }}</span></div>
               <template v-for="e in section.entries" :key="e.id">
               <button v-if="e.kind === 'more'" tabindex="-1" :class="[section.more ? $style.fold : $style.more, { [$style.sel]: e === selected }]" :data-search-more="section.more ? 'off' : e.sub"
@@ -86,7 +86,7 @@
                 <WIcon v-else-if="e.kind === 'lookup' && isImageIcon(e.icon)" :src="e.icon" size="md" />
                 <i v-else :class="e.icon" :style="{ width: 'var(--w-icon-md)', textAlign: 'center' }" />
                 <span :class="$style.resName">
-                  <!-- The price on the name's line, so the line under it has the row's width (Guy's pick, 19 Dec). -->
+                  <!-- The price on the name's line, so the line under it has the row's width. -->
                   <span :class="$style.resTop">
                     <span class="w-trunc" :class="e.kind === 'price' ? rarityClass(e.group.type) : e.kind === 'item' && (e.mod || e.info.namespace === 'UNIQUE') ? 'w-rarity-unique' : undefined">{{ e.name }}</span>
                     <span v-if="e.kind === 'price'" :class="$style.range" data-price-range><template v-if="e.group.low !== e.group.high"><WPrice :bulk="e.group.high < 1" :chaos="e.group.low" :divine="divine" /> to </template><WPrice :bulk="e.group.high < 1" :chaos="e.group.high" :divine="divine" /></span>
@@ -172,7 +172,7 @@
           <span v-if="chips.length > 1 && !groupsOpen" data-search-chip-keys><WKbd keys="Ctrl + Left + Right" /> kind</span>
           <span><WKbd keys="Esc" /> back to game</span>
           <span v-if="typedHint.show.value && config.hotkey" :class="$style.peek" data-hint="search-from-game">Next time: <WKbd :keys="config.hotkey" /> from the game<button type="button" :class="$style.peekX" title="Don't show this again" aria-label="Close tip" @click="typedHint.retire()">×</button></span>
-          <!-- The prices' state as a dot: loading, fresh, or old (Guy's pick B, 19 Dec). -->
+          <!-- The prices' state as a dot: loading, fresh, or old. -->
           <span :class="[$style.status, { [$style.statusOld]: priceState === 'stale' || priceState === 'stand-ins' }]" :title="statusTitle" :data-price-state="priceState">
             <span :class="[$style.dot, $style[`dot-${priceState}`]]" aria-hidden="true" />{{ dataNote }}</span>
         </div>
@@ -311,7 +311,7 @@ const pins = computed(() => (lists().pins ?? [])
   .sort((a, b) => b.chaos - a.chaos))
 
 // The selected card that draws its item's tooltip beside the list (a PoE 2
-// gem): its row opens no second copy on hover (Guy, 13 Dec).
+// gem): its row opens no second copy on hover.
 function tipDrawnBeside (entry: Entry): boolean {
   return entry === selected.value && entry.kind === 'lookup' && entry.card.sections.some(s => s.tip)
 }
@@ -358,7 +358,7 @@ const rawSections = computed<Found[]>(() => {
   const q = query.value
   const found = searchSections(q, rows, cards.cards(q))
   // Nothing but the web rows: the name a letter or two away, picked, so
-  // Enter opens what you meant (Guy's pick A, Ctrl+Space polish 19 Dec).
+  // Enter opens what you meant (Ctrl+Space polish 19 Dec).
   if (found.every(s => s.label === WEB_GROUP)) {
     const near = closestItem(prices, q, cards.cards)
     if (near) return [{ label: CLOSEST_GROUP, entries: [near.entry ?? lines.againEntry(near.name)] }, ...found]
@@ -465,8 +465,8 @@ const sections = computed<Shown[]>(() => {
   return out
 })
 
-// Rows that weren't there a moment ago fade up into place as you type (pick C, 22 Dec).
-// Rows Vue keeps stay still; a list just opened shows at once.
+// Rows that weren't there a moment ago fade up into place as you type. Rows Vue keeps
+// stay still; a list just opened shows at once.
 const shownRows = new WeakSet<Element>()
 let settledList: HTMLElement | null = null
 watch(listEl, (list) => {
@@ -784,7 +784,7 @@ function catchTyping (e: KeyboardEvent) {
 window.addEventListener('keydown', catchTyping)
 onBeforeUnmount(() => window.removeEventListener('keydown', catchTyping))
 // The foot's "Next time: Ctrl + Space from the game", for a palette found by
-// typing. It doesn't run out: it shows each time until × (Guy's tips review).
+// typing. It doesn't run out: it shows each time until ×.
 const typedHint = useHint('search-from-game', { slot: false, shows: Infinity, when: () => openedByTyping.value && !!props.config.hotkey })
 // A click on the search bar around the box focuses it; one in the box itself is
 // left alone, so clicking mid-word or selecting text keeps the cursor there.
@@ -1006,7 +1006,7 @@ function pendingSub (e: Entry): string {
 .modFoul { color: var(--w-mod-foulborn); }
 .modLit { background: none; color: var(--w-fg); font-weight: 600; }
 .modTag { font-size: 0.85em; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid currentColor; padding: 0 3px; margin-right: 4px; }
-/* "Can roll": a small framed die before the line (Guy's pick A, 19 Dec). */
+/* "Can roll": a small framed die before the line. */
 .modDie { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; margin-right: 4px; font-size: 0.8em; vertical-align: 0.05em; color: var(--w-dim); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-sm); }
 .range { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .none { padding: var(--w-s3) var(--w-pad); color: var(--w-dim); }

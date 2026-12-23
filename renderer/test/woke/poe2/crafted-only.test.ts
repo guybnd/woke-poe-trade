@@ -1,7 +1,7 @@
-// Items nobody finds on the ground (crafted2.ts, WOKEPOET-1005): PoE 2's Legacy
-// runes and uniques on Runeforged or Runemastered bases get sections of their
-// own on the Loot tab, and their price moves never wait on the Prices tab.
-// PoE 1 is run alongside: its items still wait as before.
+// Items nobody finds on the ground (crafted2.ts): PoE 2's Legacy runes and
+// uniques on Runeforged or Runemastered bases get sections of their own on the
+// Loot tab, and their price moves never wait on the Prices tab. PoE 1 is run
+// alongside: its items still wait as before.
 import { describe, it, expect, afterAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'

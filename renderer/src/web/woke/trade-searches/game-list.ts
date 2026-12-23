@@ -1,8 +1,8 @@
-// Trade searches per game (WOKEPOET-729, wave 1). PoE 2 keeps a saved list of
-// its own on the same widget under `poe2`, so the two games' searches never mix
-// and PoE 1's list stays exactly as it was. In PoE 1 every function here hands
-// back PoE 1's list and PoE 1's URL rules unchanged. Kept outside a poe2/
-// folder: it is the game switch itself, needed at startup in both games.
+// Trade searches per game (wave 1). PoE 2 keeps a saved list of its own on the
+// same widget under `poe2`, so the two games' searches never mix and PoE 1's
+// list stays exactly as it was. In PoE 1 every function here hands back PoE 1's
+// list and PoE 1's URL rules unchanged. Kept outside a poe2/ folder: it is the
+// game switch itself, needed at startup in both games.
 import { toRaw } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { leagueOf, withLeague } from './widget'

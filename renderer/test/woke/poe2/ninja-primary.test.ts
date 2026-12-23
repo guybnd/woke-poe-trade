@@ -1,9 +1,9 @@
-// MONEY-1 (bug hunt 2026-12-12): poe.ninja's PoE 2 replies were read only when
-// their `primary` was "divine". Today's Conquerors of Wraeclast replies answer
-// `primary: "chaos"` (empty so far), and the unit can change. Each test takes a
-// real divine reply (testing/fixtures/poe2-ninja, ninja-history: Runes of Aldur)
-// and re-prices it in chaos or exalts, the shape poe.ninja's chaos reply has
-// (`rates` = each other orb per one primary), and expects the same chaos prices.
+// MONEY-1: poe.ninja's PoE 2 replies were read only when their `primary` was
+// "divine". Today's Conquerors of Wraeclast replies answer `primary: "chaos"`
+// (empty so far), and the unit can change. Each test takes a real divine reply
+// (testing/fixtures/poe2-ninja, ninja-history: Runes of Aldur) and re-prices it
+// in chaos or exalts, the shape poe.ninja's chaos reply has (`rates` = each
+// other orb per one primary), and expects the same chaos prices.
 import { describe, expect, it, vi } from 'vitest'
 import { fixture } from '../../helpers/game-data'
 import { exchangeRows, itemRows } from '@/web/background/poe2/ninja'

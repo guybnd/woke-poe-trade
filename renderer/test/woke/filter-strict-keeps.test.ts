@@ -1,7 +1,7 @@
-// Guy 2026-12-16 (WOKEPOET-1025), PoE 1: league-mechanic currency
-// (splinters, lifeforce, Expedition) shows through Very strict, and rares of
-// drop tier 3+ and magic of drop tier 4+ show through Very strict. PoE 1 has
-// no exceptional uniques: their PoE 2 rules never get written here.
+// Guy 2026-12-16, PoE 1: league-mechanic currency (splinters, lifeforce,
+// Expedition) shows through Very strict, and rares of drop tier 3+ and magic
+// of drop tier 4+ show through Very strict. PoE 1 has no exceptional
+// uniques: their PoE 2 rules never get written here.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'

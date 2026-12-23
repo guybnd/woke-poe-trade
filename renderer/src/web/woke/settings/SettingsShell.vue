@@ -3,7 +3,7 @@
     <header :class="$style.bar">
       <span :class="$style.title">Settings</span>
       <span :class="$style.barEnd">
-        <!-- Undo for this visit's changes (settings polish pick A): no note over the page. -->
+        <!-- Undo for this visit's changes: no note over the page. -->
         <w-button size="sm" icon="fas fa-undo" :disabled="!undoStack.length" data-settings-undo
           :title="undoStack.length ? `Undo ${undoStack[undoStack.length - 1].label} (Ctrl + Z)` : 'Changes save as you go. Nothing to undo yet.'"
           @click="undo">Undo</w-button>
@@ -31,7 +31,7 @@
               <span :class="$style.icon"><w-icon :src="item.page.icon.art ?? undefined" :item="item.page.icon.item" :fallback="item.page.icon.fa" size="md" /></span>
               <span :class="$style.name">{{ pageName(item.page) }}</span>
               <span v-if="item.page.id === 'hotkeys' && hotkeyProblems" :class="$style.badge" :title="`${hotkeyProblems} hotkey problem${hotkeyProblems > 1 ? 's' : ''}`">{{ hotkeyProblems }}</span>
-              <!-- Switch the module here without opening its page (settings polish pick A). -->
+              <!-- Switch the module here without opening its page. -->
               <button v-if="item.navSwitch.length" type="button" :class="[$style.navSw, { [$style.navSwOn]: !item.off }]" :aria-pressed="!item.off"
                 :title="`${item.off ? 'Turn on' : 'Turn off'} ${pageName(item.page)}`" data-nav-switch
                 @click.stop="switchPage(item)" @keydown.enter.stop>{{ item.off ? 'Off' : 'On' }}</button>
@@ -47,7 +47,7 @@
             <template v-if="results.length">{{ results.length }} match{{ results.length > 1 ? 'es' : '' }} · <w-kbd keys="Up" /> <w-kbd keys="Down" /> move · <w-kbd keys="Enter" /> open</template>
             <template v-else>Nothing matches. Try a shorter word.</template>
           </div></div></div>
-          <!-- Grouped under their page, the matched letters lit, the value on the right (settings polish pick A). -->
+          <!-- Grouped under their page, the matched letters lit, the value on the right. -->
           <div :class="$style.results" data-search-results>
             <template v-for="g in resultGroups" :key="g.page.id">
               <div :class="$style.rHead" data-search-group>

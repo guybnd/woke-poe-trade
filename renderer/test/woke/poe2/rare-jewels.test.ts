@@ -1,7 +1,7 @@
-// The Jewel searcher's Rare jewels tab (WOKEPOET-1066), PoE 2 side: Ruby,
-// Emerald and Sapphire from poe2/mod-tiers.json (Diamond rolls all three),
-// the Time-Lost pool, and a real Ruby's lines mapping to trade2's ids.
-// PoE 1: ../rare-jewels.test.ts.
+// The Jewel searcher's Rare jewels tab, PoE 2 side: Ruby, Emerald and
+// Sapphire from poe2/mod-tiers.json (Diamond rolls all three), the
+// Time-Lost pool, and a real Ruby's lines mapping to trade2's ids. PoE 1:
+// ../rare-jewels.test.ts.
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -79,7 +79,7 @@ describe('Rare jewels tab, PoE 2', () => {
   })
 })
 
-// A player's Ruby (20 Dec): a Liquid Emotion's crafted "Delirious" prefix and a
+// A player's Ruby: a Liquid Emotion's crafted "Delirious" prefix and a
 // desecrated "of the Abyss" suffix, neither of which the tab listed.
 describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
   const emotions = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/poe2/emotions.json'), 'utf8')) as JewelEmotionFile

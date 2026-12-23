@@ -82,23 +82,23 @@ export function formatChaos (chaos: number, divine: number | null | undefined, u
   const useDiv = !!divine && unit !== 'chaos' && (unit === 'div' || worthADivine(chaos, divine))
   if (useDiv) return `${formatAmount(chaos / divine!)} div`
   if (exalt) return `${formatAmount(chaos / exalt)} ex`
-  // PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): under 1c in
-  // exalts, so a price never reads "0.1 c". A column (unit 'chaos') keeps one
-  // unit; an Exalted Orb's own price stays in chaos.
+  // PoE 2 with Chaos picked mixes by size: under 1c in exalts, so a price
+  // never reads "0.1 c". A column (unit 'chaos') keeps one unit; an Exalted
+  // Orb's own price stays in chaos.
   const mix = unit === 'auto' ? mixedExalt(chaos, exalt) : undefined
   if (mix) return `${formatAmount(chaos / mix)} ex`
   return `${formatAmount(chaos)} c`
 }
 
-// A price in the player's unit (small-unit.ts, Guy's pick where A, 2026-12-19)
-// with poe.ninja's divine rate when none is passed: the one helper for any
-// text that names a price, so the unit pick reaches it.
+// A price in the player's unit (small-unit.ts) with poe.ninja's divine rate
+// when none is passed: the one helper for any text that names a price, so the
+// unit pick reaches it.
 export function formatPrice (chaos: number, divine?: number | null): string {
   return formatChaos(chaos, divine || divineChaos.value)
 }
 
-// No "one unit down a column" variant any more (Guy 2026-12-22): a list of
-// "25,298 ex" says nothing, so lists read in divines from one up too.
+// No "one unit down a column" variant any more: a list of "25,298 ex" says
+// nothing, so lists read in divines from one up too.
 
 // Bulk items worth under 1c (lifeforce, low currency) read better as how many
 // a divine buys than as "0.009c". Returns that count, rounded so it reads at a

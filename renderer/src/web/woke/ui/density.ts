@@ -1,5 +1,5 @@
-// Row density (pick D1): comfortable 28px rows by default, compact 24px for
-// big screens. Stored like the theme, per origin in localStorage.
+// Row density: comfortable 28px rows by default, compact 24px for big
+// screens. Stored like the theme, per origin in localStorage.
 import { watch } from 'vue'
 import { storedPref } from './stored-pref'
 

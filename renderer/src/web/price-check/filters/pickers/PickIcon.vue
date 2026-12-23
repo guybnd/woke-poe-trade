@@ -1,6 +1,6 @@
 <template>
-  <!-- An option's art (Guy's art picks, 21 Dec 2026): a keystone's tree icon, an
-       Affinity's tag icon, a gem's icon. Drawing only: the name is beside it. -->
+  <!-- An option's art: a keystone's tree icon, an Affinity's tag icon, a gem's
+       icon. Drawing only: the name is beside it. -->
   <PassiveIcon v-if="option.passive" :node="node!" :size="16" />
   <TagIcon v-else-if="option.tag" :tag="option.tag" :size="15" />
   <img v-else-if="gemArt" :src="gemArt" :class="$style.gem" alt="" aria-hidden="true" loading="lazy">

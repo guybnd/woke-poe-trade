@@ -1,7 +1,7 @@
-// Every right-click menu row shows an icon in a small framed square (Guy's pick A,
-// 2026-12-17). A row that names its own icon keeps it; the rest get one from the
-// first words of their label, so the ~150 rows across the app need no hand edits.
-// Font Awesome 6 class names.
+// Every right-click menu row shows an icon in a small framed square. A row that
+// names its own icon keeps it; the rest get one from the first words of their
+// label, so the ~150 rows across the app need no hand edits. Font Awesome 6 class
+// names.
 
 // First match wins, so the more specific words come first.
 const BY_WORD: Array<[RegExp, string]> = [

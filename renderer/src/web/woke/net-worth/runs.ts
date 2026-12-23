@@ -1,5 +1,5 @@
-// Strategy runs (WOKEPOET-515): profit from a start point on the Net worth
-// chart to now (or Stop), with what got used up and what came in.
+// Strategy runs: profit from a start point on the Net worth chart to now
+// (or Stop), with what got used up and what came in.
 //
 // The rule: a run's profit is the stash at the end minus the stash at the
 // start, read by read (each read's counted change, so purchases count as in
@@ -47,8 +47,8 @@ export interface CostLine {
   qty: number
   unitChaos: number
   bought?: number
-  // Priced live (pick K1): unitChaos follows the item's price at each read
-  // while the run goes, and stays as it was at Stop. Typing a price pins it.
+  // Priced live: unitChaos follows the item's price at each read while the
+  // run goes, and stays as it was at Stop. Typing a price pins it.
   live?: true
 }
 
@@ -63,7 +63,7 @@ export interface Run {
   startAt: number
   // Set when stopped; reads after it don't count.
   stoppedAt?: number
-  // A crafting session (pick B): no maps; its columns read Made, Used, Sold.
+  // A crafting session: no maps; its columns read Made, Used, Sold.
   kind?: 'craft'
   // Item changes from each read after the start.
   tally: Record<string, TallyLine>
@@ -318,7 +318,7 @@ export function costPerRun (run: Run, runs: number, mapCostKeys?: ReadonlySet<st
   return (run.costs.reduce((s, c) => s + lineCost(c, runs), 0) + usedUp(run, mapCostKeys)) / runs
 }
 
-// ---------- cost kits (pick K1) ----------
+// ---------- cost kits ----------
 // A price for a kit line: its stash item's (by key) or poe.ninja's by name;
 // null when neither has one (the line keeps its last price).
 export type LivePrice = (key: string | null, name: string) => number | null
@@ -338,7 +338,7 @@ export function relive (run: Run, price: LivePrice): Run {
   return changed ? { ...run, costs } : run
 }
 
-// ---------- the biggest drop, small samples (pick S1) ----------
+// ---------- the biggest drop, small samples ----------
 export interface TopDrop { name: string, chaos: number }
 
 // Tallied before rows knew their category: the usual currency names.
@@ -389,14 +389,14 @@ export function smallSample (runs: number, profitChaos: number, top: TopDrop | n
   return few || share != null ? { few, share } : null
 }
 
-// ---------- past runs compared (pick C2) ----------
+// ---------- past runs compared ----------
 export interface CompareRow {
   // A run's id, or the strategy's name when grouped.
   id: string
   name: string
   // How many runs it adds up (1 for a single run).
   count: number
-  // A crafting session (pick B): no maps.
+  // A crafting session: no maps.
   craft?: boolean
   startAt: number
   ms: number
@@ -520,8 +520,8 @@ export function tallyRows (run: Run): { used: TallyRow[], came: TallyRow[], made
 
 // Plain maps you run (restocks): "Map (Tier 16)" and its blighted and
 // Originator kinds. Any other map (Nightmare, Valdo, guardian, conqueror) is a
-// special map: one that comes in is a drop, not a restock (Guy's pick, 30 Nov).
-// Tally names are itemLabel's: "Map (Tier 16) (T16)", "Map (T16, rare)".
+// special map: one that comes in is a drop, not a restock. Tally names are
+// itemLabel's: "Map (Tier 16) (T16)", "Map (T16, rare)".
 const PLAIN_MAP = /^(Map|Blighted Map|Blight-ravaged Map|Originator Map|Memory-Influenced Map)( \(Tier \d+\))?$/
 const LABEL_TAIL = / \((T\d+(, (rare|magic))?|rare|magic)\)$/
 export function isSpecialMap (name: string): boolean {
@@ -592,7 +592,7 @@ export interface RunGlance {
   fights?: number
   // Over the whole run (the clock); runPerHour with `time` for the setting's.
   perHourChaos: number | null
-  // A crafting session (pick B).
+  // A crafting session.
   craft?: true
   // Where the run's time went (Client.txt), from the start to `timeTo` (the
   // last stash read, which the profit runs to).

@@ -1,6 +1,6 @@
 <template>
-  <!-- What a waystone mod adds, as icons with the % (Guy's pick A). The same
-       icons label the minimums, without a number. -->
+  <!-- What a waystone mod adds, as icons with the %. The same icons label
+       the minimums, without a number. -->
   <span :class="$style.rewards">
     <span v-for="r in list" :key="r.key" :class="$style.reward" :title="r.title">
       <i :class="[ICON[r.key], $style[r.key]]" />

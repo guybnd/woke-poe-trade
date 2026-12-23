@@ -1,5 +1,5 @@
-// Tips that teach a hidden gesture where it's used (Guy's picks, hidden-features
-// audit 2026-11-25): a tip line at a window's foot, a key line in a tooltip.
+// Tips that teach a hidden gesture where it's used (hidden-features audit
+// 2026-11-25): a tip line at a window's foot, a key line in a tooltip.
 //
 // The rules every tip follows:
 // - Never in a map: only with the overlay open, or in town / hideout.

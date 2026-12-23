@@ -1,5 +1,5 @@
 // A setting row's "changed" mark: the default and how to go back to it
-// (WSettingRow's `reset`, settings polish pick A). null while at the default.
+// (WSettingRow's `reset`). null while at the default.
 export interface RowReset {
   // The default, as the row shows it.
   text: string

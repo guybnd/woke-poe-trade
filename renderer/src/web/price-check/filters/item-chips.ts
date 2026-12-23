@@ -1,8 +1,8 @@
-// woke: a shorter mod list (Guy's picks 2026-12-16). Sockets,
-// socketed runes and a granted skill are small chips beside the item's numbers
-// instead of rows under headings: one click searches it (lit when on). They are
-// icons with their number (Guy's pick B, 23 Dec): the whole line opens on hover
-// (StatHeader.vue), and a picked one is a full row in the list.
+// woke: a shorter mod list. Sockets, socketed runes and a granted skill are
+// small chips beside the item's numbers instead of rows under headings: one
+// click searches it (lit when on). They are icons with their number: the whole
+// line opens on hover (StatHeader.vue), and a picked one is a full row in the
+// list.
 import { FilterTag, type FilterOrGroup, type StatFilter } from './interfaces'
 
 const CHIP_IDS = new Set(['item.rune_sockets', 'item.gem_sockets'])
@@ -44,8 +44,8 @@ export function itemChip (f: StatFilter): ItemChip {
     return { key: `skill_${f.text}`, kind: 'Skill', num: rollText(f), full: `Grants Skill: Level ${rollText(f)} ${name}`, filter: f, itemTip: f.itemTip }
   }
   const line = f.roll ? f.text.replace('#', String(f.roll.value)) : f.text
-  // An excluded rune line says Not (Guy's pick 2026-12-19, right-click Leave it out).
-  // Unticked as a row, it searches nothing: a plain rune chip again.
+  // An excluded rune line says Not (right-click Leave it out). Unticked as a row, it
+  // searches nothing: a plain rune chip again.
   const kind = (f.not && !f.disabled) ? 'Not' : f.tag === FilterTag.Enchant ? 'Rune' : ''
   return { key: `rune_${f.text}`, kind, num: lineNumber(line), full: line, filter: f }
 }

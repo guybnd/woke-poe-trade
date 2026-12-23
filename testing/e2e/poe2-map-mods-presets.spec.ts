@@ -1,5 +1,5 @@
-// PoE 2's Map mods presets (WOKEPOET-865): a build weakness chip rates all its
-// waystone mods at once, Care then Bad then off, as PoE 1's presets do.
+// PoE 2's Map mods presets: a build weakness chip rates all its waystone mods
+// at once, Care then Bad then off, as PoE 1's presets do.
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

@@ -116,7 +116,7 @@ function guessGame (raw: Record<string, unknown>): LootGame | null {
   // PoE 2's prices in its own units (currency-settings.ts divV), its built-in
   // steps, its exceptional uniques.
   let two = c.divV != null || c.exceptional != null || JSON.stringify(c.from) === JSON.stringify(POE2_LOOT.from)
-  // Older than PoE 2's filter in this editor (2026-12-12).
+  // Older than PoE 2's filter in this editor.
   let one = raw.v === 1 || (typeof w.v === 'number' && w.v < 8)
   // Loot sections.
   const cats = [c.bias, c.cats, c.rulers, c.offBy, c.catMode].flatMap(r => Object.keys(record(r))).concat(Object.values(record(raw.itemCats)).filter((x): x is string => typeof x === 'string'))

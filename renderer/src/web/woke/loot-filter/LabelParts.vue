@@ -1,8 +1,8 @@
 <template>
-  <!-- What each part of a label says (Guy 2026-11-29, idea 9): one chip per
-       part, its colour first. A pop-up, shown only while the card's header
-       (the label and its answer) is hovered or keyboard-focused: put it in an
-       element with data-parts-hover (Guy 2026-11-30: never always shown). -->
+  <!-- What each part of a label says (idea 9): one chip per part, its colour
+       first. A pop-up, shown only while the card's header (the label and its
+       answer) is hovered or keyboard-focused: put it in an element with
+       data-parts-hover (never always shown). -->
   <span :class="$style.row" role="tooltip" data-label-parts>
     <span v-for="p in parts" :key="p.key" :class="$style.part" :title="p.tip ?? p.text" :data-label-part="p.key">
       <i v-if="p.glyph" :class="$style.glyph" :style="{ color: p.colour }" aria-hidden="true">{{ p.glyph }}</i>

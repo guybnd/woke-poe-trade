@@ -1,8 +1,8 @@
 <template>
-  <!-- woke: no price row (WOKEPOET-933, Guy, Dec 5: "people will never trust it enough and will just
-       price check anyway"). What's left: poe.ninja's mark on the name line, icon only (pick N1), with
-       its price, change and gap to the listings in the hover; a click opens the chart here. The
-       listings' warnings are a row under the table (TradeListing). This still logs the check and feeds the chart. -->
+  <!-- woke: no price row ("people will never trust it enough and will just price check anyway"). What's left:
+       poe.ninja's mark on the name line, icon only, with its price, change and gap to the listings in the hover; a
+       click opens the chart here. The listings' warnings are a row under the table (TradeListing). This still logs
+       the check and feeds the chart. -->
   <teleport v-if="ninjaSlot && (ninjaInfo || ranges.length)" :to="ninjaSlot">
     <ninja-mark-button :on="expanded" :apart="ninjaApart" :faded="ninjaNotCounted" :mine="!ninjaInfo"
       :title="chipTitle" data-testid="price-ninja-chip" data-goto-spot="price-chart" @click="verdictExpanded = !verdictExpanded" />

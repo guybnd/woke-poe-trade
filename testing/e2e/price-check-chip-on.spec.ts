@@ -1,8 +1,8 @@
 // The price check's chips under the item name light up while they narrow the
-// search and stay dim while they don't (Guy, 14 Dec: "must be highlighted when
-// it is applying"). Corrupted Not and Corr both apply; Any doesn't. Checked on a
-// magic ring in PoE 1 and PoE 2, where Magic, the corrupted chip and Not
-// Catalysed all show.
+// search and stay dim while they don't ("must be highlighted when it is
+// applying"). Corrupted Not and Corr both apply; Any doesn't. Checked on a magic
+// ring in PoE 1 and PoE 2, where Magic, the corrupted chip and Not Catalysed all
+// show.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
@@ -94,8 +94,8 @@ for (const art of ['poe1', 'poe2']) {
   })
 }
 
-// The window as a rare first opens (Guy's PoE 2 wand, 14 Dec): a resized window
-// hugs its filters until there are results.
+// The window as a rare first opens: a resized window hugs its filters until
+// there are results.
 const firstLook = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
   pc.wokeNinjaInstant = false

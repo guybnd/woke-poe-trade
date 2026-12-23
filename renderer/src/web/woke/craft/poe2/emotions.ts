@@ -1,7 +1,7 @@
-// Liquid Emotions on PoE 2 jewels (Guy, 18 Dec, pick A2: a list under the
-// card). Each one removes a random modifier from a rare jewel and adds one
-// crafted modifier, which depends on the jewel: Ruby, Emerald, Sapphire or
-// Diamond. Basic emotions go on basic jewels, Ancient ones on Time-Lost jewels.
+// Liquid Emotions on PoE 2 jewels (a list under the card). Each one removes a
+// random modifier from a rare jewel and adds one crafted modifier, which
+// depends on the jewel: Ruby, Emerald, Sapphire or Diamond. Basic emotions go
+// on basic jewels, Ancient ones on Time-Lost jewels.
 // public/data/poe2/emotions.json (scripts/build-poe2-emotions.mjs) is the
 // game's LiquidEmotionOutcomes table. Pure.
 import { template, type CraftMod, type EssenceMod, type Gen, type ModPool } from '../pool'
@@ -76,7 +76,7 @@ export function emotionSide (row: EmotionRow, side: Gen): EssenceMod | null {
   return emotionHold({ ...row, adds: row.adds.filter(a => a.gen === side) })
 }
 
-/** The list grouped by the side each emotion adds to (Guy, 20 Dec, pick C):
+/** The list grouped by the side each emotion adds to:
  *  Prefixes, then Suffixes, weakest grade first in each; one that can add to
  *  either side shows in both with that side's mod; ones that add nothing here last. */
 export interface EmotionSideRow { row: EmotionRow, adds: EssenceMod[] }

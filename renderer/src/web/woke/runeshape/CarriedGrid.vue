@@ -1,6 +1,6 @@
 <template>
-  <!-- Carried runes as a grid of rune icons (Guy's pick A): name and effect in
-       the hover. In the window a click takes one off ("Not carried after all"). -->
+  <!-- Carried runes as a grid of rune icons: name and effect in the hover. In the
+       window a click takes one off ("Not carried after all"). -->
   <div :class="$style.grid" data-testid="runeshape-carried">
     <component :is="removable ? 'button' : 'span'" v-for="r in slots" :key="r.id" :type="removable ? 'button' : undefined"
       :class="[$style.slot, { [$style.click]: removable }]" :data-rune-name="r.name"

@@ -32,9 +32,9 @@ const MORE_CARDS: MapNumber = { pseudo: stat('More Divination Cards: #%') }
 
 const MODIFIERS = stat('# Modifiers')
 
-// All on: Atlas Drops works on the trade site as Rarity and Pack do (Guy,
-// 2026-11-24), and a high Rarity left off, as it was on maps with More
-// Currency, Scarabs or Divination Cards, looked like a mistake (Guy, 2026-11-23).
+// All on: Atlas Drops works on the trade site as Rarity and Pack do, and a high
+// Rarity left off, as it was on maps with More Currency, Scarabs or Divination
+// Cards, looked like a mistake.
 function areaRows (ctx: FiltersCreationContext) {
   const { areaItemQuantity, areaAtlasDrops, areaItemRarity, areaPackSize } = ctx.item
   addRows(ctx, [
@@ -51,11 +51,11 @@ function addRows (ctx: FiltersCreationContext, numbers: Array<[MapNumber, value:
   }
 }
 
-// Any map number can be searched, also one this map hasn't got (Guy,
-// 2026-11-24): a More Maps minimum on a map without it. Each missing one is a
-// filter that starts off, hidden from the rows; the map strip's + tile turns
-// it on with a minimum. Item Quantity is left out: 3.30 maps have none (Atlas
-// Drops took its place).
+// Any map number can be searched, also one this map hasn't got: a More Maps
+// minimum on a map without it. Each missing one is a filter that starts off,
+// hidden from the rows; the map strip's + tile turns it on with a minimum.
+// Item Quantity is left out: 3.30 maps have none (Atlas Drops took its
+// place).
 function missingNumbers (ctx: FiltersCreationContext) {
   const has = new Set(ctx.filters.map(row => row.tradeId[0]))
   for (const number of [ATLAS_DROPS, RARITY, PACK_SIZE, MORE_CURRENCY, MORE_SCARABS, MORE_MAPS, MORE_CARDS]) {
@@ -152,8 +152,8 @@ export function valdoBadMods (ctx: FiltersCreationContext) {
   })
 }
 
-// 3.30 map mods that come in variants. Searched as "any of them" by default
-// (Guy, 2026-11-24: any Evocator does the job); the map strip narrows it to this one.
+// 3.30 map mods that come in variants. Searched as "any of them" by default (any
+// Evocator does the job); the map strip narrows it to this one.
 const MAP_MOD_FAMILIES = [
   { label: 'Evocator', refs: ['Area contains an Evocator of Beidat', 'Area contains an Evocator of Ghorr', "Area contains an Evocator of K'Tash"] },
   { label: 'buried Sentinel', refs: ['Area contains a buried Apex Sentinel', 'Area contains a buried Stalker Sentinel', 'Area contains a buried Pandemonium Sentinel'] }

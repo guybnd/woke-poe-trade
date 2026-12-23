@@ -134,7 +134,7 @@
   --w-dur-bg-out: 120ms;
   --w-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --w-rise: 6px;
-  /* Guy's feel picks (22 Dec): a row's hover light fades, a pressed button sinks. */
+  /* Guy's feel picks: a row's hover light fades, a pressed button sinks. */
   --w-dur-hover: 70ms;
   --w-dur-press: 60ms;
 
@@ -210,7 +210,7 @@ body {
   border-bottom: 1px solid var(--w-line-soft);
 }
 .w-row:hover { background: var(--w-accent-soft); }
-/* The hover light fades in and out (pick B, 22 Dec) instead of snapping row to row. */
+/* The hover light fades in and out instead of snapping row to row. */
 .w-row { transition: background-color var(--w-dur-hover) linear; }
 .w-row--head {
   min-height: 24px;
@@ -252,7 +252,7 @@ body {
   flex: none;
 }
 .w-icon-btn:hover { background: var(--w-panel-3); color: var(--w-fg); }
-/* Buttons press in: a pressed one sinks 1px, like the game's (pick B, 22 Dec). */
+/* Buttons press in: a pressed one sinks 1px, like the game's. */
 .w-icon-btn, .w-btn, .w-skin-btn, .w-pc-btn, #overlay-window .btn { transition: translate var(--w-dur-press) linear; }
 :is(.w-icon-btn, .w-btn, .w-skin-btn, .w-pc-btn, #overlay-window .btn):active:not(:disabled) { translate: 0 1px; }
 .w-icon-btn:focus-visible { outline: 1px solid var(--w-accent); outline-offset: -1px; }
@@ -288,7 +288,7 @@ body {
   outline-offset: 1px;
 }
 
-/* Opening motion (pick M1). WPanel and WMenu use it; any popup can add .w-enter. */
+/* Opening motion. WPanel and WMenu use it; any popup can add .w-enter. */
 /* Fills backwards only: an animation held at its last frame ("both" or
  * "forwards") stays live for good, so the browser keeps the element on its own
  * layer and puts everything drawn over it on layers too. The overlay draws
@@ -346,7 +346,7 @@ body {
 :where([data-w-panel], [data-w-strip], .w-surface) .text-xs { font-size: var(--w-fs-sm); }
 :where([data-w-panel], [data-w-strip], .w-surface) .text-sm { font-size: var(--w-fs-md); }
 
-/* Old data kept on screen under an error banner (pick E1). */
+/* Old data kept on screen under an error banner. */
 .w-stale { opacity: 0.55; }
 
 /* Game art (P18): never stretched, always on the icon grid. */

@@ -1,7 +1,7 @@
-// Fragments on the Loot tab (Guy's pick A, 2026-11-27): priced like currency
-// on the same ladder, folded by boss. The items come from NeverSink's
-// fragment rules (league threads stay in Currency). Fragments don't stack,
-// so a fragment's worth is its own price.
+// Fragments on the Loot tab: priced like currency on the same ladder, folded
+// by boss. The items come from NeverSink's fragment rules (league threads
+// stay in Currency). Fragments don't stack, so a fragment's worth is its own
+// price.
 
 export interface LootCategory { id: string, name: string, art: string }
 
@@ -15,8 +15,8 @@ export const FRAGMENT_CATEGORIES: LootCategory[] = [
   { id: 'fragother', name: 'Other fragments', art: 'Simulacrum' },
   // PoE 2's (own-lists2.ts).
   { id: 'frag2', name: 'Fragments', art: 'Breachstone' },
-  // Precursor tablets, their own section, Always show (Guy 2026-12-18: "tablets
-  // should be always on on all tiers"; a 0.3 ex Irradiated Tablet hid).
+  // Precursor tablets, their own section, Always show ("tablets should be
+  // always on on all tiers"; a 0.3 ex Irradiated Tablet hid).
   { id: 'tablets2', name: 'Precursor tablets', art: 'Irradiated Tablet' },
   { id: 'keys2', name: 'Reliquary keys and sagas', art: 'Twilight Reliquary Key' }
 ]

@@ -360,10 +360,9 @@ const tabOptions = computed(() => [
   { value: 'history', label: 'Map history' },
   { value: 'nights', label: 'Play sessions' },
   ...(decksOn.value ? [{ value: 'decks', label: 'Stacked decks' }] : []),
-  // Strategies is retired (Guy, Nov 2026): it only had Farming's sessions.
-  // Its tab body stays below for when Farming comes back.
-  // Sessions and Maps only had Farming's sessions too: shown while there are
-  // some saved (veteran critique pick A1).
+  // Strategies is retired (Nov 2026): it only had Farming's sessions. Its
+  // tab body stays below for when Farming comes back. Sessions and Maps only
+  // had Farming's sessions too: shown while there are some saved.
   ...(farmingHistory.value
     ? [{ value: 'sessions', label: 'Sessions', title: FROZEN_TIP }, { value: 'maps', label: 'Maps', title: FROZEN_TIP }]
     : [])

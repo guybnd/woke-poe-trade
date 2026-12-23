@@ -1,6 +1,6 @@
-// Presets from before the Loot tab (Guy's pick, 2026-11-28: migrate them).
-// While the Loot tab's rules are in the filter, maps are its business: a
-// preset that works everywhere keeps to levelling (area level under 68).
+// Presets from before the Loot tab (migrate them). While the Loot tab's
+// rules are in the filter, maps are its business: a preset that works
+// everywhere keeps to levelling (area level under 68).
 import { defaultPresets, normalizePresets } from './presets'
 import type { Presets } from './presets'
 import { PRESET_TYPE } from './preset-rules'
@@ -20,16 +20,15 @@ export function levellingOnly (doc: FilterDoc) {
   }
 }
 
-// The first time the Loot tab is on, the covered presets' settings carry
-// over (Guy's pick: "your old setting carries over the first time"): the
-// cheap currency line, the low maps tier, and Hide R-G-B (R-G-B Off). Marked
-// done in catMode (`rcmig` 2), like the recipes. A line or maps tier already
-// moved off its default is yours and stays. The other recipes follow their
-// reward's price (Guy 2026-11-28), so an untouched preset pins nothing; a
-// carry-over from before (`rcmig` 1) that pinned R-G-B Small or 6 sockets Off
-// from presets left at their defaults is undone once. `migratedPresets` is
-// the same without writing, so a filter saved before the Loot tab is opened
-// gets it too.
+// The first time the Loot tab is on, the covered presets' settings carry over
+// ("your old setting carries over the first time"): the cheap currency line,
+// the low maps tier, and Hide R-G-B (R-G-B Off). Marked done in catMode
+// (`rcmig` 2), like the recipes. A line or maps tier already moved off its
+// default is yours and stays. The other recipes follow their reward's price,
+// so an untouched preset pins nothing; a carry-over from before (`rcmig` 1)
+// that pinned R-G-B Small or 6 sockets Off from presets left at their
+// defaults is undone once. `migratedPresets` is the same without writing, so
+// a filter saved before the Loot tab is opened gets it too.
 const LINE_DEFAULT = 0.2
 const MIGRATED = 2
 export function migratedPresets (p: Presets): Presets {

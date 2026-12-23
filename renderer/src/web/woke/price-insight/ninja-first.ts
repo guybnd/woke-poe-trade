@@ -55,16 +55,16 @@ export function isScryingOrbByArea (item: Pick<FixedItem, 'info' | 'mapArea'>): 
 const PRICED_BY_TEXT = new Set(['Chronicle of Atzoatl', 'Expedition Logbook', 'Mercenary Warrant', 'Filled Coffin', 'Inscribed Ultimatum'])
 
 /**
- * Not sold on the exchange, but one fixed thing poe.ninja prices by name
- * (Guy's picks, WOKEPOET-480): divination cards, captured beasts, and items
+ * Not sold on the exchange, but one fixed thing poe.ninja prices by name:
+ * divination cards, captured beasts, and items
  * such as reliquary keys, Wombgifts, Ducats and corpses. Not one whose price
  * follows an area level (Forbidden Tome) or stored experience (Facetor's Lens):
  * poe.ninja's row by name isn't its price. A PoE 1 Scrying Orb is, by its map
  * area: poe.ninja lists one row per area ("Desert Spring"), and getDetailsId
- * asks for that one (Scrying Orbs pick A, 2026-12-20). An area with no row
+ * asks for that one. An area with no row
  * has no price, so it searches trade as before.
- * A corpse has no mods to roll and its item level doesn't change its price
- * (Guy, 2026-11-26), so it gets the quick card too.
+ * A corpse has no mods to roll and its item level doesn't change its price,
+ * so it gets the quick card too.
  */
 export function fixedPriceItem (item: FixedItem): boolean {
   const { info } = item
@@ -88,7 +88,7 @@ export function instantCardKind (item: FixedItem & { category?: string, gemLevel
   if (item.category !== 'Gem') return false
   // A PoE 1 imbued gem: poe.ninja's row is the gem and its support, whatever
   // the level (getDetailsId: variant "Cast On Critical Strike"), so it's the
-  // gem's own (imbued gems pick A, 2026-12-20).
+  // gem's own.
   if (item.imbuedGem) return !isPoe2Data() && ninjaVariant != null
   // PoE 2's gem rows on poe.ninja are its lineage supports, one row each by name
   // (1.0's copies show no level): the row is the gem's.
@@ -106,7 +106,7 @@ export function gemRowIsOwn (gemLevel: number | undefined, ninjaVariant: string 
   return m != null && Number(m[1]) === (gemLevel ?? 1)
 }
 
-/** An unidentified unique jewel the price check has a unique for (picked or guessed, WOKEPOET-481). */
+/** An unidentified unique jewel the price check has a unique for (picked or guessed). */
 export function isUnidUniqueJewel (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown, category?: string }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null &&
     (item.category === 'Jewel' || item.category === 'Abyss Jewel')
@@ -120,7 +120,7 @@ export function isUnidVariableUnique (item: { rarity?: string, isUnidentified: b
 /**
  * PoE 2: an unidentified unique the price check has a unique for (guessed from
  * its art or picked): poe.ninja's price for that unique is the verdict, and
- * live offers wait for a click (PoE 2 gaps pick A, 2026-12-01).
+ * live offers wait for a click.
  */
 export function isPoe2UnidUnique (item: { rarity?: string, isUnidentified: boolean, uniqueBase?: unknown }): boolean {
   return item.rarity === 'Unique' && item.isUnidentified && item.uniqueBase != null && isPoe2Data()
@@ -161,7 +161,7 @@ export function cheapUnit (): CheapUnit {
 /**
  * One item at `chaos`, with `rate` chaos to a divine (unknown: undefined). A
  * Divine Orb reads in chaos. `unit`: how a price under a divine reads.
- * `exalt`: PoE 2's Exalted Orb in chaos (Guy's pick P1 A, 2026-12-01): its
+ * `exalt`: PoE 2's Exalted Orb in chaos: its
  * small unit, so under a divine it reads "46 ex" or "12 per ex", and a Divine
  * Orb in exalts.
  */
@@ -191,7 +191,7 @@ export function ninjaTotal (chaos: number, rate: number | undefined, exalt?: num
 
 /**
  * poe.ninja prices everything in chaos, so it has no row for a Chaos Orb
- * itself. This one lets it get the instant card (Guy, 2026-11-23): 1c, with
+ * itself. This one lets it get the instant card: 1c, with
  * how many a divine buys. Only once poe.ninja's divine
  * rate is known: without prices (not loaded yet, or a league poe.ninja doesn't
  * cover) a Chaos Orb checks like any other currency.
@@ -221,11 +221,11 @@ export interface RateSide { n: string, of: 'item' | 'c' | 'div' | 'ex' }
 export interface NinjaRate { left: RateSide, right: RateSide }
 
 /**
- * The instant card's exchange rates (Guy's pick D, 2026-11-25): the item
+ * The instant card's exchange rates: the item
  * against a chaos and against a divine, as the game's Currency Exchange shows
  * them, so there's no unit to switch. A Divine Orb has no divine line, a Chaos
  * Orb no chaos line. `exalt`: a PoE 2 Exalted Orb's chaos price, where the
- * exalt is the everyday unit (Guy, 2026-11-30): a line against it too, but an
+ * exalt is the everyday unit: a line against it too, but an
  * Exalted Orb's own card has none.
  */
 export function ninjaRates (chaos: number, rate: number | undefined, kind: 'divine' | 'chaos' | 'exalted' | null = null, exalt?: number): NinjaRate[] {

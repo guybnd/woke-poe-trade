@@ -11,7 +11,7 @@ test('rows show their bonuses, sort by one and want them all', async ({ overlay 
 
   // A T17 mod's row: its numbers, its more-X tag and a tooltip with the whole mod.
   await panel.getByRole('searchbox').fill('Bloodstained Sawblades')
-  // The numbers sit in columns under one header of icons (Guy's pick A, map mods polish).
+  // The numbers sit in columns under one header of icons (map mods polish).
   await expect(panel.getByTestId('map-mods-columns')).toBeVisible()
   await expect(panel.locator('[data-bonus="d"]').first()).toHaveText('13')
   await expect(panel.locator('[data-bonus="r"]').first()).toHaveText('8')

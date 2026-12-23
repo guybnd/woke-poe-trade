@@ -50,10 +50,10 @@ export type { LookChannel, LookKey, RankKey, WeightKey, WeightRow, WeightGroup, 
 
 export type Step = 0 | 1 | 2 | 3 | 4
 export const STEP_NAMES = ['Hidden', 'Small', 'Normal', 'Big, sound', 'Beam'] as const
-// Normal, Big and Beam start where the level's ladder puts them (withLine,
-// Guy 2026-11-30); the line decides what hides (Small starts there). A line
-// on or over Normal means no Small at all (Very strict and up); a step
-// pushed under the one below starts with it.
+// Normal, Big and Beam start where the level's ladder puts them (withLine);
+// the line decides what hides (Small starts there). A line on or over
+// Normal means no Small at all (Very strict and up); a step pushed under
+// the one below starts with it.
 export function loudAt (need: number, loud: readonly number[] = GEAR_LOUD_DEFAULT): [number, number, number] {
   const n = Math.max(loud[0], need)
   const b = Math.max(loud[1], n)
@@ -61,8 +61,8 @@ export function loudAt (need: number, loud: readonly number[] = GEAR_LOUD_DEFAUL
 }
 // Lines and rows are rounded when kept (4 digits, flask quality to 2 decimals),
 // so a score that adds up to exactly the line could read a hair under it and
-// land a step lower (Guy's Fix, 2026-12-24: PoE 2's +25 on a +25 line hid). A
-// line is reached from 0.05 points below, so a drop that reads +25 of +25 shows.
+// land a step lower (PoE 2's +25 on a +25 line hid). A line is reached from 0.05
+// points below, so a drop that reads +25 of +25 shows.
 const reached = (at: number) => at * (1 - 3.5e-3)
 export function stepOf (weight: number, need: number, loud: readonly number[] = GEAR_LOUD_DEFAULT): Step {
   if (!(weight >= reached(need))) return 0
@@ -82,12 +82,12 @@ export function stepActions (step: Step): FilterAction[] {
     case 0: return [a('SetFontSize', 18), a('DisableDropSound', 'True')]
     case 1: return [a('SetFontSize', 32)]
     case 2: return [a('SetFontSize', 38)]
-    // Gear's hexagon: green on Decent, purple on Big (Guy 2026-11-29: "decent
-    // green and big purple"), the beam to match. Decent's ground is teal
-    // since item level 86's lime text; the icon stays green.
+    // Gear's hexagon: green on Decent, purple on Big ("decent green and big
+    // purple"), the beam to match. Decent's ground is teal since item level
+    // 86's lime text; the icon stays green.
     case 3: return [a('SetFontSize', 42), a('PlayAlertSound', 3, 300), a('MinimapIcon', 1, 'Green', 'Hexagon')]
-    // Not red: red beams are kept for sure-profit drops (Guy 2026-11-27).
-    // Sound 3, not 1: sound 1 was too close to Tink's 6 (Guy 2026-12-18).
+    // Not red: red beams are kept for sure-profit drops. Sound 3, not 1:
+    // sound 1 was too close to Tink's 6.
     case 4: return [a('SetFontSize', 45), a('PlayAlertSound', 3, 300), a('PlayEffect', 'Purple'), a('MinimapIcon', 0, 'Purple', 'Hexagon')]
   }
 }
@@ -143,7 +143,7 @@ const ILVL_LABEL2: Partial<Record<WeightKey, string>> = { i68: '65 to 74', i75: 
 export const weightLabel = (k: WeightKey): string => (isPoe2Loot() ? ILVL_LABEL2[k] : undefined) ?? WEIGHT_LABEL[k]
 // The rows PoE 2 has no condition for (links, influence, abyss, corrupted
 // implicits...): they count ×1 there and the Gear tab hides them. Fractured
-// counts in both (FracturedItem loads in PoE 2: Guy, 2026-12-15).
+// counts in both (FracturedItem loads in PoE 2: Guy).
 export const POE1_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['l4', 'l5', 'l6', 'rgb', 'abyss', 'infl', 'eld', 'synth', 'fated', 'strand', 'cruc', 'ci'])
 // And the other way: PoE 1's sockets are links, not an exceptional base's.
 export const POE2_ONLY_ROWS: ReadonlySet<WeightKey> = new Set<WeightKey>(['xsock'])
@@ -364,15 +364,15 @@ const rarityOf = (it: WeightItem): WeightRarity => it.rarity ?? 'Rare'
 const termHas = (k: WeightKey) => (it: WeightItem) => termsOf(it).includes(k)
 const mark = (k: WeightKey, yes: FilterCondition[], rgb: [number, number, number]): Alt => ({ conds: yes, rgb: op(rgb), has: termHas(k) })
 
-// Exotic bases' text (Guy, 2026-11-28): the valuable ones (rank x1, worth
-// about a divine or more) apart from the rest (x2).
+// Exotic bases' text: the valuable ones (rank x1, worth about a divine or
+// more) apart from the rest (x2).
 export const EXOTIC_RGB: Record<'x1' | 'x2', [number, number, number]> = { x1: [255, 50, 200], x2: [255, 120, 180] }
 // The ranked bases' lists (x1, x2 exotic; r1-r3, rj your ranks).
 export interface ExoticLists { x1: string[], x2: string[], r1?: string[], r2?: string[], r3?: string[], rj?: string[] }
 const ANY_EXOTIC: ExoticLists = { x1: ['x'], x2: ['x'], r1: ['x'], r2: ['x'], r3: ['x'], rj: ['x'] }
-// The base rank in the text colour (Guy 2026-11-29): each rarity its own
-// tints, rank 1 strongest. Rares gold to olive, magic blues, whites greys;
-// no rank is the last but one, Don't care the dimmest.
+// The base rank in the text colour: each rarity its own tints, rank 1
+// strongest. Rares gold to olive, magic blues, whites greys; no rank is the
+// last but one, Don't care the dimmest.
 type Tint = Record<'r1' | 'r2' | 'r3' | 'r0' | 'rj', [number, number, number]>
 export const RANK_TINT: Record<WeightRarity, Tint> = {
   Rare: { r1: [255, 165, 0], r2: [255, 210, 40], r3: [255, 255, 119], r0: [190, 180, 60], rj: [150, 140, 50] },
@@ -380,8 +380,7 @@ export const RANK_TINT: Record<WeightRarity, Tint> = {
   Normal: { r1: [255, 255, 255], r2: [225, 225, 225], r3: [200, 200, 200], r0: [150, 150, 150], rj: [110, 110, 110] }
 }
 const RANKED = ['rj', 'r3', 'r2', 'r1'] as const
-// Guy's pick (2026-11-28, E1 + "border and white background, tink style"):
-// a valuable exotic gets magenta text and border on white, above every other
+// A valuable exotic gets magenta text and border on white, above every other
 // look row in every channel.
 export const EXOTIC_TOP: Record<LookChannel, [number, number, number]> = { border: EXOTIC_RGB.x1, bg: [255, 255, 255], text: EXOTIC_RGB.x1 }
 export function withTop (look: Record<LookChannel, readonly LookKey[]>): Record<LookChannel, readonly LookKey[]> {
@@ -397,13 +396,13 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'qual': return ([[24, [200, 110, 175]], [26, [235, 115, 200]], [28, [255, 122, 217]], [30, [255, 60, 210]]] as Array<[number, [number, number, number]]>)
       .map(([q, rgb]) => ({ conds: [c('Quality', '>=', [q])], rgb: op(rgb), has: (it: WeightItem) => it.quality >= q }))
     case 'synth': return [mark('synth', [T('SynthesisedItem')], [110, 170, 255])]
-    // White (Guy 2026-11-29): the old tan read like the drop tier's gold.
+    // White: the old tan read like the drop tier's gold.
     case 'fract': return [mark('fract', [T('FracturedItem')], [255, 255, 255])]
     case 'infl': return [mark('infl', [c('HasInfluence', '', INFLUENCES)], [190, 120, 255])]
     case 'eld': return [mark('eld', [c('HasSearingExarchImplicit', '>=', [1])], [255, 150, 40]), mark('eld', [c('HasEaterOfWorldsImplicit', '>=', [1])], [255, 150, 40])]
     case 'abyss': return [mark('abyss', [c('SocketGroup', '', ['A'])], [60, 200, 140])]
     case 'ench': return [mark('ench', [T('AnyEnchantment')], [180, 225, 255])]
-    // The fixed rule's red (Guy's oversock2 pick). Not corrupted, as the pin.
+    // The fixed rule's red. Not corrupted, as the pin.
     case 'xsock': return OVERSOCKET.map(([n, cls]) => mark('xsock', [c('Sockets', '>=', [n]), c('Class', '==', [...cls]), F('Corrupted')], [240, 0, 0]))
     case 'l6': return [mark('l6', [c('LinkedSockets', '>=', [6])], [130, 235, 130])]
     case 'cruc': return [mark('cruc', [T('HasCruciblePassiveTree')], [255, 110, 60])]
@@ -413,7 +412,7 @@ function lookAlts (k: Exclude<LookKey, 'score'>, ch: LookChannel, exotic: Exotic
     case 'mirr': return [mark('mirr', [T('Mirrored')], [160, 200, 255])]
     // Drop tier 2 to 5 (5 the best): a gold edge, stronger each tier.
     case 'tier': return ([2, 3, 4, 5] as const).map(n => ({ conds: [c('UnidentifiedItemTier', '>=', [n])], rgb: op(TIER_EDGE[n]), has: (it: WeightItem) => it.tier >= n }))
-    // Item level 86 rares (Guy 2026-11-29): lime, a colour nothing else uses.
+    // Item level 86 rares: lime, a colour nothing else uses.
     case 'i86': { const lv = ilvlSteps().i86; return [{ conds: [c('Rarity', '', ['Rare']), c('ItemLevel', '>=', [lv])], rgb: op(I86_RGB), has: (it: WeightItem) => rarityOf(it) === 'Rare' && it.itemLevel >= lv }] }
     case 'corr': return [{ conds: [T('Corrupted')], rgb: ch === 'border' ? [210, 40, 40, 255] : [90, 0, 0, 255], has: it => it.corruption !== 'no' }]
     case 'exotop': return exotic.x1.length ? [{ conds: [c('BaseType', '==', exotic.x1)], rgb: op(EXOTIC_TOP[ch]), has: (it: WeightItem) => it.rank === 'x1' }] : []
@@ -435,10 +434,9 @@ const LOOK_ACTION: Record<LookChannel, string> = { border: 'SetBorderColor', bg:
 // The score step's colour per channel (none: the step doesn't paint it).
 const STEP_PAINT: Record<LookChannel, Array<RGBA | null>> = {
   border: [null, null, null, null, null],
-  // Big: dark purple (Guy 2026-11-29: "blue isn't the right color for big
-  // rares"; the edge stays for a special mark only). Decent: deep teal (Guy
-  // 2026-11-29, so item level 86's lime text reads and it isn't special
-  // gear's green).
+  // Big: dark purple ("blue isn't the right color for big rares"; the edge
+  // stays for a special mark only). Decent: deep teal (so item level 86's
+  // lime text reads and it isn't special gear's green).
   bg: [null, [35, 35, 35, 230], [20, 20, 0, 255], [0, 58, 72, 255], [47, 0, 74, 255]],
   text: [null, null, null, [0, 240, 190, 255], [255, 255, 255, 255]]
 }
@@ -468,8 +466,8 @@ function lookOf (it: WeightItem, ch: LookChannel, list: readonly LookKey[], step
 // rules at all), whatever was typed into it.
 // In PoE 2 the rows it has no condition for count ×1 too.
 const gameOff = (off: readonly WeightKey[] | undefined): readonly WeightKey[] => [...(off ?? []), ...(isPoe2Loot() ? POE1_ONLY_ROWS : POE2_ONLY_ROWS)]
-// PoE 2's Large penalty counts from Very strict (Guy 2026-12-15): at Strict
-// and below a 2x3 rank 2 drop shows as a 2x2 one would.
+// PoE 2's Large penalty counts from Very strict: at Strict and below a 2x3
+// rank 2 drop shows as a 2x2 one would.
 export const POE2_BIG_FROM = 4
 const sizeFree = (w: { level?: number | null }) => isPoe2Loot() && w.level != null && w.level < POE2_BIG_FROM
 export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly WeightKey[], level?: number | null }): Record<WeightKey, number> {
@@ -480,11 +478,10 @@ export function liveMult (w: Pick<WeightSettings, 'mult'> & { off?: readonly Wei
 }
 // Pins on rows that are off don't pin.
 const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] }) => { const off = gameOff(w.off); return off.length ? w.always.filter(k => !off.includes(k)) : w.always }
-// Pins by level (Guy's picks on the strictness test page, 2026-12-02): a
-// 6-link always shows, a 5-link through Strict, whatever its base (plain
-// bases' hid in white and yellow maps). 6-socket items and every rare: by
-// the tuning (tuning.ts socket6Until, rareUntil).
-// A row set to count nothing (×1 or off) doesn't pin by level.
+// Pins by level: a 6-link always shows, a 5-link through Strict, whatever
+// its base (plain bases' hid in white and yellow maps). 6-socket items and
+// every rare: by the tuning (tuning.ts socket6Until, rareUntil). A row set
+// to count nothing (×1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]
   const off = gameOff(w.off)
@@ -496,8 +493,8 @@ export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly We
 // Through this level every rare shows (tuning.ts rareUntil). PoE 2 stops at
 // Semi-strict in both tunings: its Strict follows Guy's rule (POE2_LADDER).
 export const rareKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().rareUntil) : tuning().rareUntil
-// Through this level a good drop tier shows at least Small (Guy 2026-12-16):
-// rares from drop tier 3, magic items from 4 (a magic tier 3 is common).
+// Through this level a good drop tier shows at least Small: rares from drop
+// tier 3, magic items from 4 (a magic tier 3 is common).
 export const TIER_KEPT_FROM: Readonly<Record<'Rare' | 'Magic', number>> = { Rare: 3, Magic: 4 }
 export function tierKept (it: Pick<WeightItem, 'rarity' | 'tier'>, level: number | null | undefined): boolean {
   const r = it.rarity ?? 'Rare'
@@ -509,7 +506,7 @@ export function stepFor (it: WeightItem, w: StepSettings): Step {
 }
 // stepFor for many items at the same settings: the multipliers, marks and pins
 // worked out once. Per item, copying every multiplier out of the settings cost
-// the Gear page about 80 ms each time it opened (2026-12-23).
+// the Gear page about 80 ms each time it opened.
 export function stepper (w: StepSettings): (it: WeightItem) => Step {
   const mult = { ...liveMult(w) }
   const up = upMarks(mult)
@@ -529,10 +526,9 @@ export function stepper (w: StepSettings): (it: WeightItem) => Step {
   }
 }
 
-// The look the filter gives this item at this step: the step's loudness and
-// each channel's colour.
-// A valuable exotic (Tink level, about a divine) gets Tink's red icon (gear's
-// hexagon) and beam (Guy 2026-11-29), on the rules a score channel splits it out of.
+// The look the filter gives this item at this step: the step's loudness and each
+// channel's colour. A valuable exotic (Tink level, about a divine) gets Tink's red
+// icon (gear's hexagon) and beam, on the rules a score channel splits it out of.
 const tinkIcon = (acts: FilterAction[]): FilterAction[] => [...acts.filter(x => x.key !== 'MinimapIcon' && x.key !== 'PlayEffect'), a('PlayEffect', 'Red'), a('MinimapIcon', 0, 'Red', 'Hexagon')]
 const splitsTop = (look: Record<LookChannel, readonly LookKey[]>, step: Step) => LOOK_CHANNELS.some(x => look[x.key].includes('score') && STEP_PAINT[x.key][step])
 export function weightLook (it: WeightItem, look: Record<LookChannel, readonly LookKey[]>, step: Step): FilterAction[] {
@@ -558,7 +554,7 @@ export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>, u
   const best = ups.length ? ups.reduce((x, k) => mult[k] > mult[x] ? k : x) : null
   const out = all.filter(k => !MARK_KEYS.has(k) || k === best)
   // A plain white crafting base: no mark counts, not an exotic. Magic has its
-  // own drop tier rows instead (Guy 2026-12-01: magic never took a cut).
+  // own drop tier rows instead (magic never took a cut).
   if (it.rarity === 'Normal' && !best && it.rank !== 'x1' && it.rank !== 'x2') out.push('wc')
   return out
 }
@@ -567,12 +563,11 @@ export function weightOf (it: WeightItem, mult: Record<WeightKey, number>, up?: 
   return countedTerms(it, mult, up).reduce((w, k) => w * mult[k], extraMult(it))
 }
 
-// An identified rare (Guy, 2026-11-29): its base rank (and the base's extra
-// score) adds to its mods, as a
-// good base with bad mods can still be worth picking up. A mark that counts
-// (quality, fractured...) counts instead of the mods when it's worth more:
-// adding both would take thousands of rules. `mods`: the mods' multiplier.
-// No drop tier, item level or corruption.
+// An identified rare: its base rank (and the base's extra score) adds to
+// its mods, as a good base with bad mods can still be worth picking up. A
+// mark that counts (quality, fractured...) counts instead of the mods when
+// it's worth more: adding both would take thousands of rules. `mods`: the
+// mods' multiplier. No drop tier, item level or corruption.
 export function idRareParts (it: WeightItem, mods: number, mult: Record<WeightKey, number>): { mark: WeightKey | null, byMark: boolean, weight: number } {
   const mark = countedTerms(it, mult).find(k => MARK_KEYS.has(k)) ?? null
   const byMark = !!mark && mult[mark] > mods
@@ -956,7 +951,7 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // Pinned rows ("always show"): what reaches a Hide with one of them shows
   // Small instead (louder ones were shown above already).
   const pins: Array<{ k: WeightKey | null, conds: FilterCondition[], label: string }> = pinnedKeys(w).flatMap(k => pinConds(k, bases).map(conds => ({ k, conds, label: WEIGHT_LABEL[k].toLowerCase() })))
-  // A base set to Always show (Guy's R1 card): its rares pin like a row.
+  // A base set to Always show: its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
   // Every 6-socket item, whatever its base, through the tuning's level.
@@ -985,22 +980,22 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
     emit(pre, 0, note)
   }
   const ups = MARKS.filter(x => up.includes(x.key)).sort((p, q) => m[q.key] - m[p.key])
-  // A base set to Always hide (Guy's R1 card): its rares hide before any
-  // score rule sees them. Never (Base ranks) hides its white and magic ones
-  // too. In maps only, and under the special cases' rules (PoE 1): a white
-  // influenced one, or a rare while levelling, still shows by its own rule.
+  // A base set to Always hide: its rares hide before any score rule sees
+  // them. Never (Base ranks) hides its white and magic ones too. In maps
+  // only, and under the special cases' rules (PoE 1): a white influenced
+  // one, or a rare while levelling, still shows by its own rule.
   const baseNever = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'never')
   if (baseNever.length) emit([c('Rarity', '', ['Normal', 'Magic', 'Rare']), c('BaseType', '==', baseNever)], 0, 'never: these bases')
   const baseOff = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'off')
   if (baseOff.length) emit([c('Rarity', '', ['Rare']), c('BaseType', '==', baseOff)], 0, 'always hide: these bases')
   const ptsOf = (x: number) => x > 0 ? 10 * Math.log2(x) : -Infinity
-  // Identified rares (Guy, 2026-11-29): their base rank's points plus their
-  // mods', or plus their biggest mark's when that's more (idRareParts),
-  // loudest step first. Each rule counts one rank and the mods or one mark,
-  // so it never counts more than the item has. Ranks worth more than a
-  // plain base first, then the lighter ones (each hides what it didn't show,
-  // so the plain rules don't count it heavier), then the plain ones. What
-  // shows nowhere hides with the rest.
+  // Identified rares: their base rank's points plus their mods', or plus
+  // their biggest mark's when that's more (idRareParts), loudest step first.
+  // Each rule counts one rank and the mods or one mark, so it never counts
+  // more than the item has. Ranks worth more than a plain base first, then
+  // the lighter ones (each hides what it didn't show, so the plain rules
+  // don't count it heavier), then the plain ones. What shows nowhere hides
+  // with the rest.
   if (ids.length) {
     const own = ptsOf(m.idr)
     const idc = [c('Rarity', '', ['Rare']), T('Identified')]

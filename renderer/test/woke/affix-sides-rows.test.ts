@@ -1,4 +1,4 @@
-// Prefix and suffix mistakes in the price check's side rows (affix audit, Dec 21):
+// Prefix and suffix mistakes in the price check's side rows (affix audit):
 // - a property row (Armour: #, Attacks per Second) isn't a prefix or suffix, even
 //   when explicit mods add to it;
 // - PoE 1's crafted mod counts as an open slot;

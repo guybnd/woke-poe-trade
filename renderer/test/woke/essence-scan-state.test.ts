@@ -1,4 +1,4 @@
-// The essence scan's state line (Guy's pick ess-off A): one light and one word.
+// The essence scan's state line: one light and one word.
 import { describe, expect, it } from 'vitest'
 import { scanState } from '@/web/woke/essence-scan/scan-state'
 

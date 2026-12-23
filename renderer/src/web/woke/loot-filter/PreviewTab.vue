@@ -113,8 +113,8 @@ const seed = ref(1)
 const area = ref(props.store.areaLevel.value ?? previewLevel(props.config.fallbackAreaLevel))
 const showHidden = ref(true)
 const compare = ref('off')
-// Every step (Guy's pick B): a few drops from each step; Real pile: drops
-// weighted like real loot, mostly hidden on a strict filter.
+// Every step: a few drops from each step; Real pile: drops weighted like
+// real loot, mostly hidden on a strict filter.
 const mode = ref<'steps' | 'real'>('steps')
 const MODE_OPTIONS = [
   { value: 'steps', label: 'Every step', title: 'A few drops from each step, Hidden to Tink, as your filter shows them' },
@@ -304,7 +304,7 @@ function dropTip (d: ShownDrop): ItemTipRef | null {
   return tip
 }
 
-// Why a drop shows below maps whatever the strictness (Guy 2026-11-29).
+// Why a drop shows below maps whatever the strictness.
 const lvNote = () => `🌱 Kept by levelling: below area level ${lvLast() + 1} (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.`
 function describe (d: ShownDrop): string {
   const f = d.drop.facts
@@ -320,7 +320,7 @@ function describe (d: ShownDrop): string {
 
 function clickDrop (d: ShownDrop) {
   // The item and its rule go along: a Loot step rule opens the item's own
-  // row, as Alt+F's Go to rule does (Guy's pick A).
+  // row, as Alt+F's Go to rule does.
   if (d.type) emit('open-rule', { type: d.type, tier: d.tier, facts: d.drop.facts, block: d.block, levelling: d.levelling })
 }
 

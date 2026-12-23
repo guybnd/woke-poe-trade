@@ -1,9 +1,9 @@
-// Paint to tick (WOKEPOET-1039): hold the button on a price check mod row and
-// sweep up or down; every row between the first and the one under the mouse
-// glows with what it will become, and letting go applies it to all of them.
-// Nothing changes during the sweep, so a line turning into a row with boxes
-// never moves the rest under the mouse. A press and release on one row is the
-// row's own click, as before.
+// Paint to tick: hold the button on a price check mod row and sweep up or
+// down; every row between the first and the one under the mouse glows with
+// what it will become, and letting go applies it to all of them. Nothing
+// changes during the sweep, so a line turning into a row with boxes never
+// moves the rest under the mouse. A press and release on one row is the row's
+// own click, as before.
 //
 // Rows are found by their data-stat-row index (FiltersBlock); the sweep's value
 // is the opposite of the first row's: starting on a ticked row unticks. Letting

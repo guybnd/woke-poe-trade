@@ -14,8 +14,8 @@ export const TAB_LABELS: Record<LookupTab, string> = {
 // The panel's other two tabs: the saved list, and a saved page you opened from it.
 export type PanelTab = LookupTab | 'bookmarks' | 'page'
 
-// Each tab's small site glyph (polish round 2, pick A), the same in both games
-// (PoE 2's tabs are poe2wiki, poe2db and Craft of Exile's PoE 2 calculator).
+// Each tab's small site glyph (polish round 2), the same in both games (PoE
+// 2's tabs are poe2wiki, poe2db and Craft of Exile's PoE 2 calculator).
 export const TAB_GLYPHS: Record<PanelTab, string> = {
   wiki: 'fas fa-book',
   poedb: 'fas fa-database',

@@ -2,10 +2,10 @@
 // explicit-pools.json, built from the game's mods by mod id and stat hash,
 // scripts/build-poe2-explicit-pools.mjs). "Add a mod" lists explicit and
 // fractured lines outside the item's pool last, under "Not usually on this
-// item" (Guy, 2026-12-22): nothing is hidden, a gap only moves a line down.
-// Uniques keep the plain order: their mods are their own. A base that "Can
-// roll Ring Modifiers" adds the Ring pool.
-// PoE 1 has no file: the list is unchanged there.
+// item": nothing is hidden, a gap only moves a line down. Uniques keep the
+// plain order: their mods are their own. A base that "Can roll Ring
+// Modifiers" adds the Ring pool. PoE 1 has no file: the list is unchanged
+// there.
 import type { ItemCategory } from '@/parser'
 import { liveJson } from '@/web/woke/app/live-json'
 import { augmentClass, baseTags, type AugmentItem } from './augment-runes'

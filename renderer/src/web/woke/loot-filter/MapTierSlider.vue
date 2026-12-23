@@ -1,7 +1,7 @@
 <template>
-  <!-- The Maps tier slider on the Alt+F map card (Guy 2026-11-30): the same
-       "Show normal maps from" as Loot › Maps. Tiers under it are greyed, this
-       map's tier has a gold ring; a click, or Left / Right, moves it a step. -->
+  <!-- The Maps tier slider on the Alt+F map card: the same "Show normal maps
+       from" as Loot › Maps. Tiers under it are greyed, this map's tier has a
+       gold ring; a click, or Left / Right, moves it a step. -->
   <div :class="[$style.wrap, { [$style.dead]: disabled }]" data-map-tier-slider>
     <span class="w-dim">From tier</span>
     <span :class="$style.cells" role="slider" tabindex="0" aria-label="Show normal maps from tier" :aria-valuemin="1" :aria-valuemax="17" :aria-valuenow="from"

@@ -1,7 +1,7 @@
-// League start mode (Guy's pick A, 2026-12-01, WOKEPOET-860): a new league's
-// first 3 days show every currency and fragment and cap Strictness at
-// Semi-strict, until poe.ninja's currency prices settle. PoE 1 only: PoE 2's
-// loot filter is its own tool, and the mode never turns on there.
+// League start mode: a new league's first 3 days show every currency and
+// fragment and cap Strictness at Semi-strict, until poe.ninja's currency
+// prices settle. PoE 1 only: PoE 2's loot filter is its own tool, and the
+// mode never turns on there.
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'

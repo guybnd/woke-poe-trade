@@ -124,12 +124,12 @@ export interface LootFilterWidget extends Widget {
   savedPricesLeague?: string
   // The last no-app copy written (noapp.ts), to know it when the game uses it.
   noApp?: { name: string, at: number, level: number, league: string | null }
-  // Your settings as the last save wrote them, for Discard (Guy's F1,
-  // 2026-11-29), and the newest undo step they held.
+  // Your settings as the last save wrote them, for Discard, and the newest
+  // undo step they held.
   savedSettings?: Settings
   savedStepTs?: number
   // The strictness the last save wrote. The editor's slider moves the level
-  // without saving (Guy 2026-11-30), so this differing reads as unsaved.
+  // without saving, so this differing reads as unsaved.
   savedLevel?: number
   priceTiers?: OldPriceTiers
   safetyNet: SafetyNet
@@ -167,7 +167,7 @@ export interface LootFilterWidget extends Widget {
   lootFresh?: boolean
 }
 
-// Not Alt + Shift + F: that's the editor's (Guy, 2026-12-23).
+// Not Alt + Shift + F: that's the editor's.
 const RELOAD_KEY = 'Ctrl + Alt + F'
 
 export function initLootFilterWidget (w: LootFilterWidget) {
@@ -232,7 +232,7 @@ export const levelsOn = (w: { neversink?: { on?: boolean }, ownBase?: boolean })
 export function lootOnForAll (w: { presets?: unknown, profiles?: Array<{ data?: { presets?: unknown } }> }) {
   const on = (holder: { presets?: unknown }) => {
     const p = (holder.presets && typeof holder.presets === 'object' ? holder.presets : {}) as Record<string, unknown>
-    // Loot and Equipment both (Guy, 2026-11-28: Equipment out of beta too).
+    // Loot and Equipment both (Equipment out of beta too).
     for (const k of ['currency', 'weights']) {
       const c = (p[k] && typeof p[k] === 'object' ? p[k] : {}) as { on?: boolean }
       c.on = true

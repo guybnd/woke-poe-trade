@@ -8,7 +8,7 @@
         <i :class="filter.disabled ? 'far fa-square' : 'fas fa-check-square'" />
         <span>{{ def.title }}</span>
       </button>
-      <!-- Forbidden: whose notables to list (Guy: swap class from a dropdown). -->
+      <!-- Forbidden: whose notables to list (swap class from a dropdown). -->
       <select v-if="list?.sets" v-model="set" :class="$style.select" data-picker-set aria-label="Class">
         <option v-for="s of list.sets" :key="s.id" :value="s.id">{{ s.label }}</option>
       </select>
@@ -65,7 +65,7 @@
         </div>
       </template>
 
-      <!-- PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for (Guy's pick, 23 Dec 2026). -->
+      <!-- PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for. -->
       <div v-if="megalo?.choice" :class="$style.foot" data-picker-match>
         <span :class="$style.label">At least</span>
         <w-segmented :model-value="String(filter.need)" :options="MATCH_OPTIONS" @update:model-value="filter.need = Number($event)" />
@@ -81,7 +81,7 @@
         </span>
         <span :class="$style.label">of these {{ filter.picks.length }}</span>
       </div>
-      <!-- A cluster's passives (any number, Guy), or Prism's skill level. -->
+      <!-- A cluster's passives (any number), or Prism's skill level. -->
       <div v-if="filter.num" :class="$style.foot" data-picker-num>
         <span :class="$style.label">{{ filter.kind === 'cluster' ? 'Passives' : 'Level' }}</span>
         <input v-model.number="filter.num.min" type="number" min="0" :class="$style.num" placeholder="min" aria-label="Min">
@@ -187,7 +187,7 @@ function toggleMust (k: string) {
   f.must = isMust(k) ? f.must!.filter(p => p !== k) : [...(f.must ?? []), k].slice(-3)
 }
 
-// The Add box: typing narrows (Guy: "allow typing to narrow the list").
+// The Add box: typing narrows ("allow typing to narrow the list").
 const query = ref('')
 const open = ref(false)
 const active = ref(0)
@@ -218,7 +218,7 @@ const chipLabel = (label: string) => label.replace(/^Only affects Passives in /,
 
 // A gem option (an aura, a skill, a support) shows the gem's own tooltip.
 const gemTip = (o: PickOption | undefined) => o?.gem ? { name: o.gem } : null
-// Kulemak's mods in the Abyss green Woke uses for desecrated mods, the lord as a tag (Guy's art pick).
+// Kulemak's mods in the Abyss green Woke uses for desecrated mods, the lord as a tag.
 const desecrated = computed(() => ['grip', 'lich'].includes(props.filter.kind))
 
 function tipOf (o: PickOption | undefined): ModLine | null {

@@ -1,8 +1,8 @@
-// woke: where each notable sits on a cluster jewel (Guy's pick A, WOKEPOET-367).
-// The jewel's passives are laid out on a ring the way the game and Path of Building
-// do it (PassiveSpec:BuildSubgraph, also in pob-builds/cluster-graph.ts): sockets
-// first, then notables in the game's sort order, then small passives. "Front" is
-// the notable fewest points from where the jewel joins the tree, "back" the most.
+// woke: where each notable sits on a cluster jewel. The jewel's passives are laid
+// out on a ring the way the game and Path of Building do it
+// (PassiveSpec:BuildSubgraph, also in pob-builds/cluster-graph.ts): sockets first,
+// then notables in the game's sort order, then small passives. "Front" is the
+// notable fewest points from where the jewel joins the tree, "back" the most.
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { NOTABLE_ORDER, TEMPLATES } from './layout-data'
 import type { ClusterSize } from './types'

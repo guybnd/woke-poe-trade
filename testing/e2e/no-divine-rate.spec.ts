@@ -1,9 +1,9 @@
-// Listings in divines with no divine rate (a friend's PoE 2 sceptre, 14 Dec):
-// every row was greyed out under "4 listings in divines left out: there's no
-// divine rate for this league", though all four asked in divines and nothing
-// needed converting. Now: the rate also comes from any poe.ninja reply's own
-// rates when the Currency one fails, and listings that all ask in one currency
-// show as they are. Both games.
+// Listings in divines with no divine rate (a friend's PoE 2 sceptre): every
+// row was greyed out under "4 listings in divines left out: there's no divine
+// rate for this league", though all four asked in divines and nothing needed
+// converting. Now: the rate also comes from any poe.ninja reply's own rates
+// when the Currency one fails, and listings that all ask in one currency show
+// as they are. Both games.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { routePoe2, poe2Item } from './poe2-world'

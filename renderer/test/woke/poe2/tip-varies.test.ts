@@ -1,5 +1,5 @@
 // A number only a copy has ("Area Level: #") reads "varies" in a tooltip or a
-// Ctrl+Space card opened by name (Guy's pick, 23 Dec 2026). On the shipped data.
+// Ctrl+Space card opened by name. On the shipped data.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'

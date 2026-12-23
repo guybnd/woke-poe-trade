@@ -7,7 +7,7 @@
       <span>Run <span class="w-num" data-review-total><span v-if="afkUnknown" :class="$style.tilde" title="AFK wasn't kept for this run, so its AFK time is still in">~</span>{{ total != null ? formatClock(total) : '—' }}</span></span>
     </div>
 
-    <!-- Grey bars where the acts will be, so nothing jumps when they land (pick R3). -->
+    <!-- Grey bars where the acts will be, so nothing jumps when they land. -->
     <div v-if="state === 'loading' || state === 'rebuilding'" :class="$style.strips" aria-busy="true"
       :aria-label="state === 'rebuilding' ? 'Reading Client.txt for this run' : 'Loading'" :title="state === 'rebuilding' ? 'Reading Client.txt for this run' : undefined" data-testid="run-review-loading">
       <div v-for="i in placeholderActs" :key="i" :class="$style.stripRow">
@@ -37,7 +37,7 @@
             <span v-if="hover.level != null">lv {{ hover.level }}</span>
             <span v-if="hover.deaths" :class="$style.dead" :title="deathsTitle(hover.deaths)"><i class="fas fa-skull" aria-hidden="true" /> <span class="w-num">{{ hover.deaths }}</span></span>
           </template>
-          <!-- Nothing pointed at: a faint pointer and the run's own totals (pick R3). -->
+          <!-- Nothing pointed at: a faint pointer and the run's own totals. -->
           <template v-else><i class="fas fa-mouse-pointer" :class="$style.idle" aria-hidden="true" /><span>{{ idleLine }}</span></template>
         </div>
       </div>

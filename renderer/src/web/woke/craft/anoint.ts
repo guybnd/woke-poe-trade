@@ -1,8 +1,7 @@
-// Anointing an amulet in Craft (Guy, 18 Dec, pick A): pick a notable, see the
-// three oils (PoE 1) or Distilled Emotions (PoE 2, instilling) it takes and
-// their cost, and put "Allocates <notable>" on the card. The recipes are the
-// ones Ctrl + Space lists (search/lookups/anoint-list.ts). Pure; the loader is
-// anoint-load.ts.
+// Anointing an amulet in Craft: pick a notable, see the three oils (PoE 1) or
+// Distilled Emotions (PoE 2, instilling) it takes and their cost, and put
+// "Allocates <notable>" on the card. The recipes are the ones Ctrl + Space
+// lists (search/lookups/anoint-list.ts). Pure; the loader is anoint-load.ts.
 import type { AnointRecipe } from '../search/lookups/anoint-list'
 
 export type { AnointRecipe }

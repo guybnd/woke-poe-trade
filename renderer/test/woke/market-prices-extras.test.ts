@@ -1,6 +1,6 @@
-// The Market's Prices tab extras (round-2 polish, picks A): "Also in" hits in the
-// other categories, and poe.ninja's numbers in the row's item tip instead of
-// greyed right-click menu rows. PoE 1 rows, and PoE 2's unpriced extras.
+// The Market's Prices tab extras (round-2 polish): "Also in" hits in the other
+// categories, and poe.ninja's numbers in the row's item tip instead of greyed
+// right-click menu rows. PoE 1 rows, and PoE 2's unpriced extras.
 import { describe, it, expect } from 'vitest'
 import { categoryGroups } from '@/web/woke/market/browser'
 import type { MarketRow } from '@/web/woke/market/browser'

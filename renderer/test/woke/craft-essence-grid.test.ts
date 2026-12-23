@@ -1,5 +1,5 @@
-// Craft's essence grid under the card (Guy, 17 Dec, pick A): one row per
-// type, one column per rank, low to high, a gap where a type lacks a rank. Both games.
+// Craft's essence grid under the card: one row per type, one column per rank, low to
+// high, a gap where a type lacks a rank. Both games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
@@ -41,8 +41,8 @@ describe('PoE 1', () => {
     expect(ranks[0]).not.toBe('')
     expect(ranks.indexOf('Screaming')).toBeLessThan(ranks.indexOf('Deafening'))
     expect(rows.reduce((n, r) => n + r.cells.filter(Boolean).length, 0) + single.length).toBe(pool.essences.length)
-    // Guy, 19 Dec (pick A): numbered heads, the rank's name on hover; corrupted
-    // essences (one rank each) share one row; prefixes before suffixes.
+    // Numbered heads, the rank's name on hover; corrupted essences (one rank
+    // each) share one row; prefixes before suffixes.
     expect(heads[ranks.indexOf('Screaming')]).toEqual({ numeral: 'V', name: 'Screaming' })
     expect(ranks).not.toContain('')
     expect(singleName).toBe('Corrupted')
@@ -72,7 +72,7 @@ describe('PoE 2', () => {
     const body = rows.find(r => r.type === 'Essence of the Body')!
     expect(body.cells.slice(0, 2).map(e => e?.essence)).toEqual(['Lesser Essence of the Body', 'Essence of the Body'])
     expect(rows.some(r => r.cells[3]?.essence.startsWith('Perfect '))).toBe(true)
-    // Hysteria comes in one rank: in the one-of-a-kind row, not a row of gaps (Guy, 19 Dec).
+    // Hysteria comes in one rank: in the one-of-a-kind row, not a row of gaps.
     expect(singleName).toBe('One of a kind')
     expect(single.map(e => e.essence)).toContain('Essence of Hysteria')
     expect(rows.find(r => r.type === 'Essence of Hysteria')).toBeUndefined()
@@ -83,8 +83,8 @@ describe('PoE 2', () => {
   })
 })
 
-// Each row sits under the side its essences add to (Guy, 21 Dec: PoE 2's
-// Perfect Essence of Command, a suffix on a sceptre, showed under Prefixes).
+// Each row sits under the side its essences add to (PoE 2's Perfect Essence
+// of Command, a suffix on a sceptre, showed under Prefixes).
 describe('every essence under its own side, both games', () => {
   for (const [game, file] of [['poe1', poe1File], ['poe2', poe2File]] as const) {
     it(`${game}: every kind of item`, () => {

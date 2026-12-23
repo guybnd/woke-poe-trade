@@ -1,17 +1,17 @@
 <template>
-  <!-- The Loot tab (Guy's pick A, 2026-11-27): a rail of loot classes on the
-       left, the picked class on the right. Every class shares the one switch
-       (Jewels: cluster jewels also have their own price switch). -->
+  <!-- The Loot tab: a rail of loot classes on the left, the picked class on
+       the right. Every class shares the one switch (Jewels: cluster jewels
+       also have their own price switch). -->
   <div :class="$style.outer" data-loot-tab>
-  <!-- All loot (Guy's H1): above the page list and the page, so it reads as
-       the one every page follows. The priced page puts its card here. -->
+  <!-- All loot: above the page list and the page, so it reads as the one
+       every page follows. The priced page puts its card here. -->
   <div :class="$style.allTop" data-loot-all-top />
   <div :class="$style.wrap">
-    <!-- One list for everything that drops (Guy's layout A, 2026-11-28):
-         Your rules first, since they win over everything below. -->
+    <!-- One list for everything that drops: Your rules first, since they
+         win over everything below. -->
     <nav :class="$style.rail" class="w-scroll" aria-label="Loot classes" data-no-item-tip="loot class names, not items">
-      <!-- Back to the page you came from (Guy 2026-11-30: from Always on);
-           the mouse's back button does the same (FilterEditor). -->
+      <!-- Back to the page you came from (from Always on); the mouse's back
+           button does the same (FilterEditor). -->
       <WBackLink v-if="trail.length" :to="nameOf(trail[trail.length - 1].sel)" :class="$style.back" :title="`Back to ${nameOf(trail[trail.length - 1].sel)} (mouse back button)`" :aria-label="`Back to ${nameOf(trail[trail.length - 1].sel)}`" data-loot-back @back="goBack" />
       <template v-for="g in GROUPS" :key="g.id">
         <div v-if="g.name" :class="$style.group">{{ g.name }}</div>
@@ -80,7 +80,7 @@ const emit = defineEmits<{
 }>()
 
 // The classes, in the order Guy picked (round 1 and 2 mockups), each with an
-// item's art that stands for it (Guy 2026-11-28: "this needs icons").
+// item's art that stands for it ("this needs icons").
 type Ns = 'ITEM' | 'UNIQUE' | 'GEM' | 'DIVINATION_CARD'
 type ClassId = 'own' | 'always' | 'currency' | 'gold' | 'fragments' | 'cards' | 'league' | 'uniques' | 'chancing' | 'gems' | 'maps' | 'jewels' | 'flasks' | 'charms' | 'lifemana' | 'recipes' | 'levelling'
 interface Row { id: ClassId, name: string, art?: string, ns?: Ns, src?: string, fa: string }
@@ -169,8 +169,8 @@ const LEVELLING_PRESETS: ReadonlyArray<keyof Presets> = ['msBoots']
 function stateOf (id: ClassId): string {
   if (id === 'own') return props.config.rules.length ? String(props.config.rules.length) : ''
   if (id === 'always') return props.config.presets.currency.on && mine.value ? String(mine.value) : ''
-  // Only what differs from the start says something (Guy's pick A,
-  // WOKEPOET-1093): every class read "On" from the one shared switch.
+  // Only what differs from the start says something: every class read "On"
+  // from the one shared switch.
   if (id === 'chancing') return props.config.presets.chancing.on ? '' : 'Off'
   if (id === 'recipes' || id === 'levelling' || id === 'charms' || id === 'lifemana') return ''
   return props.config.presets.currency.on ? '' : 'Off'
@@ -198,14 +198,14 @@ function openAt (at: { kind: LootKind, item: string | null }) {
   sel.value = at.kind as ClassId
   focusItem.value = at.item
 }
-// A unique jewel opens on the Uniques page, which owns it (Guy's U1).
+// A unique jewel opens on the Uniques page, which owns it.
 function openUnique (name: string) {
   sel.value = 'uniques'
   focusItem.value = name
 }
 // Where you were, for Back and the mouse's back button: every page change
-// but a step back (Guy 2026-11-30: a row on Always on opened its page, and
-// the mouse's back button didn't bring Always on back).
+// but a step back (a row on Always on opened its page, and the mouse's back
+// button didn't bring Always on back).
 const trail = ref<Array<{ sel: ClassId, stamp: number }>>([])
 let stepping = false
 watch(sel, (now, was) => {

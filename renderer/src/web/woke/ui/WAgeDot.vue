@@ -1,6 +1,6 @@
 <template>
-  <!-- A footer's data age as a dot and a short age (round-2 polish, 19 Dec):
-       green fresh, amber aging, faint stale, gold pulsing while loading. -->
+  <!-- A footer's data age as a dot and a short age (round-2 polish): green
+       fresh, amber aging, faint stale, gold pulsing while loading. -->
   <span :class="[$style.age, $style[state]]" :title="title" data-age-dot :data-age-state="state">
     <span :class="$style.dot" aria-hidden="true" /><slot name="before" />{{ text }}<slot />
   </span>

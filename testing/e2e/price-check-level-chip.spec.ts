@@ -1,5 +1,5 @@
-// One level chip on gear (Guy, 22-23 Dec): its label switches it on and off, and a
-// small ⇄ swaps item level (at least) and level requirement (at most). No second chip.
+// One level chip on gear (22-23 Dec): its label switches it on and off, and a small ⇄
+// swaps item level (at least) and level requirement (at most). No second chip.
 import type { Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 

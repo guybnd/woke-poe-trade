@@ -1,7 +1,7 @@
-// Guy 2026-12-19: a rare Hook Trap (PoE 2) skipped the Gear weights rules and
-// fell to Everything else › Rares. PoE 2's gear class list left Traps out, so
-// a trap was never weighed although Gear weights ranks it. Every gear base the
-// app knows must be in its game's gear weight classes.
+// A rare Hook Trap (PoE 2) skipped the Gear weights rules and fell to
+// Everything else › Rares. PoE 2's gear class list left Traps out, so a trap
+// was never weighed although Gear weights ranks it. Every gear base the app
+// knows must be in its game's gear weight classes.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { gearClasses, filterBases } from '@/web/woke/loot-filter/weights'
 import { allGearBases, baseInfo } from '@/web/woke/loot-filter/gear-bases'

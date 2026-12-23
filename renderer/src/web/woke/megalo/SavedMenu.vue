@@ -29,9 +29,9 @@
 </template>
 
 <script setup lang="ts">
-// One Saved button for a jewel tool's named setups (Guy's pick, jewel polish
-// 7): the round gold count badge, and a menu that lists them (click loads,
-// bin removes) and ends with a name box to save the current one.
+// One Saved button for a jewel tool's named setups (jewel polish 7): the
+// round gold count badge, and a menu that lists them (click loads, bin
+// removes) and ends with a name box to save the current one.
 import { inject, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'

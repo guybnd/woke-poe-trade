@@ -80,11 +80,11 @@ export interface WaystoneSearchInput {
 
 // Rare waystone names can't be listed, so tokens are longer than PoE 1's map
 // ones: 4 letters could sit inside a name word ("cent" in a "... Ascent"), so
-// 5 (pick A, WOKEPOET-869; costs about a letter per rated mod).
+// 5 (costs about a letter per rated mod).
 const MIN_TOKEN = 5
 // Rare tablet names hid short tokens ("mens" in "Interdimensional Directive"
-// read as the Omens mod): tablets take longer ones (pick A, WOKEPOET-869).
-// A mod with no unique token that long still falls back to a shorter one.
+// read as the Omens mod): tablets take longer ones. A mod with no unique
+// token that long still falls back to a shorter one.
 export const TABLET_MIN_TOKEN = 6
 
 // "at least n", with four-digit numbers too (Waystone Drop Chance can pass 999%).

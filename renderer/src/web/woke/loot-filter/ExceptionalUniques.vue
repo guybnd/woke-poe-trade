@@ -1,6 +1,6 @@
 <template>
-  <!-- PoE 2's exceptional uniques (Guy 2026-12-16): each kind's multiplier on
-       the priciest unique of its base, one box each. -->
+  <!-- PoE 2's exceptional uniques: each kind's multiplier on the priciest
+       unique of its base, one box each. -->
   <div :class="$style.card" data-loot-exceptional data-goto-spot="exceptional-uniques">
     <span :class="$style.headLine"><b :class="$style.head" title="Exceptional uniques: price multipliers">Exceptional uniques</b><WInfo :text="HELP" /></span>
     <div :class="$style.grid">

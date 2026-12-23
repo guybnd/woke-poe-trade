@@ -1,6 +1,6 @@
-// The Loot tab counts in chaos in both games (Guy 2026-12-19), shown and typed
-// in the player's unit; your own PoE 2 steps saved before (in exalts or in
-// two-hundredths of a divine) reset to the defaults once.
+// The Loot tab counts in chaos in both games, shown and typed in the player's
+// unit; your own PoE 2 steps saved before (in exalts or in two-hundredths of a
+// divine) reset to the defaults once.
 import { afterEach, describe, expect, it } from 'vitest'
 import { lootGame, lootFromShown, lootPriceText, lootToShown, lootUnit } from '@/web/woke/loot-filter/loot-game'
 import { divReset } from '@/web/woke/loot-filter/currency-migrate'

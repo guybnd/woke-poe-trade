@@ -1,5 +1,5 @@
-// The no-app copy (WOKEPOET-861): one Strictness looser, its own file; and the
-// startup "prices are days old" check. Real items from both games.
+// The no-app copy: one Strictness looser, its own file; and the startup
+// "prices are days old" check. Real items from both games.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fixture, loadGameData } from '../helpers/game-data'
 import { parseClipboard } from '@/parser'

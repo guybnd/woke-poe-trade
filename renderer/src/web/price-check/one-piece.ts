@@ -1,10 +1,10 @@
-// The price check shows in one piece (Guy's pick B, 22 Dec): the title bar,
-// the side cards and the body used to appear one after another over about a
-// third of a second, and a late chip row pushed the mods down. The window
-// waits, unseen, until its parts have loaded and drawn, then fades in whole.
-// Guy, 23 Dec: everything drawn within 150 ms of the key press, fade included.
-// So there's no set wait (it had one of 60 ms), and the fade takes the time
-// that's left. A check that takes longer than MAX_MS shows as it is by then.
+// The price check shows in one piece: the title bar, the side cards and the
+// body used to appear one after another over about a third of a second, and a
+// late chip row pushed the mods down. The window waits, unseen, until its
+// parts have loaded and drawn, then fades in whole. Everything drawn within
+// 150 ms of the key press, fade included. So there's no set wait (it had one
+// of 60 ms), and the fade takes the time that's left. A check that takes
+// longer than MAX_MS shows as it is by then.
 import { nextTick, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { motionOff } from '@/web/woke/ui/motion'

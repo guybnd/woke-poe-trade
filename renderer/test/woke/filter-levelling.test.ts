@@ -1,6 +1,6 @@
-// Levelling (levelling.ts, Guy's picks 2026-11-28): the Loot tab's rules
-// apply everywhere by default, the hideout (area level 60) too, and below
-// maps a leveller's supplies, gems and uniques never hide by price.
+// Levelling (levelling.ts): the Loot tab's rules apply everywhere by
+// default, the hideout (area level 60) too, and below maps a leveller's
+// supplies, gems and uniques never hide by price.
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -304,8 +304,8 @@ describe('levelling flasks', () => {
     expect(lvStep(flask('Life Flasks', 'Grand Life Flask', 70))).toBeNull()
   })
 
-  // Guy 2026-12-14: the gear's white hexagon on a flask was loud and read as
-  // gear; flasks get a small grey raindrop and no sound (picks B, B).
+  // The gear's white hexagon on a flask was loud and read as gear; flasks
+  // get a small grey raindrop and no sound.
   it('a loud levelling flask gets the small grey raindrop and no sound, never the gear hexagon', () => {
     const sound = (f: ItemFacts) => matchItem(doc, f).final?.block.actions.some(x => x.key === 'PlayAlertSound')
     expect(sound(flask('Life Flasks', 'Grand Life Flask', 20))).toBe(false)
@@ -397,7 +397,7 @@ describe('soul cores and runes switch', () => {
       // At least Small; one worth currency's Normal (0.25c) shows Normal.
       expect(at(n), n).toMatchObject({ visibility: 'Show' })
       expect(['s1', 's2'], n).toContain(at(n).tier)
-      // One with no price now or last league shows from its own row first (Guy 18 Dec).
+      // One with no price now or last league shows from its own row first.
       expect(at(n).note, n).toMatch(/levelling|^(small|normal): (runes2|cores2)$/)
     }
   })
@@ -433,11 +433,11 @@ describe('soul cores and runes switch', () => {
   })
 })
 
-// Guy 2026-12-14: in PoE 2 an Orb of Transmutation showed in Normal's tan
-// label, the same step and look as a Chaos Orb. The levelling floor (PoE 1's
-// Normal, 3+ Decent) was ported as is; PoE 2's cheap orbs are worth a few
-// hundredths of an Exalted Orb, so their floor is Small and only their price
-// makes them louder. PoE 1 keeps Normal.
+// In PoE 2 an Orb of Transmutation showed in Normal's tan label, the same
+// step and look as a Chaos Orb. The levelling floor (PoE 1's Normal, 3+
+// Decent) was ported as is; PoE 2's cheap orbs are worth a few hundredths of
+// an Exalted Orb, so their floor is Small and only their price makes them
+// louder. PoE 1 keeps Normal.
 describe('PoE 2 levelling floor is Small', () => {
   beforeAll(setupPoe2Filter, 60000)
   afterAll(teardownPoe2Filter)

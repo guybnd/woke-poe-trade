@@ -1,9 +1,9 @@
 // A unique's explicit line the parser can't read shows plain ("no trade
 // filter") only when it is on the shipped list of unique lines the trade site
-// has no stat for (bug hunt 13 Dec, pick A). Everything else keeps the orange
-// "Not recognized modifier" warning: a patch rewording, a copy we read wrong,
-// a Foulborn mutated line. Before, every unread unique line went plain, so a
-// real gap in the stat data looked harmless.
+// has no stat for. Everything else keeps the orange "Not recognized modifier"
+// warning: a patch rewording, a copy we read wrong, a Foulborn mutated line.
+// Before, every unread unique line went plain, so a real gap in the stat data
+// looked harmless.
 //
 // The lists are data/unique-no-trade.json (PoE 1) and data/poe2/unique-no-trade.json,
 // written by test/woke/unique-mod-sweep.test.ts (WRITE_UNIQUE_NO_TRADE=1),

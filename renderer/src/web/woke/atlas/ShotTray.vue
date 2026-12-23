@@ -21,9 +21,9 @@
 </template>
 
 <script setup lang="ts">
-// Screenshots of the game's atlas tree, read into passives (Guy's pick B):
-// each picture says what it read, and several add up (zoomed-in shots of
-// different parts). Pasted (Ctrl+V in the Import box), dropped or picked.
+// Screenshots of the game's atlas tree, read into passives: each picture
+// says what it read, and several add up (zoomed-in shots of different
+// parts). Pasted (Ctrl+V in the Import box), dropped or picked.
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { WButton } from '../ui'
 import { hostRequest } from '../shared/host'

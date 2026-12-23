@@ -1,6 +1,6 @@
-// One tier per mod (Guy, 24 Dec): the item card reads the item's tier, the lists
-// the data's, and on an item from an older patch they said T3 and T2 for one mod.
-// Real items from each game with the real mod data.
+// One tier per mod: the item card reads the item's tier, the lists the data's,
+// and on an item from an older patch they said T3 and T2 for one mod. Real items
+// from each game with the real mod data.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

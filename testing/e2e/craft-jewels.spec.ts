@@ -1,6 +1,6 @@
-// Jewels in Craft (Guy, 18 Dec, pick A): Alt + C on a PoE 1 rare jewel or abyss
-// jewel opens it with its own mods and chances; the type menu has a Jewels
-// group in both games (PoE 2's Ruby, Emerald ... join it).
+// Jewels in Craft: Alt + C on a PoE 1 rare jewel or abyss jewel opens it with
+// its own mods and chances; the type menu has a Jewels group in both games (PoE
+// 2's Ruby, Emerald ... join it).
 import { test, expect, type Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

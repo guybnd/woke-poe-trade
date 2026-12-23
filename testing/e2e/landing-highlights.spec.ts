@@ -101,8 +101,8 @@ async function statListings (page: Page) {
 }
 
 // Headhunter listings near its poe.ninja price (50 div), listed in the last day: the
-// "answers" league shot used the stock fixture's chaos listings, so the card read
-// 14 div with listings at 0.9 to 2.1 div beside poe.ninja's 50 (Guy, Dec 4: Fix).
+// "answers" league shot used the stock fixture's chaos listings, so the card read 14
+// div with listings at 0.9 to 2.1 div beside poe.ninja's 50 (Fix).
 const HH_DIV = [46, 47, 48, 48, 49, 50, 50, 52, 54, 58]
 
 async function headhunterListings (page: Page) {
@@ -1193,8 +1193,8 @@ test('profit: every map timed, with stash reads between', async ({ overlay, fake
   } finally { fakeApp.site.reply = null }
 })
 
-// ---- Showcase (website refresh, WOKEPOET-924) ----
-// Every shot shows the item it is about (Guy, 2026-12-03): the price check's
+// ---- Showcase (website refresh) ----
+// Every shot shows the item it is about: the price check's
 // own heading names it, or its label sits on the ground beside the card.
 
 const ownFilter = (folder: string) => ({ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } })

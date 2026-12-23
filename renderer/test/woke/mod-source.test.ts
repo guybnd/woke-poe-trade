@@ -1,5 +1,5 @@
 // The league or influence icon a trade listing's mod gets from its name: PoE 1
-// only. In PoE 2 "Hunter's" is the plain Accuracy prefix (Guy, 16 Dec).
+// only. In PoE 2 "Hunter's" is the plain Accuracy prefix.
 import { describe, it, expect, afterAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { modSource } from '@/web/woke/price-insight/eldritch-listing'

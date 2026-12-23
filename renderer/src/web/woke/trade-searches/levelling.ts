@@ -1,8 +1,8 @@
-// The ready-made Levelling folder in Trade searches (Guy's pick, 21 Dec): gear
-// a character of level 30 or 60 can wear, and uniques worth levelling in, in
-// each game's own list. Written as Ctrl+Space's trade words, so they read the
-// game's own stats. Added once per list: changed, moved or removed, they're the
-// player's. Its own chunk, loaded once for a list that hasn't got it.
+// The ready-made Levelling folder in Trade searches: gear a character of level
+// 30 or 60 can wear, and uniques worth levelling in, in each game's own list.
+// Written as Ctrl+Space's trade words, so they read the game's own stats. Added
+// once per list: changed, moved or removed, they're the player's. Its own
+// chunk, loaded once for a list that hasn't got it.
 import { isPoe2Data } from '@/assets/data'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { nextId } from '../shared/library'

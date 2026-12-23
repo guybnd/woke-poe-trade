@@ -150,7 +150,7 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     // Double-click fits it to what's in it again.
     await bar.dblclick()
     await expect.poll(async () => Math.round((await row.boundingBox())!.height)).toBeLessThan(before + 10)
-    // Its chip (pick A) hides Where it is and shows it again; the chip stays.
+    // Its chip hides Where it is and shows it again; the chip stays.
     const where = panel.locator('[data-side-chip="where"]')
     // A category row: a button with its share bar (an <i>) right inside
     // (not a row's leave-out button or a footer cue, which are ones too).
@@ -164,8 +164,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await where.click()
     await expect(where).toHaveAttribute('aria-pressed', 'true')
 
-    // Strategy runs (WOKEPOET-515): start one from the last read, read again,
-    // and the run shows what came in and lands in Past runs.
+    // Strategy runs: start one from the last read, read again, and the run
+    // shows what came in and lands in Past runs.
     await panel.getByRole('tab', { name: 'Runs' }).click()
     // Start and Stop read your Faustus listings: one search on your account,
     // newest first. What was listed at Start is from before the run.
@@ -250,7 +250,7 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await overlay.page.mouse.move(0, 0)
     // Listed during the run, before Stop.
     listings = [listing('l1', 'Mageblood', 'Heavy Belt', new Date(Date.now() - 1000).toISOString(), 2), ...listings]
-    // Stop from the dock card's Run tab (pick Q1): two clicks.
+    // Stop from the dock card's Run tab: two clicks.
     fakeApp.focusGame(true)
     const runTab = overlay.page.locator('[data-card-run]')
     await expect(async () => {
@@ -274,9 +274,9 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
       await expect(runTab).toHaveCount(0, { timeout: 4000 })
     }).toPass({ timeout: 30_000 })
     // Stop reads the stash one last time, then the run's Summary waits in
-    // the window (pick W1): the game's last zone was a boss arena, so it
-    // doesn't pop up over the game. Best drops with their item tooltip, map
-    // times, spent and kept, tips.
+    // the window: the game's last zone was a boss arena, so it doesn't pop
+    // up over the game. Best drops with their item tooltip, map times,
+    // spent and kept, tips.
     await overlay.pressHotkey(overlay.config.overlayKey)
     const summary = panel.locator('[data-run-summary]')
     await expect(summary).toBeVisible({ timeout: 45_000 })
@@ -324,8 +324,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
       await overlay.hoverDockIcon('net-worth')
       await expect(startBtn).toBeEnabled({ timeout: 2000 })
     }).toPass({ timeout: 20_000 })
-    // The stat strip on the dock icon's card (WOKEPOET-1095, pick A): labelled
-    // cells in one row, Net worth first and At Faustus while listings count.
+    // The stat strip on the dock icon's card: labelled cells in one row, Net
+    // worth first and At Faustus while listings count.
     const strip = overlay.page.locator('[data-card-strip]')
     await expect(strip.locator('[data-card-total]')).toContainText('Net worth')
     await expect(strip.locator('[data-card-rate]')).toContainText('Per hour')
@@ -352,8 +352,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await overlay.pressHotkey(overlay.config.overlayKey)
     await expect(summary).toBeVisible({ timeout: 45_000 })
     await expect(summary.locator('[data-summary-vs]')).toContainText('1 earlier run')
-    // Past runs compared (pick C2): one row a run, By strategy adds up the
-    // two Nightmare maps runs. One fight is a small sample (pick S1).
+    // Past runs compared: one row a run, By strategy adds up the two
+    // Nightmare maps runs. One fight is a small sample.
     await panel.getByRole('tab', { name: 'Runs' }).click()
     const pastRuns = panel.locator('[data-past-run]')
     await expect(pastRuns).toHaveCount(3)
@@ -379,7 +379,7 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await expect(pastRuns.first()).toContainText('2 runs')
     await expect(pastRuns.first()).toContainText('small')
     await overlay.snap('net worth runs compared')
-    // The kit (pick K1): the name brings last time's per-map cost to Start.
+    // The kit: the name brings last time's per-map cost to Start.
     await panel.getByLabel('Run name').fill('Old maps')
     const kitLine = panel.locator('[data-run-kit-line]')
     await expect(kitLine).toContainText('Strand Map')
@@ -414,8 +414,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await listedRows.filter({ hasText: 'Headhunter' }).getByText('Headhunter', { exact: true }).hover()
     await expect(overlay.page.getByRole('tooltip')).toContainText('Headhunter')
     await overlay.page.mouse.move(0, 0)
-    // Still cheapest? (WOKEPOET-535): the quick rank (the bolt) runs one search
-    // by name, instant buyout, cheapest first. One other seller asks less: 2nd.
+    // Still cheapest?: the quick rank (the bolt) runs one search by name,
+    // instant buyout, cheapest first. One other seller asks less: 2nd.
     const hhCheck = listedRows.filter({ hasText: 'Headhunter' }).locator('[data-listed-check]')
     await listedRows.filter({ hasText: 'Headhunter' }).hover()
     await hhCheck.locator('[data-listed-quick]').click()
@@ -465,7 +465,7 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await kaom.locator('[data-line-out]').click()
     await expect(kaom).not.toContainText('left out')
     await expect(head).toHaveText(allAsk)
-    // Price check (R1, and Guy 2026-11-24): the full price check opens on the
+    // Price check (and Guy 2026-11-24): the full price check opens on the
     // listing, ranks it from what it loaded, and its foot sets a new price
     // that Listed keeps as a to-do.
     const hhRow = listedRows.filter({ hasText: 'Headhunter' })
@@ -539,8 +539,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await countBox.click()
     await expect(countBox).toBeChecked()
     await expect(total).toHaveText(withListed)
-    // The chart puts what's at Faustus on top of the stash as a band (pick
-    // A), and only while the listings count in the total.
+    // The chart puts what's at Faustus on top of the stash as a band, and
+    // only while the listings count in the total.
     const chart = panel.locator('[data-ledger-chart]').first()
     await expect(chart.locator('[data-listed-band]')).toHaveCount(1)
     // A legend under the line names its marks.
@@ -604,8 +604,8 @@ test('Net worth is on from the start, asks the site nothing until you sign in, t
     await expect(panel.locator('[data-sales-left-out]')).toHaveCount(0)
     await panel.getByRole('button', { name: /^(Sort by When|When, sorted \w+)$/ }).click()
     await panel.getByRole('tab', { name: 'Holdings' }).click()
-    // Holdings' Sold section (pick S1): its chip hides and shows it like the
-    // others, without leaving Holdings; All sales › is the way to Sales.
+    // Holdings' Sold section: its chip hides and shows it like the others,
+    // without leaving Holdings; All sales › is the way to Sales.
     const soldChip = panel.locator('[data-side-chip="sold"]')
     await expect(soldChip).toHaveAttribute('aria-pressed', 'true')
     await expect(panel.locator('[data-side-sale]').first()).toBeVisible()

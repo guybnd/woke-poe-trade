@@ -1,4 +1,4 @@
-// PoE 2 lists only the tools that work there (web/woke/game.ts, WOKEPOET-730).
+// PoE 2 lists only the tools that work there (web/woke/game.ts).
 import { describe, it, expect, vi } from 'vitest'
 
 const load = async () => {

@@ -1,8 +1,8 @@
 <template>
-  <!-- Map mods' Trials tab in PoE 2 (Guy's pick, 2026-12-01): your own danger
-       rating for each Trial of Chaos modifier and Sekhemas affliction, like
-       the Waystones tab's mod ratings. Ctrl+Space's trial cards use them
-       (search/poe2/trials.ts). Unrated rows show the computed rating. -->
+  <!-- Map mods' Trials tab in PoE 2: your own danger rating for each Trial of
+       Chaos modifier and Sekhemas affliction, like the Waystones tab's mod
+       ratings. Ctrl+Space's trial cards use them (search/poe2/trials.ts).
+       Unrated rows show the computed rating. -->
   <div :class="$style.trials" data-testid="poe2-trials">
     <div :class="$style.tools">
       <WField v-model="search" type="search" icon="fas fa-search" placeholder="Find a trial modifier or affliction" class="flex-1" />
@@ -137,9 +137,9 @@ const sekhemasRows = computed<Row[]>(() => {
   }).filter(matches)
 })
 
-// One chip per row, like every other Map mods tab (Guy's pick A, map mods
-// polish 2026-12-19): click steps Mild, Care, Deadly; right-click picks one or
-// goes back to the default. Your own rating carries a gold corner mark.
+// One chip per row, like every other Map mods tab: click steps Mild, Care,
+// Deadly; right-click picks one or goes back to the default. Your own rating
+// carries a gold corner mark.
 function nextOf (r: Row): TrialRating {
   const i = TRIAL_RATINGS.indexOf(r.rating as TrialRating)
   return TRIAL_RATINGS[(i + 1) % TRIAL_RATINGS.length]

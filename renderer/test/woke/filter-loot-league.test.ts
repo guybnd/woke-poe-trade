@@ -1,5 +1,5 @@
-// League items on the Loot tab (Guy's League A, 2026-11-27): a mechanic set
-// Off hides in maps; the rest stays NeverSink's.
+// League items on the Loot tab (Guy's League A): a mechanic set Off hides
+// in maps; the rest stays NeverSink's.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

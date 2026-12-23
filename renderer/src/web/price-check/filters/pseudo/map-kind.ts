@@ -1,9 +1,9 @@
-// woke: a map's kind is its influence (Guy, 2026-11-24): none (normal), the Elder or the
-// Shaper (an Elder map also carries a guardian, "occupied by The Purifier"), a conqueror's
-// Citadel, and each of those with the Originator's Memories or without. Kinds list at
-// different prices (Elder maps list cheap: 807 of the T16 Originator maps in Covens,
-// 2026-11-24, WOKEPOET-523), so a map's search finds only its own kind; the map strip's
-// Kind menu picks another kind, Any Originator or Any kind.
+// woke: a map's kind is its influence: none (normal), the Elder or the Shaper (an Elder
+// map also carries a guardian, "occupied by The Purifier"), a conqueror's Citadel, and
+// each of those with the Originator's Memories or without. Kinds list at different prices
+// (Elder maps list cheap: 807 of the T16 Originator maps in Covens), so a map's search
+// finds only its own kind; the map strip's Kind menu picks another kind, Any Originator or
+// Any kind.
 //
 // Three filters, one per family, stand in for the map's influence lines (which leave
 // the filters). Each family is searched as has (some of its options), not (none of

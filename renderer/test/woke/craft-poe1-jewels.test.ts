@@ -1,7 +1,7 @@
-// PoE 1 jewels in Craft (Guy, 18 Dec, pick A): Jewel and Abyss Jewel bases get
-// their own mod lists with the game's spawn weights, a Jewels group in the type
-// menu, two prefixes and two suffixes when rare, and 3 or 4 mods from a Chaos
-// or Alchemy Orb. PoE 2's jewels join the same group, their rolls unchanged.
+// PoE 1 jewels in Craft: Jewel and Abyss Jewel bases get their own mod lists
+// with the game's spawn weights, a Jewels group in the type menu, two prefixes
+// and two suffixes when rare, and 3 or 4 mods from a Chaos or Alchemy Orb. PoE
+// 2's jewels join the same group, their rolls unchanged.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

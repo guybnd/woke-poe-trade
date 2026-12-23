@@ -26,8 +26,8 @@
       </div>
       <UiRadio v-for="league of tradeLeagues" :key="league.id"
         v-model="filters.league" :value="league.id" :disabled="context === 'settings'">{{ league.id }}</UiRadio>
-      <!-- woke: PoE 2's own price options (trade2 trade_filters.price; Guy's pick P2 A). PoE 1's
-           "Both Orbs" (chaos_divine) means any currency there (poe2-trade.ts), so Any shows it. -->
+      <!-- woke: PoE 2's own price options (trade2 trade_filters.price). PoE 1's "Both Orbs"
+           (chaos_divine) means any currency there (poe2-trade.ts), so Any shows it. -->
       <template v-if="api === 'trade' && poe2">
         <UiRadio class="mt-3" v-model="poe2Currency" :value="null">{{ t(':currency_any') }}</UiRadio>
         <UiRadio v-for="o in POE2_PRICE_OPTIONS" :key="o.id" data-no-item-tip="a trade filter choice: which currency listings ask for" v-model="poe2Currency" :value="o.id">{{ o.label }}</UiRadio>
@@ -70,7 +70,7 @@ const props = defineProps({
 const { list: tradeLeagues } = useLeagues()
 
 const poe2 = isPoe2Data()
-// trade2's own ids (static filters.json, 2026-12-01).
+// trade2's own ids (static filters.json).
 const POE2_PRICE_OPTIONS = [
   { id: 'exalted', label: 'Exalted Orb' },
   { id: 'divine', label: 'Divine Orb' },

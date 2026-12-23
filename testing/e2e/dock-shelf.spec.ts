@@ -1,7 +1,7 @@
-// The icon row's message shelf (Guy's picks, 21 Dec 2026): messages go in one
-// strip under the row (above it when the row is low), so the icons never move;
-// two lines then "+N more"; each counts down and closes with its x. The
-// Campaign step is a steady line there, hidden for this run or always.
+// The icon row's message shelf: messages go in one strip under the row (above
+// it when the row is low), so the icons never move; two lines then "+N more";
+// each counts down and closes with its x. The Campaign step is a steady line
+// there, hidden for this run or always.
 import { test, expect, logFixture } from './harness'
 import type { Overlay } from './harness'
 

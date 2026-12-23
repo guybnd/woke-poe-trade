@@ -1,8 +1,8 @@
-// Tooltip polish (Guy, 20 Dec): a pinned (Alt) tooltip drags by its name and
-// then stays where it's dropped, while hovering other rows goes on opening
-// the live tooltip; Esc closes the kept one. An essence's gear groups line up
-// as a table: tags centred in one column, the text left-aligned beside them.
-// Both games.
+// Tooltip polish: a pinned (Alt) tooltip drags by its name and then stays
+// where it's dropped, while hovering other rows goes on opening the live
+// tooltip; Esc closes the kept one. An essence's gear groups line up as a
+// table: tags centred in one column, the text left-aligned beside them. Both
+// games.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import type { Locator } from '@playwright/test'

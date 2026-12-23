@@ -1,6 +1,6 @@
 <template>
-  <!-- PoE 2's Alt+M card (Guy's pick A): PoE 1's map check card with a
-       waystone's four numbers in place of the juice score. -->
+  <!-- PoE 2's Alt+M card: PoE 1's map check card with a waystone's four
+       numbers in place of the juice score. -->
   <WPanel :title="result.name" size-key="verdict" :hotkey="config.hotkey" width="26rem" max-height="80vh" data-testid="poe2-check-card">
     <div :class="[$style.verdict, $style[result.verdict]]">
       <div :class="$style.badge">{{ VERDICT_LABEL[result.verdict] }}</div>

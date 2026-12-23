@@ -9,7 +9,7 @@ import { test, expect, pickedMod } from './harness'
 // and shards (one file alone otherwise sets how short a shard can be).
 test.describe.configure({ mode: 'parallel' })
 
-// The full window for currency, not the instant card by the item (WOKEPOET-480).
+// The full window for currency, not the instant card by the item.
 const windowCheck = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
 }
@@ -17,10 +17,10 @@ const windowCheck = (config: any) => { // eslint-disable-line @typescript-eslint
 test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offers on a click', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items/currency-divine.txt')
-  // The instant check: a small card by the item, no window and no search (WOKEPOET-480).
+  // The instant check: a small card by the item, no window and no search.
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card).toContainText('Divine Orb')
-  // The exchange rate, as the game's Currency Exchange shows it (Guy's pick I2, 2026-11-25).
+  // The exchange rate, as the game's Currency Exchange shows it.
   await expect(card.getByTestId('instant-ninja-price')).toHaveText('1⇄180')
   // Its badge says what the price is and which key gets live data.
   const badge = card.getByTestId('instant-ninja-badge')
@@ -68,7 +68,7 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
 })
 
 // poe.ninja has no row for a Chaos Orb (it prices in chaos): it gets the card
-// anyway, at 1c (Guy, 2026-11-23).
+// anyway, at 1c.
 test('currency: a Chaos Orb gets the instant card', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items/currency-chaos.txt')
@@ -86,7 +86,7 @@ test('currency: a Chaos Orb gets the instant card', async ({ overlay, fakeApp })
 test('currency: in the window, the cached price reads per divine with Divines picked', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-chaos.txt')
-  // The unit pick (Guy's pick where A, 2026-12-19): right-click the price for the switch.
+  // The unit pick: right-click the price for the switch.
   const verdictPrice = overlay.widget('price-check').getByTestId('ninja-verdict-price')
   await expect(verdictPrice).toHaveText('1c')
   await verdictPrice.click({ button: 'right' })
@@ -96,8 +96,8 @@ test('currency: in the window, the cached price reads per divine with Divines pi
   await expect(verdictPrice).toHaveText('180 per div')
   await menu.getByRole('menuitemradio', { name: 'Chaos' }).click()
   await expect(verdictPrice).toHaveText('1c')
-  // Chaos for divines trades in the Currency Exchange, not the trade site (Guy's pick Z,
-  // WOKEPOET-768): no live button, no Search, and Enter searches nothing.
+  // Chaos for divines trades in the Currency Exchange, not the trade site: no live
+  // button, no Search, and Enter searches nothing.
   const panel = overlay.widget('price-check')
   await expect(panel.getByTestId('ninja-verdict-exchange')).toBeVisible()
   await expect(panel.getByTestId('ninja-verdict-live')).toHaveCount(0)
@@ -120,7 +120,7 @@ test('divination card: the instant card shows the poe.ninja price and no trade s
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card).toContainText('The Doctor')
   await expect(card.getByTestId('instant-ninja-stack')).toContainText('Your 2 =')
-  // What the full set gives, and its price against the reward's (Guy, 2026-11-28).
+  // What the full set gives, and its price against the reward's.
   const set = card.getByTestId('instant-card-set')
   await expect(set).toContainText('Full set of 8 gives')
   await expect(set).toContainText('Headhunter')
@@ -209,7 +209,7 @@ test('the window can be dragged, resized, saved and put back', async ({ overlay,
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.page.locator('#price-window')
   await expect(panel).toContainText('Divine Orb')
-  // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
+  // An exchange item poe.ninja prices waits for a click before searching.
   await panel.getByTestId('ninja-verdict-live').click()
   // Offers arriving later would grow the window between measuring and resizing.
   // "Chaos 5" shows while they are still being read (a slow runner put the grip
@@ -283,7 +283,7 @@ test('a price check right after closing the window draws no broken chart', async
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.widget('price-check')
   const chart = panel.getByTestId('week-line')
-  // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
+  // An exchange item poe.ninja prices waits for a click before searching.
   await panel.getByTestId('ninja-verdict-live').click()
   // The poe.ninja card starts folded into the title bar; open it to draw the chart.
   await panel.getByTestId('price-trend-mark').click()
@@ -542,7 +542,7 @@ test('the poe.ninja card folds into the title bar and stays as left', async ({ o
   const fold = panel.getByTitle('Fold into the title bar')
   // Before a search the poe.ninja verdict shows the price; the mark opens its 7-day card.
   await panel.getByTestId('ninja-verdict-live').click()
-  // Folded by default: poe.ninja's mark, icon only, sits in the title bar (Guy, 22 Dec).
+  // Folded by default: poe.ninja's mark, icon only, sits in the title bar.
   await expect(chip).toBeVisible()
   await expect(fold).toHaveCount(0)
   await expect(panel.locator('[data-price-title]').getByTestId('price-trend-mark')).toBeVisible()
@@ -581,7 +581,7 @@ test('an item price check can\'t read offers its copied text to copy', async ({ 
 // Sellers asking divines often ask "1 div" for items worth a few chaos. The first
 // search (both currencies, sorted by the raw number) then holds the chaos side
 // back. The check never spends a second search by itself: it leads with what came
-// back, and loads the chaos offers when the player picks them (WOKEPOET-487).
+// back, and loads the chaos offers when the player picks them.
 const XCHG_LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const xchgOffer = (id: string, currency: string, amount: number, stock: number, ageDays = 0) => ({
   id,

@@ -1,8 +1,7 @@
-// NeverSink's latest PoE 1 filter against ours, item by item (Guy
-// 2026-12-01, WOKEPOET-857): the items his filter makes loud that ours
-// hides, and the reverse, as a list for a person to read. A comparison
-// only: nothing here changes our filter. The weekly job
-// (.github/workflows/neversink-diff.yml) runs it through
+// NeverSink's latest PoE 1 filter against ours, item by item: the items his
+// filter makes loud that ours hides, and the reverse, as a list for a
+// person to read. A comparison only: nothing here changes our filter. The
+// weekly job (.github/workflows/neversink-diff.yml) runs it through
 // test/woke/neversink-diff.test.ts.
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { MatchResult } from '@/web/woke/loot-filter/match'

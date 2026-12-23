@@ -1,6 +1,6 @@
 // woke: which checked items list the uniques their base can become in the
-// price check's side list (Guy, 12 Dec, pick B: "when I price check an item
-// why doesn't the base show which uniques it can be?"). RelatedItems.vue.
+// price check's side list ("when I price check an item why doesn't the base
+// show which uniques it can be?"). RelatedItems.vue.
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 
@@ -14,8 +14,8 @@ export function checksBase (item: Pick<ParsedItem, 'rarity' | 'category' | 'info
 
 // A magic or rare jewel's base uniques (PoE 1's Cobalt Jewel has 28) say
 // little about it: nothing turns a magic jewel into one. So its list shows
-// the priciest few, the rest behind "N more" (Guy, 13 Dec, pick A). Gear
-// bases, and normal jewels, keep the whole list.
+// the priciest few, the rest behind "N more". Gear bases, and normal
+// jewels, keep the whole list.
 export const JEWEL_UNIQUES_SHOWN = 5
 const JEWELS = new Set<ItemCategory | undefined>([ItemCategory.Jewel, ItemCategory.AbyssJewel, ItemCategory.ClusterJewel])
 export function baseUniquesCap (item: Pick<ParsedItem, 'rarity' | 'category'>): number | undefined {

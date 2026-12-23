@@ -1,8 +1,8 @@
-// The Market window's Map tab (WOKEPOET-913): the market as tiles, sized by
-// traded value and coloured by the 24h move; a tile opens its price history,
-// a category tile its page in Prices. A second map, Uniques, sizes uniques by
-// what is listed of them. PoE 1 reads both from poe.ninja's exchange and
-// unique pages; PoE 2's come with its prices.
+// The Market window's Map tab: the market as tiles, sized by traded value and
+// coloured by the 24h move; a tile opens its price history, a category tile
+// its page in Prices. A second map, Uniques, sizes uniques by what is listed
+// of them. PoE 1 reads both from poe.ninja's exchange and unique pages; PoE
+// 2's come with its prices.
 import fs from 'node:fs'
 import type { Page, Route } from '@playwright/test'
 import { test, expect, FIXTURES } from './harness'

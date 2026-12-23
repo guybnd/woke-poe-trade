@@ -1,6 +1,6 @@
-// Whether the Loot tab's All loot card shows its full ruler (Guy 2026-11-28:
-// open by default, press its name to fold it). Shared by every page and
-// remembered on this PC.
+// Whether the Loot tab's All loot card shows its full ruler (open by
+// default, press its name to fold it). Shared by every page and remembered
+// on this PC.
 import { ref, watch } from 'vue'
 
 const KEY = 'woke-loot-all-open'

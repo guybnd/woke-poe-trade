@@ -1,8 +1,8 @@
-// The filter's tuning (Guy 2026-12-02, picks on "Default filter and Woke
-// tuned"): the numbers each Strictness level uses, in two sets on the same
-// rules. "Standard" (the default) is as close to NeverSink's newest
-// filter as we can get, square by square on the strictness test's chart;
-// "Woke tuned" is Guy's own tuning. One switch beside Strictness picks it
+// The filter's tuning (picks on "Default filter and Woke tuned"): the
+// numbers each Strictness level uses, in two sets on the same rules.
+// "Standard" (the default) is as close to NeverSink's newest filter as we
+// can get, square by square on the strictness test's chart; "Woke tuned" is
+// Guy's own tuning. One switch beside Strictness picks it
 // (presets.currency.tuning).
 //
 // The compose and the Loot/Gear tabs read the active set through tuning();
@@ -31,11 +31,11 @@ export interface Tuning {
   // splinters, lifeforce, Expedition currency); at Soft every card too.
   currencyKeptUntil: number
   // Through this level every stack of league-mechanic currency shows:
-  // splinters, lifeforce, Expedition currency, PoE 2's Verisium (Guy
-  // 2026-12-16: cheap each, but they drop in heaps in their mechanic).
+  // splinters, lifeforce, Expedition currency, PoE 2's Verisium (cheap
+  // each, but they drop in heaps in their mechanic).
   mechanicKeptUntil: number
   // Through this level unidentified rares of drop tier 3+ and magic items
-  // of drop tier 4+ show at least Small (Guy 2026-12-16).
+  // of drop tier 4+ show at least Small.
   tierKeptUntil: number
   // By game, then level: at these levels a Currency page item (not
   // fragments) is kept only when one is worth this much, in the Loot tab's
@@ -45,7 +45,7 @@ export interface Tuning {
   currencyKeptMin: Readonly<Partial<Record<LootGame, Readonly<Partial<Record<number, number>>>>>>
   softCards: boolean
   // Soft shows white and magic gear, the skeleton's hides and levelling's
-  // hides (off in both: Guy picked NeverSink's Soft, 2026-12-02).
+  // hides (off in both: Guy picked NeverSink's Soft).
   softShowsAll: boolean
   // Levelling gear: the strictest level each step (1 Small .. 5 Tink) shows at.
   lvStepUntil: Readonly<Record<number, number>>
@@ -69,25 +69,25 @@ export interface Tuning {
 
 const WOKE: Tuning = {
   slotFloor: [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4],
-  // Very strict's line 31, between Strict and Uber (Guy 2026-12-17: 44 was too big a step).
-  // Guy's picks 2026-12-02: Standard's Small line (B), every rare through Semi-strict (C),
-  // 6-sockets through Strict (B), Soft not showing all (B), newest flasks through Regular.
+  // Very strict's line 31, between Strict and Uber (44 was too big a step). Guy's picks
+  // 2026-12-02: Standard's Small line (B), every rare through Semi-strict (C), 6-sockets
+  // through Strict (B), Soft not showing all (B), newest flasks through Regular.
   gearLadder: [[18, 38, 54, 80], [18, 44, 58, 80], [18, 47, 60, 80], [18, 50, 62, 80], [31, 55, 64, 80], [44, 60, 68, 80], [null, 65, 72, 80]],
   kindMin: { cards: [0, 0, 0, 2, 2, 2, 2], uniques: [0, 0, 0, 5, 5, 5, 5] },
   fragmentsAlways: false,
   currencyKeptUntil: 3,
   mechanicKeptUntil: 4,
   tierKeptUntil: 4,
-  // Guy 2026-12-15: on Strict keep currency, but only from 0.2 ex each
-  // (Regal and Greater Augmentation stay; Wisdom and shards go by price).
-  // PoE 2 only: PoE 1 keeps every currency item through Strict (its
-  // strictness corpus wants Alchemy and Fusing there).
+  // On Strict keep currency, but only from 0.2 ex each (Regal and Greater
+  // Augmentation stay; Wisdom and shards go by price). PoE 2 only: PoE 1
+  // keeps every currency item through Strict (its strictness corpus wants
+  // Alchemy and Fusing there).
   currencyKeptMin: { poe2: { 3: 0.2 } },
   softCards: true,
   softShowsAll: false,
   lvStepUntil: { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 },
-  // Guy 2026-12-16: on Strict the campaign showed no rares at all; keep
-  // your build's rares through Strict.
+  // On Strict the campaign showed no rares at all; keep your build's rares
+  // through Strict.
   lvMyRaresUntil: 3,
   link5Until: 3,
   socket6Until: 3,

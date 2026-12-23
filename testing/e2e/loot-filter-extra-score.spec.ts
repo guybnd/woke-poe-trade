@@ -1,5 +1,5 @@
-// A base's own extra score (Guy 2026-12-23): typed on its row in Base ranks,
-// stepped for several picked at once, undone, and counted on the Alt + F card.
+// A base's own extra score: typed on its row in Base ranks, stepped for
+// several picked at once, undone, and counted on the Alt + F card.
 import { test, expect } from './harness'
 import type { FakeApp, Overlay } from './harness'
 import { openEditor } from './loot-filter-kit'
@@ -38,7 +38,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await num(bow).press('Enter')
     await expect(num(bow)).toHaveValue('10')
     // Every column says what it is, and lines up on an exotic base (six rank
-    // buttons) and a plain one (five) (Guy 2026-12-24).
+    // buttons) and a plain one (five).
     const heads = ranks.locator('[data-base-columns]')
     for (const h of ['Base', 'Level', 'Extra', 'Rank']) await expect(heads.getByText(h, { exact: true })).toBeVisible()
     await num(exotic).fill('5')

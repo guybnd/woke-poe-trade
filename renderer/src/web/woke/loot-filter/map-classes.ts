@@ -1,17 +1,17 @@
-// Special maps on the Loot tab (Guy's M1, 2026-11-28): blighted and
-// blight-ravaged maps priced by tier from poe.ninja ("Blighted Map (Tier 14)"),
-// on the same steps. A filter names them "Map (Tier 14)" plus BlightedMap or
-// UberBlightedMap, so a step's rule lists its tiers and the rule count stays
-// small. The rules go where NeverSink's blighted maps start, under its unique,
-// Valdo and Originator maps. Unique maps are one row (a filter can't tell
-// them apart): what the cheapest one sells for on poe.ninja, Always shown.
+// Special maps on the Loot tab: blighted and blight-ravaged maps priced by tier
+// from poe.ninja ("Blighted Map (Tier 14)"), on the same steps. A filter names
+// them "Map (Tier 14)" plus BlightedMap or UberBlightedMap, so a step's rule
+// lists its tiers and the rule count stays small. The rules go where
+// NeverSink's blighted maps start, under its unique, Valdo and Originator maps.
+// Unique maps are one row (a filter can't tell them apart): what the cheapest
+// one sells for on poe.ninja, Always shown.
 import type { LootCategory } from './fragment-classes'
 import type { FilterCondition } from './parse'
 import type { StylePatch } from './edits'
 
 export const MAP_CATEGORIES: LootCategory[] = [
-  // Normal maps, a row per tier (Guy's P1, 2026-11-30): they follow the
-  // Maps slider unless a row is set to Always show or Always hide.
+  // Normal maps, a row per tier: they follow the Maps slider unless a row
+  // is set to Always show or Always hide.
   { id: 'mapnormal', name: 'Normal maps', art: 'Map' },
   { id: 'mapend', name: 'Endgame maps', art: 'Nightmare Map' },
   { id: 'mapguard', name: 'Guardian and Citadel maps', art: 'Shaper Guardian Map' },
@@ -27,11 +27,10 @@ export const NORMAL_MAP_CAT = 'mapnormal'
 // A normal map row's tier: its row is "Map (Tier 16)".
 export const normalMapTier = (name: string): number | null => { const m = /^Map \(Tier (\d+)\)$/.exec(name); return m ? Number(m[1]) : null }
 
-// Each kind's tint (Guy 2026-11-28): the card's fill from Normal up
-// (loot-looks.ts mapCard; plain maps stay white), the beam and the
-// minimap icon. Map icons are
-// always squares in the kind's tint (Guy: "always square with content
-// tint"). Red stays Tink's.
+// Each kind's tint: the card's fill from Normal up (loot-looks.ts mapCard;
+// plain maps stay white), the beam and the minimap icon. Map icons are
+// always squares in the kind's tint ("always square with content tint").
+// Red stays Tink's.
 export const MAP_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
   mapend: { text: [255, 175, 70], color: 'Orange', shape: 'Square' },
   mapguard: { text: [200, 165, 255], color: 'Purple', shape: 'Square' },
@@ -54,14 +53,13 @@ export const MAP_KINDS = [
   { cat: 'mapravaged', ninja: 'BlightRavagedMap', prefix: 'Blight-ravaged Map', cond: 'UberBlightedMap' }
 ] as const
 
-// The special map folds (Guy 2026-11-28: "why is there no special maps
-// sections"), on the same steps. Endgame and guardian/Citadel maps are priced
-// by poe.ninja's Map page; Originator, content-mod and corrupted maps have no
-// price anywhere, so they start from a guess (est.) near NeverSink's look and
-// you set the step or price by hand. Originator guesses from the bulk
-// exchange (Covens, 2026-11-28: T16 about 30c). Each goes above NeverSink's map rules,
-// which still decide whatever these don't catch (lower-tier guardian maps,
-// Valdo and unique maps).
+// The special map folds ("why is there no special maps sections"), on the same steps.
+// Endgame and guardian/Citadel maps are priced by poe.ninja's Map page; Originator,
+// content-mod and corrupted maps have no price anywhere, so they start from a guess
+// (est.) near NeverSink's look and you set the step or price by hand. Originator
+// guesses from the bulk exchange (Covens, 2026-11-28: T16 about 30c). Each goes above
+// NeverSink's map rules, which still decide whatever these don't catch (lower-tier
+// guardian maps, Valdo and unique maps).
 export interface SpecialMap {
   cat: string
   name: string
@@ -105,11 +103,10 @@ export const SPECIAL_MAPS: SpecialMap[] = [
 ]
 export const SPECIAL_MAP_CATS = new Set(SPECIAL_MAPS.map(m => m.cat))
 
-// Normal maps' look (Guy's B, 2026-11-28): the black on white map players
-// know, darker for lower tiers, and a white square icon (NeverSink's red one
-// read as Tink). T16's edge is grey, not gold: a coloured card or edge means
-// a special map (Guy 2026-11-28). Only NeverSink's plain tier rules; size, sound and beam stay
-// its own, and your restyles still go on top.
+// Normal maps' look: the black on white map players know, darker for lower tiers, and a white
+// square icon (NeverSink's red one read as Tink). T16's edge is grey, not gold: a coloured
+// card or edge means a special map. Only NeverSink's plain tier rules; size, sound and beam
+// stay its own, and your restyles still go on top.
 export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
   { from: 16, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [255, 255, 255, 255] } },
   { from: 11, style: { text: [0, 0, 0, 255], border: [150, 150, 150, 255], background: [235, 235, 235, 255] } },
@@ -120,9 +117,9 @@ export const MAP_BANDS: Array<{ from: number, style: StylePatch }> = [
 // A normal map's look by its tier, with the icon they all have.
 export const normalMapLook = (tier: number): StylePatch => ({ ...MAP_BANDS.find(b => tier >= b.from)!.style, icon: { size: 2, color: 'White', shape: 'Square' } })
 
-// Normal maps' Show it (Guy 2026-11-30, M2 style): From tier follows the
-// slider (the default), By price estimate judges each tier row by its price,
-// Always show / Always hide every tier. A tier row set by hand still wins.
+// Normal maps' Show it (M2 style): From tier follows the slider (the
+// default), By price estimate judges each tier row by its price, Always show
+// / Always hide every tier. A tier row set by hand still wins.
 export const NORMAL_MAP_MODES = [
   { value: 'tier', label: 'From tier', desc: 'The tier slider decides: from its tier up they show.', dot: 'var(--w-gold)', icon: 'fas fa-sort-numeric-up' },
   { value: 'auto', label: 'By price estimate', desc: 'Each tier by its price, like other loot. The slider does nothing.', dot: 'var(--w-gold)', icon: 'fas fa-coins' },

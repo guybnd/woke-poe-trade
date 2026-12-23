@@ -1,7 +1,7 @@
-// The price check title bar's divine rate (pick 5 A, 2026-12-20): one chip in
-// both games, "<divine> = N<unit>" in the player's price unit, a ladder of
-// divine fractions on hover, the price unit menu on right-click, and no
-// toggle of its own on left-click (PoE 2's old exalt/chaos flip is gone).
+// The price check title bar's divine rate (pick 5 A): one chip in both games,
+// "<divine> = N<unit>" in the player's price unit, a ladder of divine
+// fractions on hover, the price unit menu on right-click, and no toggle of
+// its own on left-click (PoE 2's old exalt/chaos flip is gone).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, effectScope, h, shallowRef } from 'vue'
 import { renderToString, type SSRContext } from 'vue/server-renderer'

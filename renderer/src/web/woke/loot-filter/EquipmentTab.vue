@@ -1,6 +1,6 @@
 <template>
-  <!-- The Equipment tab (Guy's pick R, 2026-11-27): a rail like Loot's.
-       Rare gear is Rare weights' score; flasks score on the same line. -->
+  <!-- The Equipment tab: a rail like Loot's. Rare gear is Rare weights'
+       score; flasks score on the same line. -->
   <div :class="$style.wrap" data-equip-tab>
     <nav :class="$style.rail" aria-label="Equipment classes">
       <button v-for="k in CLASSES" :key="k.id" type="button" :class="$style.cls" :aria-pressed="k.id === sel" :data-equip-class="k.id" :data-goto-spot="k.id === 'tinctures' ? 'equip-tinctures' : undefined" @click="sel = k.id">
@@ -29,8 +29,8 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget, focus?: string | null }>()
-// Base ranks (Guy's pick, 2026-11-28): one place to rank a base, here while
-// Equipment shows; the Base ranks top tab otherwise.
+// Base ranks: one place to rank a base, here while Equipment shows; the
+// Base ranks top tab otherwise.
 type ClassId = 'rares' | 'ranks' | 'flasks' | 'tinctures' | 'charms' | 'lifemana'
 interface EquipClass { id: ClassId, name: string, rgb: string, art: string, fa: string }
 const CLASSES: EquipClass[] = isPoe2Loot()
@@ -42,14 +42,14 @@ const CLASSES: EquipClass[] = isPoe2Loot()
       { id: 'lifemana', name: 'Life and mana flasks', rgb: '#8888ff', art: 'Ultimate Life Flask', fa: 'fas fa-flask' }
     ]
   : [
-      // Game art per class (Guy 2026-12-01).
+      // Game art per class.
       { id: 'rares', name: 'Rare gear', rgb: '#ffff77', art: 'Vaal Regalia', fa: 'fas fa-shirt' },
       { id: 'ranks', name: 'Base ranks', rgb: '#c8b48c', art: "Armourer's Scrap", fa: 'fas fa-ranking-star' },
       { id: 'flasks', name: 'Flasks', rgb: '#8888ff', art: 'Quicksilver Flask', fa: 'fas fa-flask' },
       { id: 'tinctures', name: 'Tinctures', rgb: '#96dc8c', art: 'Prismatic Tincture', fa: 'fas fa-vial' }
     ]
 // A flask rule (Alt+F on a flask) opens on Flasks; "ranks" on Base ranks; a
-// special gear row (now Rare gear's special cases, Guy's S5) on Rare gear.
+// special gear row (now Rare gear's special cases) on Rare gear.
 const pick = (f: string | null | undefined): ClassId => f === 'ranks' ? 'ranks' : f?.startsWith('flasktinc') ? 'tinctures'
   : f?.startsWith('flaskcharm') ? 'charms' : f?.startsWith('flasklm') ? 'lifemana' : f?.startsWith('flask') ? 'flasks' : 'rares'
 const sel = ref<ClassId>(pick(props.focus))

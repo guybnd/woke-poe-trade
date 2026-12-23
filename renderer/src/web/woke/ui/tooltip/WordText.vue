@@ -5,7 +5,7 @@
 <script setup lang="ts">
 // Item text with its damage, Life/Mana/ES and ailment words in their colour
 // and a rolled number bright over its dim range (element-words.ts,
-// item-words.css; Guy's tooltip colour picks, 2026-12-19). Both games.
+// item-words.css). Both games.
 import { computed } from 'vue'
 import { elementParts } from '../element-words'
 

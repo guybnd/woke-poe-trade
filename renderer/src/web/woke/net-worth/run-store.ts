@@ -210,8 +210,8 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
 export const runGlance = shallowRef<RunGlance | null>(null)
 
 // A run that just stopped (run-stop.ts): the Runs view opens its summary
-// (pick W1) and clears it.
-// Only for a minute: a summary nobody opened by then doesn't jump in later.
+// and clears it. Only for a minute: a summary nobody opened by then doesn't
+// jump in later.
 export const summaryFor = shallowRef<{ id: string, at: number } | null>(null)
 export const SUMMARY_FOR_MS = 60_000
 // What Stop is doing (run-stop.ts): its final stash read, then your Faustus
@@ -228,7 +228,7 @@ let pendingStop: { id: string, at: number } | null = null
 export function setPendingStop (p: { id: string, at: number } | null) { pendingStop = p }
 
 // A counted read (store.ts): into the live run's tally, and its kit lines at
-// this read's prices (`price`, pick K1).
+// this read's prices (`price`).
 export function recordRunRead (league: string, diff: StashDiff | null, points: readonly LedgerPoint[], divine: number | null, price?: LivePrice): Promise<void> {
   return queue(async () => {
     await loadRuns(league)

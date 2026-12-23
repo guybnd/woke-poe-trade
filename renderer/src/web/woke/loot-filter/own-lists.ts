@@ -1,9 +1,9 @@
-// The Loot tab's own item lists and price guesses (NeverSink retirement M1,
-// Guy's order A, 2026-11-28): which currency, fragments and divination cards
-// get a row comes from the game data (item-lists.json, from the game files by
-// item-lists.yml), and an item with no solid live price is guessed from what
-// it was worth over the last league read (item-guesses.json, from poe.ninja's
-// history by day1-prices.yml), not from NeverSink's tiers.
+// The Loot tab's own item lists and price guesses (NeverSink retirement M1):
+// which currency, fragments and divination cards get a row comes from the
+// game data (item-lists.json, from the game files by item-lists.yml), and an
+// item with no solid live price is guessed from what it was worth over the
+// last league read (item-guesses.json, from poe.ninja's history by
+// day1-prices.yml), not from NeverSink's tiers.
 //
 // An item gets a row when it still drops: poe.ninja prices it this league,
 // it had a price last league (a guess), or it's one of the odd items
@@ -12,13 +12,13 @@
 // no row. Without prices at all the Loot tab keeps NeverSink's lists, so a
 // fresh install still lists everything.
 //
-// Unique bases (WOKEPOET-697) the same way: every base the game has a unique
-// on gets a row while one of its uniques is priced (or was last league), in
-// a section from our own data: boss-only and chase from the drop data
-// (economy.ts), High variance when a unique on it hides its roll until
-// identified (variable-uniques.ts), Early league when its uniques sold for
-// 3x their usual price in last league's first days. NeverSink's special
-// unique rules (links, Foulborn, corrupted implicits) stay.
+// Unique bases the same way: every base the game has a unique on gets a row
+// while one of its uniques is priced (or was last league), in a section from
+// our own data: boss-only and chase from the drop data (economy.ts), High
+// variance when a unique on it hides its roll until identified
+// (variable-uniques.ts), Early league when its uniques sold for 3x their
+// usual price in last league's first days. NeverSink's special unique rules
+// (links, Foulborn, corrupted implicits) stay.
 //
 // Both tables load on first use, so startup JS doesn't grow.
 import { shallowRef } from 'vue'

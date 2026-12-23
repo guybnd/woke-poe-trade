@@ -1,9 +1,9 @@
-// Every PoE 1 item reaches a rule of ours (Guy 2026-12-01, WOKEPOET-857, pick
-// C on the reference filter gap page): each base, unique, gem, card and
-// currency the game data has must land on a rule woke wrote or a class rule of
-// our own skeleton, never the pink catch-all at its bottom (own-base.ts, tier
-// "unknown"). A new league item with no rule fails here, before a player
-// sees it pink. PoE 2 has its own skeleton and pink catch-all (own-base2.ts):
+// Every PoE 1 item reaches a rule of ours (pick C on the reference filter gap
+// page): each base, unique, gem, card and currency the game data has must land
+// on a rule woke wrote or a class rule of our own skeleton, never the pink
+// catch-all at its bottom (own-base.ts, tier "unknown"). A new league item
+// with no rule fails here, before a player sees it pink. PoE 2 has its own
+// skeleton and pink catch-all (own-base2.ts):
 // test/woke/poe2/loot-filter-port.test.ts checks every Loot row item, gear
 // base and real PoE 2 copy (testing/fixtures/poe2) against it.
 import { describe, it, expect, beforeAll } from 'vitest'

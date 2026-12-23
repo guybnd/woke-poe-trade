@@ -24,7 +24,7 @@ const NINJA: Record<string, NinjaRow[]> = {
     { name: 'Two Variants', variant: 'Cheap', chaos: 10, graph: [] },
     { name: 'Has Plain', variant: '6L', chaos: 500, graph: [] },
     { name: 'Has Plain', chaos: 40, graph: [] },
-    // PoE 2 1.0: a cheaper copy on a Runemastered base (13 Dec).
+    // PoE 2 1.0: a cheaper copy on a Runemastered base.
     { name: 'Constricting Command', variant: 'Runemastered Viper Cap', chaos: 53, graph: [] },
     { name: 'Constricting Command', variant: 'Viper Cap', chaos: 237, graph: [] }
   ],

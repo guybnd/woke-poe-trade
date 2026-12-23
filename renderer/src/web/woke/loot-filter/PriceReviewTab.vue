@@ -10,7 +10,7 @@
       </span>
     </div>
 
-    <!-- The three ways the filter follows prices, each saying what it does (Guy's pick layout=A, 2026-12-22). -->
+    <!-- The three ways the filter follows prices, each saying what it does. -->
     <div :class="$style.modes" role="radiogroup" aria-label="How prices update" data-goto-spot="price-review">
       <button v-for="o in MODES" :key="o.value" type="button" role="radio" :aria-checked="mode === o.value" :class="[$style.mode, { [$style.modeOn]: mode === o.value }]" class="w-focusable" :title="o.title" v-bind="o.attrs" @click="setMode(o.value)">
         <span :class="$style.modeName">{{ o.label }}</span>
@@ -32,7 +32,7 @@
         <WButton v-if="listed.length" size="sm" variant="primary" :disabled="!picks.picked.value.length" title="Move the ticked items to today's price" data-price-review-apply-picked @click="answer(picks.picked.value, 'apply')">Apply {{ picks.picked.value.length || '' }}</WButton>
       </div>
 
-      <!-- One line: All, the 5 biggest sections, More for the rest (Guy's pick chips=A). -->
+      <!-- One line: All, the 5 biggest sections, More for the rest. -->
       <div v-if="cats.length > 1" :class="$style.chips" data-price-review-chips>
         <WChip clickable :active="cat == null" data-price-review-cat-all @click="cat = null">All {{ waiting.length }}</WChip>
         <WChip v-for="c in chips.line" :key="c.id" clickable :active="cat === c.id" :data-price-review-cat="c.id" @click="cat = cat === c.id ? null : c.id">{{ c.name }} {{ c.n }}</WChip>
@@ -43,22 +43,22 @@
         Nothing is waiting for you. A price that would change the step an item shows at shows up here, and the item stays where it is until you answer.
       </div>
 
-      <!-- Each fold in its own box, so its header sticks under the bar only while its rows scroll by (Guy's pick head=A). -->
+      <!-- Each fold in its own box, so its header sticks under the bar only while its rows scroll by. -->
       <section v-for="g in groups" :key="g.id" :class="$style.group">
         <div :class="[$style.fold, $style.stick, { [$style.warnFold]: g.id === 'second' }]" role="button" tabindex="0" :aria-expanded="isOpen(g.id)" :data-price-review-fold="g.id" @click="toggle(g.id)" @keydown.enter.prevent="toggle(g.id)" @keydown.space.prevent="toggle(g.id)">
-          <!-- The fold's own tick box: every row in it at once (Guy, 2026-12-15). -->
+          <!-- The fold's own tick box: every row in it at once. -->
           <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.stateOf(g.rows) === 'all', [$style.mixed]: picks.stateOf(g.rows) === 'some' }]" :aria-checked="picks.stateOf(g.rows) === 'some' ? 'mixed' : picks.stateOf(g.rows) === 'all'" :aria-label="`Tick every move in ${g.label}`" :title="`Tick or untick every move in ${g.label}`" data-price-review-fold-tick @click.stop="picks.toggleRows(g.rows)" @keydown.stop />
           <i class="fas text-xs" :class="isOpen(g.id) ? 'fa-chevron-down' : 'fa-chevron-right'" />
           <span>{{ g.label }}</span>
           <span :class="$style.count" data-price-review-count>{{ g.rows.length }}</span>
           <span class="text-xs w-dim w-trunc" :class="$style.hint">{{ g.hint }}</span>
           <span class="grow" />
-          <!-- Every sure rise in one go: what Catch up did, next to the rows it applies (Guy's pick catch=A). -->
+          <!-- Every sure rise in one go: what Catch up did, next to the rows it applies. -->
           <button v-if="g.id === 'up'" type="button" :class="$style.foldBtn" class="w-focusable" title="Move every rise in this list to today's price. Drops and doubtful prices stay for you." data-price-review-apply-all @click.stop="answer(g.rows, 'apply')">Apply all {{ g.rows.length }}</button>
           <button v-else type="button" :class="$style.link" class="w-focusable text-xs" title="Keep every item in this list where it is" data-price-review-keep-all @click.stop="answer(g.rows, 'keep')">Keep these</button>
         </div>
         <template v-if="isOpen(g.id)">
-          <!-- One 32px line per move, every column on one grid (Guy's pick density=A). -->
+          <!-- One 32px line per move, every column on one grid. -->
           <div v-for="m in g.rows" :key="m.key" :class="[$style.move, { [$style.sel]: picks.isPicked(m) }]" data-price-review-row @contextmenu.prevent="menu($event, m)">
             <button type="button" role="checkbox" :class="[$style.tick, { [$style.ticked]: picks.isPicked(m) }]" :aria-checked="picks.isPicked(m)" :aria-label="`Tick ${m.name}`" @click="picks.click($event, shown.indexOf(m))" />
             <span :class="$style.nameCell">
@@ -68,7 +68,7 @@
                 <span v-if="topOf(m)?.avg" class="text-xs w-dim w-trunc" :class="$style.top" data-price-review-top>· average of {{ topOf(m)!.of }} uniques</span>
                 <span v-else-if="topOf(m)" v-item-tip="{ name: topOf(m)!.name }" class="text-xs w-dim w-trunc" :class="$style.top" data-price-review-top>· {{ topOf(m)!.name }}</span>
               </WItemRow>
-              <!-- Why it needs a second look, on hover (Guy's pick reason=B). -->
+              <!-- Why it needs a second look, on hover. -->
               <span v-if="g.id === 'second'" :class="$style.why" role="img" tabindex="0" :aria-label="helpPlain(whyHelp(m))" data-price-review-why
                 @mouseenter="showWhy($event, m)" @mouseleave="hideHelp(helpOwner)" @focus="showWhy($event, m)" @blur="hideHelp(helpOwner)">!</span>
             </span>
@@ -140,7 +140,7 @@
       </template>
     </template>
 
-    <!-- Moving soon: past the step's line, moves by itself once the price holds (Guy's pick layout=A). -->
+    <!-- Moving soon: past the step's line, moves by itself once the price holds. -->
     <!-- Kept after Apply all empties it, for its Undo. -->
     <template v-if="soon.length || canUndoSoon">
       <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('soon')" data-price-soon-fold @click="toggle('soon')" @keydown.enter.prevent="toggle('soon')" @keydown.space.prevent="toggle('soon')">
@@ -171,7 +171,7 @@
       </template>
     </template>
 
-    <!-- Recent moves by day: counts from a small index; a day's moves load when opened (Guy's picks layout=A, log=A, back=A). -->
+    <!-- Recent moves by day: counts from a small index; a day's moves load when opened. -->
     <div :class="$style.logHead" class="text-sm" data-goto-spot="price-log">Recent moves</div>
     <div v-if="!days.length" :class="$style.note" class="text-sm w-dim" data-price-log-empty>
       No moves logged yet. From now on, each item that moves to another step by its price, and each one you keep, is listed here by day.
@@ -266,9 +266,9 @@ function trust (m: PriceReview): MoveTrust {
 const waiting = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed == null))
 const kept = computed(() => props.store.priceReview.value.filter(m => m.kept).sort(byWorth))
 const snoozed = computed(() => props.store.priceReview.value.filter(m => !m.kept && m.snoozed != null).sort(byWorth))
-// Needs a second look (Guy's picks, 2026-12-15): a 10x rise, or a new price
-// on few listings or with a fake-price sign. A 10x drop to a well-traded
-// price is a plain drop (doubt=A). Never ticked by default.
+// Needs a second look: a 10x rise, or a new price on few listings or with a
+// fake-price sign. A 10x drop to a well-traded price is a plain drop
+// (doubt=A). Never ticked by default.
 const isDoubt = (m: PriceReview) => m.doubt === true || trust(m).why != null
 const driftCount = computed(() => kept.value.filter(m => keptDrift(m) != null).length)
 
@@ -292,8 +292,7 @@ function moreMenu (e: MouseEvent) {
 const inCat = computed(() => cat.value == null || !cats.value.some(c => c.id === cat.value) ? waiting.value : waiting.value.filter(m => m.cat === cat.value))
 
 // Needs a second look first, then Going up, then Going down (a drop can
-// hide an item: the one to read), each by steps jumped, then price (Guy's
-// pick group=A).
+// hide an item: the one to read), each by steps jumped, then price.
 const groups = computed(() => {
   const second = inCat.value.filter(isDoubt).sort(byJump)
   const sure = inCat.value.filter(m => !isDoubt(m))
@@ -307,8 +306,8 @@ const groups = computed(() => {
 })
 const folds = reactive<Record<string, boolean>>({ second: true, up: true, down: true, later: false, kept: true, soon: true })
 
-// Moving soon: what moves next first.
-// Biggest step first (Tink down to Hidden, the higher of the two ends), then by price (Guy 2026-12-22).
+// Moving soon: what moves next first. Biggest step first (Tink down to Hidden, the higher of the two
+// ends), then by price.
 const bigFirst = (a: { from: number, to: number, live: number }, b: { from: number, to: number, live: number }) => Math.max(b.from, b.to) - Math.max(a.from, a.to) || b.live - a.live
 // Column headers sort the list; a second click on the same one turns it round.
 type SortKey = 'step' | 'name' | 'price' | 'when'
@@ -403,7 +402,7 @@ function answer (list: readonly PriceReview[], how: ReviewAnswer) {
   picks.forget([...list])
   props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), how)
 }
-// Moving soon, applied before its price has held (Guy 2026-12-22).
+// Moving soon, applied before its price has held.
 function applySoon (list: readonly StepMove[]) {
   if (list.length) props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), 'apply', true)
 }
@@ -474,17 +473,17 @@ const tips = computed(() => {
   return new Map(props.store.priceReview.value.map(m => [m.key, m.item ? lootTipRef(m.item, breakdown, min) : { name: m.name }]))
 })
 const tip = (m: PriceReview) => tips.value.get(m.key) ?? { name: m.name }
-// A unique base drops in unique colour; its name says so (Guy 2026-12-15).
+// A unique base drops in unique colour; its name says so.
 const isUnique = (m: PriceReview) => m.item?.type === 'uniques'
 const topOf = (m: PriceReview) => topUniqueOf(m.item)
 const catName = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.name ?? id
 const stepName = (s: number) => CSTEP_NAMES[s] ?? 'Hidden'
-// Each price in its own unit: divines once it's worth one, with the live rate
-// (Guy's pick unit=A).
+// Each price in its own unit: divines once it's worth one, with the live
+// rate.
 const divine = computed(() => lootDivine(props.store.prices.divine?.value))
 const priceText = (v: number) => lootPriceDiv(v, divine.value)
-// Why a price needs a second look, on the row's ! (Guy's pick reason=B):
-// "3 listings on poe.ninja", and the price it had.
+// Why a price needs a second look, on the row's !: "3 listings on
+// poe.ninja", and the price it had.
 function whyHelp (m: PriceReview): string {
   let row = null
   try { row = ninjaRowOf(m, find) } catch {}
@@ -501,14 +500,14 @@ function weekTitle (m: PriceReview) {
 }
 // The line's colour is the week's own way (a top unique's week can differ).
 const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length - 1] >= w[0] }
-// The week runs against the move (risen since your filter saved it, but
-// falling this week, or the other way): drawn amber, and the hover says so.
-// Layout B (Guy's pick, 22 Dec): each Moving soon and log row draws poe.ninja's
-// 7 days in the room between its price and its time.
+// The week runs against the move (risen since your filter saved it, but falling
+// this week, or the other way): drawn amber, and the hover says so. Layout B:
+// each Moving soon and log row draws poe.ninja's 7 days in the room between its
+// price and its time.
 const rowWeek = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview).week
 // A log row's item, looked up on the Loot tab by its hold key (a unique base
-// needs it to find its line; Guy picked Fix, 23 Dec). Built only once a day
-// is open. An item the Loot tab no longer has draws no line, not a guess.
+// needs it to find its line; Guy picked Fix). Built only once a day is open.
+// An item the Loot tab no longer has draws no line, not a guess.
 const lootItems = computed(() => new Map(props.store.currencyItems.value.map(it => [holdKey(it), it])))
 const NO_WEEK: number[] = []
 const logWeek = (m: LoggedMove) => { const item = lootItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
@@ -518,9 +517,9 @@ function untilText (at: number) {
   return `${new Date(at).toLocaleDateString('en-US', { weekday: 'short' })} ${formatTimeOfDay(at)}`
 }
 
-// A step as a small label in its real drop look at full strength, named by
-// the step (Small, Normal, Decent, Big, Tink), not the item: the same width on
-// every row (Guy's picks label=A, 2026-12-15, twice). Hidden: a dashed box.
+// A step as a small label in its real drop look at full strength, named by the
+// step (Small, Normal, Decent, Big, Tink), not the item: the same width on
+// every row (twice). Hidden: a dashed box.
 const style = useCssModule()
 const StepTag: FunctionalComponent<{ step: number, cat: string, c: CurrencySettings, conds?: readonly FilterCondition[] }> = (p) => {
   if (!(p.step > 0)) return h('span', { 'class': [style.tag, style.tagHidden], 'data-price-review-step': 'Hidden' }, 'Hidden')
@@ -594,7 +593,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   white-space: nowrap;
 }
 .select:hover { border-color: var(--w-accent); }
-/* A plain help icon (Guy 2026-12-15: not another coin by the tick boxes). */
+/* A plain help icon (not another coin by the tick boxes). */
 .help {
   color: var(--w-dim);
   font-size: calc(15px * var(--w-text-scale, 1));
@@ -602,7 +601,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   outline: none;
 }
 .help:hover, .help:focus-visible { color: var(--w-accent); }
-/* One line of chips: All, the 5 biggest, More (Guy's pick chips=A). */
+/* One line of chips: All, the 5 biggest, More. */
 .chips {
   /* Its own height: in the tab's column it would squash (overflow hidden lets it shrink). */
   flex: none;
@@ -615,7 +614,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
 }
 .chips > * { flex: none; }
 .note { padding: 8px var(--w-pad); }
-/* Fold headers: gold 16px small caps with a count badge (Guy's pick head=A). */
+/* Fold headers: gold 16px small caps with a count badge. */
 .fold {
   display: flex;
   align-items: center;
@@ -673,9 +672,8 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
-/* A waiting move: one 32px line, every column on one grid (Guy's pick
-   density=A): tick, art and name with its !, labels, old → new, change,
-   week, buttons. */
+/* A waiting move: one 32px line, every column on one grid: tick, art and
+   name with its !, labels, old → new, change, week, buttons. */
 .move {
   position: relative;
   display: grid;
@@ -690,7 +688,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
 }
-/* Ticked: a gold box with a check, a faint gold row, a gold left edge (Guy's pick tick=A). */
+/* Ticked: a gold box with a check, a faint gold row, a gold left edge. */
 .sel {
   background: color-mix(in srgb, var(--w-accent) 10%, transparent);
   box-shadow: inset 3px 0 0 var(--w-accent);
@@ -737,7 +735,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   --w-icon-sm: 24px;
 }
 .moveItem :global(.w-game-icon) { opacity: 1; filter: none; }
-/* Why a row needs a second look: hover the ! (Guy's pick reason=B). */
+/* Why a row needs a second look: hover the !. */
 .why {
   flex: none;
   display: inline-flex;
@@ -761,8 +759,8 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   align-items: center;
   gap: 4px;
 }
-/* The step's look at full strength, 13px small caps, named by the step:
-   the same width on every row (Guy's pick label=A). */
+/* The step's look at full strength, 13px small caps, named by the step: the
+   same width on every row. */
 .tag {
   display: block;
   padding: 0 3px;
@@ -855,7 +853,7 @@ const StepLabel: FunctionalComponent<{ step: number, name: string, cat: string, 
   font-size: calc(15px * var(--w-text-scale, 1));
   color: var(--w-gold);
 }
-/* The three ways prices update, side by side, the picked one lit (Guy's pick layout=A). */
+/* The three ways prices update, side by side, the picked one lit. */
 .modes {
   flex: none;
   display: grid;

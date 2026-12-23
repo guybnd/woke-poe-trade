@@ -1,7 +1,7 @@
 <template>
-  <!-- The Maps page's ground (Guy 2026-11-28: "should show normal maps,
-       originator, nightmare maps, blighted, and maps with special implicits"):
-       a mix of every kind of map, each run through the filter as it is now. -->
+  <!-- The Maps page's ground ("should show normal maps, originator, nightmare
+       maps, blighted, and maps with special implicits"): a mix of every kind of
+       map, each run through the filter as it is now. -->
   <div :class="$style.wrap">
     <div :class="$style.bar">
       <b :class="$style.title">Drops preview</b>

@@ -1,5 +1,5 @@
-// Flasks on the Equipment tab (Guy's F1, 2026-11-27): base rank × quality ×
-// item level, on Rare weights' line and steps.
+// Flasks on the Equipment tab: base rank × quality × item level, on Rare
+// weights' line and steps.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -54,7 +54,7 @@ describe('flasks on the Equipment tab', () => {
     expect(hit(flask('Quicksilver Flask', 20, 85)).visibility).toBe('Show')
     expect(hit(flask('Stibnite Flask', 0, 70)).visibility).toBe('Hide')
     expect(hit(flask('Iron Flask', 0, 70, 72)).visibility).toBe('Show')
-    // From area 75 at Strict, plain ones hide whatever their rank (Guy 2026-12-17).
+    // From area 75 at Strict, plain ones hide whatever their rank.
     expect(hit(flask('Iron Flask', 0, 70)).visibility).toBe('Hide')
     expect(hit(flask('Stibnite Flask', 0, 70, 40)).final?.block.type).not.toBe(WEIGHT_TYPE)
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])

@@ -18,17 +18,17 @@
       </WBanner>
     </template>
 
-    <!-- The first Alt+F's cards (filter-tour.ts, Guy's F1). -->
+    <!-- The first Alt+F's cards (filter-tour.ts). -->
     <TourCard v-if="altfTour" :steps="ALTF_TOUR_STEPS" :tour="ALTF_TOUR" label="Alt+F tour" :scope="`#widget-${config.wmId} `" need-first data-altf-tour @end="altfTour = false" />
     <div :class="$style.body" :data-altf-card="name">
       <div class="flex items-center gap-2">
-        <!-- The item: its art, its name in its rarity's colour, its base under it (Guy 2026-12-16). -->
+        <!-- The item: its art, its name in its rarity's colour, its base under it. -->
         <WIcon :item="iconName" :ns="iconNs" size="lg" :class="$style.itemIcon" data-altf-icon />
         <span class="grow min-w-0 flex flex-col" data-no-item-tip="the item the player is checking, which they are hovering in game">
           <span :class="[$style.itemName, rarityKey && $style[rarityKey]]" data-altf-name>{{ titleName }}</span>
           <span v-if="subName" class="text-xs w-dim w-trunc" data-altf-base>{{ subName }}</span>
         </span>
-        <!-- Area level: small, beside Go to rule (Guy's D, 2026-12-16). -->
+        <!-- Area level: small, beside Go to rule. -->
         <label v-if="!onRow && !byScore" class="flex items-center gap-1 text-xs w-dim" title="Area level: AreaLevel conditions use it. It follows the last map or zone you entered.">
           AL
           <input class="w-input" v-model.number="areaLevelModel" type="number" min="1" max="86" :class="$style.num" aria-label="Area level">
@@ -58,7 +58,7 @@
     <template #footer>
       <!-- Short of room, the status takes a line of its own ("Uns…" said nothing). -->
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 w-full">
-        <!-- The editor's footer (Guy's layout A): Unsaved · N changes, the list on hover. -->
+        <!-- The editor's footer: Unsaved · N changes, the list on hover. -->
         <span class="text-xs grow min-w-0 max-w-full truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && unsavedList ? unsavedList : undefined" data-filter-card-status>
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else-if="canUndo">Unsaved · <u :class="$style.chg">{{ unsavedCount }}</u></template>
@@ -67,9 +67,9 @@
         </span>
         <!-- The buttons stay on one line together. -->
         <div class="flex items-center gap-2 ml-auto">
-          <!-- Undo with its key, while there's a change (Guy's U2, 2026-11-29). -->
+          <!-- Undo with its key, while there's a change. -->
           <WButton v-if="canUndo" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${lastStep}`" data-filter-card-undo @click="cardUndo.undo()">Undo <WKbd keys="Ctrl + Z" /></WButton>
-          <!-- Go to rule opens the editor, and Save + reload reloads (Guy's M4). -->
+          <!-- Go to rule opens the editor, and Save + reload reloads. -->
           <WButton v-if="!goTo" size="sm" variant="ghost" @click="emit('open-editor')">Open editor</WButton>
           <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-card-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }} <WKbd keys="Ctrl + S" /></WButton>
         </div>
@@ -142,7 +142,7 @@ const areaLevelModel = computed({
   }
 })
 
-// The first Alt+F's cards (Guy's F1): once, then never again.
+// The first Alt+F's cards: once, then never again.
 const altfTour = ref(!hintsOff() && !isHintDone(ALTF_TOUR))
 
 // ---- the item head ----
@@ -167,8 +167,7 @@ const panel = ref<InstanceType<typeof WPanel> | null>(null)
 const cardUndo = useCardUndo(props.store, () => [props.facts, props.config, configTaken.value])
 const lastStep = cardUndo.last
 const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
-// Ctrl + Z / Ctrl + Y step through this card's changes, and Ctrl + S saves
-// (Guy 2026-11-28).
+// Ctrl + Z / Ctrl + Y step through this card's changes, and Ctrl + S saves.
 const windowKeys = useWindowKeys(() => panel.value?.el, {
   undo: cardUndo.undo,
   redo: cardUndo.redo,

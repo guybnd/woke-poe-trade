@@ -1,8 +1,8 @@
 // PoE 2's bulk exchange on the trade site is nearly empty: currency trades in
-// the game's own Currency Exchange now (2 Dec 2026, Forbidden Rites: one online
-// seller of Divine Orbs, none of Orbs of Annulment). With too few online
-// sellers the bulk list says so, so one AFK row isn't read as the market and an
-// empty list doesn't look broken (Guy's pick A, 2026-12-02). PoE 1 has no note.
+// the game's own Currency Exchange now (Forbidden Rites: one online seller of
+// Divine Orbs, none of Orbs of Annulment). With too few online sellers the bulk
+// list says so, so one AFK row isn't read as the market and an empty list
+// doesn't look broken. PoE 1 has no note.
 
 // Fewer online sellers than this is too few to trust.
 export const THIN_SELLERS = 3

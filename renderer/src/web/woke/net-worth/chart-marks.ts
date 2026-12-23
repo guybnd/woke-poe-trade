@@ -1,6 +1,5 @@
-// The Holdings chart's marks (Guy's picks, 2026-11-24): sales as small ticks
-// on the bottom edge (calm S2), and your maps as columns (D).
-// Pure: no Vue, no IO.
+// The Holdings chart's marks: sales as small ticks on the bottom edge (calm
+// S2), and your maps as columns (D). Pure: no Vue, no IO.
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 
 export interface ChartSale {
@@ -18,7 +17,7 @@ export interface ChartSale {
   name?: string
   // Its price in the chart's unit (null: a currency without a price).
   div?: number | null
-  // Left out of your totals (sale-lines.ts): still drawn, dimmed (Guy's pick).
+  // Left out of your totals (sale-lines.ts): still drawn, dimmed.
   out?: boolean
 }
 
@@ -72,8 +71,8 @@ export function soldSummary (list: readonly ChartSale[]): { count: number, div: 
   return { count: kept.length, div: kept.reduce((n, x) => n + (x.div ?? 0), 0), out: list.length - kept.length }
 }
 
-// The value axis: round numbers inside [lo, hi], about `n` of them, on a
-// 1, 2 or 5 step (Guy, 2026-11-25: "a total number axis on height").
+// The value axis: round numbers inside [lo, hi], about `n` of them, on a 1,
+// 2 or 5 step ("a total number axis on height").
 export function valueTicks (lo: number, hi: number, n = 3): number[] {
   if (!(hi > lo)) return []
   const raw = (hi - lo) / n

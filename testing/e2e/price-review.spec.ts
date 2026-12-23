@@ -1,7 +1,7 @@
-// The loot filter's Prices tab with real moves waiting (Guy's picks,
-// 2026-12-15): item art and drop labels, Going up / Going down, tick boxes
-// with Apply and Undo, and the three modes. The filter's saved prices are
-// seeded far from poe.ninja's so moves wait, in PoE 1 and PoE 2.
+// The loot filter's Prices tab with real moves waiting: item art and drop
+// labels, Going up / Going down, tick boxes with Apply and Undo, and the
+// three modes. The filter's saved prices are seeded far from poe.ninja's so
+// moves wait, in PoE 1 and PoE 2.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, tempDir } from './harness'
@@ -32,10 +32,10 @@ function uniqueKeys (bases: string[], outs: string[], v: number): Record<string,
   return p
 }
 
-// Guy's fixes after round 2 (2026-12-15): a unique base's name in unique
-// colour with the unique that sets its price (with its own item tooltip);
-// the section chips at their full height; the ! right after the name; prices
-// with their orb icon.
+// Guy's fixes after round 2: a unique base's name in unique colour with the
+// unique that sets its price (with its own item tooltip); the section chips
+// at their full height; the ! right after the name; prices with their orb
+// icon.
 async function uniqueRows (overlay: Overlay, label: string) {
   const page = overlay.page
   const row = page.locator('[data-price-review-row]').filter({ has: page.locator('[data-price-review-top]') }).first()
@@ -59,11 +59,10 @@ async function uniqueRows (overlay: Overlay, label: string) {
   await overlay.snap(`${label} prices tab, unique base rows`)
 }
 
-// WOKEPOET-998 and -1002 (Guy's picks, 2026-12-15, density=A, label=A):
-// one 32px line per row, every column on one grid so every row's labels and
-// prices start at the same spot; step labels named by the step, all one
-// width and never cut off; ×N or %; a week line or "no week" on every row;
-// 24px art.
+// WOKEPOET-998 and -1002: one 32px line per row, every column on one grid
+// so every row's labels and prices start at the same spot; step labels
+// named by the step, all one width and never cut off; ×N or %; a week line
+// or "no week" on every row; 24px art.
 const STEPS = ['Hidden', 'Small', 'Normal', 'Decent', 'Big', 'Tink']
 async function oneLineRows (overlay: Overlay, label: string, count: number) {
   const page = overlay.page
@@ -110,11 +109,11 @@ async function oneLineRows (overlay: Overlay, label: string, count: number) {
   await expect(first.locator('[data-price-review-full]')).toBeHidden()
 }
 
-// WOKEPOET-999 (Guy's picks unit=A, group=A, head=A): divines past one
-// divine, the bar's Select menu instead of tick links, bulk Keep and
-// Tomorrow on the right-click menu. WOKEPOET-1002: no Catch up on the bar
-// (catch=A: Apply all on the Going up header), gold ticks (tick=A), fold
-// headers that stick under the bar (head=A), a plain help icon.
+// WOKEPOET-999: divines past one divine, the bar's Select menu instead of
+// tick links, bulk Keep and Tomorrow on the right-click menu.
+// WOKEPOET-1002: no Catch up on the bar (catch=A: Apply all on the Going up
+// header), gold ticks (tick=A), fold headers that stick under the bar
+// (head=A), a plain help icon.
 async function topBar (overlay: Overlay, label: string, count: number) {
   const page = overlay.page
   const rows = page.locator('[data-price-review-row]')
@@ -134,7 +133,7 @@ async function topBar (overlay: Overlay, label: string, count: number) {
   expect((await stick()).position).toBe('sticky')
   expect((await stick()).size).toBeGreaterThanOrEqual(16)
   await expect.poll(async () => (await stick()).gap, { message: 'sticks right under the bar' }).toBeLessThan(1.5)
-  // The fold's own tick box ticks every row in it, then clears them (Guy, 2026-12-15).
+  // The fold's own tick box ticks every row in it, then clears them.
   const upTicks = up.locator('xpath=..').locator('[data-price-review-row] [role="checkbox"]')
   const foldTick = up.locator('[data-price-review-fold-tick]')
   const ticks = () => upTicks.evaluateAll(els => els.map(e => e.getAttribute('aria-checked')))
@@ -171,9 +170,9 @@ async function topBar (overlay: Overlay, label: string, count: number) {
   await expect(rows).toHaveCount(count)
 }
 
-// Bug hunt 2026-12-15 (WOKEPOET-1010): a folded list's ticked rows still
-// count. Its header's box shows them ticked, so the bar and Apply count them
-// too (they counted only the rows on screen).
+// Bug hunt 2026-12-15: a folded list's ticked rows still count. Its header's
+// box shows them ticked, so the bar and Apply count them too (they counted
+// only the rows on screen).
 async function foldedTicks (overlay: Overlay) {
   const page = overlay.page
   const apply = page.locator('[data-price-review-apply-picked]')
@@ -221,8 +220,8 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await expect(page.locator('[data-price-review-fold="up"]')).toBeVisible()
   // Each row: its art and item tooltip, and the label now and after.
   await expect(rows.first().locator('[data-item-row]')).toBeVisible()
-  // Needs a second look (WOKEPOET-997): the Divine Orb's 10x+ rise waits in
-  // its own fold on top, unticked. Its ! says why on hover (reason=B).
+  // Needs a second look: the Divine Orb's 10x+ rise waits in its own fold
+  // on top, unticked. Its ! says why on hover (reason=B).
   const second = page.locator('[data-price-review-fold="second"]')
   await expect(second).toBeVisible()
   await expect(rows.first().locator('[role="checkbox"]')).toHaveAttribute('aria-checked', 'false')
@@ -254,15 +253,15 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await overlay.snap(`${label} prices tab, review drops only`)
   await page.locator('[data-price-review-mode="off"]').click()
   await expect(page.locator('[data-price-review]')).toContainText('How your filter follows poe.ninja prices')
-  // Automatic (Guy's picks 2026-12-22): what moved by itself is under Recent
-  // moves (today open), and what waits out its day under Moving soon.
+  // Automatic: what moved by itself is under Recent moves (today open), and
+  // what waits out its day under Moving soon.
   await expect(page.locator('[data-price-log-row], [data-price-soon-row]').first()).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-price-log-row] [data-item-row], [data-price-soon-row] [data-item-row]').first()).toBeVisible()
   // The Keeps undone above left nothing in the log.
   await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you kept it' })).toHaveCount(0)
   await overlay.snap(`${label} price updates tab, recent moves`)
-  // Guy 22 Dec: biggest step first, column headers sort (a second click turns
-  // it round), a ✓ applies one now, Apply all now applies the rest, Undo.
+  // Biggest step first, column headers sort (a second click turns it round),
+  // a ✓ applies one now, Apply all now applies the rest, Undo.
   const soonRows = page.locator('[data-price-soon-row]')
   const n = await soonRows.count()
   expect(n).toBeGreaterThan(1)
@@ -281,7 +280,7 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await page.locator('[data-price-soon-undo]').click()
   await expect(soonRows).toHaveCount(n)
   await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(0)
-  // Apply all moves every row, second-look prices too (Guy picked Fix, 23 Dec).
+  // Apply all moves every row, second-look prices too (Guy picked Fix).
   const weeks = await soonRows.locator('[data-price-row-week]').count()
   const soonUniques = await soonRows.locator('.w-rarity-unique').count()
   await page.locator('[data-price-soon-apply-all]').click()
@@ -321,9 +320,9 @@ test('PoE 2 Prices tab: moves waiting, ticked, applied, undone, snoozed', async 
   await reviewMoves(overlay, 'poe2')
 })
 
-// Bug hunt 2026-12-15 (WOKEPOET-1010): the Prices tab is there in every mode,
-// so What's new's Show me lands on it in Automatic too and flashes the mode
-// switch (it opened the Loot tab unless the mode was Review all).
+// Bug hunt 2026-12-15: the Prices tab is there in every mode, so What's new's
+// Show me lands on it in Automatic too and flashes the mode switch (it opened
+// the Loot tab unless the mode was Review all).
 test('PoE 1 What\'s new: Show me on Review price moves opens the Prices tab in Automatic', async ({ overlay }) => {
   const folder = tempDir('woke-filters-')
   await overlay.boot({ overlayActive: true, whatsNew: ['loot-filter-price-review'], widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true } } }] })

@@ -1,5 +1,5 @@
 // Loot › Recipes: by default each recipe shows at the step its reward's
-// price reaches (Guy 2026-11-28); a step picked by hand wins.
+// price reaches; a step picked by hand wins.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

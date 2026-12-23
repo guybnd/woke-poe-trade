@@ -121,8 +121,8 @@ const session = computed(() => props.config.session)
 // The session's own deck price and divine rate, once known.
 const sessionDeck = computed(() => session.value?.deckChaos ?? deckChaos.value)
 const sessionDivine = computed(() => session.value?.divine ?? divine.value)
-// Session | Past sessions (Guy's pick A): past sessions are the list from
-// Sessions' Stacked decks tab.
+// Session | Past sessions: past sessions are the list from Sessions'
+// Stacked decks tab.
 const tab = shallowRef<'session' | 'past'>('session')
 const tabOptions = computed(() => [
   { value: 'session', label: 'Session' },

@@ -1,6 +1,6 @@
 // A price check roll box's wheel runs past the copy's own tier, up to the top
-// of the mod's best tier (WOKEPOET-1039). It used to stop at the tier's top:
-// a T2 life roll (160-174) couldn't wheel to a T1 search. Both games.
+// of the mod's best tier. It used to stop at the tier's top: a T2 life roll
+// (160-174) couldn't wheel to a T1 search. Both games.
 import { test, expect, fixtureText } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

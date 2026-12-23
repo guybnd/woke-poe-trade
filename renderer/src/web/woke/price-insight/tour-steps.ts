@@ -1,9 +1,9 @@
-// The price check's one-off tour (hidden-features audit P6, Guy's pick): on the
-// 3rd check in the window, three small cards point at the mod rows, poe.ninja's
-// price and a listing, one after another. Got it, ×, or reaching the last card
-// ends it for good; a check closed earlier shows it once more (TOUR_SHOWS).
-// No Vue here: PriceCheckWindow reads the two constants at startup, so this
-// takes only types from the shared tour (TourCard.vue draws it).
+// The price check's one-off tour (hidden-features audit P6): on the 3rd check
+// in the window, three small cards point at the mod rows, poe.ninja's price and
+// a listing, one after another. Got it, ×, or reaching the last card ends it
+// for good; a check closed earlier shows it once more (TOUR_SHOWS). No Vue
+// here: PriceCheckWindow reads the two constants at startup, so this takes only
+// types from the shared tour (TourCard.vue draws it).
 import type { TourStep as SharedStep } from '../shared/tour'
 import { isPoe2Data } from '@/assets/data'
 export type { TourBit, TourTone } from '../shared/tour'

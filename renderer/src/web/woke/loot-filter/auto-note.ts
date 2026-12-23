@@ -1,5 +1,5 @@
 // What a write nobody asked for brought, for the dock's Reload note and the
-// town reminder (Guy 2026-12-22: a price write read "Safety net updated").
+// town reminder (a price write read "Safety net updated").
 export type AutoWhy = 'prices' | 'net' | 'update'
 
 const WORDS: Record<AutoWhy, string> = {

@@ -1,6 +1,6 @@
-// PoE 2 loot filter bug hunt (2026-12-02): uncut gems by level, rune
-// sockets by count, and flails in the filter's gear rules, on our PoE 2 filter
-// with real PoE 2 items.
+// PoE 2 loot filter bug hunt: uncut gems by level, rune sockets by count, and
+// flails in the filter's gear rules, on our PoE 2 filter with real PoE 2
+// items.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'

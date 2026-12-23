@@ -190,7 +190,7 @@ describe('reloading in game', () => {
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)', '/itemfilter NeverSink (woke)'])
   })
 
-  // Guy, 2026-12-23: a pop-up on the first save, not a note that goes by itself.
+  // A pop-up on the first save, not a note that goes by itself.
   describe('the pop-up, with the overlay open', () => {
     beforeEach(() => { setOverlayOpen(true) })
     afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })

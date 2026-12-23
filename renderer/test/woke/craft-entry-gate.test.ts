@@ -1,6 +1,6 @@
-// Craft bug hunt (16 Dec): the Craft button (price check) and the Craft key
-// (Ctrl + Space search) show only for items Craft has a mod list for, or a
-// unique; never for an unidentified copy. Real copies from each game.
+// Craft bug hunt: the Craft button (price check) and the Craft key (Ctrl +
+// Space search) show only for items Craft has a mod list for, or a unique;
+// never for an unidentified copy. Real copies from each game.
 import { describe, it, expect, beforeAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'

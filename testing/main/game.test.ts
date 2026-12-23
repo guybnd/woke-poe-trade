@@ -1,4 +1,4 @@
-// Which game the overlay is for (main/src/woke/game.ts, WOKEPOET-730).
+// Which game the overlay is for (main/src/woke/game.ts).
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'

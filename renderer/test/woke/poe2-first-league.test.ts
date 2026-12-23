@@ -1,5 +1,5 @@
-// A fresh PoE 2 profile starts on the challenge league (Guy's pick P11 A,
-// 2026-12-01); a league picked before is never moved.
+// A fresh PoE 2 profile starts on the challenge league; a league picked
+// before is never moved.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { newLeagueOffer } from '@/web/woke/shared/league-pick'
@@ -104,9 +104,9 @@ describe('PoE 2 league at first start', () => {
   })
 })
 
-// MONEY-2 (bug hunt 2026-12-12): only the exact "Conquerors of Wraeclast" had
-// a start date, so HC Conquerors players got no launch-week behaviour (item
-// data checked every 6 h, price chart opening on a week).
+// MONEY-2: only the exact "Conquerors of Wraeclast" had a start date, so HC
+// Conquerors players got no launch-week behaviour (item data checked every 6
+// h, price chart opening on a week).
 describe('when the picked league opened', () => {
   const LIVE = { result: ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard', 'Hardcore'].map(id => ({ id, realm: 'poe2', text: id })) }
 

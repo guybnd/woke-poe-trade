@@ -27,7 +27,7 @@
         v-model="showFilterSources" :class="$style.headToggle">{{ t('filters.mods_toggle') }}</ui-toggle>
       <slot name="rolls" />
       <!-- woke: the filters kept out of the way, counted up here; a click fades them in among the
-           rest (Guy's compact pick A, Dec 12: one collapse, no bar under the list). -->
+           rest (one collapse, no bar under the list). -->
       <button v-if="!statsVisibility.disabled && hiddenCount > 0" type="button" data-hidden-toggle
         :class="[$style.hiddenBtn, { [$style.hiddenOn]: showHidden }]" :aria-pressed="showHidden"
         title="The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."
@@ -39,8 +39,7 @@
       <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" class="w-poe-well"
         @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts), a granted skill and runes (item-chips.ts)
-             as tiles (Guy's picks D and B, 23 Dec). A picked one is a full row at the top of the
-             list, like any picked mod. -->
+             as tiles. A picked one is a full row at the top of the list, like any picked mod. -->
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
           <component :is="poeKit!.StatHeader" :model="statHeader" :chips="chips" :item="item"
             @chip="chipClick" @menu="tileMenu">
@@ -64,8 +63,8 @@
         <template v-for="{ filter, i, sideHead, sepAt } of listRows">
           <!-- woke: gold lines between properties, enchants, implicits and the rest. -->
           <div v-if="sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
-          <!-- woke: a rare's mods under Prefixes and Suffixes (Guy's pick 2026-12-16); a side
-               with room has a "1 empty" chip that adds or takes off its open-affix row. -->
+          <!-- woke: a rare's mods under Prefixes and Suffixes; a side with room has a "1
+               empty" chip that adds or takes off its open-affix row. -->
           <div v-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
             <span>{{ SIDE_LABEL[sideHead] }}</span>
             <span v-if="sideHead !== 'both' && slots" :class="$style.sideCount">{{ slots[sideHead].used }}/{{ slots[sideHead].max }}</span>
@@ -196,7 +195,7 @@ export default defineComponent({
   setup (props, ctx) {
     const statsVisibility = shallowReactive({ disabled: false })
     const showHidden = shallowRef(false)
-    // Off by default (Guy's call): the toggle opens each total's mods.
+    // Off by default: the toggle opens each total's mods.
     const showFilterSources = shallowRef(false)
 
     // The picks the box last cleared, per preset's list, so a second click brings them back.
@@ -271,7 +270,7 @@ export default defineComponent({
     const areaPresets = computed(() => props.presets
       .filter(p => !p.id.startsWith('filters.')).map(p => ({ value: p.id, label: p.id })))
     const actions = useStatActions()
-    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts, WOKEPOET-1039).
+    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts).
     const paintRoot = ref<HTMLElement | null>(null)
     const paint = usePaintTick(paintRoot, (i) => {
       const f = listRows.value.find(r => r.i === i && !r.sideHead)?.filter
@@ -333,7 +332,7 @@ export default defineComponent({
       const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: leave it out.' : ''
       return `Click to search for it. Searches when you press Search.${more}`
     }
-    // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
+    // An excluded rune line names the runes the Not leaves out.
     const notRunes = (c: ItemChip) => runesGiving(c.filter.statRef, props.item)
     // A left click turns the chip on or off; on an excluded one it ends the Not.
     // Alt + Click and the right-click menu's Leave it out, as on mod rows.
@@ -491,9 +490,9 @@ export default defineComponent({
       sourcesShown: computed(() => showFilterSources.value ? sourcesFound.value : new Map<StatFilter, StatFilter['sources']>()),
       // No toggle when it would list nothing.
       hasAnySources: computed(() => sourcesFound.value.size > 0),
-      // "Mods 0 of 2": the lines on show, never the hidden ones (Guy's compact pick A, Dec 12).
-      // The Mageblood lookup and an item picker are one more line each, as for the All box.
-      // A picker with nothing picked counts only when it's all there is.
+      // "Mods 0 of 2": the lines on show, never the hidden ones. The Mageblood lookup and an
+      // item picker are one more line each, as for the All box. A picker with nothing picked
+      // counts only when it's all there is.
       totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length + lookups().filter(l => !l.disabled).length),
       countedRows: computed(() => (countedStats.value.length + lookups().length) || Number(props.filters.picker != null)),
       filteredStats,

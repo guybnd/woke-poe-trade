@@ -1,5 +1,5 @@
-// PoE 2 prices under a divine read in Exalted Orbs, its small unit (Guy's
-// pick P1 A, 2026-12-01). PoE 1 (no exalt rate) reads exactly as before.
+// PoE 2 prices under a divine read in Exalted Orbs, its small unit. PoE 1
+// (no exalt rate) reads exactly as before.
 import { afterEach, describe, expect, it } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'

@@ -1,8 +1,8 @@
-// woke: a rare's mods under Prefixes and Suffixes (Guy's pick 2026-12-16).
-// A row's side is the side of the item mods it reads: a total of prefixes
-// only is a prefix row, of both sides a "both" row. Rows with no prefix or
-// suffix behind them (properties, implicits, enchants, added mods) keep their
-// place; the side rows gather where the first of them was.
+// woke: a rare's mods under Prefixes and Suffixes. A row's side is the side
+// of the item mods it reads: a total of prefixes only is a prefix row, of
+// both sides a "both" row. Rows with no prefix or suffix behind them
+// (properties, implicits, enchants, added mods) keep their place; the side
+// rows gather where the first of them was.
 import { ModifierType } from '@/parser/modifiers'
 import { FilterTag, ItemHasEmptyModifier, type FilterOrGroup, type StatFilter } from './interfaces'
 

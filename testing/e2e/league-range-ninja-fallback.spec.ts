@@ -1,6 +1,6 @@
-// The League price chart falls back to poe.ninja's own daily prices for this
-// league when the Market module saved no day besides today (WOKEPOET-922), and its y labels
-// fit inside the chart in either unit (no first digit cut off).
+// The League price chart falls back to poe.ninja's own daily prices for this league when
+// the Market module saved no day besides today, and its y labels fit inside the chart in
+// either unit (no first digit cut off).
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
@@ -108,8 +108,8 @@ test('PoE 1: no saved prices, the League chart draws poe.ninja\'s Covens days', 
   expect(overlay.errors).toEqual([])
 })
 
-// poe.ninja's mark in the title bar, icon only (WOKEPOET-933, Guy's pick N1): no price, line
-// or change beside it; those are in its hover, and a click opens and shuts the chart under the name.
+// poe.ninja's mark in the title bar, icon only: no price, line or change beside it; those are in its
+// hover, and a click opens and shuts the chart under the name.
 async function sparkOnlyWhenShut (panel: Locator) {
   const chip = panel.getByTestId('price-ninja-chip')
   await expect(chip).toBeVisible()
@@ -165,9 +165,9 @@ test("PoE 1: saved Market prices win, poe.ninja isn't asked; chaos labels fit", 
 })
 
 // PoE 2: poe.ninja has daily details only for exchange items, and those are
-// checked on the bulk view (no League chart); its unique pages have none (404,
-// 2026-12-03). So a PoE 2 unique asks nothing and its League range is as before.
-// Its 7 days chart comes from the app's own daily record of PoE 2 prices.
+// checked on the bulk view (no League chart); its unique pages have none (404).
+// So a PoE 2 unique asks nothing and its League range is as before. Its 7 days
+// chart comes from the app's own daily record of PoE 2 prices.
 const MAGEBLOOD_OVERVIEW = fs.readFileSync(new URL('../fixtures/poe2-ninja/UniqueAccessories.json', import.meta.url), 'utf8')
 async function routeMageblood (page: Page, divines: number) {
   const ov = JSON.parse(MAGEBLOOD_OVERVIEW)

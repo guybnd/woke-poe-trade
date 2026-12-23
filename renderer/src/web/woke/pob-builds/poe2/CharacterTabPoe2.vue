@@ -25,7 +25,7 @@
     <div v-if="char && isImport" class="w-dim pt-2">This build is your character's import: pick the build you follow to compare with it.</div>
     <template v-else-if="diff">
       <CharDiffRows :diff="diff" :no-socket="{ short: 'Socket', title: 'A jewel socket' }" buy-testid="poe2-char-buy" @tree="emit('tree', $event)">
-        <!-- Resists and attributes (Guy's pick B), from PoB's own numbers. -->
+        <!-- Resists and attributes, from PoB's own numbers. -->
         <template v-if="defences">
           <div :class="$style.heading">Resists and attributes</div>
           <div :class="$style.defGrid" data-testid="poe2-char-defences">

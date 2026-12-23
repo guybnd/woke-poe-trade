@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: one line in the game look (Guy's pick 4 A, 2026-12-20): a small-caps
-       label, the count and the price with its coin, in the player's unit. -->
+  <!-- woke: one line in the game look: a small-caps label, the count and the
+       price with its coin, in the player's unit. -->
   <div v-if="show" :class="$style.row" data-stack-value>
     <span :class="$style.cell">
       <span :class="$style.label">{{ t('trade_result.you_have') }}</span>

@@ -1,6 +1,6 @@
 // A mod line's numbers with their tier ranges, as an advanced copy shows them
-// ("106(85-109)% increased Physical Damage"), for the card's roll bars (Guy,
-// 17 Dec): read each one, show the line without them, and set one in place.
+// ("106(85-109)% increased Physical Damage"), for the card's roll bars: read
+// each one, show the line without them, and set one in place.
 
 export interface LineRoll { now: number, lo: number, hi: number, step: number }
 

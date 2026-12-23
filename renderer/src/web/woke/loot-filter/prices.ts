@@ -210,9 +210,9 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   }
 }
 
-// Needs a second look (WOKEPOET-997): poe.ninja's row behind an item's
-// price, for the sticky steps to hold a move on few listings or a fake-price
-// sign. Read when the filter builds, so a price refresh is seen.
+// Needs a second look: poe.ninja's row behind an item's price, for the
+// sticky steps to hold a move on few listings or a fake-price sign. Read
+// when the filter builds, so a price refresh is seen.
 function doubtOf (ninja: ReturnType<typeof usePoeninja>) {
   return itemDoubt(lootNinjaFind(ninja))
 }

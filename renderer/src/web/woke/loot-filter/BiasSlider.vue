@@ -1,6 +1,6 @@
 <template>
-  <!-- A Price bias (Guy 2026-11-28): 20% to 300% of the price, the slider in
-       5% steps (applied on release), the box for an exact %. 100% is none. -->
+  <!-- A Price bias: 20% to 300% of the price, the slider in 5% steps (applied
+       on release), the box for an exact %. 100% is none. -->
   <span :class="$style.wrap">
     <input type="range" :min="BIAS_MIN" :max="BIAS_MAX" step="5" :value="drag ?? modelValue" :disabled="disabled" :class="$style.range" :aria-label="label"
       data-bias-range

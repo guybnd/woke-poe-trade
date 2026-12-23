@@ -1,7 +1,7 @@
 // PoE 2's item and stat data is built by our own script from RePoE and the
-// trade site (scripts/refresh-poe2-data.mjs, WOKEPOET-885). Every real PoE 2
-// copy in testing/fixtures/poe2 must read the same as it did on the data that
-// was there before: same base, same mods, same trade search. The snapshot
+// trade site (scripts/refresh-poe2-data.mjs). Every real PoE 2 copy in
+// testing/fixtures/poe2 must read the same as it did on the data that was
+// there before: same base, same mods, same trade search. The snapshot
 // (testing/fixtures/poe2-parity/parse.json) was taken on the old data; a data
 // rebuild that changes how an item reads fails here.
 //

@@ -1,6 +1,6 @@
-// Special unique rolls on the Loot tab (Guy's spec A, 2026-11-28): NeverSink's
-// special rules (6-link, both influences, no sockets...) priced per base, a
-// 6-link at least 20 Orbs of Fusing.
+// Special unique rolls on the Loot tab: NeverSink's special rules (6-link,
+// both influences, no sockets...) priced per base, a 6-link at least 20 Orbs
+// of Fusing.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -30,10 +30,10 @@ describe('special unique rolls on the Loot tab', () => {
   it('prices each special rule per base, a 6-link at least 20 Fusings', () => {
     const items = new Map(currencyItems(parseFilter(REGULAR), lookup).filter(i => i.cat === 'uniqspec' || i.cat === 'uniqlinks').map(i => [i.name, i]))
     expect(items.get('Simple Robe, 6-link')).toMatchObject({ chaos: 10, bt: 'Simple Robe', cat: 'uniqlinks', floor: 4 })
-    // Any other 6-linked unique: one row (Guy's R1).
+    // Any other 6-linked unique: one row.
     expect(items.get('Vaal Regalia, 6-link')).toBeUndefined()
     // Priced at its 20 Fusings and never below Big, not at the best 6-link
-    // there is (Guy: "any unique 6link should not be tink").
+    // there is ("any unique 6link should not be tink").
     expect(items.get('Any unique, 6-link')).toMatchObject({ chaos: 10, floor: 4, cat: 'uniqlinks' })
     expect(items.get('Any unique, 6-link')?.bts).toContain('Vaal Regalia')
     expect(items.get('Onyx Amulet, Shaper and Elder')?.chaos).toBe(5000)

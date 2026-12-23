@@ -1,6 +1,6 @@
-// Gems on the Loot tab (Guy's picks, 2026-11-27): each poe.ninja line is a
-// band the filter matches by level, quality and corruption; Exceptional,
-// Awakened and Transfigured are Always; 20% quality shows at least Small.
+// Gems on the Loot tab: each poe.ninja line is a band the filter matches by
+// level, quality and corruption; Exceptional, Awakened and Transfigured are
+// Always; 20% quality shows at least Small.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -60,7 +60,7 @@ describe('gems on the Loot tab', () => {
     expect(items.find(i => i.name === 'Arc 21/20c')).toMatchObject({ bt: 'Arc', chaos: 40, cls: 'Skill Gems', cat: 'gemskill' })
   })
 
-  // Guy 2026-11-30: By price estimate on one gem of an Always section.
+  // By price estimate on one gem of an Always section.
   it('a transfigured gem set to By price estimate hides under the line, before its section Always rule', () => {
     const cfg = defaultCurrency()
     cfg.on = true

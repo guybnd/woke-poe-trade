@@ -59,8 +59,8 @@ export interface ScryOpts {
 
 export interface OrbQuote { chaos: number, listings: number, ninja?: boolean }
 
-// Scrying Orbs pick A (2026-12-20): poe.ninja first (one row per map area,
-// "Desert Spring"), a trade quote only for an area poe.ninja has no row for.
+// Scrying Orbs pick A: poe.ninja first (one row per map area, "Desert
+// Spring"), a trade quote only for an area poe.ninja has no row for.
 export function orbQuote (ninjaChaos: number | null | undefined, trade: { chaos: number, listings: number } | null | undefined): OrbQuote | null {
   if (ninjaChaos != null && ninjaChaos > 0) return { chaos: ninjaChaos, listings: 0, ninja: true }
   return trade ?? null

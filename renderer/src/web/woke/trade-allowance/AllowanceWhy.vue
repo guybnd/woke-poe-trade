@@ -7,8 +7,8 @@
 </template>
 
 <script setup lang="ts">
-// Under the price check's "Retry after" error (pick L2): which limit ran out
-// and which tools filled it, with Pause sync when the stash sync helped.
+// Under the price check's "Retry after" error: which limit ran out and which
+// tools filled it, with Pause sync when the stash sync helped.
 import { computed } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { poe2StashOn } from '../net-worth/poe2-stash-store'

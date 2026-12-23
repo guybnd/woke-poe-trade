@@ -1,7 +1,7 @@
-// NeverSink retirement M8 (WOKEPOET-721): a broad sample of real items, and
-// one item made from every rule of NeverSink's file, for the proof that our
-// own filter (no NeverSink rules underneath) handles each item class the way
-// NeverSink would, or better. See filter-own-proof.test.ts.
+// NeverSink retirement M8: a broad sample of real items, and one item made
+// from every rule of NeverSink's file, for the proof that our own filter (no
+// NeverSink rules underneath) handles each item class the way NeverSink
+// would, or better. See filter-own-proof.test.ts.
 import fs from 'fs'
 import path from 'path'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -126,7 +126,7 @@ export function catalog (areaLevel: number, ns?: FilterDoc): ProofItem[] {
       push(`${base} (normal)`, c, base, { itemClass: c, baseType: base, rarity: 'Normal', ...s })
       push(`${base} (20% quality)`, c, base, { itemClass: c, baseType: base, rarity: 'Normal', quality: 20, ...s })
       push(`${base} (magic)`, c, base, { itemClass: c, baseType: base, rarity: 'Magic', ...s })
-      // 3.30's over-quality (Guy's walk: a magic Divine Life Flask at 26%).
+      // 3.30's over-quality (a magic Divine Life Flask at 26%).
       push(`${base} (magic, 26% quality)`, 'Over-quality and fractured', base, { itemClass: c, baseType: base, rarity: 'Magic', identified: false, quality: 26, unidentifiedItemTier: 5, ...s })
       continue
     }
@@ -143,10 +143,10 @@ export function catalog (areaLevel: number, ns?: FilterDoc): ProofItem[] {
       push(`${base} (rare, fractured)`, 'Over-quality and fractured', base, { itemClass: c, baseType: base, rarity: 'Rare', identified: false, fractured: true, itemLevel: 85 })
       continue
     }
-    // Stackables and the rest: one, a few and a pile (Guy's walk: 6 shards).
+    // Stackables and the rest: one, a few and a pile (6 shards).
     for (const n of STACKS) push(n === 1 ? base : `${n}x ${base}`, c, base, { itemClass: c, baseType: base, rarity: 'Normal', stackSize: n, ...size(base) })
   }
-  // Gold, small piles to big (Guy's walk: 16 and 387 gold).
+  // Gold, small piles to big (16 and 387 gold).
   for (const n of [1, 16, 387, 2500, 20000]) push(`${n} Gold`, 'Gold', 'Gold', { itemClass: 'Gold', baseType: 'Gold', rarity: 'Normal', stackSize: n, width: 1, height: 1 })
   // Whatever NeverSink names by class and base that the game data above has
   // no class for (Wombgifts, league items): one of each.

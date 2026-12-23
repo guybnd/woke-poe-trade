@@ -1,7 +1,7 @@
 <template>
-  <!-- woke: mods the item doesn't have, searched for on top of its own (Guy's pick B).
-       They sit in the trade site's stat groups (And, Not, If, Count, Weighted sum; pick B
-       on the stat groups page). Adding, ticking or typing a number never searches: it waits for Search. -->
+  <!-- woke: mods the item doesn't have, searched for on top of its own. They sit in the trade site's stat
+       groups (And, Not, If, Count, Weighted sum; pick B on the stat groups page). Adding, ticking or typing
+       a number never searches: it waits for Search. -->
   <div ref="root" class="w-add" data-add-mod data-goto-spot="add-mod">
     <template v-if="addedShown(filters, firstShown)">
       <div class="w-add-sec">Added</div>

@@ -1,6 +1,6 @@
-// The Gear page's step counts (2026-12-23): stepper works the settings out once
-// for a whole pile. stepFor used to copy every multiplier out of the reactive
-// settings for each item, about 80 ms each time the page opened.
+// The Gear page's step counts: stepper works the settings out once for a whole
+// pile. stepFor used to copy every multiplier out of the reactive settings for
+// each item, about 80 ms each time the page opened.
 import { afterEach, describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import { defaultWeights, RANK_KEYS, withLine } from '@/web/woke/loot-filter/weight-settings'

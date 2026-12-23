@@ -56,7 +56,7 @@ describe('recipes', () => {
 
   it('combines splinters into the whole', () => {
     expect(names('Simulacrum Splinter')).toEqual([['Combine into Simulacrum', ['300 Simulacrum Splinter']]])
-    // No splinter-to-jewel recipe: it isn't in the game (Guy, 2026-11-25).
+    // No splinter-to-jewel recipe: it isn't in the game.
     expect(names('Timeless Karui Splinter').map(n => n[0])).toEqual(['Combine into Timeless Karui Emblem'])
     expect(names("The Maven's Writ")).toEqual([["Combine into The Maven's Writ", ['10 Crescent Splinter']]])
     expect(names('Timeless Eternal Emblem')).toEqual([['Combine into Timeless Eternal Emblem', ['100 Timeless Eternal Empire Splinter']]])

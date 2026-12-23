@@ -1,6 +1,6 @@
-// Magic gear remembers whether it starts on its base type or its category
-// (WOKEPOET-1006): the name's ⇄ click saves it per group, a pin shows it, and
-// right-clicking the name sets Never / Per group / Always and each group.
+// Magic gear remembers whether it starts on its base type or its category:
+// the name's ⇄ click saves it per group, a pin shows it, and right-clicking
+// the name sets Never / Per group / Always and each group.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'

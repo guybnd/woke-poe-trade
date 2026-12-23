@@ -1,5 +1,5 @@
-// The same keys in every table (ui/table-keys, WOKEPOET-917): what a key does,
-// where the selection and the time window go, and which table it is for.
+// The same keys in every table (ui/table-keys): what a key does, where the
+// selection and the time window go, and which table it is for.
 import { describe, expect, it } from 'vitest'
 import { matchesQuery, pickTable, stepOption, stepRow, tableKeyAction } from '@/web/woke/ui/table-keys'
 

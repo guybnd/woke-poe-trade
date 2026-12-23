@@ -1,7 +1,7 @@
 // PoE 1 exchange items the trade site no longer lists (3.30's old scarabs and
 // fragments, items.ndjson tradeRetired): the price check says "Retired item"
-// and sends nothing to the trade site (Guy's pick B, 2026-12-20). A current
-// currency searches as before, and PoE 2 never shows the note.
+// and sends nothing to the trade site. A current currency searches as before,
+// and PoE 2 never shows the note.
 import { test, expect } from './harness'
 import { routePoe2 } from './poe2-world'
 

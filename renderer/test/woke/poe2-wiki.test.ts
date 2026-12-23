@@ -34,10 +34,10 @@ describe('PoE 2 wiki data', () => {
     expect(await loadPoe2Uniques()).toBe(u)
   })
 
-  // The wiki: "It cannot be chanced" (Guy 2026-12-22: The Fallen Formation
-  // was on the chancing list). A Warlord's unique, one that never drops, one
-  // out of the game: none is a world drop. One the wiki says can drop
-  // anywhere (Vile Communion, "It can be chanced") is.
+  // The wiki: "It cannot be chanced" (The Fallen Formation was on the
+  // chancing list). A Warlord's unique, one that never drops, one out of the
+  // game: none is a world drop. One the wiki says can drop anywhere (Vile
+  // Communion, "It can be chanced") is.
   it('marks the uniques a Chance Orb can\'t make', async () => {
     Data.useGameData('poe2')
     const u = await loadPoe2Uniques()

@@ -83,8 +83,8 @@ test('a new item drops the added mods', async ({ overlay }) => {
   await expect(panel.locator('[data-added-mod]')).toHaveCount(0)
 })
 
-// Groups like the trade site's (Guy's picks B/T1/W1, 2026-12-14): the first group is
-// And, "+ group" adds one with its type menu open, each extra group has its own add line.
+// Groups like the trade site's: the first group is And, "+ group" adds one with its type
+// menu open, each extra group has its own add line.
 const GAMES = {
   poe1: { item: 'items/rare-ring.txt', api: '/api/trade/search/', boot: {} },
   poe2: { item: 'poe2/RareRingResLife.txt', api: '/api/trade2/search/', boot: { game: 'poe2' as const } }

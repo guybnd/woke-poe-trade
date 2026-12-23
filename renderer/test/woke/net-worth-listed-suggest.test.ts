@@ -1,6 +1,6 @@
-// Listed at Faustus bar (Guy, 2026-12-02): a Watcher's Eye listed at 15 div
-// got "Set 14c / Set 15c" from a bait ask the verdict had set aside, and the
-// bar showed a chip for every Watcher's Eye listed.
+// Listed at Faustus bar: a Watcher's Eye listed at 15 div got "Set 14c / Set
+// 15c" from a bait ask the verdict had set aside, and the bar showed a chip
+// for every Watcher's Eye listed.
 import { describe, expect, it } from 'vitest'
 import { asksAtMost, sameCopies, sameMods, suggestions } from '@/web/woke/net-worth/listed-target'
 import { asksOf } from '@/web/woke/price-insight/last-asks'

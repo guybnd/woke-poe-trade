@@ -20,10 +20,10 @@
 </template>
 
 <script setup lang="ts">
-// One build strip under the Jewel searcher's tabs (Guy's pick, jewel polish
-// 6): a source menu button, the build's name in gold and its main skill dim,
-// or what's wrong with a button to fix it. A tab adds its own controls at the
-// right end by teleporting them into #jewel-strip-extra.
+// One build strip under the Jewel searcher's tabs (jewel polish 6): a source
+// menu button, the build's name in gold and its main skill dim, or what's
+// wrong with a button to fix it. A tab adds its own controls at the right end
+// by teleporting them into #jewel-strip-extra.
 import { computed } from 'vue'
 import { WButton, openMenu } from '../ui'
 

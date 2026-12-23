@@ -50,8 +50,8 @@ const baseTip = (name: string) => {
 }
 
 describe('PoE 2 base tooltip', () => {
-  // Guy (12 Dec): a charm's hover showed only its drop level. The game's
-  // Flasks table gives what its tooltip shows.
+  // A charm's hover showed only its drop level. The game's Flasks table
+  // gives what its tooltip shows.
   it('a charm: how long it lasts, its charges, the level it needs, what uses it and its buff', () => {
     expect(lines(baseTip('Dousing Charm'))).toEqual([
       'Lasts 3 Seconds',
@@ -94,8 +94,8 @@ describe('PoE 2 base tooltip', () => {
     expect(lines(tip).join('\n')).toContain('Life')
   })
 
-  // Guy (15 Dec): Conjurer Mantle's hover had no requirements or implicit,
-  // and "82 Resistances · 81 Chaos Res · 80 Life" read like rolls.
+  // Conjurer Mantle's hover had no requirements or implicit, and "82
+  // Resistances · 81 Chaos Res · 80 Life" read like rolls.
   it('a body armour with an implicit: requirements, its Spirit implicit, then the top tiers one a line', () => {
     expect(lines(baseTip('Conjurer Mantle'))).toEqual([
       'Armour: 273',
@@ -113,8 +113,8 @@ describe('PoE 2 base tooltip', () => {
     expect(tip.sections[2][0][0].tone).toBe('mod')
   })
 
-  // Guy (16 Dec): a weapon base's hover had no damage. Molten Hammer's base
-  // damage is half fire (a hidden implicit), so its physical is half its total.
+  // A weapon base's hover had no damage. Molten Hammer's base damage is half
+  // fire (a hidden implicit), so its physical is half its total.
   it('a weapon: its physical damage, the fire a hidden implicit makes of half of it, crit and speed', () => {
     expect(lines(baseTip('Molten Hammer')).slice(0, 4)).toEqual(['Physical Damage: 37-61', 'Fire Damage: 37-62', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.40'])
     expect(lines(baseTip('Flexed Crossbow')).slice(0, 3)).toEqual(['Physical Damage: 24-111', 'Critical Hit Chance: 5.00%', 'Attacks per Second: 1.60'])
@@ -162,7 +162,7 @@ describe('PoE 2 base tooltip', () => {
   })
 
   it('a trap: the skill it grants, from the game files, as well as its drop level and tiers', () => {
-    // A trap is an attack weapon: its damage block first (Guy, 16 Dec).
+    // A trap is an attack weapon: its damage block first.
     const all = lines(baseTip('Amphora Trap'))
     expect(all[0]).toMatch(/^Physical Damage: \d+-\d+$/)
     expect(all).toContain('Attacks per Second: 1.75')

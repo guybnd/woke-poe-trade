@@ -21,8 +21,8 @@ export const POE2_MECHANICS: Mechanic[] = [
   // test as poe2/area-rules.ts isLeagueRun, which counts them as runs). First
   // in the list: two of its areas have "Ritual" in their id. Its items are
   // named from the game's own item text (item-text.json); poe.ninja listed
-  // none of them at launch (12 Dec 2026), so the groups name no category and
-  // fill from whichever one poe.ninja files them under.
+  // none of them at launch, so the groups name no category and fill from
+  // whichever one poe.ninja files them under.
   {
     id: 'conquerors',
     label: 'Conquerors',

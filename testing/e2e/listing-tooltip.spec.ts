@@ -97,7 +97,7 @@ test('a cluster jewel listing says where each notable sits on hover', async ({ o
   await panel.locator('.w-pc-table tbody tr').last().hover()
   await expect(tip).toContainText('Honour Prism')
   const line = (name: string) => tip.locator('div', { hasText: `1 Added Passive Skill is ${name}` }).last().locator('[data-cluster-spot]')
-  // The side is a ring with the notable's place lit (jewel polish pick A); the points stay.
+  // The side is a ring with the notable's place lit; the points stay.
   await expect(line('Combat Rhythm')).toHaveText('2 pts')
   await expect(line('Combat Rhythm')).toHaveAttribute('data-side', 'front')
   await expect(line('Heavy Hitter')).toHaveAttribute('data-side', 'front')

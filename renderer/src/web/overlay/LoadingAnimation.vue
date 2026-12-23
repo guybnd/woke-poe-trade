@@ -14,9 +14,9 @@
 </template>
 
 <script setup lang="ts">
-// The note shown once the app hooks onto the game (Guy's pick B, the stone
-// strip): app icon, the key that opens the overlay, and the version with any
-// update. Above the skill bar; it never takes the mouse and goes after 3 s.
+// The note shown once the app hooks onto the game (the stone strip): app
+// icon, the key that opens the overlay, and the version with any update.
+// Above the skill bar; it never takes the mouse and goes after 3 s.
 import { computed, shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'

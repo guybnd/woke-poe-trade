@@ -15,11 +15,11 @@ export interface TradeQuote {
 }
 
 // Refetched (on a click) when older than this; still used, over poe.ninja,
-// by every window until a week old (Guy's pick C1, 2026-11-24).
+// by every window until a week old.
 const FRESH_MS = 60 * 60 * 1000
 export const SHOW_MS = 7 * 24 * 60 * 60 * 1000
 // In a league's first week prices move many-fold in days: a quote taken
-// then is used for 2 days only (Guy's pick, 2026-11-26).
+// then is used for 2 days only.
 export const EARLY_SHOW_MS = 2 * 24 * 60 * 60 * 1000
 const LEAGUE_WEEK_MS = 7 * 24 * 60 * 60 * 1000
 

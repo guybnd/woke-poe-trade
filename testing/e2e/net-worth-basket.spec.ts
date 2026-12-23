@@ -1,9 +1,9 @@
-// Net worth's inflation hover says which side moved, the divine or chaos
-// (WOKEPOET-905): a basket of staple currencies from the saved price
-// snapshots, here real Covens prices (league days 1 and 4: the divine
-// 143.6c -> 172.1c): day 1 saved 25 hours ago, day 4 as poe.ninja's prices
-// now, which the app saves as its newest snapshot. PoE 1 only: Net worth
-// in PoE 2 is the sales window, with no inflation line
+// Net worth's inflation hover says which side moved, the divine or chaos: a
+// basket of staple currencies from the saved price snapshots, here real
+// Covens prices (league days 1 and 4: the divine 143.6c -> 172.1c): day 1
+// saved 25 hours ago, day 4 as poe.ninja's prices now, which the app saves
+// as its newest snapshot. PoE 1 only: Net worth in PoE 2 is the sales
+// window, with no inflation line
 // (renderer/test/woke/net-worth-basket.test.ts checks PoE 2 reads nothing).
 import fs from 'fs'
 import path from 'path'
@@ -70,7 +70,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   }
   await expect(panel.getByText('Headhunter').first()).toBeVisible({ timeout: 20_000 })
   // The stash fixture's icon URLs don't load here (as offline, or a moved icon):
-  // a Holdings row keeps an empty box, never a broken-image glyph (Guy, Dec 3).
+  // a Holdings row keeps an empty box, never a broken-image glyph.
   const rowsArt = panel.locator('[data-nw-row] img')
   await expect.poll(() => rowsArt.evaluateAll((imgs) => {
     const art = imgs as HTMLImageElement[]
@@ -84,7 +84,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await panel.getByRole('button', { name: 'Refresh' }).click()
 
   // Today's hover: the app's help card (the WInfo "?" card), a lead line then
-  // bullets, not a wall of text in a title (Guy, Dec 3: "doesn't fit our protocol").
+  // bullets, not a wall of text in a title ("doesn't fit our protocol").
   const today = panel.locator('[data-nw-today]')
   await expect(today).not.toHaveAttribute('title', /./)
   const tip = page.getByRole('tooltip')
@@ -113,7 +113,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await page.mouse.move(0, 0)
 
   // In Per hour, under Details: one line, the divine's move and the basket's in
-  // chaos with an arrow each, then the span (Guy's pick A, 2026-12-19).
+  // chaos with an arrow each, then the span.
   const details = panel.getByRole('button', { name: /^Details/ })
   if (await details.getAttribute('aria-expanded') !== 'true') await details.click()
   const rows = panel.locator('[data-nw-basket]')
@@ -129,8 +129,8 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await overlay.snap('net worth per hour basket rows')
   await page.mouse.move(0, 0)
 
-  // Per hour's two switches sit behind one chip (WOKEPOET-1095, pick A): a click
-  // opens both, a pick keeps the menu open and the chip follows it.
+  // Per hour's two switches sit behind one chip: a click opens both, a pick
+  // keeps the menu open and the chip follows it.
   const counts = panel.locator('[data-counts-chip]')
   await expect(counts).toHaveText(/Play · Loot/)
   await expect(panel.locator('[data-rate-time-pick], [data-inflation-pick]')).toHaveCount(0)
@@ -145,8 +145,8 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
 
-  // Share is a hairline under Total, inside the row's height (pick A): no Share
-  // column, and every row stays one line high.
+  // Share is a hairline under Total, inside the row's height: no Share column,
+  // and every row stays one line high.
   await expect(panel.getByRole('columnheader', { name: /Share/ })).toHaveCount(0)
   const nwRows = panel.locator('[data-nw-row]')
   const heights = await nwRows.evaluateAll(rs => rs.map(r => r.getBoundingClientRect().height))

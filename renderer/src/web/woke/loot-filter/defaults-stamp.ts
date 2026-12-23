@@ -1,16 +1,16 @@
-// What the app ships as defaults for the filter it writes (Guy 2026-12-17:
-// "update all that stuff EXCEPT stuff the user set manually"). When an update
-// changes them, the store writes the filter again by itself (store.ts, the
-// savedDefaultsSig watch), so players get the new defaults without pressing
-// Save. Your own settings are kept: the file is built from them, with the new
-// defaults only under what you set.
+// What the app ships as defaults for the filter it writes ("update all that
+// stuff EXCEPT stuff the user set manually"). When an update changes them,
+// the store writes the filter again by itself (store.ts, the savedDefaultsSig
+// watch), so players get the new defaults without pressing Save. Your own
+// settings are kept: the file is built from them, with the new defaults only
+// under what you set.
 //
 // The base rank table (base-ranks.json, PoE 2's base-ranks2.json) counts by
 // itself, and so does the app's version: every update writes the file once,
 // so a new rule reaches the game without anyone remembering to raise
-// DEFAULTS_V (Guy 2026-12-22: lineage supports stayed out of the file after
-// the update that added them). DEFAULTS_V is still there for a change that
-// must reach the file without an update (a dev build).
+// DEFAULTS_V (lineage supports stayed out of the file after the update that
+// added them). DEFAULTS_V is still there for a change that must reach the
+// file without an update (a dev build).
 import type { BaseRankTable } from './base-ranks'
 
 // 2: chancing bases from prices (chancing.ts), on from the start.

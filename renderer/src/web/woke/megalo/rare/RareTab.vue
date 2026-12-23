@@ -89,10 +89,10 @@
 </template>
 
 <script setup lang="ts">
-// Rare jewels: build a trade search for rare jewels that fit your build (Guy's
-// picks, WOKEPOET-1066). Pick the pool (plain jewels, or Time-Lost / Abyss),
-// light tags, tick mods (Want, then Must), give each a Min roll and a raw
-// trade weight, save it as a named filter with the build, and search.
+// Rare jewels: build a trade search for rare jewels that fit your build. Pick
+// the pool (plain jewels, or Time-Lost / Abyss), light tags, tick mods (Want,
+// then Must), give each a Min roll and a raw trade weight, save it as a named
+// filter with the build, and search.
 import { computed, onBeforeUnmount, reactive, shallowRef, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
@@ -206,7 +206,7 @@ const visible = computed(() => {
 })
 // Marked mods pinned on top (Musts first). The order is taken when the list
 // changes or the mouse leaves it, never while you tick: a row never moves out
-// from under the cursor (Guy's rule: hover never moves the UI).
+// from under the cursor (hover never moves the UI).
 const pinRank = shallowRef(new Map<string, number>())
 function refreshPins () {
   const next = new Map<string, number>()

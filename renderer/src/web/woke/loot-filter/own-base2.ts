@@ -119,11 +119,11 @@ function waystoneBlocks (from = 1, level = 2): string[] {
   ])]
 }
 
-// Vaal uniques (the parity table's unique specials, 2026-12-12): PoE 1's
-// special uniques (6-links, replicas, synthesised...) don't drop in PoE 2,
-// but a unique with a Vaal unique mod is worth a look whatever its base, and
-// a Vaal unique shows at least as a normal unique. Above the Loot tab's
-// unique rows (compose.ts), so a cheap base can't hide one.
+// Vaal uniques (the parity table's unique specials): PoE 1's special uniques
+// (6-links, replicas, synthesised...) don't drop in PoE 2, but a unique with
+// a Vaal unique mod is worth a look whatever its base, and a Vaal unique
+// shows at least as a normal unique. Above the Loot tab's unique rows
+// (compose.ts), so a cheap base can't hide one.
 export function vaalUniqueBlocks (): FilterBlock[] {
   const blocks = parseFilter([
     `Show # $type->${OWN_REST_TYPE} $tier->vaalmodunique`,
@@ -235,10 +235,10 @@ export function ownBaseText2 (strictness: string | null, cap: number | null = nu
     soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     // Below waystones (and on Soft) plain gear and flasks show in the game's
-    // own colours. Without these they fell to the unknown look (magenta),
-    // as a Pathfinder Coat in Act 2 did (Guy 2026-12-12).
-    // Quest items (Kabala Clan Relic, Book of Specialisation...) and the
-    // Sanctum keys always show, in the reference filter's quest look.
+    // own colours. Without these they fell to the unknown look (magenta), as
+    // a Pathfinder Coat in Act 2 did. Quest items (Kabala Clan Relic, Book
+    // of Specialisation...) and the Sanctum keys always show, in the
+    // reference filter's quest look.
     `Show # $type->${OWN_REST_TYPE} $tier->questitems`,
     '\tClass == "Instance Local Items" "Quest Items"',
     '\tSetFontSize 42',

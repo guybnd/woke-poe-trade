@@ -102,7 +102,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const weightChars = ref(0)
   const weightBases = shallowRef<BaseRow[]>([])
   // The strictness level the Gear line follows: the one the Strictness
-  // slider shows (Guy's A, 2026-11-29).
+  // slider shows.
   const levelNow = computed(() => shownLevel(cfg().presets.currency, doc.value?.strictness ?? null))
   // A Gear line saved before it followed Strictness (or brought back by an
   // old share code, undo step or profile) stays where it is at the level the
@@ -147,9 +147,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // The last build had everything the Loot tab's steps need (compose).
   const lootReady = ref(false)
   const prices = useFilterPrices(() => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
-  // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
-  // league's first days every currency shows and Strictness is capped.
-  // PoE 2's keepGameNames, once loaded (see load).
+  // League start mode (league-start.ts): in a new league's first days every
+  // currency shows and Strictness is capped. PoE 2's keepGameNames, once
+  // loaded (see load).
   const gameNames = shallowRef<((d: FilterDoc) => number) | null>(null)
   let keepsBase: ((base: string) => boolean) | null = null
   const startClock = ref(Date.now())
@@ -177,8 +177,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }, { immediate: true })
   // The Loot settings as they apply now: league start mode's cap on.
   const liveCurrency = computed(() => withStart(cfg().presets.currency, startCap.value))
-  // The level the Gear line follows: the one the Strictness slider shows
-  // (Guy's A, 2026-11-29), no stricter than league start mode's cap.
+  // The level the Gear line follows: the one the Strictness slider shows,
+  // no stricter than league start mode's cap.
   const lineLevel = computed(() => shownLevel(startCapped(liveCurrency.value, doc.value?.strictness ?? null), doc.value?.strictness ?? null))
   // Turned off for this league from the chip.
   function leagueStartOff () {
@@ -203,13 +203,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return list.map(m => [m.type, m.base, m.from, m.to])
   }
   // The look strip counts only while it changes something, so saves from
-  // before it existed don't read as changed.
-  // How prices update saves by itself (Guy's pick, 2026-12-23), so it isn't in
-  // here.
-  // as: 'write' is how a save marks them; 'now' lists the same settings in the
-  // order that save had them (a restart or Discard puts them in the usual
-  // order, which isn't a change); 'old' as well, with the choice that save had
-  // counted in (adoptOldSave).
+  // before it existed don't read as changed. How prices update saves by
+  // itself, so it isn't in here. as: 'write' is how a save marks them; 'now'
+  // lists the same settings in the order that save had them (a restart or
+  // Discard puts them in the usual order, which isn't a change); 'old' as
+  // well, with the choice that save had counted in (adoptOldSave).
   type SigAs = 'write' | 'now' | 'old'
   const presetsLikeSave = (saved?: Presets) => {
     const mine = withoutPriceMode(cfg().presets)
@@ -274,8 +272,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (oldSaveChecked) delete cfg().priceTiers
   }
   // woke: until a save records it, an old config counts as saved if its edits
-  // match what the last save wrote.
-  // The slider moved strictness and nothing saved it yet (Guy 2026-11-30).
+  // match what the last save wrote. The slider moved strictness and nothing
+  // saved it yet.
   const levelUnsaved = () => levelsOn(cfg()) && cfg().savedLevel != null && cfg().savedLevel !== cfg().neversink.level
   // The level the loaded base was read at: a save writes that one, even while
   // a newer level is still loading.
@@ -366,8 +364,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
             if (newInGame.value) noteNewFile()
             else toast(`Loot filter saved. ${reloadHint()}`)
           } else if (netWaitsForReload.value && cfg().reloadViaChat && !remindedOfAuto) {
-            // Written by itself (Guy 2026-12-22: "when am I supposed to get a
-            // prompt?"): once, until the game loads it.
+            // Written by itself ("when am I supposed to get a prompt?"):
+            // once, until the game loads it.
             remindedOfAuto = true
             if (newInGame.value) noteNewFile()
             else toast(`${autoNote(autoWhy.value)} ${reloadHint()}`)
@@ -421,10 +419,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Sticky steps (step-hold.ts): the prices items counted at, in their own
   // file. Until it's read, builds don't use it, and don't write it.
   const stepHold = shallowRef<StepHold | null>(null)
-  // PoE 2's held prices are in chaos from 2026-12-19 (loot-numbers2.ts),
-  // marked u: 2. Saved before, they're exalts or 200ths of a divine: dropped, so every item starts
-  // from today's price and no move is made up of the change of unit (with
-  // the steps' reset, Guy's pick move C).
+  // PoE 2's held prices are in chaos from 2026-12-19 (loot-numbers2.ts), marked u: 2. Saved
+  // before, they're exalts or 200ths of a divine: dropped, so every item starts from today's price
+  // and no move is made up of the change of unit (with the steps' reset).
   const holdInUnits = (v: unknown) => !isPoe2Loot() || (v != null && typeof v === 'object' && (v as { u?: unknown }).u === 2)
   // PoE 2's file is its own.
   const holdFile = docStore<StepHold | null>({
@@ -443,7 +440,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const priceReview = shallowRef<PriceReview[]>([])
   const reviewCount = computed(() => cfg().presets.currency.review ? priceReview.value.filter(m => !m.kept && m.snoozed == null).length : 0)
   // What moves next by itself, as the last build of the written filter found
-  // it, and the log of what moved (move-log.ts, Guy's picks 2026-12-22).
+  // it, and the log of what moved (move-log.ts).
   const priceSoon = shallowRef<StepMove[]>([])
   const moveLog = useMoveLog(() => gameCollection('loot-filter'), hostRequest as unknown as (op: string, args: Record<string, unknown>) => Promise<unknown>)
   const logged = (m: Pick<StepMove, 'key' | 'name' | 'cat' | 'from' | 'to' | 'ref' | 'live'>, w: LoggedMove['w'], at: number): LoggedMove =>
@@ -579,8 +576,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     presetList.value = c.presetSig
     statuses.value = cfg().edits.map(e => c.results.get(e.id)!)
     // Our own filter has no NeverSink tiers: a change saved against one never
-    // fits again, so it goes (Guy 2026-11-28: a clean slate, no new homes).
-    // Changes on our own rules (woke->...) stay: those come and go with prices.
+    // fits again, so it goes (a clean slate, no new homes). Changes on our own
+    // rules (woke->...) stay: those come and go with prices.
     const stale = new Set(statuses.value.filter(s => !s.ok && !s.unnamed && !s.edit.type.startsWith('woke->')).map(s => s.edit.id))
     if (stale.size) {
       cfg().edits = cfg().edits.filter(e => !stale.has(e.id))
@@ -718,8 +715,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (mode) c.review = mode
     else delete c.review
   }
-  // How prices update (the Prices tab, Guy's pick 2026-12-23): saved by itself
-  // and at work at once. A step of its own, so Undo takes back only this.
+  // How prices update (the Prices tab): saved by itself and at work at once. A
+  // step of its own, so Undo takes back only this.
   function setPriceMode (mode: ReviewMode) {
     if ((cfg().presets.currency.review ?? false) === mode) return
     settle()
@@ -761,8 +758,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const presets = withoutPriceMode(p)
     return review ? { ...presets, currency: { ...presets.currency, review } } : presets
   }
-  // Back to what the last save wrote (Guy's F1): one step, so Undo brings it
-  // all back. Null when there's no save to go back to.
+  // Back to what the last save wrote: one step, so Undo brings it all back.
+  // Null when there's no save to go back to.
   function discardUnsaved (): (() => void) | null {
     const to = cfg().savedSettings
     if (!to) return null
@@ -810,8 +807,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // A profile switch is under way (switchProfile): strictness waits.
   const switching = ref(false)
   // Switches strictness and saves. Returns Undo, or null if nothing was saved.
-  // hold: the editor's slider (Guy 2026-11-30): loads the level so you see what
-  // it changes, but leaves the file alone; Save + reload or Discard decides.
+  // hold: the editor's slider: loads the level so you see what it changes, but
+  // leaves the file alone; Save + reload or Discard decides.
   let levelSwitch = 0
   async function setLevel (level: number, opts: { auto?: boolean, hold?: boolean, keepMult?: boolean } = {}): Promise<(() => void) | null> {
     const ns = cfg().neversink
@@ -974,8 +971,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const sentOver = ref<string | null>(null)
   // Our copy exists, so /itemfilter has something to load.
   const outputSaved = computed(() => lastSaved.value != null || files.value.some(f => f.name === outputName(cfg())))
-  // An update's new defaults held back by changes of yours (Guy's pick N1):
-  // the dock says so until you save or undo them.
+  // An update's new defaults held back by changes of yours: the dock says
+  // so until you save or undo them.
   const updateWaits = computed(() => Boolean(doc.value) && baseText.value != null && outputSaved.value &&
     baseRankTable().r1.length > 0 && defaultsSig() !== cfg().savedDefaultsSig && userDirty())
 
@@ -1355,8 +1352,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
   let gone = false
   onUnmounted(() => { gone = true; closePopup() })
-  // The steps the game needs first (Guy, 2026-12-23): a pop-up while the
-  // overlay is open, a short note when it can't be clicked.
+  // The steps the game needs first: a pop-up while the overlay is open, a
+  // short note when it can't be clicked.
   function tellNewFile () {
     const name = outputName(cfg())
     const file = unlistedFile(name)
@@ -1406,9 +1403,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
 
   // The no-app copy (noapp.ts): one Strictness looser, in its own file. Never touches your
-  // woke filter or what the game uses (unless use is set). The level you
-  // pick as it is, no league start loosening (Guy's pick, 2026-12-23): the
-  // copy outlives those days.
+  // woke filter or what the game uses (unless use is set). The level you pick as it is, no
+  // league start loosening: the copy outlives those days.
   const exportingNoApp = ref(false)
   async function exportNoApp (pick?: number): Promise<{ name: string, level: number, created: boolean, leagueStart: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null

@@ -2,7 +2,7 @@
   <div :class="$style.page">
     <w-setting-section title="League">
       <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check, market, trade searches and your sales all use this one.'">
-        <!-- One chip row, private leagues included, as in setup (settings polish pick A). -->
+        <!-- One chip row, private leagues included, as in setup. -->
         <league-chips v-if="listIds.length || leagueId" :model-value="leagueId" :leagues="listIds" @update:model-value="leagueId = $event">
           <span v-if="!listIds.length" class="w-dim" :class="$style.small">{{ leagues.isLoading.value ? 'Loading leagues…' : 'Couldn\'t load the league list' }}</span>
           <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
@@ -18,8 +18,8 @@
         <w-select :model-value="config.language" :options="LANGUAGES" @update:model-value="setLanguage($event as Config['language'])" />
       </w-setting-row>
       <p v-else class="w-dim" :class="$style.small" style="margin: 0;" data-qa="poe2-english">{{ profile.name }} is read in English: set the game client to English for price checks.</p>
-      <!-- woke: the log-reading tools only know the English game text (WOKEPOET-91). -->
-      <!-- One line; what the log tools miss is in its "?" (settings polish pick A). -->
+      <!-- woke: the log-reading tools only know the English game text. -->
+      <!-- One line; what the log tools miss is in its "?". -->
       <p v-if="poe1 && config.language !== 'en'" class="text-xs" :class="$style.warnLine" data-qa="log-language-warning">
         <i class="fas fa-exclamation-triangle" /> Log tools read English only
         <w-info :text="LOG_LANGUAGE_HELP" />

@@ -1,5 +1,5 @@
-// Settings polish (WOKEPOET-1097): the updater's status chip, search values
-// per game, and the changed-from-default reset.
+// Settings polish: the updater's status chip, search values per game, and
+// the changed-from-default reset.
 import { describe, it, expect } from 'vitest'
 import { hostLine } from '@/web/woke/settings/update-check'
 import { searchValue } from '@/web/woke/settings/search-values'

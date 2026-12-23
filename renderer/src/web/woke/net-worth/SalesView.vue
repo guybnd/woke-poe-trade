@@ -63,8 +63,8 @@
 </template>
 
 <script setup lang="ts">
-// The Sales view (pick C): your sales for a range, a ranked bar per type that
-// filters the table under it, and every sale kept.
+// The Sales view: your sales for a range, a ranked bar per type that filters
+// the table under it, and every sale kept.
 import { computed, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WLineActs, vItemTip } from '../ui'
 import ReadProgress from './ReadProgress.vue'
@@ -168,7 +168,7 @@ watch(types, (list) => { if (type.value && !list.some(t => t.id === type.value))
 .bars { display: flex; flex-direction: column; padding: 4px var(--w-pad); border-bottom: 1px solid var(--w-line); }
 .bar { display: grid; grid-template-columns: 10em minmax(0, 1fr) 5.5em 2.5em; gap: 8px; align-items: center; width: 100%; padding: 2px 4px; font-size: var(--w-fs-sm); color: var(--w-fg); text-align: left; border-radius: var(--w-r-sm); cursor: pointer; }
 .bar:hover { background: var(--w-panel-2); }
-/* Each type shows its best sale's art (Guy 2026-11-25: icons on chips). */
+/* Each type shows its best sale's art (icons on chips). */
 .typeIcon { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .bar i { display: block; height: 8px; min-width: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--w-gold) 50%, transparent), var(--w-gold)); }
 .bar b { text-align: right; font-weight: 500; color: var(--w-gold); }

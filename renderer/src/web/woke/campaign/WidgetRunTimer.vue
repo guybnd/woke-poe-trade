@@ -42,7 +42,7 @@
             <span class="w-dim">Zone <span class="w-num" style="color: var(--w-fg);">{{ formatClock(total - run.zoneSinceMs) }}</span></span>
           </template>
         </template>
-        <!-- Not started: a stopwatch and the zone it starts in (pick R5). -->
+        <!-- Not started: a stopwatch and the zone it starts in. -->
         <span v-else class="flex items-center gap-2" :title="`Campaign timer: starts on ${R.startZone}`" data-testid="run-timer-idle">
           <i class="fas fa-stopwatch w-faint" />
           <span :class="$style.where" class="w-head-font w-dim w-trunc">{{ cap(R.startZone) }}</span>
@@ -85,8 +85,8 @@
           <WTabs v-model="tab" :options="tabOptions" />
         </template>
 
-        <!-- Leave town and hideout, or AFK, time out of every time here (pick T1):
-             Splits and Timeline alike. Lit with a tick: counted. Struck out: left out. -->
+        <!-- Leave town and hideout, or AFK, time out of every time here: Splits and
+             Timeline alike. Lit with a tick: counted. Struck out: left out. -->
         <template v-if="tab === 'splits' || tab === 'timeline' || reviewRun">
           <div :class="$style.leave" data-testid="run-timer-leave" data-goto-spot="leave-out">
             <span class="w-faint">Count</span>
@@ -156,7 +156,7 @@
             <div class="w-row w-row--head" :class="$style.histGrid">
               <span>Character</span><span class="text-right">Time</span><span class="text-right">Date</span><span />
             </div>
-            <!-- Finished runs read as a list of times; quit runs fold below (pick R4). -->
+            <!-- Finished runs read as a list of times; quit runs fold below. -->
             <!-- Past runs (pick t5 A): gold PB seal and time, a race flag on the
                  run you race, the act a run was quit in as a chip. Remove is in
                  the hover ⋯ and the row's right-click menu. -->
@@ -184,7 +184,7 @@
 
         <template v-if="reviewRun" #footer>
           <WBackLink to="Runs" @back="reviewId = null" />
-          <!-- The same marks as the Past runs rows (one look for PB and racing, pick R2). -->
+          <!-- The same marks as the Past runs rows (one look for PB and racing). -->
           <span v-if="pb?.id === reviewRun.id" class="ml-auto" :class="$style.pbSeal" title="Personal best">PB</span>
           <span v-else-if="cmp?.id === reviewRun.id" class="ml-auto w-dim" title="Racing this run"><i :class="$style.raceFlag" class="fas fa-flag-checkered" /> Racing</span>
           <button v-else-if="R.isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
@@ -305,7 +305,7 @@ const reviewRun = computed(() => tab.value === 'history' && reviewId.value != nu
   : null)
 // What's new's Show me: the Timeline of the run you're on, else Past runs.
 useGoto(props.config, 'woke-run-timer', {
-  // The Campaign card's Splits and Runs buttons (pick B).
+  // The Campaign card's Splits and Runs buttons.
   splits: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'splits' },
   history: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'history' },
   // The Town and AFK switches sit at the top of Splits, which the line opens.
@@ -706,14 +706,14 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 /* The ⋯ keeps its column: hidden until the row is hovered, so nothing moves. */
 .rowMore { visibility: hidden; }
 [data-run-row]:hover .rowMore, [data-run-row]:focus-within .rowMore, .rowMore[aria-expanded="true"] { visibility: visible; }
-/* A best-ever split (pick R2). */
+/* A best-ever split. */
 .crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
 .leave { display: flex; align-items: center; gap: 5px; padding: 6px var(--w-pad) 0; font-size: var(--w-fs-sm); }
 .tilde { margin-right: 2px; color: var(--w-faint); cursor: help; }
 .chipOut { text-decoration: line-through; opacity: 0.55; }
 .leaveNote { padding: 3px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
-/* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
+/* Paused: an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }
 .paused .time { opacity: 0.5; }
 .pauseMark { margin-left: 6px; font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-warn); }

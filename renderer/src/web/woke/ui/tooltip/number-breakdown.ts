@@ -1,10 +1,10 @@
-// How a tooltip's big numbers are made (Guy's pick, 20 Dec): with Alt held,
-// hovering Armour, Evasion, Energy Shield, Ward or a weapon's Physical Damage
-// shows its base, the flat the item's mods add, and the increased from its
-// mods and quality, ending on the number the game shows. The base is worked
-// back from that number, so the steps always add up to it, and the base
-// item's own roll range is shown beside it when known. Pure: GameTooltip.vue
-// draws it. Both games word these mods the same way.
+// How a tooltip's big numbers are made: with Alt held, hovering Armour,
+// Evasion, Energy Shield, Ward or a weapon's Physical Damage shows its base,
+// the flat the item's mods add, and the increased from its mods and quality,
+// ending on the number the game shows. The base is worked back from that
+// number, so the steps always add up to it, and the base item's own roll
+// range is shown beside it when known. Pure: GameTooltip.vue draws it. Both
+// games word these mods the same way.
 //
 // Quality is its own multiplier in both games, not added to the increased:
 // checked on live listings 20 Dec (PoE 2 Morior Invictus, 182 Armour base:

@@ -140,8 +140,8 @@ button.w-chip:hover { color: var(--w-fg); }
   color: var(--w-gold-hi);
   background: var(--w-chip-on);
 }
-/* Price check filter chips: a chip that narrows the search is lit, one that doesn't is dim,
-   so a glance says what the search applies (Guy, 14 Dec). Corr is red, rarity takes its colour. */
+/* Price check filter chips: a chip that narrows the search is lit, one that doesn't is dim, so a
+   glance says what the search applies. Corr is red, rarity takes its colour. */
 :root[data-woke-art] #price-window .filter-name-chips > :is(.w-skin-chip, .filter-name-corrupted):not(.on) {
   color: var(--w-faint);
   border-color: var(--w-chip-line);
@@ -194,9 +194,9 @@ button.w-chip:hover { color: var(--w-fg); }
 }
 .w-seg > button[aria-pressed="true"] { background: var(--w-accent-soft); color: var(--w-accent); }
 
-/* The game looks (T1 "inlaid bronze", Guy 2026-11-29): a thin bronze frame,
-   dark inlays, the picked one lit in gold small caps. Slimmer than the
-   carved plates, still the game's metal. */
+/* The game looks (T1 "inlaid bronze"): a thin bronze frame, dark inlays,
+   the picked one lit in gold small caps. Slimmer than the carved plates,
+   still the game's metal. */
 :root[data-woke-art] .w-seg {
   gap: 0;
   padding: 1px;
@@ -228,8 +228,8 @@ button.w-chip:hover { color: var(--w-fg); }
   box-shadow: none;
   border-image: none;
 }
-/* The picked switch wears the open tab's glowing bar (Guy's pick: switches stay
-   buttons, with the tab style's glow). */
+/* The picked switch wears the open tab's glowing bar (switches stay buttons,
+   with the tab style's glow). */
 :root[data-woke-art] .w-seg > button:is([aria-pressed="true"], [aria-checked="true"])::after {
   content: '';
   position: absolute;
@@ -286,10 +286,9 @@ button.w-chip:hover { color: var(--w-fg); }
 }
 
 /* ---------- Tabs ---------- */
-/* The game looks (Guy's pick B, WOKEPOET-1052): small caps text on a hairline
-   rule, the open tab lit with a short glowing bar under it. Bronze and gold in
-   PoE 1, cold steel with PoE 2's art. Hover brightens
-   the text only, so nothing moves. */
+/* The game looks: small caps text on a hairline rule, the open tab lit with a
+   short glowing bar under it. Bronze and gold in PoE 1, cold steel with PoE
+   2's art. Hover brightens the text only, so nothing moves. */
 :root {
   --w-tab-txt: #a38d6d;
   --w-tab-hi: #ffe2a0;
@@ -337,8 +336,8 @@ button.w-chip:hover { color: var(--w-fg); }
   background: linear-gradient(90deg, transparent, var(--w-tab-edge) 20%, var(--w-tab-hi) 50%, var(--w-tab-edge) 80%, transparent);
   box-shadow: 0 0 8px var(--w-tab-glow);
 }
-/* One lit bar for the row, gliding to the open tab (WTabs, pick C, 22 Dec). Until
-   it's placed, each open tab keeps its own ::after. */
+/* One lit bar for the row, gliding to the open tab (WTabs). Until it's placed,
+   each open tab keeps its own ::after. */
 .w-tab-lit { display: none; }
 :root[data-woke-art] .w-tabs[data-w-marker] > .w-tab-lit {
   display: block;

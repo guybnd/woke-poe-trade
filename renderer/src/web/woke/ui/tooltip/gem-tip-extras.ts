@@ -1,7 +1,6 @@
-// What a gem's tooltip adds (Guy's pick I5 in the tooltip audit, 2026-11-25):
-// the prices of its versions on poe.ninja, level and quality, and one line on
-// where to get it (quest, vendor, transfigure, drop). Pure: item-tip.ts passes
-// the data. Loaded on the first gem hover.
+// What a gem's tooltip adds: the prices of its versions on poe.ninja, level
+// and quality, and one line on where to get it (quest, vendor, transfigure,
+// drop). Pure: item-tip.ts passes the data. Loaded on the first gem hover.
 import { gemDrop } from '../../search/lookups/gem-drops'
 import { transfiguredBase } from '../../search/lookups/gems'
 import type { GemTable } from '../../search/lookups/gems'

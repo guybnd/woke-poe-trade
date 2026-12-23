@@ -44,7 +44,7 @@ export function getDetailsId (item: ParsedItem): NinjaRow | undefined {
   if (isValuableBasetype(item)) return baseRow(item)
   // The ScryingOrb list (PoE 1) is one row per map area, named by the area
   // alone ("Desert Spring"). Every name is an area's and none is an item's
-  // (Covens, 2026-12-20), so an area with no row finds none.
+  // (Covens), so an area with no row finds none.
   if (info.refName === 'Scrying Orb' && item.mapArea && !isPoe2Data()) {
     return { ns: 'ITEM', name: item.mapArea.refName, variant: undefined }
   }

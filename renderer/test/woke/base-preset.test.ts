@@ -87,7 +87,7 @@ describe('Base step', () => {
     expect(flat(stats).every(f => f.disabled)).toBe(true)
   })
 
-  // The one level chip shows item level or the requirement, never both on (Guy's pick C, 22 Dec).
+  // The one level chip shows item level or the requirement, never both on.
   it('turns the level requirement off and back on with a second click', () => {
     const { item, filters, stats } = setup(HUNTER_GLOVES)
     filters.requiredLevel!.disabled = false

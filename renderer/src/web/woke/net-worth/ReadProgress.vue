@@ -1,6 +1,6 @@
 <template>
-  <!-- A read in progress (polish pick A): the label and "3 / 12" over a lit bar,
-       or, on a window that already shows numbers, just a thin bar under them. -->
+  <!-- A read in progress: the label and "3 / 12" over a lit bar, or, on a window
+       that already shows numbers, just a thin bar under them. -->
   <div :class="[$style.read, thin ? $style.thin : $style.full]" role="progressbar" :aria-label="label"
     :aria-valuemin="0" :aria-valuemax="total ?? undefined" :aria-valuenow="done ?? undefined" data-read-progress>
     <div :class="$style.head">

@@ -7,5 +7,5 @@ import { installFoldGlide } from './motion'
 
 installNumberWheel()
 installTitleTips()
-// Folds glide open and shut (pick B, 22 Dec).
+// Folds glide open and shut.
 installFoldGlide()

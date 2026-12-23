@@ -1,5 +1,5 @@
 /*
- * The game look (pick S3 + T1, WOKEPOET-181), page-wide: Fontin is the reading
+ * The game look, page-wide: Fontin is the reading
  * face from 13px up, numbers stay Inter with even-width digits, corners are 2px,
  * rows part with gold lines that fade at both ends. Its tokens are in theme.css,
  * controls in controls.css, the window art in the poe-*.css files.

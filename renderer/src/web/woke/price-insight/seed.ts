@@ -1,7 +1,7 @@
 // The price check's list of valuable mods: which mods its price drivers test
-// first, and (Guy's pick W1, 2026-11-28) which mods score identified gear in
-// the loot filter's Rare weights. Kept apart from drivers.ts so the loot
-// filter reads it without the trade search code.
+// first, and which mods score identified gear in the loot filter's Rare
+// weights. Kept apart from drivers.ts so the loot filter reads it without
+// the trade search code.
 import { shallowRef, watch } from 'vue'
 
 // Matched case-insensitively as a substring of the stat's reference text,

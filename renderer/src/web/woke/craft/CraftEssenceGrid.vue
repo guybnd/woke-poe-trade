@@ -1,8 +1,8 @@
 <template>
-  <!-- Essences under the card (Guy, 17 Dec, pick A): one row per type, its
-       ranks left to right, real icons. Ranks this item can't take now are dim.
-       Guy, 19 Dec (pick A): numbered rank heads, Prefixes then Suffixes under
-       their own headings, one-rank essences in one row of their own. -->
+  <!-- Essences under the card: one row per type, its ranks left to right, real
+       icons. Ranks this item can't take now are dim. Numbered rank heads,
+       Prefixes then Suffixes under their own headings, one-rank essences in
+       one row of their own. -->
   <div :class="[$style.box, lit && $style.lit]" data-craft-essence-grid>
     <div :class="$style.head" data-craft-fold @click="emit('fold')">
       <WFoldCaret :open="open" />

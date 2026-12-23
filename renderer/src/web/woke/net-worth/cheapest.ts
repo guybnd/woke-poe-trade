@@ -1,12 +1,11 @@
-// "Still cheapest?" on Net worth › Listed (WOKEPOET-535): on a click, one
-// trade search for one of your listings, instant buyout only, cheapest
-// first, and one fetch of the ten cheapest. The row then says where your ask
-// ranks among other sellers' and what the cheapest asks.
+// "Still cheapest?" on Net worth › Listed: on a click, one trade search for
+// one of your listings, instant buyout only, cheapest first, and one fetch
+// of the ten cheapest. The row then says where your ask ranks among other
+// sellers' and what the cheapest asks.
 //
-// Only on a click (Guy's rule: no trade search he didn't ask for). A check
-// belongs to the asking price it was made at: a reprice makes it old.
-// Rare gear has no check: a search by name can't compare rares.
-// Pure: no Vue, no IO.
+// Only on a click (no trade search he didn't ask for). A check belongs to
+// the asking price it was made at: a reprice makes it old. Rare gear has no
+// check: a search by name can't compare rares. Pure: no Vue, no IO.
 import type { Listing } from './faustus'
 import { ROLLED_UNIQUES } from './pending'
 import { saleType } from './sales'

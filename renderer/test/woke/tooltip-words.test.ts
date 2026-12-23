@@ -1,6 +1,6 @@
-// Guy's tooltip colour picks (2026-12-19, WOKEPOET-1076): coloured words and
-// rolls (element-words.ts), buff keywords (keywords.ts BUFFS) and gear-group
-// tags (gear-groups.ts), checked with real text from each game.
+// Guy's tooltip colour picks: coloured words and rolls (element-words.ts),
+// buff keywords (keywords.ts BUFFS) and gear-group tags (gear-groups.ts),
+// checked with real text from each game.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

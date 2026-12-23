@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: every message here is a one-line banner in the game look (Guy's
-       pick 6 A, 2026-12-20): amber for a notice, red for a failure. -->
+  <!-- woke: every message here is a one-line banner in the game look: amber
+       for a notice, red for a failure. -->
   <WBanner v-if="updateInfo" tone="warn" :class="$style.banner" data-testid="update-notice">
     {{ updateInfo.str1 }} <span :class="$style.dim">{{ updateInfo.str2 }}</span>
   </WBanner>

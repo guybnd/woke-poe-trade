@@ -79,7 +79,7 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
   await expect(source).toHaveText('XIII')
   await expect(source).toHaveAttribute('title', 'Cut from an Uncut Skill Gem of level 13 or higher')
   await expect(source.locator('img.w-game-icon')).toBeVisible()
-  // Readable in words too: the hover tooltip ignores the mouse, so the badge's title never shows (Guy, 13 Dec, pick A).
+  // Readable in words too: the hover tooltip ignores the mouse, so the badge's title never shows.
   await expect(gemTip).toContainText('Cut from an Uncut Skill Gem of level 13 or higher')
   await overlay.page.waitForTimeout(500)
   await overlay.snap('poe2 gem tooltip')
@@ -133,9 +133,9 @@ test("the tree button draws PoE 2's tree with the build's points", async ({ over
   const canvas = tree.locator('canvas[data-art]')
   await expect(canvas).toHaveAttribute('data-art', 'ready')
   const box = (await canvas.boundingBox())!
-  // Hovering and a short pan move the drawn picture: the tree isn't drawn
-  // again (a redraw per mouse move froze the overlay, 13 Dec).
-  // The ascendancy's picture in the middle has arrived (it draws the tree again).
+  // Hovering and a short pan move the drawn picture: the tree isn't drawn again
+  // (a redraw per mouse move froze the overlay). The ascendancy's picture in the
+  // middle has arrived (it draws the tree again).
   await expect(canvas).toHaveAttribute('data-middle', 'ready')
   await overlay.page.waitForTimeout(400)
   const draws = Number(await canvas.getAttribute('data-draws'))
@@ -200,8 +200,8 @@ test("the Character tab compares the build with your character's PoB import", as
   await expect(detail).toContainText('Gale Stride')
   await expect(detail.getByText('Decree of Flight').first()).toBeVisible()
   await expect(detail.locator('[title="Missing on your character"]').filter({ hasText: 'Controlled Destruction' })).toBeVisible()
-  // Resists and attributes from PoB's numbers (Guy's pick B): the import is
-  // short on Cold and Intelligence; Next to buy lists the other legs.
+  // Resists and attributes from PoB's numbers: the import is short on Cold
+  // and Intelligence; Next to buy lists the other legs.
   const def = detail.getByTestId('poe2-char-defences')
   await expect(def).toContainText('68%')
   await expect(detail.getByText('need 150 Intelligence, you have 140')).toBeVisible()

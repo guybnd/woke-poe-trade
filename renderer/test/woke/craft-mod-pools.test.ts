@@ -1,6 +1,6 @@
-// Craft's stacked mod lists (Guy, 16 Dec): the mods a PoE 2 rune unlocks
-// ("Can roll Soul modifiers"), each pool with the rune it needs, and the
-// tier a click adds. PoE 1 has no such pools. Both games.
+// Craft's stacked mod lists: the mods a PoE 2 rune unlocks ("Can roll Soul
+// modifiers"), each pool with the rune it needs, and the tier a click adds.
+// PoE 1 has no such pools. Both games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

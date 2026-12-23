@@ -187,7 +187,7 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .wide { overflow-x: auto; }
 .numeric th { vertical-align: bottom; line-height: 1.2; }
 .worded { cursor: help; }
-/* A gem line's own wording as its column head, wrapped (Guy, 13 Dec). */
+/* A gem line's own wording as its column head, wrapped. */
 .numeric th.worded { white-space: normal; min-width: 5.5em; max-width: 11em; }
 .hpre { display: block; font-size: var(--w-fs-sm); opacity: 0.7; }
 .hsub { display: block; font-family: var(--w-num); font-size: var(--w-fs-sm); font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--w-gold); white-space: normal; }

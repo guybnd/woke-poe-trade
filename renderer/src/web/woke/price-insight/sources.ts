@@ -120,7 +120,7 @@ export function buildBlend (input: BlendInput): Blend {
       high: input.mine.chaos,
       mid: input.mine.chaos,
       // Shown for reference, never counted: an earlier check that was wrong
-      // would otherwise keep feeding today's price (veteran critique, pick B1).
+      // would otherwise keep feeding today's price (veteran critique).
       weight: 0,
       note: days > MINE_MAX_DAYS ? 'Your earlier check of the same search' : 'Your earlier check of the same search, for reference'
     })
@@ -156,7 +156,7 @@ export type HeadlineFrom = 'listings' | 'blend' | 'buyout'
 export function headlinePrice (blend: Blend, insight: Insight): { chaos: number, from: HeadlineFrom } | null {
   if (insight.range && insight.confidence === 'high') return { chaos: insight.range.fair, from: 'listings' }
   // Thin listings: a price anyone can buy at right now beats a blend nobody
-  // asked for (veteran critique, pick B1). poe.ninja sits beside it.
+  // asked for (veteran critique). poe.ninja sits beside it.
   if (insight.range && insight.buyout != null) return { chaos: insight.buyout, from: 'buyout' }
   if (blend.fair != null) {
     // Nobody pays more than an instant buyout that's sitting there, whatever other sources say.

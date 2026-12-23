@@ -142,9 +142,9 @@ export function clockTime (ts: number): string {
   return formatTimeOfDay(ts)
 }
 
-// A map's pace against your usual time for it (Guy's pick a3 A, 2026-12-20):
-// green when faster, amber when slower, and a hairline bar from your usual
-// (a tick in the middle) to this run. Within PACE_EVEN of the usual it reads even.
+// A map's pace against your usual time for it: green when faster, amber when
+// slower, and a hairline bar from your usual (a tick in the middle) to this run.
+// Within PACE_EVEN of the usual it reads even.
 export const PACE_EVEN = 0.05
 export type PaceTone = 'fast' | 'slow' | 'even'
 export interface MapPace {

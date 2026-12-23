@@ -1,8 +1,8 @@
 // How many of an item the last stash read holds, for the tooltip's "You have
-// 34" (Guy's pick I9 in the tooltip audit, 2026-11-25). From Net worth's
-// cached read: no request to the game's site. Nothing without a read.
-// PoE 2 (pick "youhave"): stash sync's public tabs, the file main keeps (no
-// site call either), so it counts only what your public tabs hold.
+// 34". From Net worth's cached read: no request to the game's site. Nothing
+// without a read. PoE 2 (pick "youhave"): stash sync's public tabs, the file
+// main keeps (no site call either), so it counts only what your public tabs
+// hold.
 import { AppConfig } from '@/web/Config'
 import { isPoe2Data } from '@/assets/data'
 import { hostRequest } from '../../shared/host'

@@ -1,8 +1,8 @@
 // When the price check can't build an item's rows, it shows the error box with
-// the item's text, never the previous item's rows (Guy, 2026-12-19: The Taming
-// in PoE 2 kept The Searing Touch's name and mods; that cause was fixed in PR
-// 1716, this guards the whole kind). CheckedItem reads a test flag that makes
-// the row build throw.
+// the item's text, never the previous item's rows (The Taming in PoE 2 kept
+// The Searing Touch's name and mods; that cause was fixed in PR 1716, this
+// guards the whole kind). CheckedItem reads a test flag that makes the row
+// build throw.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 

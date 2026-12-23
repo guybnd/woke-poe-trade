@@ -6,12 +6,12 @@
        needle for the bias), why, every unique the base can be, and what
        decides. -->
   <div v-if="it" ref="cardEl" :class="$style.card" tabindex="-1" :data-currency-card="it.name">
-    <!-- Guy's layout A (2026-11-30): the rule path, every level, a dot where
-         one is Custom; then the row's own line: Show it, the label, where it
-         lands, the price. -->
+    <!-- Guy's layout A: the rule path, every level, a dot where one is
+         Custom; then the row's own line: Show it, the label, where it lands,
+         the price. -->
     <div :class="$style.crumb" role="group" aria-label="What your changes cover" data-currency-card-rule>
       <span :class="[$style.cr, $style.ro]" title="All loot: its steps and Strictness change on the Loot tab" data-currency-card-level="all"><i class="fas fa-lock" aria-hidden="true" /> All loot</span>
-      <!-- A page and section of one name (Uniques › Uniques) read once (Guy 2026-12-16). -->
+      <!-- A page and section of one name (Uniques › Uniques) read once. -->
       <template v-if="pageName !== catName || pageCustom">
       <span class="w-faint">›</span>
       <span :class="[$style.cr, $style.ro]" :title="`${pageName}: its steps change on the Loot tab${pageCustom ? ' (Custom)' : ''}`" data-currency-card-level="page">{{ pageName }}<i v-if="pageCustom" :class="$style.dot" aria-label="Custom" /></span>
@@ -56,8 +56,8 @@
         :bar-attrs="{ 'data-currency-card-bar': '', onPointerdown: dragStart, onPointermove: dragMove, onPointerup: dragEnd, onPointercancel: dragCancel }" />
       <WInfo :class="$style.rulerInfo" :text="RULER_HELP" />
     </div>
-    <!-- The flags (Guy 2026-11-30): an icon each, lit when set, the sentence
-         on hover; the same on the Loot row editor. -->
+    <!-- The flags: an icon each, lit when set, the sentence on hover; the
+         same on the Loot row editor. -->
     <div :class="$style.under" data-currency-card-flags>
         <button v-if="LV_KINDS.has(kindOf(it.cat))" type="button" :class="[$style.flag, { [$style.flagOn]: !!lvCurrencyOf(cfg, it.name) }]" :aria-pressed="!!lvCurrencyOf(cfg, it.name)"
           :title="`Levelling: ${it.name} shows as at least ${lvStep() === 1 ? 'Small' : 'Normal'} below maps${lvCurrencyOf(cfg, it.name) ? '' : ' (off: click to set)'}`" aria-label="Levelling" data-currency-card-levelling
@@ -83,8 +83,8 @@
     </div>
     <StyleEditor v-if="lookOpen && level === 'item'" kind="item" :class="$style.look" :look="{ ...stepLookNow, ...edit.look }" :base="stepLookNow" :preview-text="it.name" :scope="`${it.name} only`" back-to="its step's look" :custom="!!edit.look && Object.keys(edit.look).length > 0"
       @patch="p => put({ look: { ...edit.look, ...p } })" @reset="put({ look: undefined })" />
-    <!-- The section's own look (Guy 2026-11-30): every item in it that has no
-         look of its own follows it, Small to Big. -->
+    <!-- The section's own look: every item in it that has no look of its own
+         follows it, Small to Big. -->
     <StyleEditor v-else-if="lookOpen && !normalMap" kind="section" :class="$style.look" :look="sectionLook(it.cat, cfg, secAfterLook)" :drawn="secAfterLook" :base="secBaseLook" :preview-text="it.name" :scope="`every item in ${catName}`" :back-to="write.sectionBackTo(cfg, it.cat)" :custom="secLook"
       data-currency-card-sec-look @patch="setSecLook" @reset="setSecLook(null)" />
 
@@ -154,9 +154,9 @@ const props = defineProps<{
   row: CurrencyItem
 }>()
 
-// Show it is one dropdown chip (Guy's M2, 2026-11-30): By price estimate,
-// Always show, Always hide, as on the Loot tab; on the item, Always show at a
-// step you pick too ("Always show · Big").
+// Show it is one dropdown chip: By price estimate, Always show, Always hide,
+// as on the Loot tab; on the item, Always show at a step you pick too
+// ("Always show · Big").
 const chipOptions = computed<ChipOption[]>(() => level.value !== 'item' ? SECTION_MODES : [
   ...SECTION_MODES,
   ...([1, 2, 3, 4, 5] as const).map(n => ({ value: `always:${n}`, label: `Always show · ${CSTEP_NAMES[n]}`, desc: `Always looks ${CSTEP_NAMES[n]}, whatever the price.`, icon: 'fas fa-eye', dot: stepCss(n).background }))
@@ -199,8 +199,8 @@ const raw = computed(() => props.row)
 const itemName = computed(() => raw.value.name)
 const { edit, it, base, eff, itemPct, secPct, ownRuler, dragging, liveMult, catName, secMode, fixed, mode, stacks, off, now, starts, cut, offWho, slotFloor, stepAt, liveWorth, shown, pileStep, isFaint, normalMap, layer, verdict, whyLine, decides } =
   useLootAnswer(props.store, cfg, raw, ref(1), { item: dragItem, sec: dragSec })
-// The level the card changes (Guy's M4): this item, or its whole section,
-// picked on the rule path.
+// The level the card changes: this item, or its whole section, picked on
+// the rule path.
 const level = ref<'item' | 'sec'>('item')
 function setSecMode (v: string) {
   const cat = it.value?.cat
@@ -220,8 +220,8 @@ function setAt (v: string) {
 }
 const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price while the size cut is on (Loot › Size cut).` : '')
 const stackable = computed(() => (it.value?.full ?? 1) > 1 && edit.value.step == null)
-// What each part of the label says (Guy 2026-11-29, idea 9): the step and
-// price, the section on the edge, the text and the map icon.
+// What each part of the label says (idea 9): the step and price, the
+// section on the edge, the text and the map icon.
 const cardParts = computed<LabelPart[]>(() => {
   const i = it.value
   if (!i) return []
@@ -263,12 +263,12 @@ const rows = computed<Row[]>(() => {
     }
   })
 })
-// The one ruler (Guy's R1): each step as wide as its price range, in its
-// label look, the prices under the joins.
+// The one ruler: each step as wide as its price range, in its label look,
+// the prices under the joins.
 const sc = computed(() => scaleOf(starts.value))
-// Every step in one tile, left to right, no gaps (Guy 2026-11-30): Faint,
-// the steps Strictness squeezes out side by side under the line, then the
-// steps that show; prices map onto the tiles (price-scale.ts tilesOf).
+// Every step in one tile, left to right, no gaps: Faint, the steps
+// Strictness squeezes out side by side under the line, then the steps that
+// show; prices map onto the tiles (price-scale.ts tilesOf).
 const rulerEl = ref<{ barEl: HTMLElement | null } | null>(null)
 const barW = ref(420)
 let barRo: ResizeObserver | null = null
@@ -337,8 +337,8 @@ const otherWorth = computed(() => {
   if (!i) return 0
   return pileWorth({ chaos: base.value * liveMult.value * sizeCutNow(i, eff.value), full: i.full }, otherN.value, eff.value.from[1])
 })
-// The needles' tags (Guy 2026-11-30): the item's own icon and the count,
-// then the chaos icon and the price; no words.
+// The needles' tags: the item's own icon and the count, then the chaos icon
+// and the price; no words.
 const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const name = it.value?.bt ?? it.value?.name
@@ -371,9 +371,8 @@ const itemCustom = computed(() => Object.keys(edit.value).length > 0)
 const biasTip = computed(() => `Price bias: ${level.value === 'item' ? it.value?.name : `every item in ${catName.value}`} counts at ${livePct.value}% of its price${livePct.value === 100 ? '' : ' (Custom)'}. Drag the needle to change it`)
 const setMapNormal = (v: string) => { write.setMapNormal(cfg.value, v) }
 // What the rule path's level shows on Show it: its own say, or (the item)
-// its section's while it has none.
-// All loot hides it: "Hidden" says why on hover and opens the Loot tab
-// (Guy 2026-11-28: no separate All loot line).
+// its section's while it has none. All loot hides it: "Hidden" says why on
+// hover and opens the Loot tab (no separate All loot line).
 const verdictTip = computed(() => `${whyLine.value ? `${whyLine.value}. ` : ''}Set by ${decides.value}.`)
 const allHides = computed(() => layer.value === 'all' && shown.value === 0 && verdict.value === 'Hidden')
 const levelMode = computed(() => level.value === 'sec' || (mode.value === 'auto' && !edit.value.priced) ? secMode.value : mode.value)
@@ -387,7 +386,7 @@ const priceFrom = computed(() => {
   if (n) return `of ${n} unique${n === 1 ? '' : 's'}`
   return raw.value?.none ? 'not on poe.ninja' : raw.value?.why ? 'base price' : raw.value?.est ? 'a guess' : 'poe.ninja'
 })
-// Your own price, typed where the price is (Guy 2026-11-28).
+// Your own price, typed where the price is.
 const typing = ref(false)
 const priceDraft = ref('')
 const priceEl = ref<HTMLInputElement | null>(null)
@@ -409,8 +408,8 @@ function savePrice () {
   if (next !== 'keep') put({ price: next == null ? undefined : lootFromShown(next, openedUnit.value) })
 }
 
-// The bias, set by dragging the needle (Guy's M4): for the item, or its
-// section when the rule path is on it. 20% to 300%, in 5s, on release.
+// The bias, set by dragging the needle: for the item, or its section when
+// the rule path is on it. 20% to 300%, in 5s, on release.
 const biasOn = computed(() => markAt.value != null && fixed.value == null && edit.value.step == null && secMode.value !== 'off' &&
   (level.value === 'item' ? mode.value === 'auto' : !ownRuler.value))
 const canDrag = biasOn
@@ -418,10 +417,10 @@ const livePct = computed(() => level.value === 'item' ? dragItem.value ?? itemPc
 // The worth at a spot on the ruler: markAt the other way round.
 const worthAt = (p: number) => tl.value.v(p)
 const held = ref(false)
-// A drag moves by how far the pointer goes, never to it (Guy 2026-11-30: a
-// drag started on the faint needle made the bright one jump there). The
-// bias scales both piles alike, so the needle you grabbed follows the
-// pointer and the other moves with it.
+// A drag moves by how far the pointer goes, never to it (a drag started on
+// the faint needle made the bright one jump there). The bias scales both
+// piles alike, so the needle you grabbed follows the pointer and the other
+// moves with it.
 let dragFrom: { pct: number, v: number, n: number, w: number } | null = null
 function pointerWorth (e: PointerEvent): number | null {
   const el = rulerEl.value?.barEl
@@ -491,8 +490,8 @@ function commitPct (v: number) {
 
 // What the base can be (can-be.ts): the list the Loot tab's row panel shows too.
 const canBe = computed<CanBe[]>(() => canBeRows(it.value?.uniques ?? [], base.value * liveMult.value, liveMult.value, v => stepAt(v * cut.value)))
-// Collecting (Guy's star N): at least Normal at any stack.
-// The look box (the palette flag), on the item.
+// Collecting: at least Normal at any stack. The look box (the palette
+// flag), on the item.
 const lookOpen = ref(false)
 // The section's look: whether it has one, and the step look without it.
 const secLook = computed(() => write.sectionLookSet(cfg.value, it.value?.cat ?? ''))
@@ -549,10 +548,10 @@ function setMode (v: string) {
   else if (v === 'off') put({ step: 0, supply: undefined, priced: undefined })
   else if (v === 'always') put({ step: undefined, supply: 1, priced: undefined })
   // By price estimate on the item: over an Always show or Always hide section
-  // too (Guy 2026-11-30: picking it did nothing while the section was Always).
+  // too (picking it did nothing while the section was Always).
   else put({ step: undefined, supply: edit.value.supply === 1 ? undefined : edit.value.supply, priced: fx != null || secMode.value !== 'auto' ? true : undefined })
 }
-// Both apply on release (Guy: sliders apply when you let go).
+// Both apply on release (sliders apply when you let go).
 function setItemPct (v: number) {
   dragItem.value = null
   put({ mult: v === 100 ? undefined : v / 100 })

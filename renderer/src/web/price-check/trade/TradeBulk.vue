@@ -7,9 +7,9 @@
     <div class="w-pc-toolbar mb-1 flex pl-2 justify-between items-baseline" style="min-height: 1.375rem;">
       <div class="w-pc-matched flex items-center flex-wrap text-gray-500">
         <span v-if="!result" class="text-gray-600">...</span>
-        <!-- woke: which currency's offers show, each with how many there are (Guy, 2026-11-24). -->
+        <!-- woke: which currency's offers show, each with how many there are. -->
         <div v-else :class="$style.seg" role="group" aria-label="Offers in">
-          <!-- PoE 2 adds Exalted, first and the default (Guy's pick P2 A, 2026-12-01). -->
+          <!-- PoE 2 adds Exalted, first and the default. -->
           <button v-for="c in sides" :key="c" type="button" :class="{ [$style.segOn]: selectedCurr === c }" :aria-pressed="selectedCurr === c" :data-bulk-side="c"
             :title="`Offers asking ${CURR_WHAT[c]}: ${result[c].listed.value?.total ?? 'not searched yet, click to search'}`"
             :disabled="!result.asked.includes(c) && !result[c].listed.value" @click="pickCurr(c)">
@@ -17,13 +17,13 @@
           </button>
         </div>
         <span v-if="result" class="ml-1"><online-filter :filters="filters" api="bulk" /></span>
-        <!-- woke: the price check's own chips (a map's Exchange, WOKEPOET-523), there while it loads too. -->
+        <!-- woke: the price check's own chips (a map's Exchange), there while it loads too. -->
         <span class="ml-1"><slot name="chips" /></span>
       </div>
       <trade-links v-if="result"
         :get-link="makeTradeLink" :suggest-name="() => item.info.name" />
     </div>
-    <!-- woke: PoE 2's trade site has almost no online bulk sellers (Guy's pick A, 2026-12-02). -->
+    <!-- woke: PoE 2's trade site has almost no online bulk sellers. -->
     <div v-if="thinNote" class="px-2 mb-1 text-gray-400" data-bulk-thin>{{ thinNote }}</div>
     <div class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
       <table class="w-pc-table w-full" :class="$style.offers">
@@ -62,7 +62,7 @@
                   </div>
                 </td>
                 <td class="px-2 text-right whitespace-nowrap">
-                  <!-- Guy (2026-11-24): pick how many from this seller and whisper them, right on the row. -->
+                  <!-- Pick how many from this seller and whisper them, right on the row. -->
                   <template v-if="canWhisper(r)">
                     <input type="number" :class="$style.amountBox" :min="r.itemAmount" :step="r.itemAmount" :max="maxItems(r)"
                       :value="amountFor(r)" data-bulk-amount :aria-label="`How many from ${sellerName(r)}`"
@@ -227,7 +227,7 @@ function useBulkApi () {
     return { listed: _result, listedLazy, load, failed, loading }
   }
 
-  // woke: an exchange view closed while its search waits its turn sends nothing (WOKEPOET-523).
+  // woke: an exchange view closed while its search waits its turn sends nothing.
   function cancel () { searchId += 1 }
 
   return { error, result, search, cancel }
@@ -294,7 +294,7 @@ export default defineComponent({
     const poe2 = isPoe2Data()
     const sides = bulkSides(poe2)
     const selectedCurr = shallowRef<BulkCurr>(defaultBulkCurr(poe2))
-    // woke: poe.ninja's price in a side's currency, to drop junk asks (WOKEPOET-479, 768).
+    // woke: poe.ninja's price in a side's currency, to drop junk asks (768).
     const poeninja = usePoeninja()
     const { selected: selectedLeague } = useLeagues()
     // One of a side's currency in chaos (unknown: undefined).
@@ -309,7 +309,7 @@ export default defineComponent({
       const rate = currInChaos(curr)
       return rate ? chaos / rate : null
     }
-    // A side's offers without the stray notes far over poe.ninja (Guy's pick Z, WOKEPOET-768).
+    // A side's offers without the stray notes far over poe.ninja.
     const sideOffers = (curr: BulkCurr, listed: readonly PricingResult[]) => dropJunkAsks(listed, ninjaIn(curr))
     // woke: once you pick a currency, the price comparison leaves it alone.
     let userPicked = false
@@ -436,7 +436,7 @@ export default defineComponent({
       amount: bulkAmount,
       each: (r: { exchangeAmount: number, itemAmount: number }) => bulkAmount(r.exchangeAmount / r.itemAmount),
       ageClass: (ms: number | null) => { const tone = ageTone(ms); return tone ? `w-pc-age-${tone}` : undefined },
-      // woke: every price says its currency (WOKEPOET-487).
+      // woke: every price says its currency.
       unitIcon: computed(() => coinSrc(CURR_COIN[selectedCurr.value])),
       unitName: computed(() => CURR_TAG[selectedCurr.value]),
       sides,

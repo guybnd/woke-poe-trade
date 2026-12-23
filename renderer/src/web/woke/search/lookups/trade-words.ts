@@ -1,11 +1,11 @@
-// A trade search from words in Ctrl+Space (Guy's picks, 17 Dec), PoE 1 and
-// PoE 2: "trade ring 70 life 30 fire res", "trade boots 25 ms 40 cold res",
-// "trade headhunter". The words before the first number name the item (a
-// class, a unique or a base); each number and the words after it are a stat
-// with that minimum. "max level 30" keeps to gear a level 30 can wear, "4 links"
-// and "100 dps" are the site's own boxes, and in PoE 2 "breach tablet 10 uses"
-// asks for uses left. Enter opens the trade site. Plain functions, so they test
-// without the palette: the stat data and names come in as functions.
+// A trade search from words in Ctrl+Space, PoE 1 and PoE 2: "trade ring 70 life
+// 30 fire res", "trade boots 25 ms 40 cold res", "trade headhunter". The words
+// before the first number name the item (a class, a unique or a base); each
+// number and the words after it are a stat with that minimum. "max level 30"
+// keeps to gear a level 30 can wear, "4 links" and "100 dps" are the site's own
+// boxes, and in PoE 2 "breach tablet 10 uses" asks for uses left. Enter opens
+// the trade site. Plain functions, so they test without the palette: the stat
+// data and names come in as functions.
 import { parseClass } from './unique-lists'
 import { ITEMS_ITERATOR, STAT_BY_REF_V2, isPoe2Data } from '@/assets/data'
 import { WEAPON } from '@/parser/meta'

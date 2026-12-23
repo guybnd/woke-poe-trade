@@ -1,8 +1,8 @@
 // "Add a mod" puts explicit lines outside the item's mod pool last, under "Not
-// usually on this item" (Guy, 2026-12-22): never hidden, uniques and PoE 1
-// keep the plain order. Pools from data/poe2/explicit-pools.json (game mods by
-// mod id and stat hash). Real items: ArmourHighValueRareItem (rare Soldier
-// Cuirass), RareGoldenTarge, RareBuckler, SvalinnTowerShield (unique).
+// usually on this item": never hidden, uniques and PoE 1 keep the plain order.
+// Pools from data/poe2/explicit-pools.json (game mods by mod id and stat
+// hash). Real items: ArmourHighValueRareItem (rare Soldier Cuirass),
+// RareGoldenTarge, RareBuckler, SvalinnTowerShield (unique).
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -90,9 +90,9 @@ describe('PoE 2: Add a mod orders explicit lines by the item\'s pool', () => {
     expect(explicitPool(FILE, ItemCategory.BodyArmour)!.size).toBeGreaterThanOrEqual(explicitPool(FILE, parseItem(fixture('poe2/ArmourHighValueRareItem.txt')))!.size)
   })
 
-  // Live trade (2026-12-22): Grasping Mail listings carry ring mods (Adds
-  // Physical Damage to Attacks, Mana Regeneration, minion Life) from its
-  // "Can roll Ring Modifiers" implicit. A pool we can't name keeps the plain order.
+  // Live trade: Grasping Mail listings carry ring mods (Adds Physical Damage to
+  // Attacks, Mana Regeneration, minion Life) from its "Can roll Ring Modifiers"
+  // implicit. A pool we can't name keeps the plain order.
   it('a base that can roll ring modifiers adds the ring pool', () => {
     const item = parseItem(fixture('poe2/RareGraspingMail.txt'))
     const pool = explicitPool(FILE, item)!

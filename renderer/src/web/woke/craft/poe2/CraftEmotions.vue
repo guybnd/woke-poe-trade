@@ -1,7 +1,7 @@
 <template>
   <!-- Liquid Emotions under the card: one row per emotion with the mod it adds
-       to this jewel. Grouped by the side it adds to, its grade a tag at the end
-       (Guy, 20 Dec, pick C). Click one to hold it; click the item to use it. -->
+       to this jewel. Grouped by the side it adds to, its grade a tag at the end.
+       Click one to hold it; click the item to use it. -->
   <div :class="[$style.box, lit && $style.lit]" data-craft-emotions>
     <div :class="$style.head" data-craft-fold @click="emit('fold')">
       <WFoldCaret :open="open" />

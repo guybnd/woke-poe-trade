@@ -1,6 +1,6 @@
-// The no-app copy (WOKEPOET-861): the editor's No-app copy button writes the
-// filter one Strictness looser to a file of its own, in PoE 1 (PoE 2 now runs the same editor); and in
-// PoE 1 the dock card offers Rebuild when the saved file's prices are days old.
+// The no-app copy: the editor's No-app copy button writes the filter one Strictness looser to a file
+// of its own, in PoE 1 (PoE 2 now runs the same editor); and in PoE 1 the dock card offers Rebuild
+// when the saved file's prices are days old.
 import fs from 'fs'
 import path from 'path'
 import { test, expect, tempDir } from './harness'
@@ -18,10 +18,10 @@ test('PoE 1: No-app copy writes our filter one looser to its own file', async ({
   const button = page.locator('[data-filter-noapp]')
   await expect(button).toBeEnabled({ timeout: 20_000 })
   await expect(page.locator('[data-filter-noapp-info]')).toBeVisible()
-  // Your Strictness unless you ask for looser (Guy: your filter as it is, by default).
+  // Your Strictness unless you ask for looser (your filter as it is, by default).
   await overlay.snap('no-app copy button')
   await button.click()
-  // Its Strictness, picked as you save it (Guy's pick C).
+  // Its Strictness, picked as you save it.
   await page.getByRole('menuitem', { name: 'One looser (Semi-strict)' }).click()
   const file = path.join(folder, 'Loot filter (offline).filter')
   await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true)

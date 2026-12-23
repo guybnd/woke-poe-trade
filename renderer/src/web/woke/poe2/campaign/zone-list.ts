@@ -1,9 +1,8 @@
-// Zones the game has and the guide doesn't: added to the area list, with no
-// steps. Acts the route has no steps for (Guy's pick, 2026-12-10): 1.0 opened
-// with Acts 5 and 6 and without the interludes, before Exile-UI's guide
-// covered them. Those acts get a plain list of their zones and levels from the game's
-// area table, and the guide's interlude steps go. A route that has the acts
-// replaces the list by itself.
+// Zones the game has and the guide doesn't: added to the area list, with no steps.
+// Acts the route has no steps for: 1.0 opened with Acts 5 and 6 and without the
+// interludes, before Exile-UI's guide covered them. Those acts get a plain list of
+// their zones and levels from the game's area table, and the guide's interlude steps
+// go. A route that has the acts replaces the list by itself.
 import type { Poe2RouteFile } from '.'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 

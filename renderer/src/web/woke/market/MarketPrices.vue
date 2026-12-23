@@ -316,7 +316,7 @@ function exaltFor (r: MarketRow): number | null {
 }
 
 const query = shallowRef('')
-// The player's unit (small-unit.ts), the same in every window (Guy's pick where A, 2026-12-19).
+// The player's unit (small-unit.ts), the same in every window.
 const unit = computed(() => priceUnit.value === 'div' ? 'div' : 'chaos')
 const corrupted = computed({
   get: () => props.config.priceCorrupted ?? 'any',
@@ -379,8 +379,8 @@ function sortBy (sort: MarketSort) {
 // Under 1c it is 'auto', so WPrice's bulk shows "1 div / N" as poe.ninja does.
 function mainUnit (r: MarketRow): 'chaos' | 'div' | 'auto' {
   if (r.chaos < (exaltFor(r) || 1) && divine.value) return 'auto'
-  // Divines from one up, whatever the pick (Guy 2026-12-22); the small unit
-  // stays beside it, faint (subUnit).
+  // Divines from one up, whatever the pick; the small unit stays beside it,
+  // faint (subUnit).
   if (!divine.value || r.name === 'Divine Orb') return 'chaos'
   return unit.value === 'div' || worthADivine(r.chaos, divine.value) ? 'div' : 'chaos'
 }

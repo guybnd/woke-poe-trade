@@ -1,5 +1,5 @@
 <template>
-  <!-- "Filter: ✓" or "Filter: ✗" (Guy, 16 Dec): the menu goes to its rule. -->
+  <!-- "Filter: ✓" or "Filter: ✗": the menu goes to its rule. -->
   <component :is="hasMenu ? 'button' : 'span'" v-if="verdict && mark" :type="hasMenu ? 'button' : undefined"
     :class="[$style.mark, verdict.tone === 'bad' && $style.bad]" :aria-haspopup="hasMenu ? 'menu' : undefined"
     :title="verdict.title" aria-label="Loot filter: go to rule"

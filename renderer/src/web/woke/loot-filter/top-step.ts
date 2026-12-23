@@ -1,7 +1,7 @@
 // The top step (Beam) of every score-filter class: red text on white, the
 // classic chase look, with the border, beam and minimap icon in the class's
-// own colour so you can tell a mirror from a Headhunter at a glance
-// (Guy's pick T2, 2026-11-27). Currency is the classic all-red one.
+// own colour so you can tell a mirror from a Headhunter at a glance.
+// Currency is the classic all-red one.
 import { act as a } from './filter-parts'
 import type { FilterAction } from './parse'
 

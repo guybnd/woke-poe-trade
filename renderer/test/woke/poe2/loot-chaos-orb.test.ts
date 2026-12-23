@@ -1,7 +1,7 @@
-// The PoE 2 Loot tab counts in chaos, like PoE 1 (Guy 2026-12-19), with its
-// numbers in one place (loot-numbers2.ts). A Chaos Orb is 1, so it shows
-// as Decent on currency's own steps, not hidden under the line, as it was
-// when the tab counted two-hundredths of a divine and read it as 1.3 ex.
+// The PoE 2 Loot tab counts in chaos, like PoE 1, with its numbers in one
+// place (loot-numbers2.ts). A Chaos Orb is 1, so it shows as Decent on
+// currency's own steps, not hidden under the line, as it was when the tab
+// counted two-hundredths of a divine and read it as 1.3 ex.
 import { afterEach, describe, expect, it } from 'vitest'
 import { lootGame, lootDivine, lootUnitChaos } from '@/web/woke/loot-filter/loot-game'
 import { POE2_LOOT } from '@/web/woke/loot-filter/loot-numbers2'

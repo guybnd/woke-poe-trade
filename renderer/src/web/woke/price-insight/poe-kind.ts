@@ -66,8 +66,8 @@ function baseLook (filter: StatFilter): PoeLook {
   if (icon) return { kind: 'explicit', label: `${icon[1]} modifier`, icon: icon[0] }
   switch (tag) {
     case FilterTag.Property: return { kind: 'local', label: 'Property' }
-    // Only a total several mods add up to gets the total's colour (Guy's call);
-    // one mod's total looks like that mod.
+    // Only a total several mods add up to gets the total's colour; one mod's
+    // total looks like that mod.
     case FilterTag.Pseudo: {
       if (filter.sources.length > 1) return { kind: 'pseudo', label: 'Pseudo total' }
       const type = filter.sources[0]?.modifier.info.type

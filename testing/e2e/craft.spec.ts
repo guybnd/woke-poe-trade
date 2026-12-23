@@ -36,8 +36,8 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 
   await win.locator('[data-craft-action="exalt"]').click()
   await expect(win.locator('[data-craft-picked]')).toContainText('Exalted Orb')
-  // Held, what it can't touch fades and keeps its place (Guy, 24 Dec): an Exalted
-  // Orb only adds, so the item's own mods and the essence-only lines fade.
+  // Held, what it can't touch fades and keeps its place: an Exalted Orb only
+  // adds, so the item's own mods and the essence-only lines fade.
   await expect(win.locator('[data-craft-row="can"]').first()).toContainText('%')
   await expect(win.locator('[data-craft-faded] > [data-craft-row="can"]')).toHaveCount(0)
   for (const state of ['on', 'special']) {
@@ -48,7 +48,7 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await overlay.snap('craft-poe1-held-focus')
   // Prefixes: what's on it, what can roll with its chance, what's blocked and why.
   await expect(win.locator('[data-craft-row="on"]').first()).toBeVisible()
-  // One list per side (Guy, 16 Dec): no group headings, a lock where a mod can't roll now.
+  // One list per side: no group headings, a lock where a mod can't roll now.
   await expect(win.locator('[data-craft-group="on"], [data-craft-group="can"], [data-craft-group="blocked"]')).toHaveCount(0)
   // A group tab lights the mods its mod excludes in red.
   const tab = win.locator('[data-craft-group-tab]').first()
@@ -101,8 +101,8 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
   await overlay.page.evaluate(() => document.body.dispatchEvent(new MouseEvent('mouseup', { button: 4, bubbles: true })))
   await expect(mods).toHaveCount(4)
 
-  // An essence: its guaranteed mod.
-  // The essences sit in a grid under the card, each row with its side (Guy, 17 Dec).
+  // An essence: its guaranteed mod. The essences sit in a grid under the card, each
+  // row with its side.
   await win.locator('[data-craft-mod-search]').fill('screaming greed')
   await expect(win.locator('[data-craft-essence-for="prefix"] [data-craft-essence]')).toHaveCount(1)
   await win.locator('[data-craft-essence="Screaming Essence of Greed"]').click()
@@ -112,7 +112,7 @@ test('Craft, PoE 1: a rare body armour, the full lists, an Exalted Orb pressed a
 test('Craft, PoE 1: carry an orb to the item, open a mod from the card, change one, and what a Divine does', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-art] img')).toBeVisible()
-  // The base's own Energy Shield first, then the total (Guy, 17 Dec).
+  // The base's own Energy Shield first, then the total.
   await expect(win.locator('[data-craft-defence]')).toContainText(/Energy Shield: \d+ → 1050/)
   expect(Number(await win.locator('[data-craft-defence] [data-craft-base]').textContent())).toBeLessThan(1050)
 
@@ -404,7 +404,7 @@ test('Craft, PoE 2: clicking an essence-only mod on a rare picks the essence tha
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   const row = win.locator('[data-craft-row="special"]').first()
   await expect(row).toBeVisible(SLOW)
-  // Its suffixes are full: no lock, the rows fade and keep their odds, the reason on hover (Guy, 19 Dec).
+  // Its suffixes are full: no lock, the rows fade and keep their odds, the reason on hover.
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-row="blocked"] [data-craft-full-odds]').first()).toHaveAttribute('title', /Suffixes full/)
   await expect(win.locator('[data-craft-side="suffix"] [data-craft-lock-kind="full"]')).toHaveCount(0)
   await row.click()
@@ -439,8 +439,8 @@ test('Craft, PoE 2: a new item drops the Architect\'s Orb kept from a corrupted 
   await win.locator('[data-craft-action="architect"]').click()
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'second corruption enchantment' })).toBeVisible()
   await overlay.page.keyboard.press('Escape')
-  // Guy, 16 Dec: a new item opened on the Architect's outcomes until a Vaal Orb was pressed.
-  // Back in game, as closing the window would leave it.
+  // A new item opened on the Architect's outcomes until a Vaal Orb was pressed. Back in
+  // game, as closing the window would leave it.
   overlay.app.focusGame(true)
   await overlay.copyItem('poe2/RareRingResLife.txt', 'Alt + C')
   await expect(card).toContainText('Glyph Turn', SLOW)
@@ -465,8 +465,8 @@ test('Craft, PoE 1: a new item drops a currency it doesn\'t take', async ({ over
   await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
 })
 
-// Guy, 16 Dec: one stacked list, each source of mods folds, the held currency
-// lights what it touches, a click adds a line while the item has room.
+// One stacked list, each source of mods folds, the held currency lights what
+// it touches, a click adds a line while the item has room.
 test('Craft, PoE 1: Implicits on top, a Vaal Orb lights them, a tier click adds the mod', async ({ overlay }) => {
   const win = await open(overlay, 'items/rare-body-armour-tiers.txt')
   await expect(win.locator('[data-craft-implicits]')).toBeVisible()
@@ -514,8 +514,8 @@ test('Craft, PoE 2: a body armour\'s Soul modifiers, each naming Medved\'s Tendi
   await overlay.snap('craft-poe2-vaal-implicits')
 })
 
-// The card as the game draws an item (Guy, 17 Dec): the rarity's header bar
-// with name and base and a small art beside them, sections between separators.
+// The card as the game draws an item: the rarity's header bar with name and
+// base and a small art beside them, sections between separators.
 for (const [game, fixture, dir] of [['poe1', 'items/rare-body-armour-tiers.txt', '/images/item-frame/'], ['poe2', 'poe2/RareRingResLife.txt', '/images/item-frame/poe2/']] as const) {
   test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: the card has the game's header bar with a small art beside the name`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)
@@ -523,7 +523,7 @@ for (const [game, fixture, dir] of [['poe1', 'items/rare-body-armour-tiers.txt',
     const head = card.locator('[data-craft-head]')
     await expect(head).toHaveAttribute('style', new RegExp(`${dir.replace(/\//g, '\\/')}header-double-rare-left\\.png`))
     await expect(card).toHaveAttribute('style', new RegExp(`separator-rare\\.png`))
-    // The art: a small icon on the header bar, left of the name (Guy's pick B).
+    // The art: a small icon on the header bar, left of the name.
     const h = (await head.boundingBox())!
     const art = (await head.locator('[data-craft-art] img').boundingBox())!
     expect(art.height).toBeLessThanOrEqual(h.height)
@@ -542,9 +542,9 @@ test('Craft, PoE 2: a body armour shows its base Energy Shield before the total'
   expect(Number(await win.locator('[data-craft-defence] [data-craft-base]').first().textContent())).toBeLessThan(312)
 })
 
-// A mod on the item comes off from its row (Guy, 18 Dec): hovering the row
-// turns "on item" into "✕ remove" in the same spot; a click takes it off as a
-// step, undone like any other. A fractured mod has no remove.
+// A mod on the item comes off from its row: hovering the row turns "on item"
+// into "✕ remove" in the same spot; a click takes it off as a step, undone
+// like any other. A fractured mod has no remove.
 for (const [game, fixture] of [['poe1', 'items/rare-body-armour-tiers.txt'], ['poe2', 'poe2/FracturedFireResBody.txt']] as const) {
   test(`Craft, ${game === 'poe2' ? 'PoE 2' : 'PoE 1'}: hovering a mod on the item offers remove; a click takes it off`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game === 'poe2' ? 'poe2' : undefined)

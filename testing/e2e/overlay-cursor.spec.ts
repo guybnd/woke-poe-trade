@@ -1,8 +1,8 @@
-// The overlay uses one game-style cursor everywhere (WOKEPOET-1039): every
-// `cursor: pointer` / `default` in our CSS becomes it (scripts/postcss-game-cursor.cjs),
-// so a clickable line and the words on it show the same arrow, not Windows'
-// hand on one and ours on the other. Clickable things glow gold on hover; the
-// roll boxes drag with the game-style arrows; text fields keep the text cursor. Both games.
+// The overlay uses one game-style cursor everywhere: every `cursor: pointer` / `default` in
+// our CSS becomes it (scripts/postcss-game-cursor.cjs), so a clickable line and the words
+// on it show the same arrow, not Windows' hand on one and ours on the other. Clickable
+// things glow gold on hover; the roll boxes drag with the game-style arrows; text fields
+// keep the text cursor. Both games.
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

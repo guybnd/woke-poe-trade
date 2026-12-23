@@ -1,6 +1,6 @@
 <template>
-  <!-- The dock card (pick C1): am I up, and by what. The frame adds the title,
-       the pin and the Open row. -->
+  <!-- The dock card: am I up, and by what. The frame adds the title, the pin
+       and the Open row. -->
   <div :class="$style.card">
     <template v-if="signedOut">
       <div class="w-dim text-xs">Signed out of pathofexile.com.</div>
@@ -64,8 +64,8 @@
       </template>
       <template v-else>
       <template v-if="status?.lastReadAt">
-        <!-- The stat strip (Guy's pick A, 2026-12-19: on this always-on icon's card,
-             not in the window): each number in its own labelled cell. -->
+        <!-- The stat strip (on this always-on icon's card, not in the window): each
+             number in its own labelled cell. -->
         <div v-if="v" :class="$style.strip" data-card-strip>
           <div :class="$style.cell" :title="totalTip" data-card-total><span :class="$style.caps">Net worth</span><b class="w-num" :class="$style.big">{{ div(v.chaos + listedAdd) }}<Coin :chaos="!divineRate" /></b></div>
           <div v-if="today != null" :class="$style.cell" :title="since.tip" data-card-today><span :class="$style.caps">{{ since.label === 'today' ? 'Today' : since.label }}</span><b class="w-num" :class="tone(today)"><i :class="today >= 0 ? 'fas fa-caret-up' : 'fas fa-caret-down'" /> {{ signed(today) }}<Coin :chaos="!divineRate" /></b></div>
@@ -216,7 +216,7 @@ const rate = computed(() => {
   return { div: !sameLeague.value || x.perHour == null ? null : toDiv(x.perHour), hubOnly: sameLeague.value && x.hubOnly, tip: rateTip(win.value, x, r.fromLog, amount, r.withHub, r.withOff) }
 })
 
-// ---------- the run going (pick Q1) ----------
+// ---------- the run going ----------
 const TAB_OPTIONS = [{ value: 'run', label: 'Run' }, { value: 'worth', label: 'Net worth' }]
 const tab = shallowRef<'run' | 'worth'>('run')
 const runFor = computed(() => props.run ? formatDuration(Math.max(0, now.value - props.run.startAt)) : '')

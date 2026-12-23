@@ -64,7 +64,7 @@ export function unidentifiedTradeUrl (league: string, name: string): string {
 }
 
 // Official trade search for identified copies, cheapest first: the other side
-// of the price check's unid or identify read (WOKEPOET-542).
+// of the price check's unid or identify read.
 export function identifiedTradeUrl (league: string, name: string): string {
   const q = tradeQuery(name, false)
   const body = { ...q, query: { ...q.query, filters: { misc_filters: { filters: { identified: { option: 'true' as const } } } } } }

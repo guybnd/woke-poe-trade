@@ -1,7 +1,7 @@
-// Load more (Guy, 22 Dec: "if i scroll all the way down to a list why not offer to load more").
-// A row under the last listing loads the next 20 of the same search on a click only; once the
-// cheapest 100 the trade site hands back are in, it says so and offers Pricier. A trade wait
-// shows on the button. PoE 1 and PoE 2.
+// Load more ("if i scroll all the way down to a list why not offer to load more"). A row under
+// the last listing loads the next 20 of the same search on a click only; once the cheapest 100
+// the trade site hands back are in, it says so and offers Pricier. A trade wait shows on the
+// button. PoE 1 and PoE 2.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'
@@ -77,7 +77,7 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   // The row sits in the table's foot, after the last listing, and loads nothing until clicked.
   const row = moreRow(panel)
   const button = row.locator('[data-load-more]')
-  // Just the button (Guy: "too much slop text just say load more").
+  // Just the button ("too much slop text just say load more").
   await expect(button).toHaveText('Load more', SLOW)
   await expect(row).toHaveText('Load more')
   await expect(panel.locator('.w-pc-table tfoot [data-load-more-row]')).toHaveCount(1)

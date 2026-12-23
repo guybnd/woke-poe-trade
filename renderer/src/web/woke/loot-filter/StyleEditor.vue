@@ -37,7 +37,7 @@
     </div>
 
     <!-- One extra line at a time keeps the rest in view. Compact: the three
-         side by side, the open one's line under them (Guy's D, 2026-12-16). -->
+         side by side, the open one's line under them. -->
     <div :class="$style.folds">
     <div v-if="!noSound" :class="$style.foldRow">
       <button type="button" class="w-focusable" :class="$style.fold" :aria-expanded="open === 'sound'" @click="toggle('sound')">

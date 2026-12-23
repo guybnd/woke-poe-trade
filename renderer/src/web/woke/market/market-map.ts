@@ -1,6 +1,6 @@
-// The Market window's Map tab (WOKEPOET-913): the market as tiles, each as big
-// as what trades of it and coloured by its 24h move. Pure functions; the
-// window is MarketMap.vue, the PoE 1 downloads map-feed.ts. Loaded with the tab.
+// The Market window's Map tab: the market as tiles, each as big as what trades
+// of it and coloured by its 24h move. Pure functions; the window is
+// MarketMap.vue, the PoE 1 downloads map-feed.ts. Loaded with the tab.
 import { categoryLabel, dayChange } from './browser'
 import { SKIPPED_TYPES, typeForSlug } from './types'
 import { dataUniqueName } from '../shared/item-identity'

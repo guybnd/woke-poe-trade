@@ -36,7 +36,7 @@ export function isPackSound (id: string): boolean {
   return NEVERSINK_SOUNDS.some(s => s.file.toLowerCase() === id.toLowerCase())
 }
 
-// What the game's own sounds sound like, in Guy's words (2026-11-27).
+// What the game's own sounds sound like, in Guy's words.
 export const GAME_SOUND_NAMES: Record<string, string> = {
   1: 'Shboong (big)',
   2: 'Normal',

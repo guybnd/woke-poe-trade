@@ -255,8 +255,8 @@ describe('PoE 2: review price moves', () => {
   })
 })
 
-// How prices update saves by itself (Guy's pick, 2026-12-23): it changes
-// nothing in the file, so it never holds price moves back as an unsaved edit.
+// How prices update saves by itself: it changes nothing in the file, so it
+// never holds price moves back as an unsaved edit.
 describe('PoE 2: how prices update saves by itself', () => {
   const flush = async () => { await settled(); await settled() }
   const start = async () => {
@@ -386,7 +386,7 @@ describe('PoE 2: an offline copy in a league\'s first days', () => {
 // then again on another Strictness, and the game said "Failed to load Item
 // Filter". Its list only has the files it found at start-up or on a refresh.
 describe('a filter file the game has not listed yet', () => {
-  // Guy, 2026-12-23: a pop-up on the first save, not a note that goes by itself.
+  // A pop-up on the first save, not a note that goes by itself.
   describe('the pop-up, with the overlay open', () => {
     beforeEach(() => { setOverlayOpen(true) })
     afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })

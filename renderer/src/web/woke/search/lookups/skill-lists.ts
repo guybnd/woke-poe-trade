@@ -1,7 +1,7 @@
-// Skill lists in Ctrl+Space (Guy's picks, 17 Dec): "crossbow skills" lists the
-// skill gems a weapon uses (PoE 2: the gem's weapon list; PoE 1: its Bow tag),
-// and any gem tag works the same: "minion skills", "totem spells", "aura gems",
-// "fire supports". Plain functions; skill-data loading is at the bottom.
+// Skill lists in Ctrl+Space: "crossbow skills" lists the skill gems a weapon
+// uses (PoE 2: the gem's weapon list; PoE 1: its Bow tag), and any gem tag
+// works the same: "minion skills", "totem spells", "aura gems", "fire
+// supports". Plain functions; skill-data loading is at the bottom.
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
 import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'

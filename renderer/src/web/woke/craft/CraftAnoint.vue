@@ -1,7 +1,7 @@
 <template>
-  <!-- Anoint / Instil under an amulet's card (Guy, 18 Dec, pick A): type a
-       notable or what it does; each match shows its three oils or emotions in
-       the game's order and what they cost. Click one to put it on the amulet. -->
+  <!-- Anoint / Instil under an amulet's card: type a notable or what it does;
+       each match shows its three oils or emotions in the game's order and what
+       they cost. Click one to put it on the amulet. -->
   <div :class="$style.box" data-craft-anoint-box>
     <div :class="$style.head" data-craft-fold @click="emit('fold')">
       <WFoldCaret :open="open" />

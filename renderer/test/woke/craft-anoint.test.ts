@@ -1,6 +1,6 @@
-// Craft's Anoint (PoE 1) / Instil (PoE 2) row on amulets (Guy, 18 Dec, pick A):
-// the copy's anoint is read, a notable is found by name or what it does, and
-// anointing puts it on the amulet as a step that spends its three oils.
+// Craft's Anoint (PoE 1) / Instil (PoE 2) row on amulets: the copy's anoint is
+// read, a notable is found by name or what it does, and anointing puts it on
+// the amulet as a step that spends its three oils.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

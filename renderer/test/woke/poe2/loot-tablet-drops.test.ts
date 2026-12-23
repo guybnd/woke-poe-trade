@@ -1,7 +1,7 @@
-// Louder Precursor tablet drops (Guy's picks 2026-12-19, WOKEPOET-1084): each
-// base in its mechanic's colour, never quieter than size 40 with a medium map
-// icon and game sound 5. PoE 1's filter has no Precursor tablets: its side is
-// the last test, which checks PoE 1's looks didn't change.
+// Louder Precursor tablet drops: each base in its mechanic's colour, never
+// quieter than size 40 with a medium map icon and game sound 5. PoE 1's
+// filter has no Precursor tablets: its side is the last test, which checks
+// PoE 1's looks didn't change.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'

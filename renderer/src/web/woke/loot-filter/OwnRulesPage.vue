@@ -1,7 +1,6 @@
 <template>
-  <!-- Your rules (Guy's R1, 2026-11-28): the first row of the Loot rail, since
-       they win over everything below. The list on the left, the builder on
-       the right. -->
+  <!-- Your rules: the first row of the Loot rail, since they win over
+       everything below. The list on the left, the builder on the right. -->
   <div :class="$style.wrap" data-own-rules>
     <div :class="$style.list" class="w-scroll">
       <div class="flex items-center gap-2" :class="$style.head">

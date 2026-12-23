@@ -1,5 +1,5 @@
-// Timeless jewels in the PoB tree view (WOKEPOET-205): what a Timeless jewel
-// does to the passives in its ring, worked out the way Path of Building does
+// Timeless jewels in the PoB tree view: what a Timeless jewel does to the
+// passives in its ring, worked out the way Path of Building does
 // (Classes/PassiveSpec.lua, Modules/DataLegionLookUpTableHelper.lua).
 //
 // The seed tables are about 235 MB, so they aren't shipped: they're read from

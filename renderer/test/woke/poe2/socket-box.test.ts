@@ -1,6 +1,6 @@
-// Asking for sockets or links an item hasn't got (Guy's picks A + A, 22 Dec):
-// PoE 2 gets a Sockets box on all gear (0 and off when it has none), PoE 1 a
-// Links box on body armour and two-handers with 2+ sockets (off under 5). Real copies in testing/fixtures.
+// Asking for sockets or links an item hasn't got: PoE 2 gets a Sockets box on all gear (0 and off when it
+// has none), PoE 1 a Links box on body armour and two-handers with 2+ sockets (off under 5). Real copies
+// in testing/fixtures.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

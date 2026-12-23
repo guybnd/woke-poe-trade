@@ -1,6 +1,6 @@
 <template>
-  <!-- The Ctrl+D strip on a PoE 2 waystone or tablet (Guy's pick A): the
-       verdict, why, the four numbers, and the mods you rated, rateable here. -->
+  <!-- The Ctrl+D strip on a PoE 2 waystone or tablet: the verdict, why, the four
+       numbers, and the mods you rated, rateable here. -->
   <div v-if="result" :class="[$style.strip, $style[result.verdict]]" data-testid="poe2-map-strip" @click.capture="ensureMapModsConfig()">
     <div :class="$style.row">
       <span :class="$style.badge">{{ VERDICT_LABEL[result.verdict] }}</span>

@@ -115,9 +115,9 @@
 </template>
 
 <script setup lang="ts">
-// The Timeless jewel seed finder (Guy's picks, WOKEPOET-1138): pick a jewel, a
-// socket and the stats you want, and it goes through every seed and lists the
-// best ones beside the ring they change, with prices a click away. PoE 1 only.
+// The Timeless jewel seed finder: pick a jewel, a socket and the stats you
+// want, and it goes through every seed and lists the best ones beside the ring
+// they change, with prices a click away. PoE 1 only.
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'

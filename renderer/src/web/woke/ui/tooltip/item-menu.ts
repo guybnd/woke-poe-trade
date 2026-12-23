@@ -1,8 +1,8 @@
-// The right-click menu of any item that shows a game tooltip (pick C): the
-// item's name, art and price at the top, then a strip of icon buttons: price
-// check, trade site, wiki, copy name, find in stash, watch price. A screen's own
-// row menu (openMenu) gets the strip on top of its entries; an item with no
-// row menu gets the strip alone.
+// The right-click menu of any item that shows a game tooltip: the item's name,
+// art and price at the top, then a strip of icon buttons: price check, trade
+// site, wiki, copy name, find in stash, watch price. A screen's own row menu
+// (openMenu) gets the strip on top of its entries; an item with no row menu gets
+// the strip alone.
 //
 // v-item-tip offers its item by itself. Places with their own tooltip (build
 // gear and gems, trade listings) call offerItem / openItemMenu.

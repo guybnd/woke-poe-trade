@@ -1,12 +1,12 @@
-// Levelling (milestone M5 of retiring NeverSink; Guy's picks, 2026-11-28,
-// page /mnt/project-files/levelling-filter/design.html).
+// Levelling (milestone M5 of retiring NeverSink, page
+// /mnt/project-files/levelling-filter/design.html).
 //
-// Gate (pick A): the Loot tab's rules apply everywhere by default, not only
-// at area level 68+. Hideouts are area level 1 (Guy 2026-11-29; 60 was
-// wrong), where the levelling layer doesn't apply. Below maps a
-// levelling layer then keeps what a leveller needs visible even when the
-// price line would hide it (floors): supplies (pick B, with a per-item
-// switch), uniques at least Normal (pick A), gems at Normal early (pick A).
+// Gate: the Loot tab's rules apply everywhere by default, not only at area
+// level 68+. Hideouts are area level 1 (60 was wrong), where the levelling
+// layer doesn't apply. Below maps a levelling layer then keeps what a
+// leveller needs visible even when the price line would hide it (floors):
+// supplies (with a per-item switch), uniques at least Normal, gems at
+// Normal early.
 //
 // Settings live in the Loot tab's catMode (numbers and `lv:` keys), so the
 // settings that load at startup don't grow (startup JS is at its budget).
@@ -17,9 +17,9 @@ import { isPoe2Loot } from './loot-game'
 
 // The last area level below maps (T1 is 68).
 export const LV_LAST = 67
-// Hideouts (Kingsmarch, the Menagerie, the Keepers' one...) are area level 1
-// (Guy 2026-11-29): the levelling layer starts above it, so a hideout follows
-// the Loot prices and the strictness.
+// Hideouts (Kingsmarch, the Menagerie, the Keepers' one...) are area level 1:
+// the levelling layer starts above it, so a hideout follows the Loot prices
+// and the strictness.
 export const LV_FIRST = 2
 // Where gate 1 starts: area level 60 (the Act 8 town, the Harbour Bridge).
 export const HIDEOUT_LEVEL = 60
@@ -74,8 +74,8 @@ export function lvConds (c: Mode, to = lvLast()): FilterCondition[] | null {
   return [cond('AreaLevel', '>=', [g === 1 ? HIDEOUT_LEVEL : LV_FIRST]), cond('AreaLevel', '<=', [to])]
 }
 
-// Currency a leveller needs whatever it's worth (pick B). `stack`: from this
-// many in a pile, one step louder.
+// Currency a leveller needs whatever it's worth. `stack`: from this many in
+// a pile, one step louder.
 export interface LvCurrency { name: string, step: CStep, stack?: number }
 export const LV_CURRENCY: readonly LvCurrency[] = [
   { name: 'Scroll of Wisdom', step: 2 },
@@ -92,17 +92,16 @@ export const LV_CURRENCY: readonly LvCurrency[] = [
   { name: "Blacksmith's Whetstone", step: 2, stack: 5 },
   { name: "Glassblower's Bauble", step: 2 },
   { name: "Gemcutter's Prism", step: 2 },
-  // Guy's pick A on the strictness test page (2026-12-02): they hid at Soft and Semi-strict while levelling.
+  // Guy's pick A on the strictness test page: they hid at Soft and Semi-strict while levelling.
   { name: 'Regal Orb', step: 2 },
   { name: 'Blessed Orb', step: 2 }
 ]
 // PoE 2's: the crafting orbs and quality currency a leveller uses. Not the
 // Scroll of Wisdom: it is common and cheap, so it goes by its price (Small),
-// as Guy asked when it showed at Normal (2026-12-12). They show at least
-// Small, not Normal: an Orb of Transmutation in Normal's tan label looked
-// worth a Chaos Orb (Guy 2026-12-14: "trans/aug and under ex stuff should be
-// small"). Their price still makes them louder, so one worth an Exalted Orb
-// or more keeps its own step.
+// as Guy asked when it showed at Normal. They show at least Small, not
+// Normal: an Orb of Transmutation in Normal's tan label looked worth a Chaos
+// Orb ("trans/aug and under ex stuff should be small"). Their price still
+// makes them louder, so one worth an Exalted Orb or more keeps its own step.
 export const LV_CURRENCY2: readonly LvCurrency[] = [
   { name: 'Orb of Transmutation', step: 1 },
   { name: 'Orb of Augmentation', step: 1 },
@@ -123,9 +122,9 @@ export const lvCurrencyList = (): readonly LvCurrency[] => isPoe2Loot() ? LV_CUR
 const LV_ESSENCE1 = /^(Whispering|Muttering|Weeping|Wailing) Essence of /
 const LV_ESSENCE2 = /^Lesser Essence of /
 export const lvEssenceTest = (name: string): boolean => (isPoe2Loot() ? LV_ESSENCE2 : LV_ESSENCE1).test(name)
-// PoE 2's soul cores and runes: a leveller sockets them into gear, so they
-// get the same levelling floor as the crafting orbs above (Guy 2026-12-12:
-// a rune showed quieter than the orbs). Each can still be taken off with Alt+F.
+// PoE 2's soul cores and runes: a leveller sockets them into gear, so they get
+// the same levelling floor as the crafting orbs above (a rune showed quieter
+// than the orbs). Each can still be taken off with Alt+F.
 const LV_SOCKET2 = /Soul Core|\bRune\b/
 export const lvSocketTest = (name: string): boolean => isPoe2Loot() && LV_SOCKET2.test(name)
 const BY_NAME1 = new Map(LV_CURRENCY.map(x => [x.name, x]))
@@ -151,11 +150,11 @@ export function setLvEssences (c: Mode, on: boolean) {
   else next.lvess = 0
   c.catMode = next as CurrencySettings['catMode']
 }
-// PoE 2's soul cores and runes as one switch (`lvsock` 0 turns them off;
-// bug hunt 13 Dec, pick A). The Levelling page had no row for them, so one
-// taken off on its Loot row could only come back from that row. Flipping
-// the switch drops every soul core's and rune's own `lv:` key, so the switch
-// alone decides them all again.
+// PoE 2's soul cores and runes as one switch (`lvsock` 0 turns them off).
+// The Levelling page had no row for them, so one taken off on its Loot row
+// could only come back from that row. Flipping the switch drops every soul
+// core's and rune's own `lv:` key, so the switch alone decides them all
+// again.
 export function lvSockets (c: Mode): boolean {
   return mode(c).lvsock !== 0
 }
@@ -182,9 +181,9 @@ export function lvAdded (c: Mode): string[] {
   return Object.entries(mode(c)).filter(([k, v]) => k.startsWith('lv:') && v === 1).map(([k]) => k.slice(3)).sort()
 }
 
-// Gems (pick A): every gem at least Normal before Act 4 (the town vendors
-// sell most gems from then on), and gems with quality at least Small until
-// maps. Your build's gems are the Build tab's, louder, on top.
+// Gems: every gem at least Normal before Act 4 (the town vendors sell most
+// gems from then on), and gems with quality at least Small until maps. Your
+// build's gems are the Build tab's, louder, on top.
 export const LV_GEMS_UNTIL = 33
-// Uniques (pick A): at least Normal below maps; prices make them louder.
+// Uniques: at least Normal below maps; prices make them louder.
 export const LV_UNIQUE_STEP: CStep = 2

@@ -1,9 +1,9 @@
 // poe.ninja's own daily prices for one item, from its details endpoint (the
 // one its item pages read). Two users, both loaded on demand so none of this
 // is in startup JS:
-// - last-league.ts: a finished league's prices (WOKEPOET-912);
+// - last-league.ts: a finished league's prices;
 // - useSmartPrice: this league's prices when the Market module saved none
-//   for the item (WOKEPOET-922).
+//   for the item.
 //
 // PoE 1: stackables on the exchange endpoint (`pairs[].history`, dated), the
 // rest on the stash one (`history`, days before `leagueEndAt`, or before

@@ -517,11 +517,11 @@ export type Baseline = Record<string, { name: string, icon: string, count: numbe
 
 // Marks a baseline that holds unpriced and ignored items too (see diffStash).
 export const BASELINE_V2 = '\u0000v2'
-// Rolled maps keyed by their base (2026-11-23).
+// Rolled maps keyed by their base.
 export const BASELINE_V3 = '\u0000v3'
-// Unidentified uniques keyed by their own name (2026-11-25).
+// Unidentified uniques keyed by their own name.
 export const BASELINE_V4 = '\u0000v4'
-// 3.30 rolled maps keyed by their base or boss (2026-11-30).
+// 3.30 rolled maps keyed by their base or boss.
 export const BASELINE_V5 = '\u0000v5'
 const MARKS = [BASELINE_V2, BASELINE_V3, BASELINE_V4, BASELINE_V5]
 

@@ -12,7 +12,7 @@ import { cleanLine } from './weapon'
 
 const YOURS = 'Your change, not a currency'
 const PICKED = 'Your pick, not a currency'
-// A white item to craft on starts at 20% quality (Guy, 17 Dec), unless it has its own.
+// A white item to craft on starts at 20% quality, unless it has its own.
 export const CRAFT_QUALITY = 20
 
 const textOf = (m: ItemMod) => m.lines.map(cleanLine).join(' / ')
@@ -89,7 +89,7 @@ const NAME: Record<Rarity, string> = { normal: 'Normal', magic: 'Magic', rare: '
 /** A bone's and the Reforging Bench's mods: only a Rare can have them. */
 export const rareOnly = (extra: Partial<ItemMod>) => !!extra.desecrated || !!extra.fractured
 
-/** Put on by a click in the lists. With no room left it makes the item Magic, then Rare (Guy, 24 Dec). */
+/** Put on by a click in the lists. With no room left it makes the item Magic, then Rare. */
 export function addStep (i: SimItem, mod: CraftMod, rnd: Random, extra: Partial<ItemMod> = {}): Step {
   const m = rolledMod(mod, rnd, extra)
   const rarity = rarityFor(i, m.gen, rareOnly(extra)) ?? i.rarity
@@ -109,7 +109,7 @@ export function uncorruptStep (i: SimItem, implicits?: string[]): Step {
   return { item: uncorrupted(i, implicits), label: 'Uncorrupt', note: `Uncorrupted${i.before ? ', as it was before' : gone ? `: ${gone} came off` : ''}`, odds: YOURS }
 }
 
-/** To Normal, Magic or Rare from anything (Guy, 24 Dec): `clean` is the item uncorrupted, or a unique's white base. */
+/** To Normal, Magic or Rare from anything: `clean` is the item uncorrupted, or a unique's white base. */
 export function resetStep (was: SimItem, clean: SimItem, r: Rarity): Step {
   const s = rarityStep(clean, r)
   return { ...s, note: `${s.note}${was.rarity === 'unique' ? `, from ${was.name}` : ''}${was.corrupted ? ', uncorrupted' : ''}` }

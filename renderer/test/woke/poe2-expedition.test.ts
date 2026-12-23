@@ -75,7 +75,7 @@ describe('remnant mods', () => {
     // Each mod has its own key (two share the first line).
     expect(new Set(data.remnant.map(remnantKey)).size).toBe(data.remnant.length)
     expect(new Set(data.island.map(m => m.lines[0])).size).toBe(data.island.length)
-    // A fresh profile rates none (Guy's pick B): the player marks them.
+    // A fresh profile rates none: the player marks them.
     expect(defaultRemnantRatings()).toEqual({})
   })
 

@@ -1,5 +1,5 @@
-// Valuable exotic bases (Guy, 2026-11-28): Base ranks splits Exotic in two,
-// and Rare gear gives each half its own text colour.
+// Valuable exotic bases: Base ranks splits Exotic in two, and Rare gear
+// gives each half its own text colour.
 import { describe, it, expect } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { EXOTIC_RGB, baseRanks, defaultWeights, weightLook } from '@/web/woke/loot-filter/weights'

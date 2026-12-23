@@ -317,7 +317,7 @@ export class CharacterSync {
   private stopped = false
   // The character Client.txt or the overlay named last, for when the site doesn't mark one.
   hint = ''
-  // Off until the overlay says otherwise: Read now only (Guy's pick).
+  // Off until the overlay says otherwise: Read now only.
   auto = false
 
   constructor (private deps: Deps) {

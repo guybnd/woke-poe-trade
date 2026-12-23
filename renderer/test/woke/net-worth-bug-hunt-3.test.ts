@@ -1,4 +1,4 @@
-// Bug hunt 3 (WOKEPOET-522): Net worth and Strategy runs fixes.
+// Bug hunt 3: Net worth and Strategy runs fixes.
 import { describe, expect, it, vi } from 'vitest'
 import { addToTally, emptyRun, isMapCostItem, runStash, runTotals } from '@/web/woke/net-worth/runs'
 import type { Run } from '@/web/woke/net-worth/runs'

@@ -1,5 +1,5 @@
-// The price check is ready before the first key press (Guy, 23 Dec): drawn
-// within 150 ms of it, the first time too. The time itself is measured in
+// The price check is ready before the first key press: drawn within 150 ms of
+// it, the first time too. The time itself is measured in
 // perf/price-check-open.spec.ts; this holds what makes the first one quick:
 // hidden sample items drawn after launch, so it has no code left to load. That
 // nothing holds the drawn window back is renderer/test/woke/one-piece.test.ts.

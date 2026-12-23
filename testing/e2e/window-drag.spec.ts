@@ -1,8 +1,8 @@
-// Dragging the price check (Guy, 22 Dec: drags felt choppy). The window
-// follows the cursor with no snapping and no layout per mouse move, and lands
-// on release exactly where it was drawn, also when pushed past the screen
-// edge. The cards beside it (Uniques on this base) move with it, not left
-// behind until the drop. Both games.
+// Dragging the price check (drags felt choppy). The window follows the cursor
+// with no snapping and no layout per mouse move, and lands on release exactly
+// where it was drawn, also when pushed past the screen edge. The cards beside
+// it (Uniques on this base) move with it, not left behind until the drop.
+// Both games.
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -69,11 +69,11 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// Guy, 22 Dec: with the side cards moving along, the window stopped about a
-// tenth of the screen from where it started, and the white circle (where the
-// item was checked) slid with it. The window reaches every edge, the circle
-// stays on the item, and the side card keeps beside the window. Both games,
-// checked from an item on the left (stash) and on the right (inventory).
+// With the side cards moving along, the window stopped about a tenth of the
+// screen from where it started, and the white circle (where the item was
+// checked) slid with it. The window reaches every edge, the circle stays on
+// the item, and the side card keeps beside the window. Both games, checked
+// from an item on the left (stash) and on the right (inventory).
 for (const game of ['poe1', 'poe2'] as const) {
   for (const side of ['stash', 'inventory'] as const) {
     test(`${game}: a price check from the ${side} drags to every screen edge, the circle stays put`, async ({ overlay }) => {

@@ -1,4 +1,4 @@
-// The tooltip's "You have N" counts from a stash read (tooltip audit pick I9).
+// The tooltip's "You have N" counts from a stash read.
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ leagueId: 'Test' }) }))

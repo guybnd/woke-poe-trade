@@ -1,6 +1,6 @@
-// Gold's Small step at Very strict and up (Guy 2026-12-19: "why i cant press
-// on small on gold to enable it"): Strictness squeezes it out, and turning it
-// on again (goldSmall) brings small piles back.
+// Gold's Small step at Very strict and up ("why i cant press on small on gold
+// to enable it"): Strictness squeezes it out, and turning it on again
+// (goldSmall) brings small piles back.
 import { describe, it, expect, afterEach } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

@@ -1,6 +1,6 @@
-// Changing the item by hand in Craft (Guy, 24 Dec): any rarity from anything,
-// uncorrupt, sockets and runes, mods that raise the rarity, and PoE 1's
-// corrupted implicits. Real items and data from each game.
+// Changing the item by hand in Craft: any rarity from anything, uncorrupt,
+// sockets and runes, mods that raise the rarity, and PoE 1's corrupted
+// implicits. Real items and data from each game.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

@@ -33,11 +33,11 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await pressButton(search)
   await expect.poll(rarity).toBe('nonunique')
 
-  // Guy's pick C1: Normal on a rare searches its base as a white: mods off, item level on.
+  // Normal on a rare searches its base as a white: mods off, item level on.
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await overlay.snap('rare armour as a white base')
-  // The title takes the searched rarity's colour (Guy, 21 Dec).
+  // The title takes the searched rarity's colour.
   const title = panel.locator('.filter-name-label').first()
   await expect(title).toHaveAttribute('data-rarity', 'Normal')
   await pressButton(search)
@@ -95,8 +95,8 @@ test('uniques have no rarity chip', async ({ overlay }) => {
   await expect(panel.locator('[data-rarity-chip]')).toHaveCount(0)
 })
 
-// Guy's pick B (2026-12-21): a white base opens on Normal, and when few whites
-// are listed one click searches any rarity.
+// A white base opens on Normal, and when few whites are listed one click
+// searches any rarity.
 test('white base: opens on Normal, few whites offers any rarity', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   const searches: any[] = []
@@ -144,8 +144,8 @@ test('PoE 2 white base: opens on Normal, one white listed offers any rarity', as
   expect(rarity()).toBe('nonunique')
 })
 
-// Guy, 22 Dec: "searching tablets, I can't search a normal rarity". Tablets,
-// waystones, charms, relics, flasks and maps get the chip too.
+// "searching tablets, I can't search a normal rarity". Tablets, waystones,
+// charms, relics, flasks and maps get the chip too.
 test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, Any', async ({ overlay }) => {
   const trade = await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }, { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }] })
   await overlay.boot({ game: 'poe2' })

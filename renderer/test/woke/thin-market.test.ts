@@ -1,6 +1,6 @@
-// One thin-market rule and one wording for the price check and the Market
-// (WOKEPOET-906): shared/thin-market.ts. PoE 1 reads poe.ninja's missing days,
-// PoE 2 its traded volume (real exchange rows from testing/fixtures/poe2-ninja).
+// One thin-market rule and one wording for the price check and the Market:
+// shared/thin-market.ts. PoE 1 reads poe.ninja's missing days, PoE 2 its traded
+// volume (real exchange rows from testing/fixtures/poe2-ninja).
 import { afterAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture } from '../helpers/game-data'

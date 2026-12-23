@@ -1,7 +1,7 @@
 // The price window's rows are drawn by their own chunk (poe-kit.ts). When it
 // fails to load the window says so instead of staying blank (poeKitFailed),
-// logs it, and tries again (WOKEPOET-1015). Game-agnostic: the same loader
-// runs in PoE 1 and PoE 2.
+// logs it, and tries again. Game-agnostic: the same loader runs in PoE 1 and
+// PoE 2.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 const trace = vi.fn()

@@ -11,7 +11,7 @@ import { loadShippedArt } from './item-art'
 export * from './interfaces'
 export { useArtFallback } from './item-art'
 
-// Set before init by web/woke/game.ts (WOKEPOET-731).
+// Set before init by web/woke/game.ts.
 let DATA_GAME: 'poe1' | 'poe2' = 'poe1'
 export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
 export const isPoe2Data = () => DATA_GAME === 'poe2'

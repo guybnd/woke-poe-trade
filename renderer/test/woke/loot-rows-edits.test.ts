@@ -1,5 +1,5 @@
-// Where the Loot tab said something else than the filter file does (2026-12-23):
-// each is held to what the file writes.
+// Where the Loot tab said something else than the filter file does: each is held
+// to what the file writes.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h, ref } from 'vue'
 import type { Component, FunctionalComponent } from 'vue'

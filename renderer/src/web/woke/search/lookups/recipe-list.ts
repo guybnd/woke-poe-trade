@@ -84,7 +84,7 @@ export const RECIPES: Recipe[] = [
   R('Ring or amulet with more chaos resistance', ['A magic or rare ring or amulet with chaos resistance', 'An Amethyst Flask', '1 Orb of Augmentation'], { note: 'One tier higher.', words: 'chaos res' }),
   // ---- 5 to 1, maps ----
   // No Timeless jewel recipe: poedb lists "10 splinters make the jewel" under
-  // Map Recipe, but it isn't in the game (Guy, 2026-11-25). The jewels list
+  // Map Recipe, but it isn't in the game. The jewels list
   // the emblems that open their Domain instead (conquest.ts).
   R('One unidentified item of that base', ['5 magic (or 5 rare) items of the same base type'], { note: 'Lowest item level of the five; no influence.', words: '5 to 1, five to one' }),
   R('Random Thread', ['3 Threads'], { note: 'Added in 3.30.0c. Taken to give a different type from the ones sold, like the old scarab recipe.', words: 'thread recipe, thread vendor', base: true }),

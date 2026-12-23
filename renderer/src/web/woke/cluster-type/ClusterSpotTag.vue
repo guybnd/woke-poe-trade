@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: where a cluster notable sits (Guy's pick A, WOKEPOET-367): a ring of the
-       jewel's places, its entry grey at the bottom and the notable's lit. -->
+  <!-- woke: where a cluster notable sits: a ring of the jewel's places, its entry
+       grey at the bottom and the notable's lit. -->
   <span v-if="spot" class="w-cspot" :class="spot.side ?? ''" data-cluster-spot
     :data-side="spot.side ?? undefined" :title="hover" :aria-label="spot.side ? `${spot.side}, ${spot.points} points` : `${spot.points} points`"><svg class="w-cspot-ring" width="16" height="16"
       viewBox="0 0 16 16" aria-hidden="true" data-cluster-ring :data-lit="lit"><circle v-for="d in dots" :key="d.i"

@@ -97,8 +97,8 @@ test("Ctrl+Space shows a PoE 2 mechanic's prices", async ({ overlay }) => {
   await overlay.snap('poe2 search breach prices')
 })
 
-// poe.ninja's real 1.0 replies (12 Dec 2026): its Abyss category holds only the
-// bones; the Abyss omens are filed under Ritual with every other omen.
+// poe.ninja's real 1.0 replies: its Abyss category holds only the bones; the
+// Abyss omens are filed under Ritual with every other omen.
 const NINJA_1_0: Record<string, string> = {
   Abyss: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-abyss.json', import.meta.url)), 'utf8'),
   Ritual: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-ritual.json', import.meta.url)), 'utf8')

@@ -1,6 +1,6 @@
-// Divination cards on the Loot tab (Guy's picks, 2026-11-27: folded by what
-// the set turns into, priced like currency): a pile counts price × stack,
-// capped at the card's set size.
+// Divination cards on the Loot tab (folded by what the set turns into,
+// priced like currency): a pile counts price × stack, capped at the card's
+// set size.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

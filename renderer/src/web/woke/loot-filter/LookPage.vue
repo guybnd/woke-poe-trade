@@ -1,6 +1,6 @@
 <template>
-  <!-- Look & sound (Guy 2026-11-28): settings for the whole filter, not one
-       class. A row of the Loot rail, not a tab of its own. -->
+  <!-- Look & sound: settings for the whole filter, not one class. A row of
+       the Loot rail, not a tab of its own. -->
   <div :class="$style.wrap" class="w-scroll" data-loot-look>
     <!-- Sliders over the whole filter were set here. They keep their values,
          so nobody's labels change by themselves, until you put them back. -->

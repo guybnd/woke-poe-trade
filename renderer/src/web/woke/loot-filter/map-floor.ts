@@ -1,9 +1,9 @@
-// Maps on the Loot tab (Guy's picks, 2026-11-27: Maps A, normal maps under
-// the slider Hidden). Normal maps are almost all worth under a chaos, so a
-// price would hide every one: they show by tier instead, from the tier you
-// pick. One Hide rule goes just above NeverSink's plain map tiers, so every
-// special map NeverSink lists first (unique, blighted, blight-ravaged, Valdo,
-// Originator, influenced, 8-mod, corrupted implicits...) still shows.
+// Maps on the Loot tab (Maps A, normal maps under the slider Hidden). Normal
+// maps are almost all worth under a chaos, so a price would hide every one:
+// they show by tier instead, from the tier you pick. One Hide rule goes just
+// above NeverSink's plain map tiers, so every special map NeverSink lists
+// first (unique, blighted, blight-ravaged, Valdo, Originator, influenced,
+// 8-mod, corrupted implicits...) still shows.
 import { act, cond, insertBlocks } from './filter-parts'
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import type { CurrencySettings } from './currency-settings'
@@ -15,8 +15,8 @@ import type { StylePatch } from './edits'
 
 const PLAIN_TIER = /^maps_[a-z]_t\d+$/
 
-// A normal map row of your own (Guy's P1): Always hide over the slider,
-// Always show under it, or a custom look. Each its own rule above the floor.
+// A normal map row of your own: Always hide over the slider, Always show
+// under it, or a custom look. Each its own rule above the floor.
 type MapRowEdit = { step?: number, supply?: number, look?: StylePatch }
 
 // The first plain map rule; on our own skeleton, its own.

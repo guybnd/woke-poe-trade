@@ -371,7 +371,7 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(where('Orb of Annulment')).not.toBe(before)
   })
 
-  // The Price updates tab's log (move-log.ts, Guy's picks 2026-12-22).
+  // The Price updates tab's log (move-log.ts).
   it('logs a move it made by itself, by day, in its own file', async () => {
     const { store } = await ownOpened(false)
     P.lookup.value = prices({ 'Orb of Annulment': 8 })
@@ -499,8 +499,8 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(where('Orb of Annulment')).toBe(applied)
   })
 
-  // How prices update saves by itself (Guy's pick, 2026-12-23): it changes
-  // nothing in the file, so it never holds price moves back as an unsaved edit.
+  // How prices update saves by itself: it changes nothing in the file, so it
+  // never holds price moves back as an unsaved edit.
   describe('how prices update saves by itself', () => {
     const flush = async () => { await settled(); await settled() }
     const start = () => ownOpened(false)

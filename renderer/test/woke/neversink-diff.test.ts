@@ -1,8 +1,7 @@
-// NeverSink's latest PoE 1 filter against ours (Guy 2026-12-01, WOKEPOET-857):
-// the weekly job's report, and a small check of how it sorts items. The
-// report only runs when the job sets NS_DIFF_OUT (see
-// .github/workflows/neversink-diff.yml); a normal test run checks the sorting
-// on two tiny filters and is done.
+// NeverSink's latest PoE 1 filter against ours: the weekly job's report, and a
+// small check of how it sorts items. The report only runs when the job sets
+// NS_DIFF_OUT (see .github/workflows/neversink-diff.yml); a normal test run
+// checks the sorting on two tiny filters and is done.
 //
 //   NS_DIFF_FILTER  his filter file (required for the report)
 //   NS_DIFF_LEVEL   its strictness, e.g. 1-REGULAR (default)

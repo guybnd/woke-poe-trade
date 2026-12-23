@@ -114,7 +114,7 @@
 .w-pc-price { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 .w-pc-amount { min-width: 2.25rem; text-align: right; font-weight: 500; }
 .w-pc-coin { width: 16px; height: 16px; object-fit: contain; flex: none; }
-/* The coin's short word: ex, c, div (Guy's compact pick B, Dec 12). */
+/* The coin's short word: ex, c, div. */
 .w-pc-coin-word { min-width: 1.6em; text-align: left; font-family: var(--w-label); }
 .w-pc-unit { color: var(--w-dim); font-size: var(--w-fs-sm); }
 
@@ -258,8 +258,8 @@
 .w-pc-search-row { min-height: calc(24px * var(--w-text-scale, 1)); margin-bottom: var(--w-s2, 0.5rem); }
 .w-pc-search-row .btn { height: calc(24px * var(--w-text-scale, 1)); padding-top: 0; padding-bottom: 0; }
 
-/* woke: results filtered here (local-filter.ts, Guy's pick C). The Search row's
-   Matched count, one line in the row's own height, so nothing below moves. */
+/* woke: results filtered here (local-filter.ts). The Search row's Matched
+   count, one line in the row's own height, so nothing below moves. */
 /* No margins of its own: an empty slot takes no room, so the caps beside it stay put. */
 /* Sized by the row, not its text: the status picks the form that fits (below). */
 .w-pc-status-slot { flex: 1 1 0; min-width: 0; display: flex; container-type: inline-size; }
@@ -421,15 +421,15 @@
 .w-pc-more > td { text-align: center; }
 .w-pc-more .w-pc-bulk:disabled { opacity: 0.6; cursor: default; }
 
-/* The listings' warnings, under the table (WOKEPOET-933). */
+/* The listings' warnings, under the table. */
 .w-pc-warnings { padding: 4px 0.5rem 0; font-size: var(--w-fs-sm); line-height: calc(17px * var(--w-text-scale, 1)); color: var(--w-dim); }
 
-/* A listing whose whisper a middle-click just copied (WOKEPOET-1039): a short gold wash, in place. */
+/* A listing whose whisper a middle-click just copied: a short gold wash, in place. */
 #price-window tr[data-whisper-copied] > td { background: color-mix(in srgb, var(--w-gold, #c9a45a) 18%, transparent); }
-/* The unit span only: the sticky Yours row shares the class, and opacity there let listings show through (22 Dec). */
+/* The unit span only: the sticky Yours row shares the class, and opacity there let listings show through. */
 .w-pc-unit.w-pc-yours { margin-left: 4px; opacity: 0.8; min-width: 6.5em; text-align: left; }
 
-/* The listings' count, said once: shown / found (pick A, 2026-12-19). */
+/* The listings' count, said once: shown / found. */
 /* As wide as the Search button the toolbar replaces: the cursor left on Search lands on the count, never on
    the online filter (whose popover would open over the first rows). */
 .w-pc-toolbar .w-pc-count { display: inline-flex; align-items: baseline; gap: 3px; min-width: 5.5rem; font-variant-numeric: tabular-nums; }

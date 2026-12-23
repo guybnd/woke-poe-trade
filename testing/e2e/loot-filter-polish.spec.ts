@@ -1,7 +1,7 @@
-// The Loot filter editor polish (Guy's picks, 2026-12-19, WOKEPOET-1093), in
-// both games: Strictness as seven notches, one search field, quiet rail and
-// tabs, icon column heads, item rows whose prices line up under a solid head,
-// and a Drops preview whose labels fit and count shown and hidden apart.
+// The Loot filter editor polish, in both games: Strictness as seven notches,
+// one search field, quiet rail and tabs, icon column heads, item rows whose
+// prices line up under a solid head, and a Drops preview whose labels fit and
+// count shown and hidden apart.
 import { test, expect, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import { lootFilter, openEditor } from './loot-filter-kit'

@@ -1,6 +1,6 @@
-// The one ruler's scale (Guy's R1, 2026-11-30): a log price line from under
-// Small (Faint) to past Tink, each step as wide as its price range, so the
-// needle and the handles sit where the price is.
+// The one ruler's scale: a log price line from under Small (Faint) to past
+// Tink, each step as wide as its price range, so the needle and the handles
+// sit where the price is.
 export interface PriceScale { lo: number, hi: number }
 
 // From the five step starts (Small to Tink): an eighth of Small's price at the
@@ -34,14 +34,13 @@ export interface RulerSeg {
   stretchAttrs?: Record<string, unknown>
 }
 
-// The rulers as tiles (Guy 2026-11-30: "buggy as hell" at Uber plus, steps
-// drawn on top of each other and a sliver between Normal and Decent). Every
-// step gets exactly one slot, left to right, no gaps and no overlaps, each at
-// least as wide as its name (and its eye): Faint, then the steps Strictness
-// squeezes out side by side in the zone under the line, then the steps that
-// show, each as wide as its price range allows. Prices map onto the tiles
-// piecewise (log inside each tile), so handles, needles and joins sit on the
-// tile edges.
+// The rulers as tiles ("buggy as hell" at Uber plus, steps drawn on top of
+// each other and a sliver between Normal and Decent). Every step gets exactly
+// one slot, left to right, no gaps and no overlaps, each at least as wide as
+// its name (and its eye): Faint, then the steps Strictness squeezes out side
+// by side in the zone under the line, then the steps that show, each as wide
+// as its price range allows. Prices map onto the tiles piecewise (log inside
+// each tile), so handles, needles and joins sit on the tile edges.
 export interface Tile {
   // 0 Faint, 1 Small ... 5 Tink.
   step: number
@@ -74,7 +73,7 @@ export interface TileOpts {
   lo: number
   hi: number
   // Each step's own start price (Small to Tink), before the line holds it:
-  // a squeezed step keeps the width it would have had (Guy 2026-11-30).
+  // a squeezed step keeps the width it would have had.
   own?: readonly number[]
 }
 

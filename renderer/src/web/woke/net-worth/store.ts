@@ -302,8 +302,8 @@ async function countRead (id: string, readAt: number) {
   await recordRunRead(id, diff, nextLedger.points, divine.value, kitPrice(v.lines))
 }
 
-// The chart's Faustus band (pick A): what the unsold listings are worth now,
-// as the dock card's total counts them (a sold one drops out).
+// The chart's Faustus band: what the unsold listings are worth now, as the
+// dock card's total counts them (a sold one drops out).
 function listedNow (id: string): { listed?: number } {
   const g = listedGlance.value
   if (!g || g.league !== id) return {}

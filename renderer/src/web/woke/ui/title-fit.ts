@@ -22,7 +22,7 @@ export function fitTitle (bar: HTMLElement) {
   if (!box.width) return
   // By the buttons' widths, not where they sit: in the tight layout the title
   // pushes them to the ends, in the crest layout they don't, so measuring their
-  // positions flipped the layout back and forth on every resize (Guy's bug).
+  // positions flipped the layout back and forth on every resize.
   const style = getComputedStyle(bar)
   const gap = parseFloat(style.columnGap) || 0
   let left = parseFloat(style.paddingLeft) || 0

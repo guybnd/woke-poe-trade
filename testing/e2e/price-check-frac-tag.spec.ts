@@ -1,6 +1,6 @@
-// Guy (2026-12-16): pressing a fractured mod's "fractured" chip switches only the
-// fracture: the row stays picked with its roll and searches any copy of the mod;
-// pressed again, fractured copies only. Checked on a PoE 1 and a PoE 2 item.
+// Pressing a fractured mod's "fractured" chip switches only the fracture: the row
+// stays picked with its roll and searches any copy of the mod; pressed again,
+// fractured copies only. Checked on a PoE 1 and a PoE 2 item.
 import { test, expect, pressSearch } from './harness'
 
 test('PoE 1: the "fractured" chip switches the fracture, not the row', async ({ overlay, fakeApp }) => {

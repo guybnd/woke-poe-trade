@@ -1,6 +1,6 @@
 <template>
   <WPanel :title="entry.name" size-key="detail" width="30rem" max-height="70vh">
-    <!-- Not the build in use: a small "preview" by the name, and Use build glows (Guy's round 2 pick). -->
+    <!-- Not the build in use: a small "preview" by the name, and Use build glows. -->
     <template #title>{{ entry.name }}<span v-if="!isActive" :class="$style.preview" data-build-preview :title="useHint">preview</span></template>
     <template v-if="readError" #banner>
       <!-- The read failed: the detail stays at its size, with a way back. -->

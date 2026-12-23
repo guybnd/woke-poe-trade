@@ -114,7 +114,7 @@ describe('base extras', () => {
   it("leaves out the stats of a buff the mod applies (Crushed's own Physical Damage Reduction)", () => {
     expect(out['Atonement Mask'].im).toEqual(['+3% to Chaos Resistance', 'You are Crushed'])
   })
-  // Base ranks' tooltips (Guy, 2026-12-01): every base shows its implicits.
+  // Base ranks' tooltips: every base shows its implicits.
   it('lists each implicit of a name several bases share, once each', () => {
     expect(out['Two-Stone Ring']).toEqual({ iv: [['+(12-16)% to Fire Resistance'], ['+(20-30)% to Fire Resistance']] })
   })

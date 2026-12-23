@@ -3,11 +3,10 @@
 //
 // The card gives a plain copy at a random roll, never linked or a Relic. When
 // poe.ninja prices it by roll only (Mageblood: 2 to 5 flasks), no single row is
-// the card's reward: the cheapest one priced The Apothecary's Mageblood at
-// 85 div while a 5-flask one was 2,700 div (Guy, 2026-11-30). Every roll is as
-// likely, so the reward is their average, marked approximate. A corrupted
-// reward is priced as a clean copy, also approximate: poe.ninja has no
-// corrupted rows.
+// the card's reward: the cheapest one priced The Apothecary's Mageblood at 85
+// div while a 5-flask one was 2,700 div. Every roll is as likely, so the reward
+// is their average, marked approximate. A corrupted reward is priced as a clean
+// copy, also approximate: poe.ninja has no corrupted rows.
 
 export interface RewardRow { variant?: string | null, chaos: number }
 

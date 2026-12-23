@@ -1,8 +1,8 @@
 <template>
   <!-- woke: gear steps its rarity: Any, Normal (white bases), Magic (bases to craft or recombine), Rare.
        Maps, waystones, tablets, flasks, charms and relics step the same way (no Rare where none exist).
-       Every label stays in the grid cell, so the chip keeps its width under the mouse.
-       On a magic or rare item, Normal prices its base as a white (white-route.ts, Guy's pick C1). -->
+       Every label stays in the grid cell, so the chip keeps its width under the mouse. On a magic or
+       rare item, Normal prices its base as a white (white-route.ts). -->
   <button type="button" data-rarity-chip data-caption="Rarity" data-goto-spot="rarity-chip"
     class="filter-name-corrupted filter-name-rarity" :data-step="now" :class="{ clash: !!clash, on: now !== 'nonunique' }"
     :title="title"

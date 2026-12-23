@@ -1,10 +1,10 @@
 <template>
   <!-- woke: a divination card on the instant card: what its full set gives, in the
-       game's colours, and the set's price against the reward's (Guy, 2026-11-28). -->
+       game's colours, and the set's price against the reward's. -->
   <section v-if="tip" :class="$style.root" data-testid="instant-card-set" data-goto-spot="card-set">
     <div :class="$style.head">Full set of {{ tip.n }} gives</div>
     <template v-for="(line, l) in lines" :key="l">
-      <!-- Click: check the reward, as its row in the side list did (Guy's pick B, 2026-11-29). -->
+      <!-- Click: check the reward, as its row in the side list did. -->
       <button v-if="l === 0 && reward && checkable" type="button" :class="[$style.reward, $style.check]" v-item-tip="{ name: reward.name, count: reward.count > 1 ? reward.count : undefined }" data-testid="instant-card-set-reward" @click="check">
         <span v-for="(p, i) in line" :key="i" :class="$style[`t-${p.tone}`]">{{ p.text }}</span>
       </button>

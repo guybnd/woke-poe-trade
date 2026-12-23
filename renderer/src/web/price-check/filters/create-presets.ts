@@ -97,7 +97,7 @@ function isWorthCrafting (item: ParsedItem) {
   }
 }
 
-/** Quality above 20 is what an overquality item is worth (Guy, 2026-11-16), so
+/** Quality above 20 is what an overquality item is worth, so
  *  its search starts as that base with at least that quality and item level,
  *  mods off. A fractured item's leading fractured mod stays ticked. */
 export function isOverquality ({ quality = 0, rarity, info, category }: ParsedItem): boolean {

@@ -1,5 +1,5 @@
-// What Expedition Solver's window and card show (Guy's pick A, small tools
-// polish 2026-12-20): the two scan tiles, the carried-rune grid, the area chip.
+// What Expedition Solver's window and card show: the two scan tiles, the
+// carried-rune grid, the area chip.
 import { runeById, runeIconUrl } from './runes'
 
 // One carried rune as a grid slot: its icon, else a framed letter ("?" for a

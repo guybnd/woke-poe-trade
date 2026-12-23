@@ -1,12 +1,12 @@
 <template>
-  <!-- One ground for the whole tab (Guy's pick G1): a random pile of currency as these settings show it. -->
+  <!-- One ground for the whole tab: a random pile of currency as these settings show it. -->
   <div :class="$style.wrap">
     <div :class="$style.bar">
       <b :class="$style.title">Drops preview</b>
       <slot name="bar" />
-      <!-- Icons and a count, the words on hover (Guy 2026-11-30). -->
+      <!-- Icons and a count, the words on hover. -->
       <WButton size="sm" variant="ghost" icon="fas fa-dice" aria-label="Drop a new pile" title="Drop a new pile" @click="seed++" />
-      <!-- Shown and hidden counted apart (Guy's pick A, WOKEPOET-1093): "10 of 29" by an eye-slash read as 10 shown. -->
+      <!-- Shown and hidden counted apart: "10 of 29" by an eye-slash read as 10 shown. -->
       <span class="w-chip" :title="`${drops.length - hiddenCount} of ${drops.length} drops show`" :aria-label="`${drops.length - hiddenCount} show`" data-pile-shown><i class="fas fa-eye" aria-hidden="true" /> <span class="w-num">{{ drops.length - hiddenCount }}</span></span>
       <WChip clickable :active="ghosts" :aria-label="`Show filtered: ${hiddenCount} hidden`" :title="`Show filtered: also show the ${hiddenCount} drops the filter hides, struck through. Click a label to open its item`" data-pile-filtered @click="ghosts = !ghosts"><i class="fas fa-eye-slash" aria-hidden="true" /> <span class="w-num">{{ hiddenCount }}</span></WChip>
     </div>
@@ -91,7 +91,7 @@ const picks = computed(() => {
     const stack = it.full > 1 && it.chaos < 20 ? Math.max(1, Math.round(Math.pow(r(), 2.2) * Math.min(it.full, 40))) : 1
     out.push({ id: k, it, stack })
   }
-  // A chase base always lies in the pile, so its look shows (Guy 2026-11-28).
+  // A chase base always lies in the pile, so its look shows.
   const chase = pool.filter(i => i.cat === 'uniqchase')
   if (chase.length && out.length && !out.some(p => p.it.cat === 'uniqchase')) {
     out[out.length - 1] = { id: out.length - 1, it: chase[Math.floor(r() * chase.length)], stack: 1 }
@@ -99,12 +99,12 @@ const picks = computed(() => {
   return out
 })
 
-// One pile for each step on the ruler (Guy 2026-11-28: "why dont example
-// piles show of all sizes"), so every look lies on the ground, a step turned
-// off struck through. Each is the smallest pile of an item that reaches that
-// step; a step no item reaches has none.
-// One order of the items per pile, from the seed alone, so changing a setting
-// keeps the same examples (only their pile size follows the ruler).
+// One pile for each step on the ruler ("why dont example piles show of all
+// sizes"), so every look lies on the ground, a step turned off struck
+// through. Each is the smallest pile of an item that reaches that step; a
+// step no item reaches has none. One order of the items per pile, from the
+// seed alone, so changing a setting keeps the same examples (only their pile
+// size follows the ruler).
 const exampleOrder = computed(() => {
   const r = rng(seed.value * 7 + 3)
   return ground.value.map(it => ({ it, k: r() })).sort((x, y) => x.k - y.k).map(x => x.it)
@@ -171,8 +171,8 @@ function measure (text: string, px: number): number {
 const placed = computed(() => {
   const list = drops.value.filter(d => ghosts.value || d.step > 0 || d.faint)
   const m = fontsReady.value >= 0 ? measure : undefined
-  // A label wider than the ground shrinks just enough to fit, never cut
-  // (Guy's pick A, WOKEPOET-1093), like the game at a smaller UI size.
+  // A label wider than the ground shrinks just enough to fit, never cut,
+  // like the game at a smaller UI size.
   const fits = list.map(d => fitScale(labelBox(d.label, d.look.fontSize, SCALE, m).w, width.value))
   const { rects, height } = layoutLabels(list.map((d, i) => labelBox(d.label, d.look.fontSize, SCALE * fits[i], m)), width.value, 200, seed.value, BEAM_ROOM)
   return { height, list: list.map((d, i) => ({ ...d, fit: fits[i], rect: rects[i] as Rect })) }

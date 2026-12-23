@@ -1,7 +1,7 @@
 // Prices for stash items from the poe.ninja data the app already downloads.
 // Never a trade search: rares and other gear without a poe.ninja row stay
 // unpriced. An unidentified rolled unique (Watcher's Eye...) takes the unid
-// trade price another window saved, else stays unpriced (Guy's pick C1).
+// trade price another window saved, else stays unpriced.
 import { usePoeninja } from '@/web/background/Prices'
 import { graphGaps, loadedDays, pricedOnlyToday } from '../market/parse'
 import { THIN_GAPS } from '../market/types'

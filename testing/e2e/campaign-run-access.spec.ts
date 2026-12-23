@@ -1,5 +1,5 @@
-// Campaign card → run times (picks B and N1) and leaving town, hideout and
-// AFK time out of the splits (pick T1). PoE 1 and PoE 2.
+// Campaign card → run times and leaving town, hideout and AFK time out of
+// the splits. PoE 1 and PoE 2.
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })

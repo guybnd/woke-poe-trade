@@ -1,7 +1,7 @@
-// PoE 2 Market lists every category and item (Guy, 12 Dec, on 1.0's first
-// day): poe.ninja's categories come from the trade site's exchange groups, so
-// a new league's (Forgemarks) is downloaded and listed with no code change,
-// and each category shows the items poe.ninja doesn't price yet, as day-one
+// PoE 2 Market lists every category and item (on 1.0's first day):
+// poe.ninja's categories come from the trade site's exchange groups, so a new
+// league's (Forgemarks) is downloaded and listed with no code change, and
+// each category shows the items poe.ninja doesn't price yet, as day-one
 // estimates or "no price".
 import fs from 'fs'
 import path from 'path'

@@ -1,7 +1,7 @@
-// How a League mechanics price row shows its place in its group: the top
-// live row is "best", the one after it "next" (no "Best:" box above the
-// list, Guy's pick mech-best A). A day-one estimate is listed but never
-// ranked, and an unranked group (prices that aren't comparable) gets no tags.
+// How a League mechanics price row shows its place in its group: the top live
+// row is "best", the one after it "next" (no "Best:" box above the list). A
+// day-one estimate is listed but never ranked, and an unranked group (prices
+// that aren't comparable) gets no tags.
 
 export type RankTag = 'best' | 'next' | null
 

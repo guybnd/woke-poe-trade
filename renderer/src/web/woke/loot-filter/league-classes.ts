@@ -1,7 +1,7 @@
-// League items on the Loot tab (Guy's League A, 2026-11-27): one class, a
-// section per mechanic. poe.ninja prices almost none of these (contracts,
-// blueprints, logbooks, tomes), so a section is on (NeverSink's rules) or
-// Off: a mechanic you don't run goes away in maps in one click.
+// League items on the Loot tab (Guy's League A): one class, a section per
+// mechanic. poe.ninja prices almost none of these (contracts, blueprints,
+// logbooks, tomes), so a section is on (NeverSink's rules) or Off: a
+// mechanic you don't run goes away in maps in one click.
 import { cond } from './filter-parts'
 import type { FilterCondition } from './parse'
 import type { LootCategory } from './fragment-classes'
@@ -45,8 +45,8 @@ export const LEAGUE_CATEGORIES: LootCategory[] = [
 ]
 export const LEAGUE_IDS = new Set(LEAGUE_CATEGORIES.map(x => x.id))
 
-// Always by default (Guy, 2026-11-28): one drop a run, from an encounter you
-// chose to do, not ground litter, so price only lifts them above Small.
+// Always by default: one drop a run, from an encounter you chose to do, not
+// ground litter, so price only lifts them above Small.
 export const LEAGUE_MODES: Record<string, SectionMode> = { lgchron: 'always', lgviscera: 'always', lgkeys: 'always', lgult: 'always', lgmerc: 'always', lgexped: 'always', lgcorpse: 'always', relics2: 'always', logbook2: 'always' }
 
 export const LEAGUE_LOOK: Record<string, { text: [number, number, number], color: string, shape: string }> = {
@@ -117,10 +117,9 @@ export const LEAGUE_ROWS: LeagueRow[] = [
 
 // Corpses (NeverSink retirement M4a): priced by name on poe.ninja's Corpse
 // page; the names from the game data's lists, else the filter's. A guess by
-// its grade while poe.ninja has no line.
-// Wombgifts (Guy 2026-11-28): priced by name on poe.ninja's Wombgift page
-// (its cheapest item level band), else a guess. The game data's list wins
-// over this one.
+// its grade while poe.ninja has no line. Wombgifts: priced by name on
+// poe.ninja's Wombgift page (its cheapest item level band), else a guess.
+// The game data's list wins over this one.
 export const WOMBGIFTS = ['Mysterious Wombgift', 'Lavish Wombgift', 'Provisioning Wombgift', 'Ancient Wombgift']
 export function wombgiftGuess (name: string): number {
   return /^Ancient /.test(name) ? 3 : 1
@@ -139,8 +138,8 @@ export const LEAGUE_PRICED: Array<{ cat: string, cls: string, type: string, tier
 ]
 // poe.ninja lists each Chronicle by one room it has (its IncursionTemple
 // page). A drop has random rooms, so it's worth at least the cheapest solid
-// line (Guy's price audit, 2026-11-28: the name alone never matched, so the
-// row sat at its 3c guess while the cheapest temple sold for 50c).
+// line (the name alone never matched, so the row sat at its 3c guess while
+// the cheapest temple sold for 50c).
 export const TEMPLE_ROOMS = [
   'Anomaly Research Lab (Tier 1)',
   'Antechamber',

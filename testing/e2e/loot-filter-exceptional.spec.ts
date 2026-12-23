@@ -1,5 +1,5 @@
 // PoE 2's Uniques page: a box per exceptional unique kind to set its
-// multiplier (WOKEPOET-1026). PoE 1 has no exceptional uniques: no boxes.
+// multiplier. PoE 1 has no exceptional uniques: no boxes.
 import { test, expect, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'

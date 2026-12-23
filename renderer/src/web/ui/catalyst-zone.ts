@@ -1,5 +1,5 @@
-// woke: the catalyst-only part of a roll slider (Guy's pick B). An item with no
-// catalyst quality reaches `plain`; the rest of the bounds only catalysed items reach.
+// woke: the catalyst-only part of a roll slider. An item with no catalyst quality
+// reaches `plain`; the rest of the bounds only catalysed items reach.
 
 export interface Range { min: number, max: number }
 

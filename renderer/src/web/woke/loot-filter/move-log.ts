@@ -1,8 +1,8 @@
-// The Price updates tab's log of price moves (Guy's picks, 2026-12-22): every
-// item the filter moved to another step by its price, by itself or because
-// you pressed Apply, and every move you kept where it was. One small file per
-// day, read only when you open that day, and one index of how many moved each
-// day, kept for the whole league.
+// The Price updates tab's log of price moves: every item the filter moved to
+// another step by its price, by itself or because you pressed Apply, and
+// every move you kept where it was. One small file per day, read only when
+// you open that day, and one index of how many moved each day, kept for the
+// whole league.
 //
 // <userData>/woke-docs/loot-filter/move-log.json        the index
 // <userData>/woke-docs/loot-filter/move-log-<day>.json  one day, by league
@@ -164,10 +164,10 @@ export function useMoveLog (collection: () => string, request: Request) {
     }).catch(() => {})
   }
 
-  // Days past LOG_DAYS (Guy picked Fix, 22 Dec): this league's moves leave
-  // that day's file, and a file no league lists any more is deleted. Then the
-  // index is written. Judged against the index as last written, so a prune
-  // that failed is tried again next time.
+  // Days past LOG_DAYS (Guy picked Fix): this league's moves leave that day's
+  // file, and a file no league lists any more is deleted. Then the index is
+  // written. Judged against the index as last written, so a prune that failed
+  // is tried again next time.
   async function commit (league: string) {
     const now = index.value ?? { v: 1, leagues: {} }
     const kept = now.leagues[league] ?? {}

@@ -1,7 +1,6 @@
 <template>
-  <!-- Craft from scratch (Guy, 16 Dec, pick C): no item yet. A line says why,
-       then the strip's own Type and Base dropdowns, item level and Start, over
-       an empty card. -->
+  <!-- Craft from scratch: no item yet. A line says why, then the strip's own
+       Type and Base dropdowns, item level and Start, over an empty card. -->
   <div :class="$style.start" data-craft-scratch>
     <div class="w-dim" :class="$style.hint" data-craft-scratch-hint>
       <span v-if="why" class="w-down" data-craft-scratch-why>{{ why }}</span>
@@ -18,7 +17,7 @@
       <span :class="$style.grow" />
       <button class="w-btn w-btn--primary" :disabled="!base" data-craft-scratch-go @click="base && emit('start', base, clamp(level))">Start</button>
     </div>
-    <!-- The white item Start makes, as a card (Guy, 19 Dec, pick A); no base yet: a short line. -->
+    <!-- The white item Start makes, as a card; no base yet: a short line. -->
     <div v-if="base" :class="$style.card" data-craft-scratch-card>
       <div :class="$style.cardHead">
         <WIcon :item="base.name" size="lg" fallback="fas fa-shield-alt" title="" />

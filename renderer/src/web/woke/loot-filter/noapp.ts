@@ -1,17 +1,17 @@
-// The no-app copy (WOKEPOET-861): a filter one Strictness looser than yours,
-// in a file of its own, safe to play on for weeks without woke running. And
-// the startup check that the saved filter's prices aren't days old.
+// The no-app copy: a filter one Strictness looser than yours, in a file of
+// its own, safe to play on for weeks without woke running. And the startup
+// check that the saved filter's prices aren't days old.
 
 import { LEVEL_NAMES } from './strictness'
 
 // Not WOKE_MARK: the editor reads files with that mark as its own output.
 export const NO_APP_MARK = '# WOKE-NO-APP-COPY'
 
-// Days after which the saved filter's prices are worth a rebuild (Guy: 3).
+// Days after which the saved filter's prices are worth a rebuild (3).
 export const OLD_PRICES_DAYS = 3
 
-// The copy's Strictness, picked as you save it (Guy's pick C): yours, one
-// looser, two looser; never below Soft, and no level twice.
+// The copy's Strictness, picked as you save it: yours, one looser, two
+// looser; never below Soft, and no level twice.
 export function copyChoices (level: number): Array<{ level: number, looser: number }> {
   const out: Array<{ level: number, looser: number }> = []
   for (let looser = 0; looser <= 2; looser++) {

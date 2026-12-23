@@ -1,6 +1,5 @@
-// Whether the Loot pages' On the ground panel is open (Guy's S1, 2026-11-29:
-// a side panel that folds to a strip). Shared by every page and remembered
-// on this PC.
+// Whether the Loot pages' On the ground panel is open (a side panel that
+// folds to a strip). Shared by every page and remembered on this PC.
 import { ref, watch } from 'vue'
 
 const KEY = 'woke-loot-ground-open'

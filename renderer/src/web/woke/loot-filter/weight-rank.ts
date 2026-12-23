@@ -21,9 +21,8 @@ export function weightRow (store: LootFilterStore, config: LootFilterWidget, fac
   return pastedRare(facts, bases)
 }
 
-// One rank list (Guy's pick, 2026-11-28): a move on Loot filter › Base ranks
-// sets the base's rank on Equipment › Rare gear too. Exotic bases keep
-// theirs.
+// One rank list: a move on Loot filter › Base ranks sets the base's rank on
+// Equipment › Rare gear too. Exotic bases keep theirs.
 function moveWeightRanks (store: LootFilterStore, config: LootFilterWidget, bases: readonly string[], lane: Lane) {
   const to: RankKey = lane === 'none' ? 'r0' : lane
   const doc = store.doc.value
@@ -99,11 +98,11 @@ function writeExtra (config: LootFilterWidget, names: readonly string[], to: (no
   w.extra = next.size ? Object.fromEntries(next) : undefined
 }
 
-// Valuable exotic bases (Guy, 2026-11-28): Base ranks splits its Exotic lane
-// into the ones worth about a divine or more (rank x1: NeverSink's top two
-// exotic tiers, which it sets from trade prices) and the rest (x2). A move
-// between the two lanes is your own x1/x2 rank, so Rare gear's score and
-// the exotic text colour follow it.
+// Valuable exotic bases: Base ranks splits its Exotic lane into the ones
+// worth about a divine or more (rank x1: NeverSink's top two exotic tiers,
+// which it sets from trade prices) and the rest (x2). A move between the two
+// lanes is your own x1/x2 rank, so Rare gear's score and the exotic text
+// colour follow it.
 export type ExoticLane = 'exotichi' | 'exotic'
 export const isExoticLane = (lane: string): lane is ExoticLane => lane === 'exotichi' || lane === 'exotic'
 

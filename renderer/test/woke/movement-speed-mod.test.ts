@@ -1,7 +1,6 @@
-// Guy, 2026-12-19: boots searched with "35% increased Movement Speed" listed
-// 30% boots. The row searched the trade site's pseudo total, which adds a
-// rune, enchant or implicit to the mod. It now searches the mod itself, in
-// both games.
+// Boots searched with "35% increased Movement Speed" listed 30% boots. The
+// row searched the trade site's pseudo total, which adds a rune, enchant or
+// implicit to the mod. It now searches the mod itself, in both games.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseItem } from '../helpers/game-data'

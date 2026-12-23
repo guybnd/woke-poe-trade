@@ -1,6 +1,6 @@
-// The Loot tab's search box on PoE 2 (Guy 2026-12-18): a click on an Expedition
-// Logbook went nowhere, the logbook showed purple as a fragment, and the box
-// offered Normal / Magic / Rare for it. PoE 1 checked alongside.
+// The Loot tab's search box on PoE 2: a click on an Expedition Logbook went
+// nowhere, the logbook showed purple as a fragment, and the box offered Normal
+// / Magic / Rare for it. PoE 1 checked alongside.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'

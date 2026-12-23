@@ -1,6 +1,6 @@
-// PoE 2's bulk list says when too few sellers are online (price-check/trade/thin-exchange.ts,
-// Guy's pick A, 2026-12-02). Real case, 2 Dec 2026 01:00, Forbidden Rites: one
-// AFK seller of Divine Orbs at 420 exalts. PoE 1 never shows the note.
+// PoE 2's bulk list says when too few sellers are online
+// (price-check/trade/thin-exchange.ts). Real case, 2 Dec 2026 01:00, Forbidden Rites: one AFK
+// seller of Divine Orbs at 420 exalts. PoE 1 never shows the note.
 import { describe, it, expect } from 'vitest'
 import { THIN_SELLERS, thinExchangeNote } from '@/web/price-check/trade/thin-exchange'
 

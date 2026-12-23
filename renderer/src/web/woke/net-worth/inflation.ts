@@ -8,13 +8,13 @@ import type { LedgerPoint } from './ledger'
 export interface InflationHolder { woke?: { inflation?: boolean } }
 export const countsInflation = (config: InflationHolder) => config.woke?.inflation === true
 
-// Each read's price moves, against divines (Guy, 2026-12-01): the value change
-// from the read before minus what came or went, with what you held before
-// counted at the new divine price. A divine going up in chaos isn't a gain on
-// the divines you hold. Each move is in divines, given in chaos at the newest
-// read's divine price, so a sum of moves is a sum in divines (a divine that
-// goes up and back adds to 0). Reads after a tab change (no netChaos) have
-// none, and a price glitch the chart leaves out is left out here too.
+// Each read's price moves, against divines: the value change from the read
+// before minus what came or went, with what you held before counted at the new
+// divine price. A divine going up in chaos isn't a gain on the divines you
+// hold. Each move is in divines, given in chaos at the newest read's divine
+// price, so a sum of moves is a sum in divines (a divine that goes up and back
+// adds to 0). Reads after a tab change (no netChaos) have none, and a price
+// glitch the chart leaves out is left out here too.
 export function inflationByRead (points: readonly LedgerPoint[]): Map<number, number> {
   const clean = unglitched([...points])
   const out = new Map<number, number>()

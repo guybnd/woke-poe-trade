@@ -1,6 +1,6 @@
-// Levelling tools polish (round 2 picks C3, C4, R3, R4): the XP chip's words,
-// the route word icons, the recipe chip, the Timeline's idle line and the
-// Past runs split. PoE 1 and PoE 2 each with their own real areas and zones.
+// Levelling tools polish: the XP chip's words, the route word icons, the
+// recipe chip, the Timeline's idle line and the Past runs split. PoE 1 and
+// PoE 2 each with their own real areas and zones.
 import { describe, it, expect } from 'vitest'
 import { xpChipText } from '@/web/woke/campaign/xp-chip'
 import { xpState } from '@/web/woke/campaign/route-parse'

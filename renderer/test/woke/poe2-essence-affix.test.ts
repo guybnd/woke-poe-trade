@@ -1,5 +1,5 @@
 // PoE 2 essence tooltips mark each slot's mod prefix or suffix, from the game's
-// mod table (Guy, 20 Dec: Perfect Essence of Command's Sceptre line is a suffix).
+// mod table (Perfect Essence of Command's Sceptre line is a suffix).
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

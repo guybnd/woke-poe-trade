@@ -1,7 +1,7 @@
 // An unrevealed mod (PoE 2's desecrated "Desecrated Suffix", PoE 1's "Veiled
 // Prefix") with no name in its header, or PoE 2's header with "Unrevealed " in
-// front, reads without failing and keeps its side (affix audit, Dec 21). No real
-// copy of either header yet: built from real items.
+// front, reads without failing and keeps its side (affix audit). No real copy of
+// either header yet: built from real items.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

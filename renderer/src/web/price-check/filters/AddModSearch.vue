@@ -45,11 +45,11 @@ import { augmentIdsOffItem, runeLines } from '@/web/woke/price-insight/augment-r
 import type { SuggestFrom, Suggestion } from '@/web/woke/price-insight/add-mod-suggest'
 import { explicitPool, loadExplicitPools, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 
-// All first and by default (Guy's call): every match, its kind on the line.
-// category: the item's, so a rune's name finds the line it gives on this gear;
-// item: its base too, for a shield's kind. Augment lines no rune gives on this
-// gear are left out; lines no known rune gives anywhere stay.
-// have: the stats the search has already, picked: those ticked, for the empty box's list.
+// All first and by default: every match, its kind on the line. category: the item's, so a
+// rune's name finds the line it gives on this gear; item: its base too, for a shield's
+// kind. Augment lines no rune gives on this gear are left out; lines no known rune gives
+// anywhere stay. have: the stats the search has already, picked: those ticked, for the
+// empty box's list.
 const props = withDefaults(defineProps<{ map?: boolean, placeholder?: string, category?: ItemCategory, item?: ParsedItem, have?: readonly string[], picked?: readonly string[] }>(), {
   placeholder: 'Add a mod to search for…'
 })

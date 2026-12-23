@@ -1,6 +1,6 @@
-// A Chronicle's rooms strip ticks rooms with the price check's own filters (Guy,
-// 2026-12-03: pick several rooms and price that exact temple). Real PoE 1 copy;
-// PoE 2 has no Chronicle (special-items/panel.ts never shows the strip there).
+// A Chronicle's rooms strip ticks rooms with the price check's own filters (pick
+// several rooms and price that exact temple). Real PoE 1 copy; PoE 2 has no
+// Chronicle (special-items/panel.ts never shows the strip there).
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
 import { loadGameData, parseItem, fixture } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'

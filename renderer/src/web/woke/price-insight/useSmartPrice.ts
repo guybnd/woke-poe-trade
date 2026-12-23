@@ -122,8 +122,8 @@ export function useSmartPrice (
     }
     if (leagueFor !== n) return
     if (saved) return
-    // Nothing saved by the Market module: poe.ninja's own daily prices
-    // (WOKEPOET-922), asked only while the window is on screen.
+    // Nothing saved by the Market module: poe.ninja's own daily prices,
+    // asked only while the window is on screen.
     ninjaAsk = { n, type, today }
     askNinja()
   }
@@ -148,7 +148,7 @@ export function useSmartPrice (
   // Opened while hidden (or the window came back): ask once it's on screen.
   watch(shown, (on) => { if (on && ninjaAsk) askNinja() })
 
-  // Same day, last league (WOKEPOET-912): its code loaded here on demand.
+  // Same day, last league: its code loaded here on demand.
   const lastLeague = shallowRef<SameDayLine | null>(null)
   // GGG's start date for the league this check searches (not the picked one's).
   const leagueStart = computed(() => useLeagues().list.value.find(l => l.id === league.value)?.startAt ?? null)

@@ -1,7 +1,7 @@
-// Gear while levelling (milestone M5, Guy's picks 2026-11-28 on the
-// levelling design page): links, movement speed boots, weapons by base,
-// rares, jewellery, and a build template that picks weapon types and armour
-// defences ("templates for class archetypes for basetype filterings").
+// Gear while levelling (milestone M5): links, movement speed boots, weapons
+// by base, rares, jewellery, and a build template that picks weapon types
+// and armour defences ("templates for class archetypes for basetype
+// filterings").
 //
 // Every rule carries the levelling layer's area conditions (lvConds), so it
 // goes quiet at area 68 by itself. The filter can't read DPS or an item's
@@ -66,11 +66,11 @@ export function clearLvDefences (c: Mode) {
 }
 
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
-// Off-hands while levelling (Guy 2026-12-12: "we should also be able to set
-// offhands"): one chip per kind, kept by your weapons unless picked by hand.
-// PoE 1: shields with a one-hander, quivers with a bow. PoE 2: shields and
-// bucklers with a one-handed melee weapon or sceptre, a focus with a wand or
-// sceptre, quivers with a bow (crossbows take none).
+// Off-hands while levelling ("we should also be able to set offhands"): one
+// chip per kind, kept by your weapons unless picked by hand. PoE 1: shields
+// with a one-hander, quivers with a bow. PoE 2: shields and bucklers with a
+// one-handed melee weapon or sceptre, a focus with a wand or sceptre,
+// quivers with a bow (crossbows take none).
 export interface OffHandKind { key: string, label: string, classes: string[], with: string[] }
 const OFF_HANDS1: OffHandKind[] = [
   { key: 'Shields', label: 'Shields', classes: ['Shields'], with: ONE_HANDED },
@@ -226,12 +226,11 @@ export const LV_FLASK_SIZES2: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<
   { cls: 'Mana Flasks', sizes: sized(LIFE_SIZES2, 'Mana') }
 ]
 
-// Flasks (pick B): a life, mana or hybrid size shows while it is one of the
-// two newest that drop in the area, the newest louder with a sound in the
-// levels it is new; older sizes without quality hide. Every utility flask
-// until maps, Quicksilver louder.
-// A levelling flask's map icon is a small grey raindrop, the flasks' shape
-// kept quiet, and no drop sound (Guy's picks B and B, 2026-12-14: the gear's
+// Flasks: a life, mana or hybrid size shows while it is one of the two
+// newest that drop in the area, the newest louder with a sound in the levels
+// it is new; older sizes without quality hide. Every utility flask until
+// maps, Quicksilver louder. A levelling flask's map icon is a small grey
+// raindrop, the flasks' shape kept quiet, and no drop sound (the gear's
 // white hexagon was loud and read as gear).
 export const LV_FLASK_ICON = ['2', 'Grey', 'Raindrop']
 export function flaskLvActions (step: CStep, rgb: readonly number[]): FilterAction[] {
@@ -345,7 +344,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Your build's colours are louder on the Build tab.
   if (poe1) byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
   {
-    // Movement speed boots (pick A): 10 to 15% until Act 5, 20%+ until maps.
+    // Movement speed boots: 10 to 15% until Act 5, 20%+ until maps.
     const boots = (to: number, mods: string[], note: string) => {
       const c = until(to)
       for (const r of ['Magic', 'Rare']) {
@@ -415,15 +414,15 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     byRarity(from(lo, hi), plain, 1, `your armour on a new base (area ${lo} to ${hi})`, [cond('Class', '==', myArmour), cond('DropLevel', '>=', [lo - WEAPON_RECENT])])
   }
 
-  // Jewellery (pick A): every white and blue piece until Act 2, the useful
-  // bases until Act 6.
+  // Jewellery: every white and blue piece until Act 2, the useful bases
+  // until Act 6.
   byRarity(until(A[2]), plain, 2, 'jewellery until Act 2', [cond('Class', '==', JEWELLERY)])
   byRarity(until(A[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', poe1 ? LV_JEWELLERY_BASES : LV_JEWELLERY_BASES2)])
   return out
 }
 
-// Quest-like items (pick A): one green look everywhere, with the minimap's
-// moon, which no other class uses. Quest items themselves are the game's.
+// Quest-like items: one green look everywhere, with the minimap's moon,
+// which no other class uses. Quest items themselves are the game's.
 export const QUESTLIKE_CLASSES = ['Heist Targets', 'Labyrinth Items', 'Labyrinth Trinkets', 'Incursion Items']
 const QUEST_RGB = [74, 230, 58]
 export function questlikeBlocks (): FilterBlock[] {

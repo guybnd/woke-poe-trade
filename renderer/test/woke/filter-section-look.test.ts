@@ -1,5 +1,5 @@
-// A section's full look (Guy 2026-11-30): size, edge, ground, sound and beam
-// on Small to Big for every item in it; Tink stays Tink; an item's own look wins.
+// A section's full look: size, edge, ground, sound and beam on Small to Big for
+// every item in it; Tink stays Tink; an item's own look wins.
 import { describe, it, expect } from 'vitest'
 import { compileCurrency } from '@/web/woke/loot-filter/loot-rules'
 import { currencyLook } from '@/web/woke/loot-filter/loot-looks'

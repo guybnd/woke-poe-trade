@@ -1,6 +1,6 @@
-// The PoE 2 data build (scripts/refresh-poe2-data.mjs, WOKEPOET-885): items
-// and stats from RePoE and the trade site's lists. Whole-file parity with the
-// data before it is in poe2-data-parity.test.ts; these are the build's parts.
+// The PoE 2 data build (scripts/refresh-poe2-data.mjs): items and stats from
+// RePoE and the trade site's lists. Whole-file parity with the data before it
+// is in poe2-data-parity.test.ts; these are the build's parts.
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect } from 'vitest'

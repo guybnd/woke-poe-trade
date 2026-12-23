@@ -12,11 +12,11 @@ import { atLevel } from './loot-strictness'
 import { NORMAL_MAP_CAT, SPECIAL_MAP_CATS, normalMapTier } from './map-classes'
 import { tuning } from './tuning'
 
-// What a pile of `stack` counts for, in chaos (Guy 2026-11-27): its full
-// value, price × stack. Only an item whose full stack is worth less than
-// Decent (`decent`, chaos) is discounted, to price × stack^0.75, so a big
-// pile of cheap shards doesn't shout. (It used to be √stack for all, under
-// which 10 Chaos counted 4.7c and looked like nothing.)
+// What a pile of `stack` counts for, in chaos: its full value, price ×
+// stack. Only an item whose full stack is worth less than Decent (`decent`,
+// chaos) is discounted, to price × stack^0.75, so a big pile of cheap
+// shards doesn't shout. (It used to be √stack for all, under which 10 Chaos
+// counted 4.7c and looked like nothing.)
 const CHEAP_POW = 0.75
 function stackPow (it: Pick<CurrencyItem, 'chaos' | 'full'>, decent: number): number {
   return it.chaos * it.full < decent ? CHEAP_POW : 1
@@ -37,29 +37,29 @@ const kindMinRow = (kind: LootKind): readonly number[] | undefined => {
 }
 const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
   c.level != null && !KIND_MIN_SKIP.has(it.cat) ? atLevel(kindMinRow(kindOf(it.cat)) ?? [], c.level) ?? 0 : 0
-// What shows whatever its price (Guy 2026-12-02: Soft hides almost nothing,
-// it's for learning the looks; currency and fragments are picked up until
-// Strict, and only from Very strict does currency go, bar single shards):
-// at Soft every currency item, fragment and card; through Strict every
-// currency item and fragment but shards (Woke tuned's Strict: currency only
-// from 0.2 exalted each in PoE 2, currencyKeptMin).
+// What shows whatever its price (Soft hides almost nothing, it's for
+// learning the looks; currency and fragments are picked up until Strict,
+// and only from Very strict does currency go, bar single shards): at Soft
+// every currency item, fragment and card; through Strict every currency
+// item and fragment but shards (Woke tuned's Strict: currency only from 0.2
+// exalted each in PoE 2, currencyKeptMin).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
 // PoE 2 keeps every currency item through Semi-strict only: from Strict its
-// price decides (Guy 2026-12-15: wisdom scrolls in maps on Strict).
+// price decides (wisdom scrolls in maps on Strict).
 const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().currencyKeptUntil) : tuning().currencyKeptUntil
 // Like shards, these drop in heaps of tiny stacks: price decides (review find).
 const KEPT_SKIP_CATS = new Set(['splinters', 'harvest', 'expedition'])
-// League-mechanic currency (Guy 2026-12-16): cheap each, but Breach, Legion,
-// Simulacrum, Harvest and Expedition drop it in heaps (Splinter of Xoph,
-// Timeless Karui Splinter, lifeforce, Exotic Coinage, PoE 2's Verisium), so
-// every stack shows through the tuning's mechanicKeptUntil (Very strict), in
-// both games; from Uber its price decides. Shards stay out: clutter.
+// League-mechanic currency: cheap each, but Breach, Legion, Simulacrum,
+// Harvest and Expedition drop it in heaps (Splinter of Xoph, Timeless Karui
+// Splinter, lifeforce, Exotic Coinage, PoE 2's Verisium), so every stack
+// shows through the tuning's mechanicKeptUntil (Very strict), in both games;
+// from Uber its price decides. Shards stay out: clutter.
 const MECHANIC_CATS = new Set(['splinters', 'harvest', 'expedition', 'splinters2', 'exped2', 'verisium2'])
 const isMechanic = (it: Pick<CurrencyItem, 'cat' | 'name'>): boolean =>
   !(it.name in SHARD_OF) && (MECHANIC_CATS.has(it.cat) || (/Splinter$|^Splinter of /.test(it.name) && KEPT_KINDS.has(kindOf(it.cat))))
-// Woke tuned's Strict (tuning's currencyKeptMin, Guy 2026-12-15): a currency
-// item is kept there only from its price each; a guess keeps the old rule.
+// Woke tuned's Strict (tuning's currencyKeptMin): a currency item is kept
+// there only from its price each; a guess keeps the old rule.
 const currencyKeptMin = (level: number): number | undefined => {
   const own = tuning().currencyKeptMin[isPoe2Loot() ? 'poe2' : 'poe1']?.[level]
   return own != null && isPoe2Loot() ? POE2_LOOT.currencyKeptMin[level] ?? own : own
@@ -79,7 +79,7 @@ const softShows = (it: Pick<CurrencyItem, 'cat' | 'type' | 'name' | 'chaos' | 'e
 // Fragments pages, never gold.
 export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<CurrencySettings, 'start'>): boolean =>
   c.start != null && it.type !== 'gold' && KEPT_KINDS.has(kindOf(it.cat))
-// What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
+// What a guessed price counts as at least (unpriced = 1c).
 export const EST_MIN = 1
 const estMin = (): number => isPoe2Loot() ? POE2_LOOT.estMin : EST_MIN
 // The slots an item takes: a unique or special base's size, else one.
@@ -88,8 +88,8 @@ export function slotsOf (it: Pick<CurrencyItem, 'size'>): number {
   return m ? Number(m[1]) * Number(m[2]) : 1
 }
 // How many one-slot prices a big item needs to show. PoE 1: one per slot.
-// PoE 2: the square root of its slots (Guy 2026-12-15: one per slot was too
-// rough), so from Strict a 2x2 needs 2 ex and a 2x4 about 2.8 ex.
+// PoE 2: the square root of its slots (one per slot was too rough), so from
+// Strict a 2x2 needs 2 ex and a 2x4 about 2.8 ex.
 export function slotWeight (it: Pick<CurrencyItem, 'size'>): number {
   const n = slotsOf(it)
   return isPoe2Loot() ? Math.sqrt(n) : n
@@ -99,8 +99,8 @@ export function slotWeight (it: Pick<CurrencyItem, 'size'>): number {
 // the same as every step's price at 1/1.25, on top of Strictness.
 export const catMult = (c: Pick<CurrencySettings, 'bias'>, cat: string): number => 100 / (c.bias?.[cat] ?? 100)
 
-// A section's own ruler, else its page's (Guy 2026-11-28: a Currency bar
-// under All loot); none: All loot's, with the section's bias.
+// A section's own ruler, else its page's (a Currency bar under All loot);
+// none: All loot's, with the section's bias.
 const rulerOf = (c: Partial<Pick<CurrencySettings, 'rulers'>>, cat: string): number[] | undefined =>
   c.rulers?.[cat] ?? (cat ? c.rulers?.[kindOf(cat)] : undefined)
 type Starts = Pick<CurrencySettings, 'line' | 'from' | 'bias'> & Partial<Pick<CurrencySettings, 'rulers'>>
@@ -139,14 +139,14 @@ export function minStack (it: Pick<CurrencyItem, 'chaos' | 'full'>, at: number, 
   return k <= it.full ? k : null
 }
 
-// The size cut (Guy's S2 and Z1): 2x2 counts 75% of its price, 2x3 60%,
-// 2x4 50%; smaller items keep all of it.
+// The size cut: 2x2 counts 75% of its price, 2x3 60%, 2x4 50%; smaller
+// items keep all of it.
 export function sizeCut (size: string | undefined): number {
   const cells = slotsOf({ size })
   return cells >= 8 ? 0.5 : cells >= 6 ? 0.6 : cells >= 4 ? 0.75 : 1
 }
 // The cut an item gets now: only with the cut on, never in an Always
-// section (Guy's E1: chase and boss-only bases show whatever their size).
+// section (chase and boss-only bases show whatever their size).
 export function sizeCutNow (it: Pick<CurrencyItem, 'size' | 'cat'>, c: Pick<CurrencySettings, 'sizeOn' | 'catMode'>): number {
   if (!c.sizeOn || !it.size || sectionMode(c, it.cat) === 'always') return 1
   return sizeCut(it.size)
@@ -154,7 +154,7 @@ export function sizeCutNow (it: Pick<CurrencyItem, 'size' | 'cat'>, c: Pick<Curr
 
 // A row's set step (jewels: no price) while its section is Always and you
 // haven't given the row its own step, price or By price. The section on By
-// price puts every such row on the price ladder (Guy 2026-11-28).
+// price puts every such row on the price ladder.
 export function fixedOf (it: Pick<CurrencyItem, 'fixed'>, e: ItemEdit | undefined, mode?: SectionMode): CStep | undefined {
   return mode !== 'auto' && e?.step == null && e?.price == null && !e?.priced && e?.supply == null ? it.fixed : undefined
 }
@@ -195,11 +195,11 @@ function lower (out: Stacks, i: number, at: number) {
   out[i] = out[i] == null ? at : Math.min(out[i]!, at)
 }
 
-// For each step 1..5, the smallest pile that reaches it (null: never).
-// A step set by hand gives every pile that step; a supply lowers Small.
-// From Uber no currency shows Small (Guy 2026-12-23): its line is at Normal's
-// price or over it, and a pile of guesses doesn't come back as Small either.
-// Lowering Small's price under Normal's on the ruler brings both back.
+// For each step 1..5, the smallest pile that reaches it (null: never). A step
+// set by hand gives every pile that step; a supply lowers Small. From Uber no
+// currency shows Small: its line is at Normal's price or over it, and a pile
+// of guesses doesn't come back as Small either. Lowering Small's price under
+// Normal's on the ruler brings both back.
 const SMALL_GONE_FROM = 5
 const smallGone = (it: Pick<CurrencyItem, 'cat'>, c: CurrencySettings): boolean => {
   if (c.level == null || c.level < SMALL_GONE_FROM || kindOf(it.cat) !== 'currency') return false
@@ -229,11 +229,11 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Stacks {
   const pileFor = (chaos: number, at: number) => minStack({ chaos, full: it.full }, at, c.from[1])
   const out: Stacks = it.type === 'gold' ? [...c.gold] : starts.map(at => pileFor(worth.chaos, at))
   // Per slot: under the min price a slot, no step shows (a 2x3 needs 6 times
-  // Small's price), whatever its price says.
-  // A guess (no price yet, or a thin one) counts as at least 1c (Guy
-  // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
-  // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
-  // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
+  // Small's price), whatever its price says. A guess (no price yet, or a thin one)
+  // counts as at least 1c (a 0.3c guess showed Small at Uber plus, its price deep
+  // in the hidden zone): it shows while 1c clears Strictness's line, and hides
+  // past it. (Maps have their own rule for a guess: from the map floor, Small in
+  // its tint.)
   if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && !smallGone(it, c) && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
     const at = pileFor(estMin(), starts[0])
     if (at != null) lower(out, 0, at)
@@ -251,17 +251,16 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Stacks {
     const kmin = kindMin(it, c)
     if (kmin > 0) holdOver(out, pileFor(top, kmin), kindOf(it.cat) === 'uniques' ? 1 : out.length)
   }
-  // An item with no price at all counts as 1c (Guy 2026-11-30): it shows
-  // at least Small while 1c clears the line, and hides past it.
-  // League start mode: every currency and fragment shows, at least Small.
+  // An item with no price at all counts as 1c: it shows at least Small
+  // while 1c clears the line, and hides past it. League start mode: every
+  // currency and fragment shows, at least Small.
   const supply = e?.supply ?? (mode === 'always' || noPriceShows(it) || startShows(it, c) || softShows(it, c) || (it.free && (c.slotV !== 1 || estMin() >= starts[0])) ? 1 : null)
   if (supply != null) lower(out, 0, Math.min(supply, it.full))
   // A louder step never starts below a quieter one.
   for (let i = out.length - 2; i >= 0; i--) if (out[i + 1] != null && (out[i] == null || out[i]! > out[i + 1]!)) out[i] = out[i + 1]
   // A step turned off keeps where it starts: piles that would get it hide
-  // (stepOfPile with offSteps), not fall to the quieter step.
-  // Collecting (a floor step): every pile gets at least it, whatever hides
-  // the rest (Guy's star, 2026-11-27).
+  // (stepOfPile with offSteps), not fall to the quieter step. Collecting (a
+  // floor step): every pile gets at least it, whatever hides the rest.
   if (e?.min) out[e.min - 1] = 1
   // A floor of its own ("Any unique, 6-link" at Big) until you set a price.
   else if (it.floor && e?.price == null && (it.floorTo == null || c.level == null || c.level <= it.floorTo)) out[it.floor - 1] = 1
@@ -285,24 +284,24 @@ export function forcedHidden (it: Pick<CurrencyItem, 'name' | 'cat' | 'fixed' | 
 }
 
 // PoE 2: an item with no price now or last league (`none`) is always shown,
-// at least Small, whatever steps are off, until you set a step or price (Guy
-// 2026-12-18: "we should show if we do not know price"; Calamity fragments
-// hid). PoE 1 keeps its 1c rule (Guy 2026-11-30) until Guy decides.
+// at least Small, whatever steps are off, until you set a step or price ("we
+// should show if we do not know price"; Calamity fragments hid). PoE 1 keeps
+// its 1c rule until Guy decides.
 const noPriceShows = (it: { none?: true }): boolean => Boolean(it.none) && isPoe2Loot()
 
-// Steps turned off (Guy 2026-11-28: they hide, they don't fall to the
-// quieter step) for this item: never its own step or its Collecting floor.
+// Steps turned off (they hide, they don't fall to the quieter step) for
+// this item: never its own step or its Collecting floor.
 export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<CurrencyItem, 'fixed' | 'est' | 'own' | 'floor' | 'type' | 'none'>>, c: Pick<CurrencySettings, 'items' | 'offBy'> & Partial<Pick<CurrencySettings, 'catMode' | 'start'>>): number[] {
   const e = c.items[it.name]
   if (e?.step != null || fixedOf(it, e, sectionMode({ catMode: c.catMode ?? {} }, it.cat))) return []
   // League start mode shows them on any step.
   if (it.type != null && startShows({ cat: it.cat, type: it.type }, c)) return []
-  // A guessed special map never hides on a step turned off (Guy 2026-11-28:
-  // Originator T16 at a 4c guess hid with Normal off, real price 30c).
+  // A guessed special map never hides on a step turned off (Originator T16
+  // at a 4c guess hid with Normal off, real price 30c).
   if (it.est && !it.own && SPECIAL_MAP_CATS.has(it.cat)) return []
   // A section set Always (Chase uniques, Boss drops by default) shows
-  // whatever steps are turned off (Guy 2026-11-28: chase bases hid with
-  // Small and Normal off).
+  // whatever steps are turned off (chase bases hid with Small and Normal
+  // off).
   if (!e?.priced && sectionMode({ catMode: c.catMode ?? {} }, it.cat) === 'always') return []
   // No price now or last league: shown whatever steps are off, as above.
   if (noPriceShows(it) && e?.price == null && !e?.priced) return []
@@ -312,14 +311,14 @@ export function offSteps (it: Pick<CurrencyItem, 'name' | 'cat'> & Partial<Pick<
   return stepsOffIn(c, it.cat).filter(s => s >= 1 && s <= 4 && s !== e?.min && s !== floor)
 }
 // The steps off in a section: its own when it sets them, else its page's,
-// else every page's (Guy 2026-11-28).
+// else every page's.
 export const stepsOffIn = (c: Pick<CurrencySettings, 'offBy'>, cat: string): number[] => c.offBy?.[cat] ?? c.offBy?.[kindOf(cat)] ?? c.offBy?.all ?? []
 
 // Step s turned off (or on) at key ('all', a page or a section), and in
-// every page and section under it that sets its own steps (Guy 2026-11-30:
-// Normal off on All loot left single tattoos on Normal through the Tattoos
-// section's own list). A list left the same as the one above it is dropped,
-// so it follows again.
+// every page and section under it that sets its own steps (Normal off on
+// All loot left single tattoos on Normal through the Tattoos section's own
+// list). A list left the same as the one above it is dropped, so it follows
+// again.
 export function stepDown (offBy: Readonly<Record<string, readonly number[]>>, key: string, s: number, off: boolean): Record<string, number[]> {
   const next: Record<string, number[]> = Object.fromEntries(Object.entries(offBy).map(([k, v]) => [k, [...v]]))
   if (!next[key]) next[key] = [...(key === 'all' ? [] : isPage(key) ? next.all ?? [] : next[kindOf(key)] ?? next.all ?? [])]

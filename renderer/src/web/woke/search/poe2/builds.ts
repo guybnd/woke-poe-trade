@@ -1,7 +1,7 @@
-// PoE 2's PoB builds in Ctrl+Space (WOKEPOET-735), a provider (registry.ts):
-// your builds list (the saved answers list them once the list is read, as in
-// PoE 1), the build in use by name, "build" or "pob", and each skill of the
-// build in use by its gem's name, with its supports.
+// PoE 2's PoB builds in Ctrl+Space, a provider (registry.ts): your builds
+// list (the saved answers list them once the list is read, as in PoE 1), the
+// build in use by name, "build" or "pob", and each skill of the build in use
+// by its gem's name, with its supports.
 import { AppConfig } from '@/web/Config'
 import { isWidgetTypeOn } from '../../modules'
 import { POB_BUILDS_TYPE, lastBuildList, pobApi } from '../../pob-builds/widget'

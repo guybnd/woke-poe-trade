@@ -1,8 +1,8 @@
 // Pins: the dock cards you asked to keep on screen while you play. Nothing
-// else stays up on its own. Each pin floats where you
-// drag it, has its own see-through level, and keeps a separate spot for towns
-// and hideouts than for maps and the rest ("hideout repo", WOKEPOET-207).
-// Stored like the theme: per origin in localStorage.
+// else stays up on its own. Each pin floats where you drag it, has its own
+// see-through level, and keeps a separate spot for towns and hideouts than
+// for maps and the rest ("hideout repo"). Stored like the theme: per origin
+// in localStorage.
 import { computed } from 'vue'
 import { storedPref } from '../ui/stored-pref'
 import { zone } from '../shared/zone'
@@ -99,7 +99,7 @@ export function parsePins (raw: string | null): Pin[] {
 }
 
 export const pins = storedPref<Pin[]>('woke.pins', parsePins, JSON.stringify)
-// Size of pinned things, apart from the rest of the toolkit (pick B).
+// Size of pinned things, apart from the rest of the toolkit.
 export const pinScale = storedPref('woke.pinScale', parsePinScale)
 
 export const place = computed<PinPlace>(() => placeOf(zone.kind))

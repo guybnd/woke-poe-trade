@@ -1,6 +1,6 @@
-// Craft on a unique (Guy, 20 Dec, pick B): runes whose every line only changes
-// crafting fold away. Real PoE 2 rune lines from the game data (body armour).
-// PoE 1 has no runes: the unique view there has no Socketed at all (fake-game spec).
+// Craft on a unique: runes whose every line only changes crafting fold away. Real
+// PoE 2 rune lines from the game data (body armour). PoE 1 has no runes: the unique
+// view there has no Socketed at all (fake-game spec).
 import { describe, it, expect } from 'vitest'
 import { craftOnly } from '@/web/woke/craft/rune-craft-only'
 

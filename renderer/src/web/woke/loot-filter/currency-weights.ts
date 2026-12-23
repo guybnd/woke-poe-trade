@@ -1,13 +1,12 @@
 // Currency weights (beta): endgame currency shows by what the pile is worth,
 // not by NeverSink's tiers. Step 1 of moving the whole filter onto scores
 // (plan: /mnt/project-files/filter-funnel/score-everything-else.html; the
-// tab's design: currency-tab-redesign.html, Guy's picks A, S2, G1, E1).
+// tab's design: currency-tab-redesign.html).
 //
-// A pile counts as chaos each × stack; an item whose full stack is worth
-// less than Decent counts × stack^0.75 instead (Guy 2026-11-27). Under the line it hides; over it it shows Small,
-// and Normal, Decent, Big and Tink start at fixed prices whatever the line.
-// Each section can have a Price bias; each item can be set by hand: its step,
-// its price, a supply stack, its own look.
+// A pile counts as chaos each × stack; an item whose full stack is worth less than Decent counts × stack^0.75
+// instead. Under the line it hides; over it it shows Small, and Normal, Decent, Big and Tink start at fixed
+// prices whatever the line. Each section can have a Price bias; each item can be set by hand: its step, its
+// price, a supply stack, its own look.
 //
 // The items are the ones NeverSink tiers as currency, essences, fossils,
 // oils, delirium orbs, omens, tattoos and ducats. Splinters, lifeforce and
@@ -129,9 +128,9 @@ export function applyCurrency (doc: FilterDoc, cfg: CurrencySettings, lookup: Pr
 }
 const isEnchant = (it: CurrencyItem): boolean => it.conds?.some(x => x.key === 'EnchantmentPassiveNode') === true
 
-// Normal maps By price estimate (Guy 2026-11-30): each tier row by its
-// price, in its tier's map look, just above the plain map rules (under the
-// special maps). Rows set by hand are the map floor's (map-floor.ts).
+// Normal maps By price estimate: each tier row by its price, in its tier's
+// map look, just above the plain map rules (under the special maps). Rows
+// set by hand are the map floor's (map-floor.ts).
 function applyNormalMapPrices (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   const anchor = items.length ? plainMapAnchor(doc) : undefined
   if (!anchor) return null
@@ -175,10 +174,9 @@ function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: Currenc
   const special = items.filter(it => SPECIAL_MAP_CATS.has(it.cat))
   if (special.length) {
     // A guessed price never hides a map. Under the line it shows Small in
-    // its kind's tint from the tier normal maps show from (Guy 2026-11-28:
-    // they fell to NeverSink's purple and all looked alike); lower tiers
-    // fall through to NeverSink's rules. Only a section or item set Off by
-    // hand hides it.
+    // its kind's tint from the tier normal maps show from (they fell to
+    // NeverSink's purple and all looked alike); lower tiers fall through to
+    // NeverSink's rules. Only a section or item set Off by hand hides it.
     const guessed = (it: CurrencyItem) => it.est && !it.own
     const floor = cfg.mapFrom > 1 ? [cond('MapTier', '>=', [Math.min(cfg.mapFrom, 17)])] : []
     const parts = special.map(it => {
@@ -194,13 +192,12 @@ function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: Currenc
   return out.length ? { ...joined(out), items } : null
 }
 
-// A special map never looks quieter than a plain map of its tier (Guy's pick
-// A, 2026-12-01, WOKEPOET-859): the base rules show plain T11-16 maps at 45
-// with a sound (Big) and T6-10 at 40 with a sound (Decent), while a special
-// row priced at a 1c guess (corrupted implicits, enchanted, unique maps)
-// sat at Normal. A shown rule under that step gets a copy at the plain
-// look's step for those tiers, above it. A row you set yourself (a step or a
-// look) keeps exactly what you set.
+// A special map never looks quieter than a plain map of its tier: the base
+// rules show plain T11-16 maps at 45 with a sound (Big) and T6-10 at 40 with
+// a sound (Decent), while a special row priced at a 1c guess (corrupted
+// implicits, enchanted, unique maps) sat at Normal. A shown rule under that
+// step gets a copy at the plain look's step for those tiers, above it. A row
+// you set yourself (a step or a look) keeps exactly what you set.
 export const PLAIN_MAP_STEPS: ReadonlyArray<{ from: number, to?: number, step: CStep }> = [{ from: 11, step: 4 }, { from: 6, to: 11, step: 3 }]
 export function withPlainMapFloor (x: CurrencyCompiled, it: CurrencyItem, cfg: CurrencySettings): CurrencyCompiled {
   const e = cfg.items[it.name]
@@ -306,13 +303,13 @@ function applySpecial (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyIte
   return { blocks: shown, items, chars: shown.length * 400 }
 }
 
-// Special gear over Rare weights' Hide (NeverSink retirement M8, Guy's pick
-// Floor): white, magic and identified rare gear the weights would hide shows
-// at its row's step. White and magic go above the weights (they score low
-// there), identified rares just above the weights' Hide for them (their mod
-// rules above still show them louder). Unidentified rares stay the weights'
-// call; their marks are pinned there. Copies: the rows below still take
-// what the weights leave (low areas, item levels).
+// Special gear over Rare weights' Hide (NeverSink retirement M8): white,
+// magic and identified rare gear the weights would hide shows at its row's
+// step. White and magic go above the weights (they score low there),
+// identified rares just above the weights' Hide for them (their mod rules
+// above still show them louder). Unidentified rares stay the weights' call;
+// their marks are pinned there. Copies: the rows below still take what the
+// weights leave (low areas, item levels).
 function floorOverWeights (doc: FilterDoc, shown: FilterBlock[]) {
   const first = doc.blocks.find(b => b.type === WEIGHT_TYPE)
   if (!first) return

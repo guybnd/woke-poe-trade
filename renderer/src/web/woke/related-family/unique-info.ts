@@ -1,9 +1,9 @@
 // What the price check's side list shows about a checked unique beyond its
-// relatives (Guy, 2026-11-26): its Foulborn kinds (the mod each adds and the
-// one it gives up, each priced, against a plain copy's price), the Vestigial
-// mod it leaves, and, for an item carrying a Vestigial implicit, the unique
-// that mod comes from. Pure: RelatedItems.vue passes the tooltip data and
-// prices. Loaded with the first unique checked, not at startup.
+// relatives: its Foulborn kinds (the mod each adds and the one it gives up,
+// each priced, against a plain copy's price), the Vestigial mod it leaves,
+// and, for an item carrying a Vestigial implicit, the unique that mod comes
+// from. Pure: RelatedItems.vue passes the tooltip data and prices. Loaded
+// with the first unique checked, not at startup.
 import { modShape, plainLine, uniqueDetails } from '../search/unique-details'
 import type { TipUnique } from '../ui/tooltip/tip-content'
 
@@ -172,7 +172,7 @@ export function statMatchTexts (line: string): string[] {
   return unsigned === signed ? [unsigned] : [unsigned, signed]
 }
 
-// ---- versions (Guy's pick 4) ----
+// ---- versions ----
 
 export interface VersionRow {
   // poe.ninja's variant, as the price check's own row names it.
@@ -223,7 +223,7 @@ export function uniqueVersions (
   return out.length >= 2 ? out : []
 }
 
-// ---- chance (Guy's pick 3) ----
+// ---- chance ----
 
 export interface ChanceInfo {
   // An Orb of Chance on a normal base can make it.

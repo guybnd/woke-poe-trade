@@ -1,9 +1,9 @@
-// Framed buttons show their whole frame in both games (WOKEPOET-1116). The
-// menu-button art is a border-image, so each end is drawn from the art's outer
-// columns; PoE 2's art once had a see-through stripe there and every PoE 2
-// button's left cap looked cut off. testing/main/button-art.test.ts checks the
-// art itself; this spec shows the buttons in the Loot filter editor, with a
-// close-up of each, for the before/after.
+// Framed buttons show their whole frame in both games. The menu-button art is
+// a border-image, so each end is drawn from the art's outer columns; PoE 2's
+// art once had a see-through stripe there and every PoE 2 button's left cap
+// looked cut off. testing/main/button-art.test.ts checks the art itself; this
+// spec shows the buttons in the Loot filter editor, with a close-up of each,
+// for the before/after.
 import { test, expect, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import { lootFilter, openEditor } from './loot-filter-kit'

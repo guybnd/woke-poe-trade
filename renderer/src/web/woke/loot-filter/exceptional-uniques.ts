@@ -10,12 +10,12 @@ import { stepAtPrice } from './loot-steps'
 import { OVERSOCKET } from './oversocket2'
 import type { FilterBlock, FilterCondition } from './parse'
 
-// PoE 2's exceptional uniques (Guy 2026-12-16): one counts as the priciest
-// unique on its base times its kind's multiplier, so a cheap unique with an
-// extra socket still shows loud. Through Uber strict every one shows at
-// least Small; at Uber plus the multiplied price decides. First match wins,
-// so the kinds go biggest multiplier first. Your Off sections and steps
-// don't hide them: they sit above the unique rows.
+// PoE 2's exceptional uniques: one counts as the priciest unique on its
+// base times its kind's multiplier, so a cheap unique with an extra socket
+// still shows loud. Through Uber strict every one shows at least Small; at
+// Uber plus the multiplied price decides. First match wins, so the kinds go
+// biggest multiplier first. Your Off sections and steps don't hide them:
+// they sit above the unique rows.
 export interface ExceptionalKind { id: ExceptionalId, label: string, mult: number, conds: FilterCondition[][] }
 export const EXCEPTIONAL_KINDS: readonly ExceptionalKind[] = [
   { id: 'twice', label: 'twice corrupted', mult: 50, conds: [[cond('TwiceCorrupted', '', ['True'])]] },
@@ -23,8 +23,8 @@ export const EXCEPTIONAL_KINDS: readonly ExceptionalKind[] = [
   // extra socket isn't one.
   { id: 'socket', label: 'extra socket', mult: 25, conds: OVERSOCKET.map(([n, cls]) => [cond('Corrupted', '', ['False']), cond('Sockets', '>=', [n]), cond('Class', '==', [...cls])]) },
   { id: 'q28', label: '28%+ quality', mult: 20, conds: [[cond('Quality', '>=', [28])]] },
-  // Corrupted with one socket more than the class rolls (Guy 2026-12-17: a
-  // corrupted 3-socket Briskwrap hid at 0.75 ex): often a Vaal Orb's, so less.
+  // Corrupted with one socket more than the class rolls (a corrupted 3-socket
+  // Briskwrap hid at 0.75 ex): often a Vaal Orb's, so less.
   { id: 'socketc', label: 'extra socket, corrupted', mult: 12, conds: OVERSOCKET.map(([n, cls]) => [cond('Corrupted', '', ['True']), cond('Sockets', '>=', [n]), cond('Class', '==', [...cls])]) },
   { id: 'q25', label: '25%+ quality', mult: 12, conds: [[cond('Quality', '>=', [25])]] },
   { id: 'q23', label: '23%+ quality', mult: 8, conds: [[cond('Quality', '>=', [23])]] },

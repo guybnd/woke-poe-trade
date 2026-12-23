@@ -147,8 +147,8 @@ function dropUnsearchable (ctx: FiltersCreationContext) {
 }
 
 // A map's implicit, enchant and influence lines go on the map strip too, in
-// every preset (Guy, 2026-11-24: one place for mods): the influence is its Kind
-// switch, the rest are lines in its list.
+// every preset (one place for mods): the influence is its Kind switch, the rest
+// are lines in its list.
 function markMapLines (ctx: FiltersCreationContext) {
   const lineTags: FilterTag[] = [FilterTag.Implicit, FilterTag.Enchant, FilterTag.Variant]
   for (const row of ctx.filters) {
@@ -199,8 +199,8 @@ export function initUiModFilters (item: ParsedItem, { searchStatRange }: { searc
   }
 
   filterEquipmentProps(ctx)
-  // Every armour can search its base roll, not only uniques (Guy, 2026-11-25).
-  // On a rare or base it starts unticked: its defence number already counts the base.
+  // Every armour can search its base roll, not only uniques. On a rare or base it
+  // starts unticked: its defence number already counts the base.
   filterBasePercentile(ctx, item.rarity !== ItemRarity.Unique)
   filterMemoryStrands(ctx, 'hide_memory_strands')
   addTotals(ctx)
@@ -255,7 +255,7 @@ function applyRowRules (ctx: FiltersCreationContext) {
   if (item.category === ItemCategory.ClusterJewel && !isUnique) {
     applyClusterJewelRules(ctx.filters, false)
     addClusterResPseudo(ctx.filters, item, ctx.searchInRange)
-    // Front or back on each notable (WOKEPOET-367).
+    // Front or back on each notable.
     const size = clusterSizeOf(item.info.refName)
     if (size) markClusterSpots(ctx.filters, size)
   } else if (item.category === ItemCategory.Flask) {
@@ -263,11 +263,11 @@ function applyRowRules (ctx: FiltersCreationContext) {
     applyFlaskHybridMod(ctx)
   }
 
-  // The open-affix search, one row per side with room (Guy's pick 2026-12-16:
-  // the "1 empty" chip in the Prefixes / Suffixes heading adds it). Unticked
-  // rows aren't listed: the heading's chip stands for them (FiltersBlock.vue).
-  // PoE 2 has no bench crafts; in PoE 1 a crafted mod counts as open, as the
-  // trade site's "Empty or Crafted" does.
+  // The open-affix search, one row per side with room (the "1 empty" chip in
+  // the Prefixes / Suffixes heading adds it). Unticked rows aren't listed: the
+  // heading's chip stands for them (FiltersBlock.vue). PoE 2 has no bench
+  // crafts; in PoE 1 a crafted mod counts as open, as the trade site's "Empty
+  // or Crafted" does.
   const slots = item.isCorrupted || item.isMirrored ? null : affixSlots(item)
   for (const side of slots ? ['prefix', 'suffix'] as const : []) {
     const { open } = slots![side]
@@ -327,9 +327,9 @@ function applyTagRule (row: StatFilter, item: ParsedItem) {
   switch (row.tag) {
     case FilterTag.Implicit:
       // A base implicit that rolls (Astramentis' +(10-16) to all Attributes) is
-      // a row like the unique's own mods, unticked (Guy, 22 Dec 2026); only a
-      // fixed one stays hidden: every copy has it. What a total or a corruption
-      // took isn't here.
+      // a row like the unique's own mods, unticked; only a fixed one stays
+      // hidden: every copy has it. What a total or a corruption took isn't
+      // here.
       if (item.rarity === ItemRarity.Unique && !item.isCorrupted && item.category !== ItemCategory.Jewel && !isCharmSlots(row)) {
         const bounds = row.roll?.bounds
         if (!bounds || bounds.min === bounds.max) row.hidden = 'hide_unique_base_implicit'

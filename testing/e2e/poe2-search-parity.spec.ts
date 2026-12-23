@@ -1,7 +1,7 @@
-// PoE 2's Ctrl+Space parity answers (WOKEPOET-865): map cards, essences by
-// mod and slot, Vaal Orb outcomes and the things to try, each shown with its
-// real rows so the item tooltip gate sees them. PoE 1's palette is checked
-// beside them: its examples stay its own.
+// PoE 2's Ctrl+Space parity answers: map cards, essences by mod and slot,
+// Vaal Orb outcomes and the things to try, each shown with its real rows so
+// the item tooltip gate sees them. PoE 1's palette is checked beside them:
+// its examples stay its own.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import type { Locator } from '@playwright/test'
@@ -98,15 +98,15 @@ test('a gem\'s card: its tooltip, the wheel moves its level, numbers by level to
   await panel.getByText('Fireball', { exact: true }).first().click()
   await expect(panel.getByText('By level').first()).toBeVisible({ timeout: 10_000 })
   // Level 20's numbers in the table (1.0's game files), the column named for
-  // what it is (Guy, 13 Dec); 21 to 40 behind a fold until opened.
+  // what it is; 21 to 40 behind a fold until opened.
   await expect(panel.getByText('266–399', { exact: true }).first()).toBeVisible()
   await expect(panel.locator('th[title^="Deals # to # Fire Damage"]').first()).toHaveText('Deals # to # Fire Damage')
   await expect(panel.getByText('3561–5342', { exact: true })).toHaveCount(0)
   await panel.getByRole('button', { name: /Levels 21 to 40/ }).click()
   await expect(panel.getByText('3561–5342', { exact: true }).first()).toBeAttached()
   // The tooltip starts at the gem's lowest level, its "Level: 3" line as the
-  // game words it (no bar in PoE 2). Guy (17 Dec): the wheel moves the level
-  // only in the box by that line, not anywhere over the tooltip.
+  // game words it (no bar in PoE 2). Guy: the wheel moves the level only in
+  // the box by that line, not anywhere over the tooltip.
   const tip = panel.locator('[data-tip-frame^="gem-"]').first()
   await expect(tip).toContainText('Level: 3')
   await tip.locator('header').hover()
@@ -123,13 +123,13 @@ test('a gem\'s card: its tooltip, the wheel moves its level, numbers by level to
   await expect(tip.locator('[data-tip="gem-level"]')).toHaveCount(0)
   // The table lights the row of the level the tooltip shows.
   await expect(panel.locator('tbody tr').filter({ has: overlay.page.locator('td:first-child', { hasText: /^4$/ }) }).first()).toHaveAttribute('data-at-level', '')
-  // GGG's recommended supports are left out (Guy: redundant).
+  // GGG's recommended supports are left out (redundant).
   await expect(panel.getByText('Recommended supports')).toHaveCount(0)
   await overlay.snap('poe2 gem levels fireball')
 })
 
-// Guy (13 Dec): Entangle's fissure limit steps 4, 4, 4, 4, 5: lit only where
-// it steps, its header naming the levels; the Gemling quality heading is short.
+// Entangle's fissure limit steps 4, 4, 4, 4, 5: lit only where it steps, its
+// header naming the levels; the Gemling quality heading is short.
 test("a gem's level table heads its columns with the game's words and lights the levels a stat steps at", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'entangle', 'Entangle')
@@ -153,7 +153,7 @@ test("a gem's level table heads its columns with the game's words and lights the
   await test.info().attach('poe2 entangle level table', { body: await overlay.page.screenshot(), contentType: 'image/png' })
 })
 
-// Guy (13 Dec): the uncut gem a gem is cut from was a grey line at the tooltip's foot.
+// The uncut gem a gem is cut from was a grey line at the tooltip's foot.
 test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'magnified', 'Magnified Area I')
@@ -162,9 +162,9 @@ test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner"
   await expect(chip).toHaveText('I', { timeout: 10_000 })
   await expect(chip).toHaveAttribute('title', 'Cut from an Uncut Support Gem of level 1 or higher')
   await expect(chip.locator('img.w-game-icon')).toBeVisible()
-  // And the same sentence as a dim line in the tooltip body (Guy, 13 Dec, pick A).
+  // And the same sentence as a dim line in the tooltip body.
   await expect(panel.getByText('Cut from an Uncut Support Gem of level 1 or higher', { exact: true }).first()).toBeVisible()
-  // Inline on the result rows too (Guy, 13 Dec): Magnified Area I is cut from level I, II from III.
+  // Inline on the result rows too: Magnified Area I is cut from level I, II from III.
   const rows = panel.locator('button:has([data-tip="gem-source-inline"])')
   await expect(rows.filter({ hasText: 'Magnified Area I' }).first().locator('[data-tip="gem-source-inline"]')).toHaveText('I')
   await expect(rows.filter({ hasText: 'Magnified Area II' }).first().locator('[data-tip="gem-source-inline"]')).toHaveText('III')
@@ -177,7 +177,7 @@ test("a gem's tooltip shows the uncut gem that cuts it as a badge in its corner"
   await overlay.snap('poe2 gem uncut chip magnified')
 })
 
-// Guy (12 Dec): "where we show affixes we should allow dropdown to see tiers".
+// Guy: "where we show affixes we should allow dropdown to see tiers".
 test("a base's affix row opens to every tier, from PoE 2's 1.0 mod tiers", async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   await ask(panel, box, 'viper cap', 'Viper Cap')

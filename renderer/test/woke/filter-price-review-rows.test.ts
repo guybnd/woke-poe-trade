@@ -1,6 +1,6 @@
-// The Prices tab's one-line rows, round 2 (Guy's picks, 2026-12-15,
-// WOKEPOET-1002): step labels that read at full strength, section chips on
-// one line, the doubt reason rounded like the change chip.
+// The Prices tab's one-line rows, round 2: step labels that read at full
+// strength, section chips on one line, the doubt reason rounded like the
+// change chip.
 import { describe, it, expect } from 'vitest'
 import { TAG_CONTRAST, contrast, readableTag } from '@/web/woke/loot-filter/step-tag'
 import { changeText, chipLine, doubtWhy, topUniqueOf } from '@/web/woke/loot-filter/price-review'
@@ -23,7 +23,7 @@ describe('step labels at full strength (label=A)', () => {
     expect(t.color).toBe('rgb(184, 68, 28)')
   })
 
-  // Guy 2026-12-15: salmon text on white still read pale at 3:1.
+  // Salmon text on white still read pale at 3:1.
   it('salmon on white (3.3:1) takes the border, or dark text', () => {
     const salmon: Colour = [226, 104, 80, 255]
     expect(contrast(salmon, [255, 255, 255, 255])).toBeLessThan(TAG_CONTRAST)

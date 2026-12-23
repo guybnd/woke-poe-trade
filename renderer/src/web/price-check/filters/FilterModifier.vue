@@ -9,7 +9,7 @@
             @click="toggleFilter" type="submit">
             <i :class="isDisabled ? 'far fa-square' : 'fas fa-check-square'" />
           </button>
-          <!-- woke: a mercenary's skill row is a gem: its tooltip (Guy's rule, merc thread). -->
+          <!-- woke: a mercenary's skill row is a gem: its tooltip (merc thread). -->
           <!-- woke: a tiered mod's ladder on hover (tooltip audit G5/I1, price-insight/mod-tip.ts). -->
           <!-- A PoE 2 granted skill's row shows its gem (filters/poe2/rows.ts). -->
           <button v-item-tip="filter.mercenary?.icon ? { name: filter.text } : filter.itemTip ? { name: filter.itemTip } : null" :class="$style.labelBtn" @click="smartToggle" type="submit"
@@ -41,7 +41,7 @@
         <slot name="inputs">
           <div v-if="showInputs"
             class="flex items-baseline gap-x-1 shrink-0 ml-auto">
-            <!-- woke: Guy's pick B (12 Dec): a small Q20 tag; the words are on hover. -->
+            <!-- A small Q20 tag; the words are on hover. -->
             <span v-if="showQ20Notice" data-q20-tag
               :class="$style.qualityLabel" :title="`Compared at ${calcQuality}% quality, as the trade site does.`">Q{{ calcQuality }}</span>
             <woke-mod-worth-tag v-if="!filter.group" :stat-ref="filter.statRef" :item="item" />
@@ -59,8 +59,8 @@
               <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :title="maxTitle" :min="roll?.bounds?.min" :max="rollMax" :step="changeStep" type="number"
                 ref="inputMaxEl"
                 v-model.number="inputMax" :data-wheel-from="roll?.default.max" @focus="inputFocus($event, 'max')" @input="wheeled">
-              <!-- woke: keep the line, drop its numbers: one click on hover (Guy, timeless jewel thread).
-                   Last in the box, so the inputs keep :first-of-type / :last-of-type. -->
+              <!-- woke: keep the line, drop its numbers: one click on hover (timeless jewel thread). Last
+                   in the box, so the inputs keep :first-of-type / :last-of-type. -->
               <button v-if="hasNumbers" type="button" :class="$style.clearNums" data-clear-nums
                 title="Any value: empty both boxes" @click="clearNumbers">×</button>
             </div>
@@ -72,8 +72,8 @@
             :filter="filter" />
         </slot>
       </div>
-      <!-- woke: a picked row's slider and Any / Near / Top on its second line,
-           always on show (Guy, 2026-12-17); a row with nothing for it keeps one line. -->
+      <!-- woke: a picked row's slider and Any / Near / Top on its second line, always on
+           show; a row with nothing for it keeps one line. -->
       <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
         <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window" append-to="#price-window">
@@ -90,7 +90,7 @@
         <div class="min-w-0 flex items-start gap-x-2" :class="showSlider ? 'flex-initial overflow-hidden' : 'flex-1'">
           <span v-if="filter.not"
             :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-          <!-- woke (Guy's pick 2026-12-16): the chip reads "fractured", struck through when off. -->
+          <!-- woke: the chip reads "fractured", struck through when off. -->
           <button v-if="poe && fracIds" type="button" class="w-poe-chip w-poe-frac-chip" :class="{ on: fracOnly }" data-frac-chip
             :title="fracTitle"
             @click="toggleFractured">fractured</button>
@@ -185,8 +185,8 @@ export default defineComponent({
     const catalyst = useCatalystFilter()
     const qTag = computed(() => catalyst?.filter.value ? tagQuality(props.filter, catalyst.filter.value) : undefined)
     const qOn = computed(() => catalyst?.filter.value?.disabled === false)
-    // woke: the search leaves out every item without catalyst quality (Guy's pick B).
-    // woke: the wheel runs past this copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
+    // woke: the search leaves out every item without catalyst quality. woke: the wheel runs past this
+    // copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
     const wheelMax = ref<number | null>(null)
     let wheelAsked: StatFilter | null = null
     function loadWheelTop () {
@@ -397,7 +397,7 @@ export default defineComponent({
       poeKind: computed(() => kit?.poeLook(props.filter)),
       poeModCount: computed(() => kit?.poeModCount(props.filter) ?? ''),
       poeTierText: computed(() => kit?.poeTier(props.filter) ?? ''),
-      // A unique's ranges in the line, as the game's Alt view shows them (pick C, WOKEPOET-420).
+      // A unique's ranges in the line, as the game's Alt view shows them.
       poeRanges: computed(() => kit?.uniqueLineRanges(props.filter, props.item)),
       poePair: computed(() => kit?.rollPair(props.filter)),
       poeModText: kit?.PoeModText,

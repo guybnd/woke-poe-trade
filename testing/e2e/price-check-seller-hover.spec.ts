@@ -1,5 +1,5 @@
 // Pointing at a listing's Listed time names its seller on each of their rows,
-// over the time, so no column moves (Guy's pick B).
+// over the time, so no column moves.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'

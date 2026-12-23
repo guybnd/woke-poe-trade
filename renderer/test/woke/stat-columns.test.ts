@@ -71,8 +71,8 @@ describe('which filters get a column', () => {
     ])).toEqual([])
   })
 
-  // A pseudo with no rule here gets a column too (Guy, 22 Dec: every searched mod
-  // shows): it reads the trade site's own total in the listing's pseudo lines.
+  // A pseudo with no rule here gets a column too (every searched mod shows): it
+  // reads the trade site's own total in the listing's pseudo lines.
   it('a pseudo with no rule reads the listing\'s pseudo line', async () => {
     await loadGameData()
     const column = onlyColumn(filter({ tradeId: ['pseudo.pseudo_number_of_crafted_mods'], statRef: '# Crafted Modifiers' }))

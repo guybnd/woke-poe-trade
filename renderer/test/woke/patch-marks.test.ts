@@ -344,7 +344,7 @@ describe('Price history labels', () => {
 })
 
 // The list from GitHub master: a patch added there shows on every chart
-// within hours, with the shipped list as the fallback (Guy, Dec 3).
+// within hours, with the shipped list as the fallback.
 describe('patch list through the live data', () => {
   const hotfix1 = { v: '3.30.0f', at: '2026-12-04T01:15:00Z', title: '3.30.0f Patch Notes' }
   const hotfix2 = { v: '0.5.5i', at: '2026-12-04T02:00:00Z', title: '0.5.5i Patch Notes' }

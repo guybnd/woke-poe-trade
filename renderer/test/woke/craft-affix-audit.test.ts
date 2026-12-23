@@ -1,9 +1,9 @@
-// Prefix/suffix audit of the Craft tool (21 Dec): room from runes and Liquid
-// Emotions on a copy, PoE 2 flasks and charms never rare, a two-mod emotion's
-// sides, what a Perfect essence can remove, a unique's mods off the slot count,
-// essence-only rows that a Perfect essence can still add, the ranks an
-// essence-only row names, and the Alchemy omens' split. Real rows from
-// craft-mods.json (PoE 1) and poe2/mod-tiers.json + poe2/emotions.json (PoE 2).
+// Prefix/suffix audit of the Craft tool: room from runes and Liquid Emotions on
+// a copy, PoE 2 flasks and charms never rare, a two-mod emotion's sides, what a
+// Perfect essence can remove, a unique's mods off the slot count, essence-only
+// rows that a Perfect essence can still add, the ranks an essence-only row
+// names, and the Alchemy omens' split. Real rows from craft-mods.json (PoE 1)
+// and poe2/mod-tiers.json + poe2/emotions.json (PoE 2).
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

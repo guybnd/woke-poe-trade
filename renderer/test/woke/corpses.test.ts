@@ -63,7 +63,7 @@ describe('corpses', () => {
     expect(fixedPriceItem(item)).toBe(true)
   })
 
-  // Its item level doesn't change its price (Guy, 2026-11-26).
+  // Its item level doesn't change its price.
   it('searches the trade site with the item level chip off', () => {
     const filters = createFilters(parseClipboard(CORPSE_ITEM)._unsafeUnwrap(), OPTS)
     expect(filters.itemLevel).toEqual({ value: 84, disabled: true })

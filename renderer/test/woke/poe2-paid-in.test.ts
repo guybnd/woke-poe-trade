@@ -1,5 +1,5 @@
 // PoE 2 offers Exalted, Divine and Chaos everywhere a price check asks which
-// currency (Guy's pick P2 A, 2026-12-01). PoE 1 keeps Chaos and Divine.
+// currency. PoE 1 keeps Chaos and Divine.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

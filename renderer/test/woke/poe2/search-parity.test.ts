@@ -1,7 +1,7 @@
-// Ctrl+Space and item tooltip parity fixes for PoE 2 (parity audit, 2026-12-12):
-// traps as gear (CS-7), 1.0's gear words in mod tiers, the league's day (CS-9),
-// where a unique comes from in its tooltip (CS-10), and 1.0's act zones in the
-// campaign table (CS-3, CAMP-5).
+// Ctrl+Space and item tooltip parity fixes for PoE 2 (parity audit): traps as
+// gear (CS-7), 1.0's gear words in mod tiers, the league's day (CS-9), where a
+// unique comes from in its tooltip (CS-10), and 1.0's act zones in the campaign
+// table (CS-3, CAMP-5).
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

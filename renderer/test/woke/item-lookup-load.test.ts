@@ -1,6 +1,6 @@
-// Item lookup's load states (polish round 2, pick A): the gold bar while a
-// page loads, grey bars until it first shows, and the failure card. Same
-// webview events in both games (PoE 1's wiki/poedb, PoE 2's poe2wiki/poe2db).
+// Item lookup's load states (polish round 2): the gold bar while a page
+// loads, grey bars until it first shows, and the failure card. Same webview
+// events in both games (PoE 1's wiki/poedb, PoE 2's poe2wiki/poe2db).
 import { describe, expect, it } from 'vitest'
 import { IDLE_LOAD, isFailed, isLoading, nextLoad, showPlaceholder } from '@/web/woke/item-lookup/load-state'
 import type { LoadEvent, LoadState } from '@/web/woke/item-lookup/load-state'

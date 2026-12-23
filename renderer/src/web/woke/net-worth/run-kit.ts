@@ -1,6 +1,6 @@
-// Cost kits priced live (pick K1): a kit line's price is its stash item's
-// (the valued line, with Net worth's holds on fake prices), else poe.ninja's
-// by name. Never a trade search.
+// Cost kits priced live: a kit line's price is its stash item's (the valued
+// line, with Net worth's holds on fake prices), else poe.ninja's by name.
+// Never a trade search.
 import { usePoeninja } from '@/web/background/Prices'
 import { itemChaos } from '../shared/price-row'
 import type { LivePrice } from './runs'

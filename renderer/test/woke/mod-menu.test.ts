@@ -1,5 +1,5 @@
 // The price check's right-click menu on a mod: search only it, leave it out,
-// always tick it, and nothing else (Guy's pick, 2026-12-23). Both games.
+// always tick it, and nothing else. Both games.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import * as Data from '@/assets/data'

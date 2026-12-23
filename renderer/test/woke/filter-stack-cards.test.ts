@@ -1,6 +1,6 @@
-// Cheap cards NeverSink keeps loud for their stack (Guy 2026-12-01, the
-// NeverSink diff's pick page): one of each shows at least Small up to Very
-// strict, however low its price; past it the price decides.
+// Cheap cards NeverSink keeps loud for their stack (the NeverSink diff's
+// pick page): one of each shows at least Small up to Very strict, however
+// low its price; past it the price decides.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'

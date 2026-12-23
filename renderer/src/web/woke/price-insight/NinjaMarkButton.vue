@@ -1,7 +1,7 @@
 <template>
-  <!-- woke: poe.ninja's mark on the price check's name line, icon only (WOKEPOET-933, Guy's pick N1).
-       Its price and change are in the hover; a click opens the chart. With no poe.ninja row,
-       the clock stands for this search's own past checks. -->
+  <!-- woke: poe.ninja's mark on the price check's name line, icon only. Its price and change are in
+       the hover; a click opens the chart. With no poe.ninja row, the clock stands for this search's
+       own past checks. -->
   <button type="button" :class="[$style.btn, { [$style.on]: on, [$style.apart]: apart, [$style.faded]: faded }]"
     :aria-pressed="on" :aria-label="mine ? 'Chart of my checks' : 'poe.ninja chart'" :title="title">
     <i v-if="mine" class="fas fa-history" :class="$style.mine" />

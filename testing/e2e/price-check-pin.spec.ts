@@ -1,7 +1,7 @@
-// A pinned price check (WOKEPOET-1092, Guy's picks A + C): the pin keeps the
-// window open when the game takes focus back, see-through until hovered; the
-// price check key with no item under the mouse brings the last check back.
-// PoE 1 with a divine's exchange window, PoE 2 with a real rare ring.
+// A pinned price check: the pin keeps the window open when the game takes
+// focus back, see-through until hovered; the price check key with no item
+// under the mouse brings the last check back. PoE 1 with a divine's exchange
+// window, PoE 2 with a real rare ring.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { siteDir } from './site-snap'
@@ -79,7 +79,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await fakeApp.waitForReceived('OVERLAY->MAIN::stop-track-area')
     await fakeApp.waitForReceived('OVERLAY->MAIN::woke-open-overlay')
     expect(fakeApp.received.filter(r => r.name === 'OVERLAY->MAIN::track-area')).toHaveLength(0)
-    // The mouse going anywhere doesn't close it (it did while tracked, Guy 20 Dec).
+    // The mouse going anywhere doesn't close it (it did while tracked).
     fakeApp.moveMouse(5, 5)
     fakeApp.moveMouse(900, 700)
     await page.waitForTimeout(500)

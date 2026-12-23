@@ -237,7 +237,7 @@ export function applyPresetChanges (doc: FilterDoc, p: Presets): void {
     if (p.colourBlind.on && b.type !== OWN_RULE_TYPE && colourBlindActions(b)) touched = true
     if (biggerLabel(b, p.bigger)) touched = true
     // Quiet mode and fewer beams reach the Loot and Equipment tabs' steps
-    // too (Guy's pick, 2026-11-28).
+    // too.
     if (quietBeams(b, tierNumber(b), p)) touched = true
     if (touched) b.dirty = true
   }

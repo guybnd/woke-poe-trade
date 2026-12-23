@@ -1,7 +1,7 @@
 // Precursor tablets show at every strictness, in their own Loot sections
 // (Precursor tablets, Unique tablets), and an item with no price now or last
-// league always shows (Guy, 18 Dec). PoE 1's side: filter-loot-price-audit.test.ts
-// and loot-unpriced-shows.test.ts.
+// league always shows. PoE 1's side: filter-loot-price-audit.test.ts and
+// loot-unpriced-shows.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -109,7 +109,7 @@ describe('Precursor tablets: their own section, always shown (PoE 2)', () => {
     expect(sectionMode(defaultCurrency(), 'uniqtablet2')).toBe('always')
   })
 
-  // Guy 18 Dec: an Irradiated Tablet at 0.3 ex hid with Small off.
+  // An Irradiated Tablet at 0.3 ex hid with Small off.
   it('shows tablets at every strictness, priced cheap and with Small and Normal off', () => {
     const hidden: string[] = []
     for (const level of LEVELS) {
@@ -142,7 +142,7 @@ describe('Precursor tablets: their own section, always shown (PoE 2)', () => {
   })
 })
 
-// Guy 18 Dec: "we should show if we do not know price" (Calamity fragments hid).
+// "we should show if we do not know price" (Calamity fragments hid).
 describe('an item with no price now or last league shows (PoE 2)', () => {
   it('Calamity fragments show at every strictness, with Small off', () => {
     const hidden: string[] = []

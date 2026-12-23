@@ -1,5 +1,5 @@
 // A PoE 2 poe.ninja exchange row traded under 0.05 divines is thin straight
-// away (Guy's pick P3 A, 2026-12-01), shown as PoE 1's thin prices are.
+// away, shown as PoE 1's thin prices are.
 import { afterAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { ninjaDoubt, THIN_VOLUME_DIV } from '@/web/woke/shared/price-trust'

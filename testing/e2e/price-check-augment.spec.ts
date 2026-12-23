@@ -1,7 +1,7 @@
-// PoE 2's Augment lines (runes and soul cores) in the price check (Guy's picks
-// 2026-12-19, WOKEPOET-1101): right-click a rune chip, Leave it out, and the search
-// leaves out listings with that line; "Add a mod" finds a line by the rune's name.
-// PoE 1 has no augment sockets: its Add a mod offers no Augment kind.
+// PoE 2's Augment lines (runes and soul cores) in the price check: right-click a
+// rune chip, Leave it out, and the search leaves out listings with that line; "Add
+// a mod" finds a line by the rune's name. PoE 1 has no augment sockets: its Add a
+// mod offers no Augment kind.
 import type { Page } from '@playwright/test'
 import { test, expect, pressButton } from './harness'
 
@@ -93,8 +93,8 @@ test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
 })
 
 // Explicit mods the item's kind doesn't roll go last, under "Not usually on
-// this item" (Guy, 2026-12-22): a body armour's "fire" lists Fire Resistance
-// first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
+// this item": a body armour's "fire" lists Fire Resistance first and a
+// weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
 test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade2')
   await overlay.boot({ game: 'poe2' })

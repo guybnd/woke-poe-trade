@@ -1,6 +1,6 @@
-// Foulborn uniques on the Loot tab (Guy's R1, 2026-11-28): their own section,
-// each base priced by its most valuable Foulborn unique, on the same steps,
-// and never touching the plain uniques on the same bases.
+// Foulborn uniques on the Loot tab: their own section, each base priced by
+// its most valuable Foulborn unique, on the same steps, and never touching
+// the plain uniques on the same bases.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

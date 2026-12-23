@@ -1,6 +1,6 @@
 <template>
-  <!-- The rare looks legend (Guy 2026-11-29): every look a rare can get,
-       drawn from your live look rows and base ranks, and which edge wins. -->
+  <!-- The rare looks legend: every look a rare can get, drawn from your live
+       look rows and base ranks, and which edge wins. -->
   <div :class="$style.wrap" data-rare-legend>
     <div :class="$style.order" data-rare-legend-order>
       <span v-for="ch in CHANNELS" :key="ch.key" :class="$style.chan">

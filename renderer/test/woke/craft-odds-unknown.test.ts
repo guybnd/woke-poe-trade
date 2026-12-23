@@ -1,7 +1,7 @@
-// Craft on gear with no known spawn weights (Guy, 18 Dec: "odds unknown", A):
-// PoE 2's jewels have none in our data, so Craft says the odds are unknown
-// instead of a guessed even share or a "<0.1%". Gear with weights (PoE 2's
-// rings, PoE 1's gear) keeps its chances. Both games.
+// Craft on gear with no known spawn weights ("odds unknown", A): PoE 2's
+// jewels have none in our data, so Craft says the odds are unknown instead of
+// a guessed even share or a "<0.1%". Gear with weights (PoE 2's rings, PoE
+// 1's gear) keeps its chances. Both games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

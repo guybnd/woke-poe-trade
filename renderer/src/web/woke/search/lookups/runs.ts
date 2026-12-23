@@ -104,7 +104,7 @@ export function runsLookup (run: RunGlance | null, time: RateTime = 'play', boar
     const runs = run.maps + fights
     const unit = fights ? (run.maps ? 'run' : 'fight') : 'map'
     const perHour = runPerHour(run.profitChaos, (run.timeTo ?? run.at) - run.startAt, run.time, time, run.craft === true)
-    // A crafting session (pick B) has no maps: no per map rows.
+    // A crafting session has no maps: no per map rows.
     const craft = run.craft === true
     const sample = craft ? null : smallSample(runs, run.profitChaos, run.top ?? null)
     const sampleNote = sample?.few ? `Small sample: only ${runs} so far, so per ${unit} can swing a lot.` : `Small sample: one drop (${run.top?.name}) is over half the profit.`

@@ -1,8 +1,8 @@
-// Map mods polish (Guy's picks, all A, 2026-12-19; WOKEPOET-1098): number
-// columns under one icon header, the shared stash search card (trimmed chip,
-// Save into the Regex library in PoE 2 too), a data file that fails to load
-// offers Try again instead of "Loading…" forever, the lock chip on PoE 2's
-// minimums, and tab counts. PoE 1 and PoE 2, fake game only.
+// Map mods polish (all A): number columns under one icon header, the shared
+// stash search card (trimmed chip, Save into the Regex library in PoE 2
+// too), a data file that fails to load offers Try again instead of
+// "Loading…" forever, the lock chip on PoE 2's minimums, and tab counts. PoE
+// 1 and PoE 2, fake game only.
 import { readFileSync } from 'fs'
 import { test, expect } from './harness'
 

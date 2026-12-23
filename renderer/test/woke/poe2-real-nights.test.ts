@@ -131,7 +131,7 @@ describe('two real PoE 2 nights', () => {
     expect(two.died).toEqual([])
   })
 
-  // Sessions counts logbook runs as maps (Guy's pick B, session-story/logbook-runs.ts).
+  // Sessions counts logbook runs as maps (session-story/logbook-runs.ts).
   it('Sessions: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
     const { done, open } = story(night(1))
     expect(done).toEqual([])

@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 // Vaal it? on the gem's name row: what a Vaal Orb on a max-level 20% one of this gem
-// gives on average (Guy's pick V3, 2026-11-21). The outcomes show on hover.
+// gives on average. The outcomes show on hover.
 import { computed, inject, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { ItemCategory } from '@/parser'

@@ -1,6 +1,5 @@
 // Price check stat rows: Ctrl + Click, Alt + Click and the right-click menu
-// (Guy's cut, 2026-12-23: search only it, leave it out, always tick it).
-// Nothing here searches.
+// (search only it, leave it out, always tick it). Nothing here searches.
 
 import { inject, InjectionKey, provide, Ref, toRaw } from 'vue'
 import type { ParsedItem } from '@/parser'
@@ -45,11 +44,11 @@ export function provideStatActions (
     f.disabled = false
     if (!filters) return
     for (const l of lookupsOf(filters.value)) l.disabled = true
-    // Mods added with Add a mod stay in the list, unticked (Guy's pick 2026-12-23).
+    // Mods added with Add a mod stay in the list, unticked.
     for (const m of filters.value.addedMods ?? []) m.disabled = true
   }
 
-  // PoE 2's rune and soul core lines too (Guy's pick 2026-12-19): "Not" on the trade site's Augment line.
+  // PoE 2's rune and soul core lines too: "Not" on the trade site's Augment line.
   const canExclude = (f: StatFilter) =>
     f.tag === ModifierType.Explicit || f.tag === ModifierType.Fractured || f.tag === ModifierType.Crafted || f.origin === 'rune'
 
@@ -79,8 +78,8 @@ export function provideStatActions (
     }
     if (!f.not) {
       const pref = tickPref(f)
-      // One choice, three states, as a switch (Guy's pick A, 2026-12-17). It stays
-      // open on a click, so the lit state follows the choice.
+      // One choice, three states, as a switch. It stays open on a click, so the
+      // lit state follows the choice.
       items.push({ separator: true, heading: 'Next price checks, tick this mod' })
       const sw = { switch: true as const, options: [] as Array<{ label: string, icon?: string, on: boolean, action: () => void, title: string }> }
       const paint = (p: 'on' | 'off' | undefined) => {

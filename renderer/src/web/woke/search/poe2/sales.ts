@@ -1,7 +1,7 @@
-// Your PoE 2 sales in Ctrl+Space (WOKEPOET-805), a provider (registry.ts):
-// "sold" for today's and the week's totals, an item's name for when and for
-// how much you sold it. The same answers as PoE 1's (lookups/sales.ts), from
-// the sales Net worth keeps in PoE 2 (the PoE 2 trade site's history).
+// Your PoE 2 sales in Ctrl+Space, a provider (registry.ts): "sold" for
+// today's and the week's totals, an item's name for when and for how much
+// you sold it. The same answers as PoE 1's (lookups/sales.ts), from the
+// sales Net worth keeps in PoE 2 (the PoE 2 trade site's history).
 import { salesLookup } from '../lookups/sales'
 import { saleCurrencyNames, saleUnit, salesReply } from '../../net-worth/sales-store'
 import { lineOutDoc, outIdsOf } from '../../net-worth/line-out-store'

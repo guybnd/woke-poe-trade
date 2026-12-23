@@ -68,7 +68,7 @@ test('map: no search until Search, then each mod searches as has or not', async 
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   const stats = searches[0].query.stats
   const not = stats.find(g => g.type === 'not')!
-  // Hexproof, and the kinds this map isn't (on from the start, WOKEPOET-523).
+  // Hexproof, and the kinds this map isn't (on from the start).
   const hexNot = not.filters.filter(f => !KIND_IDS.includes(f.id))
   expect(hexNot.length).toBe(1)
   expect(hexNot[0].disabled).toBeFalsy()
@@ -81,9 +81,9 @@ test('map: no search until Search, then each mod searches as has or not', async 
   expect(overlay.errors).toEqual([])
 })
 
-// Guy's pick A (2026-11-23): every number on the strip is a chip filter. The
-// More Currency / More Maps totals are chips too, not lines below; off chips
-// say they're clickable, and the min is typed in the chip.
+// Every number on the strip is a chip filter. The More Currency / More Maps
+// totals are chips too, not lines below; off chips say they're clickable,
+// and the min is typed in the chip.
 test('map: every number is a chip filter, typed min goes into the search', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -97,7 +97,7 @@ test('map: every number is a chip filter, typed min goes into the search', async
   await expect(currency).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.locator('[data-map-prop="Rarity"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(maps).toHaveAttribute('aria-pressed', 'false')
-  // Guy (2026-11-24): the trade site's Atlas Drops filter works, so it searches like the rest.
+  // The trade site's Atlas Drops filter works, so it searches like the rest.
   await expect(drops).toHaveAttribute('aria-pressed', 'true')
   await expect(drops).not.toHaveAttribute('title', /no listings/)
   // No second control for the same number in the lines below.
@@ -159,7 +159,7 @@ test('map: No Elder starts on; Exchange lists the bulk exchange entry, and back'
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
   await overlay.copyItem('items/map-originator-t16.txt')
   const panel = overlay.widget('price-check')
-  // Guy (2026-11-24): No Elder became the Kind switch: this kind only, or any kind.
+  // No Elder became the Kind switch: this kind only, or any kind.
   const noElder = panel.locator('[data-map-kind] [data-kind="this"]')
   await expect(noElder).toBeVisible({ timeout: 20_000 })
   await expect(noElder).toHaveText('Originator')
@@ -232,8 +232,8 @@ test('map: No Elder starts on; Exchange lists the bulk exchange entry, and back'
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24): one click unticks every number and mod to search the plain
-// map; a second click brings them back. Neither click searches.
+// One click unticks every number and mod to search the plain map; a second
+// click brings them back. Neither click searches.
 test('map: Base map unticks every chip and mod, and brings them back', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -277,8 +277,8 @@ test('map: Base map unticks every chip and mod, and brings them back', async ({ 
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24): the map's influence (here the Originator) is the base map,
-// so Base map keeps it in the search, and so does the Bulk tab.
+// The map's influence (here the Originator) is the base map, so Base map keeps
+// it in the search, and so does the Bulk tab.
 test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -293,14 +293,14 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
   const onIds = (q: Query) => q.query.stats.flatMap(g => g.disabled ? [] : g.filters.filter(f => !f.disabled).map(f => f.id))
   await pressButton(search)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
-  // And the kinds it isn't (WOKEPOET-523): Elder or Shaper by 2 options, a conqueror's Citadel by 4.
+  // And the kinds it isn't: Elder or Shaper by 2 options, a conqueror's Citadel by 4.
   const CONQ = 'implicit.stat_2563183002'
   expect(onIds(searches[0]).sort()).toEqual([ORIGINATOR, 'implicit.stat_1792283443', 'implicit.stat_1792283443', CONQ, CONQ, CONQ, CONQ].sort())
   expect(overlay.errors).toEqual([])
 })
 
-// Guy's pick (veteran review, 2026-11-24): a Farming switch on the map's Trade
-// search picks which numbers start on, and is remembered for the next map.
+// A Farming switch on the map's Trade search picks which numbers start on, and
+// is remembered for the next map.
 test('map: the farming goal picks which number chips start on', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -350,10 +350,10 @@ test('map: the farming goal picks which number chips start on', async ({ overlay
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-25): "i picked currency template why isnt it adding currency box".
-// A goal shows the More X numbers it wants that the map hasn't got, as tiles, but
-// off (Guy, 2026-11-27: searching "above 1 currency" for a map with none is
-// misleading). One click searches it at min 1.
+// Guy: "i picked currency template why isnt it adding currency box". A goal shows
+// the More X numbers it wants that the map hasn't got, as tiles, but off
+// (searching "above 1 currency" for a map with none is misleading). One click
+// searches it at min 1.
 test('map: a farming goal shows its More X tiles off on a map without them', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods', goal: 'currency' }] })
@@ -400,8 +400,8 @@ test('map: a farming goal shows its More X tiles off on a map without them', asy
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24): a buried Sentinel is never searched by default, and an Evocator
-// searches any of the three kinds until narrowed to this one.
+// A buried Sentinel is never searched by default, and an Evocator searches any of
+// the three kinds until narrowed to this one.
 test('map: Sentinels start Any; an Evocator searches any of the three, or this one', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -414,7 +414,7 @@ test('map: Sentinels start Any; an Evocator searches any of the three, or this o
   const evocator = panel.locator('[data-map-mod]').filter({ hasText: 'Evocator of Beidat' })
   await expect(sentinel.locator('[data-state="any"]')).toHaveAttribute('aria-checked', 'true')
   const anyOf = evocator.locator('[data-map-any-of]')
-  // A tick box with a fixed label (Guy: "which one am I clicking for?"), ticked = any of the three.
+  // A tick box with a fixed label ("which one am I clicking for?"), ticked = any of the three.
   await expect(anyOf).toBeChecked()
   await expect(evocator.locator('label', { has: overlay.page.locator('[data-map-any-of]') })).toHaveText('any Evocator')
   await evocator.locator('[data-state="has"]').click()
@@ -438,8 +438,8 @@ test('map: Sentinels start Any; an Evocator searches any of the three, or this o
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24): one place for the map's lines. The influence is the Kind switch, not a line
-// in the list and not again in rows under it; the numbers are tiles.
+// One place for the map's lines. The influence is the Kind switch, not a line in the list and
+// not again in rows under it; the numbers are tiles.
 test('map: the kind is one switch, the list holds only mods, and the numbers are tiles', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -484,7 +484,7 @@ test('map: the kind is one switch, the list holds only mods, and the numbers are
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24): any map number can be searched, also one this map hasn't got.
+// Any map number can be searched, also one this map hasn't got.
 test('map: the + tile adds a number this map hasn\'t got, with its own minimum', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -521,10 +521,10 @@ test('map: the + tile adds a number this map hasn\'t got, with its own minimum',
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (2026-11-24, his own map): "why show mods in two places? why are they unclickable
-// in the top list? ... rare map mods that are yellow ... any evocator type". The
-// 3.30 rare-only map mods must be in the strip's one list, yellow, with Any/Has/Not,
-// and a buried Sentinel (or Evocator) offers "any" of its kinds. Nothing listed twice.
+// Guy (his own map): "why show mods in two places? why are they unclickable in the top
+// list? ... rare map mods that are yellow ... any evocator type". The 3.30 rare-only
+// map mods must be in the strip's one list, yellow, with Any/Has/Not, and a buried
+// Sentinel (or Evocator) offers "any" of its kinds. Nothing listed twice.
 test('map: rare-only mods sit in the one list, yellow and searchable, any Sentinel kind', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -543,7 +543,7 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   }
   // No second block of mod rows under the strip.
   await expect(panel.locator('[data-map-trade]').getByText(/of 3|of 8/)).toHaveCount(0)
-  // The rare-only ones are marked and gold, as in game (Guy, 2026-11-29).
+  // The rare-only ones are marked and gold, as in game.
   await expect(panel.locator('[data-map-mod][data-rare-only]')).toHaveCount(3)
   const GOLD = 'rgb(227, 185, 90)'
   const color = await panel.locator('[data-map-mod][data-rare-only]').first().getByText('buried Stalker Sentinel')
@@ -554,14 +554,14 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   const anyOf = sentinel.locator('[data-map-any-of]')
   await expect(anyOf).toBeChecked()
   await expect(sentinel.locator('label', { has: overlay.page.locator('[data-map-any-of]') })).toHaveText('any buried Sentinel')
-  // Guy (2026-11-24): the switches stay in one column; the tick box sits left of them.
+  // The switches stay in one column; the tick box sits left of them.
   const segX = await rows.locator('[role="radiogroup"]').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().right)))
   expect(new Set(segX).size).toBe(1)
   const tickX = (await sentinel.locator('label', { has: overlay.page.locator('[data-map-any-of]') }).boundingBox())!.x
   expect(tickX).toBeLessThan((await sentinel.locator('[role="radiogroup"]').boundingBox())!.x)
   await sentinel.locator('[data-state="has"]').click()
-  // Picked, the whole row shows its search state (Guy's pick B, 2026-11-29: a tint and a green
-  // left edge for Has) while the text keeps its gold.
+  // Picked, the whole row shows its search state (a tint and a green left edge for Has) while
+  // the text keeps its gold.
   expect(await sentinel.getByText('buried Stalker Sentinel').evaluate(el => getComputedStyle(el).color)).toBe(GOLD)
   await expect.poll(() => sentinel.evaluate(el => {
     const probe = el.appendChild(document.createElement('i'))
@@ -570,18 +570,18 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
     probe.remove()
     return getComputedStyle(el).borderLeftColor === up
   })).toBe(true)
-  // Guy (2026-11-24): clicking the row cycles it, as in the price check: Has, Not, Any.
+  // Clicking the row cycles it, as in the price check: Has, Not, Any.
   const mirror = rows.filter({ hasText: 'Mirror of Delirium' })
   const checked = () => mirror.locator('[aria-checked="true"]')
-  // Guy (2026-11-25): rare-only content adds to the map's worth, so it starts Has; a buried Sentinel doesn't.
+  // Rare-only content adds to the map's worth, so it starts Has; a buried Sentinel doesn't.
   await expect(checked()).toHaveAttribute('data-state', 'has')
   await expect(rows.filter({ hasText: 'Area contains a Mirage' }).locator('[aria-checked="true"]')).toHaveAttribute('data-state', 'has')
   for (const state of ['not', 'any', 'has', 'not', 'any']) {
     await mirror.getByText('Mirror of Delirium').click()
     await expect(checked()).toHaveAttribute('data-state', state)
   }
-  // Guy (2026-11-24): the rating is a word chip on the row, clicked through Bad, Care, Want
-  // and saved to the profile; the header no longer names the mods a second time.
+  // The rating is a word chip on the row, clicked through Bad, Care, Want and saved to the
+  // profile; the header no longer names the mods a second time.
   const chipOf = mirror.locator('[data-map-rate]')
   await expect(chipOf).toHaveText('–')
   const at = async () => (await rows.allInnerTexts()).findIndex(t => t.includes('Mirror of Delirium'))
@@ -600,7 +600,7 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   const tile = await panel.locator('[data-map-tile]').first().boundingBox()
   const add = await panel.locator('[data-map-add-prop]').boundingBox()
   expect(Math.abs(add!.y - tile!.y)).toBeLessThan(8)
-  // Guy (2026-11-24, "cant these all fit in one row"): with every number added, still one row.
+  // Guy ("cant these all fit in one row"): with every number added, still one row.
   for (const label of ['Threads', 'Maps', 'Div cards']) {
     await panel.locator('[data-map-add-prop]').click()
     await panel.locator(`[data-map-add-prop-menu] [data-add-prop="${label}"]`).click()
@@ -623,9 +623,9 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   expect(overlay.errors).toEqual([])
 })
 
-// Guy's pick F (2026-11-24): your own Farming buttons, saved from the current picks
-// (numbers and how close their min sits to the map, the Kind, mods set to Not) and
-// applied to the next maps until another is picked.
+// Your own Farming buttons, saved from the current picks (numbers and how close
+// their min sits to the map, the Kind, mods set to Not) and applied to the next
+// maps until another is picked.
 test('map: Save keeps the picks as a Farming button for the next maps', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page)
   await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
@@ -732,7 +732,7 @@ test('map: Trade search opens on every check, even after folding it on the last 
   await expect(panel.locator('[data-map-unfold]')).toContainText('Show the map mods')
   await panel.locator('[data-map-unfold]').click()
   await expect(head).toHaveAttribute('aria-expanded', 'true')
-  // Folded again, then the next map: open again (Guy, 2026-11-28).
+  // Folded again, then the next map: open again.
   await head.click()
   await overlay.copyItem('items/map-rare-t16.txt')
   await expect(head).toHaveAttribute('aria-expanded', 'true', { timeout: 20_000 })

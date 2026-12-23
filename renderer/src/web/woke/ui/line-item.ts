@@ -1,9 +1,9 @@
-// The shared profit line item (Guy's picks A4, S1, E2, N1): every list that
-// adds up loot, costs or value (Net worth, Runs, ...) offers the same actions
-// with the same words. The number itself is clicked to edit it (WLineNum),
-// hover shows ⊘ leave out and ⋯ (WLineActs), right-click opens the same menu.
-// Left-out rows stay in place, dimmed and struck; your numbers show in gold
-// with a pin. Leave out and remove show a toast with Undo.
+// The shared profit line item: every list that adds up loot, costs or value
+// (Net worth, Runs, ...) offers the same actions with the same words. The
+// number itself is clicked to edit it (WLineNum), hover shows ⊘ leave out and
+// ⋯ (WLineActs), right-click opens the same menu. Left-out rows stay in
+// place, dimmed and struck; your numbers show in gold with a pin. Leave out
+// and remove show a toast with Undo.
 import type { MenuEntry } from './layer'
 import { toast } from './layer'
 import { retireHint } from '../shared/hints'

@@ -1,5 +1,5 @@
-// Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17): fresh
-// installs get them, keys you set stay.
+// Alt + C is the crafter, Alt + V the screen scans: fresh installs get
+// them, keys you set stay.
 import { describe, it, expect } from 'vitest'
 import { initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'

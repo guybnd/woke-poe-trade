@@ -1,7 +1,6 @@
 <template>
-  <!-- Your build, on Loot › Levelling
-       (Guy's pick X, 2026-11-28): the gear template for
-       levelling (build type, weapon types, armour) and the PoB build rules. -->
+  <!-- Your build, on Loot › Levelling: the gear template for levelling (build
+       type, weapon types, armour) and the PoB build rules. -->
   <div :class="$style.wrap" data-build-section>
     <div :class="$style.row" data-levelling-build>
       <span :class="$style.lab">Build type</span>
@@ -11,8 +10,8 @@
 - Auto (PoB) reads your active PoB build.
 - Off-hands follow your weapons (a shield with a one-hander, a quiver with a bow) until you click one." />
     </div>
-    <!-- Guy's pick B (2026-12-13): stash-style tiles, a base's art over a
-         short name, in boxes by slot and hands. -->
+    <!-- Stash-style tiles, a base's art over a short name, in boxes by slot
+         and hands. -->
     <div :class="$style.boxes">
       <div :class="$style.box">
         <span :class="$style.glab">Armour</span>
@@ -89,9 +88,9 @@ const w = computed(() => p.value.weapons)
 const input = computed(() => props.store.buildInput.value)
 
 // The gear template (pick "weapons" A and Guy's note: templates by build
-// type). Shared with the Presets tab's "only weapons for" switch.
-// Build types draw the tag icon set (Guy's pick, tag icons 2026-12-20): the
-// passive art of Caster, Attack, Bow and Minion from the loaded game's tree.
+// type). Shared with the Presets tab's "only weapons for" switch. Build
+// types draw the tag icon set (tag icons 2026-12-20): the passive art of
+// Caster, Attack, Bow and Minion from the loaded game's tree.
 const ARCH_TAG: Record<string, string> = { caster: 'Caster', melee: 'Attack', bow: 'Bow', minion: 'Minion' }
 const ARCH = computed(() => ARCHETYPES.filter(a => a.key !== 'custom').map(a => ({
   value: a.key,

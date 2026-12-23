@@ -1,6 +1,6 @@
-// Craft on a unique (Guy, 20 Dec, picks A and B): one view with no tabs:
-// Implicits, Rolls, Socketed (PoE 2), and what corrupting it can do; runes that
-// only change crafting fold away at the end. Real uniques from each game.
+// Craft on a unique: one view with no tabs: Implicits, Rolls, Socketed (PoE 2),
+// and what corrupting it can do; runes that only change crafting fold away at
+// the end. Real uniques from each game.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
@@ -50,7 +50,7 @@ test('Craft uniques, poe2: The Eternal Spark (not corrupted): the Vaal Orb block
   await expect(vaal.locator('[data-craft-vaal-outcome="multiply"]')).toContainText('×0.78')
   await overlay.snap('craft-uniques-spark-poe2')
   await win.locator('[data-craft-action="vaal"]').click()
-  // Its results stay on the right, in the same place, never under the item (Guy, 24 Dec).
+  // Its results stay on the right, in the same place, never under the item.
   await expect(vaal).toHaveClass(/lit/)
   await expect(vaal.locator('[data-craft-vaal-list]')).toBeVisible()
   await expect(vaal).toBeInViewport()

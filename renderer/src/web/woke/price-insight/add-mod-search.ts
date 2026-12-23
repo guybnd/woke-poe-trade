@@ -17,8 +17,8 @@ export const ADD_KINDS: ReadonlyArray<{ kind: AddedModKind, label: string, title
   { kind: 'rune', label: 'Augment', title: 'A line from a rune or soul core in the item\'s sockets' }
 ]
 
-// A map's mods are area mods (Guy, 2026-11-24): "Add a mod" on a map offers only the
-// stats a map can roll (regular, Originator, Nightmare...), as prefix/suffix or implicit.
+// A map's mods are area mods: "Add a mod" on a map offers only the stats a map can roll
+// (regular, Originator, Nightmare...), as prefix/suffix or implicit.
 export const MAP_ADD_KINDS: ReadonlyArray<AddedModKind> = ['explicit', 'implicit']
 export type AddScope = 'item' | 'map'
 function inScope (stat: Stat, scope: AddScope): boolean {

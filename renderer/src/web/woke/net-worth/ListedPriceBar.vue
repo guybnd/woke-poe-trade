@@ -40,10 +40,10 @@
 
 <script setup lang="ts">
 // The price check's foot when the checked item is one you have listed at
-// Faustus (Guy's R1, 2026-11-24): set a new price from what the check found,
-// or your own. It lands on the Listed row as a to-do; reprice in game.
-// PoE 2: your listings are the public-tab items with a price note (stash
-// sync, poe2-stash-store.ts), and prices under a divine are in exalts.
+// Faustus: set a new price from what the check found, or your own. It lands
+// on the Listed row as a to-do; reprice in game. PoE 2: your listings are
+// the public-tab items with a price note (stash sync, poe2-stash-store.ts),
+// and prices under a divine are in exalts.
 import { computed, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import type { ParsedItem } from '@/parser'
@@ -149,9 +149,9 @@ const showUnder = computed(() => suggest.value != null && listing.value != null 
 const showMatch = computed(() => suggest.value != null && listing.value != null && !asksAtMost(listing.value, suggest.value.match, lastAsks.value?.divine ?? null, exaltRate.value, rates.value))
 
 // The listings this check loaded rank your price: Listed's Cheapest? column
-// shows it (Guy, 2026-11-24: a search by name can't price rolls). Only for a
-// listing this check is surely of: Reprice's, or one picked on a chip. A match
-// by name alone may be another copy (other rolls, corrupted).
+// shows it (a search by name can't price rolls). Only for a listing this check
+// is surely of: Reprice's, or one picked on a chip. A match by name alone may
+// be another copy (other rolls, corrupted).
 let ranked = ''
 watch([lastAsks, listing], ([a, l]) => {
   if (!a || a.for !== props.item || !l || (a.total == null && !a.all)) return
