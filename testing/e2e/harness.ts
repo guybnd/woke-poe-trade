@@ -438,6 +438,14 @@ export class Overlay {
     await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
   }
 
+  // Search (Ctrl + Space) has poe.ninja's prices. They land up to a second after
+  // a boot and put priced rows on top, so a row hovered before then slides away
+  // from under the mouse, and its tooltip closes or becomes the next row's.
+  // For PoE 1, or PoE 2 with routePoe2: without a league PoE 2 never gets prices.
+  async searchPrices () {
+    await expect(this.page.locator('[data-price-state]')).not.toHaveAttribute('data-price-state', 'loading', { timeout: 15_000 })
+  }
+
   // Waits for the short UI motions (rows falling in, a tab page sliding) to
   // end, before a test measures where something is. Endless ones don't count.
   async motionDone () {

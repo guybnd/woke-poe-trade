@@ -19,6 +19,7 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  if (game === 'poe1') await overlay.searchPrices()
   return { panel, box }
 }
 
