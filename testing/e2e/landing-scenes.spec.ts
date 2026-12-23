@@ -776,7 +776,8 @@ for (const game of GAMES) {
 test('poe2: the mods behind a total', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
+  // Two resistances of its three.
+  await overlay.copyItem(poe2Item('RareRingResLife').replace(/\{[^}\n]*of the Lightning[^\n]*\n[^\n]*\n/, ''))
   const win = overlay.page.locator('#price-window')
   await win.locator('[data-mods-toggle]').click(SLOW)
   await expect(win.locator('.w-pc-sources').first()).toBeVisible()
