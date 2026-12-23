@@ -39,8 +39,8 @@ jobs:
           for f in rare-body-armour-tiers rare-eldritch rare-sword-ele-chaos rare-belt-catalysed unique-impresence-fire map-rare-t16 rare-fractured beast-black-morrigan; do cp $F/items/$f.txt out/i1/; done
           for f in HighDamageRareItem RareStaffSanctified BowThreeAugments UniqueKeystone RareTrap RareWaystoneT15Corrupted; do cp $F/poe2/$f.txt out/i2/; done
           ls -la target/release/woke-app.exe
-          ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --title "Path of Exile"
-          ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --title "Path of Exile 2"
+          ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile"
+          ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile 2"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

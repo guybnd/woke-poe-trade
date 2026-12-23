@@ -207,7 +207,8 @@ fn run(titles: Vec<String>) {
 
 fn command(c: Cmd) {
     match c {
-        Cmd::Overlay(h) => { with(|s| s.overlay = h); click_through(true); place(); }
+        // The game may have been found before the window was made: place it over the game now.
+        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); click_through(true); place(); }
         Cmd::Hotkeys(list) => {
             unregister();
             let failed: Vec<String> = list.iter().filter(|h| RESERVED.contains(&h.keys.as_str()) || h.keys == RESCUE)
