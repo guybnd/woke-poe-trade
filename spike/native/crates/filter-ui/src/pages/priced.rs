@@ -411,11 +411,11 @@ impl Priced {
             let set = on(move |m: Mode, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_items_mode(&mut c.items, &names, m))));
             let now = match g.whole { Whole::One(m) => Some(m), Whole::Mixed => None };
             div().flex().items_center().gap(px(8.)).px(px(2.)).py(px(3.)).mt(px(2.)).border_b_1().border_color(LINE)
-                .child(div().id(g.name).flex().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
+                .child(div().id(g.name).flex().flex_shrink(1.).min_w_0().items_center().gap(px(8.)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.fold(at, cx)))
                     .child(div().w(px(10.)).text_color(DIM).child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)))).child({ let d = div().id("group-name").min_w(px(88.)).num(SM).text_color(c_(0xd8c89c)).child(g.name); if s.cat == Cat::Jewclus && g.name != "Any size" { d.tooltip(name_tip(&self.p.filter, g.name, "normal", None)) } else { d } })
-                    .child(div().num(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).child(bar(&g.steps))))
-                .child(div().flex_1()).child(div().num(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
-                .child(state_chip(format!("whole-{}", g.name), format!("Every {} item", g.name), now, &MODES, now != Some(Mode::Auto), &self.p.popups, set))
+                    .child(div().flex_none().num(XS).text_color(DIM).child(format!("{} of {} show", g.shown, g.all))).child(div().flex().w(px(128.)).min_w_0().flex_shrink(1.).child(bar(&g.steps))))
+                .child(div().flex_1()).child(div().flex_none().num(XS).text_color(DIM).child(if self.kind == Kind::Gems { "Whole band" } else if s.cat == Cat::Jewclus { "Whole size" } else { "Whole tier" }))
+                .child(div().flex_none().child(state_chip(format!("whole-{}", g.name), format!("Every {} item", g.name), now, &MODES, now != Some(Mode::Auto), &self.p.popups, set)))
         });
         let rows: Vec<AnyElement> = if is_open { g.rows.iter().flat_map(|i| {
             let cut = g.cuts.get(i).map(|c| self.cut(*c, s.cat, cx));
