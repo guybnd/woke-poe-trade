@@ -169,7 +169,7 @@ describe('PoE 2 only', () => {
   it('one sure outcome is 100%, not the Architect\'s Orb\'s half and half', () => {
     const item = { name: 'x', itemClass: 'Rings', corrupted: true, enchant: 'a' } as SimItem
     const x = { game: 'poe2' as const, enchants: ['b'], shape: corruptShape('Rings', 'rare', false), special: null }
-    expect(heldCorrupting('cultivate', item, x)).toMatchObject({ each: 1, badge: 'Cultivation' })
+    expect(heldCorrupting('cultivate', item, x)).toMatchObject({ each: 1, badge: 'Cultivation', why: 'The only thing it can do.' })
     expect(heldCorrupting('sacrifice', item, x)).toMatchObject({ each: 1, badge: 'Sacrifice' })
     expect(heldCorrupting('architect', item, x)).toMatchObject({ each: 0.5, badge: 'Architect' })
   })

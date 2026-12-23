@@ -80,7 +80,7 @@ const forcedAdds = computed<EssenceMod[]>(() => {
 </script>
 
 <style module>
-.heldList { border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: var(--w-s1); }
+.heldList { margin-top: var(--w-s1); }
 .fullRow { display: flex; align-items: center; gap: var(--w-s2); }
 .oddsStrip { display: flex; height: 18px; border: 1px solid var(--w-frame, var(--w-border)); border-radius: 2px; overflow: hidden; font-size: var(--w-fs-xs); }
 .oddsStrip > span { min-width: 0; display: flex; align-items: center; justify-content: center; color: #1a1410; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }

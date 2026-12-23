@@ -65,7 +65,7 @@ export function heldCorrupting (op: Op | undefined, i: SimItem | null, x: Corrup
     outcomes,
     badge: BADGE[its] ?? 'Vaal',
     each: its === 'architect' ? 0.5 : 1 / outcomes.length,
-    why: its === 'architect' ? 'GGG publishes no odds: guides give half and half.' : "Vaal outcome odds aren't published: each counts as equally likely."
+    why: its === 'architect' ? 'GGG publishes no odds: guides give half and half.' : outcomes.length === 1 ? 'The only thing it can do.' : "Vaal outcome odds aren't published: each counts as equally likely."
   }
 }
 
