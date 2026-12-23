@@ -160,7 +160,7 @@
 
       <template v-else-if="lookup">
         <TipLevelBar v-if="lookup.model.level && !poe2" :level="lookup.model.level" />
-        <TipSections :model="lookup.model" :block-class="$style.block" />
+        <TipSections v-model:tab="tab" :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
           <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
@@ -440,6 +440,9 @@ const smallUnit = computed(() => exaltChaos.value && exaltChaos.value > 0 ? ' ex
 // Cheap currency the way traders say it: 1 / price, "5.4 per c".
 const perChaos = (chaos: number) => { const n = 1 / chaos; return n >= 10 ? Math.round(n).toString() : n.toFixed(1) }
 const lookup = computed<LookupTip | null>(() => tip.value?.content.kind === 'lookup' ? tip.value.content : null)
+// A skill's open tab: a kept copy opens on the one it was kept on.
+const tab = ref(props.parked?.tab ?? 0)
+watch(() => lookup.value?.model.name, () => { tab.value = 0 })
 // Live: the divine rate can arrive after the tooltip opens.
 const { xchgRate } = usePoeninja()
 const MAX_UNIQUES = 12
@@ -760,7 +763,7 @@ function onHeadDown (e: MouseEvent) {
     if (!livePinned.value || !(ev.buttons & 1)) { stopDrag?.(); return }
     if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_PX) return
     stopDrag?.()
-    parkTip(entry, from, fit.value, { x: x0, y: y0 })
+    parkTip(entry, from, fit.value, { x: x0, y: y0 }, tab.value)
     closeTip()
   }
   const up = () => stopDrag?.()
