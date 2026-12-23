@@ -42,7 +42,7 @@ import { useZone } from '../shared/zone'
 import { MODULES, ensureWokeConfig, setModuleOn } from '../modules'
 import { toast } from '../ui'
 import { DOCK_NAMES, DOCK_PEEKS, dismissIcons, dockConfig, dockEntries, dockIcon, dockIconEl, dockPinId, ensureDockConfig, openOverlay, saveDock } from './dock'
-import { addPin, isPinned, removePin } from '../pins/pins'
+import { addPin, isPinned, movePin, removePin } from '../pins/pins'
 import type { DismissFor, DockEntry } from './dock'
 import { hereScope } from './dismiss-rules'
 import { markAllNewsSeen } from '../tab-bar/news'
@@ -63,9 +63,18 @@ function pinCard () {
   const pid = dockPinId(id.value)
   if (cardPinned.value) { removePin(pid); return }
   const r = dockIconEl(id.value)?.getBoundingClientRect()
-  const at = r ? { x: r.left / window.innerWidth * 100, y: (r.bottom + 6) / window.innerHeight * 100 } : undefined
+  const low = !!r && r.top > window.innerHeight * 0.55
+  const x = r ? r.left / window.innerWidth * 100 : 0
+  const at = r ? { x, y: (low ? r.top - window.innerHeight * 0.4 : r.bottom + 6) / window.innerHeight * 100 } : undefined
   props.host.pinned = null
   addPin({ id: pid, kind: 'dock', title: props.host.props.title, icon: dockIcon(props.host.props), data: { id: id.value }, at })
+  // A row low on the screen: the card stands above it, once its height is known.
+  if (r && low) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const h = document.querySelector(`[data-pin="${pid}"]`)?.getBoundingClientRect().height
+      if (h) movePin(pid, { x, y: (r.top - 6 - h) / window.innerHeight * 100 })
+    }))
+  }
 }
 
 // Toolkit health only speaks up when something is wrong: never for good.

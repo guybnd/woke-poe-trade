@@ -195,13 +195,16 @@ export function defaultPriceTiers (): PriceTiers {
   return { on: true, moves: [], prev: null, locks: [], appliedAt: null, uniqueRule: 'max' }
 }
 
+// Not Alt + Shift + F: that's the editor's (Guy, 2026-12-23).
+const RELOAD_KEY = 'Ctrl + Alt + F'
+
 export function initLootFilterWidget (w: LootFilterWidget) {
   w.wmTitle = 'Loot filter'
   w.wmFlags = ['invisible-on-blur']
   w.anchor = popupAnchor()
   w.sampleHotkey = 'Alt + F'
   w.editorHotkey = 'Alt + Shift + F'
-  w.reloadHotkey = 'Alt + Shift + R'
+  w.reloadHotkey = RELOAD_KEY
   w.folder = ''
   w.sourceName = ''
   w.sourceOnline = false
@@ -277,8 +280,7 @@ export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeO
   if (!w.anchor) w.anchor = popupAnchor()
   if (w.sampleHotkey === undefined) w.sampleHotkey = null
   if (w.editorHotkey === undefined) w.editorHotkey = null
-  // Not Alt + R: that's Map mods' scan rolling mode.
-  if (w.reloadHotkey === undefined) w.reloadHotkey = 'Alt + Shift + R'
+  if (w.reloadHotkey === undefined) w.reloadHotkey = RELOAD_KEY
   if (typeof w.folder !== 'string') w.folder = ''
   if (typeof w.sourceName !== 'string') w.sourceName = ''
   if (w.saveMode !== 'overwrite') w.saveMode = 'copy'

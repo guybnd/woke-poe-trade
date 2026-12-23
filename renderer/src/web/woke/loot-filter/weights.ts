@@ -95,6 +95,10 @@ export interface WeightItem {
   // Rare when left out.
   rarity?: WeightRarity
   rank: RankKey
+  // The base's extra score, in points, its class's included (settings.extra);
+  // extraCls is the class's share.
+  extra?: number
+  extraCls?: number
   // 0: no drop tier, counted as tier 1.
   tier: number
   itemLevel: number
@@ -205,7 +209,15 @@ export function baseRanks (): BaseRanks {
 
 // One gear base, with what the weights read off it.
 // was: the filter's rank, when you gave the base your own.
-export interface BaseRow { name: string, cls: string | null, rank: Rank, width: number, height: number, old: boolean, was?: Rank }
+// extra: your extra score for this base and its class together, in points;
+// extraCls: the class's share (none when left out).
+export interface BaseRow { name: string, cls: string | null, rank: Rank, width: number, height: number, old: boolean, was?: Rank, extra?: number, extraCls?: number }
+// What the cards call it.
+export const EXTRA_LABEL = 'Extra score'
+// Points as a multiplier: +10 is twice the score. Lines are kept to 4 digits,
+// so a score raised exactly onto one could read a hair under it: an extra score
+// counts 0.015 points more. Bases without one score as they always did.
+export const extraMult = (x: { extra?: number }): number => x.extra ? Math.pow(2, x.extra / 10) * 1.001 : 1
 
 // Every rare gear base: the filter's ranked lists plus every other gear base
 // the game has (rank "none"), with its size and age. `known` gives a base's
@@ -527,10 +539,11 @@ export function countedTerms (it: WeightItem, mult: Record<WeightKey, number>, u
 }
 
 export function weightOf (it: WeightItem, mult: Record<WeightKey, number>, up?: readonly WeightKey[]): number {
-  return countedTerms(it, mult, up).reduce((w, k) => w * mult[k], 1)
+  return countedTerms(it, mult, up).reduce((w, k) => w * mult[k], extraMult(it))
 }
 
-// An identified rare (Guy, 2026-11-29): its base rank adds to its mods, as a
+// An identified rare (Guy, 2026-11-29): its base rank (and the base's extra
+// score) adds to its mods, as a
 // good base with bad mods can still be worth picking up. A mark that counts
 // (quality, fractured...) counts instead of the mods when it's worth more:
 // adding both would take thousands of rules. `mods`: the mods' multiplier.
@@ -538,7 +551,7 @@ export function weightOf (it: WeightItem, mult: Record<WeightKey, number>, up?: 
 export function idRareParts (it: WeightItem, mods: number, mult: Record<WeightKey, number>): { mark: WeightKey | null, byMark: boolean, weight: number } {
   const mark = countedTerms(it, mult).find(k => MARK_KEYS.has(k)) ?? null
   const byMark = !!mark && mult[mark] > mods
-  return { mark, byMark, weight: mult[it.rank] * mult.idr * (byMark ? mult[mark!] : mods) }
+  return { mark, byMark, weight: mult[it.rank] * extraMult(it) * mult.idr * (byMark ? mult[mark!] : mods) }
 }
 
 // ---- Compiling to filter rules ----------------------------------------------
@@ -596,30 +609,34 @@ function pinConds (k: WeightKey, bases: BaseRow[]): FilterCondition[][] {
 const RARE_TIERS: readonly WeightKey[] = ['t5', 't4', 't3', 't2', 't1']
 const MAGIC_TIERS: readonly WeightKey[] = ['mt5', 'mt4', 'mt3', 'mt2', 'mt1']
 
+const extraNote = (p: number) => `your ${p > 0 ? '+' : ''}${p}`
+
 interface Split { parts: Array<{ conds: FilterCondition[], factor: number, note: string, tiers?: readonly WeightKey[], noTier?: boolean }>, rest?: boolean }
 
 function splits (bases: BaseRow[], m: Record<WeightKey, number>): Split[] {
   const own = (keys: WeightKey[]) => keys.reduce((p, k) => p * m[k], 1)
-  const groups = new Map<string, { keys: WeightKey[], names: string[] }>()
+  interface Group { keys: WeightKey[], names: string[], extra?: number }
+  const groups = new Map<string, Group>()
   for (const b of bases) {
     const keys = baseTerms(b)
-    const id = keys.join('+')
-    const g = groups.get(id) ?? { keys, names: [] }
+    const id = [...keys, ...(b.extra ? [b.extra] : [])].join('+')
+    const g = groups.get(id) ?? { keys, names: [], extra: b.extra }
     g.names.push(b.name)
     groups.set(id, g)
   }
+  const worth = (g: Group) => own(g.keys) * extraMult(g)
   // Groups worth the same share one rule.
-  const byFactor = new Map<number, { keys: WeightKey[], names: string[] }>()
+  const byFactor = new Map<number, Group>()
   for (const g of groups.values()) {
-    const f = own(g.keys)
+    const f = worth(g)
     const into = byFactor.get(f)
     if (into) into.names.push(...g.names)
-    else byFactor.set(f, { keys: g.keys, names: [...g.names] })
+    else byFactor.set(f, { ...g, names: [...g.names] })
   }
   // The plain no-rank bases (most of them) are the rest: no list.
   const plain = own(['r0'])
-  const gs = [...byFactor.entries()].filter(([f]) => f !== plain).map(([, g]) => g).sort((x, y) => own(y.keys) - own(x.keys))
-  const name = (keys: WeightKey[]) => keys.map(k => WEIGHT_LABEL[k].toLowerCase()).join(', ')
+  const gs = [...byFactor.entries()].filter(([f]) => f !== plain).map(([, g]) => g).sort((x, y) => worth(y) - worth(x))
+  const name = (g: Group) => [...g.keys.map(k => WEIGHT_LABEL[k].toLowerCase()), ...(g.extra ? [extraNote(g.extra)] : [])].join(', ')
   return [
     {
       // Rares: unidentified only (identified ones have mods the rules can't
@@ -664,7 +681,7 @@ function splits (bases: BaseRow[], m: Record<WeightKey, number>): Split[] {
       // know counts as a plain one.
       rest: true,
       parts: [
-        ...gs.map(g => ({ conds: [c('BaseType', '==', g.names)], factor: own(g.keys), note: name(g.keys) })),
+        ...gs.map(g => ({ conds: [c('BaseType', '==', g.names)], factor: worth(g), note: name(g) })),
         { conds: [], factor: plain, note: '' }
       ]
     }
@@ -963,16 +980,19 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
       { conds: [] as FilterCondition[], pts: 0, note: '' }
     ]
     // Base rank only (size and age are about an unidentified base's rolls).
-    const byF = new Map<number, { names: string[], keys: WeightKey[] }>()
-    for (const r of ['x1', 'x2', 'r1', 'r2', 'r3', 'rj'] as WeightKey[]) {
-      const names = bases.filter(x => x.rank === r).map(x => x.name)
-      if (!names.length || m[r] === m.r0) continue
-      const g = byF.get(m[r]) ?? { names: [], keys: [] }
-      g.names.push(...names)
-      g.keys.push(r)
-      byF.set(m[r], g)
+    // An extra score of its own counts with the rank.
+    const byF = new Map<number, { names: string[], notes: Set<string> }>()
+    for (const r of ['x1', 'x2', 'r1', 'r2', 'r3', 'r0', 'rj'] as const) {
+      for (const x of bases) {
+        const f = m[r] * extraMult(x)
+        if (x.rank !== r || f === m.r0) continue
+        const g = byF.get(f) ?? { names: [], notes: new Set() }
+        g.names.push(x.name)
+        g.notes.add(WEIGHT_LABEL[r].toLowerCase() + (x.extra ? ` ${extraNote(x.extra)}` : ''))
+        byF.set(f, g)
+      }
     }
-    const groups = [...byF.entries()].sort((x, y) => y[0] - x[0]).map(([f, g]) => ({ conds: [c('BaseType', '==', g.names)], factor: f, note: g.keys.map(k => WEIGHT_LABEL[k].toLowerCase()).join(', ') }))
+    const groups = [...byF.entries()].sort((x, y) => y[0] - x[0]).map(([f, g]) => ({ conds: [c('BaseType', '==', g.names)], factor: f, note: [...g.notes].join(', ') }))
     const plain = { conds: [] as FilterCondition[], factor: m.r0, note: '' }
     // A rule for some classes lists only their bases (none: no rule).
     const clsOf = new Map(bases.map(x => [x.name, x.cls]))
@@ -1152,11 +1172,17 @@ function popcount (x: number): number {
 // Writes the rules above everything else in the filter (applied before the
 // build rules, presets and your own rules, which then go on top of them).
 // The base table for this filter, from the app's item data.
-export function filterBases (doc: FilterDoc, own: Record<string, Rank> = {}): BaseRow[] {
+export function filterBases (doc: FilterDoc, own: Record<string, Rank> = {}, extra: Record<string, number> = {}): BaseRow[] {
   // Before the item data loads nothing is known (and baseInfo would remember
   // that): every base counts as a plain one until then.
   if (!allGearBases().length) return []
-  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: baseFacts(n) })), own)
+  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: baseFacts(n) })), own).map(b => withExtra(b, extra))
+}
+
+function withExtra (b: BaseRow, extra: Record<string, number>): BaseRow {
+  const cls = (b.cls && extra[b.cls]) || 0
+  const all = cls + (extra[b.name] ?? 0)
+  return all || cls ? { ...b, extra: all, ...(cls ? { extraCls: cls } : {}) } : b
 }
 
 // Your own ranks over the filter's.
@@ -1164,7 +1190,7 @@ export function withRanks (rows: BaseRow[], own: Record<string, Rank>): BaseRow[
   return rows.map(b => own[b.name] && own[b.name] !== b.rank ? { ...b, rank: own[b.name], was: b.rank } : b)
 }
 
-export function applyWeights (doc: FilterDoc, w: WeightSettings, bases = filterBases(doc, w.ranks), ids: IdGroup[] = []): Compiled | null {
+export function applyWeights (doc: FilterDoc, w: WeightSettings, bases = filterBases(doc, w.ranks, w.extra), ids: IdGroup[] = []): Compiled | null {
   // Without the item data every base would count as plain (exotic white
   // bases hidden): leave it all to NeverSink until the data is in.
   if (!w.on || !bases.length) return null
