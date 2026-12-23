@@ -9,13 +9,19 @@ pub use arcstr::ArcStr as Str;
 pub use arcstr::literal as l;
 
 pub mod doc;
+pub mod flask_weights;
+pub mod id_mods;
 pub mod items;
 pub mod js;
+pub mod keys;
 pub mod own_base;
+pub mod pairs;
 pub mod ranks;
 pub mod tables;
 pub mod tables_gen;
 pub mod tuning;
+pub mod weight_settings;
+pub mod weights;
 
 use std::path::Path;
 use tuning::{Game, Tuning, TuningId};
@@ -57,5 +63,11 @@ impl std::ops::Deref for Ctx<'_> {
     type Target = GameTables;
     fn deref(&self) -> &GameTables {
         self.tables
+    }
+}
+impl GameTables {
+    /// The filter's class name for a gear base, None for anything else.
+    pub fn gear_class(&self, name: &str) -> Option<Str> {
+        self.items.get(items::Ns::Item, name)?.class.clone()
     }
 }

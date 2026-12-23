@@ -56,6 +56,7 @@ const TABLES: Array<[file: string, name: string, type: Ty, as?: string]> = [
   ['weights', 'GEAR_CLASSES', L(S)],
   ['weights', 'GEAR_CLASSES_POE2', L(S)],
   ['weights', 'RANK_TINT', M(M(RGB))],
+  ['@/web/woke/price-insight/seed', 'DEFAULT_SEED', L(S)],
   ['flask-weights', 'FLASK_BASES', L(S)],
   ['flask-weights', 'TINCTURE_BASES', L(S)],
   ['flask-weights', 'CHARM_BASES', L(S)],
