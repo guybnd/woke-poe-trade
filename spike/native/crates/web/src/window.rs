@@ -1,0 +1,369 @@
+//! The window's own thread: its message loop, the page in it, and seeing the
+//! browser's processes off when it closes.
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_page, is_signed_in_page, loader};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, Once};
+use std::time::{Duration, Instant};
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use webview2_com::{
+    CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, take_pwstr,
+};
+use windows::Win32::Foundation::*;
+use windows::Win32::Graphics::Gdi::CreateSolidBrush;
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
+use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetThreadDpiAwarenessContext};
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{HSTRING, Interface, PWSTR, Result, w};
+
+type Heard = Box<dyn FnMut(Event) + Send>;
+
+struct State {
+    window: HWND,
+    options: Options,
+    line: Arc<Mutex<Line>>,
+    /// Alive while the engine or the page is still being made.
+    making: bool,
+    closing: bool,
+    env: Option<ICoreWebView2Environment>,
+    controller: Option<ICoreWebView2Controller>,
+    view: Option<ICoreWebView2>,
+    browser: Option<HANDLE>,
+}
+
+// Callbacks and the window procedure run on this thread, some inside calls made
+// from here: each borrow ends before the next call into Windows.
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
+}
+fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
+    STATE.with(|s| s.borrow_mut().as_mut().map(f))
+}
+fn tell(e: Event) {
+    // Taken out while it runs, so what it does can't meet it half way.
+    let Some(mut heard) = HEARD.with(|h| h.borrow_mut().take()) else { return };
+    heard(e);
+    HEARD.with(|h| *h.borrow_mut() = Some(heard));
+}
+
+pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
+    HEARD.with(|h| *h.borrow_mut() = Some(heard));
+    let mut cleanly = true;
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        match make_window(&options) {
+            Err(e) => tell(Event::Failed(e.message())),
+            Ok(window) => {
+                STATE.with(|s| {
+                    *s.borrow_mut() = Some(State {
+                        window, options, line: line.clone(), making: true, closing: false, env: None, controller: None, view: None, browser: None,
+                    })
+                });
+                line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
+                let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+                tell(Event::Opened { window: window.0 as isize });
+                // What was asked for before there was a window.
+                let _ = PostMessageW(Some(window), WM_WAKE, WPARAM(0), LPARAM(0));
+                if let Err(e) = start_engine() { fail(&e) }
+                let mut msg = MSG::default();
+                while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+                cleanly = see_off();
+            }
+        }
+        {
+            let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
+            (l.window, l.over) = (0, true);
+            l.waiting.clear();
+        }
+        if com { CoUninitialize() }
+    }
+    tell(Event::Closed { cleanly });
+    HEARD.with(|h| *h.borrow_mut() = None);
+}
+
+unsafe fn make_window(o: &Options) -> Result<HWND> {
+    static CLASS: Once = Once::new();
+    unsafe {
+        let module = GetModuleHandleW(None)?;
+        CLASS.call_once(|| {
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(proc),
+                hInstance: module.into(),
+                hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
+                // The site's own dark, so it doesn't flash white first.
+                hbrBackground: CreateSolidBrush(COLORREF(0x0010_0c0c)),
+                lpszClassName: w!("woke-web"),
+                ..Default::default()
+            };
+            RegisterClassW(&class);
+        });
+        let (style, x, y, w, h) = match o.place {
+            Place::At { x, y, w, h } => (WS_POPUP | WS_CLIPCHILDREN, x, y, w, h),
+            Place::Middle { w, h } => {
+                let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
+                let dpi = GetDpiForSystem();
+                let real = |v: i32| v * dpi as i32 / 96;
+                let mut r = RECT { left: 0, top: 0, right: real(w), bottom: real(h) };
+                AdjustWindowRectExForDpi(&mut r, style, false, WS_EX_TOPMOST, dpi)?;
+                let mut area = RECT::default();
+                SystemParametersInfoW(SPI_GETWORKAREA, 0, Some((&raw mut area).cast()), Default::default())?;
+                let (w, h) = ((r.right - r.left).min(area.right - area.left), (r.bottom - r.top).min(area.bottom - area.top));
+                (style, (area.left + area.right - w) / 2, (area.top + area.bottom - h) / 2, w, h)
+            }
+        };
+        let ex = if matches!(o.place, Place::At { .. }) { WS_EX_TOPMOST | WS_EX_TOOLWINDOW } else { WS_EX_TOPMOST };
+        CreateWindowExW(ex, w!("woke-web"), &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None)
+    }
+}
+
+extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_WAKE => {
+            let cmds = with(|s| std::mem::take(&mut s.line.lock().unwrap_or_else(|e| e.into_inner()).waiting)).unwrap_or_default();
+            cmds.into_iter().for_each(obey);
+        }
+        WM_SIZE => {
+            if let Some(Some(c)) = with(|s| s.controller.clone()) { let _ = fit(window, &c); }
+        }
+        WM_MOVE => {
+            if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.NotifyParentWindowPositionChanged(); } }
+        }
+        WM_SETFOCUS => {
+            if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } }
+        }
+        WM_DPICHANGED => unsafe {
+            let r = *(lp.0 as *const RECT);
+            let _ = SetWindowPos(window, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        },
+        WM_CLOSE => shut(),
+        WM_DESTROY => unsafe { PostQuitMessage(0) },
+        _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
+    }
+    LRESULT(0)
+}
+
+fn fit(window: HWND, c: &ICoreWebView2Controller) -> Result<()> {
+    let mut r = RECT::default();
+    unsafe {
+        GetClientRect(window, &mut r)?;
+        c.SetBounds(r)
+    }
+}
+
+fn obey(cmd: Cmd) {
+    let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
+    unsafe {
+        match cmd {
+            Cmd::Show(on) => {
+                if let Some(c) = controller { let _ = c.SetIsVisible(on); }
+                let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
+            }
+            Cmd::Go(url) if is_page(&url) => match view {
+                Some(v) => { let _ = v.Navigate(&HSTRING::from(url)); }
+                None => { with(|s| s.options.url = url); }
+            },
+            Cmd::Go(_) => {}
+            Cmd::Focus => {
+                if IsIconic(window).as_bool() { let _ = ShowWindow(window, SW_RESTORE); }
+                let _ = SetForegroundWindow(window);
+                if let Some(c) = controller { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
+            }
+            Cmd::Close => shut(),
+        }
+    }
+}
+
+fn fail(e: &windows::core::Error) {
+    let closing = with(|s| {
+        s.making = false;
+        s.closing
+    });
+    if closing == Some(false) { tell(Event::Failed(e.message())) }
+    shut();
+}
+
+/// Hidden at once. While the engine is still being made the window has to stay:
+/// it's destroyed when that ends, so its processes are known and can be ended.
+fn shut() {
+    let Some((window, wait, controller)) = with(|s| {
+        s.closing = true;
+        s.view = None;
+        (s.window, s.making, if s.making { None } else { s.controller.take() })
+    }) else { return };
+    unsafe {
+        let _ = ShowWindow(window, SW_HIDE);
+        if wait { return }
+        if let Some(c) = controller { let _ = c.Close(); }
+        let _ = DestroyWindow(window);
+    }
+}
+
+/// Waits for the browser to end. It does by itself once its last page closed;
+/// one that hangs is ended. True when it went by itself.
+fn see_off() -> bool {
+    // The engine holds on until these are let go.
+    let Some(state) = STATE.with(|s| s.borrow_mut().take()) else { return true };
+    let State { browser, env, controller, view, .. } = state;
+    drop((view, controller, env));
+    let Some(process) = browser else { return true };
+    let until = Instant::now() + Duration::from_secs(10);
+    unsafe {
+        let mut gone = false;
+        // Messages still flow: the engine says its goodbyes through them.
+        while !gone && Instant::now() < until {
+            let left = until.saturating_duration_since(Instant::now()).as_millis() as u32;
+            gone = MsgWaitForMultipleObjectsEx(Some(&[process]), left, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0;
+            let mut msg = MSG::default();
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+        if !gone {
+            let _ = TerminateProcess(process, 1);
+            WaitForSingleObject(process, 5000);
+        }
+        let _ = CloseHandle(process);
+        gone
+    }
+}
+
+fn start_engine() -> Result<()> {
+    let folder = with(|s| s.options.data.clone()).unwrap_or_default();
+    let _ = std::fs::create_dir_all(&folder);
+    let done = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|made, env| {
+        if let Err(e) = made.and_then(|()| env.ok_or_else(|| E_FAIL.into())).and_then(start_page) { fail(&e) }
+        Ok(())
+    }));
+    loader::start(&HSTRING::from(folder.as_os_str()), &done)
+}
+
+fn start_page(env: ICoreWebView2Environment) -> Result<()> {
+    let Some((window, closing)) = with(|s| {
+        s.env = Some(env.clone());
+        (s.window, s.closing)
+    }) else { return Ok(()) };
+    // No browser process yet: nothing to see off.
+    if closing { return Err(E_ABORT.into()) }
+    let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(|made, controller| {
+        if let Err(e) = made.and_then(|()| controller.ok_or_else(|| E_FAIL.into())).and_then(fill) { fail(&e) }
+        Ok(())
+    }));
+    unsafe { env.CreateCoreWebView2Controller(window, &done) }
+}
+
+/// The page is there: settings, guards, then the address.
+fn fill(controller: ICoreWebView2Controller) -> Result<()> {
+    unsafe {
+        let view = controller.CoreWebView2()?;
+        let mut pid = 0;
+        view.BrowserProcessId(&mut pid)?;
+        let process = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid).ok();
+        let Some((window, closing, options)) = with(|s| {
+            s.making = false;
+            s.browser = process;
+            s.controller = Some(controller.clone());
+            s.view = Some(view.clone());
+            (s.window, s.closing, s.options.clone())
+        }) else { return Ok(()) };
+        tell(Event::Started { process: pid });
+        if closing {
+            shut();
+            return Ok(());
+        }
+        lock_down(&view)?;
+        guard(&view, &options)?;
+        if let Some(login) = options.login { watch_login(&view, login)? }
+        fit(window, &controller)?;
+        controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
+        view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))
+    }
+}
+
+/// Nothing in the page can reach the app, and nothing typed is kept.
+unsafe fn lock_down(view: &ICoreWebView2) -> Result<()> {
+    unsafe {
+        let s = view.Settings()?;
+        s.SetAreDevToolsEnabled(false)?;
+        s.SetIsWebMessageEnabled(false)?;
+        s.SetAreHostObjectsAllowed(false)?;
+        s.SetIsStatusBarEnabled(false)?;
+        let s: ICoreWebView2Settings4 = s.cast()?;
+        s.SetIsPasswordAutosaveEnabled(false)?;
+        s.SetIsGeneralAutofillEnabled(false)
+    }
+}
+
+fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
+    let mut p = PWSTR::null();
+    get(&mut p)?;
+    Ok(take_pwstr(p))
+}
+
+/// Web pages only, no camera or location, and no windows beside this one.
+unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
+    let mut token = 0;
+    let here = o.new_windows_here;
+    unsafe {
+        let starting = NavigationStartingEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            if !is_page(&text(|p| args.Uri(p))?) { args.SetCancel(true)?; }
+            Ok(())
+        }));
+        view.add_NavigationStarting(&starting, &mut token)?;
+        let window = NewWindowRequestedEventHandler::create(Box::new(move |view, args| {
+            let Some(args) = args else { return Ok(()) };
+            args.SetHandled(true)?;
+            let url = text(|p| args.Uri(p))?;
+            if let Some(v) = view.filter(|_| here && is_page(&url)) { v.Navigate(&HSTRING::from(url))?; }
+            Ok(())
+        }));
+        view.add_NewWindowRequested(&window, &mut token)?;
+        let asks = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            args.map_or(Ok(()), |a| a.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY))
+        }));
+        view.add_PermissionRequested(&asks, &mut token)
+    }
+}
+
+/// After each of the site's own pages, past the sign-in one: its login cookie,
+/// told once per value.
+unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> Result<()> {
+    let told = Rc::new(RefCell::new(String::new()));
+    let mut token = 0;
+    unsafe {
+        let loaded = NavigationCompletedEventHandler::create(Box::new(move |view, _| {
+            let Some(view) = view else { return Ok(()) };
+            if !is_signed_in_page(&text(|p| view.Source(p))?, &site) { return Ok(()) }
+            let (name, told) = (name.clone(), told.clone());
+            let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
+                done?;
+                let Some(list) = list else { return Ok(()) };
+                let mut count = 0;
+                list.Count(&mut count)?;
+                for i in 0..count {
+                    let cookie = list.GetValueAtIndex(i)?;
+                    if text(|p| cookie.Name(p))? != name { continue }
+                    let value = text(|p| cookie.Value(p))?;
+                    if value.is_empty() || *told.borrow() == value { continue }
+                    *told.borrow_mut() = value.clone();
+                    tell(Event::Login(value));
+                }
+                Ok(())
+            }));
+            view.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(&HSTRING::from(&site), &got)
+        }));
+        view.add_NavigationCompleted(&loaded, &mut token)
+    }
+}
+
+// The handle goes between threads.
+const _: () = { const fn sends<T: Send + Sync>() {} sends::<Browser>() };

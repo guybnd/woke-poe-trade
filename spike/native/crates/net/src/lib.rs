@@ -4,12 +4,15 @@
 
 pub mod art;
 pub mod client;
+pub mod cookies;
 pub mod http;
 pub mod job;
 pub mod js;
 pub mod prices;
+pub mod session;
 pub mod table;
 pub mod trade;
+pub mod travel;
 
 pub use client::{Client, ClientOptions};
 pub use job::Job;

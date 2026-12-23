@@ -1,0 +1,118 @@
+#![cfg(windows)]
+//! The only places with a browser engine: a window for signing in to
+//! pathofexile.com, and one for the trade site beside a price check. Each is
+//! made when asked for, on a thread of its own; closed, its thread and every
+//! browser process end.
+//!
+//! The page is Edge's own engine (WebView2), which Windows has. The person
+//! types their details into the site's own page. Nothing here reads that page
+//! or puts anything in it: no scripts, no messages, no autofill. Only the
+//! site's login cookie is asked for, once a page of the site has loaded.
+mod loader;
+pub mod vault;
+mod window;
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Place {
+    /// In the middle of the screen, with a title bar; sizes at 100% scale.
+    Middle { w: i32, h: i32 },
+    /// Exactly here, with no frame, in real pixels.
+    At { x: i32, y: i32, w: i32, h: i32 },
+}
+
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub title: String,
+    pub url: String,
+    pub place: Place,
+    /// The browser's own files. Windows sharing a folder share their logins.
+    pub data: PathBuf,
+    /// Links that want a new window open in this one (Steam's sign-in); otherwise they do nothing.
+    pub new_windows_here: bool,
+    /// The site and the name of the cookie to hand over, "https://www.pathofexile.com" and "POESESSID".
+    pub login: Option<(String, String)>,
+}
+
+/// Not `Debug`: a login must not end up in a log.
+pub enum Event {
+    /// On screen, still empty.
+    Opened { window: isize },
+    /// The engine runs, as this process.
+    Started { process: u32 },
+    /// A page of the site loaded, and this is its login cookie. It may be a
+    /// visitor's: only the site can say whose.
+    Login(String),
+    /// It couldn't be made; `Closed` follows.
+    Failed(String),
+    /// The window is gone. False: its browser had to be ended by force.
+    Closed { cleanly: bool },
+}
+
+enum Cmd { Show(bool), Go(String), Focus, Close }
+
+#[derive(Default)]
+struct Line { window: isize, waiting: Vec<Cmd>, over: bool }
+
+/// Dropping it closes the window.
+pub struct Browser { line: Arc<Mutex<Line>> }
+
+const WM_WAKE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
+
+impl Browser {
+    /// `heard` runs on the window's thread.
+    pub fn open(options: Options, heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> {
+        let line = Arc::new(Mutex::new(Line::default()));
+        let theirs = line.clone();
+        std::thread::Builder::new().name("woke-web".into()).spawn(move || window::run(options, theirs, Box::new(heard)))?;
+        Ok(Browser { line })
+    }
+    fn send(&self, cmd: Cmd) {
+        let mut line = self.line.lock().unwrap_or_else(|e| e.into_inner());
+        if line.over { return }
+        line.waiting.push(cmd);
+        if line.window != 0 { unsafe { let _ = PostMessageW(Some(HWND(line.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); } }
+    }
+    pub fn show(&self, on: bool) { self.send(Cmd::Show(on)) }
+    pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
+    /// To the front, with the keyboard.
+    pub fn focus(&self) { self.send(Cmd::Focus) }
+    pub fn close(&self) { self.send(Cmd::Close) }
+}
+impl Drop for Browser {
+    fn drop(&mut self) { self.close() }
+}
+
+/// Web pages and the blank one; anything else could start a program.
+pub fn is_page(url: &str) -> bool {
+    let low = url.to_ascii_lowercase();
+    low.is_empty() || low == "about:blank" || low.starts_with("https://") || low.starts_with("http://")
+}
+
+/// `url` is on `site` ("https://host"), and past its sign-in page.
+fn is_signed_in_page(url: &str, site: &str) -> bool {
+    url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_web_pages() {
+        for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
+        for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn when_to_look_for_the_login() {
+        let site = "https://www.pathofexile.com";
+        for yes in ["https://www.pathofexile.com", "https://www.pathofexile.com/", "https://www.pathofexile.com/my-account"] { assert!(is_signed_in_page(yes, site), "{yes}") }
+        for no in ["https://www.pathofexile.com/login", "https://www.pathofexile.com/login/steam?x", "https://steamcommunity.com/openid", "https://www.pathofexile.com.evil.example/"] {
+            assert!(!is_signed_in_page(no, site), "{no}");
+        }
+    }
+}

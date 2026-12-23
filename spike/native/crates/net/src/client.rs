@@ -86,6 +86,7 @@ pub(crate) struct Inner {
     bulks: Mutex<Cache<Value>>,
     pub(crate) poeprices: Mutex<Cache<Value>>,
     last_search: Mutex<f64>,
+    pub trips: crate::travel::Trips,
 }
 
 #[derive(Clone)]
@@ -267,6 +268,7 @@ impl Client {
             bulks: Mutex::default(),
             poeprices: Mutex::default(),
             last_search: Mutex::new(0.0),
+            trips: Default::default(),
         }))
     }
 
