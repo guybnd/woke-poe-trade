@@ -42,8 +42,12 @@ export function skillListLookup (skills: readonly SkillEntry[]): Lookup {
     const { cls } = parseClass(word)
     let hits: SkillEntry[]
     let label: string
-    if (cls && cls.label !== 'Weapons') {
-      hits = skills.filter(s => !s.support && (s.weapons.some(w => cls.classes.includes(w)) || (cls.classes.includes('Bow') && s.tags.includes('Bow'))))
+    // Supports name no weapon, and PoE 1's Trap is only a tag: both go by tag.
+    const byWeapon = cls && cls.label !== 'Weapons' && !supports
+      ? skills.filter(s => !s.support && (s.weapons.some(w => cls.classes.includes(w)) || (cls.classes.includes('Bow') && s.tags.includes('Bow'))))
+      : []
+    if (cls && byWeapon.length) {
+      hits = byWeapon
       label = `${cls.words[0].replace(/^./, c => c.toUpperCase())} skills`
     } else {
       // A tag: "minion", "totem", "fire"; plural or not.
