@@ -21,6 +21,7 @@ import { useActiveBuild } from './active'
 import { buildFacts, gemsOf, loadoutOf, realSets, skillSetsOf, slotLabel } from './build-model'
 import { pobItemText } from './item-text'
 import { slotsFor, swapCheck } from './swap-check'
+import { bothHandsTitle, fillsBothHands, pobCategory, NEEDS_ONE_HANDED } from './two-handed'
 import type { SwapResult } from './swap-check'
 import { hideTip, showTipAt } from '../ui/tooltip/tooltip'
 import type { PobItem, PobStats } from './widget'
@@ -91,6 +92,10 @@ function compare (slots: string[], worn: Array<{ slot: string, item: PobItem }>,
     if (!item) {
       // A third ring slot only exists with a Kalandra's Touch.
       if (slot === 'Ring 3') continue
+      const main = slot === 'Weapon 2' ? worn.find(x => x.slot === 'Weapon 1')?.item : undefined
+      if (main && fillsBothHands(pobCategory(main), props.item.category)) {
+        return { label, title: bothHandsTitle(main), source, result: { verdict: 'mixed', summary: NEEDS_ONE_HANDED, rows: [] } }
+      }
       return { label, title: `Your ${label}${number ? ` ${number}` : ''} slot`, source, result: { verdict: 'better', summary: emptyText, rows: [] } }
     }
     const yours = parseClipboard(pobItemText(item))
