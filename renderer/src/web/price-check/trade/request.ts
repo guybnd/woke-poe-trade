@@ -141,7 +141,7 @@ function itemName (query: Query, filters: ItemFilters) {
 function itemState (query: Query, filters: ItemFilters) {
   const misc = (key: string, value: object) => { put(query, 'misc_filters', key, value) }
   // A chip's number, when it's on.
-  const on = <T extends { disabled: boolean }>(chip: T | undefined) => chip && !chip.disabled ? chip : undefined
+  const on = <T extends { disabled?: boolean }>(chip: T | undefined) => chip && !chip.disabled ? chip : undefined
 
   if (filters.corrupted && filters.corrupted.search !== 'any') misc('corrupted', yesNo(filters.corrupted.search === 'corrupted'))
   if (filters.fractured) misc('fractured_item', yesNo(filters.fractured.value))
