@@ -150,7 +150,7 @@ app.on('ready', async () => {
     async () => {
       const overlay = new OverlayWindow(eventPipe, logger, poeWindow)
       perfMark('overlay window created')
-      const _overlayVisibility = new OverlayVisibility(eventPipe, overlay, gameConfig)
+      const _overlayVisibility = new OverlayVisibility(eventPipe, overlay)
       // An update never restarts the app while the overlay is in use.
       appUpdater.overlayInUse = () => overlay.isInteractable || overlay.isMouseTaken
       initWokeOverlay(eventPipe, overlay)
