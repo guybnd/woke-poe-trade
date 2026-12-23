@@ -8,6 +8,15 @@ use woke_ui::widgets::{picture, shaded, tip};
 pub const WIDTH: f32 = 460.;
 const TITLE: f32 = 40.;
 
+impl Panel {
+    fn pin(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div().id("pin").size(px(24.)).flex().items_center().justify_center().cursor_pointer().text_color(if self.pinned { c(0xf0dcb2) } else { c(0xb39a73) })
+            .hover(|s| s.text_color(c(0xf0dcb2))).child(icon('\u{f08d}', px(12.)))
+            .tooltip(tip(if self.pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" }))
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin)))
+    }
+}
+
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let set = self.set();
@@ -41,7 +50,7 @@ impl Render for Panel {
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
             .child(div().absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded(self.title.clone().into())))
-            .child(div().absolute().top(px(6.)).left(px(10.)).flex().children(self.rate_chip()))
+            .child(div().absolute().top(px(6.)).left(px(10.)).flex().items_center().child(self.pin(cx)).children(self.rate_chip()))
             .child(div().absolute().top(px(6.)).right(px(if set == Set::Poe2 { 40. } else { 36. })).flex().children(self.mark()))
             .child(div().id("close").absolute().top(px(7.)).right(px(if set == Set::Poe2 { 14. } else { 10. })).size(px(22.)).cursor_pointer().tooltip(tip("Close"))
                 .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))

@@ -42,6 +42,8 @@ actions!(overlay, [
 
 pub enum PanelEvent {
     Close,
+    /// Its pin was clicked.
+    Pin,
     /// Paste this into the game's chat and send it.
     Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
 }
@@ -86,6 +88,7 @@ pub struct Panel {
     market: Option<Market>,
     listings: Option<listings::Listings>,
     parts: Option<prices::Parts>,
+    pinned: bool,
     adding: add::Adding,
 }
 
@@ -97,13 +100,18 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, adding: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
         panel
     }
 
+    /// Pinned open while you play.
+    pub fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.pinned = on;
+        cx.notify();
+    }
     fn set(&self) -> Set {
         if self.data.is_poe2() { Set::Poe2 } else { Set::Poe1 }
     }

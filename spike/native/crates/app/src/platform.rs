@@ -63,6 +63,8 @@ pub enum Cmd {
     FocusGame,
     Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
     StopTrack,
+    /// Says when the mouse goes in and out of here, with the game in front too.
+    Zone(Option<Rect>),
     RestoreClipboard(bool),
     /// Paste into the game's chat and send it.
     Chat(String),
@@ -80,6 +82,8 @@ pub enum Event {
     Trigger { target: &'static str },
     /// The mouse left a quick check's area.
     HideExclusive,
+    /// The mouse is in the zone, or left it.
+    InZone(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
     /// The game didn't come to the front, so nothing was typed.
@@ -151,6 +155,8 @@ struct State {
     restore: bool,
     copy: Option<Copy>,
     track: Option<Track>,
+    zone: Option<Rect>,
+    in_zone: bool,
     /// Left Alt let go for a copy (3.30 copies nothing on Ctrl+Alt+C).
     alt_released: bool,
 }
@@ -227,11 +233,12 @@ fn command(c: Cmd) {
         Cmd::FocusGame => focus_game(),
         Cmd::Track { from, area, close_px, hold } => {
             with(|s| s.track = Some(Track { from, area, close_px, hold }));
-            // The low-level mouse hook runs only while a check is tracked, never all game long.
-            if with(|s| s.mouse_hook.is_none()) {
-                let h = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), None, 0) }.ok();
-                with(|s| s.mouse_hook = h);
-            }
+            hook_mouse();
+        }
+        Cmd::Zone(zone) => {
+            let on = zone.is_some();
+            with(|s| { s.zone = zone; s.in_zone = false });
+            if on { hook_mouse() } else { unhook_mouse() }
         }
         Cmd::StopTrack => stop_track(),
         Cmd::Chat(text) => chat(&text),
@@ -239,8 +246,19 @@ fn command(c: Cmd) {
     }
 }
 
+/// The low-level mouse hook runs only while a check is tracked or pinned, never all game long.
+fn hook_mouse() {
+    if with(|s| s.mouse_hook.is_some()) { return }
+    let h = unsafe { SetWindowsHookExW(WH_MOUSE_LL, Some(on_mouse), None, 0) }.ok();
+    with(|s| s.mouse_hook = h);
+}
+fn unhook_mouse() {
+    let hook = with(|s| if s.track.is_none() && s.zone.is_none() { s.mouse_hook.take() } else { None });
+    if let Some(h) = hook { unsafe { let _ = UnhookWindowsHookEx(h); } }
+}
 fn stop_track() {
-    if let Some(h) = with(|s| { s.track = None; s.mouse_hook.take() }) { unsafe { let _ = UnhookWindowsHookEx(h); } }
+    with(|s| s.track = None);
+    unhook_mouse();
 }
 
 // ---- The game window ----
@@ -616,6 +634,10 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         let m = wp.0 as u32;
         // Decided here, done after the hook has answered: Windows drops a slow hook.
         let next = with(|s| {
+            if m == WM_MOUSEMOVE && let Some(z) = s.zone && z.has(p.x, p.y) != s.in_zone {
+                s.in_zone = !s.in_zone;
+                emit(Event::InZone(s.in_zone));
+            }
             let Some(t) = s.track.as_ref() else { return vec![] };
             let inside = t.area.has(p.x, p.y);
             if m == WM_MOUSEMOVE {

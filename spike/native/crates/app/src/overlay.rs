@@ -84,6 +84,13 @@ pub struct Overlay {
     /// Where the last whisper came from, to say so if it never went out.
     whisper: Option<WeakEntity<BulkTable>>,
     keys: FocusHandle,
+    /// The window stays open while you play, see-through with the mouse off it.
+    pinned: bool,
+    /// The mouse is on the pinned window; the overlay has the keyboard.
+    hovered: bool,
+    active: bool,
+    /// The last check in the window, for the key with nothing under the mouse.
+    last: Option<(Entity<Panel>, bool)>,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -103,12 +110,16 @@ impl Overlay {
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.close(cx); self.books = None; self.market = None }
+            Event::GameGone => { self.close(cx); self.last = None; self.books = None; self.market = None }
             Event::Focus { game, overlay } => {
-                if overlay { self.used = true } else if game && std::mem::take(&mut self.used) { self.close(cx) }
+                self.active = overlay;
+                if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
+                if self.pinned { cx.notify() }
             }
             Event::ItemText { target: CHECK, focus_overlay, text, at, pressed } => self.check(&text, at, focus_overlay, pressed, window, cx),
-            Event::HideExclusive => self.close(cx),
+            Event::HideExclusive => if !self.pinned { self.close(cx) },
+            Event::InZone(on) => self.hover(on, cx),
+            Event::ItemFailed { target: CHECK, .. } => self.reopen(window, cx),
             Event::ChatFailed => if let Some(t) = self.whisper.take() { let _ = t.update(cx, |t, cx| t.not_sent(cx)); },
             Event::Log(line) => self.say(line),
             Event::HotkeysFailed(keys) => self.say(format!("hotkeys taken: {}", keys.join(", "))),
@@ -205,7 +216,7 @@ impl Overlay {
             Err(e) => return self.say(format!("not priced: {e}")),
         };
         window.focus(&self.keys, cx);
-        if !again && let Some(about) = self.instant(&books, &check) {
+        if !again && !self.pinned && let Some(about) = self.instant(&books, &check) {
             return self.open_card(about, text, at, focus, pressed, copied, window, cx);
         }
         self.open_window(check, at, focus, again, pressed, copied, window, cx);
@@ -236,6 +247,14 @@ impl Overlay {
         cx.notify();
     }
 
+    fn listen(&self, panel: &Entity<Panel>, cx: &mut Context<Self>) -> Subscription {
+        cx.subscribe(panel, |this: &mut Overlay, _, e, cx| match e {
+            PanelEvent::Close => this.shut(cx),
+            PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
+            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat(text.clone())) }
+        })
+    }
+
     /// From the card to the window, with a search.
     fn live(&mut self, by_key: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Card { text, mouse, focus, card, .. }, .. }) = &self.open else { return };
@@ -264,22 +283,56 @@ impl Overlay {
         let Some(books) = self.books.clone() else { return };
         let league = self.league.clone();
         let market = self.market.clone();
+        let pinned = self.pinned;
         let panel = cx.new(|cx| {
             let mut panel = Panel::new(books.kit.clone(), check, league, cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
+            panel.set_pinned(pinned, cx);
             if live { panel.search(false, false, cx) } else { panel.begin(cx) }
             panel
         });
-        let events = cx.subscribe(&panel, |this: &mut Overlay, _, e, cx| match e {
-            PanelEvent::Close => this.shut(cx),
-            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat(text.clone())) }
-        });
+        let events = self.listen(&panel, cx);
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
+        self.last = Some((panel.clone(), right));
         self.show(Shown::Window { panel, right }, events, pressed, copied, window);
-        if focus { platform::send(Cmd::OpenOverlay) } else {
+        if focus { platform::send(Cmd::OpenOverlay) } else if self.pinned {
+            platform::send(Cmd::Zone(Some(self.area(right))));
+        } else {
             platform::send(Cmd::Track { from: at, area: self.area(right), close_px: 40. * self.scale as f64, hold: Hold::Ctrl });
         }
+        cx.notify();
+    }
+
+    fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Window { panel, right }, .. }) = &self.open else { return };
+        let (panel, right) = (panel.clone(), *right);
+        self.pinned = on;
+        panel.update(cx, |p, cx| p.set_pinned(on, cx));
+        platform::send(Cmd::StopTrack);
+        // Unpinned by a click the overlay is in use, so the game taking focus back closes it.
+        (self.used, self.hovered) = (!on || self.used, true);
+        platform::send(Cmd::Zone(on.then(|| self.area(right))));
+        cx.notify();
+    }
+    /// Resting the mouse on a pinned window hands it the mouse; leaving gives it back.
+    fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.hovered = on;
+        cx.notify();
+        if !on { if self.active { platform::send(Cmd::FocusGame) } return }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(250)).await;
+            let _ = this.update(cx, |this, _| if this.pinned && this.hovered { platform::send(Cmd::OpenOverlay) });
+        }).detach();
+    }
+    /// The key with no item under the mouse: the last check comes back as it was left, to be used.
+    fn reopen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open.is_some() { return }
+        let Some((panel, right)) = self.last.clone() else { return };
+        window.focus(&self.keys, cx);
+        let events = self.listen(&panel, cx);
+        self.show(Shown::Window { panel, right }, events, Instant::now(), Duration::ZERO, window);
+        platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
 
@@ -308,6 +361,10 @@ impl Overlay {
         let Some(was) = self.open.take() else { return };
         if let Shown::Card { card, .. } = &was.shown { self.span = card.read(cx).span() }
         self.used = false;
+        if std::mem::take(&mut self.pinned) {
+            platform::send(Cmd::Zone(None));
+            if let Shown::Window { panel, .. } = &was.shown { panel.update(cx, |p, cx| p.set_pinned(false, cx)) }
+        }
         platform::send(Cmd::StopTrack);
         platform::send(Cmd::Show(false));
         cx.notify();
@@ -335,6 +392,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let gap = self.gap();
         let screen = window.viewport_size();
+        let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
@@ -358,7 +416,7 @@ impl Render for Overlay {
                     }
                 };
                 let Some(fade) = o.fade else { return place.into_any_element() };
-                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), |d, t| d.opacity(t)).into_any_element()
+                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity(t * solid)).into_any_element()
             }))
     }
 }
@@ -387,7 +445,7 @@ pub fn run(args: &[String]) {
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
         }, move |_, cx| cx.new(|cx| Overlay {
-            span: Span::Day, whisper: None, keys: cx.focus_handle(), books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
+            span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
         }));
         cx.spawn(async move |cx| {
             let win = opening.await.expect("overlay window");
