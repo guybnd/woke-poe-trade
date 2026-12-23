@@ -1,0 +1,28 @@
+# Throwaway: builds and tests the native spike (spike/native) on a Windows
+# machine with a desktop session. Never merged to master.
+name: Native spike
+on:
+  push:
+    branches: [native-spike]
+    paths: ['spike/native/**', '.github/workflows/native-spike.yml']
+concurrency:
+  group: native-spike-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  click-through:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/probe-gpui/target
+          key: probe-${{ hashFiles('spike/native/probe-gpui/Cargo.lock') }}
+      - run: cargo build --release
+        working-directory: spike/native/probe-gpui
+      - run: ./target/release/probe-gpui.exe
+        working-directory: spike/native/probe-gpui
