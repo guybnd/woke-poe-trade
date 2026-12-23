@@ -836,7 +836,6 @@ export function getConfigForHost (): HostConfig {
     overlayKey: config.overlayKey,
     logKeys: config.logKeys,
     windowTitle: config.windowTitle,
-    language: config.language,
     wokeGameLog: needsGameLog(config),
     appIcon: config.appIcon
   }
