@@ -20,7 +20,10 @@ for (const [game, rare, unique] of [
   ['poe2', 'poe2/RareFlail.txt', 'poe2/UniqueItem.txt']
 ] as const) {
   test(`Craft by hand, ${game}: to Normal, then clicked mods make it Magic and Rare`, async ({ overlay }) => {
+    test.setTimeout(90_000)
     const win = await open(overlay, rare, game)
+    const logHead = async () => (await win.locator('[data-craft-log-fold]').boundingBox())!.height
+    const head = await logHead()
     const on = (r: string) => expect(win.locator(`[data-craft-rarity="${r}"]`)).toHaveAttribute('aria-pressed', 'true')
     await win.locator('[data-craft-rarity="normal"]').click()
     await on('normal')
@@ -38,6 +41,8 @@ for (const [game, rare, unique] of [
     await add('prefix')
     await on('rare')
     await expect(win.locator('[data-craft-row="on"]')).toHaveCount(3)
+    // The log's heading keeps its one line, whatever the last step says.
+    expect(await logHead()).toBeCloseTo(head, 0)
     await overlay.snap(`craft-by-hand-added-${game}`)
     await win.locator('[data-craft-undo]').click()
     await on('magic')
