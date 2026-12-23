@@ -837,6 +837,13 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
+  "price-check-ready.spec.ts": [
+   "main/src/shortcuts/",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
   "price-check-rows-error.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",

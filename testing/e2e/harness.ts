@@ -432,6 +432,12 @@ export class Overlay {
     }, `/__fake/screen.png?${Date.now()}`)
   }
 
+  // Until the price check has readied itself after launch: its hidden samples
+  // have drawn (price-check/warm-check.ts) and are taken down again.
+  async priceCheckReady () {
+    await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
+  }
+
   // Waits for the short UI motions (rows falling in, a tab page sliding) to
   // end, before a test measures where something is. Endless ones don't count.
   async motionDone () {

@@ -132,7 +132,8 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
+import { defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -160,7 +161,7 @@ export default defineComponent({
     WIcon,
     ClusterTypePick,
     // woke: loaded on demand, to keep startup JS in budget.
-    RarityChip: defineAsyncComponent(() => import('./RarityChip.vue'))
+    RarityChip: lazyPart(() => import('./RarityChip.vue'))
   },
   props: {
     filters: {

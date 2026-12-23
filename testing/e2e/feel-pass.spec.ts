@@ -67,7 +67,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     for (let tries = 1; ; tries++) {
       if (game === 'poe2') await overlay.boot({ game: 'poe2', patch: poe2League })
       else await overlay.boot()
-      await overlay.page.waitForTimeout(1500)
+      await overlay.priceCheckReady()
       const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
       // eslint-disable-next-line no-console
       if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
