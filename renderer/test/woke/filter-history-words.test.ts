@@ -20,6 +20,13 @@ describe('stepChanges', () => {
     expect(texts(b, a)).toEqual(['Essences ruler · Normal 2.8c → 3.5c'])
   })
 
+  it('a switch with no word of its own goes from on to off, not from none', () => {
+    const b = settings()
+    const a = settings(p => { p.currency.goldSound = false })
+    expect(texts(b, a)).toEqual(['Loot tab · gold sound on → off'])
+    expect(texts(a, b)).toEqual(['Loot tab · gold sound off → on'])
+  })
+
   it('names an item and its price bias', () => {
     const b = settings()
     const a = settings(p => { p.currency.items = { 'Divine Orb': { mult: 1.25 } } })

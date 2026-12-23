@@ -232,7 +232,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { EXTRA_LABEL, LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { EXTRA_LABEL, LOOK_CHANNELS, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, resetWeights, weightLabel, weightsChanged } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -669,10 +669,7 @@ function togglePin (key: WeightKey) {
   w.value.always = a.includes(key) ? a.filter(k => k !== key) : [...a, key]
 }
 
-const changed = computed(() => {
-  const d = defaultWeights()
-  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || Object.keys(w.value.extra ?? {}).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
-})
+const changed = computed(() => weightsChanged(w.value))
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
 const dragKey = ref<LookKey | null>(null)
@@ -728,23 +725,8 @@ const lookSummary = computed(() => LOOK_CHANNELS.map(c => {
   const l = w.value.look[c.key]
   return `${c.label.toLowerCase()}: ${l.length ? l.slice(0, 2).map(k => LOOK_LABEL[k].toLowerCase()).join(', ') + (l.length > 2 ? '…' : '') : 'none'}`
 }).join(' · '))
-const lookChanged = computed(() => LOOK_CHANNELS.some(c => w.value.look[c.key].join() !== LOOK_DEFAULT[c.key].join()))
 
-function reset () {
-  const d = defaultWeights()
-  w.value.look = d.look
-  w.value.ranks = {}
-  w.value.extra = undefined
-  w.value.need = d.need
-  w.value.lineV = d.lineV
-  Object.assign(w.value.mult, d.mult)
-  w.value.always = []
-  w.value.off = []
-  w.value.cases = {}
-  w.value.caseOff = []
-  w.value.caseAlways = []
-  w.value.loud = [...d.loud]
-}
+function reset () { resetWeights(w.value) }
 </script>
 
 <style module>
