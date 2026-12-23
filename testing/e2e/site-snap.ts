@@ -20,7 +20,9 @@ export const snapSlug = (s: string) => s.replace(/[^\w-]+/g, '-').replace(/^-|-$
 const SHOTS = fileURLToPath(new URL('../../docs/.vitepress/theme/landing/shots.json', import.meta.url))
 // `css` is laid on for the picture alone: a list with nothing in it left out, a
 // window as high as what it shows.
-interface ShotDef { from?: string, el?: string | string[], css?: string }
+interface ShotDef { from?: string, el?: string | string[], css?: string, crop?: unknown }
+// The icon row's grip and the mark on the checked item aren't part of a price check.
+const CHECK_CSS = '[data-dock-row], [data-check-circle] { visibility: hidden !important; }'
 const CSS: Record<string, string> = {
   // A search that found nothing says nothing about the feature.
   'no results': '#price-window div:has(> .w-pc-toolbar) { display: none !important; }',
@@ -49,7 +51,7 @@ export async function saveSiteSnap (page: Page, spec: string, name: string, extr
   await page.waitForFunction(() => [...document.images].every(i => i.complete), null, { timeout: 6000 }).catch(() => {})
   const from = `${snapSlug(spec)}--${snapSlug(name)}`
   const defs = shotsOf(from)
-  const css = [...new Set(defs.flatMap(d => d.css ? CSS[d.css] ?? d.css : []))].join('\n')
+  const css = [...new Set(defs.flatMap(d => [d.css ? CSS[d.css] ?? d.css : '', /^(check\+?|all)$/.test(String(d.crop)) ? CHECK_CSS : '']))].filter(Boolean).join('\n')
   const style = css ? await page.addStyleTag({ content: css }) : null
   if (style) await page.waitForTimeout(300)
   const { boxes, outline } = await page.evaluate(({ els, poe2 }) => {

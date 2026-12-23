@@ -10,7 +10,7 @@ import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir } from './harness'
+import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, signInStash } from './harness'
 import { saveSiteSnap, siteDir } from './site-snap'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
 import { openEditor } from './loot-filter-kit'
@@ -527,13 +527,7 @@ test('pob: the build against your own character', async ({ overlay, fakeApp }) =
     await overlay.widget('menu').locator('.fa-cog').click()
     const settings = overlay.widget('settings')
     await settings.getByText('All modules', { exact: true }).first().click()
-    const reader = settings.getByRole('switch', { name: 'Net worth' })
-    await expect(reader).toHaveAttribute('aria-checked', /true|false/)
-    if (await reader.getAttribute('aria-checked') !== 'true') {
-      await reader.click()
-      await settings.getByRole('button', { name: 'Turn on' }).click()
-    }
-    await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+    await signInStash(settings)
     await settings.getByTitle('Close').first().click()
     const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
     await detail.getByRole('tab', { name: 'Character' }).click()

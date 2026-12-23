@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, FIXTURES, tempDir, signInStash } from './harness'
 import type { Overlay } from './harness'
 import { CATALYSED_RING, POE2_LEAGUE, enter, info, poe2Item, poe2League, routePoe2 as recordedPoe2 } from './poe2-world'
 import { liveDense, liveExchange } from './site-dress'
@@ -517,9 +517,7 @@ test('poe2: Net worth and Listed from the public tabs', async ({ overlay, fakeAp
     await overlay.widget('menu').locator('.fa-cog').click()
     const settings = overlay.widget('settings')
     await settings.getByText('All modules', { exact: true }).first().click()
-    await settings.getByRole('switch', { name: 'Net worth' }).click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-    await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible(SLOW)
+    await signInStash(settings)
     await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
     await settings.locator('[data-poe2-stash-confirm-on]').click()
     const chips = settings.locator('[data-poe2-stash-exclude]')
