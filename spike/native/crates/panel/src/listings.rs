@@ -39,8 +39,7 @@ const WAITING_ROWS: usize = 10;
 const SHORT_LIST: usize = 5;
 /// Fewer white copies than this offer a search for any rarity.
 const FEW_WHITES: f64 = 3.;
-/// The table's own width inside the window.
-const TABLE: f32 = super::WIDTH - 2. * (11. + 16.);
+
 const STAT: f32 = 50.;
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
@@ -161,6 +160,7 @@ fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
 
 impl Panel {
     pub fn with_market(mut self, market: Market) -> Panel {
+        self.frame.client = Some(market.client.clone());
         self.market = Some(market);
         self
     }
@@ -207,6 +207,7 @@ impl Panel {
             }),
         };
         market.prices.want();
+        market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         self.note_version(&body);
         self.note_picks();
         let search = match self.listings.take() {
@@ -295,7 +296,7 @@ impl Panel {
         if twice { width += 40. }
         width += marks as f64;
         if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
-        let fit = cols::columns_that_fit(TABLE as f64, width, 1., columns.len()).min(columns.len());
+        let fit = cols::columns_that_fit(self.frame.inner() as f64, width, 1., columns.len()).min(columns.len());
 
         let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
             let x = &g.listing;
@@ -574,14 +575,16 @@ impl Panel {
         if t.twice { count += 40. }
         count += t.marks;
         let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
+        // Short of room, the two widest give some, on every line alike, so the time stays in.
+        let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(px(w - less));
         let mut d = div().flex().items_center().w_full().h(px(24.))
-            .child(slot(price, first)).child(slot(count, second));
+            .child(give(price, if t.any_yours { 28. } else { 0. }, first)).child(give(count, if t.tags { 28. } else { 0. }, second));
         for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
             if on { d = d.child(slot(NUMBER, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
         d.children(stats.into_iter().map(|s| slot(STAT, s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
-            .child(div().flex_1().h_full().flex().items_center().justify_end().child(last))
+            .child(div().flex_1().min_w(px(54.)).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
@@ -598,7 +601,7 @@ impl Panel {
                 let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
                 d.child(div().id("more-stats").absolute().top(px(3.)).right(px(66.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
                     .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label))))))
-            }).into_any_element()
+            }).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
 
     fn dots(dots: &[SocketDot]) -> AnyElement {
@@ -721,6 +724,7 @@ impl Panel {
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .child(div().label(LG).text_color(BAD_FG).child("Trade request failed")).child(format!("Error: {e}"))
+                .children(self.market.as_ref().filter(|_| e.starts_with("Retry after")).and_then(|m| super::frame::lock_why(&m.client)))
                 .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, true, cx)))).child(link(cx)))
                 .into_any_element());
         }

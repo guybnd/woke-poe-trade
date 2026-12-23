@@ -4,13 +4,16 @@
 pub mod actions;
 pub mod add;
 pub mod filters;
-pub mod gem;
+pub mod frame;
 pub mod look;
+pub mod odd;
+pub mod gem;
 pub mod maps;
 pub mod swap;
 pub mod tables;
 pub mod temple;
 pub mod trade;
+pub mod unid;
 pub mod unique;
 
 pub use filters::types::*;

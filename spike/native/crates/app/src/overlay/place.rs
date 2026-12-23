@@ -1,0 +1,131 @@
+//! Where the window stands: beside the game's panel, or where the player
+//! dragged it, and what the first checks' tour keeps.
+use super::{Checked, Open, Overlay, Shown};
+use crate::paths;
+use crate::platform::{self, Cmd, Rect};
+use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
+use serde::{Serialize, de::DeserializeOwned};
+use woke_panel::Edge;
+use woke_price::frame::{DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
+
+/// The mouse is down on the title bar or an edge.
+pub(super) struct Drag { edge: Edge, from: Point<Pixels>, start: Start, saved: Position, moving: bool }
+
+/// A small file of the app's own folder. One that can't be read is as good as none.
+pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
+    serde_json::from_slice(&std::fs::read(paths::kept().join(name)).ok()?).ok()
+}
+pub(super) fn save<T: Serialize>(name: &str, what: &T) {
+    let file = paths::kept().join(name);
+    if let Some(dir) = file.parent() { let _ = std::fs::create_dir_all(dir); }
+    let _ = serde_json::to_vec(what).map(|b| std::fs::write(file, b));
+}
+const FILE: &str = "window.json";
+pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
+
+impl Overlay {
+    fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
+    pub(super) fn standing(&self, right: bool) -> Floating {
+        let screen = self.screen();
+        let width = woke_panel::WIDTH as f64;
+        if let Some(p) = &self.place { return floating(p, screen, width) }
+        let gap = self.gap() as f64;
+        Floating { left: if right { screen.w - gap - width } else { gap }, top: 0., width, height: None, right }
+    }
+    /// The window's place on the screen in real pixels.
+    pub(super) fn area(&self, right: bool) -> Rect {
+        let (f, scale) = (self.standing(right), self.scale as f64);
+        let real = |v: f64| (v * scale) as i32;
+        Rect { x: self.rect.x + real(f.left), y: self.rect.y + real(f.top), w: real(f.width), h: real(f.tallest(self.screen())) }
+    }
+    /// The window as it is drawn, which on a short check is less.
+    pub(super) fn ground(&self, right: bool) -> Rect {
+        let drawn = (f32::from(self.drawn.get().size.height) * self.scale) as i32;
+        let area = self.area(right);
+        Rect { h: if drawn > 0 { drawn.min(area.h) } else { area.h }, ..area }
+    }
+    /// A pinned window grew or shrank with its content: the mouse is felt on it alone.
+    pub(super) fn redrawn(&mut self) {
+        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
+        if self.pinned { platform::send(Cmd::Zone(Some(self.ground(*right)))) }
+    }
+    /// Tells the window its size, after a check opens and on every resize.
+    pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
+        let (view, f) = (view.clone(), self.standing(*right));
+        let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
+        let (banner, key) = (self.banner(), self.pin_key.clone());
+        view.frame(cx, |v| { (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
+        cx.notify();
+    }
+
+    pub(super) fn grab(&mut self, edge: Edge, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
+        let (f, drawn) = (self.standing(*right), f32::from(self.drawn.get().size.height) as f64);
+        // One on a short check is drawn lower than its saved height, which a sideways drag must keep.
+        let height = if edge == Edge::Bar { drawn } else { drawn.max(f.height.unwrap_or(0.)) };
+        let start = Start { left: f.left, top: f.top, width: f.width, height };
+        self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false });
+        cx.notify();
+    }
+    fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let screen = self.screen();
+        let Some(d) = &mut self.drag else { return };
+        let (dx, dy) = (f32::from(at.x - d.from.x) as f64, f32::from(at.y - d.from.y) as f64);
+        if !d.moving && d.edge == Edge::Bar && dx.hypot(dy) < DRAG_FROM { return }
+        let first = !std::mem::replace(&mut d.moving, true);
+        let (edge, start, saved) = (d.edge, d.start, d.saved);
+        self.place = Some(match edge {
+            Edge::Bar => { let (dx, dy) = clamp_drag(start, dx, dy, screen); moved(saved, start, dx, dy, screen) }
+            Edge::Right => resized(saved, start, Some(dx), None, screen),
+            Edge::Bottom => resized(saved, start, None, Some(dy), screen),
+            Edge::Corner => resized(saved, start, Some(dx), Some(dy), screen),
+        });
+        // The button coming up on the league's name is the drag's end, not a click.
+        if first && let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open { view.clone().frame(cx, |f| f.dragged = true) }
+        self.stand(cx);
+    }
+    pub(super) fn drop_window(&mut self, cx: &mut Context<Self>) {
+        if self.drag.take().is_some_and(|d| d.moving) { self.placed_window(cx) }
+        cx.notify();
+    }
+    pub(super) fn dock(&mut self, cx: &mut Context<Self>) {
+        self.place = None;
+        self.placed_window(cx);
+    }
+    fn placed_window(&mut self, cx: &mut Context<Self>) {
+        save(FILE, &self.place);
+        self.stand(cx);
+        self.redrawn();
+    }
+    /// Hears the mouse everywhere while the window is dragged: it leaves the window's own ground.
+    pub(super) fn drag_ears(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.drag.as_ref()?;
+        let me = cx.entity();
+        Some(canvas(|_, _, _| (), move |_, _, w, _| {
+            let it = me.clone();
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| if phase.capture() {
+                // The button came up where nothing heard it.
+                let held = e.pressed_button == Some(MouseButton::Left);
+                it.update(cx, |this, cx| if held { this.drag_to(e.position, cx) } else { this.drop_window(cx) });
+            });
+            w.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase.capture() { me.update(cx, |this, cx| this.drop_window(cx)) });
+        }).absolute().top_0().left_0().size_full())
+    }
+
+    // ---- the tour ----
+
+    /// One more check in the window. True: the tour shows on it.
+    pub(super) fn count_check(&mut self) -> bool {
+        if self.offline { return false }
+        self.hints.checks = self.hints.checks.saturating_add(1);
+        let tour = self.hints.may_tour();
+        if tour { self.hints.shows += 1 }
+        save("tour.json", &self.hints);
+        tour
+    }
+    pub(super) fn tour_over(&mut self) {
+        self.hints.done = true;
+        save("tour.json", &self.hints);
+    }
+}

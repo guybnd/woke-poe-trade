@@ -51,6 +51,9 @@ impl Kit {
             swap: std::fs::read(kept.join("harvest-swap.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
+    /// The app's `data` folder, and this game's kept settings.
+    pub(crate) fn files(&self) -> &Path { &self.files }
+    pub(crate) fn kept(&self) -> &Path { self.unit.0.parent().unwrap_or(Path::new(".")) }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
     pub(crate) fn set_unit(&self, unit: PriceUnit) {
         if let Ok(mut u) = self.unit.1.lock() { *u = unit }
