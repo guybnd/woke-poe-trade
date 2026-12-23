@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{Game, GameData};
-use woke_filter_ui::nav::{Loot, Tab};
+use woke_filter_ui::nav::{Focus, Loot, Tab};
 use woke_filter_ui::{Disk, Editor, Filter, Market, SIZE};
 use woke_loot::Str;
-use woke_loot::cats::Kind;
+use woke_loot::cats::{Cat, Kind};
 use woke_loot::clusters::NinjaLine;
 use woke_loot::compose::Snapshot;
 use woke_loot::economy::{Price, Prices2};
@@ -43,7 +43,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str) }
+enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Sec(Kind, Cat), Item(Kind, &'static str), Key(&'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -67,6 +67,40 @@ const ONE: &[Shot] = &[
     ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
 ];
 const TWO: &[Shot] = ONE;
+/// The other pages, each as it opens and then unfolded.
+const MORE: &[Shot] = &[
+    ("gold", &[Go(Tab::Loot, Loot::Priced(Kind::Gold))]),
+    ("fragments", &[Go(Tab::Loot, Loot::Priced(Kind::Fragments))]),
+    ("cards", &[Go(Tab::Loot, Loot::Priced(Kind::Cards))]),
+    ("uniques", &[Go(Tab::Loot, Loot::Priced(Kind::Uniques))]),
+    ("gems", &[Go(Tab::Loot, Loot::Priced(Kind::Gems))]),
+    ("maps", &[Go(Tab::Loot, Loot::Priced(Kind::Maps))]),
+    ("jewels", &[Go(Tab::Loot, Loot::Priced(Kind::Jewels))]),
+    ("league", &[Go(Tab::Loot, Loot::Priced(Kind::League))]),
+    ("chancing", &[Go(Tab::Loot, Loot::Chancing)]),
+    ("recipes", &[Go(Tab::Loot, Loot::Recipes)]),
+    ("cards-open", &[Sec(Kind::Cards, Cat::Cardcur)]),
+    ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
+    ("uniques-item", &[Item(Kind::Uniques, "Onyx Amulet")]),
+    ("gems-item", &[Item(Kind::Gems, "Empower Support 3/20c")]),
+    ("maps-open", &[Sec(Kind::Maps, Cat::Mapnormal), Sec(Kind::Maps, Cat::Maporig)]),
+    ("maps-item", &[Item(Kind::Maps, "Map (Tier 16)")]),
+    ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewclus)]),
+    ("league-open", &[Sec(Kind::League, Cat::Lgheist)]),
+];
+const MORE2: &[Shot] = &[
+    ("gold", &[Go(Tab::Loot, Loot::Priced(Kind::Gold))]),
+    ("fragments", &[Go(Tab::Loot, Loot::Priced(Kind::Fragments))]),
+    ("uniques", &[Go(Tab::Loot, Loot::Priced(Kind::Uniques))]),
+    ("gems", &[Go(Tab::Loot, Loot::Priced(Kind::Gems))]),
+    ("jewels", &[Go(Tab::Loot, Loot::Priced(Kind::Jewels))]),
+    ("league", &[Go(Tab::Loot, Loot::Priced(Kind::League))]),
+    ("waystones", &[Go(Tab::Loot, Loot::Waystones)]),
+    ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
+    ("gems-open", &[Sec(Kind::Gems, Cat::Gemskill2)]),
+    ("fragments-open", &[Sec(Kind::Fragments, Cat::Tablets2)]),
+    ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewels2)]),
+];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -83,7 +117,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
         }
         Wheel(x, y, by) => { w.dispatch_event(ScrollEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
         Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
-        Go(..) | Find(_) => {}
+        Go(..) | Find(_) | Sec(..) | Item(..) => {}
     }
 }
 
@@ -109,7 +143,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for (poe2, shots) in [(false, ONE), (true, TWO)] {
+            for (poe2, shots) in [(false, [ONE, MORE].concat()), (true, [TWO, MORE2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
@@ -135,6 +169,8 @@ fn main() {
                             match *s {
                                 Go(tab, page) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.search("".into(), cx); if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) } }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
+                                Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),
+                                Item(k, name) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open_item(k, name.into(), cx)),
                                 s => mouse(w, cx, s),
                             }
                         }).unwrap();

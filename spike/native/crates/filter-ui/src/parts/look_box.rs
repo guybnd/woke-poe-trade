@@ -81,7 +81,8 @@ pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&E
         popups.update(cx, |p, cx| p.toggle(id.clone(), spot.under(), cx, move |_, _| draw(&inner)));
     }
 }
-fn ink_table(pop: &Entity<Popups>, which: usize, put: On<Patch>) -> AnyElement {
+/// `which`: 0 the text, 1 the edge, 2 the ground.
+pub fn ink_table(pop: &Entity<Popups>, which: usize, put: On<Patch>) -> AnyElement {
     div().w(px(186.)).p(px(6.)).flex().flex_wrap().gap(px(4.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).children(INKS.iter().enumerate().map(|(i, hex)| {
         let (pop, put, hex) = (pop.clone(), put.clone(), *hex);
         div().id(i).size(px(18.)).bg(c(hex)).border_1().border_color(LINE_STRONG).cursor_pointer().hover(|s| s.border_color(GOLD_HI)).on_click(move |_, w, cx| {

@@ -38,6 +38,15 @@ pub fn price_note(f: &Filter, r: &Row) -> Option<String> {
 pub fn picture(filter: &Filter, name: &str, size: f32) -> AnyElement {
     match filter.icon(name) { Some(i) => item_picture(&i, size), None => div().flex_none().size(px(size)).into_any_element() }
 }
+/// A section's picture: an item's, a file's or one icon.
+pub fn section_picture(filter: &Filter, icon_: &'static str, size: f32) -> AnyElement {
+    let mut chars = icon_.chars();
+    match (chars.next(), chars.next()) {
+        (Some('/'), _) => item_picture(icon_, size),
+        (Some(sign), None) => div().flex_none().w(px(size)).flex().justify_center().text_color(GOLD).child(icon(sign, px(size * 0.75))).into_any_element(),
+        _ => picture(filter, icon_, size),
+    }
+}
 /// A chip that names an item: picture, name and tooltip.
 pub fn chip(id: impl Into<SharedString>, filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, cx: &App) -> gpui::Stateful<gpui::Div> {
     let name = name.into();
