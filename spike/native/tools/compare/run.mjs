@@ -30,7 +30,7 @@ const say = s => { console.log(s); if (s.startsWith('{')) log.write(s + '\n') }
 
 const profile = (game, gpu) => path.join(out, `today-${game}${gpu ? '-gpu' : ''}`)
 const prefs = (game, gpu) => {
-  const dir = path.join(profile(game, gpu), 'apt-data')
+  const dir = path.join(profile(game, gpu), 'appdata', 'woke-poe-trade', 'apt-data')
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'woke-app.json'), JSON.stringify({ wizardShown: true, autoUpdate: false, crashPrompt: false, game, gameChosen: true, gpuDrawing: gpu, gpuDrawingChosen: gpu }))
   return path.join(dir, 'config.json')
@@ -41,11 +41,14 @@ const MAPS = { wmType: 'woke-map-mods', wmTitle: 'Map mods', wmWants: 'hide', wm
 
 async function setUp (game, gpu) {
   const file = prefs(game, gpu)
+  let left = null
   const app = spawn(today, ['--no-updates'], { stdio: 'ignore', env: { ...process.env, WOKE_USER_DATA: profile(game, gpu) } })
-  for (let i = 0; i < 60 && !fs.existsSync(file); i++) await wait(1000)
+  app.on('exit', code => { left ??= code })
+  for (let i = 0; i < 60 && left == null && !fs.existsSync(file); i++) await wait(1000)
+  if (left != null) throw new Error(`${game}: today's app ended by itself with ${left}`)
   await wait(20000)
   await stop(app.pid)
-  if (!fs.existsSync(file)) throw new Error(`${game}: today's app wrote no settings in ${profile(game, gpu)}: ${fs.readdirSync(profile(game, gpu)).join(', ')}`)
+  if (!fs.existsSync(file)) throw new Error(`${game}: today's app wrote no settings in ${profile(game, gpu)}: ${fs.readdirSync(profile(game, gpu), { recursive: true }).slice(0, 40).join(', ')}`)
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
   const check = config.widgets.find(w => w.wmType === 'price-check')
   check.smartInitialSearch = check.lockedInitialSearch = false
