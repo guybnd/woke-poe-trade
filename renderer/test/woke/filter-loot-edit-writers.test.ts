@@ -19,7 +19,7 @@ import type { Settings } from '@/web/woke/loot-filter/timeline'
 // Just enough of a page for the modules both files load. Nothing is drawn, so
 // the UI kit and the parts they show (which pull the whole overlay in) aren't loaded.
 vi.hoisted(() => {
-  vi.stubGlobal('document', { documentElement: { style: { setProperty () {} }, dataset: {}, setAttribute () {} }, addEventListener () {} })
+  vi.stubGlobal('document', { createElement: () => ({}), documentElement: { style: { setProperty () {} }, dataset: {}, setAttribute () {} }, addEventListener () {} })
   vi.stubGlobal('window', { addEventListener () {}, removeEventListener () {}, innerWidth: 1920, innerHeight: 1080, matchMedia: () => ({ matches: false, addEventListener () {} }) })
 })
 vi.mock('@/web/woke/ui', () => Object.fromEntries(['WButton', 'WChip', 'WIcon', 'WInfo', 'WItemRow', 'WPrice', 'WToggle', 'vItemTip', 'openMenu'].map(k => [k, {}])))
