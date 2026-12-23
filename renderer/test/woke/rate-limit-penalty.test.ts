@@ -34,13 +34,16 @@ function tooMany (headers: Record<string, string> = RESTRICTED) {
 
 // The penalty is kept per policy for the life of the set, so each test gets
 // time moved well past the last one's penalty.
-let clock = Date.parse('2026-11-05T12:00:00Z')
+let hours = 0
+function startClock () {
+  vi.useFakeTimers({ toFake: ['Date', 'performance'] })
+  vi.setSystemTime(Date.parse('2026-11-05T12:00:00Z'))
+  vi.advanceTimersByTime(++hours * 3_600_000)
+}
 
 describe('rate limit penalties', () => {
   beforeEach(() => {
-    clock += 60 * 60 * 1000
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(clock)
+    startClock()
     proxyCalls.length = 0
     RATE_LIMIT_RULES.SEARCH.clear()
     RATE_LIMIT_RULES.FETCH.clear()
@@ -95,13 +98,11 @@ describe('rate limit penalties', () => {
     await expect(requestTradeResultList(body(3), 'Mirage')).rejects.toThrow()
     expect(proxyCalls).toHaveLength(1)
 
-    clock += 12_000 // what the limiter window alone would have waited
-    vi.setSystemTime(clock)
+    vi.advanceTimersByTime(12_000) // what the limiter window alone would have waited
     await expect(requestTradeResultList(body(3), 'Mirage')).rejects.toThrow('Retry after 48 seconds')
     expect(proxyCalls).toHaveLength(1)
 
-    clock += 48_000
-    vi.setSystemTime(clock)
+    vi.advanceTimersByTime(48_000)
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(0)
     RATE_LIMIT_RULES.SEARCH.clear()
     expect(() => preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.SEARCH }])).not.toThrow()
@@ -136,29 +137,27 @@ describe('rate limit penalties', () => {
 })
 
 // Both games send through these limiters.
-describe('the PC clock put back an hour while the app runs', () => {
+describe('the PC clock moved an hour while the app runs', () => {
   beforeEach(() => {
-    clock += 60 * 60 * 1000
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(clock)
+    startClock()
     RATE_LIMIT_RULES.SEARCH.clear()
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('a penalty never grows past what was left of it', () => {
+  it.each([['back', -3_600_000], ['forward', 3_600_000]])('put %s: a penalty lasts what was left of it', (_, by) => {
     adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '60' }))
-    vi.setSystemTime(clock + 20_000)
+    vi.advanceTimersByTime(20_000)
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
-    vi.setSystemTime(clock + 20_000 - 3_600_000)
+    vi.setSystemTime(Date.now() + by)
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(40_000)
-    vi.setSystemTime(clock + 60_000 - 3_600_000)
+    vi.advanceTimersByTime(40_000)
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(0)
   })
 
   it('a taken slot is waited for no longer than its window', async () => {
     const limiter = new RateLimiter(1, 10)
     await limiter.wait()
-    vi.setSystemTime(clock - 3_600_000)
+    vi.setSystemTime(Date.now() - 3_600_000)
     expect(RateLimiter.estimateTime(1, [limiter])).toBe(10_000)
   })
 })
