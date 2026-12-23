@@ -1,1 +1,0 @@
-- Jewel searcher: a Timeless tab (PoE 1) finds the best Timeless jewel seeds for your build. Pick a jewel, a socket and the stats you want; it goes through every seed, lists the best ones beside the part of the tree they change, shows where your own jewel ranks, and prices the top 30 in one trade search. Covers all six Legion jewels and four Abyss ones.

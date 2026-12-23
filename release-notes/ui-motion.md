@@ -1,1 +1,0 @@
-- Smoother feel: windows fade shut, the price check appears in one piece, listings fall into place, tab pages slide in from the side and folds glide open. Changed headline numbers roll, Ctrl+Space keeps one size while you type, tool windows keep their size while they fill, buttons press in, notes slide in and a dragged window stays solid.

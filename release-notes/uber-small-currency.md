@@ -1,1 +1,0 @@
-- Loot filter: from Uber strict, currency that would show at Small hides instead, in both games. In PoE 2 that is currency worth under 0.25 chaos a pile (Uber strict used to show it from 0.2). In PoE 1 it is only small piles of currency with a guessed price. To see it again, turn Small back on for Currency on the Loot tab.

@@ -1,1 +1,0 @@
-- Trade searches: its list is taken out of the page while you play and drawn when the window is on screen, as you left it.

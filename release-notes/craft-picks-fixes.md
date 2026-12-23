@@ -1,1 +1,0 @@
-- Craft: a PoE 2 bone now shows every mod, its Desecrated ones first; with an omen of Ulaman, Amanamu or Kurgal it lists only that lord's. The item card and the mod lists always name the same tier in both games, also on items from an older patch, and all of a bone's omens fit when you drag the left side narrow.
