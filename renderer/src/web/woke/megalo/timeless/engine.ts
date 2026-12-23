@@ -192,7 +192,8 @@ export class Timeless {
       this.ascendancies.set(name, { classStart, start, notables: new Set(notables) })
       const next = [start]
       for (const id of next) {
-        if (this.ascOf.has(id)) continue
+        // An Ascendant's "Path of the…" links back onto the tree: stop there.
+        if (this.ascOf.has(id) || this.types.has(id)) continue
         this.ascOf.set(id, name)
         next.push(...this.links.get(id) ?? [])
       }

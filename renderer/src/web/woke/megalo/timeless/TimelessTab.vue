@@ -6,8 +6,8 @@
         <WDropChip v-item-tip="{ name: item }" :class="[$style.pick, $style.jewel]" :model-value="jewel" :options="jewelOptions" title="Timeless jewel" data-item-tip data-qa="timeless-jewel" :data-value="jewel" @update:model-value="pickJewel($event as JewelId)" />
         <WDropChip v-if="lords.length > 1" v-mod-tip="lordTip" :class="$style.pick" :model-value="conqueror" :options="lordOptions" title="Conqueror's keystone" data-qa="timeless-conqueror" :data-value="conqueror" @update:model-value="state.conqueror = $event" />
         <WDropChip :class="$style.pick" :model-value="String(socket)" :options="socketOptions" title="Jewel socket, named after what's in its ring" data-qa="timeless-socket" :data-value="socket" @update:model-value="state.socket = Number($event)" />
-        <WSegmented v-if="walks" :model-value="state.keepAsc ? 'keep' : 'any'" :options="KEEP" data-qa="timeless-keep" @update:model-value="state.keepAsc = $event === 'keep'" />
-        <WSegmented v-else :model-value="whole ? 'whole' : 'taken'" :options="scopeOptions" data-qa="timeless-scope" @update:model-value="state.whole = $event === 'whole'" />
+        <WSegmented v-if="ascendancy" :model-value="state.keepAsc ? 'keep' : 'any'" :options="KEEP" data-qa="timeless-keep" @update:model-value="state.keepAsc = $event === 'keep'" />
+        <WSegmented v-else-if="!walks" :model-value="whole ? 'whole' : 'taken'" :options="scopeOptions" data-qa="timeless-scope" @update:model-value="state.whole = $event === 'whole'" />
       </div>
 
       <div :class="$style.cols">
