@@ -26,7 +26,8 @@ impl Overlay {
             let now = client.now();
             let wait = this.update(cx, |this, cx| {
                 this.asking = false;
-                let read = std::mem::replace(&mut this.leagues_read, this.leagues_read || answer.is_ok());
+                let read = this.leagues_read;
+                this.leagues_read |= answer.is_ok();
                 let Some(l) = &mut this.leagues else { return None };
                 if let Err(e) = &answer && this.log { println!("leagues: {e}") }
                 // Computers that start together don't all ask together.
