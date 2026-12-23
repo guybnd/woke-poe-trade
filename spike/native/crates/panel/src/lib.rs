@@ -2,25 +2,37 @@
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
 pub mod bulk_table;
+mod cards;
 pub mod chart;
+mod chips;
 mod details;
 pub mod frame;
 mod odd;
 mod tour;
 mod unid;
 mod edits;
+mod files;
+mod gem_versions;
 mod header;
 pub mod item_tip;
 mod list;
 mod listings;
+mod map_strip;
+mod maps;
 mod menu;
+mod nightmare_strip;
 pub mod ninja;
 mod numbers;
 mod online;
+mod poe2_strip;
 mod prices;
 pub mod rate_chip;
+pub mod related;
 mod row;
 mod slider;
+mod valdo_strip;
+mod strips;
+mod swap;
 mod window;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
@@ -115,8 +127,10 @@ pub struct Panel {
     pub frame: Frame,
     unid: Option<unid::Picker>,
     tour: tour::Guide,
-    /// Kept to start the check over as a picked unique.
-    sources: Option<Sources>,
+
+    maps: maps::Maps,
+    extras: chips::Extras,
+    swaps: swap::Swaps,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -125,14 +139,15 @@ impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
-            frame, unid: None, tour: Default::default(), sources: None,
+            frame, unid: None, tour: Default::default(),
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
+        panel.reroll();
         panel
     }
 

@@ -240,6 +240,8 @@ fn own_label(id: &str) -> Option<&'static str> {
 pub fn row_text(f: &StatFilter) -> String {
     match f.trade_id.first().map(String::as_str) {
         Some("item.has_empty_modifier") => empty_label(f),
+        // A swap pick searches other elements: the row says which.
+        Some(_) if f.swap_pick.is_some() => f.swap_pick.as_ref().map_or(String::new(), |p| crate::swap::picked_text(&f.text, p)),
         Some(id) => own_label(id).unwrap_or(&f.text).into(),
         None => f.text.clone(),
     }

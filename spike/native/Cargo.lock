@@ -6224,6 +6224,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "serde",
  "serde_json",
  "woke-core",
  "woke-net",
@@ -6236,6 +6237,7 @@ name = "woke-price"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "regex",
  "serde",
  "serde_json",
  "woke-core",

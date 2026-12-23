@@ -1,7 +1,7 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
 use super::place::{load, save};
-use super::{Open, Overlay, Shown};
-use gpui::Context;
+use super::{Checked, Open, Overlay, Shown};
+use gpui::{Context, Window};
 use std::time::Duration;
 use woke_net::trade::leagues::{Leagues, Saved};
 use woke_panel::{Banner, LeagueAct};
@@ -58,7 +58,11 @@ impl Overlay {
         if picked != self.league {
             if self.log { println!("league: {picked}") }
             self.league = picked;
-            self.start_over(cx);
+            // Once what is running now is done: the window can't be reached from here.
+            if let Some(win) = self.win {
+                let me = cx.weak_entity();
+                cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.start_over(w, cx))); });
+            }
         }
         self.stand(cx);
     }
@@ -91,15 +95,16 @@ impl Overlay {
         }
     }
     /// The open window's check again, in the league now picked. It doesn't search by itself.
-    fn start_over(&mut self, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Window { .. }, fade: Some(_), .. }) = &self.open else { return };
-        let text = self.text.clone();
-        let Some(made) = self.books.as_ref().map(|b| b.check(&text, &self.league)) else { return };
-        let Some(view) = self.make_view(made, None, cx) else { return };
-        let events = self.listen(&view, cx);
-        if let Some(Open { shown: Shown::Window { view: old, right }, _events, .. }) = &mut self.open {
-            self.last = Some((view.clone(), *right));
-            (*old, *_events) = (view, events);
-        }
+    fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(Open { shown: Shown::Window(Checked { right, at, .. }), fade: Some(_), .. }) = &self.open else { return };
+        let (right, at) = (*right, *at);
+        let Some(books) = self.books.clone() else { return };
+        let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
+        let Some(checked) = self.make(made, None, right, at, cx) else { return };
+        let events = self.hear(&checked, window, cx);
+        self.last = Some(checked.clone());
+        if let Some(open) = &mut self.open { (open.shown, open._events) = (Shown::Window(checked), events) }
+        self.stand(cx);
+        cx.notify();
     }
 }

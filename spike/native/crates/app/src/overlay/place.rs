@@ -1,6 +1,6 @@
 //! Where the window stands: beside the game's panel, or where the player
 //! dragged it, and what the first checks' tour keeps.
-use super::{Open, Overlay, Shown};
+use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
 use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
@@ -40,7 +40,7 @@ impl Overlay {
     }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Window { view, right }, .. }) = &self.open else { return };
+        let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
         let (view, f) = (view.clone(), self.standing(*right));
         let tall = self.place.is_some().then(|| f.tallest(self.screen()) as f32);
         let (banner, key) = (self.banner(), self.pin_key.clone());
@@ -49,7 +49,7 @@ impl Overlay {
     }
 
     pub(super) fn grab(&mut self, edge: Edge, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Window { right, .. }, .. }) = &self.open else { return };
+        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
         let (f, drawn) = (self.standing(*right), f32::from(self.drawn.get().size.height) as f64);
         // One on a short check is drawn lower than its saved height, which a sideways drag must keep.
         let height = if edge == Edge::Bar { drawn } else { drawn.max(f.height.unwrap_or(0.)) };
@@ -71,7 +71,7 @@ impl Overlay {
             Edge::Corner => resized(saved, start, Some(dx), Some(dy), screen),
         });
         // The button coming up on the league's name is the drag's end, not a click.
-        if first && let Some(Open { shown: Shown::Window { view, .. }, .. }) = &self.open { view.clone().frame(cx, |f| f.dragged = true) }
+        if first && let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open { view.clone().frame(cx, |f| f.dragged = true) }
         self.stand(cx);
     }
     pub(super) fn drop_window(&mut self, cx: &mut Context<Self>) {
@@ -85,7 +85,7 @@ impl Overlay {
     fn placed_window(&mut self, cx: &mut Context<Self>) {
         save(FILE, &self.place);
         self.stand(cx);
-        let Some(Open { shown: Shown::Window { right, .. }, .. }) = &self.open else { return };
+        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
         if self.pinned { platform::send(Cmd::Zone(Some(self.area(*right)))) }
     }
     /// Hears the mouse everywhere while the window is dragged: it leaves the window's own ground.

@@ -67,7 +67,7 @@ impl Panel {
         next.pinned = self.pinned;
         next.unid = self.unid.take().map(|u| Picker { made: Some(by_you), open: false, ..u });
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
-        if let Some(s) = self.sources.clone() { next = next.with_prices(s, cx) }
+        if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }
         *self = next;
         self.width_changed(cx);
         cx.notify();
@@ -88,7 +88,7 @@ impl Panel {
         for b in &u.of.on_base {
             let item = make_identified_unique(&self.data, b.clone(), &u.of.item);
             let ninja = book.as_ref().and_then(|k| k.for_exact_item(&item)).map(|f| f.row.chaos).filter(|c| *c > 0.);
-            let quote = self.sources.as_ref().and_then(|s| s.unid.get(&self.title, &b.ref_name)).and_then(|q| q.chaos);
+            let quote = self.sources().and_then(|s| s.unid.get(&self.title, &b.ref_name)).and_then(|q| q.chaos);
             // One whose hidden roll sets its price: poe.ninja's one price for it misleads.
             let variable = is_variable(&b.ref_name, poe2);
             let (chaos, said) = if variable { (quote.or(ninja), quote) } else { (ninja, ninja) };
