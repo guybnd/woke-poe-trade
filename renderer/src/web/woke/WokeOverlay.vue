@@ -15,6 +15,7 @@
   <HelpCard />
   <AppNotices />
   <ReportDialog v-if="reportDialogOpen" />
+  <NewFilePopup v-if="newFilePopup" />
   <!-- 3.30 Wickerman module (remove with the league). -->
   <WickermanDock v-if="wickermanOn" />
 </template>
@@ -41,6 +42,7 @@ import { isModuleOn, isWidgetTypeOn } from './modules'
 import type { WokeModulesConfig } from './modules'
 import { toast } from './ui'
 import { LOOT_FILTER_SAMPLE_TARGET } from './loot-filter/widget'
+import { newFilePopup } from './loot-filter/new-file'
 import { hasLastCheck, reopensOnMiss } from '@/web/price-check/pin'
 import { newsIsOff, unseenNews } from './tab-bar/news'
 import { dayOf, refreshWorth, worthLine } from './tab-bar/worth-knowing'
@@ -75,6 +77,7 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
 
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))
+const NewFilePopup = defineAsyncComponent(() => import('./loot-filter/NewFilePopup.vue'))
 const WickermanDock = defineAsyncComponent(() => import('./wickerman/WickermanDock.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 
