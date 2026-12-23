@@ -5,7 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
+import { itemFacts } from '@/web/woke/loot-filter/item-facts'
+import { matchItem } from '@/web/woke/loot-filter/match'
 import { applyFlasks } from '@/web/woke/loot-filter/flask-weights'
 import { defaultWeights } from '@/web/woke/loot-filter/weights'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -18,8 +19,8 @@ const doc = (level: number) => {
   applyFlasks(d, { ...defaultWeights(), on: true }, true, level)
   return d
 }
-const facts = (text: string, areaLevel: number) => ({ ...itemFacts2(text, parseItem(text)), areaLevel })
-const vis = (text: string, areaLevel: number) => LEVELS.map(l => matchItem2(doc(l), facts(text, areaLevel)).visibility)
+const facts = (text: string, areaLevel: number) => ({ ...itemFacts(text, parseItem(text)), areaLevel })
+const vis = (text: string, areaLevel: number) => LEVELS.map(l => matchItem(doc(l), facts(text, areaLevel)).visibility)
 const flask = (rarity: string, name: string, q: number, ilvl: number) => [
   'Item Class: Life Flasks', `Rarity: ${rarity}`, name, '--------',
   ...(q ? [`Quality: +${q}% (augmented)`, '--------'] : []),

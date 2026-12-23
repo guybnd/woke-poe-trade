@@ -9,13 +9,12 @@ import zlib from 'zlib'
 import { describe, expect, it } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
-import { settleDoc, walkBlocks } from '@/web/woke/loot-filter/match'
+import { evalBlock, matchItem, settleDoc, walkBlocks } from '@/web/woke/loot-filter/match'
 import type { MatchResult } from '@/web/woke/loot-filter/match'
-import { evalBlock2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
-import type { ItemFacts2 } from '@/web/woke/loot-filter/poe2/match'
-import { sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
+import { sweepSamples } from '../../helpers/poe2/sweep'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 
 const FIX = path.join(__dirname, '../../../../testing/fixtures/filters/neversink2-1.0')
 const LEVELS = ['0-SOFT', '4-VERY-STRICT']
@@ -23,7 +22,7 @@ const items = fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/en
 const samples = sweepSamples(readLists2(items))
 
 // The walk before the index: every rule, every condition.
-const walkAll = (doc: FilterDoc, facts: ItemFacts2): MatchResult => walkBlocks(doc.blocks, b => evalBlock2(b, facts))
+const walkAll = (doc: FilterDoc, facts: ItemFacts): MatchResult => walkBlocks(doc.blocks, b => evalBlock(b, facts))
 const shape = (m: MatchResult) => ({
   final: m.final ? m.final.block.line : null,
   finalConds: m.final?.conditions.map(c => c.result),
@@ -46,7 +45,7 @@ describe('PoE 2 matcher index', () => {
       for (const s of samples) {
         for (const areaLevel of [65, 82]) {
           const facts = { ...s.facts, areaLevel }
-          if (JSON.stringify(shape(matchItem2(settled, facts))) !== JSON.stringify(shape(walkAll(doc, facts)))) differ.push(`${s.key} at area ${areaLevel}`)
+          if (JSON.stringify(shape(matchItem(settled, facts))) !== JSON.stringify(shape(walkAll(doc, facts)))) differ.push(`${s.key} at area ${areaLevel}`)
           checked++
         }
       }

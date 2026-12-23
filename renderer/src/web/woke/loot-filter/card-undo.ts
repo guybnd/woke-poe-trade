@@ -3,9 +3,8 @@
 // list (Guy 2026-11-29: switching Show it away and back left an Undo that
 // stepped through the day before's rare weights). Each change is kept as the
 // settings from before it, so Undo puts back exactly that, whether the change
-// made a new step or itself undid or redid an older one. Game-neutral: PoE 1's
-// store is the host as it is; PoE 2's store gives its own (poe2/store.ts
-// cardUndoHost), the edits it keeps and History's words for a change.
+// made a new step or itself undid or redid an older one. The store
+// is the host, in both games.
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 
 // What the card needs from the editor it edits through.

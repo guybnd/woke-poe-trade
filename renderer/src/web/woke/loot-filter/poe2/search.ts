@@ -12,8 +12,8 @@ import { ruleLabel } from '../parse'
 import { CSTEP_NAMES, CURRENCY_TYPE } from '../currency-settings'
 import { matchItem } from '../match'
 import { lootPlaceOf } from '../loot-place'
-import { poe2Samples } from './data2'
-import type { Sample2 } from './shadow/sweep'
+import { itemSamples, readLists } from '../item-lists2'
+import type { Sample2 } from '../item-lists2'
 // The Loot filter widget type (../widget.ts LOOT_FILTER_TYPE), without loading that file.
 const LOOT_FILTER_TYPE = 'woke-loot-filter'
 
@@ -37,7 +37,7 @@ function takenBy (store: LootFilterStore, doc: FilterDoc, s: Sample2): Taken {
     const b = m.final?.block
     // A price step's own name when the item has no row to name it by (a lineage gem).
     const step = b?.type === CURRENCY_TYPE ? /^s([0-5])$/.exec(b.tier ?? '') : null
-    const where = (b && lootPlaceOf(store, facts, b)?.label) ?? (step ? `Loot › ${CSTEP_NAMES[Number(step[1])]}` : ruleLabel(b?.type ?? null, b?.tier ?? null))
+    const where = (b && lootPlaceOf(store, facts, b)?.label) ?? (step ? `Loot â€º ${CSTEP_NAMES[Number(step[1])]}` : ruleLabel(b?.type ?? null, b?.tier ?? null))
     out = { shown: m.visibility !== 'Hide', where }
     // Before its prices are in, a step has no item to name it by yet.
     if (store.prices.lootLookup.value) seen.set(key, out)
@@ -49,9 +49,9 @@ export const lookup: Lookup = (query) => {
   const store = useActiveFilter().value
   const doc = store?.doc.value
   const q = query.trim().toLowerCase()
-  if (!store || !doc || q.length < 3) return []
-  const hits = poe2Samples()
-    .filter(s => s.key.startsWith('item|') || s.key.startsWith('unique|'))
+  const lists = q.length < 3 ? null : readLists()
+  if (!store || !doc || !lists) return []
+  const hits = itemSamples(lists)
     .map(s => ({ s, name: s.label.toLowerCase() }))
     .filter(({ name }) => name.startsWith(q) || (q.length >= 4 && name.includes(q)))
   return hits

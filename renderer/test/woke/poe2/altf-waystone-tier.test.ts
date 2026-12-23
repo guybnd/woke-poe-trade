@@ -3,7 +3,6 @@
 // to the catch-all ("can't tell WaystoneTier from the copy").
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
-import { itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
 import { poe2Facts, itemFacts, waystoneTierOf } from '@/web/woke/loot-filter/item-facts'
 import { fixture } from '../../helpers/game-data'
 import { parseClipboard } from '@/parser'
@@ -21,9 +20,6 @@ describe('waystone tier from a 1.0 copy', () => {
       const text = fixture(`poe2/${file}.txt`)
       const parsed = parseClipboard(text)
       for (const p of [null, parsed.isOk() ? parsed.value : null]) {
-        const f = itemFacts2(text, p)
-        expect(f.waystoneTier).toBe(tier)
-        expect(f.baseType).toBe(`Waystone (Tier ${tier})`)
         const g = itemFacts(text, p)
         poe2Facts(g, sections(text))
         expect(g.waystoneTier).toBe(tier)

@@ -1,8 +1,6 @@
 // The no-app copy (WOKEPOET-861): one Strictness looser, its own file, only
 // price moves that still hold in weeks; and the startup "prices are days old"
 // check. Real items from both games.
-import fs from 'fs'
-import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fixture, loadGameData } from '../helpers/game-data'
 import { parseClipboard } from '@/parser'
@@ -14,8 +12,7 @@ import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
 import { NO_APP_MARK, choiceLabel, copyChoices, isNoAppName, looserLevel, noAppHeader, noAppName, oldPricesDays } from '@/web/woke/loot-filter/noapp'
 import { movesForNoApp } from '@/web/woke/loot-filter/noapp-moves'
 import { NEVERSINK_OUTPUT, OWN_OUTPUT } from '@/web/woke/loot-filter/widget'
-import { OUTPUT2, applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
-import { itemFacts2, matchItem2 } from '@/web/woke/loot-filter/poe2/match'
+import { poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../helpers/poe2/poe2-filter'
 
 const DAY = 86400000
 
@@ -38,7 +35,7 @@ describe('no-app copy', () => {
     expect(noAppName(NEVERSINK_OUTPUT)).toBe('NeverSink (offline).filter')
     expect(noAppName(OWN_OUTPUT)).toBe('Loot filter (offline).filter')
     expect(noAppName('Mapping (woke).filter')).toBe('Mapping (offline).filter')
-    expect(noAppName(OUTPUT2)).toBe('NeverSink 2 (offline).filter')
+    expect(noAppName('NeverSink 2 (woke).filter')).toBe('NeverSink 2 (offline).filter')
     expect(isNoAppName('NeverSink (offline)')).toBe(true)
     expect(isNoAppName('NeverSink (no app)')).toBe(true)
     expect(isNoAppName('NeverSink (export).filter')).toBe(true)
@@ -82,22 +79,25 @@ describe('no-app copy', () => {
     expect(parseFilter(out).blocks.length).toBe(doc.blocks.length)
   })
 
-  it('PoE 2: your hidden step stays hidden in the copy, with a real item', () => {
-    const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
-    const doc = parseFilter(TEXT)
-    const item = itemFacts2(fixture('poe2/ArmourHighValueRareItem.txt'), null)
-    const alch = itemFacts2(['Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Alchemy', '--------', 'Stack Size: 1/20'].join('\n'), null)
-    expect(matchItem2(doc, alch).visibility).toBe('Show')
-    const state = defaultPoe2Loot()
-    state.vis['currency|c'] = 'Hide'
-    const out = applyEdits2(doc, state)
-    expect(matchItem2(out, alch).visibility).toBe('Hide')
-    expect(matchItem2(out, item).visibility).toBe(matchItem2(doc, item).visibility)
-    const head = noAppHeader({ at: Date.now(), league: null, level: LEVEL_NAMES[0], from: LEVEL_NAMES[1], pricesAt: null })
-    const text = serializeFilter(out, head)
-    expect(text.startsWith(NO_APP_MARK)).toBe(true)
-    expect(text).toContain('Made without prices')
-    expect(matchItem2(parseFilter(text), alch).visibility).toBe('Hide')
+  it('PoE 2: what your Strictness hides stays hidden in the copy, with a real item', async () => {
+    await setupPoe2Filter()
+    try {
+      const doc = settleDoc(poe2Filter('6-UBER-PLUS-STRICT'))
+      const at = (d: typeof doc, text: string) => matchItem(d, { ...itemFacts(text, null), areaLevel: 80 }).visibility
+      const rare = fixture('poe2/ArmourHighValueRareItem.txt')
+      const orb = ['Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Transmutation', '--------', 'Stack Size: 1/20'].join('\n')
+      expect(at(doc, orb)).toBe('Hide')
+      const head = noAppHeader({ at: Date.now(), league: null, level: LEVEL_NAMES[0], from: LEVEL_NAMES[1], pricesAt: null })
+      const text = serializeFilter(doc, head)
+      expect(text.startsWith(NO_APP_MARK)).toBe(true)
+      expect(text).toContain('Made without prices')
+      const back = parseFilter(text)
+      expect(at(back, orb)).toBe('Hide')
+      expect(at(back, rare)).toBe(at(doc, rare))
+    } finally {
+      teardownPoe2Filter()
+      await loadGameData()
+    }
   })
 })
 

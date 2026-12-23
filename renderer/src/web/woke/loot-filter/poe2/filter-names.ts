@@ -108,12 +108,6 @@ function namesNow (key: string, op: string, v: string, names: FilterNames): stri
   return to.filter(n => has(key, op, n, names))
 }
 
-// Whether the written filter can carry this exact name (as it is, or swapped);
-// null when there's no list to say.
-export function gameHasName (key: 'BaseType' | 'Class', value: string, names: FilterNames | null = filterNames.value): boolean | null {
-  return names ? namesNow(key, '==', value, names).length > 0 : null
-}
-
 // A name a patch replaced (old to new in the list) and the game no longer has:
 // "Rune of Acrobatics", which the trade site still lists beside its new name
 // "Rune of Liberation". False with no list.
@@ -121,10 +115,6 @@ export const renamedAway = (base: string, names: FilterNames | null = filterName
   !!names && base in names.renamed && !names.bases.has(base)
 
 setRenamedAway(base => renamedAway(base))
-
-// A base's name today, for an edit saved under an older one.
-export const baseNow = (base: string, names: FilterNames | null = filterNames.value): string =>
-  (names && namesNow('BaseType', '==', base, names)[0]) || base
 
 // Too much gone is a bad list, not a patch: the filter is then left alone.
 const MAX_GONE = 0.25

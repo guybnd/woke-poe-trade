@@ -5,9 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import type { Lists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import { facts2 } from '@/web/woke/loot-filter/poe2/shadow/sweep'
+import { facts2, readLists2 } from '@/web/woke/loot-filter/item-lists2'
+import type { Lists2 } from '@/web/woke/loot-filter/item-lists2'
 import { poe2, poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../../helpers/poe2/poe2-filter'
 
 const DIV = 100

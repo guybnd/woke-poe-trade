@@ -17,7 +17,7 @@ import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { setBaseFacts2 } from '@/web/woke/loot-filter/base-facts'
 import { ranks2, setBaseRanks2 } from '@/web/woke/loot-filter/base-ranks'
 import { filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
@@ -55,7 +55,7 @@ export type Presets = ReturnType<typeof defaultPresets>
 export function poe2Filter (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null): FilterDoc {
   return poe2Composed(level, tweak, build).doc
 }
-export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null, net2: Parameters<typeof composeFilter>[1]['prices']['net2'] = null) {
+export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null, net2: Parameters<typeof composeFilter>[1]['prices']['net2'] = null, more: Partial<Parameters<typeof composeFilter>[1]> = {}) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
@@ -76,8 +76,15 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
     own: poe2.own,
     ownBase: true,
     game: 'poe2',
-    gameNames: d => keepGameNames(d, NAMES)
+    gameNames: d => keepGameNames(d, NAMES),
+    ...more
   })
+}
+
+// The same on a league's first day: nothing has a price.
+export function poe2Unpriced (level: string): FilterDoc {
+  const l = lookups2({ exalt: 1, item: () => null, unique: () => null, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
+  return poe2Composed(level, undefined, null, null, { prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null, net2: null } }).doc
 }
 
 // An item copied in PoE 2 ("Item Class: Boots" ...), as the matcher reads it.
