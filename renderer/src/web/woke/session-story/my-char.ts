@@ -4,13 +4,14 @@
 // first death or level-up decides, and other names are party members until
 // the game starts again. Pure: no Vue or IO.
 
-const OPENING = '***** LOG FILE OPENING *****'
+import { isOpening } from '../campaign/log-parse'
+
 // The login server line, when the client writes one (back from character select too).
 const LOGIN_RE = /\] Connected to \S+\.login\.pathofexile2?\.com\b/
 
 // The game started, or you logged in: the next death or level-up decides.
 export function isGameStart (line: string): boolean {
-  return line.includes(OPENING) || LOGIN_RE.test(line)
+  return isOpening(line) || LOGIN_RE.test(line)
 }
 
 export class MyChar {

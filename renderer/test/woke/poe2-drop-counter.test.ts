@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { buildPoe2Index } from '@/web/woke/search/poe2/cards'
 import type { Poe2Item } from '@/web/woke/search/poe2/cards'
-import { isPoe2Map, lineType, searchDrops } from '@/web/woke/drop-counter/poe2/drops-logic'
+import { lineType, searchDrops } from '@/web/woke/drop-counter/poe2/drops-logic'
 import { Poe2Areas } from '@/assets/data/poe2/areas'
+import { poe2AreaRules } from '@/web/woke/poe2/area-rules'
 
 const items: Poe2Item[] = [
   { name: 'Divine Orb', refName: 'Divine Orb', namespace: 'ITEM', craftable: { category: 'Currency' } },
@@ -56,6 +57,9 @@ describe('PoE 2 drop counter search', () => {
     expect(lineType(undefined)).toBe('')
   })
 })
+
+// As WidgetDropCounter.vue asks, through shared/map-areas.ts.
+const isPoe2Map = (areas: Poe2Areas | null, id: string) => poe2AreaRules(areas).isMap(id)
 
 describe('PoE 2 maps run', () => {
   const areas = new Poe2Areas({

@@ -44,6 +44,7 @@ import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { formatAmount } from '../ui/format'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 
 const props = withDefaults(defineProps<{
   icon?: string
@@ -74,7 +75,6 @@ const emit = defineEmits<{
   (e: 'reset' | 'remove'): void
 }>()
 
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : chaos
 // The editor's price: in chaos or divines, your pick (decimals both ways).
 const unit = shallowRef<'c' | 'div'>('c')
 const inUnit = (chaos: number) => unit.value === 'div' && props.divine ? chaos / props.divine : chaos
@@ -88,7 +88,7 @@ function setUnit (u: 'c' | 'div') {
   eachDraft.value = round(inUnit(chaos))
 }
 const fmt = (n: number) => formatAmount(n)
-const amount = (chaos: number) => { const d = toDiv(chaos); return Math.abs(d) >= 100 ? formatAmount(d) : d.toFixed(Math.abs(d) < 1 && props.divine ? 2 : 1) }
+const { div: amount } = useMoney(() => props.divine)
 const tone = computed(() => props.sign === '+' ? 'w-up' : props.sign === '−' ? 'w-down' : '')
 const valueTitle = computed(() => props.chaos == null ? 'No price: click to set one' : `${Math.round(props.chaos)} chaos${props.edited ? '. Your count or price' : ''}`)
 

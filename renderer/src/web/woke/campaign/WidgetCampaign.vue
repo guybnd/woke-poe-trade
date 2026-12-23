@@ -647,7 +647,7 @@ function apply (ev: LogEvent, at: number): boolean {
     state.className = ev.className
     state.level = ev.level
     remember()
-  }
+  } else return false
   return true
 }
 

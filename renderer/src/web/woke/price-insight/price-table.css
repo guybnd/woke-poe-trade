@@ -19,7 +19,7 @@
 }
 .w-pc-toolbar > * { flex: none; }
 :root:not([data-woke-theme="classic"]) .w-pc-toolbar > * { margin-right: 0; }
-.w-pc-toolbar [data-tippy-root] { white-space: normal; }
+.w-pc-toolbar [data-w-popover] { white-space: normal; }
 .w-pc-toolbar .w-pc-grow { flex: 1 1 0; min-width: 0; }
 .w-pc-toolbar .w-pc-matched { color: var(--w-dim); }
 .w-pc-toolbar .w-pc-matched b { font-weight: 600; color: var(--w-fg); font-variant-numeric: tabular-nums; }

@@ -1,5 +1,6 @@
 import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
+import { applyConfig } from './woke/shared/apply-config'
 import { Host } from '@/web/background/IPC'
 import { isPoe2Data } from '@/assets/data'
 import { gamePath } from './woke/game-paths'
@@ -63,8 +64,9 @@ if (import.meta.hot) {
   }
   page.__wokeConfigUrl ??= import.meta.url
 }
-// The last saved settings as JSON: comparing text is far cheaper than a deep
-// compare of the ~1 MB object.
+// The settings as last saved for every page, as JSON: comparing text is far
+// cheaper than a deep compare of the ~1 MB object. Null when a quiet save has
+// put something else in the file since.
 let _lastSavedText: string | null = null
 // woke: main echoes every save to every page, this one included. Our own echo
 // is older than what we hold (a panel mounting after the save has set itself
@@ -82,13 +84,17 @@ export function AppConfig (type?: string) {
 }
 
 export function updateConfig (updates: Config) {
-  _config.value = deepReactive(JSON.parse(JSON.stringify(updates)))
-  for (const fn of _onConfigTaken) fn(_config.value!)
+  const next = JSON.parse(JSON.stringify(updates)) as Config
+  for (const fn of _onConfigTaken) fn(next)
+  // In place, so what a mounted window holds of it stays the live config.
+  if (_config.value) applyConfig(_config.value, next)
+  else _config.value = deepReactive(next)
   applyFontSize()
 }
 
 // woke: runs on every config taken in (the load, another window's save,
-// Settings) and once now: per-game parts follow this start's game (game.ts).
+// Settings), before it is this page's, and once now: per-game parts follow
+// this start's game (game.ts).
 const _onConfigTaken: Array<(config: Config) => void> = []
 export function onConfigTaken (fn: (config: Config) => void) {
   _onConfigTaken.push(fn)
@@ -122,25 +128,24 @@ export function saveConfig (opts?: { isTemporary: boolean }) {
   // filter's history, and going through the reactive proxies costs ~10x more.
   const contents = JSON.stringify(rawConfig)
   if (contents !== _lastSavedText) {
-    _lastSavedText = contents
     _ownSavesInFlight.push(contents)
-    Host.sendEvent({
-      name: 'CLIENT->MAIN::save-config',
-      payload: {
-        contents,
-        isTemporary: opts?.isTemporary ?? false
-      }
-    })
+    sendSave({ contents, isTemporary: opts?.isTemporary ?? false })
   }
+}
+
+// Every save goes out here, a quiet one too, so the next knows if it's needed.
+function sendSave (payload: { contents: string, isTemporary: boolean, quiet?: boolean }) {
+  if (!payload.quiet) _lastSavedText = payload.contents
+  // The other pages weren't told of this one: the next save has to go out,
+  // also when it's back to what they were told last.
+  else if (payload.contents !== _lastSavedText) _lastSavedText = null
+  Host.sendEvent({ name: 'CLIENT->MAIN::save-config', payload })
 }
 
 // woke: for a window that can't close to save (Settings), and for quitting. The
 // page isn't told, since that would swap its config and close Settings.
 export function saveConfigQuietly () {
-  Host.sendEvent({
-    name: 'CLIENT->MAIN::save-config',
-    payload: { contents: configForDisk(AppConfig()), isTemporary: false, quiet: true }
-  })
+  sendSave({ contents: configForDisk(AppConfig()), isTemporary: false, quiet: true })
 }
 
 // Runs just before the save on quit: a window with edits still on a timer.

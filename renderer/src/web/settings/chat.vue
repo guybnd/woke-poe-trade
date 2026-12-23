@@ -16,7 +16,7 @@
 
 <script lang="ts">
 import { defineComponent, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import { configProp } from './utils'
 import HotkeyInput from './HotkeyInput.vue'

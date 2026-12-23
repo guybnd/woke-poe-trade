@@ -2,6 +2,7 @@ import { computed, Ref } from 'vue'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { isPoe2Data } from '@/assets/data'
+import { itemChaos } from '../shared/price-row'
 import { buildInsight, InsightListing, InsightOptions } from './insight'
 
 // Trade API currency ids we can value through poe.ninja, besides chaos and divine.
@@ -58,8 +59,8 @@ export function useInsight (listings: Ref<InsightListing[]>, league: Ref<string>
     const otherRates: Record<string, number> = {}
     if (divine.value != null) {
       for (const [id, name] of Object.entries(ninjaCurrencies())) {
-        const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
-        if (found && found.chaos > 0) otherRates[id] = found.chaos
+        const chaos = itemChaos(ninja, name)
+        if (chaos != null && chaos > 0) otherRates[id] = chaos
       }
     }
     return { divine: divine.value, otherRates }

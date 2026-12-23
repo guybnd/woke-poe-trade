@@ -110,6 +110,7 @@ import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { lineOutDoc, loadLineOut, outIdsOf, setLineOut } from './line-out-store'
 import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import { saleMenuRef, saleTip } from './sale-tip'
 import { saleColour, saleName, saleType, SALE_TYPES } from './sales'
 import type { SaleType } from './sales'
@@ -224,12 +225,7 @@ const headTitle = computed(() => filter.value
 watch(chipped, (list) => { if (filter.value && !list.length) filter.value = null })
 
 const fmt = (n: number) => formatAmount(n)
-const inChaos = (chaos: number) => `${formatAmount(Math.round(toSmall(chaos)))} ${exaltChaos.value ? 'ex' : 'chaos'}`
-const unit = computed(() => props.divine ? 'd' : exaltChaos.value ? 'ex' : 'c')
-const div = (chaos: number) => {
-  const d = props.divine ? chaos / props.divine : toSmall(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
+const { div, unit, inChaos } = useMoney(() => props.divine)
 // A price as the trade site would take it: divines from 1 div up, else chaos
 // (exalts in PoE 2).
 function priceText (chaos: number) {

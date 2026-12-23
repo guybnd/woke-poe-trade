@@ -234,13 +234,12 @@
 import { isPoe2Loot, lootPriceText } from './loot-game'
 import ExceptionalUniques from './ExceptionalUniques.vue'
 import { LEVEL_NAMES } from './strictness'
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, ref, watch, inject } from 'vue'
 import { LOOT_STEP_CSS } from './step-css'
 import { NORMAL_MAP_MODES } from './map-classes'
 // Currency weights (beta, currency-weights.ts), Guy's design A (2026-11-27):
 // the steps and where they start, one ground pile, then every item in its
 // category, each with the stack it needs for each step and an editor.
-import { computed, nextTick, onBeforeUnmount, ref, watch, inject } from 'vue'
 import type { Ref } from 'vue'
 import { closeOnHide } from './close-on-hide'
 import { WButton, WChip, WIcon, WInfo, WItemRow, WPrice, WToggle, vItemTip } from '../ui'
@@ -267,13 +266,13 @@ import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
-import { MAP_STYLES, PALETTES } from './currency-weights'
+import { MAP_STYLES, PALETTES, catColour, currencyFullLook, faintLook } from './loot-looks'
 import { heldTitle } from './step-hold'
 import { cycleEdit, pinEdit } from './row-pin'
 import type { RowState } from './row-pin'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
-import type { MapStyle, Palette } from './currency-weights'
+import type { MapStyle, Palette } from './loot-looks'
 import { alwaysOf } from './always-on'
 import * as write from './currency-edit'
 import { PAGE_LABEL_FULL, pageInText } from './page-names'
@@ -281,8 +280,14 @@ import { lootPage } from './loot-page'
 import type { LootRow as Row } from './loot-page'
 import { grouped, segText } from './stack-bar'
 import { tuning } from './tuning'
-import { rulerSmallMult, stepDown, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, LINE_MAX, LINE_MIN, catMult, defaultCurrency, levelOf, strictMult, scaled, faintLook, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
-import type { CStep, CurrencyItem, ItemEdit, LootKind } from './currency-weights'
+import { linkRows } from './loot-item'
+import { rulerSmallMult, levelOf, strictMult, scaled, slotMult, shownLevel, startCapped } from './loot-strictness'
+import { stepDown, catMult, fixedOf, sizeCutNow, stepStarts, stepsOffIn, slotsOf, slotWeight } from './loot-steps'
+import { CSTEP_NAMES, LINE_MAX, LINE_MIN, defaultCurrency } from './currency-settings'
+import { ALL_CATEGORIES, kindOf, SUBGROUPS, subgroupOf, sectionMode } from './loot-sections'
+import type { CStep, ItemEdit } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
+import type { LootKind } from './loot-sections'
 import { gemBand } from './gem-classes'
 // Normal maps' Show it help (kept in this file: help-format reads it here).
 const NORMAL_MAP_HELP = `Normal maps' Show it:
@@ -366,7 +371,7 @@ const page = computed(() => lootPage(props.store, props.config, props.kind, prop
 const baseItems = computed(() => page.value.base.value)
 // The row editor is the Alt+F card's body (lazy, like the card).
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
-const baseByName = computed(() => new Map(baseItems.value.map(i => [i.name, i])))
+const baseByName = computed(() => new Map(linkRows(baseItems.value, props.config.presets.currency.items).map(i => [i.name, i])))
 // With your own prices on top.
 const items = computed(() => page.value.items.value)
 // Pages whose ground drops real items of every kind (a row name isn't a label).

@@ -66,6 +66,18 @@ describe('PoE 2 Client.txt lines', () => {
 
 describe('swapping the shared reader', () => {
   afterEach(() => { useLogReader(null) })
+  it("parseLogLine reads PoE 2's game starts, AFK and deaths as PoE 1's", () => {
+    useLogReader(poe2LogEvent)
+    expect(parseLogLine(line('LOG FILE OPENING'))).toEqual({ kind: 'opening' })
+    expect(parseLogLine(line('AFK mode is now ON.'))).toEqual({ kind: 'afk', on: true })
+    expect(parseLogLine(line('AFK mode is now OFF'))).toEqual({ kind: 'afk', on: false })
+    expect(parseLogLine(line('has been slain'))).toEqual({ kind: 'death', charName: 'Exile_one' })
+    // Not read as a death by any tool today.
+    expect(parseLogLine(line('committed suicide'))).toBeNull()
+    expect(parseLogLine(line('DND mode'))).toBeNull()
+    useLogReader(null)
+  })
+
   it('parseLogLine reads PoE 2 scene lines once PoE 2\'s reader is in', () => {
     const scene = line('Set Source [The Riverbank]')
     useLogReader(poe2LogEvent)

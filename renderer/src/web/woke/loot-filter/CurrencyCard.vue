@@ -133,25 +133,26 @@ import type { ChipOption } from './StateChip.vue'
 import LookBox from './LookBox.vue'
 import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
-import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, normalMapFrom, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
-import { withHold } from './step-hold'
+import { CSTEP_NAMES, BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
+import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
+import { rarityTextOn, currencyFullLook } from './loot-looks'
+import { faintOn, scaled, startCapped } from './loot-strictness'
+import { fixedOf, forcedHidden, minStack, normalMapFrom, offSteps, pileWorth, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw } from './loot-steps'
+import { linkRows, rowForBase, withEdit } from './loot-item'
 import * as write from './currency-edit'
 import { PAGE_LABEL, PAGE_LABEL_FULL } from './page-names'
-import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
-import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
 import { lvCurrencyOf, lvStep, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import type { StylePatch } from './edits'
 import { cssColour } from './label-style'
-import { cardFacts, loadCardFacts } from './card-facts'
-import { loadOwnTables, ownTables } from './own-lists'
-import { gemLinesOf } from './gem-classes'
+import { lootRows } from './loot-rows'
 import { LEAGUE_SECTIONS } from './league-classes'
 import { gemItemFor, itemFor, lootFocus, notItsRarity } from './loot-focus'
 import { evalCondition } from './match'
 import type { ItemFacts } from './item-facts'
-import type { CStep, CurrencyItem, ItemEdit, SectionMode } from './currency-weights'
+import type { CStep, ItemEdit, SectionMode } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
 import type { FilterCondition } from './parse'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -228,15 +229,12 @@ const cfg = computed(() => props.config.presets.currency)
 // Kinds the levelling floor covers (levelling.ts): the main currency compile.
 const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
 const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
-// The item as the filter lists it, with poe.ninja's price (none of yours).
+const listed = computed(() => props.row ? [] : lootRows(props.store, { gems: !!props.gem }))
+// The item as the filter lists it, with poe.ninja's price (none of yours, but
+// a 6-link follows its base's).
 const raw = computed<CurrencyItem | null>(() => {
   if (props.row) return props.row
-  const doc = props.store.doc.value
-  const lookup = props.store.prices.lootLookup.value
-  if (!doc || !lookup) return null
-  loadCardFacts()
-  loadOwnTables()
-  const all = withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}, cardFacts.value, props.gem ? gemLinesOf(props.store.prices.items.value) : null, ownTables.value, clusterPricesFor(props.store.prices.currentLeague.value)), props.store.stepHold.value, props.store.prices.doubt)
+  const all = linkRows(listed.value, cfg.value.items)
   if (!props.gem) {
     const hit = itemFor(all, props.name, props.rule)
     const row = (hit && !wrongRarity(hit) ? hit : null) ?? rowFor(all) ?? null

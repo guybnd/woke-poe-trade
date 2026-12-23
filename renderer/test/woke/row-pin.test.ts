@@ -5,8 +5,9 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { cycleEdit, pinEdit, pinnable, pinnedOf, rowState, tickEdit, withoutOff } from '@/web/woke/loot-filter/row-pin'
-import { stacksFor, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 const row = { gold: false, fixed: false }

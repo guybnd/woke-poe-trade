@@ -29,9 +29,12 @@ import { lootPriceText } from './loot-game'
 import { LOOT_STEP_CSS } from './step-css'
 import { computed, ref } from 'vue'
 import { WIcon, WItemRow } from '../ui'
-import { CSTEP_NAMES, CURRENCY_TYPE, currencyItems, scaled, stacksFor, stepOfPile, withEdit } from './currency-weights'
-import { withHold } from './step-hold'
-import type { CurrencyItem } from './currency-weights'
+import { CSTEP_NAMES } from './currency-settings'
+import { scaled } from './loot-strictness'
+import { stacksFor, stepOfPile } from './loot-steps'
+import { withEdits } from './loot-item'
+import { lootRows } from './loot-rows'
+import type { CurrencyItem } from './loot-item'
 import { isJewelBase } from './jewel-classes'
 import { UNIQUE_CLS } from './unique-classes'
 import { lootTipRef } from './base-tip'
@@ -49,15 +52,11 @@ const c = computed(() => props.config.presets.currency)
 // single one gets there.
 const uniques = computed(() => {
   const doc = props.store.doc.value
-  const lookup = props.store.prices.lootLookup.value
-  if (!doc || !lookup) return []
+  if (!doc) return []
   const eff = scaled(props.store.liveCurrency.value, doc.strictness)
-  return withHold(currencyItems({ ...doc, blocks: doc.blocks.filter(b => b.type !== CURRENCY_TYPE) }, lookup, {}), props.store.stepHold.value, props.store.prices.doubt)
+  return withEdits(lootRows(props.store, { gems: false, cards: false, clusters: false }), c.value.items)
     .filter(it => it.cls === UNIQUE_CLS && isJewelBase(it.bt ?? it.name))
-    .map(raw => {
-      const it = withEdit(raw, c.value.items[raw.name])
-      return { it, step: c.value.on ? stepOfPile(stacksFor(it, eff), 1) : 0 }
-    })
+    .map(it => ({ it, step: c.value.on ? stepOfPile(stacksFor(it, eff), 1) : 0 }))
     .sort((a, b) => b.it.chaos - a.it.chaos || a.it.name.localeCompare(b.it.name))
 })
 const tipOf = (it: CurrencyItem) => lootTipRef(it, props.store.prices.breakdown.value, props.config.safetyNet.minChaos)

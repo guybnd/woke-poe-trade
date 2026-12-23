@@ -104,6 +104,12 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-by-hand.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-polish.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -1642,6 +1648,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/cluster-type/",
    "renderer/src/web/woke/forbidden/"
+  ],
+  "popover-drag-list.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/",
+   "renderer/src/web/woke/trade-searches/",
+   "testing/e2e/poe2-world.ts"
   ]
  }
 }

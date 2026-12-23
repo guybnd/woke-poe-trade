@@ -61,6 +61,7 @@ import type { ItemMenuRef } from '../ui/tooltip/item-menu'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import type { ValuedLine } from './valuation'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import { frameRarity, heldNote, lineTip } from './tips'
 import { HOLD_RATIO } from './valuation'
@@ -176,17 +177,13 @@ function shareText (chaos: number) {
   return p >= 10 ? `${Math.round(p)}%` : p >= 0.1 ? `${p.toFixed(1)}%` : p > 0 ? '<0.1%' : '0%'
 }
 
-const div = (chaos: number) => {
-  // The unit is in the column header.
-  if (!props.divine) return formatAmount(chaos)
-  const d = chaos / props.divine
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d >= 0.01 ? d.toFixed(2) : formatAmount(d)
-}
+// The unit is in the column header.
+const { div } = useMoney(() => props.divine)
 const qty = (n: number) => formatAmount(n)
 const pct = (c: number | null | undefined) => c == null ? '—' : formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
 // Coloured only when it moved 2% or more: small moves stay dim (Guy's pick A, 2026-12-19).
 const MOVE_SHOWN = 0.02
-const tone = (c: number | null | undefined) => c == null || Math.abs(c) < MOVE_SHOWN ? 'w-dim' : c > 0 ? 'w-up' : 'w-down'
+const tone = (c: number | null | undefined) => moneyTone(c, 'w-dim', MOVE_SHOWN)
 
 function colourOf (l: ValuedLine) {
   switch (l.frame) {
