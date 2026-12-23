@@ -41,6 +41,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(() => fakeApp.game.letGo).toEqual(['D', 'Ctrl'])
     // The overlay has the mouse, and nothing watches for it leaving.
     await expect.poll(() => fakeApp.overlayTakesClicks()).toBe(true)
+    // A long list of listings reaches the icon row's spot: nothing of the row is over it.
+    await expect(overlay.page.locator('[data-dock-row]')).toHaveCount(0)
     await overlay.moveMouse(40, 700)
     await overlay.page.waitForTimeout(500)
     expect(fakeApp.received.filter(r => r.name === 'OVERLAY->MAIN::track-area')).toHaveLength(0)
