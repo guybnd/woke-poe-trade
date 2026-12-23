@@ -9,6 +9,14 @@ vi.mock('@/web/woke/shared/host', () => ({ hostRequest: host.request }))
 vi.mock('@/web/background/Leagues', () => ({ useLeagues: () => ({ selectedId: { value: 'Standard' } }) }))
 vi.mock('@/web/background/Prices', () => ({ usePoeninja: () => ({ xchgRate: { value: 180 } }) }))
 
+const faustus = { reads: [] as string[], done: [] as Array<() => void> }
+vi.mock('@/web/woke/net-worth/faustus-read', () => ({
+  readFaustus: (league: string, _since: number, now: number) => new Promise(resolve => {
+    faustus.reads.push(league)
+    faustus.done.push(() => { resolve({ at: now, listings: [] }) })
+  })
+}))
+
 const T0 = new Date(2026, 11, 20, 21).getTime()
 const GAMES = ['poe1', 'poe2'] as const
 type Game = typeof GAMES[number]
@@ -24,7 +32,7 @@ async function start (g: Game) {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }
 
-beforeEach(() => { host.reset(); vi.useFakeTimers({ now: T0 }) })
+beforeEach(() => { host.reset(); faustus.reads.length = faustus.done.length = 0; vi.useFakeTimers({ now: T0 }) })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 const READS = {
@@ -57,6 +65,24 @@ describe.each(GAMES)('your searches of uniques (%s)', (g) => {
     m.addUniqueRead({ ...read, ts: T0 } as never)
     await settle()
     expect(host.get<Array<{ tag: string }>>(DOC).map(r => r.tag)).toEqual(['corrupted', read.tag])
+  })
+})
+
+describe.each(GAMES)('your searches of uniques, file locked at the first read (%s)', (g) => {
+  const read = READS[g]
+  it('the saved ones stay, and the new one joins them once the file reads', async () => {
+    const saved = [{ ...read, tag: 'corrupted', ts: T0 - 9000 }]
+    host.set(DOC, saved)
+    host.state.locked = true
+    await start(g)
+    const m = await import('@/web/woke/price-insight/unique-reads')
+    await m.loadUniqueReads()
+    m.addUniqueRead({ ...read, ts: T0 } as never)
+    await settle()
+    expect(host.get(DOC)).toEqual(saved)
+    host.state.locked = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(host.get(DOC)).toEqual([...saved, { ...read, ts: T0 }])
   })
 })
 
@@ -168,6 +194,42 @@ describe.each(GAMES)('your Faustus listings (%s)', (g) => {
     expect(host.get(`${col}/Standard-pending`)).toMatchObject({ league: 'Standard', readAt: T0, firstSeen: { x: 77 } })
     expect(m.pendingDoc.value).toBeNull()
     expect(host.docs.has(`${col}/Covens-pending`)).toBe(false)
+  })
+})
+
+describe.each(GAMES)('Refresh listings (%s)', (g) => {
+  const col = own('net-worth', g)
+  it('a second Refresh of the same league while it reads makes no second search', async () => {
+    await start(g)
+    const m = await import('@/web/woke/net-worth/pending-store')
+    const a = m.refreshPending('Standard')
+    m.refreshPending('Standard').catch(() => {})
+    await vi.waitFor(() => { expect(faustus.done).toHaveLength(1) })
+    expect(m.pendingReading.value.has('Standard')).toBe(true)
+    faustus.done[0]()
+    await a
+    await settle()
+    expect(faustus.reads).toEqual(['Standard'])
+    expect(m.pendingReading.value.size).toBe(0)
+  })
+  it('the league switched while it reads: the new league is read after it', async () => {
+    await start(g)
+    const m = await import('@/web/woke/net-worth/pending-store')
+    await m.loadPending('Standard')
+    const a = m.refreshPending('Standard')
+    await vi.waitFor(() => { expect(faustus.done).toHaveLength(1) })
+    await m.loadPending('Covens')
+    const b = m.refreshPending('Covens')
+    faustus.done[0]()
+    await a
+    await vi.waitFor(() => { expect(faustus.reads).toEqual(['Standard', 'Covens']) })
+    expect([...m.pendingReading.value]).toEqual(['Covens'])
+    faustus.done[1]()
+    await b
+    expect(m.pendingReading.value.size).toBe(0)
+    expect(m.pendingDoc.value).toMatchObject({ league: 'Covens' })
+    expect(host.get(`${col}/Standard-pending`)).toMatchObject({ league: 'Standard' })
+    expect(host.get(`${col}/Covens-pending`)).toMatchObject({ league: 'Covens' })
   })
 })
 
