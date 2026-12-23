@@ -3,6 +3,7 @@
 use super::{Drag, Panel};
 use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::collections::HashMap;
+use woke_price::actions::number::{self, limit};
 use woke_price::look::order::is_socket_box;
 use woke_price::look::slider::{self, End};
 use woke_price::*;
@@ -22,16 +23,18 @@ impl Num {
     pub const COLOURS: [Num; 3] = [Num::Red, Num::Green, Num::Blue];
 
     /// The highest the game has.
-    fn limit(self) -> f64 {
-        match self {
-            Num::Links | Num::Sockets | Num::WhiteSockets | Num::Red | Num::Green | Num::Blue => 6.,
-            Num::MapTier => 17.,
-            Num::AreaLevel => 86.,
-            Num::ItemLevel | Num::RequiredLevel => 100.,
-            Num::GemLevel => 21.,
-            Num::Quality => 30.,
-            Num::SentinelCharge | Num::Stock => f64::INFINITY,
-        }
+    fn limit(self) -> Option<f64> {
+        Some(match self {
+            Num::Links => limit::LINKS,
+            Num::Sockets | Num::WhiteSockets | Num::Red | Num::Green | Num::Blue => limit::SOCKETS,
+            Num::MapTier => limit::MAP_TIER,
+            Num::AreaLevel => limit::AREA_LEVEL,
+            Num::ItemLevel => limit::ITEM_LEVEL,
+            Num::RequiredLevel => limit::REQUIRED_LEVEL,
+            Num::GemLevel => limit::GEM_LEVEL,
+            Num::Quality => limit::QUALITY,
+            Num::SentinelCharge | Num::Stock => return None,
+        })
     }
 }
 
@@ -41,15 +44,15 @@ pub enum NumberBox { Head(Num, bool), Row(RowId, End2) }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum End2 { Min, Max }
 
+impl From<End2> for End {
+    fn from(e: End2) -> End {
+        match e { End2::Min => End::Min, End2::Max => End::Max }
+    }
+}
 impl From<End> for End2 {
     fn from(e: End) -> End2 {
         match e { End::Min => End2::Min, End::Max => End2::Max }
     }
-}
-
-/// A row's wheel and drag step: a hundredth, a tenth or one, by its size.
-fn row_step(r: &RowRoll) -> f64 {
-    if !r.dp || r.value.abs() >= 10. { 1. } else if r.value.abs() < 2.3 { 0.01 } else { 0.1 }
 }
 
 impl Panel {
@@ -111,7 +114,7 @@ impl Panel {
     /// The item in hand always fits, whatever the game's highest is.
     pub(crate) fn start_ceilings(&self) -> HashMap<Num, f64> {
         Num::CHIPS.into_iter().chain(Num::COLOURS)
-            .filter_map(|n| self.num(n).map(|f| (n, n.limit().max(f.value).max(f.max.unwrap_or(0.)))))
+            .filter_map(|n| self.num(n).map(|f| (n, number::ceiling(n.limit(), &f))))
             .collect()
     }
 
@@ -129,10 +132,9 @@ impl Panel {
     pub(crate) fn set_number(&mut self, id: NumberBox, v: Option<f64>, cx: &mut Context<Self>) {
         match id {
             NumberBox::Head(n, max) => {
-                let top = self.ceilings.get(&n).copied().unwrap_or(f64::INFINITY);
-                let v = v.map(|v| v.clamp(0., top));
+                let top = self.ceiling(n);
                 self.edit_num(n, |f| {
-                    if max { f.max = v } else if let Some(v) = v { f.value = v }
+                    number::set_chip(f, if max { End::Max } else { End::Min }, v, top);
                     if v.is_some() { f.disabled = false }
                 });
             }
@@ -153,47 +155,50 @@ impl Panel {
         }
     }
 
-    fn step_of(&self, id: NumberBox) -> f64 {
-        match id {
-            NumberBox::Head(..) => 1.,
-            NumberBox::Row(row, _) => self.row(row).and_then(|r| r.roll.as_ref()).map_or(1., row_step),
-        }
+    fn ceiling(&self, n: Num) -> f64 {
+        self.ceilings.get(&n).copied().unwrap_or(f64::INFINITY)
     }
-    /// Where a wheel or drag starts: the box's number, else the one it would search by default.
-    fn from_of(&self, id: NumberBox) -> f64 {
-        self.number(id).unwrap_or_else(|| match id {
-            NumberBox::Row(row, end) => self.row(row).and_then(|r| r.roll.as_ref())
-                .map_or(0., |r| if end == End2::Min { r.default.min } else { r.default.max }),
-            _ => 0.,
-        })
-    }
-    pub(crate) fn step(&mut self, id: NumberBox, by: i32, cx: &mut Context<Self>) {
-        let step = self.step_of(id);
-        self.set_number(id, Some(on_step(self.from_of(id) + by as f64 * step, step)), cx);
+    fn nudge(&mut self, n: Num, max: bool, by: f64, cx: &mut Context<Self>) {
+        let top = self.ceiling(n);
+        self.edit_num(n, |f| number::nudge_chip(f, if max { End::Max } else { End::Min }, by, top));
+        self.changed(cx);
     }
     fn wheel(&mut self, id: NumberBox, e: &ScrollEvent, cx: &mut Context<Self>) {
         let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
-        if y != 0. { self.step(id, if y > 0. { 1 } else { -1 }, cx) }
         cx.stop_propagation();
+        if y == 0. { return }
+        match id {
+            NumberBox::Head(n, max) => self.nudge(n, max, if y > 0. { 1. } else { -1. }, cx),
+            NumberBox::Row(row, end) => self.wheel_row(row, end.into(), y > 0., cx),
+        }
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
-        self.drag = Some(Drag::Number { target: id, from: e.position, start: self.from_of(id), steps: 0, moved: false });
+        let start = match id {
+            NumberBox::Head(..) => self.number(id).unwrap_or(0.),
+            NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
+        };
+        self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
         cx.stop_propagation();
         cx.notify();
     }
 
     pub(crate) fn drag_to(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         match &mut self.drag {
-            Some(Drag::Number { target, from, start, steps, moved }) => {
-                let dx = f32::from(e.position.x - from.x);
-                if !*moved && dx.abs() < 3. { return }
-                *moved = true;
-                let now = (dx / 8.).trunc() as i32;
-                if now == *steps { return }
-                *steps = now;
+            Some(Drag::Number { target, from, start, drag }) => {
+                let Some(steps) = drag.steps(f64::from(f32::from(e.position.x - from.x))) else { return };
                 let (id, start) = (*target, *start);
-                let step = self.step_of(id);
-                self.set_number(id, Some(on_step(start + now as f64 * step, step)), cx);
+                match id {
+                    NumberBox::Head(n, max) => {
+                        let now = self.number(id).unwrap_or(0.);
+                        self.nudge(n, max, start + steps - now, cx);
+                    }
+                    // Only the min box drags.
+                    NumberBox::Row(row, End2::Min) => {
+                        if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
+                        self.changed(cx);
+                    }
+                    NumberBox::Row(..) => {}
+                }
             }
             Some(Drag::Slide { row, end, track }) => {
                 let k = f64::from((e.position.x - track.left()) / track.size.width).clamp(0., 1.);
@@ -214,8 +219,14 @@ impl Panel {
     }
     pub(crate) fn drop_drag(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // A press on a number that didn't move types in it.
-        if let Some(Drag::Number { target, moved: false, .. }) = self.drag.take() && let Some((field, _)) = self.boxes.get(&target) {
+        if let Some(Drag::Number { target, drag, .. }) = self.drag.take() && !drag.moved && let Some((field, _)) = self.boxes.get(&target) {
             let field = field.clone();
+            if let NumberBox::Row(row, end) = target {
+                if let Some(r) = self.row_mut(row) { number::focus_row(r, end.into()) }
+                self.changed(cx);
+                let v = self.number(target);
+                field.update(cx, |f, cx| f.set_value(v, cx));
+            }
             window.focus(&field.focus_handle(cx), cx);
             field.update(cx, |f, cx| f.select_all_text(cx));
         }
@@ -264,13 +275,13 @@ impl Panel {
         };
         let id = NumberBox::Head(n, false);
         let wide = |v: Option<f64>| px((0.6 + v.map_or(1, |v| v.to_string().len()) as f32) * 7.6 + 2.);
-        let arrow = |key: &'static str, sign: &'static str, by: i32, cx: &mut Context<Self>| {
+        let arrow = |key: &'static str, sign: &'static str, by: f64, cx: &mut Context<Self>| {
             div().id(key).w(px(12.)).text_center().num(MD).bold().text_color(GOLD).opacity(0.).group_hover("num", |s| s.opacity(1.))
                 .hover(|s| s.text_color(GOLD_HI)).cursor_pointer().child(sign)
-                .on_click(cx.listener(move |this, _, _, cx| this.step(id, by, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.nudge(n, false, by, cx)))
         };
-        let less = arrow("less", "\u{2039}", -1, cx);
-        let more = arrow("more", "\u{203a}", 1, cx);
+        let less = arrow("less", "\u{2039}", -1., cx);
+        let more = arrow("more", "\u{203a}", 1., cx);
         let value = self.box_of(id, "", ink, window, cx).w(wide(Some(f.value)));
         let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
         Some(div().id(("num", n as usize)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(8.)).pr(px(2.))
@@ -315,10 +326,4 @@ impl Panel {
     pub(crate) fn submit(&mut self, cx: &mut Context<Self>) {
         self.search(false, false, cx);
     }
-}
-
-/// Rounded to the step, so 0.1 steps don't collect float noise.
-fn on_step(v: f64, step: f64) -> f64 {
-    let scale = (1. / step).round();
-    (v * scale).round() / scale
 }

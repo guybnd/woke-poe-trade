@@ -100,7 +100,10 @@ pub struct Column {
     /// Your item's number; None when it hasn't got the mod.
     pub yours: Option<f64>,
     pub better: i8,
+    /// Shows decimals, as many as its size calls for unless `places` says.
     pub dp: bool,
+    #[serde(skip)]
+    places: Option<u8>,
     /// Shown, but a newly ticked one searches again instead of filtering here.
     pub show_only: bool,
     #[serde(skip)]
@@ -355,6 +358,7 @@ pub fn stat_column(index: usize, row: &StatRow) -> Option<Column> {
         yours: Some(if row.map_extra { roll.min.unwrap_or(0.0) } else { roll.value }),
         better: roll.better.unwrap_or(0),
         dp: roll.dp,
+        places: None,
         show_only: known.is_some_and(|k| k.2),
         source,
     })
@@ -362,6 +366,18 @@ pub fn stat_column(index: usize, row: &StatRow) -> Option<Column> {
 
 pub fn stat_columns(rows: &[StatRow]) -> Vec<Column> {
     rows.iter().enumerate().filter_map(|(i, r)| stat_column(i, r)).collect()
+}
+
+/// The same, with each row's set number of decimals (the price crate's
+/// `dp_places`), which a few PoE 2 stats have.
+pub fn stat_columns_with_places(rows: &[StatRow], places: &[Option<u8>]) -> Vec<Column> {
+    let mut columns = stat_columns(rows);
+    for c in &mut columns {
+        // The key starts with the row's place in the list.
+        let row = c.key.split('|').next().and_then(|n| n.parse::<usize>().ok());
+        c.places = row.and_then(|n| places.get(n).copied().flatten());
+    }
+    columns
 }
 
 /// The ref is the game's negated wording ("#% reduced Effect of Shock on you"):
@@ -423,9 +439,10 @@ pub fn added_columns(data: &GameData, added: &[AddedRow], rows: &[StatRow], item
             key: format!("added|{index}|{}|{}|{}", m.group, m.kind, m.stat_ref),
             label: property(&m.trade_id[0]).map_or_else(|| column_label(&m.stat_ref), |p| p.0.into()),
             title: format!("{}\nAdded mod ({kind}), {}", m.stat_ref, range_text(m.min, m.max)),
-            yours: own_number(data, m, rows, item).map(|v| round_roll(v, dp)),
+            yours: own_number(data, m, rows, item).map(|v| round_roll(v, dp, None)),
             better: 1,
             dp,
+            places: None,
             show_only: false,
             source: source_of(&row, ref_negated(data, &m.stat_ref))?,
         })
@@ -645,13 +662,13 @@ impl Column {
     }
 
     pub fn text(&self, value: Option<f64>) -> String {
-        value.map_or_else(|| "–".into(), |v| js::num(round_roll(v, self.dp)))
+        value.map_or_else(|| "–".into(), |v| js::num(round_roll(v, self.dp, self.places)))
     }
 
     /// Where the listing's number sits against yours.
     pub fn tone(&self, value: Option<f64>) -> Option<Tone> {
         let yours = self.yours?;
-        let diff = round_roll(value?, self.dp) - yours;
+        let diff = round_roll(value?, self.dp, self.places) - yours;
         if diff == 0.0 {
             return None;
         }
@@ -670,10 +687,11 @@ pub struct Tone {
 /// This far from yours, as a share of it, gets the full colour.
 const FULL_AT: f64 = 0.05;
 
-pub(super) fn round_roll(value: f64, dp: bool) -> f64 {
-    let places = match value.abs() {
-        a if !dp || a >= 10.0 => 0,
-        a if a < 2.3 => 2,
+fn round_roll(value: f64, dp: bool, places: Option<u8>) -> f64 {
+    let places = match (places, value.abs()) {
+        (Some(n), _) => i32::from(n),
+        (None, a) if !dp || a >= 10.0 => 0,
+        (None, a) if a < 2.3 => 2,
         _ => 1,
     };
     let rounding = 10f64.powi(places);

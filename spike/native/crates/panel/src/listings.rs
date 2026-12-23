@@ -151,7 +151,8 @@ impl Panel {
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
-        let mut columns = cols::stat_columns(&rows);
+        let places: Vec<Option<u8>> = p.stats.iter().map(|s| s.head().roll.as_ref().and_then(|r| r.dp_places)).collect();
+        let mut columns = cols::stat_columns_with_places(&rows, &places);
         let added: Vec<AddedRow> = p.filters.added_mods.iter().map(|m| AddedRow {
             stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
             not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
@@ -303,7 +304,7 @@ impl Panel {
     }
 
     /// Says a word by the button, then takes it back.
-    fn say(&mut self, note: String, cx: &mut Context<Self>) {
+    fn say_there(&mut self, note: String, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
         let note: SharedString = note.into();
         l.note = Some(note.clone());
@@ -332,7 +333,7 @@ impl Panel {
             if !bulk { return all.len() >= currency::ENOUGH }
             rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
         });
-        self.after(job, |this, note, cx| if let Some(n) = note { this.say(n, cx) }, cx);
+        self.after(job, |this, note, cx| if let Some(n) = note { this.say_there(n, cx) }, cx);
     }
     fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
@@ -355,7 +356,7 @@ impl Panel {
         let job = l.search.load_more(MORE_PAGES, |_| false);
         self.after(job, |this, note, cx| {
             if let Some(l) = this.listings.as_mut() { l.loading_more = false }
-            if let Some(n) = note { this.say(n, cx) }
+            if let Some(n) = note { this.say_there(n, cx) }
         }, cx);
         cx.notify();
     }
@@ -370,9 +371,9 @@ impl Panel {
         self.after(job, move |this, note, cx| match note.as_deref() {
             Some("none") => {
                 if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
-                this.say(floor.none_new(), cx);
+                this.say_there(floor.none_new(), cx);
             }
-            Some(n) => this.say(n.into(), cx),
+            Some(n) => this.say_there(n.into(), cx),
             None => {}
         }, cx);
     }

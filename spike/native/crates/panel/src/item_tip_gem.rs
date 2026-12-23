@@ -1,0 +1,233 @@
+//! A listed PoE 2 gem, as the game's skill tooltip draws it: its numbers at the
+//! level and quality it is listed at, and a ring for each support socket.
+use super::text::*;
+use super::{GAP, MIN, data_file, keywords};
+use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
+use serde_json::Value;
+use std::rc::Rc;
+use std::sync::OnceLock;
+use woke_net::table::tip::gem_tip;
+use woke_ui::art;
+use woke_ui::theme::*;
+use woke_ui::widgets::picture;
+
+/// Narrower than a listing with tiers.
+const MAX: f32 = 432.;
+const LABEL_C: Rgba = c(0x7a9a95);
+const OTHER: Rgba = c(0xa3a3a3);
+const VALUE: Rgba = c(0xdedcd8);
+const MOD: Rgba = c(0x8e8cf0);
+const DESC: Rgba = c(0xb9af9c);
+const DIMMED: Rgba = c(0x848484);
+
+struct Texts { gems: Value, levels: Value }
+fn texts() -> &'static Texts {
+    static READ: OnceLock<Texts> = OnceLock::new();
+    READ.get_or_init(|| {
+        let read = |path: &str| data_file(path).and_then(|j| serde_json::from_str::<Value>(&j).ok()).unwrap_or_default();
+        Texts { gems: read("poe2/item-text.json")["gems"].take(), levels: read("poe2/gem-levels.json") }
+    })
+}
+
+pub fn is_gem(item: &Value) -> bool { gem_tip(item, None, None).is_some() }
+
+fn list<'a>(v: &'a Value) -> impl Iterator<Item = &'a str> { v.as_array().into_iter().flatten().filter_map(Value::as_str) }
+/// A number or text of the file as the page writes it.
+fn shown(v: &Value) -> Option<String> {
+    match v { Value::Null => None, Value::String(s) => (!s.is_empty()).then(|| s.clone()), v => Some(v.to_string()) }
+}
+
+/// Str, Dex and Int at a character level, from how the gem's requirement splits.
+fn attribute(level: f64, percent: i64) -> i64 {
+    let (a, b) = match percent { 100 => (1.7, 4.), 75 => (1.31, 4.1), 50 => (0.91, 4.), 25 => (0.48, 4.4), _ => return 0 };
+    let n = (level * a + b + 0.5).floor() as i64;
+    if n < 8 { 0 } else { n }
+}
+fn roman(mut n: i64) -> String {
+    let mut out = String::new();
+    for (v, s) in [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")] { while n >= v { out += s; n -= v } }
+    out
+}
+
+/// Where it comes from: the words, and the lowest uncut gem that cuts it.
+fn source(g: &Value) -> (String, Option<i64>) {
+    let tags: Vec<&str> = list(&g["tags"]).collect();
+    if tags.contains(&"Lineage") { return ("Lineage support: no uncut gem makes it. It drops from bosses, or trade for it".into(), None) }
+    let Some(tier) = g["tier"].as_i64() else { return ("No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list".into(), None) };
+    let kind = if g["class"] == "support" { "Support" } else if tags.contains(&"Persistent") && tags.contains(&"Buff") { "Spirit" } else { "Skill" };
+    (format!("Cut from an Uncut {kind} Gem of level {tier} or higher"), Some(tier))
+}
+
+pub struct GemView {
+    w: f32,
+    name: Rc<Rich>,
+    kind: Option<Rc<Rich>>,
+    icon: Option<String>,
+    /// The skill's picture, behind the text.
+    scene: Option<String>,
+    sockets: usize,
+    tier: Option<String>,
+    left: Vec<Rc<Rich>>,
+    /// Each with the tabs over it, if it has any.
+    sections: Vec<(Vec<String>, Vec<Rc<Rich>>)>,
+}
+
+impl GemView {
+    pub fn read(item: &Value, window: &Window) -> Option<GemView> {
+        let first = |name: &str, kind: u64| item["properties"].as_array()?.iter().find(|p| p["name"] == name || p["type"] == kind)?.pointer("/values/0/0")?.as_str();
+        // By name for the level: its type isn't the same on every gem.
+        let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
+        let texts = texts();
+        let g = texts.gems.get(&tip.name)?;
+        let l = &texts.levels["gems"][&tip.name];
+        let support = g["class"] == "support";
+        let variant = tip.variant.as_ref().map(|v| {
+            let mut n = v.trim_end_matches('c').split('/').map(|n| n.parse::<i64>().unwrap_or(0));
+            (n.next().unwrap_or(1), n.next().unwrap_or(0))
+        });
+        let (asked, quality) = variant.unwrap_or((1, 0));
+        let mut have: Vec<i64> = l["levels"].as_object().into_iter().flatten().filter_map(|(k, _)| k.parse().ok()).collect();
+        have.sort_unstable();
+        // The lowest it can be is its uncut gem's level.
+        let least = (have.len() > 1).then(|| have[have.len() - 1].min(have[0].max(g["tier"].as_i64().unwrap_or(1))));
+        let level = if variant.is_some() { Some(least.map_or(asked, |m| m.max(asked))) } else { least };
+        let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
+        let none = Value::Null;
+        let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
+        let table = if l["requires"].is_array() { &l["requires"] } else { &texts.levels["requires"] };
+        let needs = match (level, table.as_array()) {
+            (Some(n), Some(t)) if !support && !t.is_empty() && !l.is_null() => t[(n.max(0) as usize).min(t.len() - 1)].as_f64().unwrap_or(0.),
+            _ => g["level"].as_f64().unwrap_or(0.),
+        };
+
+        let kw = keywords(true);
+        let text = |s: &str, color: Rgba| kw.spans(s, LINE_FACE, color);
+        let room = MAX - 2. - 28.;
+        let mut rows: Vec<Vec<Span>> = vec![];
+        let tags: Vec<&str> = list(&g["tags"]).collect();
+        if tags.len() > 1 { rows.push(text(&tags[1..].join(", "), OTHER)) }
+        let attack = tags.contains(&"Attack");
+        let mut pair = |label: &str, value: String, color: Rgba| rows.push([text(&format!("{label}: "), LABEL_C), vec![span(value, LINE_FACE, color)]].concat());
+        if let Some(n) = level.filter(|_| !support) { pair("Level", n.to_string(), VALUE) }
+        if quality > 0 { pair("Quality", format!("+{quality}%"), MOD) }
+        if let Some(v) = shown(&row["reserve"]) { pair("Reservation", v, VALUE) }
+        if let Some(v) = shown(&row["cost"]) { pair("Cost", v, VALUE) }
+        // The first tab's own damage and crit take the place of the gem's.
+        let tabs = l["tabs"].as_array().filter(|t| t.len() > 1);
+        let tab = tabs.map_or(&none, |t| &t[0]);
+        let damage = at.and_then(|a| shown(&tab["damage"][a.to_string()]));
+        if attack {
+            if let Some(v) = shown(&row["speed"]) { pair("Attack Speed", format!("{v}% of base"), VALUE) }
+            if let Some(v) = shown(&row["damage"]).map(|v| damage.unwrap_or(v)) { pair("Attack Damage", format!("{v}%"), VALUE) }
+        } else if let Some(v) = shown(&l["cast"]).filter(|_| !support) { pair("Cast Time", format!("{v} sec"), VALUE) }
+        if let Some(v) = shown(&row["cooldown"]) { pair("Cooldown Time", format!("{v} sec"), VALUE) }
+        if let Some(v) = shown(&l["crit"]) { pair("Critical Hit Chance", format!("{}%", shown(&tab["crit"]).unwrap_or(v)), VALUE) }
+        let value = |s: String| span(s, LINE_FACE, VALUE);
+        if needs > 1. {
+            let mut line = [text("Requires: ", OTHER), vec![value(format!("Level {needs}"))]].concat();
+            for (split, name) in l["attributes"].as_array().filter(|_| !support).into_iter().flatten().zip(["Str", "Dex", "Int"]) {
+                let n = attribute(needs, split.as_i64().unwrap_or(0));
+                if n > 0 { line.extend([span(", ", LINE_FACE, OTHER), value(n.to_string()), span(format!(" {name}"), LINE_FACE, OTHER)]) }
+            }
+            rows.push(line);
+        }
+        let weapons: Vec<&str> = list(&l["weapons"]).collect();
+        if !weapons.is_empty() && !support { rows.push([text("Requires: ", OTHER), text(&weapons.join(", "), VALUE)].concat()) }
+        let left = rows.iter().map(|r| Rc::new(lay(r, LINE_FACE, room, true, window))).collect();
+
+        let mid = |spans: Vec<Span>| Rc::new(lay(&spans, LINE_FACE, room, false, window));
+        let mut sections: Vec<(Vec<String>, Vec<Rc<Rich>>)> = vec![];
+        if let Some(t) = g["text"].as_str() { sections.push((vec![], vec![Rc::new(lay(&kw.spans(t, DESC_FACE, DESC), DESC_FACE, room, false, window))])) }
+        let own: Vec<&str> = match at {
+            _ if tabs.is_none() => list(&l["static"]).chain(list(&row["lines"])).collect(),
+            Some(a) => list(&tab["static"]).chain(list(&tab["levels"][a.to_string()])).collect(),
+            None => list(&tab["static"]).collect(),
+        };
+        let names = tabs.into_iter().flatten().map(|t| shown(&t["name"]).unwrap_or_else(|| tip.name.clone())).collect::<Vec<_>>();
+        if !own.is_empty() { sections.push((names, own.iter().map(|t| mid(text(t, MOD))).collect())) }
+        if let (Some(a), true) = (at, level != at && level.is_some() && (list(&row["lines"]).next().is_some() || !row["cost"].is_null())) {
+            sections.push((vec![], vec![mid(text(&format!("Numbers at level {a}: the game data stops there"), DIMMED))]));
+        }
+        let quality_line = l["quality"].as_str();
+        if let Some(q) = quality_line { sections.push((vec![], vec![mid(text("Additional Effects From 20% Quality:", LABEL_C)), mid(text(q, MOD))])) }
+        if let Some(q) = l["altQuality"].as_str() {
+            let head = if quality_line.is_some() { "Gemling (Advanced Thaumaturgy):" } else { "Gemling (Advanced Thaumaturgy), 20% Quality:" };
+            sections.push((vec![], vec![mid(text(head, DIMMED)), mid(text(q, MOD))]));
+        }
+        let (words, tier) = source(g);
+        sections.push((vec![], vec![mid(text(&words, DIMMED))]));
+
+        // The app's pictures are named after the gem.
+        let slug = tip.name.split(|ch: char| !ch.is_ascii_alphanumeric()).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+        let picture = |dir: &str| Some(format!("{dir}/{slug}.webp")).filter(|p| art::image(p).is_some());
+        let left: Vec<Rc<Rich>> = left;
+        let icon = picture("poe2-skill-icons");
+        let name = Rc::new(lay(&[span(tip.name.as_str(), NAME_FACE, c(0x84c5bf))], NAME_FACE, MAX, true, window));
+        let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
+        let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
+        Some(GemView {
+            w: (inner + 2.).ceil().clamp(MIN, MAX), name, icon, scene: picture("poe2-gem-art"), left, sections,
+            kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, MAX, true, window))),
+            sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman),
+        })
+    }
+
+    fn head(&self) -> Div {
+        div().relative().flex().items_center().gap(px(10.)).min_h(px(76.)).pt(px(9.)).pb(px(9.)).pl(px(26.)).pr(px(14.))
+            .child(canvas(|_, _, _| (), |b: Bounds<Pixels>, _, w, _| if let Some(img) = art::image("item-frame/poe2/skill-title.png") {
+                // Cut at the tooltip's edge.
+                let wide = f32::from(b.size.width).min(755. * 76. / 118.);
+                let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
+                art::part(w, &img, (0., 0., wide * 118. / 76., 118.), art::rect(x, y, wide, 76.));
+            }).absolute().size_full())
+            .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
+                .child(div().absolute().size_full().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
+                .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
+            .child(div().relative().flex().flex_col().child(self.name.draw()).children(self.kind.iter().map(Rich::draw)))
+            .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
+            .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(5.)).size(px(24.)).flex().items_center().justify_center()
+                .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
+                .child(div().absolute().right(px(-2.)).bottom(px(-3.)).label(MD).line_height(px(13.)).text_color(c(0xffffff)).child(woke_ui::widgets::shaded(t.clone().into())))))
+    }
+}
+
+/// The game's tabs. A tooltip takes no clicks, so the first is the one shown.
+fn tab_row(names: &[String]) -> Div {
+    div().flex().justify_center().gap(px(3.)).mb(px(6.)).children(names.iter().enumerate().map(|(i, name)| {
+        let kind = if i == 0 { "active" } else { "inactive" };
+        div().relative().flex().flex_none().items_center().h(px(26.)).px(px(12.)).label(SM).text_color(if i == 0 { c(0xc8e8e0) } else { c(0x7d8f8a) })
+            .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
+                let get = |side: &str| art::image(&format!("item-frame/poe2/skill-tab-{kind}-{side}.png"));
+                let (Some(l), Some(m), Some(r)) = (get("left"), get("center"), get("right")) else { return };
+                let (x, y, wide, h) = (f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height));
+                let end = 9. * h / 29.;
+                art::tile(w, &m, b, (end, h), ((wide - end) / 2., 0.));
+                art::whole(w, &r, art::rect(x + wide - end, y, end, h));
+                art::whole(w, &l, art::rect(x, y, end, h));
+            }).absolute().size_full())
+            .child(div().relative().child(name.clone()))
+    }))
+}
+
+/// The green line between two sections.
+fn divider() -> impl IntoElement {
+    canvas(|_, _, _| (), |b: Bounds<Pixels>, _, w, _| if let Some(img) = art::image("item-frame/poe2/skill-divider.png") {
+        let wide = f32::from(b.size.width) * 0.92;
+        art::whole(w, &img, art::rect(f32::from(b.center().x) - wide / 2., f32::from(b.origin.y), wide, 2.));
+    }).absolute().top_0().left_0().w_full().h(px(2.))
+}
+
+impl Render for GemView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let block = || div().relative().flex().flex_col().px(px(14.)).py(px(5.));
+        let scene = self.scene.clone().and_then(|s| art::image(&s)).map(|img| {
+            let s = img.size(0);
+            let wide = (self.w - 2.) * 0.72;
+            gpui::img(img).absolute().top_0().right_0().w(px(wide)).h(px(wide * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6)
+        });
+        div().p(px(GAP)).child(super::Look::new(true, "").shell(self.w).children(scene).child(self.head())
+            .child(block().children(self.left.iter().map(Rich::draw)))
+            .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
+                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs))).children(lines.iter().map(Rich::draw)))))
+    }
+}

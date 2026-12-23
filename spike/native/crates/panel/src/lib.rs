@@ -1,24 +1,30 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
+mod details;
+mod edits;
 mod header;
+pub mod item_tip;
 mod list;
 mod listings;
+mod menu;
 mod numbers;
 mod row;
 mod slider;
 mod window;
 
-use gpui::{Bounds, Context, Entity, EventEmitter, Pixels, Point, ScrollHandle, Subscription, Window, prelude::*};
+use gpui::{Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, Window, prelude::*};
 use numbers::{Num, NumberBox};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 use woke_core::{GameData, ParsedItem};
-use woke_price::look::order::{Layout, Shown, layout};
+use woke_price::actions::{Edits, number};
+use woke_price::look::order::Layout;
 use woke_price::look::slider::End;
 use woke_price::*;
 use woke_ui::art::Set;
 use woke_ui::text_input::{Field, FieldEvent};
 
+pub use edits::Kit;
 pub use listings::Market;
 pub use window::WIDTH;
 
@@ -28,8 +34,8 @@ pub enum PanelEvent {
 
 /// What the mouse is doing while a button is held.
 enum Drag {
-    /// Sideways over a number: a step each 8 px.
-    Number { target: NumberBox, from: Point<Pixels>, start: f64, steps: i32, moved: bool },
+    /// Sideways over a number.
+    Number { target: NumberBox, from: Point<Pixels>, start: f64, drag: number::Drag },
     /// An end of a roll bar.
     Slide { row: RowId, end: End, track: Bounds<Pixels> },
     /// Down the rows, ticking or unticking each.
@@ -37,15 +43,25 @@ enum Drag {
 }
 
 pub struct Panel {
+    kit: Arc<Kit>,
     data: Arc<GameData>,
     item: Arc<ParsedItem>,
     presets: Presets,
     title: String,
-    shown: Shown,
+    /// What the clicks so far have to put back.
+    edits: Edits,
+    hidden_too: bool,
     layout: Layout,
+    facts: edits::Facts,
     list_open: bool,
-    /// The rows "All" unticked, for its next click.
-    unticked: Vec<RowId>,
+    /// "Mod details".
+    details: bool,
+    /// The ticks and boxes "By value" left.
+    by_value: Option<Vec<edits::Tick>>,
+    menu: Option<menu::Menu>,
+    menu_focus: FocusHandle,
+    note: Option<SharedString>,
+    note_gone: Option<Task<()>>,
     /// Which level the one level chip shows, with both to pick from.
     level: Num,
     /// How far each number of the header goes.
@@ -60,10 +76,11 @@ pub struct Panel {
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
-    pub fn new(data: Arc<GameData>, check: Check, title: String, _: &mut Context<Self>) -> Panel {
+    pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let mut panel = Panel {
-            data, item: check.item, presets: check.presets, title, shown: Shown::default(), layout: Layout::default(),
-            list_open: true, unticked: Vec::new(), level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
+            data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
+            hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
+            menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None,
         };
         panel.ceilings = panel.start_ceilings();
@@ -101,64 +118,6 @@ impl Panel {
             if s.head().id == id { return Some(s.head_mut()) }
             match s { FilterOrGroup::Group(g) => g.stats.iter_mut().find(|r| r.id == id), _ => None }
         })
-    }
-
-    fn lay_out(&mut self) {
-        self.layout = layout(&self.data, &self.item, self.stats(), &self.shown);
-    }
-    /// After any change to the check.
-    fn changed(&mut self, cx: &mut Context<Self>) {
-        self.lay_out();
-        cx.notify();
-    }
-
-    fn tick(&mut self, id: RowId, on: bool, cx: &mut Context<Self>) {
-        if let Some(r) = self.row_mut(id) { r.disabled = !on }
-        self.changed(cx);
-    }
-    fn toggle(&mut self, id: RowId, cx: &mut Context<Self>) {
-        let on = self.row(id).is_some_and(|r| r.disabled);
-        self.tick(id, on, cx);
-    }
-    /// Ticks this row alone.
-    fn only(&mut self, id: RowId, cx: &mut Context<Self>) {
-        for s in &mut self.preset_mut().stats {
-            let head = s.head_mut();
-            head.disabled = head.id != id;
-        }
-        self.changed(cx);
-    }
-    /// A tile of the header: its row opens under the tiles, after those picked before it.
-    fn pick_tile(&mut self, id: RowId, cx: &mut Context<Self>) {
-        self.shown.picked.retain(|p| *p != id);
-        let Some(row) = self.row_mut(id) else { return };
-        row.disabled = !row.disabled;
-        if !row.disabled {
-            woke_price::look::tiles::pick_fixed(row);
-            self.shown.picked.push(id);
-        }
-        self.changed(cx);
-    }
-
-    /// Rows the "All" box counts: not the ones kept out of the way.
-    fn countable(&self) -> impl Iterator<Item = &StatFilter> {
-        self.stats().iter().map(FilterOrGroup::head).filter(|r| !woke_price::look::order::is_socket_box(r))
-    }
-    fn toggle_all(&mut self, cx: &mut Context<Self>) {
-        let on: Vec<RowId> = self.countable().filter(|r| !r.disabled).map(|r| r.id).collect();
-        let back: HashSet<RowId> = if !on.is_empty() {
-            self.unticked = on;
-            HashSet::new()
-        } else if !self.unticked.is_empty() {
-            std::mem::take(&mut self.unticked).into_iter().collect()
-        } else {
-            self.countable().filter(|r| r.hidden.is_none()).map(|r| r.id).collect()
-        };
-        for s in &mut self.preset_mut().stats {
-            let head = s.head_mut();
-            if !woke_price::look::order::is_socket_box(head) { head.disabled = !back.contains(&head.id) }
-        }
-        self.changed(cx);
     }
 
     /// The box for a number, made on first use and kept in step with the check.

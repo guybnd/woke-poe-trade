@@ -41,7 +41,7 @@ pub fn run(args: &[String]) {
                 let read = ms(t.elapsed());
                 let shots = shots.clone();
                 win.update(cx, |view, w, cx| {
-                    let panel = cx.new(|cx| Panel::new(books.data.clone(), check, "Standard".into(), cx));
+                    let panel = cx.new(|cx| Panel::new(books.kit.clone(), check, "Standard".into(), cx));
                     view.downcast::<Holder>().unwrap().update(cx, |h, cx| { h.0 = Some(panel); cx.notify() });
                     w.draw(cx).clear(cx);
                     let drawn = ms(t.elapsed());

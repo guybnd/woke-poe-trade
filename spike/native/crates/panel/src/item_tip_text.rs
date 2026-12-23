@@ -1,0 +1,236 @@
+//! A tooltip's text: lines of mixed faces and sizes, laid out the way the page
+//! lays out inline text, with the words that carry meaning in their colour and
+//! the game's keywords underlined.
+use gpui::{App, Bounds, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, TextAlign, TextRun, Window, canvas, fill, font, point, prelude::*, px, size};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_ui::theme::*;
+
+#[derive(Clone, Copy)]
+pub struct Face {
+    pub family: &'static str,
+    pub size: f32,
+    pub weight: FontWeight,
+    pub italic: bool,
+    /// The line's height for each unit of size; 0 takes no room, as a raised number.
+    pub lead: f32,
+    pub rise: f32,
+}
+const fn face(family: &'static str, size: f32, weight: FontWeight) -> Face {
+    Face { family, size, weight, italic: false, lead: 1.25, rise: 0. }
+}
+pub const LINE_FACE: Face = face(LABEL, 15., FontWeight::NORMAL);
+pub const NAME_FACE: Face = face(LABEL, 18., FontWeight::NORMAL);
+pub const HEADING_FACE: Face = face(LABEL, 13., FontWeight::NORMAL);
+pub const FOOT_FACE: Face = face(BODY, 11.5, FontWeight::NORMAL);
+pub const NUMBER_FACE: Face = face(NUM, 13., FontWeight::SEMIBOLD);
+pub const RANGE_FACE: Face = face(NUM, 13., FontWeight::NORMAL);
+pub const RAW_FACE: Face = Face { lead: 0., rise: 5., ..face(NUM, 11., FontWeight::NORMAL) };
+pub const DESC_FACE: Face = Face { italic: true, ..face(BODY, 15., FontWeight::NORMAL) };
+
+impl Face {
+    fn font(self) -> Font {
+        let mut f = font(self.family);
+        f.weight = self.weight;
+        f.style = if self.italic { FontStyle::Italic } else { FontStyle::Normal };
+        if self.family == NUM { f.features = FontFeatures(Arc::new(vec![("tnum".into(), 1)])) }
+        f.fallbacks = Some(FontFallbacks::from_fonts(vec![NUM.into()]));
+        f
+    }
+}
+
+#[derive(Clone)]
+pub struct Span {
+    pub text: String,
+    pub face: Face,
+    pub color: Hsla,
+    pub under: Option<Hsla>,
+}
+pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
+    Span { text: text.into(), face, color: color.into(), under: None }
+}
+
+struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla> }
+
+/// Shaped and broken into lines, ready to paint.
+pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg> }
+
+fn shape(s: &Span, text: &str, window: &Window) -> ShapedLine {
+    let run = TextRun { len: text.len(), font: s.face.font(), color: s.color, background_color: None, underline: None, strikethrough: None };
+    window.text_system().shape_line(SharedString::from(text.to_string()), px(s.face.size), &[run], None)
+}
+
+/// Lays the spans out in at most `max` px, each line in the middle or at the left.
+pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -> Rich {
+    // Each line as pieces of the spans.
+    let mut lines: Vec<Vec<(usize, String)>> = vec![vec![]];
+    let whole: f32 = spans.iter().map(|s| f32::from(shape(s, &s.text.replace('\n', " "), window).width)).sum();
+    let wraps = whole > max;
+    let mut x = 0.;
+    let mut word: Vec<(usize, String)> = vec![];
+    let mut word_w = 0.;
+    // A word can run over several spans ("+" "111" "(86-145)"), and moves whole.
+    let place = |lines: &mut Vec<Vec<(usize, String)>>, word: &mut Vec<(usize, String)>, word_w: &mut f32, x: &mut f32| {
+        let bare = word.last().map_or(0., |(i, t)| if t.ends_with(' ') { f32::from(shape(&spans[*i], " ", window).width) } else { 0. });
+        if wraps && *x > 0. && *x + *word_w - bare > max {
+            lines.push(vec![]);
+            *x = 0.;
+        }
+        *x += *word_w;
+        *word_w = 0.;
+        let line = lines.last_mut().unwrap();
+        for (i, t) in word.drain(..) {
+            match line.last_mut() {
+                Some(l) if l.0 == i => l.1.push_str(&t),
+                _ => line.push((i, t)),
+            }
+        }
+    };
+    for (i, s) in spans.iter().enumerate() {
+        for (n, hard) in s.text.split('\n').enumerate() {
+            if n > 0 {
+                place(&mut lines, &mut word, &mut word_w, &mut x);
+                lines.push(vec![]);
+                x = 0.;
+            }
+            for piece in hard.split_inclusive(' ') {
+                if wraps { word_w += f32::from(shape(s, piece, window).width) }
+                word.push((i, piece.into()));
+                if piece.ends_with(' ') { place(&mut lines, &mut word, &mut word_w, &mut x) }
+            }
+        }
+    }
+    place(&mut lines, &mut word, &mut word_w, &mut x);
+
+    let metrics = |f: Face, l: &ShapedLine| {
+        let (up, down) = (f32::from(l.ascent), f32::from(l.descent));
+        if f.lead == 0. { return (0., 0.) }
+        let half = (f.size * f.lead - up - down) / 2.;
+        (up + half + f.rise, down + half - f.rise)
+    };
+    let base = metrics(strut, &shape(&span("x", strut, FG), "x", window));
+    let mut rows = vec![];
+    let (mut y, mut w) = (0., 0f32);
+    for mut line in lines {
+        if let Some(last) = line.last_mut() { last.1.truncate(last.1.trim_end().len()) }
+        let shaped: Vec<_> = line.iter().filter(|(_, t)| !t.is_empty()).map(|(i, t)| (*i, shape(&spans[*i], t, window))).collect();
+        let (up, down) = shaped.iter().fold(base, |(u, d), (i, l)| { let m = metrics(spans[*i].face, l); (u.max(m.0), d.max(m.1)) });
+        let width: f32 = shaped.iter().map(|(_, l)| f32::from(l.width)).sum();
+        w = w.max(width);
+        rows.push((shaped, width, y + up));
+        y += up + down;
+    }
+    if rows.len() > 1 && wraps { w = max }
+    let mut segs = vec![];
+    for (shaped, width, baseline) in rows {
+        let mut x = if left { 0. } else { (w - width) / 2. };
+        for (i, line) in shaped {
+            let width = f32::from(line.width);
+            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under });
+            x += width;
+        }
+    }
+    Rich { w, h: y, segs }
+}
+
+impl Rich {
+    fn paint(&self, b: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let k = window.scale_factor();
+        let snap = |v: Pixels| px((f32::from(v) * k).round() / k);
+        for s in &self.segs {
+            let baseline = snap(b.origin.y + px(s.baseline));
+            let x = b.origin.x + px(s.x);
+            if let Some(color) = s.under {
+                window.paint_quad(fill(Bounds::new(point(x, baseline + px(2.)), size(px(s.width), px(1.))), color));
+            }
+            let _ = s.line.paint(point(x, baseline - s.line.ascent), s.line.ascent + s.line.descent, TextAlign::Left, None, window, cx);
+        }
+    }
+    pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> {
+        let rich = self.clone();
+        canvas(|_, _, _| (), move |b, _, w, cx| rich.paint(b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
+    }
+}
+
+// ---- words ----
+
+const WORDS: [(&str, u32); 8] = [("Fire", 0xe05a3a), ("Cold", 0x5aa8e8), ("Lightning", 0xe8c84a), ("Chaos", 0xc060c8),
+    ("Physical", 0xc8c0b0), ("Life", 0xe0605a), ("Mana", 0x6e8ef0), ("Energy Shield", 0x78c8d0)];
+/// Ailments: a stem, the endings it may have, and its element's colour.
+const AILMENTS: [(&str, &[&str], u32); 9] = [
+    ("Ignit", &["ed", "es", "ing", "ion", "e"], 0xe05a3a), ("Scorch", &["ed", "es", "ing", ""], 0xe05a3a),
+    ("Shock", &["ed", "ing", "s", ""], 0xe8c84a), ("Electrocut", &["ed", "es", "ion", "e"], 0xe8c84a),
+    ("Freez", &["ed", "es", "ing", "e"], 0x5aa8e8), ("Frozen", &[""], 0x5aa8e8), ("Chill", &["ed", "ing", "s", ""], 0x5aa8e8),
+    ("Poison", &["ous", "ed", "s", ""], 0x7cc060), ("Bleed", &["ing", "s", ""], 0xd0584a)];
+const BUFF: Rgba = c(0xe2c77e);
+const BUFFS: [&str; 13] = ["Onslaught", "ArcaneSurge", "Tailwind", "Rage", "Lucky", "Unlucky", "LowLife", "Surge", "StormSurge", "Empowered", "EmpoweredSpell", "Intangibility", "Toughness"];
+
+fn is_word(ch: char) -> bool { ch.is_ascii_alphanumeric() || ch == '_' }
+
+/// The coloured word at the start of `rest`.
+fn coloured(rest: &str) -> Option<(usize, u32)> {
+    let ends = |n: usize| !rest[n..].starts_with(is_word);
+    if let Some((w, c)) = WORDS.iter().find(|(w, _)| rest.starts_with(w) && ends(w.len())) { return Some((w.len(), *c)) }
+    AILMENTS.iter().find_map(|(stem, tails, c)| {
+        let tail = rest.strip_prefix(stem)?;
+        tails.iter().find(|t| tail.starts_with(**t) && ends(stem.len() + t.len())).map(|t| (stem.len() + t.len(), *c))
+    })
+}
+
+fn words(text: &str, face: Face, color: Rgba, under: Option<Hsla>, out: &mut Vec<Span>) {
+    let mut push = |t: &str, c: Rgba| if !t.is_empty() { out.push(Span { under, ..span(t, face, c) }) };
+    let (mut from, mut at) = (0, 0);
+    while at < text.len() {
+        let hit = if text[..at].ends_with(is_word) { None } else { coloured(&text[at..]) };
+        if let Some((len, hex)) = hit {
+            push(&text[from..at], color);
+            push(&text[at..at + len], c(hex));
+            at += len;
+            from = at;
+        } else {
+            at += text[at..].chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    push(&text[from..], color);
+}
+
+/// The phrases the game links in its tooltips (keywords.json).
+#[derive(Default)]
+pub struct Keywords(HashMap<char, Vec<(String, bool)>>);
+
+impl Keywords {
+    pub fn read(json: &str) -> Option<Keywords> {
+        let file: serde_json::Value = serde_json::from_str(json).ok()?;
+        let mut by: HashMap<char, Vec<(String, bool)>> = HashMap::new();
+        for p in file.get("p")?.as_array()? {
+            let (Some(phrase), Some(id)) = (p[0].as_str(), p[1].as_str()) else { continue };
+            if let Some(first) = phrase.chars().next() { by.entry(first).or_default().push((phrase.into(), BUFFS.contains(&id))) }
+        }
+        // Longest first, so "Critical Hit" wins over "Critical".
+        for list in by.values_mut() { list.sort_by_key(|p| std::cmp::Reverse(p.0.encode_utf16().count())) }
+        Some(Keywords(by))
+    }
+
+    /// Item text as the tooltip draws it: keywords underlined, words coloured.
+    pub fn spans(&self, text: &str, face: Face, color: Rgba) -> Vec<Span> {
+        let joins = |ch: char| is_word(ch) || ch == '\'' || ch == '-';
+        let mut out = vec![];
+        let (mut from, mut at) = (0, 0);
+        while at < text.len() {
+            let ch = text[at..].chars().next().unwrap();
+            let hit = if text[..at].ends_with(joins) { None } else {
+                self.0.get(&ch).and_then(|l| l.iter().find(|(p, _)| text[at..].starts_with(p.as_str()) && !text[at + p.len()..].starts_with(joins)))
+            };
+            let Some((phrase, buff)) = hit else { at += ch.len_utf8(); continue };
+            words(&text[from..at], face, color, None, &mut out);
+            let own = if *buff { BUFF } else { color };
+            let under = Some(Hsla::from(Rgba { a: own.a * 0.7, ..own }));
+            if *buff { out.push(Span { under, ..span(phrase.as_str(), face, own) }) } else { words(phrase, face, own, under, &mut out) }
+            at += phrase.len();
+            from = at;
+        }
+        words(&text[from..], face, color, None, &mut out);
+        out
+    }
+}

@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
-use woke_panel::{Market, Panel, PanelEvent};
+use woke_panel::{Kit, Market, Panel, PanelEvent};
+use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 
@@ -24,17 +25,25 @@ const SIDE_PANEL: f32 = 986. / 1600.;
 actions!(overlay, [Escape]);
 
 /// One game's items and mods, read once.
-pub struct Books { pub data: Arc<GameData>, pub tables: Tables }
+pub struct Books { pub kit: Arc<Kit> }
 impl Books {
     pub fn read(game: Game) -> Result<Books, String> {
         let data = GameData::load(&paths::data(), game).map_err(|e| format!("{e:?}"))?;
         let tables = Tables::load(&paths::data().join("data"), game).map_err(|e| format!("{e:?}"))?;
-        Ok(Books { data: Arc::new(data), tables })
+        Ok(Books { kit: Arc::new(Kit::new(Arc::new(data), tables, &paths::kept().join(if game == Game::Poe2 { "poe2" } else { "poe1" }))) })
+    }
+    /// The mod tiers, for the menu and the wheel. Half the reading time, so not before "ready".
+    pub fn read_tiers(&self) -> Result<(), String> {
+        let game = if self.kit.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
+        let tiers = Tiers::load(&paths::data().join("data"), game).map_err(|e| format!("{e:?}"))?;
+        let _ = self.kit.tiers.set(tiers);
+        Ok(())
     }
     /// The item text as an open check.
     pub fn check(&self, text: &str, league: &str) -> Result<Check, String> {
-        let item = woke_core::parse(&self.data, text).map_err(|e| e.as_str().to_string())?;
-        let presets = create_presets(&self.data, &self.tables, &item, &Options::new(league)).map_err(|e| e.to_string())?;
+        let item = woke_core::parse(&self.kit.data, text).map_err(|e| e.as_str().to_string())?;
+        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &Options::new(league)).map_err(|e| e.to_string())?;
+        for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
         Ok(Check { item: Arc::new(item), presets })
     }
 }
@@ -104,6 +113,10 @@ impl Overlay {
                 if this.open.as_ref().is_some_and(|o| o.fade.is_none()) { this.open = None }
                 this.say("ready".into());
                 cx.notify();
+                if let Some(b) = this.books.clone() {
+                    let tiers = cx.background_spawn(async move { b.read_tiers() });
+                    cx.spawn(async move |this, cx| if let Err(e) = tiers.await { let _ = this.update(cx, |this, _| this.say(format!("tiers: {e}"))); }).detach();
+                }
             });
         }).detach();
     }
@@ -137,7 +150,7 @@ impl Overlay {
         let Some(books) = self.books.clone().filter(|_| self.open.is_none()) else { return false };
         let text = if game == Game::Poe2 { include_str!("warm-poe2.txt") } else { include_str!("warm-poe1.txt") }.replace('\r', "");
         let Ok(check) = books.check(&text, &self.league) else { return false };
-        let panel = cx.new(|cx| Panel::new(books.data.clone(), check, self.league.clone(), cx));
+        let panel = cx.new(|cx| Panel::new(books.kit.clone(), check, self.league.clone(), cx));
         let events = cx.subscribe(&panel, |_, _, _, _| ());
         self.open = Some(Open { panel, right: false, fade: None, _events: events });
         cx.notify();
@@ -154,7 +167,7 @@ impl Overlay {
         let league = self.league.clone();
         let market = self.market.clone();
         let panel = cx.new(|cx| {
-            let mut panel = Panel::new(books.data.clone(), check, league, cx);
+            let mut panel = Panel::new(books.kit.clone(), check, league, cx);
             if let Some(m) = market { panel = panel.with_market(m) }
             if panel.searches_itself() { panel.search(false, false, cx) }
             panel

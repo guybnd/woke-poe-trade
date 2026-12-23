@@ -1,0 +1,38 @@
+//! `woke-app draw <poe1|poe2> <item.txt> <out.png> <height> [step ...]`: one check drawn off
+//! screen after the steps (see `Panel::show`). Asks no site.
+use crate::overlay::Books;
+use crate::paths;
+use gpui::*;
+use std::time::Duration;
+use woke_core::Game;
+use woke_panel::Panel;
+
+pub fn run(args: &[String]) {
+    let game = if args[0] == "poe2" { Game::Poe2 } else { Game::Poe1 };
+    let (file, out, steps) = (args[1].clone(), args[2].clone(), args[4..].to_vec());
+    let full = size(px(woke_panel::WIDTH), px(args[3].parse().unwrap_or(1000.)));
+    gpui_platform::application().run(move |cx| {
+        woke_ui::init(&paths::assets(), cx);
+        let books = Books::read(game).expect("data");
+        books.read_tiers().expect("tiers");
+        let text = std::fs::read_to_string(&file).expect("item file").replace("\r\n", "\n");
+        let check = books.check(&text, "Standard").expect("item");
+        let opening = cx.open_window(WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
+            titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
+        }, move |_, cx| cx.new(|cx| Panel::new(books.kit.clone(), check, "Standard".into(), cx)));
+        cx.spawn(async move |cx| {
+            let win = opening.await.unwrap();
+            win.update(cx, |p, w, cx| { w.resize(full); for s in &steps { p.show(s, cx) } }).unwrap();
+            cx.background_executor().timer(Duration::from_millis(100)).await;
+            let any: AnyWindowHandle = win.into();
+            any.update(cx, |_, w, cx| {
+                w.draw(cx).clear(cx);
+                #[cfg(feature = "shots")]
+                w.render_to_image().unwrap().save(&out).unwrap();
+                let _ = &out;
+            }).unwrap();
+            cx.update(|cx| cx.quit());
+        }).detach();
+    });
+}

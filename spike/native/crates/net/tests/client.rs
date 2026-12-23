@@ -1,0 +1,340 @@
+//! The client against a stand-in site and a clock the tests move.
+
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use woke_net::client::{Clock, Search};
+use woke_net::http::{Headers, Request, Response, Transport};
+use woke_net::prices::book::Query;
+use woke_net::prices::history::{History, NinjaItem};
+use woke_net::prices::store::Prices;
+use woke_net::prices::unid::{Next, Quote, Quotes};
+use woke_net::trade::bulk::BulkQuery;
+use woke_net::trade::search::{ListingQuery, ListingSearch, View};
+use woke_net::{Client, ClientOptions};
+
+const START: f64 = 1_797_854_400_000.0;
+
+/// Sleeping moves it; nothing really waits.
+#[derive(Clone, Default)]
+struct FakeClock(Arc<AtomicU64>);
+impl FakeClock {
+    fn forward(&self, ms: u64) {
+        self.0.fetch_add(ms, Ordering::SeqCst);
+    }
+}
+impl Clock for FakeClock {
+    fn now(&self) -> f64 {
+        self.0.load(Ordering::SeqCst) as f64
+    }
+    fn wall(&self) -> f64 {
+        START + self.now()
+    }
+    fn sleep(&self, ms: f64) {
+        self.forward(ms.ceil() as u64);
+        std::thread::yield_now();
+    }
+}
+
+type Answer = Box<dyn Fn(&Request) -> Response + Send + Sync>;
+
+#[derive(Clone)]
+struct Site {
+    asked: Arc<Mutex<Vec<String>>>,
+    answer: Arc<Mutex<Answer>>,
+}
+impl Site {
+    fn answers(&self, f: impl Fn(&Request) -> Response + Send + Sync + 'static) {
+        *self.answer.lock().unwrap() = Box::new(f);
+    }
+    fn asked(&self) -> Vec<String> {
+        self.asked.lock().unwrap().clone()
+    }
+    fn count(&self, part: &str) -> usize {
+        self.asked().iter().filter(|p| p.contains(part)).count()
+    }
+}
+impl Transport for Site {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        self.asked.lock().unwrap().push(format!("{}{}", req.host, req.path));
+        Ok(self.answer.lock().unwrap()(req))
+    }
+}
+
+fn ok(body: Value) -> Response {
+    // Loose limits, so only the first request is held to one in five seconds.
+    let headers = [("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:10:60"), ("X-Rate-Limit-Ip-State", "1:10:0")];
+    Response { status: 200, headers: Headers::new(headers), body: body.to_string().into_bytes() }
+}
+fn refused(seconds: &str) -> Response {
+    Response { status: 429, headers: Headers::new([("Retry-After", seconds)]), body: b"{}".to_vec() }
+}
+
+fn rig(poe2: bool) -> (Client, Site, FakeClock) {
+    let site = Site { asked: Arc::default(), answer: Arc::new(Mutex::new(Box::new(|_| ok(json!({}))))) };
+    let clock = FakeClock::default();
+    let options = ClientOptions { poe2, ..Default::default() };
+    (Client::with(options, Box::new(site.clone()), Box::new(clock.clone())), site, clock)
+}
+
+/// A search of `ids` listings, each from its own seller unless `sellers` caps them.
+fn trade_site(ids: usize, sellers: usize) -> impl Fn(&Request) -> Response + Send + Sync {
+    move |req| {
+        if req.body.is_some() {
+            return ok(json!({ "id": "Q", "total": ids + 5, "result": (0..ids).map(|i| format!("i{i}")).collect::<Vec<_>>() }));
+        }
+        let list = req.path.split("/fetch/").nth(1).and_then(|p| p.split('?').next()).unwrap_or("");
+        let result: Vec<Value> = list
+            .split(',')
+            .map(|id| {
+                let n: usize = id[1..].parse().unwrap();
+                json!({ "id": id, "item": { "ilvl": 80 }, "listing": {
+                    "indexed": "2026-12-21T11:00:00Z",
+                    "price": { "amount": n + 1, "currency": "chaos" },
+                    "account": { "name": format!("s{}", n % sellers), "lastCharacterName": "c", "online": {} }
+                } })
+            })
+            .collect();
+        ok(json!({ "result": result }))
+    }
+}
+
+fn query(item: u64, name: &str) -> ListingQuery {
+    ListingQuery {
+        search: Search { body: json!({ "query": { "name": name } }), league: "Covens".into(), ..Default::default() },
+        item,
+        currency: None,
+        collapse_merchant: true,
+        same: Arc::new(|_, _| true),
+    }
+}
+
+fn until<T>(what: &str, mut get: impl FnMut() -> Option<T>) -> T {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end {
+        if let Some(v) = get() {
+            return v;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    panic!("never: {what}");
+}
+fn settled(s: &ListingSearch) -> View {
+    until("the search ends", || Some(s.view()).filter(|v| !v.fetching))
+}
+
+struct Folder(PathBuf);
+impl Folder {
+    fn new(name: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("woke-net-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        Folder(dir)
+    }
+}
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn opens_with_two_pages_and_loads_more_on_a_click() {
+    let (client, site, _) = rig(false);
+    site.answers(trade_site(45, 1000));
+    let s = ListingSearch::new(&client, || {});
+    s.search(query(1, "a"));
+    let v = settled(&s);
+    assert_eq!((v.listings.len(), v.more_pages, v.left_to_load, v.source_capped), (20, true, 25, true), "{:?}", v.error);
+    assert_eq!(v.listings.iter().map(|l| l.price_amount).collect::<Vec<_>>(), (1..=20).map(f64::from).collect::<Vec<_>>());
+
+    assert_eq!(s.load_more(2, |_| false).wait(), Ok(None));
+    let v = settled(&s);
+    assert_eq!((v.listings.len(), v.left_to_load), (40, 5));
+    assert_eq!(s.load_more(2, |_| false).wait(), Ok(None));
+    assert_eq!((settled(&s).listings.len(), settled(&s).more_pages), (45, false));
+    assert_eq!((site.count("/search/"), site.count("/fetch/")), (1, 5));
+
+    // The same search again: kept answers, nothing sent.
+    s.search(query(1, "a"));
+    assert_eq!(settled(&s).listings.len(), 20);
+    assert_eq!(site.asked().len(), 6);
+}
+
+#[test]
+fn keeps_loading_while_few_rows_show() {
+    let (client, site, _) = rig(false);
+    // One seller, listing the same thing again and again.
+    site.answers(trade_site(60, 1));
+    let s = ListingSearch::new(&client, || {});
+    s.search(query(1, "a"));
+    assert_eq!(settled(&s).listings.len(), 60);
+    assert_eq!(s.grouped().len(), 1);
+}
+
+#[test]
+fn a_wait_keeps_this_items_listings() {
+    let (client, site, clock) = rig(false);
+    site.answers(trade_site(20, 1000));
+    let s = ListingSearch::new(&client, || {});
+    s.search(query(1, "a"));
+    assert_eq!(settled(&s).listings.len(), 20);
+    clock.forward(60_000);
+
+    site.answers(|_| refused("30"));
+    s.search(query(1, "b"));
+    let v = settled(&s);
+    assert_eq!(v.limit_wait.as_deref(), Some("Retry after 30 seconds"));
+    assert_eq!((v.listings.len(), v.limit_old, v.error), (20, true, None));
+    let sent = site.asked().len();
+
+    // Another item: nothing of the first one's comes back, and nothing is sent.
+    s.search(query(2, "c"));
+    let v = settled(&s);
+    assert!(v.limit_wait.is_some() && v.listings.is_empty());
+    assert_eq!(site.asked().len(), sent);
+
+    clock.forward(31_000);
+    site.answers(trade_site(20, 1000));
+    s.search(query(2, "c"));
+    let v = settled(&s);
+    assert_eq!((v.listings.len(), v.limit_wait, v.limit_old), (20, None, false));
+}
+
+#[test]
+fn the_sites_own_error_shows() {
+    let (client, site, _) = rig(false);
+    site.answers(|_| ok(json!({ "error": { "code": 2, "message": "Invalid query" } })));
+    let s = ListingSearch::new(&client, || {});
+    s.search(query(1, "a"));
+    assert_eq!(settled(&s).error.as_deref(), Some("Invalid query"));
+}
+
+#[test]
+fn pricier_adds_what_is_new() {
+    let (client, site, _) = rig(true);
+    site.answers(trade_site(10, 1000));
+    let s = ListingSearch::new(&client, || {});
+    s.search(query(1, "a"));
+    assert_eq!(settled(&s).listings.len(), 10);
+    assert_eq!(s.load_pricier(query(1, "a"), 10.0).wait(), Ok(Some("none".into())));
+    site.answers(trade_site(16, 1000));
+    assert_eq!(s.load_pricier(query(1, "a"), 11.0).wait(), Ok(None));
+    assert_eq!(settled(&s).listings.len(), 16);
+    assert!(site.asked().iter().all(|p| p.starts_with("www.pathofexile.com/api/trade2/")));
+}
+
+#[test]
+fn a_replaced_bulk_search_is_not_sent() {
+    let (client, site, _) = rig(false);
+    // Tight limits: the second waits its turn behind the first.
+    site.answers(|_| {
+        let headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "1:5:60"), ("X-Rate-Limit-Ip-State", "1:5:0")]);
+        Response { status: 200, headers, body: json!({ "id": "Q", "total": 0, "result": {} }).to_string().into_bytes() }
+    });
+    let q = |want: &str| BulkQuery { want: want.into(), have: vec!["chaos".into()], league: "Covens".into(), ..Default::default() };
+    assert!(client.bulk(q("a"), false).wait().is_ok());
+    let now = client.bulk(q("b"), false).wait().unwrap_err();
+    assert!(now.starts_with("Retry after "), "{now}");
+    let held = client.bulk(q("c"), true);
+    held.cancel();
+    let _ = held.wait();
+    assert!(site.count("/exchange/") <= 2);
+    // An app's own search waits instead of failing.
+    assert!(client.bulk(q("d"), true).wait().is_ok());
+}
+
+const BLOB: &str = r#"{"currencyOverviews":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":180,"graph":[0,1,2,2,3,4,5]}]}],"itemOverviews":[]}"#;
+
+#[test]
+fn prices_load_and_outlive_a_failure() {
+    let (client, site, clock) = rig(false);
+    let dir = Folder::new("prices");
+    let text = |_: &Request| Response { status: 200, headers: Headers::default(), body: BLOB.as_bytes().to_vec() };
+    site.answers(text);
+    let p = Prices::new(&client, dir.0.clone(), dir.0.clone(), || {});
+    p.want();
+    p.set_league(Some("Covens"), false);
+    until("prices", || p.book().divine);
+    until("loaded", || (!p.is_loading()).then_some(()));
+    assert_eq!(p.book().find(&Query::item("Divine Orb")).map(|f| f.row.chaos), Some(180.0));
+    p.want();
+    assert_eq!(site.asked().len(), 1, "fresh prices are not asked for again");
+
+    clock.forward(32 * 60_000);
+    site.answers(|_| Response { status: 503, ..Default::default() });
+    p.want();
+    until("the second download", || (site.asked().len() == 2 && !p.is_loading()).then_some(()));
+    assert_eq!(p.book().divine, Some(180.0));
+    p.want();
+    assert_eq!(site.asked().len(), 2, "a failure waits a minute");
+
+    p.set_league(Some("Standard"), false);
+    assert_eq!(p.book().divine, None, "another league's prices go at once");
+    p.set_league(None, false);
+    until("idle", || p.book().is_empty().then_some(()));
+}
+
+#[test]
+fn daily_history_is_asked_for_once_a_day() {
+    let (client, site, clock) = rig(false);
+    let dir = Folder::new("history");
+    let h = History::new(&client, &dir.0);
+    let item = |id: &str| NinjaItem { league: "Covens".into(), kind: "UniqueArmour".into(), id: id.into(), poe2: false };
+    site.answers(|_| refused("1"));
+    assert_eq!(h.league_prices(item("a")).wait(), Err("poe.ninja answered 429".into()));
+    assert_eq!(h.league_prices(item("b")).wait(), Err("poe.ninja paused for 60 s".into()));
+    assert_eq!(site.asked().len(), 1);
+    clock.forward(61_000);
+
+    // Neither endpoint knows it: no prices, and that is kept too.
+    site.answers(|_| Response { status: 404, ..Default::default() });
+    assert_eq!(h.league_prices(item("a")).wait(), Ok(vec![]));
+    assert_eq!(site.asked().len(), 3);
+    let again = History::new(&client, &dir.0);
+    assert_eq!(again.league_prices(item("a")).wait(), Ok(vec![]));
+    assert_eq!(site.asked().len(), 3);
+    clock.forward(24 * 3_600_000);
+    assert_eq!(again.league_prices(item("a")).wait(), Ok(vec![]));
+    assert_eq!(site.asked().len(), 5);
+}
+
+#[test]
+fn unid_quotes_take_turns() {
+    let mut q = Quotes::new(Default::default(), START);
+    q.set_league("Covens", None, 200.0);
+    q.request(&["A", "B"], START);
+    q.ask("C", START);
+    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), divine: 200.0 };
+    assert_eq!(q.next(START), look("C"));
+    assert_eq!(q.next(START), Next::Nothing, "one at a time");
+    let quote = |chaos| Quote { chaos, listings: 3.0, ts: START };
+    q.done("Covens", "C", Ok(quote(Some(50.0))), START);
+    assert_eq!(q.next(START + 4000.0), Next::Wait(6000.0));
+    assert_eq!(q.next(START + 10_000.0), look("A"));
+    q.done("Covens", "A", Err("Retry after 60 seconds".into()), START + 10_000.0);
+    assert_eq!(q.next(START + 11_000.0), Next::Wait(59_000.0));
+    assert_eq!(q.next(START + 70_000.0), look("B"));
+    q.done("Covens", "B", Ok(quote(None)), START + 70_000.0);
+    assert_eq!(q.get("Covens", "C", START).and_then(|q| q.chaos), Some(50.0));
+    assert!(q.none_listed("Covens", "B", START + 1000.0) && q.get("Covens", "B", START).is_none());
+    // Just failed, or just answered: not asked again yet.
+    q.request(&["A", "B", "C"], START + 80_000.0);
+    assert_eq!(q.next(START + 90_000.0), Next::Nothing);
+    q.request(&["A"], START + 320_000.0);
+    assert!(q.is_pending("A"));
+    q.set_league("Standard", None, 200.0);
+    assert!(!q.is_pending("A"));
+}
+
+#[test]
+fn leagues_of_both_games() {
+    let (client, site, _) = rig(false);
+    site.answers(|_| ok(json!([{ "id": "Standard", "realm": "pc", "rules": [] }, { "id": "Covens", "realm": "pc", "rules": [], "startAt": "2026-11-13T19:00:00Z" }])));
+    let list = client.leagues().wait().expect("leagues");
+    assert!(list.iter().any(|l| l.id == "Covens" && l.start_at.is_some()));
+    assert_eq!(site.asked(), ["www.pathofexile.com/api/leagues?type=main&realm=pc"]);
+    site.answers(|_| ok(json!([])));
+    assert!(client.leagues().wait().is_err());
+}

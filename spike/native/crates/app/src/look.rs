@@ -34,7 +34,7 @@ pub fn run(args: &[String]) {
             let win = cx.update(|cx| cx.open_window(WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
                 titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
-            }, move |_, cx| cx.new(|cx| Panel::new(books.data.clone(), check, title, cx).with_market(market)))).await.unwrap();
+            }, move |_, cx| cx.new(|cx| Panel::new(books.kit.clone(), check, title, cx).with_market(market)))).await.unwrap();
             win.update(cx, |p, w, cx| { w.resize(full); p.search(false, false, cx) }).unwrap();
             for _ in 0..200 {
                 cx.background_executor().timer(Duration::from_millis(100)).await;

@@ -53,6 +53,12 @@ fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
 
+/// Moves the mouse as a hand would: a jump by SetCursorPos never reaches a mouse hook.
+fn nudge(dx: i32, dy: i32) {
+    let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: MOUSEEVENTF_MOVE, ..Default::default() } } };
+    unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+}
+
 /// The screen's pixels, as BGRA rows.
 fn grab(x: i32, y: i32, w: i32, h: i32) -> Vec<u8> {
     unsafe {
@@ -167,9 +173,10 @@ fn main() {
         let name = f.file_stem().unwrap().to_string_lossy().into_owned();
         save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
         press(&[(VK_CONTROL, false)]);
-        unsafe { let _ = SetCursorPos(sw * 3 / 4 + 160, sh / 2 + 160); }
-        std::thread::sleep(Duration::from_millis(30));
-        unsafe { let _ = SetCursorPos(sw * 3 / 4 + 200, sh / 2 + 200); }
+        for _ in 0..10 {
+            nudge(16, 16);
+            std::thread::sleep(Duration::from_millis(8));
+        }
         std::thread::sleep(Duration::from_millis(500));
         let gone = strip() == before;
         let ms = |d: Option<Duration>| d.map_or("never".into(), |d| format!("{:.0} ms", d.as_secs_f64() * 1000.));
