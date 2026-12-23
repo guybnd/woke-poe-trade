@@ -5,6 +5,7 @@ pub mod bulk;
 pub mod columns;
 pub mod currency;
 pub mod detail;
+pub mod headline;
 pub mod insight;
 pub mod local;
 pub mod rows;

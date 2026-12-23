@@ -3,6 +3,7 @@ use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
+use woke_core::parser::modifiers::ModifierType;
 use woke_core::parser::mods::Eldritch;
 use woke_price::actions::Keys;
 use woke_price::actions::rolls::{self, RollPreset};
@@ -12,7 +13,7 @@ use woke_price::look::text::{self, Part, Word};
 use woke_price::*;
 use woke_ui::theme::*;
 use woke_ui::text_input::show_number;
-use woke_ui::widgets::{chip, picture, tip};
+use woke_ui::widgets::{chip, item_picture, picture, tip};
 
 pub fn kind_colour(k: Kind) -> Rgba {
     match k {
@@ -85,6 +86,7 @@ impl Panel {
     /// The tier at the row's left; on a total it opens the mods behind it.
     fn tier_mark(&self, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> AnyElement {
         let d = div().flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
+        let on = !f.disabled && f.is_kind(ModifierType::Pseudo);
         let t = kind::tier(f);
         let top = kind::is_top_tier(&t);
         if let Some(open) = fact.split {
@@ -93,7 +95,9 @@ impl Panel {
             return d.child(div().id(("open", id.0 as usize)).flex().items_center().gap(px(3.)).border_b_1().border_dashed().border_color(if top { GOLD_HI } else { DIM })
                 .text_color(if top { GOLD_HI } else { DIM }).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child(words)
                 .child(icon(if open { '\u{f0d8}' } else { '\u{f0d7}' }, px(9.)))
-                .tooltip(tip(if open { "Fold its mods back into the total" } else { "Show the mods behind this line" }))
+                .tooltip(tip(if open { "Fold its mods back into the total" } else if on && f.sources.iter().any(|s| s.modifier.info.kind == ModifierType::Fractured) {
+                    "Show the mods behind this line. One of them is fractured: its row has the fractured switch."
+                } else { "Show the mods behind this line" }))
                 .on_click(cx.listener(move |this, _, _, cx| { this.drag = None; cx.stop_propagation(); this.split(id, cx) }))).into_any_element()
         }
         if let Some(m) = kind::eldritch_mark(f) { return d.child(eldritch(&m)).into_any_element() }
@@ -162,7 +166,7 @@ impl Panel {
             .child(div().flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
                 .when(fact.split == Some(true), |d| d.opacity(0.55))
                 .when(f.removed_mod, |d| d.line_through().opacity(0.55))
-                .children(Self::lead(&look))
+                .children(Self::lead(&look)).children(gem_icon(f))
                 .when(f.not, |d| d.child(not_tag()))
                 .child(div().min_w_0().child(self.mod_text(f)))
                 .children(ring_spot(f)))
@@ -173,22 +177,24 @@ impl Panel {
 
     fn ticked(&mut self, row: gpui::Stateful<gpui::Div>, f: &StatFilter, fact: &Fact, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (id, look) = (f.id, kind::look(f));
-        let boxes = f.roll.is_some() && f.option.is_none();
-        let mut ends = div().flex().flex_none().gap(px(1.));
+        let boxes = f.roll.is_some() && f.option.is_none() && f.oils.is_empty();
+        let mut ends = div().group("boxes").relative().flex().flex_none().gap(px(1.));
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).w(px(48.)).h(px(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).id((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(px(48.)).h(px(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
+            ends = ends.children(self.empty_boxes(f, cx));
         }
         let bar = (!f.not).then(|| self.roll_bar(f, cx)).flatten();
         let pick = (!f.not).then(|| self.roll_pick(f, cx)).flatten();
         let fractured = fact.fractured.filter(|_| f.swap_pick.is_none()).map(|on| chip(("frac", id.0 as usize), on).h(px(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
-            .tooltip(tip(if on { "Only items where this mod is fractured. Click for any item with the mod." } else { "Any item with this mod. Click for only items where it's fractured." }))
+            .tooltip(tip(if on { "Fractured copies only: click for any copy" } else { "Any copy: click for fractured only" }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
         let past = slider_note(f);
         let hidden = f.hidden.map(|why| div().id("why").flex_none().child(icon('\u{f070}', px(11.)).text_color(FAINT)).tooltip(tip(hidden_reason(why))));
-        let more = bar.is_some() || pick.is_some() || fractured.is_some() || hidden.is_some();
+        let choice = self.support_choice(f, cx);
+        let more = choice.is_some() || bar.is_some() || pick.is_some() || fractured.is_some() || hidden.is_some();
         row.mx(px(6.)).when(fact.child, |d| d.ml(px(28.))).my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(FRAME).rounded(px(2.))
             .bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
             .child(div().flex().items_start()
@@ -196,12 +202,18 @@ impl Panel {
                 .child(div().id("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
                     .text_color(kind_colour(look.kind)).cursor_pointer().tooltip(tip(look.label.clone()))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
-                    .children(Self::lead(&look))
+                    .children(Self::lead(&look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))
                     .child(div().min_w_0().child(self.mod_text(f)))
                     .children(ring_spot(f)))
-                .child(div().flex_1().flex().justify_end().items_center().gap(px(4.)).children(self.swap_controls(f, cx)).children(self.quality_tag(f, fact, cx)).child(ends)))
-            .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured)
+                .child(div().flex_1().flex().justify_end().items_center().gap(px(4.))
+                    .children(boxes.then(|| self.compared_at(f)).flatten())
+                    .children(self.swap_controls(f, cx))
+                    .children(boxes.then(|| self.worth_tag(f)).flatten())
+                    .children(self.quality_tag(f, fact, cx))
+                    .children(if boxes { Self::roll_signs(f, fact.quality.is_some()) } else { vec![] })
+                    .children(self.oil_price(f)).child(ends)))
+            .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured).children(choice)
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
             .children(f.reminder_text.as_ref().map(|t| div().ml(px(20.)).body(MD).italic().text_color(DIM).truncate().child(t.clone())))
             .children(past.map(|t| div().ml(px(20.)).body(MD).text_color(MAGIC).child(t)))
@@ -223,6 +235,11 @@ impl Panel {
                 .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI)).tooltip(tip(help)).child(word)
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.roll_one(id, p, cx) })))).into_any_element())
     }
+}
+
+/// A mercenary's skill, before its name.
+fn gem_icon(f: &StatFilter) -> Option<AnyElement> {
+    Some(item_picture(f.mercenary.as_ref()?.icon.as_ref()?, 18.))
 }
 
 /// The search reaches past what the mod rolls without a catalyst.

@@ -107,6 +107,8 @@ fn tokens(text: &str) -> HashSet<String> {
                 while chars.next_if(char::is_ascii_digit).is_some() {}
             }
             out.push('#');
+        } else if matches!(c, '+' | '-') && chars.peek().is_some_and(char::is_ascii_digit) {
+            // The sign goes with its number.
         } else {
             out.push(if c.is_ascii_lowercase() || c == '#' { c } else { ' ' });
         }
@@ -222,3 +224,15 @@ pub fn apply(stats: &mut [FilterOrGroup], worth: &[ModWorth]) {
     }
 }
 type Bounds = (Option<f64>, Option<f64>);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_are_one_word() {
+        let words = |t: &str| { let mut w: Vec<String> = tokens(t).into_iter().collect(); w.sort(); w.join(" ") };
+        assert_eq!(words("+74 to maximum Life (pseudo)"), "# life maximum");
+        assert_eq!(words("Adds 5-10 Damage, 1.5% x"), "## # adds damage x".split(' ').collect::<std::collections::BTreeSet<_>>().into_iter().collect::<Vec<_>>().join(" "));
+    }
+}

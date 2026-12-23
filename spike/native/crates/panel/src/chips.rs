@@ -142,6 +142,7 @@ impl Panel {
         let on = !self.data.is_poe2() && self.item.rarity == Some(ItemRarity::Unique);
         self.extras.high = if on { unique::high_roll(self.stats(), &self.item) } else { None };
         self.find_swaps();
+        self.weigh();
     }
     /// The price book, the unit or your own searches changed.
     pub(crate) fn reprice(&mut self) {
@@ -152,7 +153,9 @@ impl Panel {
         self.price_gem();
         self.price_special();
         self.price_strips();
+        self.price_oils();
         self.find_swaps();
+        self.weigh();
     }
     pub(crate) fn price_special(&mut self) {
         self.extras.special = self.parts.as_ref().map(|p| Special::of(&p.about, false)).unwrap_or_default();

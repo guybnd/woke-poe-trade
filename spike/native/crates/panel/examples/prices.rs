@@ -78,6 +78,7 @@ fn add_rows(all: &mut Value) {
         ("UniqueAccessory", "Lost Unity", None, 700.), ("UniqueWeapon", "Atziri's Disfavour", None, 90.), ("DivinationCard", "The Fiend", None, 2100.), ("UniqueArmour", "Foulborn Kaom's Heart", None, 260.),
         ("UniqueJewel", "Lethal Pride", None, 20.), ("UniqueJewel", "Brutal Restraint", None, 35.), ("UniqueJewel", "Glorious Vanity", None, 12.),
         ("UniqueAccessory", "Impresence", Some("Cold, Onyx Amulet"), 14.), ("UniqueAccessory", "Impresence", Some("Physical, Onyx Amulet"), 9.), ("UniqueAccessory", "Impresence", Some("Lightning, Onyx Amulet"), 11.),
+        ("Oil", "Golden Oil", None, 28.), ("Oil", "Silver Oil", None, 6.), ("Oil", "Opalescent Oil", None, 3.), ("Oil", "Black Oil", None, 2.), ("Oil", "Crimson Oil", None, 1.5), ("Oil", "Violet Oil", None, 1.),
         ("SkillGem", "Greater Multistrike Support", Some("1"), 140.), ("SkillGem", "Invention Support", Some("1"), 60.),
     ];
     for (kind, name, variant, chaos) in rows {
@@ -154,6 +155,11 @@ impl Saved {
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
+        // poeprices.info, for the "value" pictures' armour.
+        if req.host == "www.poeprices.info" {
+            let mods = [("+170 to maximum Life (pseudo)", 0.52), ("96% increased Energy Shield", 0.33), ("+47% to Fire Resistance", 0.03)];
+            return (self.site == Site::Listed).then(|| json!({ "error": 0, "currency": "divine", "min": 1.4, "max": 2.6, "pred_confidence_score": 74.2, "pred_explanation": mods }).to_string().into_bytes());
+        }
         let doors = matches!(self.site, Site::Doors | Site::SignedOut);
         if doors && has("/search/") { return Some(json!({ "id": "Q", "total": 12, "result": (0..12).map(|i| format!("i{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
         if doors && let Some(ids) = path.split("/fetch/").nth(1) {
@@ -542,7 +548,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let staff = std::fs::read_to_string(two.fixtures.join("poe2/HighDamageRareItem.txt")).unwrap();
     let map = |name: &str| one.item(name);
     let poe2 = |name: &str| std::fs::read_to_string(two.fixtures.join(format!("poe2/{name}.txt"))).unwrap();
+    // A line the trade site has no filter for, and one nobody knows.
+    let unread = |name: &str, after: &str| one.item(name).replacen(after, &format!("{after}\n2% additional Physical Damage Reduction per Keystone\n+5 to Something the app never saw"), 1);
     let whole: Vec<Whole> = whole.into_iter().chain([
+        ("value-rare", false, armour.clone(), Site::Listed, &["details"][..]), ("value-pressed", false, armour.clone(), Site::Listed, &["value"]),
+        ("value-guess", false, one.item("rare-ring"), Site::Offers, &[]), ("value-oils", false, one.item("rare-onyx-amulet-anointed"), Site::Offers, &["hidden", "click=Allocates"]),
+        ("value-unread-unique", false, unread("unique-kaoms-heart", "+500 to maximum Life"), Site::Empty, &[]), ("value-unread-rare", false, unread("rare-body-armour-tiers", "to Fire Resistance"), Site::Empty, &[]),
+        ("value-warrant", false, WARRANT.into(), Site::Empty, &["click=Shield Crush"]), ("value-poe2", true, poe2("ArmourHighValueRareItem"), Site::Offers, &["click=Armour"]),
+        ("value-catalyst", false, one.item("rare-belt-catalysed"), Site::Offers, &[]),
+    ]).chain([
         ("map-bad", false, map("map-rare-t16-deadly"), Site::Offers, &["map=bad=Hexproof", "map=want=two Unique"][..]),
         ("map-picked", false, map("map-originator-elder"), Site::Offers, &["map=has=Accuracy", "map=not=Poison", "map=tile=Drops"]),
         ("map-goal", false, map("map-originator-more"), Site::Offers, &["map=goal=Currency", "map=name"]),
@@ -606,7 +620,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
             // Each picture starts on a fresh profile.
-            let own = kept.join("kit").join(name);
+            let own = kept.join("kit").join(name).join("game");
             let _ = std::fs::remove_dir_all(&own);
             // The chips' pictures start with your own reads saved.
             if name.starts_with("chips-") {
@@ -625,9 +639,10 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             for (i, trip) in trips.into_iter().enumerate() { market.client.trips().set(&format!("pass{i}"), trip) }
             let web = woke_panel::Web { builtin: site == Site::SignedOut, signs_in: true, ..Default::default() };
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_web(web).with_market(market).with_prices(sources, cx));
-            panel.update(cx, |p, cx| { p.begin(cx); if !steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") { for s in steps { p.show(s, w, cx) } } });
-            // These need a file read first.
-            if steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue") {
+            // These need a file or an answer first.
+            let late = name.starts_with("value-") || steps.iter().any(|s| s.starts_with("tier=") || *s == "hover=imbue");
+            panel.update(cx, |p, cx| { p.begin(cx); if !late { for s in steps { p.show(s, w, cx) } } });
+            if late {
                 let (panel, win) = (panel.clone(), w.window_handle());
                 cx.spawn(async move |cx| {
                     cx.background_executor().timer(Duration::from_millis(400)).await;

@@ -32,4 +32,9 @@ pub(crate) static DROPS: Lazy<CardDrops> = Lazy::of("card-drops.json");
 /// What each card's full set gives (it holds other items' texts too).
 pub(crate) static CARDS: Lazy<HashMap<String, CardText>> = Lazy::of("tips/items.json");
 pub(crate) static SOUL_CORES: Lazy<SoulData> = Lazy::of("soul-cores.json");
+/// The uniques' lines the trade site has no stat for, each game's own.
+#[derive(serde::Deserialize)]
+pub(crate) struct NoTrade { pub lines: std::collections::HashSet<String> }
+pub(crate) static NO_TRADE: Lazy<NoTrade> = Lazy::of("unique-no-trade.json");
+pub(crate) static NO_TRADE2: Lazy<NoTrade> = Lazy::of("poe2/unique-no-trade.json");
 pub(crate) static IMBUED: ImbuedStore = ImbuedStore::new();

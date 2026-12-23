@@ -366,6 +366,7 @@ impl Panel {
         if starts { self.count_down(cx) }
         if settled { self.keep_read(&found, &league, cx); self.price_picks(&plain) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
+        self.tell_worth(settled.then_some(found));
         cx.notify();
     }
 

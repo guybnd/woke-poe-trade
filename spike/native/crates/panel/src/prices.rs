@@ -81,6 +81,8 @@ impl Panel {
         ];
         self.weigh_nightmare(cx);
         self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events, sources: kept });
+        self.ask_worth(cx);
+        self.load_unknown(cx);
         self.reprice();
         self.load_chips(cx);
         self.unid_rows();
