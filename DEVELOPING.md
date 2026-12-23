@@ -195,6 +195,17 @@ again.
 - The runner never updates itself, so a job can't swap its files. GitHub stops
   giving jobs to one about a month behind: run `update`.
 
+## Stand-in game test (Windows)
+
+`npm run test:windows` in `testing/` runs the real app over a plain window with
+the game's title, for both games, with an empty data folder and no internet. It
+checks that the overlay finds the game, follows a move, a resize and a minimise,
+gives and takes focus, and that hotkeys fire and are let go. Build `main` and
+`renderer` first. It presses real keys for about 40 seconds a game, so ask
+whoever is at the PC. `-- --hidden` runs only the start, out of sight, without
+keys. Run it for any change to `main/native`, `main/src/windowing` or
+`main/src/shortcuts`.
+
 # How to build
 
 ```shell
