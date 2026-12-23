@@ -286,5 +286,6 @@ describe('which patch a build reads', () => {
   })
   it('the last good one when the patch server is silent', async () => {
     expect(await ask({ live: async () => { throw new Error('no reply') } })).toMatchObject({ version: '3.30.0.9.2', note: expect.stringContaining('no reply') })
+    await expect(ask({ live: async () => { throw new Error('no reply') }, stayLive: true })).rejects.toThrow('no reply')
   })
 })

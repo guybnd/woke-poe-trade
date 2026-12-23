@@ -365,6 +365,9 @@ export function buildStats (tradeStats, descs, opts = {}) {
       row.id = head.id
       row.better = head.better
       if (head.dp) row.dp = true
+    } else {
+      // The game's files describe no jewel radius line, but which way is better holds.
+      row.better = hashes.map(h => BETTER.get(h)).find(b => b != null)
     }
     stats.push(row)
   }
