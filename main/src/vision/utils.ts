@@ -1,19 +1,19 @@
+/** A picture as Windows and Electron hand it over: 4 bytes a pixel, blue first (BGRA). */
 export interface ImageData {
   width: number
   height: number
   data: Uint8Array
 }
 
-export function hsvToU8 (h: number, s: number, v: number) {
-  return [
-    Math.round(h * 255 / 360),
-    Math.round(s * 255 / 100),
-    Math.round(v * 255 / 100),
-  ]
+/** A colour as a colour picker shows it (degrees, percent, percent), in OpenCV's bytes. */
+export function hsvToU8 (h: number, s: number, v: number): number[] {
+  const toByte = (value: number, full: number) => Math.round(value * 255 / full)
+  return [toByte(h, 360), toByte(s, 100), toByte(v, 100)]
 }
 
-export function timeIt (syncFn: () => void): number {
-  const startTime = performance.now()
-  syncFn()
-  return performance.now() - startTime
+/** How long `fn` took, in ms. */
+export function timeIt (fn: () => void): number {
+  const before = performance.now()
+  fn()
+  return performance.now() - before
 }
