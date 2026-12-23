@@ -29,6 +29,10 @@ export const dressState = (ownPrices = false): DressState => ({ item: '', search
 // would change it, and their picture was never taken.
 export const OWN_PRICES = /^(price-check-special-items|nightmare-maps|scrying|settlers-tattoos)\.|hl-mech-bestiary/
 
+// Items a spec copies without their mods' headers, which the price check reads
+// as "No mods": the same item as the game's advanced copy gives it.
+export const SITE_ITEMS: Record<string, string> = { 'items/unique-headhunter.txt': 'items/unique-headhunter-advanced.txt' }
+
 // A steady "random" number for a text: the same picture each run.
 function rand (seed: string): number {
   let h = 2166136261

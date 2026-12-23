@@ -640,6 +640,23 @@ test('poe2: the Genesis Tree\'s mods for a ring', async ({ overlay }) => {
   await overlay.snap('poe2 genesis tree mods')
 })
 
+test('poe2: an omen beside the others for its craft', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  const omen = ['Item Class: Omen', 'Rarity: Currency', 'Omen of Sinistral Exaltation', '--------', 'Stack Size: 1/10', '--------', 'While this item is active in your inventory your next Exalted Orb will add only prefix modifiers', '--------', 'Right click this item to set it to be active. Right click again to set it to be inactive. This item is consumed when triggered.'].join('\n')
+  const side = overlay.page.locator('.w-pc-side')
+  const card = overlay.page.getByTestId('instant-ninja-card')
+  await expect(async () => {
+    await overlay.copyItem(omen)
+    await expect(side.or(card).first()).toBeVisible({ timeout: 1500 })
+  }).toPass(SLOW)
+  if (!await side.isVisible()) await overlay.page.keyboard.press('Space')
+  await expect(side.getByText('Omens for Exalted Orb')).toBeVisible(SLOW)
+  await overlay.page.waitForTimeout(1500)
+  await away(overlay)
+  await overlay.snap('poe2 omens for a craft')
+})
+
 // Bulk sellers of Orbs of Annulment, a little dearer row by row (site-dress.ts
 // puts them at today's price and names them).
 const BULK: Array<[by: number, stock: number]> = [[100, 12], [100, 6], [101, 40], [102, 25], [102, 9], [104, 60], [105, 18], [107, 120], [110, 33], [110, 75], [115, 200], [120, 48]]

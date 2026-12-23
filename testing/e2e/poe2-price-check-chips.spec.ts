@@ -54,8 +54,12 @@ const RARE_GLOVES = [
   '--------',
   'Item Level: 80',
   '--------',
-  '+30 to maximum Life',
-  '+25% to Fire Resistance'
+  '{ Prefix Modifier "Robust" (Tier: 3) — Life }',
+  '+96(80-99) to maximum Life',
+  '{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }',
+  '+31(31-35)% to Fire Resistance',
+  '{ Suffix Modifier "of the Ice" (Tier: 4) — Elemental, Cold, Resistance }',
+  '+27(26-30)% to Cold Resistance'
 ].join('\n')
 
 test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or Base price', async ({ overlay }) => {

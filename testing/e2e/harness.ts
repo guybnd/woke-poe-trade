@@ -22,7 +22,7 @@ import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
 import { liveNinjaPoe2, saveSiteSnap, siteDir, siteWorld } from './site-snap'
-import { OWN_PRICES, dressRoutes, dressState } from './site-dress'
+import { OWN_PRICES, dressRoutes, dressState, SITE_ITEMS } from './site-dress'
 import type { DressState } from './site-dress'
 import crypto from 'crypto'
 
@@ -395,7 +395,7 @@ export class Overlay {
 
   // Hover an item in game and press a hotkey, e.g. price check (Ctrl + D).
   async copyItem (fixture: string, hotkey = 'Ctrl + D') {
-    const text = fixture.includes('\n') ? fixture : fixtureText(fixture)
+    const text = fixture.includes('\n') ? fixture : fixtureText((siteDir && SITE_ITEMS[fixture]) || fixture)
     this.app.hoverItem(text)
     this.siteItem.item = text
     // The price check picks the instant card or the window when the key is
