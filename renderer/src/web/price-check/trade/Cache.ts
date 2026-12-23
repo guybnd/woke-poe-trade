@@ -15,7 +15,7 @@ export class Cache {
     return this.answers.get(keyOf(question))?.value as T | undefined
   }
 
-  set (question: unknown, value: unknown, seconds: number): void {
+  set<T = unknown> (question: unknown, value: T, seconds: number): void {
     const key = keyOf(question)
     clearTimeout(this.answers.get(key)?.timer)
     const timer = setTimeout(() => { this.answers.delete(key) }, seconds * 1000)
