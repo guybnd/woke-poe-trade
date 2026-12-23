@@ -15,7 +15,7 @@ import type { ComposeInput } from '@/web/woke/loot-filter/compose'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
-import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
+import { dropLookup, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import { uniquesOnBase } from '@/web/woke/shared/uniques-on-base'
@@ -153,14 +153,12 @@ describe('the filter it writes', () => {
       edits: [],
       buildRules: { ...DEFAULT_BUILD_RULES },
       build: null,
-      moves: [],
       safetyNet: { on: true, minChaos: 20 },
-      prices: { lookup: priceLookup(poe1Items, random, 'max'), safety: safetyLookup(poe1Items, random), breakdown: priceBreakdown(poe1Items, uniquesOnBase), loot: dropLookup(poe1Items, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(poe1Items.map(i => i.type)) },
+      prices: { lookup: priceLookup(poe1Items, random), safety: safetyLookup(poe1Items, random), loot: dropLookup(poe1Items, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(poe1Items.map(i => i.type)) },
       dustList: null,
       heldBack: () => false,
       stackHeld: () => false,
       own: ownTables.value,
-      ownBase: true,
       startCap
     } as ComposeInput).doc
   }

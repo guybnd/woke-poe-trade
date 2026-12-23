@@ -173,7 +173,7 @@ test('PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens it
   const chip = panel.locator('[data-filter-verdict]')
   await expect(chip).toHaveText(/^Filter: [✓✗]$/, { timeout: 30_000 })
   const shown = (await chip.textContent())!.includes('✓')
-  await expect(chip).toHaveAttribute('aria-label', shown ? 'Loot filter: go to rule or hide it' : 'Loot filter: go to rule or show it')
+  await expect(chip).toHaveAttribute('aria-label', 'Loot filter: go to rule')
   await expect(chip).toHaveAttribute('title', shown ? /^Your filter shows this: / : /^Hidden by /)
   // The mark is in colour: green for shown, red for hidden.
   const colour = await chip.locator('b').evaluate(el => getComputedStyle(el).color)

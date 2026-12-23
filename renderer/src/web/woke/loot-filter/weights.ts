@@ -29,8 +29,6 @@ import type { IdGroup, IdRarity } from './id-mods'
 export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, GEAR_LADDER, gearRung, GEAR_NEED_DEFAULT, GEAR_LOUD_DEFAULT, loudOf, loudSaved, setLoud, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
 
 // Kept out of weight-settings (startup JS): only the Rare weights tab uses them.
-// The steps a multiplier moves through.
-export const MULT_STEPS = [0, 0.05, 0.1, 0.15, 0.25, 0.35, 0.5, 0.7, 0.85, 1, 1.2, 1.4, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 128]
 // The range one multiplier may take, given the others.
 export function multRange (mult: Record<WeightKey, number>, key: WeightKey): [number, number] {
   let lo = MARK_ROWS.includes(key) || ID_ROWS.includes(key) ? 1 : 0
@@ -540,15 +538,6 @@ export function weightLook (it: WeightItem, look: Record<LookChannel, readonly L
     if (rgb) out.push(paint(ch, rgb))
   }
   return [...out, ...(it.rank === 'x1' && splitsTop(look, step) ? tinkIcon(stepActions(step)) : stepActions(step))]
-}
-
-// Which look row a channel shows for this item, if any (for the tab).
-export function lookKeyOf (it: WeightItem, look: Record<LookChannel, readonly LookKey[]>, ch: LookChannel, step: Step): LookKey | null {
-  for (const k of withTop(look)[ch]) {
-    if (k === 'score') { if (STEP_PAINT[ch][step]) return k; continue }
-    if (lookAlts(k, ch, ANY_EXOTIC).some(x => x.has(it))) return k
-  }
-  return null
 }
 
 // The marks over ×1: of these only the biggest counts.

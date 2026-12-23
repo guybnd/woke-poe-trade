@@ -5,7 +5,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePriceIndex } from '../market/price-index'
 import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from './economy'
-import type { PriceLookup, UniqueRule } from './economy'
+import type { PriceLookup } from './economy'
 import type { PriceItem } from '../market/types'
 
 import { uniqueBases, uniquesOnBase } from '../shared/uniques-on-base'
@@ -30,7 +30,7 @@ import type { ChanceBase } from './chancing'
 
 export { uniquesOnBase, randomDropsOnBase }
 
-export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) {
+export function useFilterPrices (notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) {
   if (isPoe2Loot()) return useFilterPrices2(notAvg, bossIn)
   const index = usePriceIndex()
   const ninja = usePoeninja()
@@ -65,7 +65,7 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   const lookup = computed<PriceLookup | null>(() => {
     const snap = index.snapshot.value
     if (!snap?.items.length || !dropsReady.value) return null
-    return priceLookup(liveItems.value, randomOnBase.value, rule())
+    return priceLookup(liveItems.value, randomOnBase.value)
   })
   // One divine rate in every window: live poe.ninja's, else the saved prices'.
   const divine = computed(() => divineRate(ninja.xchgRate.value, index.snapshot.value?.divine))

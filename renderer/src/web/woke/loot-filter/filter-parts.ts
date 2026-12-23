@@ -30,14 +30,3 @@ export function firstBlockAt (doc: FilterDoc): number {
   const at = doc.chunks.findIndex(ch => ch.kind === 'block')
   return at < 0 ? doc.chunks.length : at
 }
-
-export function insertBefore (doc: FilterDoc, anchor: FilterBlock, block: FilterBlock): void {
-  const at = doc.chunks.indexOf(anchor)
-  if (at >= 0) insertBlocks(doc, at, [block])
-}
-
-export function removeBlock (doc: FilterDoc, b: FilterBlock): void {
-  doc.chunks.splice(doc.chunks.indexOf(b), 1)
-  doc.blocks.splice(doc.blocks.indexOf(b), 1)
-  doc.blocks.forEach((x, i) => { x.index = i })
-}

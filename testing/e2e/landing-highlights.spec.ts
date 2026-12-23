@@ -7,7 +7,6 @@
 // what the picture is of; docs/scripts/site-shots.mjs crops them for the page.
 import fs from 'fs'
 import path from 'path'
-import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, signInStash } from './harness'
@@ -260,12 +259,11 @@ test('search: hover a result to see the item', async ({ overlay }) => {
 
 const BOOTS = ['Item Class: Boots', 'Rarity: Rare', 'Sol League', 'Wyvernscale Boots', '--------', 'Armour: 80', 'Evasion Rating: 80', '--------', 'Requirements:', 'Level: 62', '--------', 'Item Level: 83', '--------', '+40 to maximum Life'].join('\n')
 
-const lootFilter = (folder: string) => ({ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' })
+const lootFilter = (folder: string) => ({ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, ownBase: true, sourceName: 'NeverSink (woke).filter', presets: { currency: { on: true } } })
 
 test('filter: Alt+F from the item to its rule', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   try {
-    fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
     await overlay.boot({ widgets: [lootFilter(folder)] })
     // Zoomed and moved so the card doesn't cover the label on the ground.
     await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
@@ -826,24 +824,6 @@ async function livePrices (overlay: Overlay) {
   await liveNinja(overlay.page)
 }
 
-test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) => {
-  const folder = tempDir('woke-filters-')
-  try {
-    fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
-    await livePrices(overlay)
-    await overlay.boot({ overlayActive: true, widgets: [{ ...lootFilter(folder), wmWants: 'show' }] })
-    await backdrop(overlay, 'frames/town.jpg')
-    await overlay.page.getByRole('tab', { name: /^Prices/ }).click()
-    await expect(overlay.page.getByText(/\d+ items? would move/)).toBeVisible({ timeout: 20_000 })
-    // The test app only knows its own league, but these prices are Covens's.
-    await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Covens') })
-    await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-filter-moves', [overlay.page.locator('[data-w-panel]').filter({ hasText: 'would move' }).first()])
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true })
-  }
-})
-
 test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await livePrices(overlay)
@@ -1323,7 +1303,7 @@ Place into an item socket of the right colour to gain this skill. Right click to
 
 async function labelOnGround (overlay: Overlay, at: Rect) {
   await overlay.page.evaluate(({ x, y, width, height }) => {
-    const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
+    const src = document.querySelector('[data-altf-label]') as HTMLElement | null
     if (!src) throw new Error('no card label')
     const copy = src.cloneNode(true) as HTMLElement
     const holder = document.createElement('div')
@@ -1342,7 +1322,7 @@ const IRON_RING = 'Item Class: Rings\nRarity: Unique\nIron Ring\n--------\nItem 
 // with a hidden ring behind it for the pop when the filter hides it.
 async function groundLabel (overlay: Overlay, at: Rect) {
   await overlay.page.evaluate(({ x, y, width, height }) => {
-    const src = document.querySelector('[data-currency-card-head] > *') as HTMLElement | null
+    const src = document.querySelector('[data-altf-label]') as HTMLElement | null
     if (!src) throw new Error('no card label')
     const copy = src.cloneNode(true) as HTMLElement
     const holder = document.createElement('div')
@@ -1357,7 +1337,7 @@ async function groundLabel (overlay: Overlay, at: Rect) {
   }, at)
 }
 
-test('filter: Alt+F on an unidentified unique, every unique it can be', async ({ overlay, fakeApp }) => {
+test('filter: Alt+F on an unidentified unique', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   try {
     await liveNinja(overlay.page)
@@ -1365,9 +1345,9 @@ test('filter: Alt+F on an unidentified unique, every unique it can be', async ({
     await backdrop(overlay, 'frames/item-on-ground.jpg', '-540px -140px / 125%')
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
     await overlay.copyItem(STUDDED, 'Alt + F')
-    const card = overlay.page.locator('[data-currency-card="Studded Belt"]')
+    const card = overlay.page.locator('[data-altf-card="Studded Belt"]')
     await expect(card).toBeVisible({ timeout: 15_000 })
-    await expect(card).toContainText('Ryslatha')
+    await expect(card.locator('[data-altf-price]')).toContainText('average of')
     await labelOnGround(overlay, { x: 150, y: 448, width: 385, height: 88 })
     await overlay.page.mouse.move(340, 492)
     await saveAround(overlay, 'hl-filter-altf', [overlay.page.locator('[data-w-panel]').filter({ has: card }), overlay.page.locator('body > div').first()])

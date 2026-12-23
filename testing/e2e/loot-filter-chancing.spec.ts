@@ -5,7 +5,6 @@
 // Show me opens the page.
 import fs from 'fs'
 import path from 'path'
-import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import { test, expect, FIXTURES, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
@@ -21,7 +20,6 @@ const WEAPONS = JSON.stringify({ type: 'UniqueWeapon', lines: [{ name: 'Soul Tak
 
 function neverSinkFolder (): string {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
   return folder
 }
 
@@ -33,7 +31,7 @@ test('PoE 1 Chancing bases page: bases at 2 div, the line moves the list, a base
     body: recorded.replace(/\[\s*\{"type":"/, () => `[${WEAPONS},{"type":"`)
   }))
   const folder = neverSinkFolder()
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: /^Loot/ }).click()

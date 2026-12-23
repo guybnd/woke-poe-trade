@@ -230,10 +230,10 @@ test('Loot filter: Alt+F on a PoE 2 item opens the same card as PoE 1 on our own
   })
   await expect.poll(() => fakeApp.registeredHotkeys(), SLOW).toContain('Alt+F')
   await overlay.copyItem(DIVINE, 'Alt + F')
-  // The same card as PoE 1's: the item's Loot row, on PoE 2's Currency page.
-  const card = overlay.page.locator('[data-currency-card="Divine Orb"]')
+  // The same card as PoE 1's.
+  const card = overlay.page.locator('[data-altf-card="Divine Orb"]')
   await expect(card).toBeVisible({ timeout: 30_000 })
-  await expect(card.locator('[data-currency-card-now]')).toContainText('Shows')
+  await expect(card.locator('[data-altf-verdict]')).toContainText('Shows')
   await overlay.snap('poe2 loot filter alt f')
 })
 

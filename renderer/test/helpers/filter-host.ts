@@ -4,7 +4,6 @@ import type { FilterFile } from '@/web/woke/loot-filter/store'
 
 export interface FakeHost {
   files: Map<string, string>
-  online: Map<string, { title: string, text: string }>
   gameFilter: { name: string | null, loaded: boolean | null }
   writes: Array<{ name: string, text: string }>
   // Holds the next write until released, to line up two saves.
@@ -22,7 +21,6 @@ export interface FakeHost {
 export function fakeHost (): FakeHost {
   const host: FakeHost = {
     files: new Map(),
-    online: new Map(),
     gameFilter: { name: null, loaded: null },
     writes: [],
     writeGate: null,
@@ -34,11 +32,10 @@ export function fakeHost (): FakeHost {
       switch (name) {
         case 'filter-list': {
           const files: FilterFile[] = [...host.files.keys()].filter(n => n.endsWith('.filter')).map(n => ({ name: n, size: 1, mtime: 1 }))
-          for (const [id, f] of host.online) files.push({ name: id, size: 1, mtime: 1, online: true, title: f.title })
           return { dir: 'C:/filters', files }
         }
         case 'filter-read': {
-          const text = args.online ? host.online.get(String(args.name))?.text : host.files.get(String(args.name))
+          const text = host.files.get(String(args.name))
           if (text == null) throw new Error(`ENOENT ${String(args.name)}`)
           return { text, mtime: 1 }
         }

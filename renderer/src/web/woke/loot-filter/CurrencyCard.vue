@@ -1,10 +1,10 @@
 <template>
-  <!-- Alt+F on an item the Loot tab prices (Guy's Final M4, 2026-11-28):
-       first what a change covers (the rule path: click the section to go up
-       a level, the item to come back; All loot only on the Loot tab) and
-       Show it (By price estimate / Always show / Always hide); then where it
-       lands, its price (click to type your own), the ruler (drag the needle
-       for the bias), why, every unique the base can be, and what decides. -->
+  <!-- A Loot tab row's settings, opened under it: first what a change covers
+       (the rule path: click the section to go up a level, the item to come
+       back) and Show it (By price estimate / Always show / Always hide); then
+       where it lands, its price (click to type your own), the ruler (drag the
+       needle for the bias), why, every unique the base can be, and what
+       decides. -->
   <div v-if="it" ref="cardEl" :class="$style.card" tabindex="-1" :data-currency-card="it.name">
     <!-- Guy's layout A (2026-11-30): the rule path, every level, a dot where
          one is Custom; then the row's own line: Show it, the label, where it
@@ -19,7 +19,7 @@
       <span class="w-faint">›</span>
       <button type="button" :class="[$style.cr, { [$style.on]: level === 'sec' }]" :aria-pressed="level === 'sec'" :title="`Change every item in ${catName}${secCustom ? ' (Custom)' : ''}`" data-currency-card-level="sec" @click="level = 'sec'">{{ catName }}<i v-if="secCustom" :class="$style.dot" aria-label="Custom" /></button>
       <span class="w-faint">›</span>
-      <button type="button" :class="[$style.cr, { [$style.on]: level === 'item' }]" :aria-pressed="level === 'item'" :title="`Change just ${it.name}${itemCustom ? ' (Custom)' : ''}`" data-currency-card-level="item" data-no-item-tip="the item the player is checking, which they are hovering in game" @click="level = 'item'">{{ it.name }}<i v-if="itemCustom" :class="$style.dot" aria-label="Custom" /></button>
+      <button type="button" :class="[$style.cr, { [$style.on]: level === 'item' }]" :aria-pressed="level === 'item'" :title="`Change just ${it.name}${itemCustom ? ' (Custom)' : ''}`" data-currency-card-level="item" data-no-item-tip="the open row's own item, whose tooltip is on the row above" @click="level = 'item'">{{ it.name }}<i v-if="itemCustom" :class="$style.dot" aria-label="Custom" /></button>
       <WInfo :text="LEVEL_HELP" />
     </div>
 
@@ -28,9 +28,9 @@
       <WInfo :text="MODE_HELP" />
       <!-- The label parts pop up on hover of the label or its answer only. -->
       <span :class="$style.head" tabindex="0" data-parts-hover data-currency-card-head>
-        <LabelPreview :text="stackN > 1 ? `${stackN}x ${it.name}` : it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, name: it.name, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
+        <LabelPreview :text="it.name" :actions="[]" :style-override="currencyFullLook(shown === 0 ? 1 : shown, it.cat, cfg, { conds: it.conds, name: it.name, hidden: shown === 0 })" :visibility="shown === 0 ? 'Hide' : 'Show'" :extras="false" :scale="0.6" />
         <span :class="[$style.big, shown === 0 && verdict !== 'Faint' ? $style.down : $style.up]" data-currency-card-now>
-          <button type="button" :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides" @click="emit('open-tab', it.cat, it.name)">{{ verdict }}</button>
+          <span :class="$style.why" :title="verdictTip" data-currency-card-verdict :data-why="whyLine" :data-decides="decides">{{ verdict }}</span>
           <WInfo v-if="allHides" :text="ALL_HELP" />
         </span>
         <LabelParts v-if="cardParts.length" :parts="cardParts" />
@@ -73,30 +73,24 @@
           @click="lookOpen = !lookOpen"><i class="fas fa-palette" aria-hidden="true" /></button>
         <WInfo :text="FLAGS_HELP" />
         <span class="grow" />
-        <button v-if="inRow" type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your Show it, price, price bias, stack floor and look" aria-label="Let the price decide again"
+        <button type="button" class="w-icon-btn" :disabled="!Object.keys(edit).length" title="Let the price decide again: clears your Show it, price, price bias, stack floor and look" aria-label="Let the price decide again"
           data-currency-row-reset @click="setEdit(null)"><i class="fas fa-undo" aria-hidden="true" /></button>
-        <span v-if="canSwap && mode !== 'off'" :class="$style.swap" role="group" aria-label="Which pile the card shows" title="Which pile the card shows: the one you hovered, or one of it. The other stays as a faint needle" data-currency-card-follow>
-          <button type="button" :aria-pressed="follow === 'pile'" data-currency-card-follow-pile @click="follow = 'pile'"><i class="fas fa-layer-group" aria-hidden="true" /> {{ props.stack }}</button>
-          <button type="button" :aria-pressed="follow === 'one'" data-currency-card-follow-one @click="follow = 'one'">1</button>
-        </span>
-        <span class="grow" />
         <span v-if="biasOn" :class="[$style.pb, { [$style.pbOn]: livePct !== 100 }]" :title="biasTip" data-currency-card-bias>
           &#8596; Price bias <b data-currency-card-pct>{{ livePct }}%</b>
           <button v-if="livePct !== 100" type="button" :class="$style.link" aria-label="Price bias back to 100%" title="Back to 100%" data-currency-card-bias-reset @click="commitPct(100)"><i class="fas fa-undo" aria-hidden="true" /></button>
         </span>
         <WInfo v-if="biasOn" :text="BIAS_HELP" />
     </div>
-    <LookBox v-if="lookOpen && level === 'item'" :base="stepLookNow" :look="edit.look" :text="it.name" :scope="`${it.name} only`" back-to="its step's look"
+    <StyleEditor v-if="lookOpen && level === 'item'" kind="item" :class="$style.look" :look="{ ...stepLookNow, ...edit.look }" :base="stepLookNow" :preview-text="it.name" :scope="`${it.name} only`" back-to="its step's look" :custom="!!edit.look && Object.keys(edit.look).length > 0"
       @patch="p => put({ look: { ...edit.look, ...p } })" @reset="put({ look: undefined })" />
     <!-- The section's own look (Guy 2026-11-30): every item in it that has no
          look of its own follows it, Small to Big. -->
-    <LookBox v-else-if="lookOpen && !normalMap" :base="secBaseLook" :after="secAfterLook" :look="secLook ?? undefined" :text="it.name" :scope="`every item in ${catName}`" back-to="the section's steps"
+    <StyleEditor v-else-if="lookOpen && !normalMap" kind="section" :class="$style.look" :look="sectionLook(it.cat, cfg, secAfterLook)" :drawn="secAfterLook" :base="secBaseLook" :preview-text="it.name" :scope="`every item in ${catName}`" :back-to="write.sectionBackTo(cfg, it.cat)" :custom="secLook"
       data-currency-card-sec-look @patch="setSecLook" @reset="setSecLook(null)" />
 
     <CanBeList v-if="canBe.length" :rows="canBe" @not-avg="n => cfg.notAvg = toggleNotAvg(cfg, n)" @boss-in="n => cfg.bossIn = toggleBossIn(cfg, n)" />
 
     <div v-if="sizeLine" class="text-xs w-dim" data-currency-card-size>{{ sizeLine }}</div>
-    <div v-if="floorLine" class="text-xs w-dim" data-currency-card-floor>{{ floorLine }}</div>
     <!-- A normal map: its Show it (the whole of Normal maps) and the tier slider. -->
     <div v-if="normalMap" :class="$style.line" data-currency-card-map-modes>
       <span class="w-dim">Normal maps</span>
@@ -105,20 +99,16 @@
     </div>
     <MapTierSlider v-if="normalMap" :from="cfg.mapFrom" :tier="normalMapTier(it.name)" :disabled="cfg.mapNormal != null" @set="n => cfg.mapFrom = n" />
   </div>
-  <div v-else class="flex items-center gap-2 text-xs w-dim" data-currency-card-place>
-    <span class="grow">{{ placeLine }}</span>
-    <WButton v-if="openTier" size="sm" data-currency-card-open @click="emit('open-rule', openTier)">Open</WButton>
-  </div>
 </template>
 
 <script setup lang="ts">
-import { isPoe2Loot, lootFromShown, lootIn, lootPriceText, lootUnit } from './loot-game'
+import { lootFromShown, lootIn, lootPriceText, lootUnit } from './loot-game'
 import type { LootLabel } from './loot-game'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
 import { canBeRows } from './can-be'
 import type { CanBe } from './can-be'
-import { WButton, WInfo, WPrice, openMenu } from '../ui'
+import { WInfo, WPrice, openMenu } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import LootRuler from './LootRuler.vue'
 import type { RulerJoin, RulerNeedle } from './LootRuler.vue'
@@ -127,33 +117,26 @@ import type { RulerSeg } from './price-scale'
 import LabelParts from './LabelParts.vue'
 import type { LabelPart } from './LabelParts.vue'
 import { poeColour, shapeGlyph } from './colours'
-import { MODE_WORDS, SECTION_MODES } from './section-modes'
+import { SECTION_MODES } from './section-modes'
 import StateChip from './StateChip.vue'
 import type { ChipOption } from './StateChip.vue'
-import LookBox from './LookBox.vue'
-import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
+import StyleEditor from './StyleEditor.vue'
+import { NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
 import { CSTEP_NAMES, BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
-import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
-import { rarityTextOn, currencyFullLook } from './loot-looks'
-import { faintOn, scaled, startCapped } from './loot-strictness'
-import { fixedOf, forcedHidden, minStack, normalMapFrom, offSteps, pileWorth, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw } from './loot-steps'
-import { linkRows, rowForBase, withEdit } from './loot-item'
+import { kindOf, sectionMode } from './loot-sections'
+import { rarityTextOn, currencyFullLook, sectionLook } from './loot-looks'
+import { minStack, pileWorth, sizeCutNow, stepStarts, stepStartsRaw } from './loot-steps'
+import { useLootAnswer } from './loot-answer'
 import * as write from './currency-edit'
-import { PAGE_LABEL, PAGE_LABEL_FULL } from './page-names'
+import { PAGE_LABEL } from './page-names'
 import { openText, priceAfterEdit } from './price-edit'
 import { lvCurrencyOf, lvStep, setLvCurrency } from './levelling'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import type { StylePatch } from './edits'
 import { cssColour } from './label-style'
-import { lootRows } from './loot-rows'
-import { LEAGUE_SECTIONS } from './league-classes'
-import { gemItemFor, itemFor, lootFocus, notItsRarity } from './loot-focus'
-import { evalCondition } from './match'
-import type { ItemFacts } from './item-facts'
-import type { CStep, ItemEdit, SectionMode } from './currency-settings'
+import type { CStep, ItemEdit } from './currency-settings'
 import type { CurrencyItem } from './loot-item'
-import type { FilterCondition } from './parse'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 // Normal maps' Show it help (kept in this file: help-format reads it here).
@@ -166,28 +149,10 @@ const NORMAL_MAP_HELP = `Normal maps' Show it:
 const props = defineProps<{
   store: LootFilterStore
   config: LootFilterWidget
-  name: string
-  stack: number
-  // A gem's level, quality and corruption: which of its poe.ninja bands it is.
-  gem?: { level: number, quality: number, corrupted: boolean } | null
-  // The rule that caught it (a gem's band rule says which band it is).
-  rule?: FilterCondition[] | null
-  // That rule's tier and comment: which Loot tab rule it is (the Maps
-  // slider, a League section, a gem floor, a unique special).
-  tier?: string | null
-  note?: string | null
-  // The item itself: finds a row named for its kind, not its base (gold by
-  // pile size, a special map, a blighted tier).
-  facts?: ItemFacts | null
-  // The Loot tab's row editor (Guy's L1, 2026-11-30): the same body, opened
-  // under its row. The row is given; the answer follows one of it and the
-  // bright needle is a full stack.
-  row?: CurrencyItem | null
-  inRow?: boolean
+  // The Loot tab's row; the answer follows one of it, the bright needle is a
+  // full stack.
+  row: CurrencyItem
 }>()
-// The item's category and the name its row has on the Loot tab.
-// `uniques`: the card lists what the base can be, so the card above drops its own list.
-const emit = defineEmits<{ 'open-tab': [cat: string, name: string], 'open-rule': [tier: string], 'place': [p: { cat: string, catName: string, name: string } | null], 'uniques': [listed: boolean], 'row': [has: boolean] }>()
 
 // Show it is one dropdown chip (Guy's M2, 2026-11-30): By price estimate,
 // Always show, Always hide, as on the Loot tab; on the item, Always show at a
@@ -213,8 +178,7 @@ const MODE_HELP = `What this level does with the item:
 - **Always show**: at least Small, whatever the price, or at a step you pick.
 - **Always hide**: never shows in maps.`
 const LEVEL_HELP = `The rule path: All loot › page › section › item. The highlighted level is what your changes cover; a dot marks a level that is Custom.
-- Click the section to change every item in it, and the item to come back down.
-- Loot (All loot: its steps and Strictness) changes only on the Loot tab.`
+- Click the section to change every item in it, and the item to come back down.`
 const BIAS_HELP = `Price bias: drag the needle on the ruler, and the item counts as that price, so it shows louder or quieter.
 - The % is how far above or below its real price that is (20% to 300%). 100% is none.
 - It applies to the highlighted step of the rule path. The item's and its section's biases add up.`
@@ -228,83 +192,20 @@ const ALL_HELP = computed(() => pileStep.value !== 0
 const cfg = computed(() => props.config.presets.currency)
 // Kinds the levelling floor covers (levelling.ts): the main currency compile.
 const LV_KINDS = new Set(['currency', 'fragments', 'cards'])
-const eff = computed(() => scaled(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null))
-const listed = computed(() => props.row ? [] : lootRows(props.store, { gems: !!props.gem }))
-// The item as the filter lists it, with poe.ninja's price (none of yours, but
-// a 6-link follows its base's).
-const raw = computed<CurrencyItem | null>(() => {
-  if (props.row) return props.row
-  const all = linkRows(listed.value, cfg.value.items)
-  if (!props.gem) {
-    const hit = itemFor(all, props.name, props.rule)
-    const row = (hit && !wrongRarity(hit) ? hit : null) ?? rowFor(all) ?? null
-    return row && props.facts?.baseType ? rowForBase(row, props.facts.baseType, cfg.value) : row
-  }
-  return gemItemFor(all, props.name, props.gem, props.rule)
-})
-const wrongRarity = (i: CurrencyItem) => notItsRarity(i, props.facts?.rarity)
-// A row whose BaseTypes and conditions fit the item; the priciest first, as
-// the rules go loudest first.
-function rowFor (all: CurrencyItem[]): CurrencyItem | undefined {
-  const f = props.facts
-  if (!f) return undefined
-  return all
-    // A row for a whole class (Sanctum research, charts) has no BaseTypes.
-    .filter(i => !wrongRarity(i) && (i.bts?.length === 0 ? i.cls === f.itemClass : (i.bts ?? [i.bt ?? i.name]).includes(props.name)) && (i.conds ?? []).every(x => evalCondition(x, f) !== false))
-    .sort((a, b) => b.chaos - a.chaos)[0]
-}
-// The row's name on the Loot tab ("Arc 20/20" for a gem band).
-const itemName = computed(() => raw.value?.name ?? props.name)
-const edit = computed<ItemEdit>(() => cfg.value.items[itemName.value] ?? {})
-const it = computed(() => raw.value && withEdit(raw.value, edit.value))
-const base = computed(() => edit.value.price ?? raw.value?.chaos ?? 0)
+// The bias being dragged: the item's, and its section's.
+const dragItem = ref<number | null>(null)
+const dragSec = ref<number | null>(null)
+const raw = computed(() => props.row)
+const itemName = computed(() => raw.value.name)
+const { edit, it, base, eff, itemPct, secPct, ownRuler, dragging, liveMult, catName, secMode, fixed, mode, stacks, off, now, starts, cut, offWho, slotFloor, stepAt, liveWorth, shown, pileStep, isFaint, normalMap, layer, verdict, whyLine, decides } =
+  useLootAnswer(props.store, cfg, raw, ref(1), { item: dragItem, sec: dragSec })
 // The level the card changes (Guy's M4): this item, or its whole section,
 // picked on the rule path.
 const level = ref<'item' | 'sec'>('item')
-const itemPct = computed(() => Math.round((edit.value.mult ?? 1) * 100))
-const secPct = computed(() => cfg.value.bias[it.value?.cat ?? ''] ?? 100)
-const ownRuler = computed(() => !!cfg.value.rulers[it.value?.cat ?? ''])
-const dragItem = ref<number | null>(null)
-const dragSec = ref<number | null>(null)
-const dragging = computed(() => dragItem.value != null || dragSec.value != null)
-// What the price counts for: the item's bias, and while the section's drags,
-// the change from where its steps are now (a bias moves them the other way).
-const liveMult = computed(() => (dragItem.value ?? itemPct.value) / 100 * (dragSec.value != null ? dragSec.value / secPct.value : 1))
-// The layer that decides this item (the Decides line): the item when it has
-// its own say, else its section when that has, else All loot.
-const layer = computed(() => {
-  const cat = it.value?.cat ?? ''
-  const e = edit.value
-  if (e.mult != null || e.price != null || e.look || e.step != null || mode.value === 'always' || e.min) return 'item'
-  const c = cfg.value
-  if (c.catMode[cat] != null || sectionMode(c, cat) !== 'auto' || c.rulers[cat] || c.bias[cat] != null || c.offBy[cat] != null) return 'sec'
-  return 'all'
-})
-
-const catName = computed(() => ALL_CATEGORIES.find(x => x.id === it.value?.cat)?.name ?? 'Other')
-// Tells the card above which section and row this is (its Go to rule and
-// rule name follow it).
-const SECTION_NAMES: Record<string, string> = { gemexc: 'Exceptional gems', gemawk: 'Awakened gems', gemtrans: 'Transfigured gems', gemvaal: 'Vaal gems', gemsup: 'Supports', gemskill: 'Skill gems' }
-// A gem section's own Always / Hide rule has no row: its section still is the place.
-const secRule = computed(() => /: (gem[a-z]+), (always|off)\b/.exec(props.note ?? ''))
-watch(() => !!it.value, v => emit('row', v), { immediate: true })
-onBeforeUnmount(() => emit('row', false))
-watch(() => it.value ? [it.value.cat, catName.value, it.value.name] as const : secRule.value ? [secRule.value[1], SECTION_NAMES[secRule.value[1]] ?? secRule.value[1], props.name] as const : null,
-  p => emit('place', p ? { cat: p[0], catName: p[1], name: p[2] } : null), { immediate: true })
-onBeforeUnmount(() => emit('place', null))
-
-// Its section's mode, its default included (boss-only uniques, Exceptional
-// gems: Always), as the Loot tab shows it.
-const secMode = computed(() => it.value ? sectionMode(cfg.value, it.value.cat) : 'auto')
 function setSecMode (v: string) {
   const cat = it.value?.cat
   if (cat) write.setSectionMode(cfg.value, cat, v)
 }
-// A jewel row's fixed step (no price) reads as Always, or Off for step 0.
-const fixed = computed(() => it.value ? fixedOf(it.value, edit.value, secMode.value as SectionMode) : undefined)
-// A step set by hand (1 to 5) is Always show at that step (Guy 2026-11-28:
-// the step chips sit under Always show, not in the fold).
-const mode = computed(() => edit.value.step === 0 || fixed.value === 0 ? 'off' : (edit.value.supply === 1 && edit.value.step == null) || (edit.value.step ?? 0) > 0 || fixed.value != null ? 'always' : 'auto')
 // Always show at: its price's step (at least Small), or a step you pick.
 const atStep = computed(() => (edit.value.step ?? 0) > 0 ? String(edit.value.step) : 'price')
 function stepCss (n: CStep) {
@@ -317,86 +218,8 @@ function setAt (v: string) {
   else if (it.value?.fixed != null && secMode.value !== 'auto') put({ step: undefined, supply: undefined, priced: undefined })
   else put({ step: undefined, supply: 1, priced: undefined })
 }
-const stacks = computed(() => it.value ? stacksFor(it.value, eff.value) : [null, null, null, null, null])
-const off = computed(() => it.value ? offSteps(it.value, eff.value) : [])
-// The pile the card follows (Guy's U1, 2026-11-30): the filter judges the
-// pile, so the one you hovered; 12 | 1 swaps to one of it. The other is a
-// faint needle.
-const follow = ref<'pile' | 'one'>(props.inRow ? 'one' : 'pile')
-const stackN = computed(() => follow.value === 'one' ? 1 : props.stack)
-const now = computed<CStep>(() => stepOfPile(stacks.value, stackN.value, off.value))
-const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
-// The size cut in force (Strict and up, or set on): a big base counts for
-// less, so the card's steps and the filter's agree (a 2x2 unique at 5c
-// counted 3.75c, hid with Normal off, and Can be said Decent).
-const cut = computed(() => it.value && edit.value.step == null && fixed.value == null ? sizeCutNow(it.value, eff.value) : 1)
 const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price while the size cut is on (Loot › Size cut).` : '')
-// Who turns a step off for this item: its section, its page, or All loot.
-const offWho = computed(() => {
-  const c = it.value?.cat ?? ''
-  if (cfg.value.offBy[c]) return catName.value
-  const k = kindOf(c)
-  return cfg.value.offBy[k] ? PAGE_LABEL_FULL[k] : 'All loot'
-})
-
-// Rules the Loot tab writes that aren't an item's price step (Guy's picks
-// alt-f-hides and alt-f-floors, 2026-11-28): say which one caught it.
-const floorLine = computed(() => {
-  const note = props.note ?? ''
-  // A normal map shows by the Maps slider (Guy's P1), not its price.
-  const sec = /: (gem[a-z]+), (always|off)\b/.exec(note)
-  if (sec) return sec[2] === 'always' ? `Shown: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always show, which also shows gems poe.ninja doesn't list.` : `Hidden: ${SECTION_NAMES[sec[1]] ?? sec[1]} is set to Always hide.`
-  if (/20% quality$/.test(note)) return 'Shown at Small by the 20% quality floor: a Gemcutter\'s Prism at the vendor.'
-  return ''
-})
-const placeLine = computed(() => {
-  const t = props.tier ?? ''
-  if (t === 'mapfloor') {
-    // As the filter writes it: the slider, unless normal maps are set to Always show or hide.
-    const from = normalMapFrom(cfg.value)
-    const p2 = isPoe2Loot()
-    const mt = p2 ? props.facts?.waystoneTier : props.facts?.mapTier
-    const [head, plain, one] = p2 ? ['Waystones', 'waystones', 'waystone'] : ['Maps', 'normal maps', 'map']
-    if (cfg.value.mapNormal === 'auto') return `${head}: ${plain} show by price.`
-    if (from > 16) return `${head}: every ${p2 ? 'plain waystone' : 'normal map'} hides. Special ${p2 ? 'waystones' : 'maps'} still show.`
-    if (from <= 1) return `${head}: ${plain} of every tier show.`
-    if (mt != null) return `${head}: ${plain} show from tier ${from}, so this tier ${mt} ${one} ${mt >= from ? 'shows' : 'hides'}.`
-    return `${head}: ${plain} show from tier ${from}. Lower ones hide.`
-  }
-  const league = LEAGUE_SECTIONS.find(x => x.id === t)
-  if (league) return `League: ${league.name} is set to Always hide.`
-  const rec = /: recipe: (.+)$/.exec(props.note ?? '')
-  if (rec) return `Recipes: ${rec[1]} shows at this step in maps (Loot › Recipes).`
-  if (t.startsWith('u-')) return `Uniques: NeverSink's ${t.slice(2)} rule, kept above the priced uniques.`
-  return floorLine.value || 'The Loot tab writes this rule; open it to see its items.'
-})
-
-// Where Open goes: the rule's own section, or Recipes for a recipe rule.
-const openTier = computed(() => /: recipe: /.test(props.note ?? '') ? 'recipes' : secRule.value ? `cat:${secRule.value[1]}:${props.name}` : props.tier && lootFocus(props.tier) ? props.tier : null)
-
-// Per slot: under Small's price times its slots, nothing shows.
-const slotFloor = computed(() => eff.value.slotV === 1 && it.value && it.value.type !== 'gold' ? starts.value[0] * slotWeight(it.value) : 0)
-// The step a worth gets by price alone (a step turned off hides it).
-function stepAt (v: number): CStep {
-  if (v < slotFloor.value) return 0
-  for (let s = 5; s >= 1; s--) if (v >= starts.value[s - 1]) return off.value.includes(s) ? 0 : s as CStep
-  return 0
-}
-// What this pile counts for, with the bias being dragged.
-const liveWorth = computed(() => {
-  const i = it.value
-  if (!i) return 0
-  const cut = sizeCutNow(i, eff.value)
-  return pileWorth({ chaos: base.value * liveMult.value * cut, full: i.full }, pile.value, eff.value.from[1])
-})
-// Drops never stack past a full stack; a stash pile can, and the rules
-// count it as a full stack.
-const pile = computed(() => Math.max(1, Math.min(stackN.value, it.value?.full ?? 1)))
-const twoPiles = computed(() => stackable.value && props.stack > 1)
-const canSwap = computed(() => twoPiles.value && !props.inRow)
 const stackable = computed(() => (it.value?.full ?? 1) > 1 && edit.value.step == null)
-// While the bias drags, the step its price would get; else what the rules give it.
-const shown = computed<CStep>(() => dragging.value && mode.value === 'auto' && secMode.value !== 'off' && edit.value.step == null ? stepAt(liveWorth.value) : now.value)
 // What each part of the label says (Guy 2026-11-29, idea 9): the step and
 // price, the section on the edge, the text and the map icon.
 const cardParts = computed<LabelPart[]>(() => {
@@ -405,7 +228,7 @@ const cardParts = computed<LabelPart[]>(() => {
   if (shown.value === 0) return [{ key: 'ground', text: 'Hidden', tip: 'It hides at this stack' }]
   const look = currencyFullLook(shown.value, i.cat, cfg.value, { conds: i.conds, name: i.name })
   const step = CSTEP_NAMES[shown.value]
-  const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value, itemName.value)}${pile.value > 1 ? ` × ${pile.value}` : ''}`
+  const price = raw.value?.none && edit.value.price == null ? 'no price' : `${chaosText(base.value, itemName.value)}`
   const rarity = rarityTextOn(shown.value, i.cat, cfg.value) && !edit.value.look?.text
   const out: LabelPart[] = [
     { key: 'ground', text: `${step} · ${price}`, colour: look.background ? cssColour(look.background) : undefined, tip: `Box and size: the ${step} step, from its price` },
@@ -507,8 +330,8 @@ const joins = computed<RulerJoin[]>(() => {
 })
 // Where the worth sits on the ruler, in %. None when its step is set by hand.
 const markAt = computed(() => edit.value.step != null || !it.value ? null : tl.value.x(liveWorth.value))
-// The other pile (one, or the one you hovered), with the same bias: a faint needle.
-const otherN = computed(() => follow.value === 'one' ? Math.min(props.stack, it.value?.full ?? 1) : 1)
+// A full stack, with the same bias: the bright needle.
+const otherN = computed(() => it.value?.full ?? 1)
 const otherWorth = computed(() => {
   const i = it.value
   if (!i) return 0
@@ -520,11 +343,10 @@ const needles = computed<RulerNeedle[]>(() => {
   if (markAt.value == null) return []
   const name = it.value?.bt ?? it.value?.name
   const avg = !stackable.value && !!it.value?.uniques?.length
-  const main: RulerNeedle = { x: markAt.value, item: name, count: stackable.value ? stackN.value : undefined, price: priceText(liveWorth.value), coin: coinOf(liveWorth.value), avg }
-  if (!twoPiles.value) return [main]
-  const other: RulerNeedle = { x: tl.value.x(otherWorth.value), item: name, count: follow.value === 'one' ? props.stack : 1, price: priceText(otherWorth.value), coin: coinOf(otherWorth.value), dim: true }
-  // On the Loot row the full stack is the bright one.
-  return props.inRow ? [{ ...main, dim: true }, { ...other, dim: false }] : [other, main]
+  const main: RulerNeedle = { x: markAt.value, item: name, count: stackable.value ? 1 : undefined, price: priceText(liveWorth.value), coin: coinOf(liveWorth.value), avg }
+  if (!stackable.value) return [main]
+  const full: RulerNeedle = { x: tl.value.x(otherWorth.value), item: name, count: otherN.value, price: priceText(otherWorth.value), coin: coinOf(otherWorth.value) }
+  return [{ ...main, dim: true }, full]
 })
 // A price without its unit (the needle's icon says it, coinOf).
 const priceText = (v: number) => chaosText(v, itemName.value).replace(/ ?(c|ex|div)$/, '')
@@ -533,7 +355,7 @@ const coinOf = (v: number) => ({ c: 'chaos', ex: 'exalted', div: 'divine' } as c
 const ghostAt = computed(() => {
   const i = it.value
   if (markAt.value == null || !i || Math.abs(liveMult.value - 1) < 1e-9) return null
-  return tl.value.x(pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1]))
+  return tl.value.x(pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, 1, eff.value.from[1]))
 })
 // The rule path's levels and which are Custom (a dot).
 const pageName = computed(() => PAGE_LABEL[kindOf(it.value?.cat ?? '')])
@@ -547,68 +369,12 @@ const secCustom = computed(() => {
 })
 const itemCustom = computed(() => Object.keys(edit.value).length > 0)
 const biasTip = computed(() => `Price bias: ${level.value === 'item' ? it.value?.name : `every item in ${catName.value}`} counts at ${livePct.value}% of its price${livePct.value === 100 ? '' : ' (Custom)'}. Drag the needle to change it`)
-// The answer: where it lands. Why is the line under the ruler.
-const isFaint = computed(() => !!it.value && faintOn(startCapped(props.store.liveCurrency.value, props.store.doc.value?.strictness ?? null), props.store.doc.value?.strictness ?? null) && !forcedHidden(it.value, cfg.value))
-const secHides = computed(() => secMode.value === 'off' && stacks.value.every(k => k == null))
-// A normal map row (Guy's P1): it follows the Maps slider.
-const normalMap = computed(() => it.value?.cat === NORMAL_MAP_CAT)
 const setMapNormal = (v: string) => { write.setMapNormal(cfg.value, v) }
-const verdict = computed(() => {
-  const s = shown.value
-  if (normalMap.value) return s !== 0 ? 'Shows' : 'Hidden'
-  if (mode.value === 'off' || secHides.value) return 'Hidden'
-  if (s !== 0) return `Shows · ${CSTEP_NAMES[s]}`
-  return pileStep.value === 0 && isFaint.value ? 'Faint' : 'Hidden'
-})
-// The step its worth reaches, turned off or not.
-function rawStepAt (v: number): CStep {
-  for (let s = 5; s >= 1; s--) if (v >= starts.value[s - 1]) return s as CStep
-  return 0
-}
-const pileStep = computed<CStep>(() => dragging.value ? rawStepAt(liveWorth.value) : stepOfPile(stacks.value, stackN.value))
-const names = (xs: number[]) => xs.map(n => CSTEP_NAMES[n]).join(xs.length === 2 ? ' and ' : ', ')
-const biased = computed(() => liveMult.value !== 1 || secPct.value !== 100)
-// Why it lands where it does, terse (Guy 2026-11-29: no wordy lines; it's
-// the verdict's hover now, with what sets it).
-const whyLine = computed(() => {
-  const i = it.value
-  if (!i) return ''
-  if (mode.value === 'off') return 'Always hide'
-  if (secHides.value) return `${catName.value}: Always hide`
-  const s = shown.value
-  if (fixed.value != null) return s ? `Set step: ${CSTEP_NAMES[s]} (no price can judge it)` : ''
-  if (edit.value.step != null) return s ? `Set to ${CSTEP_NAMES[s]}` : ''
-  const w = `Counts ${chaosText(liveWorth.value)}${[biased.value ? 'bias' : '', cut.value < 1 ? `${it.value?.size} size cut` : ''].filter(Boolean).map((x, n) => n ? ` and ${x}` : ` with ${x}`).join('')}`
-  if (s !== 0 && (rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value))) && startShows(i, eff.value)) return `League start: at least ${CSTEP_NAMES[s]}`
-  if (s !== 0) return rawStepAt(liveWorth.value) === 0 || off.value.includes(rawStepAt(liveWorth.value)) ? `Always show: at least ${CSTEP_NAMES[s]}` : `${w} → ${CSTEP_NAMES[s]}`
-  const p = pileStep.value
-  if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`
-  return `${w}, under Small (${chaosText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
-})
-// What decides it (the gold line): the item's own say, its section's, or All loot.
-const decides = computed(() => {
-  const i = it.value
-  if (!i) return ''
-  const e = edit.value
-  if (layer.value === 'item') {
-    const bits = [mode.value === 'always' && e.supply === 1 ? 'Always show' : '', e.price != null ? `your ${chaosText(e.price)} price` : '', e.mult != null ? `your ${itemPct.value}% bias` : '',
-      e.step != null && e.step !== 0 ? `set to ${CSTEP_NAMES[e.step]}` : '', e.step === 0 ? 'Always hide' : '', e.min ? 'Collecting' : '', e.supply != null && e.supply > 1 ? `always from a stack of ${e.supply}` : '', e.look ? 'a custom look' : '']
-    return `${i.name} (${bits.filter(Boolean).join(', ') || 'your settings'})`
-  }
-  if (layer.value === 'sec') {
-    const c = cfg.value
-    const offBy = c.offBy[i.cat] ?? []
-    const bits = [secMode.value !== 'auto' ? MODE_WORDS[secMode.value as keyof typeof MODE_WORDS] : '', ownRuler.value ? 'custom step prices' : '', c.bias[i.cat] != null ? `a ${secPct.value}% bias` : '', offBy.length ? `${names(offBy)} off` : '']
-    return `${catName.value} (${bits.filter(Boolean).join(', ') || 'custom settings'})`
-  }
-  const offs = off.value.filter(x => x > 0)
-  return shown.value === 0 && offs.length ? `${offWho.value} (${names(offs)} off)` : 'All loot'
-})
 // What the rule path's level shows on Show it: its own say, or (the item)
 // its section's while it has none.
 // All loot hides it: "Hidden" says why on hover and opens the Loot tab
 // (Guy 2026-11-28: no separate All loot line).
-const verdictTip = computed(() => `${whyLine.value ? `${whyLine.value}. ` : ''}Set by ${decides.value}. Click to open it on the Loot tab.`)
+const verdictTip = computed(() => `${whyLine.value ? `${whyLine.value}. ` : ''}Set by ${decides.value}.`)
 const allHides = computed(() => layer.value === 'all' && shown.value === 0 && verdict.value === 'Hidden')
 const levelMode = computed(() => level.value === 'sec' || (mode.value === 'auto' && !edit.value.priced) ? secMode.value : mode.value)
 function setLevelMode (v: string) {
@@ -697,8 +463,8 @@ function dragStart (e: PointerEvent) {
   // The needle nearest the press is the one that follows the pointer.
   const box = el.getBoundingClientRect()
   const at = (e.clientX - box.left) / box.width * 100
-  const near = twoPiles.value && Math.abs(tl.value.x(otherWorth.value) - at) < Math.abs((markAt.value ?? 0) - at)
-  const n = near ? otherN.value : pile.value
+  const near = stackable.value && Math.abs(tl.value.x(otherWorth.value) - at) < Math.abs((markAt.value ?? 0) - at)
+  const n = near ? otherN.value : 1
   const pct = level.value === 'item' ? itemPct.value : secPct.value
   held.value = true
   dragFrom = { pct, v, n, w: worthAtPct(pct, n) }
@@ -725,14 +491,11 @@ function commitPct (v: number) {
 
 // What the base can be (can-be.ts): the list the Loot tab's row panel shows too.
 const canBe = computed<CanBe[]>(() => canBeRows(it.value?.uniques ?? [], base.value * liveMult.value, liveMult.value, v => stepAt(v * cut.value)))
-watch(() => canBe.value.length > 0, v => emit('uniques', v), { immediate: true })
-onBeforeUnmount(() => emit('uniques', false))
-
 // Collecting (Guy's star N): at least Normal at any stack.
 // The look box (the palette flag), on the item.
 const lookOpen = ref(false)
-// The section's look: its patch, and the step look without it (what reset gives).
-const secLook = computed(() => cfg.value.cats[it.value?.cat ?? ''] ?? null)
+// The section's look: whether it has one, and the step look without it.
+const secLook = computed(() => write.sectionLookSet(cfg.value, it.value?.cat ?? ''))
 const secBaseLook = computed(() => {
   const i = it.value
   if (!i) return {}
@@ -745,7 +508,9 @@ const secStep = computed<CStep>(() => Math.min(4, Math.max(1, now.value)) as CSt
 const secAfterLook = computed(() => it.value ? currencyFullLook(secStep.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 function setSecLook (p: StylePatch | null) {
   const cat = it.value?.cat
-  if (cat) write.patchSectionLook(cfg.value, cat, p)
+  if (!cat) return
+  if (p) write.patchSectionLook(cfg.value, cat, p)
+  else write.resetSectionLook(cfg.value, cat)
 }
 const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 // The stack floor: a stack this big or more always shows (1 is Always show).
@@ -762,7 +527,7 @@ function floorMenu (e: MouseEvent) {
   ])
 }
 const RULER_HELP = `The steps, each as wide as its price range and drawn in its label look; each step's price is under where it starts.
-- The bright needle is the pile you hovered, the faint one a single item (12 | 1 swaps them).
+- The bright needle is a full stack, the faint one a single item.
 - Drag the needle to set the price bias; a dashed mark keeps where it sat at 100%.`
 const FLAGS_HELP = `Each icon is lit when it's set; hover one for what it does.
 - **Levelling**: shows as at least Normal below maps.
@@ -802,6 +567,7 @@ const chaosText = lootPriceText
 </script>
 
 <style module>
+.look { padding: 6px 8px; border: 1px solid var(--w-gold); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .card { display: flex; flex-direction: column; gap: 8px; outline: none; }
 .box { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
 .dot { display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--w-gold); vertical-align: middle; }
@@ -825,10 +591,6 @@ const chaosText = lootPriceText
 .ruler { position: relative; display: flex; flex-direction: column; gap: 4px; padding-right: 18px; }
 .rulerInfo { position: absolute; right: 0; top: 21px; }
 .under { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--w-fs-sm); }
-.swap { display: inline-flex; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); overflow: hidden; }
-.swap button { background: none; border: 0; border-left: 1px solid var(--w-line); padding: 0 7px; color: var(--w-dim); font: inherit; font-size: var(--w-fs-xs); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.swap button:first-child { border-left: 0; }
-.swap button[aria-pressed="true"] { background: color-mix(in srgb, var(--w-gold) 22%, transparent); color: var(--w-gold-hi, var(--w-fg)); }
 .pb { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: var(--w-dim); font-size: var(--w-fs-xs); white-space: nowrap; }
 .pb b { color: var(--w-fg); font-weight: 400; }
 .pbOn { border-color: var(--w-gold); color: var(--w-gold); }
@@ -836,5 +598,5 @@ const chaosText = lootPriceText
 .flag { display: inline-flex; align-items: center; gap: 3px; min-width: 22px; height: 20px; justify-content: center; padding: 0 4px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: none; color: var(--w-faint); font-size: var(--w-fs-xs); cursor: pointer; }
 .flag:hover { color: var(--w-fg); }
 .flagOn { border-color: var(--w-gold); color: var(--w-gold-hi, var(--w-gold)); background: color-mix(in srgb, var(--w-gold) 14%, transparent); }
-.why { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.why { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 </style>

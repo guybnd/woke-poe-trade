@@ -29,6 +29,8 @@ import { baseRankTable } from './base-ranks'
 import { FIVELINK_LOOK, SIXLINK_LOOK } from './unique-classes'
 
 export const OWN_REST_TYPE = 'woke->rest'
+// Its tiers for white, magic and rare gear: the Gear tab's.
+export const PLAIN_GEAR = /^(rares|plaingear)$/
 
 const GEAR_CLASSES = [...WEAPON_CLASSES, 'Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts']
 

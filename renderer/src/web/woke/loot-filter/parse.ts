@@ -218,13 +218,6 @@ export function ruleLabel (type: string | null, tier: string | null): string {
   return tier && !tier.startsWith('#') && type !== 'woke->own' ? `${group} › ${tierLabel(tier)}` : group
 }
 
-// A tier's name for a person: an own rule goes by its item, an untagged rule
-// has no name.
-export function tierName (b: Pick<FilterBlock, 'tier' | 'editId' | 'conditions'>): string {
-  if (b.editId != null) return b.conditions.find(c => c.key === 'BaseType')?.values[0] ?? 'own rule'
-  return !b.tier || b.tier.startsWith('#') ? 'Rule' : tierLabel(b.tier)
-}
-
 export function parseFilter (source: string): FilterDoc {
   const bom = source.charCodeAt(0) === 0xFEFF
   const text = bom ? source.slice(1) : source

@@ -1,10 +1,8 @@
 // Item rows in lists: what hover, right-click and left-click do on an item in
 // each list. One shared row gives every list the tooltip and the item menu;
 // the left-click stays each list's own.
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, tempDir } from './harness'
+import { lootFilter, openLootRow } from './loot-filter-kit'
 import type { Locator, Page } from '@playwright/test'
 
 const tooltip = (page: Page) => page.getByRole('tooltip')
@@ -55,34 +53,19 @@ test('Search: a base\'s uniques show their tooltip and menu, a click opens the u
   await expect(panel.getByText('Unique Armour').last()).toBeVisible()
 })
 
-test('Alt + F: the uniques a base can drop as', async ({ overlay, fakeApp }) => {
+test('Loot row: the uniques a base can drop as', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
-  await overlay.boot({
-    widgets: [{
-      wmType: 'woke-loot-filter',
-      wmFlags: ['invisible-on-blur'],
-      sampleHotkey: 'Alt + F',
-      editorHotkey: 'Alt + Shift + F',
-      folder,
-      sourceName: 'NeverSink.filter',
-      safetyNet: { on: false, minChaos: 20 }
-    }]
-  })
-  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-  await overlay.copyItem('items/unique-three-step-assault.txt', 'Alt + F')
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } }, safetyNet: { on: false, minChaos: 20 } }] })
   const page = overlay.page
-  await expect(page.getByText('Can be', { exact: true })).toBeVisible()
-  // The same list as Search's: art, tooltip and item menu on every row.
-  const row = page.getByTestId('unique-on-base').filter({ hasText: 'Temptation Step' })
+  const card = await openLootRow(overlay, fakeApp, 'items/unique-three-step-assault.txt')
+  const list = card.locator('[data-currency-card-uniques]')
+  await expect(list).toContainText('Can be')
+  // Tooltip and item menu on every row, as in Search's list.
+  const row = list.getByText('Temptation Step', { exact: true })
   await expect(row).toBeVisible()
-  await expect(row.locator('img.w-game-icon')).toBeVisible()
   await hoverShowsTip(page, row, 'Temptation Step')
   await rightClickGivesStrip(page, row, 'Temptation Step')
-  await overlay.snap('alt f can drop as')
-  // A click price checks it.
-  await row.click()
-  await expect(overlay.widget('price-check')).toContainText('Temptation Step')
+  await overlay.snap('loot row can drop as')
 })
 
 test('price check side window: a row shows its tooltip and menu, a click price checks it', async ({ overlay }) => {

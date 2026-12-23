@@ -1,12 +1,14 @@
-// The editor's undo steps (Changes tab) and save points, kept in their own file
+// The editor's undo steps and save points, kept in their own file
 // (<userData>/woke-docs/loot-filter/history.json) instead of the settings
-// file. With a few price applies in them they run to hundreds of KB, and the
+// file. With a lot of changes in them they run to hundreds of KB, and the
 // settings file is sent and written whole on every save of any setting.
 import { shallowRef, toRaw } from 'vue'
 import { hostRequest } from '../shared/host'
-import { emptyTimeline, normalizeTimeline } from './timeline'
-import type { Timeline } from './timeline'
+import { changedParts, emptyTimeline, goodPart, inOrderOf, normalizeTimeline, withMark, withoutPriceMode } from './timeline'
+import type { Settings, Timeline } from './timeline'
 import { isValidEdit } from './edits'
+import { normalizePresets } from './presets'
+import { HISTORY_MAX_CHARS, HISTORY_SIZE } from './widget'
 import type { SavePoint } from './widget'
 
 export const HISTORY_DOC = { collection: 'loot-filter', key: 'history' } as const
@@ -25,8 +27,28 @@ type Request = (op: string, args: Record<string, unknown>) => Promise<unknown>
 export function normalizeSaves (x: unknown): SavePoint[] {
   if (!Array.isArray(x)) return []
   return x.filter((s): s is SavePoint => s != null && typeof s.ts === 'number' && typeof s.label === 'string' &&
-    Array.isArray(s.edits) && s.edits.every(isValidEdit) &&
-    Array.isArray(s.moves) && s.moves.every((m: { type?: unknown, base?: unknown }) => m && typeof m.type === 'string' && typeof m.base === 'string'))
+    Array.isArray(s.edits) && s.edits.every(isValidEdit))
+    // Damaged rules or settings: it still has its changes, as an older point.
+    .map(s => isWhole(s) && goodPart(s) ? s : { ts: s.ts, label: s.label, edits: s.edits })
+}
+
+export const isWhole = (s: SavePoint): s is SavePoint & Settings => s.rules != null && s.presets != null
+
+// What of the settings is yours: how prices update saves by itself, and the
+// carry-over mark is the app's. Read as this version reads them, so an update
+// that adds a setting isn't a change.
+const yours = (s: Settings): Settings => ({ edits: s.edits, rules: s.rules, presets: withMark(withoutPriceMode(normalizePresets(s.presets, { restored: true })), undefined) })
+
+// The save points with this save in front, when it changed anything of yours.
+export function withSave (saves: SavePoint[], now: Settings, describe: (before: Settings, after: Settings) => string, ts = Date.now()): SavePoint[] {
+  const last = saves[0] && isWhole(saves[0]) ? yours(saves[0]) : null
+  const mine = yours(now)
+  if (last && !changedParts(last, inOrderOf(last, mine)).length) return saves
+  const label = last ? describe(last, mine) : 'Your whole filter'
+  const all = [{ ts, label, edits: now.edits, rules: now.rules, presets: now.presets }, ...saves].slice(0, HISTORY_SIZE)
+  let size = 0
+  const over = all.findIndex((s, i) => (size += JSON.stringify(s).length + 1) > HISTORY_MAX_CHARS && i > 0)
+  return over < 0 ? all : all.slice(0, over)
 }
 
 export interface Legacy {

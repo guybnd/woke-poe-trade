@@ -70,4 +70,10 @@ describe('settingsHits', () => {
     }
     for (const game of ['poe1', 'poe2'] as const) expect(labels('Danger strip', game)).toEqual(['Danger strip'])
   })
+
+  // The editor writes a copy, always: there is no mode to pick.
+  it('does not send you to a save mode the loot filter no longer has', async () => {
+    const { PAGES: real } = await import('@/web/woke/settings/pages')
+    expect(settingsHits(real, 'save mode', 'poe1').filter(h => h.page?.id === 'loot-filter')).toEqual([])
+  })
 })

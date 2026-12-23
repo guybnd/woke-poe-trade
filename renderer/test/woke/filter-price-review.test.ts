@@ -10,7 +10,6 @@ import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_JUMP, HOLD_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
-import { stepChanges } from '@/web/woke/loot-filter/history-words'
 
 afterAll(() => { lootGame.value = 'poe1' })
 
@@ -129,12 +128,3 @@ for (const { game, item } of GAMES) {
     })
   })
 }
-
-describe('review price moves in History', () => {
-  it('turning it on reads as a change on the Prices chip', () => {
-    const before = { presets: { currency: { ...defaultCurrency(), on: true } } }
-    const after = { presets: { currency: { ...defaultCurrency(), on: true, review: true as const } } }
-    const changes = stepChanges(before as never, after as never)
-    expect(changes).toContainEqual(expect.objectContaining({ tab: 'prices', what: 'price moves', from: 'Automatic', to: 'Review first' }))
-  })
-})

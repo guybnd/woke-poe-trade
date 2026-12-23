@@ -180,7 +180,7 @@ describe('colour-blind reaches the Loot and Equipment rules', () => {
     p.currency.on = true
     p.weights.on = true
     p.colourBlind.on = true
-    const out = composeFilter(SEMI, { presets: p, rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, moves: [], safetyNet: { on: false, minChaos: 20 }, prices: { lookup, safety: null, breakdown: null }, dustList: null, heldBack: () => false, stackHeld: () => false })
+    const out = composeFilter(SEMI, { presets: p, rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, safetyNet: { on: false, minChaos: 20 }, prices: { lookup, safety: null }, dustList: null, heldBack: () => false, stackHeld: () => false })
     const ours = out.doc.blocks.filter(b => b.type === CURRENCY_TYPE || b.type === WEIGHT_TYPE)
     expect(ours.length).toBeGreaterThan(0)
     for (const b of ours) {
@@ -203,13 +203,13 @@ describe('card folds', () => {
 })
 
 describe('the Loot tab prices a unique base by its best unique', () => {
-  it('whatever the cheapest unique setting on the Prices tab says', () => {
+  it('not by whichever unique is cheapest', () => {
     const cheap: PriceLookup = (g, base) => base === 'Heavy Belt' ? { chaos: 1, thin: false } : lookup(g, base)
     const best: PriceLookup = (g, base) => base === 'Heavy Belt' ? { chaos: 5000, thin: false } : lookup(g, base)
     const p = defaultPresets()
     p.currency.on = true
     const ours = (prices: { lookup: PriceLookup, loot?: PriceLookup }) => {
-      const out = composeFilter(SEMI, { presets: p, rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, moves: [], safetyNet: { on: false, minChaos: 20 }, prices: { ...prices, safety: null, breakdown: null }, dustList: null, heldBack: () => false, stackHeld: () => false })
+      const out = composeFilter(SEMI, { presets: p, rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, safetyNet: { on: false, minChaos: 20 }, prices: { ...prices, safety: null }, dustList: null, heldBack: () => false, stackHeld: () => false })
       return JSON.stringify(out.doc.blocks.filter(b => b.type === CURRENCY_TYPE))
     }
     expect(ours({ lookup: cheap })).not.toBe(ours({ lookup: best }))
@@ -230,9 +230,9 @@ describe('quiet mode and fewer beams reach the Loot and Equipment tabs', () => {
       const loud = b.actions.some(a => a.key === 'PlayEffect' || a.key === 'MinimapIcon' || a.key === 'PlayAlertSound')
       if (wokeTier(b)! > 2) expect(loud, b.comment).toBe(false)
     }
-    expect(wokeTier({ type: CURRENCY_TYPE, tier: 's5', comment: '' })).toBe(1)
-    expect(wokeTier({ type: WEIGHT_TYPE, tier: 's4', comment: '' })).toBe(1)
-    expect(wokeTier({ type: 'currency', tier: 's5', comment: '' })).toBeNaN()
+    expect(wokeTier({ type: CURRENCY_TYPE, tier: 's5' })).toBe(1)
+    expect(wokeTier({ type: WEIGHT_TYPE, tier: 's4' })).toBe(1)
+    expect(wokeTier({ type: 'currency', tier: 's5' })).toBeNaN()
   })
 })
 
@@ -292,21 +292,13 @@ describe('Recipes and the presets the Loot tab covers', () => {
     // A 6-link on a top base keeps NeverSink's loud look.
     expect(matchItem(doc, rare({ socketGroups: ['RRGGBB'], corrupted: false, mirrored: false })).final?.block.type).toBe('6l')
   })
-  it('turns maps-only covered presets off and keeps the rest for levelling', async () => {
-    const { lootPresets, levellingOnly } = await import('@/web/woke/loot-filter/loot-presets')
+  it('keeps the 6-socket preset for levelling only', async () => {
+    const { levellingOnly } = await import('@/web/woke/loot-filter/loot-presets')
     const { presetBlocks, PRESET_TYPE } = await import('@/web/woke/loot-filter/preset-rules')
     const { normalizePresets } = await import('@/web/woke/loot-filter/presets')
-    const p = normalizePresets({ cheapCurrency: { on: true, chaos: 1 }, lowMaps: { on: true, tier: 10 }, sixSockets: { on: true }, hideFlasks: { on: true } })
-    const lp = lootPresets(p, true)
-    expect(lp.cheapCurrency.on).toBe(false)
-    expect(lp.lowMaps.on).toBe(false)
-    expect(lp.sixSockets.on).toBe(true)
-    expect(lp.hideFlasks.on).toBe(true)
-    expect(lp.hideRgb.on).toBe(true)
-    expect(lootPresets(p, false)).toBe(p)
+    const p = normalizePresets({ sixSockets: { on: true } })
     const doc = parseFilter(SEMI)
-    const blocks = presetBlocks(doc, lp, null, null, { breakdown: null, build: null })
-    doc.blocks.unshift(...blocks)
+    doc.blocks.unshift(...presetBlocks(p))
     levellingOnly(doc)
     const six = doc.blocks.find(b => b.type === PRESET_TYPE && b.tier === 'sixsockets')!
     expect(six.conditions.some(x => x.key === 'AreaLevel' && x.op === '<' && x.values[0] === '68')).toBe(true)

@@ -35,7 +35,7 @@ export type LvGate = 0 | 1 | 2
 export const LV_GATES: ReadonlyArray<{ value: LvGate, label: string, note: string }> = [
   { value: 2, label: 'Everywhere', note: 'From Act 1 to the endgame, hideouts too (area level 1, no levelling floor there).' },
   { value: 1, label: 'From act 8', note: 'Area level 60 and up: the Act 8 town and the Harbour Bridge, then maps.' },
-  { value: 0, label: 'Maps only', note: 'Area level 68 and up. Below that, and in the hideout, NeverSink decides.' }
+  { value: 0, label: 'Maps only', note: 'Area level 68 and up. Below that, and in the hideout, the filter\'s plain rules decide.' }
 ]
 
 type Mode = Pick<CurrencySettings, 'catMode'>
@@ -153,7 +153,7 @@ export function setLvEssences (c: Mode, on: boolean) {
 }
 // PoE 2's soul cores and runes as one switch (`lvsock` 0 turns them off;
 // bug hunt 13 Dec, pick A). The Levelling page had no row for them, so one
-// taken off on its Alt+F card could only come back from that card. Flipping
+// taken off on its Loot row could only come back from that row. Flipping
 // the switch drops every soul core's and rune's own `lv:` key, so the switch
 // alone decides them all again.
 export function lvSockets (c: Mode): boolean {

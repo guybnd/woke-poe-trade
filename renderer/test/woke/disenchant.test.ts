@@ -11,13 +11,13 @@ import { dustUniques } from '@/web/woke/disenchant/data'
 import { readCounts } from '@/web/woke/disenchant/listings'
 import { tradeLink } from '@/web/woke/disenchant/widget'
 import type { PriceItem } from '@/web/woke/market/types'
-import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { DUST_ILVL, applyPresetChanges, isNeverSinkDustTier, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
-import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
+import { DUST_ILVL, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
+import { normalizePresets } from '@/web/woke/loot-filter/presets'
 
 const at84 = (quality: number) => ({ itemLevel: 84, quality, influences: 0, corruptionImplicits: 0 })
 const price = (type: string, name: string, chaos: number, variant = '', gaps = 0): PriceItem => ({ type, name, variant, chaos, gaps })
@@ -143,31 +143,6 @@ describe('loot filter dust preset', () => {
   const unique = (base: string, ilvl = 84, replica = false): ItemFacts =>
     ({ name: 'x', baseType: base, itemClass: 'Helmets', rarity: 'Unique', itemLevel: ilvl, replica, foulborn: false, influences: [], explicitModNames: [], areaLevel: 83 })
 
-  it('switches on NeverSink\'s dust tiers, which ship switched off', () => {
-    const doc = parseFilter(neverSink())
-    const tiers = doc.blocks.filter(isNeverSinkDustTier)
-    expect(tiers.length).toBe(3)
-    expect(tiers.every(b => b.disabled)).toBe(true)
-    const off = applyPresetChanges(doc, defaultPresets())
-    expect(off).toBe(0)
-    const changed = applyPresetChanges(doc, normalizePresets({ dust: { on: true, fromPrices: false, line: 5000 } }))
-    expect(changed).toBe(3)
-    expect(doc.blocks.filter(isNeverSinkDustTier).every(b => !b.disabled)).toBe(true)
-    const text = serializeFilter(doc)
-    expect(text).toMatch(/^Show # \$type->uniques \$tier->exdust1/m)
-    expect(text).not.toMatch(/^#Show # \$type->uniques \$tier->exdust1/m)
-    expect(validateFilter(parseFilter(text))).toEqual([])
-  })
-
-  it('leaves a dust tier off when its last base was moved out: an empty BaseType stops the filter loading', () => {
-    const doc = parseFilter(neverSink())
-    const [emptied, ...rest] = doc.blocks.filter(isNeverSinkDustTier)
-    emptied.conditions.find(c => c.key === 'BaseType')!.values = []
-    expect(applyPresetChanges(doc, normalizePresets({ dust: { on: true, fromPrices: false, line: 5000 } }))).toBe(2)
-    expect(emptied.disabled).toBe(true)
-    expect(rest.every(b => !b.disabled)).toBe(true)
-  })
-
   it('lists only bases where every priced unique is worth disenchanting', () => {
     const uniques: DustUnique[] = [
       { ...wreath },
@@ -191,14 +166,14 @@ describe('loot filter dust preset', () => {
   it('adds a rule for drops at item level 82+ that are not replicas', () => {
     const doc = parseFilter(neverSink())
     const p = normalizePresets({ dust: { on: true, fromPrices: true, line: 5000 } })
-    insertBuildBlocks(doc, presetBlocks(doc, p, null, ['Iron Hat']))
+    insertBuildBlocks(doc, presetBlocks(p, ['Iron Hat']))
     expect(matchItem(doc, unique('Iron Hat')).final?.block.tier).toBe('dust')
     expect(matchItem(doc, unique('Iron Hat', 70)).final?.block.tier).not.toBe('dust')
     expect(matchItem(doc, unique('Iron Hat', 84, true)).final?.block.tier).not.toBe('dust')
     expect(matchItem(doc, { ...unique('Iron Hat'), foulborn: true }).final?.block.tier).not.toBe('dust')
     expect(validateFilter(doc)).toEqual([])
     // Off, or no bases: no rule.
-    expect(presetBlocks(doc, normalizePresets({ dust: { on: true, fromPrices: false, line: 5000 } }), null, ['Iron Hat'])).toEqual([])
-    expect(presetBlocks(doc, p, null, [])).toEqual([])
+    expect(presetBlocks(normalizePresets({ dust: { on: true, fromPrices: false, line: 5000 } }), ['Iron Hat'])).toEqual([])
+    expect(presetBlocks(p, [])).toEqual([])
   })
 })

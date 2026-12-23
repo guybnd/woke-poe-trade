@@ -1,4 +1,4 @@
-// Loads the source filter, applies the widget's edits, and saves the result.
+// Builds our own filter with the widget's edits on it, and saves the result.
 import { setTuning } from './tuning'
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
@@ -14,7 +14,7 @@ import { hostRequest } from '../shared/host'
 import { docStore } from '../shared/doc-store'
 import { configTaken } from '../shared/apply-config'
 import { customSoundsIn, installPackSounds } from './sounds'
-import { DUST_ILVL, applyPresetChanges, priceGuard } from './preset-rules'
+import { DUST_ILVL, applyPresetChanges } from './preset-rules'
 import { asShipped, normalizePresets, presetsOn } from './presets'
 import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
@@ -33,26 +33,22 @@ import { defaultsStamp } from './defaults-stamp'
 import { autoNote } from './auto-note'
 import type { AutoWhy } from './auto-note'
 import { gemLinesOf } from './gem-classes'
-import type { FilterDoc, Visibility } from './parse'
+import type { FilterDoc } from './parse'
 import { addEdit, blocksOf, nextEditId, readStyle } from './edits'
-import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
-import { numberChecks } from './numbers'
+import type { EditStatus, FilterEdit, NewFilterEdit, StylePatch } from './edits'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
 import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
+import type { Presets } from './presets'
 import { markedLikeSave, movedLikeSave } from './loot-presets'
-import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
+import { levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
 import { ownBaseText2 } from './own-base2'
-import { historyDocFor, useFilterHistory } from './history-file'
+import { historyDocFor, isWhole, useFilterHistory, withSave } from './history-file'
 import { deleteProfile as dropProfile, switchProfileData } from './profiles'
 import type { LootFilterWidget } from './widget'
 import { useBuildRuleInput } from './build-input'
-import { livePriceMoves, lockKey, lockedByEdits, mergeMoves, planRetier, tierRank } from './economy'
-import type { EconomyGroup, PriceMove, RetierPlan } from './economy'
-import { auditBases } from './safety'
 import { isDismissed } from './health'
-import type { BaseVerdict } from './safety'
 import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
@@ -66,7 +62,6 @@ import { toast } from '../ui'
 import { overlayOpen } from '../shared/hints'
 import { RELOAD_STEPS, newFilePopup } from './new-file'
 import { isNoAppName, noAppHeader, noAppName } from './noapp'
-import { movesForNoApp } from './noapp-moves'
 
 // Our own skeleton for this game, at a strictness header.
 const skeletonText = (strictness: string) => activeGame.value === 'poe2' ? ownBaseText2(strictness) : ownBaseText(strictness)
@@ -77,7 +72,7 @@ export const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' 
 // First line of every file the editor writes; marks a filter as ours.
 export const WOKE_MARK = '# WOKE-LOOT-FILTER-EDITOR'
 
-export interface FilterFile { name: string, size: number, mtime: number, online?: boolean, title?: string }
+export interface FilterFile { name: string, size: number, mtime: number }
 
 // Short, stable fingerprint of the build rules (kept in config).
 function hash (text: string): string {
@@ -97,14 +92,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   watch(() => cfg().presets.currency.tuning, t => setTuning(t), { immediate: true })
   const files = shallowRef<FilterFile[]>([])
   const folder = ref('')
-  // The untouched NeverSink text the edits apply to.
+  // Our own skeleton at your strictness, before anything is applied.
   const baseText = shallowRef<string | null>(null)
-  // What the price presets keep, from NeverSink's file as it came: the built
-  // file's beams follow colour-blind colours and your restyles.
-  const sourceGuard = computed(() => baseText.value == null ? null : priceGuard(parseFilterCopy(baseText.value)))
-  // True when baseText came from a fresh source file that needs a .bak
-  // (overwrite mode).
-  const baseNeedsBackup = ref(false)
   const doc = shallowRef<FilterDoc | null>(null)
   const statuses = shallowRef<EditStatus[]>([])
   const buildBlockCount = ref(0)
@@ -143,15 +132,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Rules from the active PoB build; part of what "unsaved" compares.
   const buildInput = useBuildRuleInput()
   const buildSig = computed(() => JSON.stringify(buildInput.value ? [buildInput.value, cfg().buildRules] : null))
-  // Price moves and the safety net's current list are part of the file too.
+  // The safety net's current list is part of the file too.
   const safetyList = shallowRef<string>('')
-  // What the presets added (the cheap currency list follows prices) and how
-  // many of NeverSink's rules they adjusted.
+  // What the presets added (some lists follow prices).
   const presetList = shallowRef<string>('')
-  const presetChanges = ref(0)
-  // NeverSink rules the Gear page's table replaced (0 while it's off).
-  const gearReplaced = ref(0)
-  const clusterSig = ref('')
   // The Loot tab's rules, hashed (compose.ts lootSig): prices step these.
   const lootSig = ref('')
   // The app's shipped defaults (defaults-stamp.ts): an update that changes
@@ -162,7 +146,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const defaultsSig = () => defaultsStamp(baseRankTable(), hash, appVersion())
   // The last build had everything the Loot tab's steps need (compose).
   const lootReady = ref(false)
-  const prices = useFilterPrices(() => cfg().priceTiers.uniqueRule, () => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
+  const prices = useFilterPrices(() => cfg().presets.currency.notAvg ?? [], () => cfg().presets.currency.bossIn ?? [])
   // League start mode (league-start.ts, Guy's pick A 2026-12-01): in a new
   // league's first days every currency shows and Strictness is capped.
   // PoE 2's keepGameNames, once loaded (see load).
@@ -206,18 +190,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!d.on || !d.fromPrices || !prices.items.value.length) return null
     return dustBases(dustUniques(), prices.items.value, d.line, DUST_ILVL, basesWithoutDust())
   })
-  // woke: on our own filter the level is part of the file as well.
-  const sourceSig = () => cfg().ownBase ? ['own', cfg().neversink.level] : []
-  // With no league known yet (leagues still loading, or the fetch failed) a move
-  // isn't called foreign.
-  const inLeague = (m: PriceMove) => !m.league || !prices.currentLeague.value || m.league === prices.currentLeague.value
-  // A tier's namesake (Orb of Alchemy in t5alchemy) no longer moves: an old
-  // stored move of one is ignored, and dropped on the next apply.
-  const activeMoves = () => cfg().priceTiers.on ? livePriceMoves(cfg().priceTiers.moves).filter(inLeague) : []
-  // Price moves that took an item out of NeverSink's tier. Set with the doc,
-  // so the plan reads both from one rebuild.
-  let priceMoved: PriceMove[] = []
-  const moveKey = (m: PriceMove) => [m.type, m.base, m.from, m.to]
+  // woke: the level is part of the file as well.
+  const sourceSig = () => ['own', cfg().neversink.level]
+  // The price moves the signatures counted while the editor could still open
+  // other filter files. Saves from then hold them, so 'old' (adoptOldSave)
+  // counts them in; since, there are none.
+  const oldMoves = (as: SigAs, inUse: boolean) => {
+    const t = as === 'old' ? cfg().priceTiers : undefined
+    const league = prices.currentLeague.value
+    const list = (t?.moves ?? []).filter(m => !inUse || (t?.on !== false && (!m.league || !league || m.league === league)))
+    return list.map(m => [m.type, m.base, m.from, m.to])
+  }
   // The look strip counts only while it changes something, so saves from
   // before it existed don't read as changed.
   // How prices update saves by itself (Guy's pick, 2026-12-23), so it isn't in
@@ -240,14 +223,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return Object.fromEntries(Object.entries(p).filter(([k]) => !asShipped(p, k)))
   }
   const extraSig = (as: SigAs = 'now', list = presetList.value) => {
-    const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
+    const parts: unknown[] = [oldMoves(as, true), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
     if (presetsOn(cfg().presets)) parts.push(presetsSig(as), list)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
-    const src = sourceSig()
-    if (src.length) parts.push(src)
+    parts.push(sourceSig())
     return hash(JSON.stringify(parts))
   }
   const signature = (as: SigAs = 'now', list?: string) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as, list)])
@@ -257,16 +239,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // counted how prices update (adoptOldSave).
   const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && (signature('now', '[]') === savedEdits.value || signature('old', '[]') === savedEdits.value)
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
+  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, as !== 'old' || cfg().priceTiers?.on !== false, oldMoves(as, false), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])
   const savedEdits = ref(startSig())
-  // A save from when the Prices tab's choice still counted as a change: marked
-  // as today's saves are, so changing the choice doesn't read as unsaved.
+  // A save from when the Prices tab's choice still counted as a change, or
+  // from when price moves did: marked as today's saves are, so neither reads
+  // as unsaved.
   let oldSaveChecked = false
   function adoptOldSave () {
-    if (oldSaveChecked || cfg().savedSettings?.presets?.currency?.review === undefined) return
+    if (oldSaveChecked || (cfg().savedSettings?.presets?.currency?.review === undefined && !cfg().priceTiers)) return
     const user = userSig()
     const all = signature()
     if (cfg().savedUserSig != null && cfg().savedUserSig === userSig('old')) cfg().savedUserSig = user
@@ -275,6 +258,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (cfg().savedExtraSig != null) cfg().savedExtraSig = extraSig()
     }
     oldSaveChecked = savedEdits.value === all && (cfg().savedUserSig == null || cfg().savedUserSig === user)
+    if (oldSaveChecked) delete cfg().priceTiers
   }
   // woke: until a save records it, an old config counts as saved if its edits
   // match what the last save wrote.
@@ -296,7 +280,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return cfg().savedExtraSig != null && !userDirty() && !failed.value.length
   }
 
-  // Prices this old say little: warn, and stop offering moves from them.
+  // Prices this old say little: warn, and write nothing from them.
   const STALE_HOURS = 24
   const TOO_OLD_HOURS = 72
   const now = ref(Date.now())
@@ -304,9 +288,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const priceAgeHours = computed(() => prices.updatedAt?.value != null ? (now.value - prices.updatedAt.value) / 3600000 : null)
   const pricesStale = computed(() => (priceAgeHours.value ?? 0) >= STALE_HOURS)
   const pricesTooOld = computed(() => (priceAgeHours.value ?? 0) >= TOO_OLD_HOURS)
-  // Moves made in another league (Standard before launch) stay in the config
-  // but out of the file and out of sight; the first Apply in this league
-  // replaces them. Nothing to tell you about.
   // Problems found by the last save attempt.
   const problems = shallowRef<FilterProblem[]>([])
   const safetyCount = ref(0)
@@ -314,15 +295,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const safetyStackCount = ref(0)
   // The file has a newer net list than the game has loaded.
   const netWaitsForReload = ref(false)
-  // The source filter is not what the last save was made from.
-  const sourceChanged = ref(false)
   // No prices to judge by: the net is on its last list, or empty.
   // PoE 1's net reads `safety`, PoE 2's `net2` (prices.ts): either is prices.
   const netPrices = () => prices.safety.value != null || prices.net2?.value != null
   const netWithoutPrices = computed(() => cfg().safetyNet.on && !netPrices() && doc.value != null)
   const lastSaved = ref<number | null>(null)
-  // Version of the base file when it was loaded, to flag NeverSink updates.
-  const baseVersion = ref<string | null>(null)
 
   // AreaLevel conditions use the level of the last map/zone entered.
   const areaLevel = ref<number | null>(null)
@@ -397,21 +374,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   const dirty = computed(() => signature() !== savedEdits.value || levelUnsaved())
   const failed = computed(() => statuses.value.filter(s => !s.ok))
-  const updatedSinceSave = computed(() =>
-    baseVersion.value != null && cfg().lastVersion != null && baseVersion.value !== cfg().lastVersion)
-
-  // A tier outside the price ranks (exhide and the like) is a deliberate place to
-  // put something; a known rank has to be lower to count as moving it down.
-  function movedDown (group: EconomyGroup, base: string): boolean {
-    const rank = (tier: string) => tierRank(tier, [tier], group)
-    return cfg().edits.some(e => {
-      if (e.kind !== 'move' || e.base !== base || (e.type !== group.type && !e.type.startsWith(group.type + '->'))) return false
-      const to = rank(e.to)
-      const from = rank(e.from)
-      return to == null || (from != null && to > from)
-    })
-  }
-
   // poe.ninja's gem lines: the Loot tab's gem bands.
   const gemLines = computed(() => gemLinesOf(prices.items.value))
   // Divination cards' set sizes and folds: starts the read, gives what's there.
@@ -440,16 +402,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return idsKept.groups
   }
 
-  const sourceStamp = (text: string) => `${cfg().ownBase ? 'own' : cfg().sourceName}|${hash(text)}`
-
-  // What the net leaves hidden because you said so: "Not for me" on a hidden
-  // item, or moving it down yourself.
-  function heldBack (v: BaseVerdict): boolean {
-    return isDismissed(cfg().netDismissed, v) || movedDown(v.group, v.base)
-  }
-
-  // A filter text with everything applied: build rules, price moves, your
-  // edits and the safety net. The editor's own doc, and the preview's
+  // A filter text with everything applied: build rules, your edits and the
+  // safety net. The editor's own doc, and the preview's
   // other strictness levels, are made this way.
   // Sticky steps (step-hold.ts): the prices items counted at, in their own
   // file. Until it's read, builds don't use it, and don't write it.
@@ -535,7 +489,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // `save`: this is the filter that gets written, so what sticky steps held
   // is kept; a comparison at another strictness only reads it.
-  function compose (text: string, opts: { noStart?: boolean, save?: boolean, moves?: PriceMove[] } = {}) {
+  function compose (text: string, opts: { noStart?: boolean, save?: boolean } = {}) {
     // The snapshot's own league: after a league switch the old one's prices
     // linger until the new ones are read, and must not seed the new league.
     const league = prices.league?.value ?? null
@@ -546,7 +500,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       edits: cfg().edits,
       buildRules: cfg().buildRules,
       build: buildInput.value,
-      moves: opts.moves ?? activeMoves(),
       safetyNet: cfg().safetyNet,
       // Read only when used: each is a computed over the whole price snapshot,
       // and reading one makes the rebuild follow it.
@@ -554,22 +507,21 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         lookup: prices.lookup.value,
         loot: cfg().presets.currency.on ? prices.lootLookup.value : null,
         safety: cfg().safetyNet.on ? prices.safety.value : null,
-        breakdown: cfg().presets.cheapUniques.on ? prices.breakdown.value : null,
         pricedTypes: cfg().safetyNet.on ? prices.pricedTypes?.value : null,
         net2: cfg().safetyNet.on ? prices.net2?.value : null,
         chance: cfg().presets.chancing.on ? prices.chance?.value ?? null : null,
         divine: cfg().presets.chancing.on ? prices.chanceDivine?.value ?? null : null
       },
       dustList: dustList.value,
-      heldBack,
-      stackHeld: (group, base) => cfg().netDismissed[`${group.type}|${base}`] != null || movedDown(group, base),
+      // Items you once told the safety net to leave hidden.
+      heldBack: v => isDismissed(cfg().netDismissed, v),
+      stackHeld: (group, base) => cfg().netDismissed[`${group.type}|${base}`] != null,
       clusterPrices: clusterPricesFor(prices.currentLeague.value),
       // Read when the Loot tab's prices are on (a rebuild follows the read).
       cards: cfg().presets.currency.on ? cardsNow() : null,
       gems: cfg().presets.currency.on ? gemLines.value : null,
       own: cfg().presets.currency.on ? ownNow() : null,
       ids: cfg().presets.weights.on ? idsNow() : null,
-      ownBase: cfg().ownBase === true,
       game: activeGame.value,
       gameNames: gameNames.value,
       // Another level to compare with: as it is, without league start's cap.
@@ -585,7 +537,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       priceSoon.value = c.priceSoon
       // Built with sticky steps (and review) and our own lists in: a file the
       // Loot tab may write by itself. Before that, startup or a league switch.
-      lootReady.value = holdOn && (cfg().ownBase !== true || ownTables.value != null)
+      lootReady.value = holdOn && ownTables.value != null
     }
     return c
   }
@@ -610,24 +562,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     safetyList.value = c.netList
     // Only a change: this runs often and the config is watched.
     if (c.netFresh && JSON.stringify(cfg().safetyNet.last) !== JSON.stringify(c.netFresh)) cfg().safetyNet.last = c.netFresh
-    presetChanges.value = c.presetChanges
-    gearReplaced.value = c.gearReplaced
-    clusterSig.value = c.clusterSig
     lootSig.value = c.lootSig ? hash(c.lootSig) : ''
     presetList.value = c.presetSig
     statuses.value = cfg().edits.map(e => c.results.get(e.id)!)
     // Our own filter has no NeverSink tiers: a change saved against one never
     // fits again, so it goes (Guy 2026-11-28: a clean slate, no new homes).
     // Changes on our own rules (woke->...) stay: those come and go with prices.
-    if (cfg().ownBase) {
-      const stale = new Set(statuses.value.filter(s => !s.ok && !s.edit.type.startsWith('woke->')).map(s => s.edit.id))
-      if (stale.size) {
-        cfg().edits = cfg().edits.filter(e => !stale.has(e.id))
-        statuses.value = statuses.value.filter(s => !stale.has(s.edit.id))
-      }
+    const stale = new Set(statuses.value.filter(s => !s.ok && !s.edit.type.startsWith('woke->')).map(s => s.edit.id))
+    if (stale.size) {
+      cfg().edits = cfg().edits.filter(e => !stale.has(e.id))
+      statuses.value = statuses.value.filter(s => !stale.has(s.edit.id))
     }
     adoptOldSave()
-    priceMoved = c.outOfPlace
     doc.value = settleDoc(c.doc)
     publishActiveFilter(api)
   }
@@ -636,72 +582,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // strictness level with all your changes on it.
   async function compareDoc (against: 'untouched' | number): Promise<FilterDoc | null> {
     if (against === 'untouched') return baseText.value != null ? settleDoc(parseFilterCopy(baseText.value)) : null
-    if (cfg().ownBase) return settleDoc(compose(skeletonText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
-    return null
-  }
-
-  // ---- prices ----
-
-  const locked = computed(() => lockedByEdits(cfg().edits, cfg().priceTiers.locks))
-  const plan = computed<RetierPlan | null>(() => {
-    const d = doc.value
-    const lookup = prices.lookup.value
-    if (!d || !lookup || !cfg().priceTiers.on || pricesTooOld.value) return null
-    return planRetier(d, lookup, { locked: locked.value, moved: priceMoved })
-  })
-  // Valuable items the filter (without the safety net) hides or shows small.
-  const health = computed<BaseVerdict[]>(() => {
-    const d = doc.value
-    const lookup = prices.safety.value
-    if (!d || !lookup) return []
-    return auditBases(d, lookup, Math.min(cfg().safetyNet.minChaos, 10)).filter(v => v.state !== 'ok' && !v.mine && !heldBack(v))
-  })
-
-  // Applies the planned moves (all, or the ones passed).
-  function applyPrices (moves?: PriceMove[]) {
-    const list = moves ?? plan.value?.moves ?? []
-    if (!list.length) return () => {}
-    const before = cfg().priceTiers.moves
-    cfg().priceTiers.prev = before
-    // Another league's moves don't build on these.
-    const league = prices.currentLeague.value ?? undefined
-    // Moves from before leagues were kept are this league's from now on.
-    cfg().priceTiers.moves = mergeMoves(activeMoves().map(m => m.league ? m : { ...m, league }), list.map(m => ({ ...m, league })))
-    cfg().priceTiers.appliedAt = Date.now()
-    rebuild()
-    return () => {
-      cfg().priceTiers.moves = before
-      cfg().priceTiers.prev = null
-      rebuild()
-    }
-  }
-
-  // Keeps an item where it is: prices won't move it again.
-  function lockItem (type: string, base: string) {
-    const key = lockKey(type, base)
-    if (!cfg().priceTiers.locks.includes(key)) cfg().priceTiers.locks = [...cfg().priceTiers.locks, key]
-    return () => { cfg().priceTiers.locks = cfg().priceTiers.locks.filter(k => k !== key) }
-  }
-
-  // Puts one moved item back and keeps it there, so prices don't just move it again.
-  function unmovePrice (type: string, base: string) {
-    const before = cfg().priceTiers.moves
-    const key = lockKey(type, base)
-    const hadLock = cfg().priceTiers.locks.includes(key)
-    cfg().priceTiers.moves = before.filter(m => !(m.type === type && m.base === base))
-    if (!hadLock) cfg().priceTiers.locks = [...cfg().priceTiers.locks, key]
-    rebuild()
-    return () => {
-      cfg().priceTiers.moves = before
-      if (!hadLock) cfg().priceTiers.locks = cfg().priceTiers.locks.filter(k => k !== key)
-      rebuild()
-    }
+    return settleDoc(compose(skeletonText(LEVEL_IDS[clampLevel(against)]), { noStart: true }).doc)
   }
 
   // ---- the step-by-step list of changes ----
 
   const currentSettings = (c = cfg()): Settings => {
-    return { edits: c.edits, rules: c.rules, presets: c.presets, moves: c.priceTiers.moves, locks: c.priceTiers.locks }
+    return { edits: c.edits, rules: c.rules, presets: c.presets }
   }
   // A plain copy: rules and presets are changed in place by their editors.
   // Read raw: going through the config's reactive proxies costs several times more.
@@ -759,34 +646,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return b ? readStyle(b.actions) : {}
   }
 
-  // Show or Hide as NeverSink has the tier, before your edits; null if absent.
-  function sourceVisibility (type: string, tier: string): Visibility | null {
-    const doc = sourceParsed()
-    if (!doc) return null
-    const blocks = blocksOf(doc, type, tier)
-    return (blocks.find(x => !x.disabled) ?? blocks[0])?.visibility ?? null
-  }
-
-  // The tier's stack size as NeverSink has it: going back to it isn't a change.
-  function sourceStack (type: string, tier: string): number | null {
-    const doc = sourceParsed()
-    if (!doc) return null
-    for (const b of blocksOf(doc, type, tier)) {
-      const c = b.conditions.find(x => x.key === 'StackSize' && x.op === '>=')
-      if (c) return Number(c.values[0])
-    }
-    return null
-  }
-  // A number bound as NeverSink has the tier, or null when it has none.
-  function sourceNumber (type: string, tier: string, key: string, bound: NumberBound): number | null {
-    const doc = sourceParsed()
-    if (!doc) return null
-    for (const b of blocksOf(doc, type, tier)) {
-      const hit = numberChecks(b.conditions).find(c => c.key === key && c.bound === bound)
-      if (hit) return hit.value
-    }
-    return null
-  }
   let sourceDoc: { text: string, presets: string, doc: FilterDoc } | null = null
   const SOURCE_DOC_IDLE_MS = 30_000
   let sourceDocTimer: ReturnType<typeof setTimeout> | undefined
@@ -835,8 +694,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
     if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
-    if (part.moves) c.priceTiers.moves = part.moves
-    if (part.locks) c.priceTiers.locks = part.locks
     history.setTimeline({ ...t, at })
     settled = copySettings()
     clearUndoToasts()
@@ -866,8 +723,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     c.edits = copy.edits
     c.rules = copy.rules
     c.presets = normalizePresets(copy.presets, { restored: true })
-    c.priceTiers.moves = copy.moves
-    c.priceTiers.locks = copy.locks
     clearUndoToasts()
     rebuild()
     clearTimeout(settleTimer)
@@ -887,6 +742,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   })
   // The newest step Undo takes back, or null.
   const lastStep = computed(() => timeline.value.steps[timeline.value.at - 1]?.label ?? null)
+  // An earlier copy with how prices update as you have it: that's saved already.
+  function withPriceModeNow (p: Presets): Presets {
+    const { review } = cfg().presets.currency
+    const presets = withoutPriceMode(p)
+    return review ? { ...presets, currency: { ...presets.currency, review } } : presets
+  }
   // Back to what the last save wrote (Guy's F1): one step, so Undo brings it
   // all back. Null when there's no save to go back to.
   function discardUnsaved (): (() => void) | null {
@@ -896,10 +757,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const before = copySettings()
     // A strictness the slider moved goes back too, without saving.
     const lvlBefore = levelUnsaved() ? cfg().neversink.level : null
-    // How prices update is saved already: it stays as you have it.
-    const { review } = cfg().presets.currency
-    const presets = withoutPriceMode(to.presets)
-    restoreSettings({ ...to, presets: review ? { ...presets, currency: { ...presets.currency, review } } : presets })
+    restoreSettings({ ...to, presets: withPriceModeNow(to.presets) })
     if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true, keepMult: true }).catch(() => {})
     return () => {
       restoreSettings(before)
@@ -910,15 +768,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const undoStep = () => { settle(); if (timeline.value.at > 0) goToStep(timeline.value.at - 1) }
   const redoStep = () => { settle(); if (timeline.value.at < timeline.value.steps.length) goToStep(timeline.value.at + 1) }
 
-  // Back to NeverSink's own tiers for every price group.
-  function resetPrices () {
-    const before = cfg().priceTiers.moves
-    cfg().priceTiers.prev = before
-    cfg().priceTiers.moves = []
-    rebuild()
-    return () => { cfg().priceTiers.moves = before; rebuild() }
-  }
-
   // Cluster jewel prices come in their own request.
   watch(clusterPrices, () => { if (baseText.value != null) rebuild() })
   watch(startCap, () => { if (baseText.value != null) rebuild() })
@@ -928,7 +777,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   watch([prices.currentLeague, () => baseText.value != null], ([league, loaded]) => { if (loaded) loadClusterPrices(league) })
 
   // Price index updates, or settings that change the net: refresh.
-  watch(() => [prices.lookup.value, prices.safety.value, prices.net2?.value, cfg().safetyNet.on, cfg().safetyNet.minChaos, cfg().priceTiers.on, cfg().netDismissed, prices.currentLeague.value], () => {
+  watch(() => [prices.lookup.value, prices.safety.value, prices.net2?.value, cfg().safetyNet.on, cfg().safetyNet.minChaos, cfg().netDismissed, prices.currentLeague.value], () => {
     if (baseText.value != null) rebuild()
   })
 
@@ -987,7 +836,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (switching.value) return
     const ns = cfg().neversink
     if (!levelsOn(cfg())) {
-      toast('Strictness keys need our own filter. Pick it in the loot filter editor\'s file list.')
+      toast('Your loot filter isn\'t set up yet. Open the editor to start it.')
       return
     }
     const next = clampLevel(ns.level + dir)
@@ -1111,7 +960,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // sent /itemfilter it may still name the old filter: don't nag about that.
   const sentOver = ref<string | null>(null)
   // Our copy exists, so /itemfilter has something to load.
-  const outputSaved = computed(() => lastSaved.value != null || files.value.some(f => !f.online && f.name === outputName(cfg())))
+  const outputSaved = computed(() => lastSaved.value != null || files.value.some(f => f.name === outputName(cfg())))
   // An update's new defaults held back by changes of yours (Guy's pick N1):
   // the dock says so until you save or undo them.
   const updateWaits = computed(() => Boolean(doc.value) && baseText.value != null && outputSaved.value &&
@@ -1132,7 +981,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Saved, but the game hasn't reloaded it yet.
   const gameBehind = computed(() => netWaitsForReload.value || pendingReload.value)
   // The file itself is older than `doc`: only a save brings it up to date.
-  const gameFileOld = computed(() => dirty.value || sourceChanged.value)
+  const gameFileOld = computed(() => dirty.value)
   const gameFileStale = computed(() => outputSaved.value && (gameFileOld.value || gameBehind.value))
   function gameFileDoc (): FilterDoc | null {
     if (!gameFileStale.value) return null
@@ -1177,9 +1026,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     return stem(outputName(cfg())).toLowerCase() !== stem(name).toLowerCase()
   })
 
-  // woke: loads can overlap (two strictness steps in a row, a quick change
-  // of file). Only the newest one may set the text, or the editor could end
-  // up on the level or file you just left.
+  // woke: loads can overlap (two strictness steps in a row). Only the newest
+  // one may set the text, or the editor could end up on the level you just left.
   let loadSeq = 0
 
   async function load () {
@@ -1189,13 +1037,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     await loadBaseRanks()
     if (seq !== loadSeq) return
     recallNewFile().catch(() => {})
-    // NeverSink is retired for good (Guy 2026-12-01, WOKEPOET-764): a filter
-    // still on NeverSink from GitHub moves onto our own, once (it keeps
-    // its file name: neversink.on now only names the file).
-    if (!cfg().ownBase && cfg().neversink.on) {
-      cfg().ownBase = true
-      cfg().ownBaseSavePending = true
-    }
     // PoE 2's filter is always our own (compose writes PoE 2's skeleton).
     if (activeGame.value === 'poe2' && !cfg().ownBase) cfg().ownBase = true
     // and names only what the game knows (its own list, loaded on demand).
@@ -1207,104 +1048,26 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         m.loadFilterNames().then(() => { rebuild() }).catch(() => {})
       }).catch(e => { console.warn('[loot filter] PoE 2 names', e) })
     }
-    if (cfg().ownBase) {
-      // Our own filter: nothing to read or download, the skeleton at the
-      // level you picked, with every woke rule on top.
-      error.value = null
-      prices.wantPrices()
-      loadClusterPrices(prices.currentLeague.value)
-      baseNeedsBackup.value = false
-      sourceChanged.value = false
-      loading.value = false
-      baseLevel = cfg().neversink.level
-      baseText.value = skeletonText(LEVEL_IDS[clampLevel(baseLevel)])
-      rebuild()
-      baseVersion.value = null
-      readGameFilter().catch(() => {})
-      // Just moved onto our base: write it once, so the game's file (reloaded
-      // when you next reload) is our filter, not the old NeverSink one.
-      if (cfg().ownBaseSavePending) {
-        delete cfg().ownBaseSavePending
-        if (cfg().savedExtraSig != null) save({ auto: true }).catch(() => {})
-      }
-      return
-    }
-    if (!cfg().sourceName) {
-      // NeverSink is retired: nothing is picked for you. The editor offers our
-      // own filter (or a file from the list).
+    if (!cfg().ownBase) {
+      // Never set up: the editor offers our own filter.
       await listFiles()
       return
     }
-    loading.value = true
+    // Nothing to read or download: the skeleton at the level you picked, with
+    // every woke rule on top.
     error.value = null
     prices.wantPrices()
     loadClusterPrices(prices.currentLeague.value)
-    try {
-      const source = cfg().sourceName
-      let { text } = await hostRequest('filter-read', { dir: cfg().folder, name: source, online: cfg().sourceOnline })
-      if (seq !== loadSeq) return
-      baseNeedsBackup.value = false
-      if (cfg().sourceOnline) {
-        // Read only; saves go to a local copy.
-      } else if (text.startsWith(WOKE_MARK) && /^# Made from NeverSink \S+ .*downloaded from GitHub/m.test(text.slice(0, 2048))) {
-        // woke: our old copy of NeverSink from GitHub, picked from the file
-        // list. NeverSink is retired (WOKEPOET-764): it opens as our own filter.
-        cfg().ownBase = true
-        cfg().ownBaseSavePending = true
-        await load()
-        return
-      } else if (text.startsWith(WOKE_MARK)) {
-        // Our own output. Overwrite mode keeps the original in the .bak; a
-        // copy-mode output names its source in the header instead.
-        try {
-          text = (await hostRequest('filter-read', { dir: cfg().folder, name: source + '.bak' })).text
-        } catch (e) {
-          const from = /^# Made from "([^"]+\.filter)"/m.exec(text)?.[1]
-          if (from && from !== source) {
-            text = (await hostRequest('filter-read', { dir: cfg().folder, name: from })).text
-            if (seq !== loadSeq) return
-            cfg().sourceName = from
-          } else {
-            // A copy of an online filter names it by title, if it's still there.
-            const title = /^# Made from "(.+?) \(online filter/m.exec(text)?.[1]
-            await listFiles()
-            if (seq !== loadSeq) return
-            const online = files.value.find(f => f.online && f.title === title)
-            if (title && online) {
-              text = (await hostRequest('filter-read', { dir: cfg().folder, name: online.name, online: true })).text
-              if (seq !== loadSeq) return
-              cfg().sourceName = online.name
-              cfg().sourceOnline = true
-              cfg().sourceTitle = title
-            } else if (isWokeCopy(source)) {
-              // Original gone: recover it from the copy, and keep it for next time.
-              text = baseFromCopy(text)
-              baseNeedsBackup.value = true
-            } else {
-              throw new Error(`${source} is a copy this editor made. Pick the filter it was made from.`, { cause: e })
-            }
-          }
-        }
-        if (seq !== loadSeq) return
-      } else if (cfg().saveMode === 'overwrite') {
-        baseNeedsBackup.value = true
-      }
-      baseText.value = text
-      rebuild()
-      baseVersion.value = doc.value?.version ?? null
-      // woke: the filter you made this from changed (FilterBlade, an online
-      // filter the game updated): bring the copy along unless you're mid-change.
-      const savedHash = cfg().savedSourceHash
-      // Only about the same source: opening another filter isn't a change to it.
-      sourceChanged.value = savedHash != null && savedHash.startsWith(`${cfg().sourceName}|`) && savedHash !== sourceStamp(text)
-      if (sourceChanged.value && outputSaved.value && mayAutoSave()) save({ noReload: true, why: 'source' }).catch(() => {})
-    } catch (e) {
-      if (seq !== loadSeq) return
-      error.value = `Can't open ${cfg().sourceName}: ${(e as Error).message}`
-      baseText.value = null
-      doc.value = null
-    } finally {
-      if (seq === loadSeq) loading.value = false
+    loading.value = false
+    baseLevel = cfg().neversink.level
+    baseText.value = skeletonText(LEVEL_IDS[clampLevel(baseLevel)])
+    rebuild()
+    readGameFilter().catch(() => {})
+    // Just moved here from another filter (widget.ts landOnOwnFilter): written
+    // once, so the game's file matches what the editor shows.
+    if (cfg().ownBaseSavePending) {
+      delete cfg().ownBaseSavePending
+      if (cfg().savedExtraSig != null) save({ auto: true }).catch(() => {})
     }
   }
 
@@ -1356,7 +1119,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // step with Undo: `change` mutates, the snapshot puts it back.
   function changeWithUndo (change: (c: LootFilterWidget) => void): () => void {
     const c = cfg()
-    const before = JSON.stringify({ edits: c.edits, rules: c.rules, presets: c.presets, locks: c.priceTiers.locks })
+    const before = JSON.stringify({ edits: c.edits, rules: c.rules, presets: c.presets })
     change(c)
     rebuild()
     return () => {
@@ -1365,12 +1128,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       now.edits = b.edits
       now.rules = b.rules
       now.presets = b.presets
-      now.priceTiers.locks = b.locks
       rebuild()
     }
   }
 
-  // Points a failed edit at a new group/tier (after a NeverSink update).
+  // Points a failed edit at another rule.
   function replaceEdit (next: FilterEdit) {
     cfg().edits = cfg().edits.map(e => e.id === next.id ? next : e)
     rebuild()
@@ -1385,38 +1147,33 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
 
   function header (): string[] {
-    const d = doc.value!
     return [
       WOKE_MARK,
-      cfg().ownBase
-        ? `# woke-poe-trade's own loot filter, ${LEVEL_NAMES[cfg().neversink.level]}, with ${countOf(cfg().edits.length, 'change')}.`
-        : `# Made from "${cfg().sourceOnline ? `${cfg().sourceTitle} (online filter, this copy doesn't auto-update)` : cfg().sourceName}"${d.version ? ` (NeverSink ${d.version})` : ''} with ${countOf(cfg().edits.length, 'change')}${buildBlockCount.value ? ` and ${countOf(buildBlockCount.value, 'build rule')} for ${buildInput.value?.buildName ?? 'your build'}` : ''}.`,
+      `# woke-poe-trade's own loot filter, ${LEVEL_NAMES[cfg().neversink.level]}, with ${countOf(cfg().edits.length, 'change')}.`,
       '# This file is rewritten on every save from the loot filter editor; change it there.',
       ''
     ]
   }
 
-  function pushHistory (edits: FilterEdit[], moves: PriceMove[]) {
+  function pushHistory (written: Settings) {
     // A save right at startup waits for the saved points to load.
     if (!history.isLoaded()) {
-      history.ready.then(() => pushHistory(edits, moves)).catch(() => {})
+      history.ready.then(() => pushHistory(written)).catch(() => {})
       return
     }
-    const last = history.saves.value[0]
-    if (last && JSON.stringify([last.edits, last.moves]) === JSON.stringify([edits, moves])) return
-    const label = `${countOf(edits.length, 'change')}${moves.length ? `, ${countOf(moves.length, 'price move')}` : ''}`
-    history.setSaves([{ ts: Date.now(), label, edits, moves }, ...history.saves.value].slice(0, HISTORY_SIZE))
+    const was = history.saves.value
+    const saves = withSave(was, written, (before, after) => describeStep(before, after, sourceLook))
+    if (saves !== was) history.setSaves(saves)
   }
 
-  // Puts the changes back as they were at an earlier save.
+  // Puts your filter back as it was at an earlier save: whatever that point holds.
   function restore (ts: number) {
     const point = history.saves.value.find(h => h.ts === ts)
     if (!point) return () => {}
-    const before = { edits: cfg().edits, moves: cfg().priceTiers.moves }
-    cfg().edits = point.edits
-    cfg().priceTiers.moves = point.moves
-    rebuild()
-    return () => { cfg().edits = before.edits; cfg().priceTiers.moves = before.moves; rebuild() }
+    settle()
+    const before = copySettings()
+    restoreSettings(isWhole(point) ? { ...point, presets: withPriceModeNow(point.presets) } : { ...before, edits: point.edits })
+    return () => { restoreSettings(before) }
   }
 
   // reloadNow: you pressed Save + reload, so it reloads wherever you are. Saves
@@ -1437,10 +1194,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   async function saveNow (opts: { reloadNow?: boolean, noReload?: boolean, auto?: boolean, follow?: boolean, why?: AutoWhy }): Promise<boolean> {
     if (!doc.value || baseText.value == null) return false
     // Queued behind other saves: look again now it's this one's turn.
-    if (opts.noReload && ((!dirty.value && !sourceChanged.value && !opts.follow) || !mayAutoSave())) return false
-    // A follow-up write another one already made (the Loot tab, cluster
-    // prices and the net can all ask in one go).
-    if (opts.follow && !dirty.value && !sourceChanged.value && lootSig.value === (cfg().savedLootSig ?? '') && clusterSig.value === (cfg().savedClusterSig ?? '') && defaultsSig() === cfg().savedDefaultsSig) return false
+    if (opts.noReload && ((!dirty.value && !opts.follow) || !mayAutoSave())) return false
+    // A follow-up write another one already made (the Loot tab and the net
+    // can both ask in one go).
+    if (opts.follow && !dirty.value && lootSig.value === (cfg().savedLootSig ?? '') && defaultsSig() === cfg().savedDefaultsSig) return false
     problems.value = validateFilter(doc.value)
     if (problems.value.length) {
       error.value = `Not saved, the game would reject it: ${describeProblem(problems.value[0])}${problems.value.length > 1 ? ` (and ${problems.value.length - 1} more)` : ''}`
@@ -1450,13 +1207,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     error.value = null
     try {
       const name = outputName(cfg())
-      if (!cfg().sourceOnline && name.toLowerCase() === cfg().sourceName.toLowerCase() && baseNeedsBackup.value) {
-        await hostRequest('filter-write', { dir: cfg().folder, name: cfg().sourceName + '.bak', text: baseText.value })
-        baseNeedsBackup.value = false
-      }
       // Pack sounds the filter uses go into the folder first, so the game finds them.
       await installPackSounds(customSoundsIn(doc.value), cfg().folder).catch(() => {
-        toast('Couldn\'t copy NeverSink\'s sounds into your filter folder, so those rules will be silent.')
+        toast('Couldn\'t copy the sound files into your filter folder, so those rules will be silent.')
       })
       // What this write holds, taken now: an edit made while it runs is not in
       // the file and must still read as unsaved.
@@ -1465,13 +1218,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         build: hash(buildSig.value),
         extra: extraSig('write'),
         user: userSig('write'),
-        cluster: clusterSig.value,
         loot: lootSig.value,
         defaults: defaultsSig(),
-        source: sourceStamp(baseText.value),
-        edits: cfg().edits,
-        moves: cfg().priceTiers.moves,
-        version: doc.value.version,
         settings: copySettings(),
         stepTs: stepTsNow(),
         level: baseLevel ?? cfg().neversink.level,
@@ -1482,14 +1230,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         pricesLeague: (prices.lookup.value ? prices.league?.value : null) ?? prices.currentLeague.value ?? null
       }
       // Everything this write brings, whoever asked for it: one write carries
-      // prices, cluster prices and new defaults alike, and the others then
+      // prices and new defaults alike, and the others then
       // find nothing left to write.
       const brought: AutoWhy[] = [
         ...(opts.why ? [opts.why] : []),
         ...(written.loot !== (cfg().savedLootSig ?? '') ? ['prices' as const] : []),
-        ...(written.cluster !== (cfg().savedClusterSig ?? '') ? ['cluster' as const] : []),
-        ...(written.defaults !== cfg().savedDefaultsSig ? ['update' as const] : []),
-        ...(sourceChanged.value ? ['source' as const] : [])
+        ...(written.defaults !== cfg().savedDefaultsSig ? ['update' as const] : [])
       ]
       // A save the game won't reload now overwrites the version it still
       // uses: keep that version first, unless it's already kept.
@@ -1510,7 +1256,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       savedEdits.value = written.sig
       cfg().savedBuildSig = written.build
       cfg().savedExtraSig = written.extra
-      cfg().savedClusterSig = written.cluster
       cfg().savedLootSig = written.loot
       cfg().savedDefaultsSig = written.defaults
       cfg().savedUserSig = written.user
@@ -1519,8 +1264,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       cfg().savedLevel = written.level
       if (written.pricesAt) cfg().savedPricesAt = written.pricesAt
       if (written.pricesLeague) cfg().savedPricesLeague = written.pricesLeague
-      pushHistory(written.edits, written.moves)
-      cfg().lastVersion = written.version
+      delete cfg().priceTiers
+      pushHistory(written.settings)
       lastSaved.value = Date.now()
       if (opts.noReload) {
         if (!netWaitsForReload.value) { remindedOfAuto = false; autoWhy.value = [] }
@@ -1541,9 +1286,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         }
       }
       for (const wait of [8000, 60000]) setTimeout(() => { readGameFilter().catch(() => {}) }, wait)
-      cfg().savedSourceHash = written.source
-      // A newer source may have loaded during the write.
-      sourceChanged.value = written.source !== sourceStamp(baseText.value)
       return true
     } catch (e) {
       error.value = `Couldn't save: ${(e as Error).message}`
@@ -1649,21 +1391,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     sendReload()
   }
 
-  // The no-app copy (noapp.ts): one Strictness looser, in its own file, with
-  // only the price moves that still hold in a few weeks. Never touches your
+  // The no-app copy (noapp.ts): one Strictness looser, in its own file. Never touches your
   // woke filter or what the game uses (unless use is set). The level you
   // pick as it is, no league start loosening (Guy's pick, 2026-12-23): the
   // copy outlives those days.
   const exportingNoApp = ref(false)
-  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean, leagueStart: boolean } | null> {
+  async function exportNoApp (pick?: number): Promise<{ name: string, level: number, created: boolean, leagueStart: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
-      const own = cfg().ownBase === true
       const from = clampLevel(cfg().neversink.level)
-      const level = own ? clampLevel(Math.min(pick ?? from, from)) : null
-      const text = own ? skeletonText(LEVEL_IDS[level!]) : baseText.value
-      const out = settleDoc(compose(text, { noStart: true, moves: movesForNoApp(activeMoves()) }).doc)
+      const level = clampLevel(Math.min(pick ?? from, from))
+      const out = settleDoc(compose(skeletonText(LEVEL_IDS[level]), { noStart: true }).doc)
       const problems = validateFilter(out)
       if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
       await installPackSounds(customSoundsIn(out), cfg().folder).catch(() => {})
@@ -1674,13 +1413,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const head = noAppHeader({
         at,
         league,
-        level: level != null ? LEVEL_NAMES[level] : 'Your filter as it is',
-        from: level != null && level !== from ? LEVEL_NAMES[from] : null,
+        level: LEVEL_NAMES[level],
+        from: level !== from ? LEVEL_NAMES[from] : null,
         pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null,
         leagueStart: start
       })
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
-      cfg().noApp = { name, at, level: level ?? from, league }
+      cfg().noApp = { name, at, level, league }
       // A new file: the game can't load it until its filter list is refreshed.
       // Exported again before that refresh, it still can't.
       if (res?.created) notListed(name)
@@ -1726,17 +1465,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // woke: the net's list lives in the file, so a new list has to reach the file
   // or the game keeps judging by old prices. Only when nothing of yours is
   // unsaved; the reload still waits for town.
-  watch(() => [safetyList.value, activeMoves().length, prices.currentLeague.value], () => {
+  watch(() => [safetyList.value, prices.currentLeague.value], () => {
     if (!cfg().safetyNet.on || !netPrices() || baseText.value == null) return
     if (!outputSaved.value || !dirty.value || !mayAutoSave()) return
     // Nobody pressed anything, so nothing gets typed into chat for this.
     save({ noReload: true, why: 'net' }).catch(() => {})
   }, { flush: 'post' })
 
-  // Cluster prices from poe.ninja: like the net, they reach the file by
-  // themselves when nothing of yours is unsaved. They never make the editor
-  // read "unsaved": they live in memory, and come a moment after each start.
-  // The Loot tab's steps the same way: a price that moves an item (after its
+  // The Loot tab's steps reach the file by themselves, like the net, when
+  // nothing of yours is unsaved: a price that moves an item (after its
   // day, or your Apply in review mode) reaches the file by itself. Never
   // "unsaved": it follows prices, as the net does.
   // Also when your unsaved changes go (Discard): a move held back by them.
@@ -1763,12 +1500,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     save({ noReload: true, follow: true, why: 'update' }).catch(() => {})
   }, { flush: 'post' })
 
-  watch(clusterSig, (sig) => {
-    if (!sig || sig === (cfg().savedClusterSig ?? '') || baseText.value == null) return
-    if (!outputSaved.value || dirty.value || !mayAutoSave()) return
-    save({ noReload: true, follow: true, why: 'cluster' }).catch(() => {})
-  }, { flush: 'post' })
-  // poe.ninja updates hourly; so do these while the editor's filter is loaded.
+  // Cluster jewel prices: poe.ninja updates hourly; so do these while the editor's filter is loaded.
   const clusterTimer = setInterval(() => { if (baseText.value != null) loadClusterPrices(prices.currentLeague.value) }, 30 * 60 * 1000)
   onUnmounted(() => { clearInterval(clusterTimer) })
 
@@ -1796,7 +1528,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (settleTimer) settle()
       // Its file is brought up to date only when nothing of yours is unsaved
       // (prices moved); your unsaved changes stay in the profile, as they are.
-      if (doc.value && baseText.value != null && (dirty.value || sourceChanged.value)) {
+      if (doc.value && baseText.value != null && dirty.value) {
         await save({ noReload: true }).catch(() => false)
       }
       await saveQueue
@@ -1806,18 +1538,16 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       oldSaveChecked = false
       settled = copySettings()
       lastSaved.value = null
-      sourceChanged.value = false
       closePopup()
       pendingReload.value = false
       netWaitsForReload.value = false
       problems.value = []
       sentOver.value = null
       ladderHeldFor = null
-      baseVersion.value = null
       clearUndoToasts()
       baseText.value = null
       doc.value = null
-      // The skeleton, not "pick a filter", while the other one loads.
+      // The loading look, not the empty one, while the other one loads.
       loading.value = true
       await history.switchTo(historyDocFor(id, gameCollection('loot-filter')))
       settled = copySettings()
@@ -1844,22 +1574,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const api = {
     get config () { return cfg() },
     prices,
-    sourceGuard,
-    separateMoves,
-    plan,
-    health,
     safetyCount,
     safetyStackCount,
     netWithoutPrices,
     netWaitsForReload,
     autoWhy,
     updateWaits,
-    sourceChanged,
     pricesStale,
-    pricesTooOld,
     priceAgeHours,
     problems,
-    applyPrices,
     stepHold,
     priceReview,
     priceSoon,
@@ -1871,9 +1594,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     canUndoSoon,
     undoPrices,
     setPriceMode,
-    lockItem,
-    unmovePrice,
-    goToStep,
     // The change being gathered becomes its step now (a key pressed before it settles).
     settleSteps: () => { if (settleTimer) settle() },
     settingsNow: copySettings,
@@ -1894,17 +1614,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     switching,
     flushHistory,
     sourceLook,
-    sourceVisibility,
-    sourceStack,
-    sourceNumber,
-    resetPrices,
     editWithUndo,
     // Something you changed is not saved yet (not counting price drift).
     userDirty,
     editsWithUndo,
     changeWithUndo,
-    presetChanges,
-    gearReplaced,
     compareDoc,
     restore,
     gameFilter,
@@ -1940,8 +1654,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     error,
     dirty,
     lastSaved,
-    baseVersion,
-    updatedSinceSave,
     areaLevel,
     inSafeZone,
     pendingReload,

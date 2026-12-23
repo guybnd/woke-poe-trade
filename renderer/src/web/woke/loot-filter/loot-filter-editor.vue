@@ -12,24 +12,9 @@
       <input v-model.number="fallbackAreaLevel" type="number" min="1" max="86" class="rounded w-input px-1 block w-24 font-sans">
     </div>
 
-    <div v-if="namedProfile" class="flex flex-col gap-1">
+    <div class="flex flex-col gap-1">
       <span>Where saves go</span>
-      <span class="w-dim text-sm">The profile in use, {{ namedProfile }}, saves to its own file. Pick it in game once.</span>
-    </div>
-    <div v-else class="flex flex-col gap-1">
-      <span>Where saves go</span>
-      <label class="flex items-start gap-2">
-        <input v-model="saveMode" type="radio" value="copy" style="margin-top: 2px;">
-        <span class="flex items-center gap-2">A separate copy (recommended) <w-info text="Saved as **&lt;filter&gt; (woke).filter**.
-- The NeverSink file stays untouched, so a new version never fights your edits.
-- Pick the (woke) filter in game once." /></span>
-      </label>
-      <label class="flex items-start gap-2">
-        <input v-model="saveMode" type="radio" value="overwrite" style="margin-top: 2px;">
-        <span class="flex items-center gap-2">Overwrite the NeverSink file <w-info text="Keeps your in-game filter choice.
-- The original is kept as **&lt;filter&gt;.filter.bak**.
-- After a new NeverSink download, open the editor and save to put your edits back." /></span>
-      </label>
+      <span class="w-dim text-sm">{{ savesTo }}. Pick it in game once.</span>
     </div>
 
     <WToggle v-model="reloadViaChat">After saving, type <code>/itemfilter &lt;name&gt;</code> in chat so the game reloads the filter</WToggle>
@@ -40,7 +25,10 @@
 
     <div class="flex items-center gap-2 w-dim text-sm">
       How your edits are kept
-      <w-info :text="'Your edits are a list of changes, put back on NeverSink\'s filter each time it opens.\n- Moves, restyles, hidden tiers and your own rules all count.\n- After a NeverSink update, a change that no longer fits shows under **Changes**, to give it a new home.\n- A filter you follow on the website is read only: edits save as a local copy that won\'t auto-update.\n- If the chat command misses a change, press refresh by the filter in the game\'s Options › Game.'" />
+      <w-info text="Your edits are a list of changes, put back on our filter each time it opens.
+- Looks, steps, hidden items and your own rules all count.
+- After an app update, a change that no longer fits shows under **History**, to give it a new home.
+- If the chat command misses a change, press refresh by the filter in the game's Options › Game." />
     </div>
   </div>
 </template>
@@ -51,6 +39,7 @@ import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
+import { outputName } from './widget'
 import type { LootFilterWidget } from './widget'
 
 export default defineComponent({
@@ -70,13 +59,7 @@ export default defineComponent({
           if (v !== '' && Number.isFinite(n) && n >= 1 && n <= 86) props.configWidget.fallbackAreaLevel = Math.round(n)
         }
       }),
-      saveMode: configModelValue(() => props.configWidget, 'saveMode'),
-      // A named profile always saves to "<name> (woke).filter": copy or overwrite doesn't apply.
-      namedProfile: computed(() => {
-        const w = props.configWidget
-        const p = w.profiles?.find(x => x.id === w.activeProfile)
-        return p && !p.legacyFile ? `${p.name} (woke).filter` : null
-      }),
+      savesTo: computed(() => outputName(props.configWidget)),
       reloadViaChat: configModelValue(() => props.configWidget, 'reloadViaChat'),
       reloadWhenSafe: configModelValue(() => props.configWidget, 'reloadWhenSafe')
     }

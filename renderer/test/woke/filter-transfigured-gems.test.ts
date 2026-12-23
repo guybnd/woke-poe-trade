@@ -7,31 +7,23 @@ import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { serializeFilter, parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterBlock } from '@/web/woke/loot-filter/parse'
 import { gemBaseName, renameBases } from '@/web/woke/loot-filter/gem-bases'
-import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
+import { BUILD_RULE_TYPE, DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
+import { OWN_REST_TYPE, ownBaseText } from '@/web/woke/loot-filter/own-base'
+import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadGameData } from '../helpers/game-data'
 import { facts } from '../helpers/filter-guard'
 
-const SOURCE = [
-  '#   VERSION:  8.21.0a',
-  '',
-  'Show # $type->gems $tier->any',
-  '\tClass == "Skill Gems"',
-  '\tSetFontSize 30',
-  ''
-].join('\n')
-
 function compose (gems: string[]) {
-  return composeFilter(SOURCE, {
+  return composeFilter(ownBaseText(null), {
     presets: defaultPresets(),
     rules: [],
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: { buildName: 'Test', gems, linkColours: [], uniqueBases: [], rareBases: [], weaponClasses: [] },
-    moves: [],
     safetyNet: { on: false, minChaos: 20 },
-    prices: { lookup: null, safety: null, breakdown: null },
+    prices: { lookup: null, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false
@@ -56,7 +48,7 @@ describe('transfigured gems in BaseType lists', () => {
     const doc = compose(['Herald of Ash', 'Dual Strike of Ambidexterity', 'Vaal Molten Shell']).doc
     const text = serializeFilter(doc)
     expect(text).not.toContain('Ambidexterity')
-    const gems = doc.blocks.filter(b => b.tier === 'gems')
+    const gems = doc.blocks.filter(b => b.type === BUILD_RULE_TYPE && b.tier === 'gems')
     expect(gems.map(bases)).toEqual([['Dual Strike'], ['Herald of Ash', 'Vaal Molten Shell']])
     expect(transfigured(gems[0])).toEqual(['True'])
     expect(transfigured(gems[1])).toBeUndefined()
@@ -66,7 +58,7 @@ describe('transfigured gems in BaseType lists', () => {
   })
 
   it('turns a rule of only transfigured names into a transfigured-only rule, without a copy', () => {
-    const gems = compose(['Arc of Oscillating', 'Arc of Surging']).doc.blocks.filter(b => b.tier === 'gems')
+    const gems = compose(['Arc of Oscillating', 'Arc of Surging']).doc.blocks.filter(b => b.type === BUILD_RULE_TYPE && b.tier === 'gems')
     expect(gems).toHaveLength(1)
     expect(bases(gems[0])).toEqual(['Arc'])
     expect(transfigured(gems[0])).toEqual(['True'])
@@ -75,10 +67,10 @@ describe('transfigured gems in BaseType lists', () => {
   it('previews a transfigured gem as the game sees it: by its base gem', () => {
     const doc = compose(['Herald of Ash', 'Dual Strike of Ambidexterity']).doc
     const gem = facts({ itemClass: 'Skill Gems', baseType: 'Dual Strike of Ambidexterity', filterBase: 'Dual Strike', transfigured: true, areaLevel: 30 })
-    expect(matchItem(doc, gem).final?.block.tier).toBe('gems')
-    // The plain gem isn't in the build: NeverSink's own rule decides it.
+    expect(matchItem(doc, gem).final?.block).toMatchObject({ type: BUILD_RULE_TYPE, tier: 'gems' })
+    // The plain gem isn't in the build: the filter's own gem rule decides it.
     const plain = facts({ itemClass: 'Skill Gems', baseType: 'Dual Strike', transfigured: false, areaLevel: 30 })
-    expect(matchItem(doc, plain).final?.block.tier).toBe('any')
+    expect(matchItem(doc, plain).final?.block).toMatchObject({ type: OWN_REST_TYPE, tier: 'gems' })
   })
 
   it('fixes any list, not only ours, and marks the rules to be written again', () => {
@@ -114,20 +106,25 @@ describe('transfigured gems in BaseType lists', () => {
 // a net of stacks only must not count as items there (Guy's "35 valuable
 // items" with nothing to see).
 describe('safety net count of small stacks', () => {
+  beforeAll(async () => { await loadGameData(); await loadOwnTables() })
+
   it('reports the stacks apart from the items', () => {
-    const text = 'Hide # $type->currency $tier->t1\n\tBaseType == "Chaos Orb"\n\tSetFontSize 30\n'
-    const c = composeFilter(text, {
-      presets: defaultPresets(),
+    const p = defaultPresets()
+    p.currency.on = true
+    // Hidden by hand, so only the net shows a big pile.
+    p.currency.items = { 'Chaos Orb': { step: 0 } }
+    const c = composeFilter(ownBaseText(null), {
+      presets: p,
       rules: [],
       edits: [],
       buildRules: { ...DEFAULT_BUILD_RULES },
       build: null,
-      moves: [],
       safetyNet: { on: true, minChaos: 20, last: { plain: [], unique: [], line: 20, stacks: { 20: ['Chaos Orb'] } } },
-      prices: { lookup: null, safety: null, breakdown: null },
+      prices: { lookup: null, safety: null },
       dustList: null,
       heldBack: () => false,
-      stackHeld: () => false
+      stackHeld: () => false,
+      own: ownTables.value
     })
     expect(c.netCount).toBe(1)
     expect(c.netStackCount).toBe(1)

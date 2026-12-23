@@ -1,5 +1,5 @@
 <template>
-  <!-- What a unique base can be (can-be.ts): the Alt+F card and the Loot
+  <!-- What a unique base can be (can-be.ts): the Loot
        tab's row panel show the same list (Guy's layout A, 2026-11-30). -->
   <div :class="$style.uq" data-currency-card-uniques>
     <div :class="$style.uqRow" class="w-faint" aria-hidden="true" data-no-item-tip="column heads">

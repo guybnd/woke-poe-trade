@@ -18,10 +18,10 @@ Every listing beside yours, stat by stat, and each listing's tiers and rolls on 
 </p>
 
 ### Loot filter
-Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop opens its rule beside it, with every unique an unidentified base can be.
+Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop says if it shows, why, and sets how loud it is.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card, with the uniques it can be"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#loot-filter"><img src="docs/public/f/loot-filter-1.webp" width="49%" alt="The Loot tab of the filter editor with one Strictness slider"></a>
 </p>
 

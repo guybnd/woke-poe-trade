@@ -9,7 +9,6 @@ import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, gearClasses, id
 import type { BaseRow, WeightItem, WeightSettings } from '@/web/woke/loot-filter/weights'
 import { factsOf, itemOf, points, samplePile } from '@/web/woke/loot-filter/weight-samples'
 import { setExtra, setWeightRank, stepExtra } from '@/web/woke/loot-filter/weight-rank'
-import { tryDrop } from '@/web/woke/loot-filter/rare-try'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { neverSink } from '../helpers/neversink'
@@ -152,7 +151,7 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(w.extra![B.strong]).toBe(10)
       const it0 = itemOf(rowOf(w.extra!, B.strong), {})
       const bare: WeightItem = { ...it0, extra: undefined }
-      expect(tryDrop(w, 3, it0).pts - tryDrop(w, 3, bare).pts).toBeCloseTo(10)
+      expect(points(weightOf(it0, w.mult)) - points(weightOf(bare, w.mult))).toBeCloseTo(10)
       expect(points(idRareParts(it0, 2, w.mult).weight) - points(idRareParts(bare, 2, w.mult).weight)).toBeCloseTo(10)
       setExtra(config, [B.plain], 0)
       expect(w.extra).toEqual({ [B.strong]: 10 })

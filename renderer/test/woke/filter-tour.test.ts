@@ -40,16 +40,9 @@ describe('loot filter tour', () => {
 })
 
 describe('Alt+F tour', () => {
-  it('goes rule path, needle, Ctrl+Z, and skips a card with no needle', () => {
-    expect(ALTF_TOUR_STEPS.map(s => s.id)).toEqual(['path', 'needle', 'undo'])
-    // Always hide: no ruler on the card.
-    expect(nextTourStep(ALTF_TOUR_STEPS, 1, has(['path', 'undo']))).toBe(2)
-  })
-
-  it('finds the rule path on the Loot card and the rare card', () => {
-    const path = targetsOf(ALTF_TOUR_STEPS[0])
-    expect(path.some(t => t.includes('data-currency-card-rule'))).toBe(true)
-    expect(path.some(t => t.includes('data-score-rule'))).toBe(true)
+  it('goes the answer, its step, Ctrl+Z, and skips the step of an item no rule matches', () => {
+    expect(ALTF_TOUR_STEPS.map(s => s.id)).toEqual(['answer', 'step', 'undo'])
+    expect(nextTourStep(ALTF_TOUR_STEPS, 1, has(['answer', 'undo']))).toBe(2)
   })
 })
 

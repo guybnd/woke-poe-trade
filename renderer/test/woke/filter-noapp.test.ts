@@ -1,6 +1,5 @@
-// The no-app copy (WOKEPOET-861): one Strictness looser, its own file, only
-// price moves that still hold in weeks; and the startup "prices are days old"
-// check. Real items from both games.
+// The no-app copy (WOKEPOET-861): one Strictness looser, its own file; and the
+// startup "prices are days old" check. Real items from both games.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fixture, loadGameData } from '../helpers/game-data'
 import { parseClipboard } from '@/parser'
@@ -10,7 +9,6 @@ import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
 import { NO_APP_MARK, choiceLabel, copyChoices, isNoAppName, looserLevel, noAppHeader, noAppName, oldPricesDays } from '@/web/woke/loot-filter/noapp'
-import { movesForNoApp } from '@/web/woke/loot-filter/noapp-moves'
 import { NEVERSINK_OUTPUT, OWN_OUTPUT } from '@/web/woke/loot-filter/widget'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../helpers/poe2/poe2-filter'
 
@@ -42,18 +40,6 @@ describe('no-app copy', () => {
     expect(isNoAppName('NeverSink (offline).filter')).toBe(true)
     expect(isNoAppName('NeverSink (woke)')).toBe(false)
     expect(isNoAppName(null)).toBe(false)
-  })
-
-  it('keeps moves that show more, drops the ones that hide or lower', () => {
-    const moves = [
-      { type: 'currency', base: 'Orb of Fusing', from: 't5', to: 't3', chaos: 2 },
-      { type: 'currency', base: 'Orb of Binding', from: 't3', to: 't6', chaos: 0.1 },
-      { type: 'currency', base: 'Portal Scroll', from: 't5', to: 't7', chaos: 0, hides: true },
-      { type: 'uniques', base: 'Leather Belt', from: 'restex', to: 't1', chaos: 300 },
-      // Down to a tier outside the ranks (hideable uniques): not kept.
-      { type: 'uniques', base: 'Iron Ring', from: 't2', to: 'hideable', chaos: 1 }
-    ]
-    expect(movesForNoApp(moves).map(m => m.base)).toEqual(['Orb of Fusing', 'Leather Belt'])
   })
 
   it('PoE 1: a real rare jewel Uber strict hides shows in the looser copy', () => {

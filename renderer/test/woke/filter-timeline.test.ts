@@ -1,13 +1,20 @@
 // The list of changes you can step back and forward through.
 import { describe, it, expect } from 'vitest'
-import { TIMELINE_MAX_CHARS, TIMELINE_SIZE, changedParts, describePatch, describeStep, emptyTimeline, normalizeTimeline, observe, settingsAt } from '@/web/woke/loot-filter/timeline'
+import { TIMELINE_MAX_CHARS, TIMELINE_MERGE_MS, TIMELINE_SIZE, changedParts, describePatch, describeStep, emptyTimeline, normalizeTimeline, observe, settingsAt } from '@/web/woke/loot-filter/timeline'
 import type { Settings, Timeline } from '@/web/woke/loot-filter/timeline'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
+import type { Presets } from '@/web/woke/loot-filter/presets'
 import { newRule } from '@/web/woke/loot-filter/rules'
 
 function settings (over: Partial<Settings> = {}): Settings {
-  return { edits: [], rules: [], presets: defaultPresets(), moves: [], locks: [], ...over }
+  return { edits: [], rules: [], presets: defaultPresets(), ...over }
+}
+
+function withPresets (edit: (p: Presets) => void): Settings {
+  const presets = defaultPresets()
+  edit(presets)
+  return settings({ presets })
 }
 
 const hide = (id: number, tier = 't1'): FilterEdit => ({ id, kind: 'visibility', type: 'currency', tier, visibility: 'Hide' })
@@ -80,8 +87,9 @@ describe('steps', () => {
 describe('going to a point', () => {
   const a = settings()
   const b = settings({ edits: [hide(1)] })
-  const c = settings({ edits: [hide(1)], moves: [{ type: 'c', base: 'X', from: 'a', to: 'b', chaos: 1 }] })
-  const d = settings({ edits: [hide(1), hide(2)], moves: [{ type: 'c', base: 'X', from: 'a', to: 'b', chaos: 1 }] })
+  const mine = newRule(1, 1)
+  const c = settings({ edits: [hide(1)], rules: [mine] })
+  const d = settings({ edits: [hide(1), hide(2)], rules: [mine] })
   const t = walk([a, b, c, d])
 
   it('back one step restores that step only', () => {
@@ -89,13 +97,13 @@ describe('going to a point', () => {
   })
 
   it('back several restores every part they touched', () => {
-    expect(settingsAt(t, 1)).toEqual({ edits: b.edits, moves: [] })
-    expect(settingsAt(t, 0)).toEqual({ edits: [], moves: [] })
+    expect(settingsAt(t, 1)).toEqual({ edits: b.edits, rules: [] })
+    expect(settingsAt(t, 0)).toEqual({ edits: [], rules: [] })
   })
 
   it('forward again ends where it was', () => {
     const back = { ...t, at: 0 }
-    expect(settingsAt(back, 3)).toEqual({ edits: d.edits, moves: d.moves })
+    expect(settingsAt(back, 3)).toEqual({ edits: d.edits, rules: d.rules })
     expect(settingsAt(back, 1)).toEqual({ edits: b.edits })
   })
 
@@ -111,7 +119,7 @@ describe('going to a point', () => {
       now = apply(now, settingsAt({ ...t, at }, target))
       at = target
       expect(now.edits).toEqual([a, b, c, d][target].edits)
-      expect(now.moves).toEqual([a, b, c, d][target].moves)
+      expect(now.rules).toEqual([a, b, c, d][target].rules)
     }
   })
 })
@@ -135,9 +143,6 @@ describe('in words', () => {
     expect(describeStep(settings(), settings({ edits: [{ id: 1, kind: 'move', type: 'currency', base: 'Divine Orb', from: 't2divine', to: 't1exalted' }] }))).toContain('Divine Orb')
     expect(describeStep(settings({ edits: [hide(1)] }), settings())).toMatch(/^Took back/)
     expect(describeStep(settings({ edits: [hide(1), hide(2)] }), settings())).toBe('Took back Hide General currency › Tier 1 and Hide General currency › Tier 1')
-    const m = { type: 'c', base: 'X', from: 'a', to: 'b', chaos: 1 }
-    expect(describeStep(settings(), settings({ moves: [m] }))).toBe('Prices moved X A → B')
-    expect(describeStep(settings({ moves: [m] }), settings())).toBe('Back to NeverSink\'s tiers')
     const rule = newRule(1, 1)
     expect(describeStep(settings(), settings({ rules: [rule] }))).toBe('New rule: My rule 1')
     expect(describeStep(settings({ rules: [rule] }), settings())).toBe('Deleted rule: My rule 1')
@@ -145,7 +150,6 @@ describe('in words', () => {
     const on = defaultPresets()
     on.quiet.on = true
     expect(describeStep(settings(), settings({ presets: on }))).toBe('Preset: quiet mode on')
-    expect(describeStep(settings(), settings({ locks: ['currency|Divine Orb'] }))).toBe('Kept Divine Orb where it is')
   })
 
   it('names one currency item and its own Show it, not just currency weights', () => {
@@ -166,9 +170,9 @@ describe('in words', () => {
   })
 
   it('a change that touches several parts names each', () => {
-    const s = settings({ edits: [hide(1)], locks: ['x'] })
-    expect(changedParts(settings(), s)).toEqual(['edits', 'locks'])
-    expect(describeStep(settings(), s)).toContain('Hide')
+    const s = settings({ edits: [hide(1)], rules: [newRule(1, 1)] })
+    expect(changedParts(settings(), s)).toEqual(['edits', 'rules'])
+    expect(describeStep(settings(), s)).toBe('Hide General currency › Tier 1; New rule: My rule 1')
   })
 })
 
@@ -177,24 +181,24 @@ describe('what a step records', () => {
     const a = settings()
     const b = settings({ edits: [hide(1)] })
     const t = walk([a, b])
-    const also = settings({ locks: ['x'] })
+    const also = settings({ rules: [newRule(1, 1)] })
     const next = observe(t, b, also, 'both')
     expect(next.steps).toHaveLength(2)
     expect(next.at).toBe(2)
   })
 
   it('drops the oldest steps when they get too big to save', () => {
-    const moves = (n: number) => Array.from({ length: 1500 }, (_, i) => ({ type: 'currency', base: `Item number ${i}`, from: 't1', to: `t${n}`, chaos: 1 }))
+    const moves = (n: number) => Array.from({ length: 1500 }, (_, i): FilterEdit => ({ id: i + 1, kind: 'move', type: 'currency', base: `Item number ${i}`, from: 't1', to: `t${n}` }))
     let t = emptyTimeline()
     let prev = settings()
     for (let i = 0; i < 20; i++) {
-      const next = settings({ moves: moves(i) })
+      const next = settings({ edits: moves(i) })
       t = observe(t, prev, next, 's', i + 1)
       prev = next
     }
     expect(JSON.stringify(t.steps).length).toBeLessThanOrEqual(TIMELINE_MAX_CHARS)
     // As many of the newest as fit: one more would go over.
-    const older = JSON.stringify(observe({ steps: [], at: 0 }, settings(), settings({ moves: moves(99) }), 's', 0).steps[0]).length
+    const older = JSON.stringify(observe({ steps: [], at: 0 }, settings({ edits: moves(98) }), settings({ edits: moves(99) }), 's', 0).steps[0]).length
     expect(JSON.stringify(t.steps).length + older + 1).toBeGreaterThan(TIMELINE_MAX_CHARS)
     expect(t.at).toBe(t.steps.length)
     expect(t.steps.length).toBeGreaterThan(0)
@@ -204,21 +208,13 @@ describe('what a step records', () => {
     const e: FilterEdit = { id: 1, kind: 'style', type: 'c', tier: 't1', patch: { fontSize: 45 } }
     expect(describeStep(settings(), settings({ edits: [e] }))).toContain('font size 32 → 45')
   })
-
-  it('names the moves put back', () => {
-    const m = (b: string) => ({ type: 'c', base: b, from: 'a', to: 'b', chaos: 1 })
-    expect(describeStep(settings({ moves: [m('x'), m('y'), m('z')] }), settings({ moves: [m('x')] }))).toBe('Prices put back y and z')
-    expect(describeStep(settings({ moves: [m('x')] }), settings({ moves: [m('y')] }))).toBe('Prices moved y A → B; put back x')
-  })
 })
 
 describe('a saved timeline', () => {
   it.each([
     ['edits that are not a list', { edits: 'x' }],
     ['a broken edit', { edits: [{ id: 1, kind: 'style', type: 'c', tier: 't' }] }],
-    ['moves that are empty', { moves: null }],
-    ['a rule with a broken look', { rules: [{ id: 1, conditions: [], patch: { text: 'red' } }] }],
-    ['locks that are not names', { locks: [1] }]
+    ['a rule with a broken look', { rules: [{ id: 1, conditions: [], patch: { text: 'red' } }] }]
   ])('starts over on %s, so going back can\'t break the filter', (_name, before) => {
     expect(normalizeTimeline({ steps: [{ ts: 1, label: 'x', before, after: {} }], at: 1 })).toEqual(emptyTimeline())
   })
@@ -229,6 +225,18 @@ describe('a saved timeline', () => {
     expect(normalizeTimeline(undefined)).toEqual(emptyTimeline())
     expect(normalizeTimeline({ steps: 'x' })).toEqual(emptyTimeline())
     expect(normalizeTimeline({ steps: [{ ts: 1 }, ...good.steps], at: 99 }).at).toBe(1)
+  })
+
+  // From when the editor still moved items between tiers by price.
+  it('drops steps that only moved items by price, and Undo keeps its place', () => {
+    const [mine] = walk([settings(), settings({ edits: [hide(1)] })]).steps
+    const priced = { ts: 2, label: 'Prices moved X', before: { moves: [], locks: [] }, after: { moves: [{ type: 'c', base: 'X', from: 'a', to: 'b', chaos: 1 }], locks: ['c|X'] } }
+    expect(normalizeTimeline({ steps: [mine, priced], at: 2 })).toEqual({ steps: [mine], at: 1 })
+    expect(normalizeTimeline({ steps: [mine, priced], at: 1 })).toEqual({ steps: [mine], at: 1 })
+    // One that changed a setting too keeps that part, and still undoes it.
+    const both = { ...mine, before: { ...mine.before, moves: [] }, after: { ...mine.after, moves: priced.after.moves } }
+    const t = normalizeTimeline({ steps: [both], at: 1 })
+    expect(settingsAt(t, 0)).toMatchObject({ edits: [] })
   })
 
   // The app marks the old presets as carried over when the Loot tab first
@@ -265,5 +273,40 @@ describe('a saved timeline', () => {
       expect(normalizeTimeline({ ...saved, at: 2 }).at).toBe(1)
       expect(normalizeTimeline({ ...saved, at: 1 }).at).toBe(1)
     })
+  })
+})
+
+describe('observe merges a quick burst on one control', () => {
+  it('never merges two clicks on a list of steps turned off', () => {
+    const off = (xs: number[]) => withPresets(p => { p.currency.offBy = { all: xs } })
+    let t = observe(emptyTimeline(), off([1, 3]), off([3]), 'a', 1000)
+    t = observe(t, off([3]), off([2, 3]), 'b', 1100)
+    expect(t.steps).toHaveLength(2)
+  })
+
+  const at = (line: number) => withPresets(p => { p.currency.line = line })
+
+  it('grows the last step within the burst time', () => {
+    let t = observe(emptyTimeline(), at(0.2), at(0.3), 'a', 1000)
+    t = observe(t, at(0.3), at(0.4), 'b', 1000 + TIMELINE_MERGE_MS - 1)
+    expect(t.steps).toHaveLength(1)
+    expect(t.steps[0].before.presets!.currency.line).toBe(0.2)
+    expect(t.steps[0].after.presets!.currency.line).toBe(0.4)
+  })
+
+  it('starts a new step after the burst time or on another control', () => {
+    let t = observe(emptyTimeline(), at(0.2), at(0.3), 'a', 1000)
+    t = observe(t, at(0.3), at(0.4), 'b', 1000 + TIMELINE_MERGE_MS)
+    expect(t.steps).toHaveLength(2)
+    const other = withPresets(p => { p.currency.line = 0.4; p.currency.mapFrom = 3 })
+    t = observe(t, at(0.4), other, 'c', 1000 + TIMELINE_MERGE_MS + 10)
+    expect(t.steps).toHaveLength(3)
+  })
+
+  it('still treats going back as an undo', () => {
+    let t = observe(emptyTimeline(), at(0.2), at(0.3), 'a', 1000)
+    t = observe(t, at(0.3), at(0.2), 'b', 1100)
+    expect(t.steps).toHaveLength(1)
+    expect(t.at).toBe(0)
   })
 })

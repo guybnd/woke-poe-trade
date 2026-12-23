@@ -452,8 +452,6 @@ jobs:
         # test that only ran out of time gets a second try, as the e2e tests do.
         VITEST_MAX_FORKS: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '5' || '' }}
         SECOND_TRY: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '1' || '' }}
-        # The loot filter guard's pairs and random mixes: master, or a full run by hand.
-        WOKE_FULL_GUARD: ${{ (inputs.full || github.ref_name == 'master') && '1' || '' }}
     # Runs even when the unit tests failed, so one run shows every problem.
     - name: Lint and type checks
       if: ${{ !cancelled() }}

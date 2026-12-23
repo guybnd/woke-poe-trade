@@ -33,14 +33,12 @@ export function ownFilter (level: string, lookup: PriceLookup = basicLookup, ext
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: false, minChaos: 20 },
-    prices: { lookup, safety: null, breakdown: null },
+    prices: { lookup, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own: ownTables.value,
-    ownBase: true,
     ...extra
   }).doc)
 }

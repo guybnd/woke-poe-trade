@@ -2,7 +2,7 @@
 // has to show when the rules are walked the way the game walks them.
 import { describe, it, expect } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { ECONOMY_GROUPS, planRetier, priceBreakdown, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
+import { ECONOMY_GROUPS, priceBreakdown, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { safetyBases } from '../helpers/safety-bases'
 import { auditBases, lastLookup, netFromAudit, safetyBlocks, stackNet, valuableFromAudit, withLast, SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
@@ -173,7 +173,7 @@ describe('uniques with variants', () => {
     expect(priceLookup(voices, on)(UNIQUES, 'Large Cluster Jewel')?.chaos).toBe(4000)
   })
 
-  it('moves tiers by the best real market, and guards by the best of all', () => {
+  it('guards by the best of all', () => {
     expect(safetyLookup(voices, on)(UNIQUES, 'Large Cluster Jewel')?.chaos).toBe(500000)
     expect(priceBreakdown(voices, on)(UNIQUES, 'Large Cluster Jewel')[0].chaos).toBe(500000)
   })
@@ -194,11 +194,5 @@ describe('uniques with variants', () => {
       { type: 'UniqueArmour', name: 'Robe', variant: '', chaos: 5, gaps: 0 }
     ]
     expect(priceLookup(items, () => ['Robe'])(UNIQUES, 'Silk Robe')?.chaos).toBe(5)
-  })
-
-  it('no longer plans to hide a chase unique on its cheapest line', () => {
-    const doc = parseFilter(neverSink('4-VERY-STRICT'))
-    const moves = planRetier(doc, priceLookup(voices, on), { groups: [UNIQUES] }).moves
-    expect(moves.find(m => m.base === 'Large Cluster Jewel')?.to).not.toBe('hideable')
   })
 })

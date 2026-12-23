@@ -158,7 +158,7 @@ import { WButton, WField, WToggle, vItemTip } from '../ui'
 import { hideTip } from '../ui/tooltip/tooltip'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { RANKS, buildBases, exoticBases, laneOf, rankLists, rankSource, takeOver } from './gear'
+import { RANKS, buildBases, exoticBases, laneOf, rankLists } from './gear'
 import type { GearSettings, Lane } from './gear'
 import { DEFENCES, DEFENCE_ATTR, DEFENCE_COLOURS, UNIQUE_ONLY, allGearBases, baseInfo, kindIcon } from './gear-bases'
 import type { BaseInfo, Defence } from './gear-bases'
@@ -186,15 +186,15 @@ const KIND_ROW = computed(() => view.value.kindRow)
 
 const g = computed(() => props.config.presets.gear)
 const info = (b: string): BaseInfo => baseInfo(b)
-const source = computed(() => props.store.doc.value ? rankSource(props.store.doc.value) : null)
-const lists = computed(() => source.value ? rankLists(source.value, g.value) : { r1: [], r2: [], r3: [], never: [] })
+// The rank lists come in with the filter (base-ranks.ts).
+const lists = computed(() => props.store.doc.value ? rankLists(g.value) : { r1: [], r2: [], r3: [], never: [] })
 const buildName = computed(() => props.store.buildInput.value?.buildName ?? '')
 const autoBases = computed(() => props.store.buildInput.value?.rareBases ?? [])
 const build = computed(() => buildBases(g.value, autoBases.value))
 const inBuild = computed(() => new Set(build.value))
 const buildCount = computed(() => build.value.length)
 const movedCount = computed(() => Object.keys(g.value.moves).length)
-const exotics = computed(() => props.store.doc.value ? exoticBases(props.store.doc.value) : new Map<string, string[]>())
+const exotics = computed(() => props.store.doc.value ? exoticBases() : new Map<string, string[]>())
 const universe = computed(() => {
   const set = new Set(allGearBases())
   for (const r of RANKS) lists.value[r].forEach(b => set.add(b))
@@ -207,21 +207,13 @@ const laneMap = computed(() => {
   for (const r of RANKS) for (const b of lists.value[r]) out.set(b, r)
   for (const b of lists.value.never) out.set(b, 'never')
   const exotic = [...exotics.value.keys()].filter(b => !out.has(b))
-  const doc = props.store.doc.value
-  const hi = doc ? valuableExotics(doc, props.config.presets.weights.ranks, exotic) : new Set<string>()
+  const hi = valuableExotics(props.config.presets.weights.ranks, exotic)
   for (const b of exotic) out.set(b, hi.has(b) ? 'exotichi' : 'exotic')
   return out
 })
 const laneOfB = (b: string): RankLane => laneMap.value.get(b) ?? 'none'
 
-// Takes the filter's numbers first, so the first change is the only change.
-function change (fn: (x: GearSettings) => void) {
-  const x = g.value
-  const doc = props.store.doc.value
-  if (doc) takeOver(x, doc)
-  else x.on = true
-  fn(x)
-}
+function change (fn: (x: GearSettings) => void) { fn(g.value) }
 function applyMove (x: GearSettings, lane: GearMove, bases: string[]) {
   if (isExoticLane(lane)) {
     moveExotics(props.store, props.config, bases.filter(b => exotics.value.has(b)), lane)
@@ -240,9 +232,8 @@ function applyMove (x: GearSettings, lane: GearMove, bases: string[]) {
   }
   const moves: Record<string, Lane> = Object.fromEntries(Object.entries(x.moves).filter(([b]) => !bases.includes(b)))
   for (const b of bases) {
-    // Back where the filter had it: no move to remember.
-    const orig = source.value ? laneOf(source.value, { ...x, moves: {} }, b) : 'none'
-    if (orig !== lane) moves[b] = lane
+    // Back at its own rank: no move to remember.
+    if (laneOf({ moves: {} }, b) !== lane) moves[b] = lane
   }
   x.moves = moves
   moveWeightRanks(props.store, props.config, bases, lane)
@@ -363,10 +354,7 @@ function baseNote (b: string): string {
   // Ring, Ruby Amulet: only ever their unique (poewiki), so a rank changes nothing.
   if (UNIQUE_ONLY[b]) parts.push(`only exists as ${UNIQUE_ONLY[b]}, never drops as a base`)
   if (inBuild.value.has(b)) parts.push('in Build')
-  if (g.value.moves[b] && source.value) {
-    const orig = RANKS.find(r => source.value!.ranks[r].includes(b))
-    parts.push(`was ${orig ? LANE_BY_KEY[orig].label : 'Unranked'}`)
-  }
+  if (g.value.moves[b]) parts.push(`was ${LANE_BY_KEY[laneOf({ moves: {} }, b)].label}`)
   const fam = familyOf(b, info(b).icon)
   if (fam) parts.push(fam.label)
   const ex = exotics.value.get(b)

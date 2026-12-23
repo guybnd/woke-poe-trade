@@ -1,8 +1,8 @@
 // Chancing bases from today's prices (WOKEPOET-1045, Guy 2026-12-17), PoE 1:
 // real uniques on real bases (the game data and the wiki's drop data and
-// drop tiers), NeverSink's real file. A base shows when the uniques a Chance
-// Orb can make on it average 2 div or more, chase uniques counted; boss and
-// league uniques never count; NeverSink's fixed chancing tiers go.
+// drop tiers), our own filter. A base shows when the uniques a Chance Orb can
+// make on it average 2 div or more, chase uniques counted; boss and league
+// uniques never count.
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -18,11 +18,11 @@ import { basesOfUnique, uniqueBases, uniquesOnBase } from '@/web/woke/shared/uni
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { serializeFilter } from '@/web/woke/loot-filter/parse'
+import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { auditBases } from '@/web/woke/loot-filter/safety'
 import type { PriceItem } from '@/web/woke/market/types'
 import type { TipPack } from '@/web/woke/ui/tooltip/tip-content'
-import { neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
 
 const TIPS = path.join(__dirname, '../../public/data/tips')
@@ -99,22 +99,18 @@ function input (over: Partial<ComposeInput['prices']> = {}, tweak?: (p: ReturnTy
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: false, minChaos: 20 },
-    prices: { lookup: null, safety: null, breakdown: null, chance: chanceBases(look, uniqueBases().keys()), divine: DIVINE, ...over },
+    prices: { lookup: null, safety: null, chance: chanceBases(look, uniqueBases().keys()), divine: DIVINE, ...over },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false
   }
 }
 const normal = (base: string, cls = base === 'Siege Axe' ? 'Two Hand Axes' : 'Belts') => ({ ...itemFacts([`Item Class: ${cls}`, 'Rarity: Normal', base, '--------', 'Item Level: 84'].join('\n'), null), areaLevel: 83 })
-const neverSinkChancing = (doc: ReturnType<typeof composeFilter>['doc']) => doc.blocks.filter(b => b.type === 'chancing')
 
-describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
-  it('replaces NeverSink\'s chancing tiers with the bases at 2 div', () => {
-    const { doc } = composeFilter(neverSink('1-REGULAR'), input())
-    expect(neverSinkChancing(doc).length).toBeGreaterThan(0)
-    expect(neverSinkChancing(doc).every(b => b.disabled)).toBe(true)
+describe('the chancing rule (PoE 1)', () => {
+  it('shows the bases at 2 div', () => {
+    const { doc } = composeFilter(ownBaseText('1-REGULAR'), input())
     const ours = doc.blocks.filter(b => b.type === CHANCING_TYPE)
     expect(ours).toHaveLength(1)
     expect(ours[0].conditions.find(c => c.key === 'BaseType')?.values).toEqual(['Siege Axe'])
@@ -124,24 +120,22 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
     // A magic or corrupted one isn't for chancing.
     expect(matchItem(doc, { ...normal('Siege Axe'), rarity: 'Magic' }).final?.block.type).not.toBe(CHANCING_TYPE)
     expect(matchItem(doc, { ...normal('Siege Axe'), corrupted: true }).final?.block.type).not.toBe(CHANCING_TYPE)
-    // NeverSink's Heavy and Leather Belts: a 150 div Mageblood still averages
-    // under 2 div, so they're no longer chancing bases at the default line.
+    // Heavy and Leather Belts: a 150 div Mageblood still averages under 2 div,
+    // so they're no chancing bases at the default line.
     expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).not.toBe(CHANCING_TYPE)
-    expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).not.toBe('chancing')
     expect(validateFilter(doc).filter(e => e.block.type === CHANCING_TYPE).map(e => e.message)).toEqual([])
     expect(serializeFilter(doc)).toContain('CustomAlertSoundOptional "7chancing.mp3" 300')
   })
 
-  it('without prices, or switched off, NeverSink\'s chancing tiers stay', () => {
+  it('without prices, or switched off, there is no chancing rule', () => {
     for (const cfg of [input({ chance: null }), input({ divine: null }), input({}, p => { p.chancing.on = false })]) {
-      const { doc } = composeFilter(neverSink('1-REGULAR'), cfg)
+      const { doc } = composeFilter(ownBaseText('1-REGULAR'), cfg)
       expect(doc.blocks.some(b => b.type === CHANCING_TYPE)).toBe(false)
-      expect(neverSinkChancing(doc).some(b => !b.disabled)).toBe(true)
     }
   })
 
   it('the line follows the setting', () => {
-    const { doc } = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.div = 0.25 }))
+    const { doc } = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25 }))
     const bases = doc.blocks.find(b => b.type === CHANCING_TYPE)!.conditions.find(c => c.key === 'BaseType')!.values
     expect(bases).toEqual(['Heavy Belt', 'Siege Axe'])
     expect(matchItem(doc, normal('Heavy Belt')).final?.block.type).toBe(CHANCING_TYPE)
@@ -150,20 +144,15 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
   it('a base switched off at the line leaves the rule; one ticked under the line joins it (Guy 2026-12-18)', () => {
     const bases = (doc: ReturnType<typeof composeFilter>['doc']) => doc.blocks.find(b => b.type === CHANCING_TYPE)?.conditions.find(c => c.key === 'BaseType')?.values
     // 0.25 div: Heavy Belt and Siege Axe at the line; Siege Axe switched off.
-    const off = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.off = ['Siege Axe'] })).doc
+    const off = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.div = 0.25; p.chancing.off = ['Siege Axe'] })).doc
     expect(bases(off)).toEqual(['Heavy Belt'])
     expect(matchItem(off, normal('Siege Axe')).final?.block.type).not.toBe(CHANCING_TYPE)
     // 2 div: Heavy Belt is under the line; ticked, it shows with Siege Axe.
-    const extra = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.extra = ['Heavy Belt'] })).doc
+    const extra = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.extra = ['Heavy Belt'] })).doc
     expect(bases(extra)).toEqual(['Heavy Belt', 'Siege Axe'])
     // Every base at the line switched off: no chancing rule at all.
-    const both = composeFilter(neverSink('1-REGULAR'), input({}, p => { p.chancing.off = ['Siege Axe'] })).doc
+    const both = composeFilter(ownBaseText('1-REGULAR'), input({}, p => { p.chancing.off = ['Siege Axe'] })).doc
     expect(both.blocks.some(b => b.type === CHANCING_TYPE)).toBe(false)
-  })
-
-  it('on our own skeleton too', () => {
-    const { doc } = composeFilter('#TYPE: 3-STRICT', { ...input(), ownBase: true })
-    expect(matchItem(doc, normal('Siege Axe')).final?.block.type).toBe(CHANCING_TYPE)
   })
 
   it('on by default at 2 div, also for settings saved before it', () => {
@@ -180,7 +169,7 @@ describe('the chancing rule on NeverSink\'s file (PoE 1)', () => {
   })
 
   it('the safety net doesn\'t read the chancing bases as unique bases', () => {
-    const { doc } = composeFilter('#TYPE: 3-STRICT\nShow\n', input())
+    const { doc } = composeFilter(ownBaseText('3-STRICT'), input())
     const priced = lookupOf(pricesFor(['Siege Axe'], { 'Soul Taker': 10 * DIVINE }))
     expect(doc.blocks.some(b => b.type === CHANCING_TYPE)).toBe(true)
     expect(auditBases(doc, priced, 1).map(v => v.base)).not.toContain('Siege Axe')
