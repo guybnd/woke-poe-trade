@@ -46,4 +46,16 @@ for (const game of ['poe1', 'poe2'] as const) {
     // A tool nobody opened is still an empty frame.
     expect(await overlay.widget('woke-trade-searches').locator('[data-w-panel]').first().evaluate(el => el.childElementCount)).toBe(0)
   })
+
+  test(`${game}: Map mods is built while the overlay is idle, before it's opened`, async ({ overlay }) => {
+    await overlay.boot({ game, widgets: [{ wmType: 'woke-map-mods' }] })
+    await overlay.page.evaluate(() => { window.dispatchEvent(new Event('blur')) })
+    await expect.poll(() => overlay.savedWidget('woke-map-mods')?.wmFlags.includes('uninitialized')).toBe(false)
+    await overlay.boot({ game, widgets: [{ ...overlay.savedWidget('woke-map-mods'), wmWants: 'hide' as const }] })
+    const panel = overlay.widget('woke-map-mods').locator('[data-w-panel]').first()
+    await expect(panel).toBeAttached()
+    expect(await panel.evaluate(el => el.childElementCount)).toBe(0)
+    await expect.poll(async () => await panel.evaluate(el => el.getElementsByTagName('*').length), { timeout: 20_000 }).toBeGreaterThan(100)
+    await expect(panel).toBeHidden()
+  })
 }

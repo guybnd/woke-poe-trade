@@ -29,7 +29,10 @@ import type { MenuEntry } from '@/web/woke/ui/layer'
 import { fitOffset } from '@/web/woke/ui/panel-fit'
 import { minimizeAnchor, onRestoreRequest, restoreAnchor } from '@/web/woke/ui/window-anchor'
 import type { MinimizedState } from '@/web/woke/ui/window-anchor'
+import { whenIdle } from '@/web/woke/shared/perf'
 
+// After the price check's own warm-up, which goes first.
+const BUILD_IDLE_MS = 8_000
 const DRAG_START_PX = 4
 const MIN_ROOM_W_PX = 240
 const MIN_ROOM_H_PX = 240
@@ -61,6 +64,12 @@ export default defineComponent({
     inlineEdit: {
       type: Boolean,
       default: true
+    },
+    // woke: a big window is built once the overlay has been idle a while after
+    // launch, instead of on its first open, so that open isn't the slow one.
+    buildIdle: {
+      type: Boolean,
+      default: false
     }
   },
   // 'moved': the user dragged the widget to a new spot. Resizing can shift the
@@ -87,6 +96,10 @@ export default defineComponent({
         opened.value = true
         stop()
       }, { flush: 'sync' })
+      if (props.buildIdle) {
+        const timer = setTimeout(() => { whenIdle(() => { opened.value = true }) }, BUILD_IDLE_MS)
+        onBeforeUnmount(() => { clearTimeout(timer) })
+      }
     }
 
     // woke: panels that have a title bar, first one shows the window buttons.

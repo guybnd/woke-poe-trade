@@ -65,13 +65,18 @@ import ItemInfo from './ItemInfo.vue'
 import { lookupRequest as lookup } from '@/web/woke/item-lookup/lookup'
 import { wokeMapCheck, ensureMapModsConfig, isMapLike as wokeIsMapLike } from '@/web/woke/map-mods/check'
 import { isModuleAllowed } from '@/web/woke/modules'
+import { whenIdle } from '@/web/woke/shared/perf'
 import { isPoe2Data } from '@/assets/data'
 // PoE 2 waystones have their own card (Alt+M), not this hint.
 const isPoe2 = isPoe2Data()
 
-// woke: each loads the first time it shows, so neither is startup JS.
-const WokeMapVerdictCard = defineAsyncComponent(() => import('@/web/woke/map-mods/MapVerdictCard.vue'))
-const ItemLookup = defineAsyncComponent(() => import('@/web/woke/item-lookup/ItemLookup.vue'))
+// woke: kept out of the startup JS, and loaded once the overlay is idle so the
+// first card doesn't wait for its code.
+const loadVerdict = () => import('@/web/woke/map-mods/MapVerdictCard.vue')
+const loadLookup = () => import('@/web/woke/item-lookup/ItemLookup.vue')
+const WokeMapVerdictCard = defineAsyncComponent(loadVerdict)
+const ItemLookup = defineAsyncComponent(loadLookup)
+whenIdle(() => { Promise.all([loadVerdict(), loadLookup()]).catch(() => {}) })
 
 const props = defineProps<{
   config: ItemCheckWidget
