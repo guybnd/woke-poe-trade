@@ -26,7 +26,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
 import { listingStatValue, pickAddedColumns } from '@/web/woke/price-insight/stat-columns'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
-import { describe as describeStat, storedInverted } from '../../../scripts/poe2-stat-build.mjs'
+import { BETTER, describe as describeStat, storedInverted } from '../../../scripts/poe2-stat-build.mjs'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0, useEn: false }
@@ -73,6 +73,15 @@ function defaults (text: string, id: string) {
   return { min: row.roll!.min, max: row.roll!.max }
 }
 
+// The range a check sends for this trade id with the default 10% slack.
+function sent (text: string, id: string, wrap: (r: TradeRequest) => TradeRequest = r => r) {
+  const out = createPresets(parseItem(text), { ...OPTS, searchStatRange: 10 })
+  const preset = out.presets.find(p => p.id === out.active)!
+  const row = preset.stats.filter((s): s is StatFilter => !s.group).find(s => s.tradeId.includes(id))!
+  return wrap(createTradeRequest(preset.filters, [{ ...row, disabled: false }])).query.stats.flatMap(g => g.filters).find(f => f.id === id)!.value!
+}
+const letsIn = (v: { min?: number, max?: number }, n: number) => (v.min != null || v.max != null) && n >= (v.min ?? -Infinity) && n <= (v.max ?? Infinity)
+
 // The added mod's column on a listing, and "yours".
 function column (text: string, ref: string, listing: ListingItem) {
   const item = parseItem(text)
@@ -105,6 +114,19 @@ describe('PoE 1: the number the trade site stores', () => {
   it('"10% reduced Physical Damage taken over time": the item row asks for 10', () => {
     expect(both(boots('10% reduced Physical Damage taken over time'), '#% reduced Physical Damage taken over time', 'explicit.stat_511024200', 10).own).toBe(10)
   })
+  // [the line, its trade id, the number that must still be let in: a better roll or tier, as the site stores it]
+  it.each([
+    ['33(30-35)% reduced Bleed Duration on you', 'explicit.stat_1692879867', -40],
+    ['-30(-35--25) Physical Damage taken from Attack Hits', 'explicit.stat_3441651621', -35],
+    ['-7(-8--6) to Total Mana Cost of Skills', 'explicit.stat_3736589033', -9],
+    ['Items and Gems have 12(11-15)% reduced Attribute Requirements', 'explicit.stat_752930724', -15],
+    ['Hits have 20(17-25)% reduced Critical Strike Chance against you', 'explicit.stat_4270096386', -25],
+    ['20(17-25)% reduced Effect of Non-Damaging Ailments on you', 'explicit.stat_1519474779', -25],
+    ['Non-Aura Vaal Skills require 20% reduced Souls Per Use', 'explicit.stat_3533432197', 40],
+    ['Herald of Ash has 20(15-25)% reduced Reservation', 'explicit.stat_2328234364', 25]
+  ])('"%s" lets better rolls in', (mod, id, best) => {
+    expect(letsIn(sent(boots(mod), id), best)).toBe(true)
+  })
   it('the added mod\'s column shows a "reduced" number as positive', () => {
     const listing = { explicitMods: ['30% reduced Effect of Shock on you'] } as unknown as ListingItem
     expect(column(CATACLYSM_EYE, '#% reduced Effect of Shock on you', listing)).toEqual({ yours: 30, listing: 30 })
@@ -136,8 +158,7 @@ describe('PoE 2: the number the trade site stores', () => {
 
   // Directions on purpose the other way: a "you take more" line is worse the higher it
   // is, and PoE 2's Cold Exposure line counts up ("lowering ... by 20%").
-  const OWN_WAY = new Set(['#% increased Block chance', '#% increased Damage taken', '#% increased Duration of Bleeding on You',
-    '#% increased Duration of Curses on you', '#% increased Merchant Prices', 'Inflict Cold Exposure on Hit',
+  const OWN_WAY = new Set(['#% increased Block chance', '#% increased Merchant Prices', 'Inflict Cold Exposure on Hit',
     'Deferring Favours at Ritual Altars in Map costs #% increased Tribute', 'Rerolling Favours at Ritual Altars in Map costs #% increased Tribute',
     'You take #% of damage from Blocked Hits'])
   it('a stat PoE 1 has too is sought in the same direction', () => {
@@ -160,14 +181,34 @@ describe('PoE 2: the number the trade site stores', () => {
   })
   // The game's own entry for curse_delay_+%: a delay, so "faster" is the negated wording.
   it('"faster Curse Activation" keeps its word on the row', () => {
-    const built = describeStat({ ids: ['curse_delay_+%'], English: [
-      { condition: [{ min: 1 }], format: ['#'], index_handlers: [[]], string: '{0}% slower [Curse] Activation' },
-      { condition: [{ max: -1 }], format: ['#'], index_handlers: [['negate']], string: '{0}% faster [Curse] Activation' }
-    ] }).matchers
+    const built = (describeStat({
+      ids: ['curse_delay_+%'],
+      English: [
+        { condition: [{ min: 1 }], format: ['#'], index_handlers: [[]], string: '{0}% slower [Curse] Activation' },
+        { condition: [{ max: -1 }], format: ['#'], index_handlers: [['negate']], string: '{0}% faster [Curse] Activation' }
+      ]
+    }) as unknown as Pick<Stat, 'matchers'>).matchers
     expect(built).toEqual([{ string: '#% slower Curse Activation' }, { string: '#% faster Curse Activation', negate: true }])
     expect(shipped('poe2/en/stats.ndjson').find(s => s.ref === '#% faster Curse Activation')!.matchers).toEqual(built)
     const ring = boots('15(10-20)% faster Curse Activation').replace('Class: Boots', 'Class: Rings').replace('Two-Toned Boots', 'Sapphire Ring')
     expect(rowOf(ring, 'explicit.stat_1104825894').text).toBe('#% faster Curse Activation')
+  })
+  it.each([
+    ['Hits have 20(17-25)% reduced Critical Hit Chance against you', 'explicit.stat_4270096386', -25],
+    ['-12(-14--10) Physical Damage taken from Attack Hits', 'explicit.stat_3441651621', -20],
+    ['Equipment and Skill Gems have 12(10-15)% reduced Attribute Requirements', 'explicit.stat_752930724', -15],
+    ['Enemies in your Storms have -20(-25--15)% to all Elemental Resistances', 'explicit.stat_1427421137', -25],
+    ['Enemies in your Presence are Slowed by 20(15-25)%', 'explicit.stat_219621047', 25]
+  ])('"%s" lets better rolls in', (mod, id, best) => {
+    expect(letsIn(sent(boots(mod).replace('Two-Toned Boots', 'Rawhide Boots'), id, toPoe2Request), best)).toBe(true)
+  })
+  // The build's list and the shipped file are two places: they must say the same.
+  it('the shipped directions are the data build\'s', () => {
+    const stats = shipped('poe2/en/stats.ndjson')
+    const wrong = [...BETTER].flatMap(([hash, better]) => stats
+      .filter(s => Object.values(s.trade.ids).flat().some(id => id.split('_').pop() === String(hash)) && s.better !== better)
+      .map(s => s.ref))
+    expect(wrong).toEqual([])
   })
   it('a waystone\'s "less Recovery Rate" and "reduced Flask Charges" are searched as at least that much', () => {
     for (const id of ['explicit.stat_4181072906', 'explicit.stat_2549889921']) {
