@@ -193,7 +193,7 @@ import { itemKey, utcDate } from './types'
 import { thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter, PriceItem, Snapshot } from './types'
 import { MIN_DIV, PERIOD_MS, alertScale, checkAlert, marketSearchRequest, marketState, migrateAlerts, minDivOf } from './widget'
-import { priceUnit, typedNumber, typedUnit } from '../ui/small-unit'
+import { priceText, priceUnit, typedNumber, typedUnit } from '../ui/small-unit'
 import { findExaltPrice } from './parse'
 import { isPoe2Data } from '@/assets/data'
 import type { WatchedItem } from './widget'
@@ -332,8 +332,8 @@ function alertShown (w: WatchedItem, side: 'aboveDiv' | 'belowDiv'): number | nu
   return typedNumber(d ? v * alertScale(w.name, d) / alertU(w).chaos : v)
 }
 
-// "455,220": the amount as a price reads, its typed digits kept.
-const alertText = (n: number | null) => n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 6 })
+// "455,220": the amount as a price reads.
+const alertText = (n: number | null) => n == null ? '' : priceText(n)
 
 // Same unit for both prices in a row; the Divine Orb itself stays in chaos.
 function unitFor (m: { name: string, now: number }) {
@@ -477,7 +477,7 @@ function checkAlerts (snap: Snapshot) {
 function notify (w: WatchedItem, chaos: number, state: 'above' | 'below') {
   const limit = alertShown(w, state === 'above' ? 'aboveDiv' : 'belowDiv')
   const u = alertUnitOf(w)
-  const body = `${alertText(typedNumber(chaos / alertU(w).chaos))}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${alertText(limit)}${u} alert`
+  const body = `${alertText(chaos / alertU(w).chaos)}${u} is ${state === 'above' ? 'at or above' : 'at or below'} your ${alertText(limit)}${u} alert`
   try {
     if (typeof Notification === 'undefined') return
     const show = () => { const n = new Notification(`${w.name}${w.variant ? ` (${w.variant})` : ''}`, { body, silent: false }); n.onclick = null }

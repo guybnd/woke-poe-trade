@@ -886,7 +886,7 @@ const chaosText = lootPriceText
   .wide { visibility: hidden; }
 }
 .mode { min-width: 0; overflow: hidden; display: flex; }
-.nameCell { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.nameCell { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; overflow: hidden; }
 .nameCell > span:not(:first-child) { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Hidden tools take no room from the name; on hover they lie over its end. */
 .nameCell > span.secTools { position: absolute; right: 0; flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; }
