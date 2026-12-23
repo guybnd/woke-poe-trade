@@ -230,6 +230,9 @@ export function isHiddenByGame (wmType: string): boolean {
 }
 // Windows of the tools taken off, by type.
 const hiddenTypes = new Set<string>()
+// A window of a tool only the other game has. Windows without a tool of their
+// own (Search) are in both.
+export const isOtherGamesWindow = (wmType: string): boolean => hiddenTypes.has(wmType)
 // `whole`: false in PoE 1, which takes off only its few PoE 2-only tools and
 // leaves opt-in tools as they are.
 export function limitModules (allowed: (def: ModuleDef) => boolean, whole = true) {

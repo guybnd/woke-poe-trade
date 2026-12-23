@@ -336,9 +336,9 @@ export class Overlay {
     // chunk has loaded and it listens; a key pressed in between is lost (the
     // loot filter editor flake, under CI load). Its element appears once it
     // has mounted. Bounded: a widget that renders nothing never shows one.
-    for (const id of seeded) {
-      await this.page.locator(`#widget-${id}`).waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
-    }
+    // All at once, so two of the other game's widgets don't wait twice.
+    await Promise.all([...seeded].map(id =>
+      this.page.locator(`#widget-${id}`).waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})))
     if (opts.overlayActive) await this.pressHotkey(config.overlayKey)
     return config
   }

@@ -1,1 +1,1 @@
-- PoE 2: Settings › Market no longer lists the settings of Flips and other PoE 1 tools.
+- PoE 2: Settings no longer offers settings or pages that only PoE 1 has: Flips on the Market page, Disenchant or sell on the Price check page.

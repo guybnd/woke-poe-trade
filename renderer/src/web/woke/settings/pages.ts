@@ -156,6 +156,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     modules: ['apt-price-check'],
     parts: [SettingsPricecheck, DisenchantVerdictSetting],
     find: ['Disenchant or sell', 'Dust per chaos', 'Show seller', 'Fill rolls', 'Stock filter', 'Built-in browser', 'Auto search', 'poe.ninja price first', 'Instant price card', 'Collapse listings'],
+    poe1Only: ['Disenchant or sell', 'Dust per chaos'],
     aliases: ['price_check.name']
   },
   {
@@ -326,7 +327,8 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'What the overlay shows for each league mechanic, when it shows it, and what you can change.',
     modules: ['mechanics'],
     widgets: ['woke-mechanics'],
-    find: ['Panel follows my zone', 'Show or hide a mechanic', 'Betrayal rewards', 'Syndicate', 'Delve', 'Expedition', 'Harvest', 'Blight', 'Essence', 'Breach', 'Legion', 'Delirium', 'Ritual', 'Ultimatum', 'Sanctum', 'Heist', 'Bestiary', 'Incursion']
+    find: ['Panel follows my zone', 'Show or hide a mechanic', 'Betrayal rewards', 'Syndicate', 'Delve', 'Expedition', 'Harvest', 'Blight', 'Essence', 'Breach', 'Legion', 'Delirium', 'Ritual', 'Ultimatum', 'Sanctum', 'Heist', 'Bestiary', 'Incursion'],
+    poe1Only: ['Betrayal rewards', 'Syndicate', 'Delve', 'Harvest', 'Blight', 'Essence', 'Legion', 'Sanctum', 'Heist', 'Bestiary', 'Incursion']
   },
   {
     id: 'loot-filter',

@@ -50,6 +50,20 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     expect(shell.results.some((r: any) => r.page.id === 'market')).toBe(true)
   })
 
+  it('finds dust and the PoE 1 mechanics only in PoE 1', () => {
+    const found = (q: string) => { shell.query = q; return shell.results.map((r: any) => r.page.id) }
+    expect(found('Dust per chaos').includes('price-check')).toBe(game === 'poe1')
+    expect(found('Betrayal rewards').includes('mechanics')).toBe(game === 'poe1')
+    expect(found('Ritual')).toContain('mechanics')
+    expect(found('Ultimatum')).toContain('mechanics')
+  })
+
+  it('has the Disenchant or sell setting only in PoE 1', async () => {
+    const C = await import('@/web/Config')
+    const Setting = (await import('@/web/woke/disenchant/DisenchantVerdictSetting.vue')).default
+    expect((mountSetup(Setting, { config: C.defaultConfig() }).state as any).here).toBe(game === 'poe1')
+  })
+
   it('Ctrl+Space offers none of them', async () => {
     const { settingEntries } = await import('@/web/woke/search/rows/settings')
     const entries = settingEntries({ widgets: ref([]) } as any, 'settings')

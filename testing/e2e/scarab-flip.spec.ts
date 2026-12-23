@@ -267,7 +267,7 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
     game: 'poe2',
     overlayActive: true,
     patch: poe2League,
-    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }]
+    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }, { wmType: 'woke-essence-scan' }]
   })
   const menu = overlay.widget('menu')
   await menu.getByRole('button', { name: 'All tools', exact: true }).click()
@@ -290,6 +290,18 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
   await settings.getByText('Hotkeys', { exact: true }).first().click()
   await expect(settings.locator('[data-hotkey-label]').first()).toBeVisible()
   await expect(settings.locator('[data-hotkey-label^="Flips"]')).toHaveCount(0)
+  // A PoE 1 tool's keys stay listed, with no arrow to a page this game lacks.
+  const arrow = (key: string) => settings.locator(`[data-hotkey-label="${key}"]`).getByTitle(/^Open .* settings$/)
+  await expect(arrow('Price check')).toBeVisible()
+  await expect(settings.locator('[data-hotkey-label="Essence scan on / off"]')).toBeVisible()
+  await expect(arrow('Essence scan on / off')).toHaveCount(0)
+  // Search has no module of its own: its page is in both games.
+  await settings.getByText('Search', { exact: true }).first().click()
+  await expect(settings.getByText('What search shows')).toBeVisible()
+  await settings.getByText('Price check', { exact: true }).first().click()
+  await expect(settings.getByText('Mods ticked on rares')).toBeVisible()
+  await overlay.snap('poe2 settings price check page')
+  await expect(settings.getByText('Disenchant or sell')).toHaveCount(0)
   expect(overlay.savedWidget('woke-scarab-flip')).toMatchObject({ family: 'oils' })
   expect(overlay.errors).toEqual([])
 })

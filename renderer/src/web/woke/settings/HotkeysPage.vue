@@ -33,7 +33,7 @@
           </span>
           <w-hotkey-cell :model-value="f.get()" :required="f.required" :no-mod-keys="f.noModKeys" quiet
             @update:model-value="f.set($event)" />
-          <button v-if="f.page" type="button" class="w-icon-btn" :title="`Open ${f.group} settings`" @click="emit('open', f.page)">
+          <button v-if="f.page && hasPage(f.page)" type="button" class="w-icon-btn" :title="`Open ${f.group} settings`" @click="emit('open', f.page)">
             <i class="fas fa-arrow-right" />
           </button>
           <span v-else :class="$style.spacer" />
@@ -68,9 +68,13 @@ import { fieldKey, hotkeyFields, liftGroups } from './hotkey-fields'
 import { hotkeyHelp } from './hotkey-help'
 import { onOffText, resetTo } from '../ui/setting-reset'
 import type { HotkeyField } from './hotkey-fields'
+import { PAGE_BY_ID, pageInGame } from './pages'
 
 const props = defineProps<{ config: Config }>()
 const emit = defineEmits<{ (e: 'open', page: string): void }>()
+
+// The other game's tools keep their rows here, but have no page to open.
+const hasPage = (id: string) => { const page = PAGE_BY_ID.get(id); return page != null && pageInGame(page) }
 
 const HOLD = [{ value: 'Ctrl', label: 'Ctrl' }, { value: 'Alt', label: 'Alt' }]
 const query = shallowRef('')
