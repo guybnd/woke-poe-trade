@@ -30,15 +30,6 @@ function differ (c: Case): string[] {
   expect([...page.keys()].sort()).toEqual([...file.keys()].sort())
   return [...file].filter(([n, f]) => JSON.stringify(page.get(n)) !== JSON.stringify(f)).map(([n, f]) => `${n}: page ${JSON.stringify(page.get(n))}, file ${JSON.stringify(f)}`)
 }
-// Rows the page and the file don't agree on yet once edited (2026-12-23).
-const open = (c: Case) => {
-  const page = new Map(KINDS.flatMap(k => lootPage(c.store, c.config, k).base.value).map(i => [i.name, i]))
-  return (line: string) => {
-    const it = page.get(line.slice(0, line.indexOf(': page ')))!
-    const e = c.config.presets.currency.items[it.name]
-    return !(it.type === 'gold' || it.cat === 'uniqlinks' || (it.free && e?.price != null) || (it.cat === 'mapnormal' && e?.mult != null) || (it.held && e?.price != null))
-  }
-}
 const names = (base: Base) => rowsCase(base).out.currencyItems.map(i => i.name).sort()
 
 for (const base of BASES) {
@@ -60,8 +51,7 @@ for (const base of BASES) {
       const all = names(base)
       for (const r of [0, 1]) {
         const items = Object.fromEntries(all.map((n, i) => [n, { ...EDITS[(i + r) % EDITS.length] }]))
-        const c = rowsCase(base, { items, tweak: r % 2 ? s => { s.mapNormal = 'auto' } : undefined })
-        expect(differ(c).filter(open(c)).slice(0, 10), `rotation ${r}`).toEqual([])
+        expect(differ(rowsCase(base, { items, tweak: r % 2 ? c => { c.mapNormal = 'auto' } : undefined })).slice(0, 10), `rotation ${r}`).toEqual([])
       }
     }, 240_000)
 
@@ -73,8 +63,7 @@ for (const base of BASES) {
       expect(pageRows(c).filter(i => i.held).length).toBeGreaterThan(3)
       expect(differ(c)).toEqual([])
       const items = Object.fromEntries(names(base).filter((_, i) => i % 2).map((n, i) => [n, { ...EDITS[i % EDITS.length] }]))
-      const e = rowsCase(base, { hold, items })
-      expect(differ(e).filter(open(e)).slice(0, 10)).toEqual([])
+      expect(differ(rowsCase(base, { hold, items })).slice(0, 10)).toEqual([])
     }, 120_000)
   })
 }

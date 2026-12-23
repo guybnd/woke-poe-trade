@@ -7,15 +7,13 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { onSharedDataChange } from '../app/live-data'
-import { cardFacts, loadCardFacts } from './card-facts'
-import { clusterPricesFor } from './cluster-ninja'
-import { CSTEP_NAMES, CURRENCY_TYPE, currencyItems, faintOn, fixedOf, forcedHidden, kindOf, offSteps, pileSteps, scaled, sectionMode, stacksFor, startCapped, stepOfPile, withEdit } from './currency-weights'
+import { loadCardFacts } from './card-facts'
+import { CSTEP_NAMES, faintOn, fixedOf, forcedHidden, kindOf, offSteps, pileSteps, scaled, sectionMode, stacksFor, startCapped, stepOfPile, withEdits } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, ItemEdit, LootKind } from './currency-weights'
-import { gemLinesOf } from './gem-classes'
-import { loadOwnTables, ownTables } from './own-lists'
+import { lootRows } from './loot-rows'
+import { loadOwnTables } from './own-lists'
 import { pinnable, pinnedOf, rowState, withoutOff } from './row-pin'
 import { grouped, segWidths, stackSegs } from './stack-bar'
-import { withHold } from './step-hold'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
@@ -26,13 +24,7 @@ interface Pill { step: CStep, text: string }
 // The items as the filter lists them, with prices before any of yours; while
 // off, read from the filter as it is.
 function baseItemsOf (store: PageStore, kind: LootKind, onlyCat?: string): CurrencyItem[] {
-  const doc = store.doc.value
-  const lookup = store.prices.lootLookup.value
-  if (!doc || !lookup) return []
-  const blocks = doc.blocks.filter(b => b.type !== CURRENCY_TYPE)
-  const gems = kind === 'gems' ? gemLinesOf(store.prices.items.value) : null
-  const clusters = kind === 'jewels' ? clusterPricesFor(store.prices.currentLeague.value) : null
-  return withHold(currencyItems({ ...doc, blocks }, lookup, {}, cardFacts.value, gems, ownTables.value, clusters), store.stepHold.value, store.prices.doubt)
+  return lootRows(store, { gems: kind === 'gems', cards: kind === 'cards', clusters: kind === 'jewels' })
     .filter(it => onlyCat ? it.cat === onlyCat : kindOf(it.cat) === kind)
 }
 
@@ -96,7 +88,7 @@ function buildPage (store: PageStore, config: PageConfig, kind: LootKind, onlyCa
   const c = () => config.presets.currency
   const strictness = () => store.doc.value?.strictness ?? null
   const base = computed(() => baseItemsOf(store, kind, onlyCat))
-  const items = computed(() => base.value.map(it => withEdit(it, c().items[it.name])))
+  const items = computed(() => withEdits(base.value, c().items))
   const eff = computed(() => scaled(store.liveCurrency.value, strictness()))
   const faintActive = computed(() => faintOn(startCapped(store.liveCurrency.value, strictness()), strictness()))
   const rows = computed(() => items.value

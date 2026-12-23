@@ -21,7 +21,7 @@ import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './pa
 import { GEAR_CLASSES } from './weights'
 import { WEIGHT_TYPE } from './weight-settings'
 import { NET_GROUPS, basePrice } from './economy'
-import type { DropUnique, EconomyGroup, PriceLookup } from './economy'
+import type { PricePoint, DropUnique, EconomyGroup, PriceLookup } from './economy'
 import { applyStyle, readStyle } from './edits'
 import type { StylePatch } from './edits'
 import { fullStack } from './stack-sizes'
@@ -257,6 +257,9 @@ export interface CurrencyItem {
   // the filter gives each its own rule at that price, so a 6-linked chase
   // unique keeps its plain step (Tink) while the row stays Big.
   per?: Array<{ bt: string, chaos: number }>
+  // A 6-link: what its 20 Fusings are worth; it counts at its base's plain
+  // price when that's more (linkRows).
+  link?: number
   // Counting at an older price so its step doesn't flip (step-hold.ts).
   held?: HeldInfo
 }
@@ -310,9 +313,24 @@ export function tierGuess (tier: string | null): number {
 function thinPrice (p: number, guess: number): number {
   return Math.min(guess * 10, Math.max(guess / 10, p))
 }
+// A thin price that counts as it is.
+const asListed = (p: number): number => p
 
-// The items, from the filter's own currency rules, with their prices (and
-// the player's own, when `edits` has one).
+// A row at its price, before any edit of yours: `quote` (poe.ninja's), a thin
+// one as `thin` says, else `guess`.
+type Quote = Pick<PricePoint, 'chaos' | 'thin' | 'day1'>
+function priceRow (seed: Omit<CurrencyItem, 'chaos' | 'est'>, quote: Quote | null, guess: number, thin: (p: number, guess: number) => number = thinPrice): CurrencyItem {
+  const p = quote != null && quote.chaos > 0 ? quote : null
+  return { ...seed, chaos: !p ? guess : p.thin ? thin(p.chaos, guess) : p.chaos, est: !p || p.thin || Boolean(p.day1) }
+}
+// The unique a base's price is for, and of how many (the price's note).
+function topOf (note: string | undefined): Pick<CurrencyItem, 'top' | 'of'> {
+  const m = note?.match(/^(.*?)(?:, 1 of (\d+))?$/)
+  return m?.[1] ? { top: m[1], of: Number(m[2] ?? 1) } : {}
+}
+
+// The items, from the filter's own currency rules, with their prices and
+// your edits on top (withEdits).
 // `cards`: each card's set size and reward fold (card-classes.ts), once read.
 // `gems`: poe.ninja's gem lines, each a band (gem-classes.ts).
 // `lists`: the Loot tab's own item lists and guesses (own-lists.ts), once read:
@@ -326,7 +344,13 @@ export const STACK_SINGLES = new Set(['Primal Crystallised Lifeforce', 'Vivid Cr
 export const STACK_CARDS_TO = 4
 
 export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits: Record<string, ItemEdit> = {}, cards: CardFacts | null = null, gems: readonly GemLine[] | null = null, lists: OwnTables | null = null, clusters: readonly ClusterPrice[] | null = null): CurrencyItem[] {
+  return withEdits(pricedRows(doc, lookup, cards, gems, lists, clusters), edits)
+}
+
+// Every row at its price now, none of your edits in it.
+function pricedRows (doc: FilterDoc, lookup: PriceLookup | null, cards: CardFacts | null, gems: readonly GemLine[] | null, lists: OwnTables | null, clusters: readonly ClusterPrice[] | null): CurrencyItem[] {
   const seen = new Map<string, CurrencyItem>()
+  const add = (...row: Parameters<typeof priceRow>) => { seen.set(row[0].name, priceRow(...row)) }
   // PoE 2 (own-lists2.ts): its own item lists and gold only; PoE 1's gems,
   // special rolls, maps, jewels, flasks, special gear and league rows aren't
   // PoE 2's (WOKEPOET-952 M2 brings PoE 2's own).
@@ -350,11 +374,6 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // else NeverSink's tier guess.
         const last = lists?.rules?.baseGuess(lists, name) ?? null
         const guess = last ? (ucat === 'uniqearly' ? Math.max(last.chaos, last.first) : last.chaos) : uniqueGuess(b.tier)
-        const priced = p != null && !p.thin && p.chaos > 0
-        // Early league: a thin price never takes it below the guess.
-        const thin = p != null && p.chaos > 0 ? (ucat === 'uniqearly' ? Math.max(guess, p.chaos) : thinPrice(p.chaos, guess)) : guess
-        const own = edits[name]?.price
-        const m = p?.drop ? null : p?.note?.match(/^(.*?)(?:, 1 of (\d+))?$/)
         // Guy's S1: a boss base that also drops world uniques is priced by
         // those (the boss's own unique is left out); a boss-only one stays
         // Boss drops. A base with a chase unique on it goes to Chase uniques.
@@ -366,7 +385,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         // Chase uniques keep theirs. NeverSink's boss tier alone used to
         // decide it, and the Loot tab's own unique lists never use that tier.
         const cat = !p1 && craftedOnly2(name) ? 'uniqcraft2' : p?.noWorld ? 'uniqboss' : p?.drop && (ucat === 'uniqboss' || (p.boss && (ucat === 'uniqplain' || ucat === 'uniqvar'))) ? 'uniqbossmix' : ucat
-        seen.set(name, {
+        add({
           name,
           cls: UNIQUE_CLS,
           type: 'uniques',
@@ -374,14 +393,12 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
           // A base whose only uniques are boss or league drops stays Boss drops,
           // unless one is a chase (PoE 2's Mythic Rite of Passage, prices2.ts).
           cat: p?.drop?.chase.length && (cat !== 'uniqboss' || p.noWorld) && cat !== 'uniqcraft2' ? 'uniqchase' : cat,
-          chaos: (own ?? (priced ? p.chaos : thin)) * (edits[name]?.mult ?? 1),
-          est: own == null && (!priced || Boolean(p?.day1)),
-          ...(own != null ? { own: true } : {}),
           full: 1,
-          ...(m?.[1] ? { top: m[1], of: Number(m[2] ?? 1) } : {}),
+          ...(p?.drop ? {} : topOf(p?.note)),
           ...sizeOf(name),
           ...(p?.drop ? { of: p.drop.of, avg: true, uniques: p.drop.uniques, ...(p.drop.chase.length ? { chase: p.drop.chase } : {}) } : {})
-        })
+          // Early league: a thin price never takes it below the guess.
+        }, p, guess, ucat === 'uniqearly' ? Math.max : thinPrice)
       }
       continue
     }
@@ -395,24 +412,17 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         const name = FOULBORN_PREFIX + base
         if (seen.has(name)) continue
         const p = lookup?.(FOULBORN_PAGE, base) ?? null
-        const guess = foulGuess(b.tier)
-        const priced = p != null && !p.thin && p.chaos > 0
-        const own = edits[name]?.price
-        const m = p?.note?.match(/^(.*?)(?:, 1 of (\d+))?$/)
-        seen.set(name, {
+        add({
           name,
           cls: UNIQUE_CLS,
           type: 'uniques',
           tier: b.tier,
           cat: fcat,
-          chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, guess) : guess)) * (edits[name]?.mult ?? 1),
-          est: own == null && (!priced || Boolean(p?.day1)),
-          ...(own != null ? { own: true } : {}),
           full: 1,
           bt: base,
           conds: [c('Foulborn', '', ['True'])],
-          ...(m?.[1] ? { top: m[1], of: Number(m[2] ?? 1) } : {})
-        })
+          ...topOf(p?.note)
+        }, p, foulGuess(b.tier))
       }
       continue
     }
@@ -438,24 +448,20 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       const priced = p != null && !p.thin && p.chaos > 0
       // Last league's typical price, else (NeverSink's lists) its tier's.
       const guess = lists?.guesses.get(name) ?? tierGuess(b.tier)
-      const own = edits[name]?.price
-      seen.set(name, {
+      add({
         name,
         cls: frags || card ? cls.join('|') : cls.length === 1 ? cls[0] : 'Stackable Currency',
         type: b.type,
         tier: b.tier,
         cat: card ? cards?.get(name)?.cat ?? 'cardother' : categoryOf(name, b.type),
-        chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, guess) : guess)) * (edits[name]?.mult ?? 1),
-        est: own == null && (!priced || Boolean(p?.day1)),
-        ...(own != null ? { own: true } : {}),
         // No price now or last league: the number is a placeholder.
-        ...(own == null && !priced && lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0) ? { none: true as const } : {}),
+        ...(!priced && lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0) ? { none: true as const } : {}),
         // Odd items with no solid price (none, or a thin one) always show, and
         // so does one with no price now or last league (Guy 2026-11-28: it
         // used to fall to our fallback rule, which showed it).
         // A shard priced from its orb has a price (it showed to Very strict
         // as an unpriced 1c, Guy 2026-12-02).
-        ...(own == null && !priced && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
+        ...(!priced && ((!card && isFree(name, b.type, b.tier)) || (lists != null && !lists.guesses.has(name) && !(listed != null && listed.chaos > 0))) ? { free: true } : {}),
         // Fragments don't stack: one is the whole pile. A card's pile is at
         // most a set (10 until the sizes are read).
         // PoE 2's gems, jewels and relics don't stack either.
@@ -464,7 +470,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         ...(p2 && categoryOf(name, b.type) === LINEAGE_CAT ? { floor: LINEAGE_FLOOR as CStep } : {}),
         // A plain tablet's row leaves unique ones to Unique tablets' rows.
         ...(p2 && categoryOf(name, b.type) === 'tablets2' ? { conds: [NOT_UNIQUE] } : {})
-      })
+      }, p, guess)
     }
   }
   if (p1 && gems?.length) {
@@ -488,7 +494,6 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       const band = gemBand(g.variant)
       const name = `${g.name} ${g.variant}`
       if (!band || seen.has(name) || !(g.chaos > 0)) continue
-      const own = edits[name]?.price
       const conds = [c('GemLevel', '>=', [band.level])]
       if (band.quality > 0) conds.push(c('Quality', '>=', [band.quality]))
       if (band.corrupted) conds.push(c('Corrupted', '', ['True']))
@@ -496,39 +501,33 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       // The filter names a transfigured gem by its base gem (renameBases):
       // a plain gem's band mustn't catch its transfigured versions.
       if (cat !== 'gemtrans') conds.push(c('TransfiguredGem', '', ['False']))
-      seen.set(name, {
+      add({
         name,
         cls: g.name.endsWith(' Support') ? 'Support Gems' : 'Skill Gems',
         type: 'gems',
         tier: null,
         cat,
-        chaos: (own ?? Math.min(g.chaos, (g.thin ? thinCap(g, band) : null) ?? Infinity)) * (edits[name]?.mult ?? 1),
-        est: own == null && g.thin,
-        ...(own != null ? { own: true } : {}),
         full: 1,
         bt: g.name,
         conds
-      })
+      }, { chaos: Math.min(g.chaos, (g.thin ? thinCap(g, band) : null) ?? Infinity), thin: g.thin }, g.chaos, asListed)
     }
     // A gem poe.ninja has no band for (Guy 2026-11-28: Vaal and Awakened
     // gems fell to our fallback rule, so Alt+F showed the old card): one
     // row by name from the game data, shown until it has a price.
     for (const name of gameNames('"namespace":"GEM"', b => !b.gem?.transfigured)) {
       if (names.has(name) || seen.has(name)) continue
-      const own = edits[name]?.price
-      seen.set(name, {
+      add({
         name,
         cls: name.endsWith(' Support') ? 'Support Gems' : 'Skill Gems',
         type: 'gems',
         tier: null,
         cat: gemCategoryOf(name, names),
-        chaos: (own ?? 1) * (edits[name]?.mult ?? 1),
-        est: own == null,
-        ...(own != null ? { own: true } : { free: true }),
+        free: true,
         full: 1,
         bt: name,
         conds: [c('TransfiguredGem', '', ['False'])]
-      })
+      }, null, 1)
     }
   }
   // Special unique rolls: each base of each of NeverSink's special rules,
@@ -537,6 +536,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     const fusing = find('currency', 'Orb of Fusing')
     // No Fusing price yet: about what 20 have cost in past leagues.
     const linkFloor = fusing && fusing.chaos > 0 ? fusing.chaos * 20 : 10
+    const linkPrice: Quote = { chaos: linkFloor, thin: !(fusing && fusing.chaos > 0) }
     const plainBases = [...seen.values()].filter(it => it.cls === UNIQUE_CLS && it.type === 'uniques' && !it.conds).map(it => it.name)
     for (const b of doc.blocks) {
       const label = b.type === 'uniques' && b.tier ? SPECIAL_ROLLS[b.tier] : undefined
@@ -557,28 +557,18 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         const lines = plainBases.map(base => ({ base, p: lookup(group, base) })).filter(x => x.p && x.p.chaos > 0)
         if (!lines.length) continue
         const top = lines.reduce((x, y) => y.p!.chaos > x.p!.chaos ? y : x)
-        const own = edits[name]?.price
-        const mult = edits[name]?.mult ?? 1
-        const chaos = (own ?? (links ? linkFloor : top.p!.chaos)) * mult
-        const per = links
-          ? lines.map(x => ({ bt: x.base, chaos: (seen.get(x.base)?.chaos ?? 0) * mult })).filter(x => x.chaos > chaos)
-          : []
-        seen.set(name, {
+        add({
           name,
           cls: UNIQUE_CLS,
           type: 'uniques',
           tier: b.tier,
           cat: links ? SIXLINK_CAT : 'uniqspec',
-          chaos,
-          est: own == null && (links ? !(fusing && fusing.chaos > 0) : top.p!.thin || Boolean(top.p!.day1)),
-          ...(own != null ? { own: true } : {}),
           full: 1,
           bts: lines.map(x => x.base),
           conds,
           of: lines.length,
-          ...(links ? { floor: 4 as CStep } : {}),
-          ...(per.length ? { per } : {})
-        })
+          ...(links ? { floor: 4 as CStep, link: linkFloor } : {})
+        }, links ? linkPrice : top.p, linkFloor, asListed)
         continue
       }
       for (const base of bt.values) {
@@ -586,9 +576,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         if (seen.has(name)) continue
         const p = lookup(group, base)
         if (!p || !(p.chaos > 0)) continue
-        const own = edits[name]?.price
-        const m = p.note?.match(/^(.*?)(?:, 1 of (\d+))?$/)
-        seen.set(name, {
+        add({
           name,
           cls: UNIQUE_CLS,
           type: 'uniques',
@@ -597,16 +585,13 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
           // A 6-link (Tabula) by its Fusings, or its base's plain unique
           // when that's worth more, never its 6-link market: late in the
           // league a 6-link Tabula is near worthless (Guy 2026-11-28).
-          chaos: (own ?? (links ? Math.max(seen.get(base)?.chaos ?? 0, linkFloor) : p.chaos)) * (edits[name]?.mult ?? 1),
-          est: own == null && (links ? !(fusing && fusing.chaos > 0) : p.thin || Boolean(p.day1)),
-          ...(links ? { floor: 4 as CStep } : {}),
-          ...(own != null ? { own: true } : {}),
+          ...(links ? { floor: 4 as CStep, link: linkFloor } : {}),
           full: 1,
           bt: base,
           ...sizeOf(base),
           conds,
-          ...(m?.[1] ? { top: m[1], of: Number(m[2] ?? 1) } : {})
-        })
+          ...topOf(p.note)
+        }, links ? linkPrice : p, linkFloor, asListed)
       }
     }
   }
@@ -620,20 +605,16 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         const name = `${k.prefix} (Tier ${t})`
         const p = lookup(group, name)
         if (!p || !(p.chaos > 0)) continue
-        const own = edits[name]?.price
-        seen.set(name, {
+        add({
           name,
           cls: 'Maps',
           type: 'maps',
           tier: null,
           cat: k.cat,
-          chaos: (own ?? p.chaos) * (edits[name]?.mult ?? 1),
-          est: own == null && (p.thin || Boolean(p.day1)),
-          ...(own != null ? { own: true } : {}),
           full: 1,
           bt: `Map (Tier ${t})`,
           conds: [c(k.cond, '', ['True'])]
-        })
+        }, p, p.chaos, asListed)
       }
     }
   }
@@ -652,21 +633,16 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     // lists the tier, else a guess. They show by the Maps slider, not price.
     for (let t = 1; t <= 16; t++) {
       const name = `Map (Tier ${t})`
-      const p = lookup(group, name)
-      const own = edits[name]?.price
-      seen.set(name, {
+      add({
         name,
         cls: 'Maps',
         type: 'maps',
         tier: null,
         cat: NORMAL_MAP_CAT,
-        chaos: own ?? (p && p.chaos > 0 ? p.chaos : 0.5),
-        est: own == null && (!p || !(p.chaos > 0) || p.thin || Boolean(p.day1)),
-        ...(own != null ? { own: true } : {}),
         full: 1,
         bt: name,
         conds: [c('MapTier', '==', [t]), c('BlightedMap', '', ['False']), c('UberBlightedMap', '', ['False'])]
-      })
+      }, lookup(group, name), 0.5, asListed)
     }
     for (const m of SPECIAL_MAPS) {
       // Unique maps: every one the item data knows, on poe.ninja's
@@ -679,21 +655,17 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       if (m.ninja && !prices.length) continue
       const p = prices.length ? prices.reduce((a, b) => (b.chaos < a.chaos ? b : a)) : null
       const top = m.uniqueMaps && all.length ? all.reduce((a, b) => (b.p.chaos > a.p.chaos ? b : a)).n : null
-      const own = edits[m.name]?.price
-      seen.set(m.name, {
+      add({
         name: m.name,
         cls: 'Maps',
         type: 'maps',
         tier: null,
         cat: m.cat,
-        chaos: (own ?? p?.chaos ?? m.guess ?? 1) * (edits[m.name]?.mult ?? 1),
-        est: own == null && (!p || p.thin || Boolean(p.day1)),
-        ...(own != null ? { own: true } : {}),
         full: 1,
         ...(top ? { bt: top, top, of: all.length } : m.bts.length ? { bt: m.bts[m.bts.length - 1] } : {}),
         bts: m.bts,
         conds: m.conds.map(x => ({ ...x, values: [...x.values] }))
-      })
+      }, p, m.guess ?? 1, asListed)
     }
   }
   // Replica uniques (M4a): a row per base a Replica drops on, priced by its
@@ -703,37 +675,27 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       const name = REPLICA_PREFIX + base
       if (seen.has(name)) continue
       const p = lookup(REPLICA_PAGE, base)
-      const priced = p != null && !p.thin && p.chaos > 0
-      const own = edits[name]?.price
-      const m = p?.note?.match(/^(.*?)(?:, 1 of (\d+))?$/)
-      seen.set(name, {
+      add({
         name,
         cls: UNIQUE_CLS,
         type: 'uniques',
         tier: null,
         cat: 'uniqrep',
-        chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, REPLICA_GUESS) : REPLICA_GUESS)) * (edits[name]?.mult ?? 1),
-        est: own == null && (!priced || Boolean(p?.day1)),
-        ...(own != null ? { own: true } : {}),
         full: 1,
         bt: base,
         conds: [c('Replica', '', ['True'])],
-        ...(m?.[1] ? { top: m[1], of: Number(m[2] ?? 1) } : {})
-      })
+        ...topOf(p?.note)
+      }, p, REPLICA_GUESS)
     }
   }
   // A row of conditions with a guess or a fixed step (jewels, special gear).
   const setRow = (r: { name: string, cls: string, cat: string, guess: number, fixed?: CStep, floor?: CStep, offFrom?: number, bts: string[], conds: FilterCondition[] }, type: string, bt: string) => {
-    const own = edits[r.name]?.price
-    seen.set(r.name, {
+    add({
       name: r.name,
       cls: r.cls,
       type,
       tier: null,
       cat: r.cat,
-      chaos: (own ?? r.guess) * (edits[r.name]?.mult ?? 1),
-      est: own == null,
-      ...(own != null ? { own: true } : {}),
       full: 1,
       ...(r.fixed != null ? { fixed: r.fixed } : {}),
       ...(r.floor ? { floor: r.floor } : {}),
@@ -741,7 +703,7 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
       bt,
       bts: [...r.bts],
       conds: r.conds.map(x => ({ ...x, values: [...x.values] }))
-    })
+    }, null, r.guess)
   }
   // Abyss and plain jewels (Guy's Jewels A, 2026-11-28): a row per rarity and
   // item level band; most have a fixed step (no price can judge them), the
@@ -766,21 +728,17 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   const enchants = clusters?.length ? clusterEnchantRows(clusters) : []
   for (const r of p1 ? [...enchants, ...CLUSTER_ROWS] : []) {
     const floor: number | null = 'chaos' in r ? (r as { chaos: number }).chaos : clusters?.length ? clusterFloor(r, clusters) : null
-    const own = edits[r.name]?.price
-    seen.set(r.name, {
+    add({
       name: r.name,
       cls: r.cls,
       type: 'jewels',
       tier: null,
       cat: r.cat,
-      chaos: (own ?? floor ?? r.guess) * (edits[r.name]?.mult ?? 1),
-      est: own == null && floor == null,
-      ...(own != null ? { own: true } : {}),
       full: 1,
       bt: r.bts[0],
       bts: r.bts,
       conds: r.conds.map(x => ({ ...x, values: [...x.values] }))
-    })
+    }, floor == null ? null : { chaos: floor, thin: false }, r.guess)
   }
   // Life and mana flasks and tinctures (M4a): a guess each.
   // White rows at a trade guess (poe.ninja's Flask page prices aren't white
@@ -788,29 +746,25 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   // poe.ninja price as a floor (it doesn't split by quality), est.
   const flaskGroup: EconomyGroup = { type: 'flasks', label: 'Flasks', ninja: [FLASK_PAGE] }
   for (const r of p1 ? FLASK_ROWS : []) {
-    const own = edits[r.name]?.price
     const lines = (r.ninja?.bases ?? []).map(b => lookup?.(flaskGroup, b) ?? null).filter((p): p is NonNullable<typeof p> => p != null && !p.thin && p.chaos > 0)
     const base = lines.length ? Math.min(...lines.map(p => p.chaos)) : null
     const quality = r.conds.some(x => x.key === 'Quality' && x.op === '>=')
     const price = base == null ? null : r.ninja?.max ? Math.max(base, r.guess) : base
-    seen.set(r.name, {
+    add({
       name: r.name,
       cls: r.cls,
       type: 'flasks',
       tier: null,
       cat: r.cat,
-      chaos: (own ?? price ?? r.guess) * (edits[r.name]?.mult ?? 1),
-      est: own == null && (price == null || quality),
-      ...(own == null && !r.ninja ? { why: 'A guess from trade: poe.ninja\'s flask prices aren\'t what a white base sells for' } : {}),
-      ...(own == null && price != null && quality ? { why: r.ninja?.max && price === r.guess ? 'A guess: its base sells for less on poe.ninja, and poe.ninja doesn\'t count quality' : 'Its cheapest base on poe.ninja; quality not counted' } : {}),
-      ...(own != null ? { own: true } : {}),
+      ...(!r.ninja ? { why: 'A guess from trade: poe.ninja\'s flask prices aren\'t what a white base sells for' } : {}),
+      ...(price != null && quality ? { why: r.ninja?.max && price === r.guess ? 'A guess: its base sells for less on poe.ninja, and poe.ninja doesn\'t count quality' : 'Its cheapest base on poe.ninja; quality not counted' } : {}),
       ...(r.floor ? { floor: r.floor } : {}),
       ...(r.off ? { off: true as const } : {}),
       full: 1,
       bt: r.tip,
       bts: r.bts,
       conds: r.conds.map(x => ({ ...x, values: [...x.values] }))
-    })
+    }, price == null ? null : { chaos: price, thin: quality }, r.guess, asListed)
   }
   // Corpses (M4a) and Wombgifts (Guy 2026-11-28: they only had our fallback
   // rule, so Alt+F showed the old card): priced by name; the names from the
@@ -823,48 +777,38 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     for (const name of names) {
       if (seen.has(name)) continue
       const p = lookup?.(group, name) ?? null
-      const priced = p != null && !p.thin && p.chaos > 0
-      const guess = guessOf(name)
-      const own = edits[name]?.price
-      seen.set(name, {
+      add({
         name,
         cls,
         type: 'league',
         tier: null,
         cat,
-        chaos: (own ?? (priced ? p.chaos : p != null && p.chaos > 0 ? thinPrice(p.chaos, guess) : guess)) * (edits[name]?.mult ?? 1),
-        est: own == null && (!priced || Boolean(p?.day1)),
-        ...(own != null ? { own: true } : {}),
         // No price at all: it counts as 1c (shows while 1c clears the line).
-        ...(own == null && !(p != null && p.chaos > 0) ? { free: true } : {}),
+        ...(!(p != null && p.chaos > 0) ? { free: true } : {}),
         full: 1
-      })
+      }, p, guessOf(name))
     }
   }
   if (p1) byName('Corpses', 'lgcorpse', 'corpses', corpseGuess, [])
   if (p1) byName('Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
   // Special gear (special-gear.ts): a row per thing a filter can see (a
   // mod's name, fractured, influence...), each at a fixed step you can change.
-  for (const r of p1 ? SPECIAL_ROWS : []) if (!edits[r.name]?.gone) setRow(r, 'special', r.tip)
+  for (const r of p1 ? SPECIAL_ROWS : []) setRow(r, 'special', r.tip)
   // League items (Guy's League A, 2026-11-28): priced sections by name, the
   // rest a row per thing a filter can see, each a guess you can change.
   if (p1 && (ownSkeleton || doc.blocks.some(b => b.type === 'expedition->logbook' || b.type?.startsWith('heist->') || b.type === 'viscera' || b.type === 'miscmapitemsextra'))) {
     const guessed = (name: string, cat: string, cls: string, bts: string[], guess: number, conds: FilterCondition[], tip?: string) => {
-      const own = edits[name]?.price
-      seen.set(name, {
+      add({
         name,
         cls,
         type: 'league',
         tier: null,
         cat,
-        chaos: (own ?? guess) * (edits[name]?.mult ?? 1),
-        est: own == null,
-        ...(own != null ? { own: true } : {}),
         full: 1,
         ...(tip ?? bts[0] ? { bt: tip ?? bts[0] } : {}),
         bts,
         conds: conds.map(x => ({ ...x, values: [...x.values] }))
-      })
+      }, null, guess)
     }
     for (const r of LEAGUE_ROWS) guessed(r.name, r.cat, r.cls, r.bts, r.guess, r.conds, r.tip)
     for (const sec of LEAGUE_PRICED) {
@@ -874,20 +818,14 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
         const bt = b.conditions.find(x => x.key === 'BaseType' && (x.op === '==' || x.op === '='))
         for (const name of bt?.values ?? []) {
           if (seen.has(name)) continue
-          const p = lookup?.(group, name) ?? null
-          const priced = p != null && p.chaos > 0
-          const own = edits[name]?.price
-          seen.set(name, {
+          add({
             name,
             cls: sec.cls,
             type: 'league',
             tier: b.tier,
             cat: sec.cat,
-            chaos: (own ?? (priced ? p.chaos : sec.guess(b.tier))) * (edits[name]?.mult ?? 1),
-            est: own == null && (!priced || p.thin || Boolean(p.day1)),
-            ...(own != null ? { own: true } : {}),
             full: 1
-          })
+          }, lookup?.(group, name) ?? null, sec.guess(b.tier), asListed)
         }
       }
     }
@@ -895,19 +833,15 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
     const rooms = CHRONICLE.rooms.map(n => lookup?.(chronGroup, n) ?? null).filter((x): x is NonNullable<typeof x> => x != null && !x.thin && x.chaos > 0)
     const named = lookup?.(chronGroup, CHRONICLE.name) ?? null
     const p = named ?? (rooms.length ? rooms.reduce((a, b) => (b.chaos < a.chaos ? b : a)) : null)
-    const own = edits[CHRONICLE.name]?.price
-    seen.set(CHRONICLE.name, {
+    add({
       name: CHRONICLE.name,
       cls: '',
       type: 'league',
       tier: null,
       cat: CHRONICLE.cat,
-      chaos: (own ?? (p && p.chaos > 0 ? p.chaos : CHRONICLE.guess)) * (edits[CHRONICLE.name]?.mult ?? 1),
-      est: own == null && (!p || !(p.chaos > 0) || p.thin || Boolean(p.day1)),
-      ...(own == null && !named && p ? { why: 'The cheapest Chronicle on poe.ninja, which lists them by room' } : {}),
-      ...(own != null ? { own: true } : {}),
+      ...(!named && p ? { why: 'The cheapest Chronicle on poe.ninja, which lists them by room' } : {}),
       full: 1
-    })
+    }, p, CHRONICLE.guess, asListed)
   }
   // Viscera and Reliquary keys the base filter's tiers didn't list (our own
   // skeleton has none): a row each from the game data, priced by name
@@ -921,10 +855,46 @@ export function currencyItems (doc: FilterDoc, lookup: PriceLookup | null, edits
   return [...seen.values()]
 }
 
-// An item with the player's own price and Worth × on top.
+// A row with your own price and Price bias on top.
 export function withEdit (it: CurrencyItem, e: ItemEdit | undefined): CurrencyItem {
-  if (e?.price == null && !e?.mult) return it
-  return { ...it, chaos: (e.price ?? it.chaos) * (e.mult ?? 1), ...(e.price != null ? { est: false, own: true, none: undefined, why: undefined } : {}) }
+  if (it.type === 'gold' || (e?.price == null && e?.mult == null)) return it
+  // A normal map's price takes no bias (one held at an older price does: step-hold.ts multOf).
+  const mult = it.cat === NORMAL_MAP_CAT && (e.price != null || !it.held) ? 1 : e.mult ?? 1
+  const out: CurrencyItem = { ...it, chaos: (e.price ?? it.chaos) * mult, ...(it.per ? { per: it.per.map(x => ({ ...x, chaos: x.chaos * mult })) } : {}) }
+  if (e.price == null) return out
+  // Your price is a price: no guess, nothing unpriced or held about it.
+  for (const k of ['none', 'free', 'why', 'held'] as const) delete out[k]
+  return { ...out, est: false, own: true }
+}
+
+// 6-links with your edits on their bases: a base's own 6-link row counts at
+// its plain unique's price when that beats the Fusings, and "Any unique,
+// 6-link" lists the bases that do (`per`). A base held at an older price
+// counts at today's here, as the build does it.
+export function linkRows (items: CurrencyItem[], edits: Record<string, ItemEdit>): CurrencyItem[] {
+  if (!items.some(it => it.link != null)) return items
+  const rows = new Map(items.map(it => [it.name, it]))
+  const plain = (base: string): number => {
+    const it = rows.get(base)
+    return it ? withEdit(it.held ? { ...it, chaos: it.held.live } : it, edits[base]).chaos : 0
+  }
+  return items.map(it => {
+    const link = it.link
+    if (link == null) return it
+    if (!it.bts) {
+      const live = Math.max(plain(it.bt!), link)
+      return it.held ? { ...it, held: { ...it.held, live } } : { ...it, chaos: live }
+    }
+    const row = { ...it }
+    delete row.per
+    const per = it.bts.map(bt => ({ bt, chaos: plain(bt) })).filter(x => x.chaos > link)
+    return per.length ? { ...row, per } : row
+  })
+}
+
+// Every row with your edits on it, as the filter file has them.
+export function withEdits (items: CurrencyItem[], edits: Record<string, ItemEdit>): CurrencyItem[] {
+  return linkRows(items, edits).filter(it => !edits[it.name]?.gone).map(it => withEdit(it, edits[it.name]))
 }
 
 // What a pile of `stack` counts for, in chaos (Guy 2026-11-27): its full
