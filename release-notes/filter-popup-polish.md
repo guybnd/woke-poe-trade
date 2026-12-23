@@ -1,1 +1,0 @@
-- Loot filter: after a save the game has not loaded yet, the line beside Save now reads "not in game yet" in full instead of being cut off. Hover it for what to do.
