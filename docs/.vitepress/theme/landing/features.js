@@ -283,7 +283,7 @@ export const FEATURES = [
     poe2: 'Price the exact version: the skill on Prism of Belief, the keystone on From Nothing, the ring on Controlled Metamorphosis or the Affinities on Pale Sovereign\'s Demand.' },
   { id: 'mageblood', name: 'Mageblood legacies',
     poe2: 'Tick the legacies you want and how many extra copies, and price that Mageblood.' },
-  { id: 'related', name: 'Upgrades and recipes',
+  { id: 'related', name: 'Related items',
     poe1: 'Beside a unique: what it upgrades to, its Foulborn versions, the cards that give it and the recipes it goes into, each priced.',
     poe2: 'Beside an omen, rune, essence, emotion or catalyst: the others of its kind, such as every omen for an Exalted Orb, each priced.' },
   { id: 'viscera', name: 'Boss versions',
