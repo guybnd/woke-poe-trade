@@ -6,6 +6,7 @@ pub mod always;
 pub mod drops;
 pub mod edit;
 pub mod facts;
+pub mod base_ranks;
 pub mod build_art;
 pub mod gear;
 pub mod history_words;

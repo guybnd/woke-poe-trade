@@ -10,6 +10,7 @@ pub mod look_box;
 pub mod number;
 pub mod points_ruler;
 pub mod popup;
+pub mod rank_glyph;
 pub mod rank_pick;
 pub mod ruler;
 pub mod score_row;

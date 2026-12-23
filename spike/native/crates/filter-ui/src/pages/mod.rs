@@ -6,6 +6,7 @@ mod flasks;
 mod gear;
 mod gear_legend;
 mod gear_preview;
+mod gear_ranks;
 mod gear_rares;
 mod history;
 mod item_card;
