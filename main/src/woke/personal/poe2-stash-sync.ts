@@ -536,7 +536,8 @@ export class Poe2StashSync {
   // started or ended, and not before the site's "slow down" ends.
   private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
     // A time still to come was saved while the PC's clock was ahead: no sync is due to it.
-    const last = Math.max(0, ...[g.at, c?.readAt ?? 0].filter(t => t <= now))
+    // One under way counts to now: with its pauses it can outlast the gap from its start.
+    const last = this.status.running ? now : Math.max(0, ...[g.at, c?.readAt ?? 0].filter(t => t <= now))
     return Math.max(last + MANUAL_GAP_MS, g.retryAt)
   }
   private nextSyncAt (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {

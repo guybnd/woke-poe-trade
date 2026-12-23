@@ -405,6 +405,16 @@ describe('a sync', () => {
     expect(r.items).toHaveLength(400)
   })
 
+  it('while a long sync runs, another league is not offered Sync now', async () => {
+    let asked: Promise<Poe2StashReply> | null = null
+    const from = { at: 0 }
+    const s: ReturnType<typeof setup> = setup(makeSite(1000), { busy: () => { if (!asked && s.now() - from.at > MANUAL_GAP_MS) asked = s.sync.read('Other', ACCOUNT, 'none'); return 0 } })
+    from.at = s.now()
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(asked).not.toBeNull()
+    expect((await asked!).nextSyncAt).not.toBeNull()
+  })
+
   it("its own pacing isn't called the trade site asking to slow down", async () => {
     let busy = true
     const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (busy && s.gets.length >= 20) s.sync.onTrade('fetch', 200, FULL); return 0 } })
