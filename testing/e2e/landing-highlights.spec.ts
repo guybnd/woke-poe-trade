@@ -512,6 +512,61 @@ async function openLevellingBuild (overlay: Overlay, buildsDir = path.join(FIXTU
   return overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
 }
 
+// Your character as pathofexile.com sends it (stash reader on): the next
+// set's belt and two supports missing, four points behind the build.
+test('pob: the build against your own character', async ({ overlay, fakeApp }) => {
+  const dir = grownBuildsDir()
+  const nodes = /title="Day 1 No Cluster" nodes="([\d,]+)"/.exec(fs.readFileSync(path.join(dir, 'Loadouts.xml'), 'utf8'))![1].split(',').map(Number)
+  const gem = (name: string, socket: number, level: number, support = false) => ({ baseType: name, typeLine: name, frameType: 4, socket, support, properties: [{ name: 'Level', values: [[String(level), 0]] }, { name: 'Quality', values: [['+20%', 1]] }] })
+  const rare = (inventoryId: string, name: string, base: string, explicitMods: string[], more: Record<string, unknown> = {}) => ({ inventoryId, name, typeLine: base, baseType: base, frameType: 2, ilvl: 78, explicitMods, ...more })
+  const items = [
+    { inventoryId: 'BodyArmour', name: 'Kaom\'s Heart', typeLine: 'Glorious Plate', baseType: 'Glorious Plate', frameType: 3, ilvl: 80, explicitMods: ['+500 to maximum Life', '30% increased Fire Damage', 'Has no Sockets'] },
+    rare('Helm', 'Dusk Crown', 'Hubris Circlet', ['+78 to maximum Life', '+41% to Fire Resistance', '+32% to Cold Resistance'], { sockets: [0, 0, 0].map(group => ({ group, attr: 'I', sColour: 'B' })), socketedItems: [gem('Arc', 0, 19), gem('Added Fire Damage Support', 1, 18, true)] }),
+    rare('Gloves', 'Doom Grip', 'Sorcerer Gloves', ['+64 to maximum Life', '+38% to Lightning Resistance', '+29% to Cold Resistance']),
+    rare('Boots', 'Gale Trail', 'Sorcerer Boots', ['+71 to maximum Life', '30% increased Movement Speed', '+36% to Fire Resistance']),
+    rare('Belt', 'Rune Cord', 'Leather Belt', ['+82 to maximum Life', '+35% to Cold Resistance', '+31% to Lightning Resistance'], { implicitMods: ['+36 to maximum Life'] }),
+    rare('Amulet', 'Hate Idol', 'Lapis Amulet', ['+44 to Intelligence', '+58 to maximum Life', '+33% to Fire Resistance'], { implicitMods: ['+28 to Intelligence'] }),
+    rare('Ring', 'Early Loop', 'Two-Stone Ring', ['+52 to maximum Life', '+37% to Lightning Resistance'], { implicitMods: ['+14% to Fire and Lightning Resistances'] }),
+    rare('Ring2', 'Storm Turn', 'Sapphire Ring', ['+49 to maximum Life', '+30% to Fire Resistance'], { implicitMods: ['+26% to Cold Resistance'] }),
+    rare('Weapon', 'Gloom Song', 'Imbued Wand', ['74% increased Spell Damage', '14% increased Cast Speed'])
+  ]
+  const character = { name: 'Arcweaver', league: 'Testleague', class: 'Elementalist', level: 72, current: true, lastActive: true }
+  fakeApp.site.reply = (url) => {
+    const u = new URL(url)
+    if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
+    if (u.pathname.endsWith('/get-characters')) return { status: 200, body: JSON.stringify([character]) }
+    if (u.pathname.endsWith('/get-items')) return { status: 200, body: JSON.stringify({ character, items }) }
+    if (u.pathname.endsWith('/get-passive-skills')) return { status: 200, body: JSON.stringify({ hashes: nodes.slice(0, -4), hashes_ex: [], mastery_effects: {}, items: [], character: 3, ascendancy: 2 }) }
+    return null
+  }
+  try {
+    await overlay.boot({ overlayActive: true, widgets: [{ ...showcaseInUse()[0], wmWants: 'show' as const, buildsDir: dir, activeBuild: 'Loadouts.xml' }] })
+    await backdrop(overlay, 'frames/town.jpg')
+    await overlay.widget('menu').locator('.fa-cog').click()
+    const settings = overlay.widget('settings')
+    await settings.getByText('All modules', { exact: true }).first().click()
+    const reader = settings.getByRole('switch', { name: 'Net worth' })
+    await expect(reader).toHaveAttribute('aria-checked', /true|false/)
+    if (await reader.getAttribute('aria-checked') !== 'true') {
+      await reader.click()
+      await settings.getByRole('button', { name: 'Turn on' }).click()
+    }
+    await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+    await settings.getByTitle('Close').first().click()
+    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+    await detail.getByRole('tab', { name: 'Character' }).click()
+    await detail.getByRole('button', { name: 'Read now' }).click()
+    await expect(detail).toContainText('Arcweaver', { timeout: 20_000 })
+    await expect(detail).toContainText('Resists and attributes', { timeout: 20_000 })
+    await overlay.page.waitForTimeout(1500)
+    await overlay.page.mouse.move(1800, 1000)
+    await saveAround(overlay, 'hl-pob-character', [detail])
+  } finally {
+    fakeApp.site.reply = null
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('pob: what changes at the next step', async ({ overlay }) => {
   const detail = await openLevellingBuild(overlay)
   await expect(detail.getByTitle('Show Day 1.5 Clusters on the tree').locator('..')).toContainText('Holy Dominion')

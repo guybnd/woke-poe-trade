@@ -106,13 +106,13 @@ for (const game of GAMES) {
       ['mageblood'], ['mageblood vs headhunter'], ['movement speed 30'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
       ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /Bow skills\s*\d/],
       ['awakened enlighten', /drops from/], ['uber maven', /Uber Maven/], ['life leech', /keystone|notable/i], ['necromancer', /ascendancy/i], ['rustic sash', /Vendor: /], ['life ring', /to maximum Life/], ['cold to fire', /Cold Damage mod/],
-      ['aisling'], ['burial chambers', /cards/i], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
+      ['aisling'], ['burial chambers', /cards/i], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res'], ['the ledge'], ['lunaris', /Soul of Lunaris/]
     ],
     poe2: [
       ['mageblood'], ['headhunter vs ingenuity'], ['item rarity'], ['ring mods', /Mods: ring/], ['freeze', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30 ex'],
       ['dps 45-87 1.5 + 10-20'], ['xp 92 t15'], ['divine orb history'], ['unique crossbow', /Unique crossbows/i], ['bow under 5 div'], ['fireball', /^Fireball/], ['crossbow skills', /Crossbow skills\s*\d/], ['boots runes'], ['soul cores', /Soul cores\s*\d/],
       ['omens for exalted orb'], ['uncut gems', /Uncut gems/], ['life boots', /essence/i], ['vaal boots'], ['trial of chaos'], ['atlas'], ['flip'], ['the arbiter of ash', /Boss · /], ['unique maps'], ['spirit', /spirit/i], ['charms', /Charms\s*\d/], ['life leech', /keystone|notable/i],
-      ['chronomancer', /^Chronomancer/], ['gold ring', /^Gold Ring/], ['juice rarity'], ['reload filter'], ['league'], ['crossbow bases'], ['dangerous waystone mods'], ['afflictions']
+      ['chronomancer', /^Chronomancer/], ['gold ring', /^Gold Ring/], ['juice rarity'], ['reload filter'], ['league'], ['crossbow bases'], ['dangerous waystone mods'], ['afflictions'], ['trade ring 70 life 30 fire res'], ['clearfell']
     ]
   }
   test(`${game}: Quick search, query by query`, async ({ overlay }) => {
