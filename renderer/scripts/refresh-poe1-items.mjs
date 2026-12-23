@@ -1,7 +1,7 @@
 // Refreshes PoE 1's items.ndjson (public/data/en) from the game's own tables
 // (scripts/game-data) and the trade site's item lists
-// (pathofexile.com/api/trade/data/items and data/static), instead of merging
-// Awakened PoE Trade's file (scripts/upstream-data.mjs).
+// (pathofexile.com/api/trade/data/items and data/static), as
+// part of scripts/refresh-english-data.mjs.
 //
 // A refresh, not a rebuild: every line already in the file stays as it is
 // (code, loot filters and saved searches key on names, and item art urls hold
@@ -244,6 +244,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // The price check's categories (ItemCategory in src/parser/meta.ts).
   const meta = readFileSync(join(RENDERER, 'src/parser/meta.ts'), 'utf8')
   const categories = [...meta.slice(meta.indexOf('export enum ItemCategory'), meta.indexOf('}', meta.indexOf('export enum ItemCategory'))).matchAll(/= '([^']+)'/g)].map(m => m[1])
+  // A short reply would be remembered as the whole list, and every item missing
+  // from it would come back as new next time.
+  const listed = tradeKeys(tradeItems).length
+  if (listed < Math.max(seen.length * 0.9, 3000) || tradeStatic.flatMap(g => g.entries).length < 500) throw new Error(`The trade site's lists look short (${listed} items, ${seen.length} last time): not trusting them`)
   const { lines, report, seen: nowSeen } = refreshItems(prev, {
     bases: gameBases({ bases, classes, armour }),
     disenchant: new Map(disenchant.map(r => [words[r.UniqueName]?.Text, r.Value])),

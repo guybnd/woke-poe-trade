@@ -1,0 +1,64 @@
+name: English item data
+
+# Every three hours: both games' English item and stat data from the game's own
+# files and the trade site's lists (scripts/refresh-english-data.mjs). When
+# something changed it opens or updates one pull request, on the english-data
+# branch, and starts its tests. Once merged, players' apps download the data
+# without a release. The same command works on any PC:
+#
+#   node scripts/refresh-english-data.mjs --pr
+#
+# On a pull request that changes the scripts it only runs them, to show they work.
+#
+# Needs Settings > Actions > General > "Allow GitHub Actions to create and
+# approve pull requests".
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/refresh-english-data.mjs
+      - scripts/game-data/**
+      - scripts/poe2-trade-sync.mjs
+      - renderer/scripts/refresh-poe1-items.mjs
+      - renderer/scripts/refresh-poe1-stats.mjs
+      - renderer/scripts/refresh-poe2-data.mjs
+      - renderer/scripts/poe2-stat-build.mjs
+      - renderer/scripts/poe2-item-build.mjs
+      - .github/workflows/english-data.yml
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: english-data-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: ${{ github.event_name == 'pull_request' && github.head_ref || 'master' }}
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - name: Install the game data reader
+      run: npm ci --prefix scripts/game-data
+    - name: Refresh both games
+      if: github.event_name == 'pull_request'
+      run: node scripts/refresh-english-data.mjs
+    - name: Refresh both games and open the pull request
+      if: github.event_name != 'pull_request'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        node scripts/refresh-english-data.mjs --pr
