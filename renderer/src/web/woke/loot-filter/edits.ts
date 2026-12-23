@@ -62,6 +62,9 @@ export interface EditStatus {
   // Blocks the edit changed (or added).
   blocks: number
   message?: string
+  // Its rule names an item the filter can't (compose.ts): the file is whole
+  // without it, so it doesn't hold back the app's own writes.
+  unnamed?: true
 }
 
 export const OWN_RULE_TYPE = 'woke->own'

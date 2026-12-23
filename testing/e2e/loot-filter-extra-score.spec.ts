@@ -40,7 +40,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     // Every column says what it is, and lines up on an exotic base (six rank
     // buttons) and a plain one (five) (Guy 2026-12-24).
     const heads = ranks.locator('[data-base-columns]')
-    for (const h of ['Base', 'Level', 'Build', 'Extra', 'Rank']) await expect(heads.getByText(h, { exact: true })).toBeVisible()
+    for (const h of ['Base', 'Level', 'Extra', 'Rank']) await expect(heads.getByText(h, { exact: true })).toBeVisible()
     await num(exotic).fill('5')
     await num(exotic).press('Enter')
     await page.mouse.move(5, 5)

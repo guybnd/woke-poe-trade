@@ -18,13 +18,18 @@ export interface Notice {
 export function noticeAction (n: Notice): string {
   switch (n.id) {
     case 'prices': return `Review ${n.value} move${n.value === 1 ? '' : 's'}`
-    case 'safety':
-    case 'net-prices': return 'See safety net'
     case 'prices-old': return 'See prices'
     case 'load': return 'See changes'
     case 'failed': return n.value === 1 ? 'Fix it' : 'Fix them'
     default: return 'Open editor'
   }
+}
+
+// The ones the card's button is for: not those with buttons of their own, nor
+// the safety net's, which has no page to open.
+const NO_BUTTON = ['prices-file', 'noapp', 'safety', 'net-prices']
+export function withButton (list: Notice[]): Notice[] {
+  return list.filter(n => !n.passing && !NO_BUTTON.includes(n.id))
 }
 
 export interface NoticeState {
@@ -41,7 +46,7 @@ export function visibleNotices (list: Notice[], state: NoticeState): Notice[] {
 }
 
 // The editor tab a price notice opens: the moves waiting go to Price updates;
-// the safety net and old prices are about the Loot tab.
+// old prices are about the Loot tab.
 export function priceNoticeTab (id: string): 'prices' | 'currency' {
   return id === 'prices' ? 'prices' : 'currency'
 }

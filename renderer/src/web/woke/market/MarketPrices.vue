@@ -4,7 +4,7 @@
   <div v-table-keys :class="$style.wrap">
     <div :class="$style.tools">
       <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
-      <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
+      <WSegmented v-model="range" role="group" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
       <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
       <WChip clickable :active="config.priceSkipThin" :title="skipThinTitle()"
         @click="config.priceSkipThin = !config.priceSkipThin">Skip low confidence</WChip>

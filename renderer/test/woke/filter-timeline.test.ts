@@ -169,6 +169,14 @@ describe('in words', () => {
     expect(describeStep(cur({}), line)).toBe('Changed currency weights')
   })
 
+  it('names a move on Base ranks', () => {
+    const step = (change: (p: ReturnType<typeof defaultPresets>) => void) => { const p = defaultPresets(); change(p); return describeStep(settings(), settings({ presets: p })) }
+    expect(step(p => { p.gear.moves = { 'Vaal Regalia': 'none' }; p.weights.ranks = { 'Vaal Regalia': 'r0' } })).toBe('Changed base ranks')
+    expect(step(p => { p.weights.bases = { 'Vaal Regalia': 'never' } })).toBe('Changed base ranks')
+    expect(step(p => { p.weights.on = !p.weights.on })).toMatch(/^Rare weights (on|off)$/)
+    expect(step(p => { p.weights.on = defaultPresets().weights.on; p.weights.need++; p.weights.ranks = { 'Vaal Regalia': 'r0' } })).not.toBe('Changed base ranks')
+  })
+
   it('a change that touches several parts names each', () => {
     const s = settings({ edits: [hide(1)], rules: [newRule(1, 1)] })
     expect(changedParts(settings(), s)).toEqual(['edits', 'rules'])

@@ -5,6 +5,7 @@
 // section's page, any other one with All loot, an unknown preset with Presets.
 import type { Presets } from './presets'
 import { normalizePresets } from './presets'
+import { dropOldSwitches } from './loot-presets'
 import type { CurrencySettings } from './currency-settings'
 import { ALL_CATEGORIES, kindOf } from './loot-sections'
 import { RECIPES } from './loot-recipes'
@@ -156,5 +157,6 @@ export function mergeParts (base: Presets, from: Presets, parts: Iterable<ShareP
     if (src[k] !== undefined) out[k] = clone(src[k])
   }
   out.currency = mergeCurrency(base.currency, from.currency, set, catOf, strictness)
-  return normalizePresets(out as Partial<Presets>, { restored: true })
+  // A code from an older version can hold switches nobody could turn off here.
+  return dropOldSwitches(normalizePresets(out as Partial<Presets>, { restored: true }))
 }

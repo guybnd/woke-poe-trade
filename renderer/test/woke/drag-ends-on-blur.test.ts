@@ -91,16 +91,16 @@ it('the rail: a later click by a screen edge does not turn it', () => {
 // Loot filter's Base ranks: a brush sweep went on painting whatever row the
 // mouse passed, with no button held.
 it('a brush sweep and a box over the base ranks', () => {
-  const config: any = reactive({ presets: { gear: { on: false, moves: {}, build: { extra: [], removed: [] } }, weights: { on: false, ranks: {} } } })
+  const config: any = reactive({ presets: { gear: { on: false, moves: {}, build: { extra: [], removed: [] } }, weights: { on: false, ranks: {}, bases: {} } } })
   const s = mount(BaseRanks, { config, store: { doc: ref(null), buildInput: ref(null) } })
   const row = { button: 0, clientX: 0, clientY: 0, preventDefault () {}, target: { closest: () => ({}) } }
   s.onBrush('never')
   s.onBoxStart(row)
   s.onSweep('Vaal Regalia', { buttons: 1 })
-  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+  expect(Object.keys(config.presets.weights.bases)).toEqual(['Vaal Regalia'])
   s.onSweep('Hubris Circlet', { buttons: 0 })
   s.onSweep('Titan Plate', { buttons: 1 })
-  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+  expect(Object.keys(config.presets.weights.bases)).toEqual(['Vaal Regalia'])
 
   s.onBrush('never')
   s.onBoxStart({ ...row, target: { closest: () => null } })

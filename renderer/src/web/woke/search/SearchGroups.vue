@@ -10,7 +10,7 @@
     <p class="w-dim" :class="$style.hint">Open shows every result. Folded shows the top {{ GROUP_CAP }}, then "+N more". Off leaves the group out, and the list end says so. Prices and answers always show in full, and a chip above the results shows its groups in full.</p>
     <div v-for="g in SEARCH_GROUPS" :key="g.id" :class="$style.row" :data-group="g.id" data-no-item-tip="a result group, named after what it lists">
       <span class="w-trunc">{{ g.name }}<span v-if="g.note" class="w-faint" :class="$style.note">{{ g.note }}</span></span>
-      <WSegmented :model-value="groupMode(g.id, modelValue)" :options="OPTIONS" :aria-label="g.name" @update:model-value="set(g.id, $event as GroupMode)" />
+      <WSegmented :model-value="groupMode(g.id, modelValue)" :options="OPTIONS" role="group" :aria-label="g.name" @update:model-value="set(g.id, $event as GroupMode)" />
     </div>
   </div>
 </template>

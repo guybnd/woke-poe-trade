@@ -20,6 +20,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import WeightsTab from './WeightsTab.vue'
+import { movedBases } from './weight-rank'
 import { isPoe2Loot } from './loot-game'
 import { WIcon } from '../ui'
 import BaseRanks from './BaseRanks.vue'
@@ -53,7 +54,7 @@ const pick = (f: string | null | undefined): ClassId => f === 'ranks' ? 'ranks' 
   : f?.startsWith('flaskcharm') ? 'charms' : f?.startsWith('flasklm') ? 'lifemana' : f?.startsWith('flask') ? 'flasks' : 'rares'
 const sel = ref<ClassId>(pick(props.focus))
 watch(() => props.focus, f => { if (f) sel.value = pick(f) })
-const movedText = computed(() => { const n = Object.keys(props.config.presets.gear.moves).length; return n ? `${n} moved` : '' })
+const movedText = computed(() => { const n = movedBases(props.config).length; return n ? `${n} moved` : '' })
 </script>
 
 <style module>

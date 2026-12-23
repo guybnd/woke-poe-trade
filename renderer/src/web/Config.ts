@@ -265,12 +265,20 @@ export interface Config {
 
 const command = (text: string, hotkey: string | null = null) => ({ text, hotkey, send: true })
 
+// The Delve grid is gone, but its entry stays: 1.330.47 and older register no
+// hotkeys at all when it's missing, so going back to one must find it.
+const delveEntry = (wmId: number) =>
+  ({ wmId, wmType: 'delve-grid', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['hide-on-focus', 'menu::skip'], toggleKey: null }) as widget.Widget
+
 function defaultWidgets (): widget.Widget[] {
   const widgets = widgetRegistry.widgets.flatMap(({ widget: spec }) => {
     if (spec.instances === 'single') return [spec.initInstance!()]
     return spec.instances === 'multi' ? spec.defaultInstances?.() ?? [] : []
   // The Regex library took over the old stash search.
   }).filter(w => w.wmType !== 'stash-search')
+  // Made in this version, so its key is already the one moveCraftKey gives.
+  for (const w of widgets) if (w.wmType === CRAFT_TYPE) (w as CraftWidget).keysCV = true
+  widgets.push(delveEntry(0))
   widgets.forEach((w, i) => { w.wmId = i + 1 })
   return widgets
 }
@@ -322,12 +330,11 @@ export function upgradedConfig (contents: string | null): Config | null {
 const REMOVED_WIDGETS = ['timer', 'image-strip', 'delve-grid']
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function dropRemovedWidgets (config: { widgets: Array<Record<string, any>> }) {
-  const gone = new Set(config.widgets.filter(w => REMOVED_WIDGETS.includes(w.wmType)).map(w => w.wmId as number))
-  if (!gone.size) return
-  // The Delve grid's entry stays, without its key: 1.330.46 and older register
-  // no hotkeys at all when it's missing, so going back to one must find it.
-  const delve = config.widgets.find(w => w.wmType === 'delve-grid')
+  // Kept without its key (delveEntry).
+  let delve = config.widgets.find(w => w.wmType === 'delve-grid')
   if (delve) delve.toggleKey = null
+  else config.widgets.push(delve = delveEntry(nextWidgetId(config.widgets as Array<{ wmId: number }>)))
+  const gone = new Set(config.widgets.filter(w => REMOVED_WIDGETS.includes(w.wmType)).map(w => w.wmId as number))
   config.widgets = config.widgets.filter(w => w === delve || !gone.has(w.wmId))
   const rail = config.widgets.find(w => w.wmType === 'menu') as { pinned?: number[], labels?: Record<number, string> } | undefined
   if (rail?.pinned) rail.pinned = rail.pinned.filter(id => !gone.has(id))

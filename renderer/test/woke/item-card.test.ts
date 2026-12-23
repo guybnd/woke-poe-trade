@@ -7,7 +7,7 @@ import { reactive, shallowRef, computed } from 'vue'
 import { parseClipboard } from '@/parser'
 import { addEdit } from '@/web/woke/loot-filter/edits'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
-import { composeFilter } from '@/web/woke/loot-filter/compose'
+import { canNameBase, composeFilter } from '@/web/woke/loot-filter/compose'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { useItemCard } from '@/web/woke/loot-filter/item-card'
 import type { CardProps } from '@/web/woke/loot-filter/item-card'
@@ -18,6 +18,8 @@ import { filterBases } from '@/web/woke/loot-filter/weights'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import type { RowsCase, Base } from '../helpers/loot-rows'
+import { NAMES } from '../helpers/poe2/poe2-filter'
+import { keepsBase } from '@/web/woke/loot-filter/poe2/filter-names'
 import { LEVEL_TEXT, rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
 
 const lines = (...l: string[]) => l.join('\n')
@@ -35,6 +37,7 @@ function open (base: Base, text: string, c: RowsCase & { area?: number } = {}) {
   store.lineLevel = shallowRef(c.level ?? 3)
   store.edit = (e: FilterEdit) => { config.edits = addEdit(config.edits, { ...e, id: config.edits.length + 1 }) }
   store.removeEdit = (id: number) => { config.edits = config.edits.filter(e => e.id !== id) }
+  store.canName = (b: string) => canNameBase(b, made.input.own ?? null, base === 'poe2', base === 'poe2' ? n => keepsBase(n, NAMES) : null)
   const facts = { ...itemFacts(text, parseClipboard(text).unwrapOr(null)), areaLevel }
   const props = reactive({ store: shallowRef(store), config, facts, match: matchItem(store.doc.value, facts), areaLevel }) as unknown as CardProps
   return {
@@ -43,9 +46,12 @@ function open (base: Base, text: string, c: RowsCase & { area?: number } = {}) {
     facts,
     match: () => props.match,
     card: useItemCard(props),
-    again () {
+    compose (edits: FilterEdit[] = config.edits) {
       const level = LEVEL_TEXT[c.level ?? 3]
-      const out = composeFilter(base === 'poe2' ? ownBaseText2(level) : ownBaseText(level), { ...made.input, presets: JSON.parse(JSON.stringify(config.presets)), edits: JSON.parse(JSON.stringify(config.edits)) })
+      return composeFilter(base === 'poe2' ? ownBaseText2(level) : ownBaseText(level), { ...made.input, presets: JSON.parse(JSON.stringify(config.presets)), edits: JSON.parse(JSON.stringify(edits)) })
+    },
+    again () {
+      const out = this.compose()
       store.doc.value = out.doc
       props.match = matchItem(out.doc, facts)
       return props.match
@@ -165,6 +171,19 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
   })
 
   // A rare, a white one and (PoE 1) a flask: a number key sets the rank of its base.
+  it('a base in Never on Base ranks: hidden in every rarity, and By score takes it back', () => {
+    for (const text of [rare, lines('Item Class: Boots', 'Rarity: Magic', rareBase, '--------', 'Item Level: 84', '--------', 'Unidentified')]) {
+      const c = open(base, text, { level: 1 })
+      c.config.presets.weights.bases = { [rareBase]: 'never' }
+      c.again()
+      expect(c.card.verdict.value).toBe('Hidden')
+      expect(c.card.hide.value.on).toBe(true)
+      expect(c.card.why.value).toContain(`${rareBase}: Always hide.`)
+      c.card.auto.value.run()
+      expect(c.config.presets.weights.bases).toEqual({})
+    }
+  })
+
   it('By score takes back the rank a number key set', () => {
     const white = lines('Item Class: Boots', 'Rarity: Normal', rareBase, '--------', 'Item Level: 84')
     const flask = lines('Item Class: Utility Flasks', 'Rarity: Normal', 'Quicksilver Flask', '--------', 'Item Level: 84')
@@ -205,6 +224,19 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     expect(c.again().final?.block.type).not.toBe('woke->own')
   })
 
+  it("an item the filter can't name has no rule of its own to set, and one made before says it's left out", () => {
+    const c = open(base, ORB('Golden Nothing'), { tweak: s => { s.on = false } })
+    expect([c.card.hide.value, ...c.card.steps.value].every(s => s.disabled && /can't name this item/.test(s.title))).toBe(true)
+    const known = open(base, ORB(orb), { tweak: s => { s.on = false } })
+    known.again()
+    press(known, '3')
+    const edit = { ...known.config.edits[0], id: 9, base: 'Golden Nothing' } as FilterEdit
+    const { results, doc } = known.compose([known.config.edits[0], edit])
+    expect(results.get(9)).toMatchObject({ ok: false, unnamed: true })
+    expect(results.get(known.config.edits[0].id)!.ok).toBe(true)
+    expect(doc.blocks.filter(b => b.editId != null && !b.disabled).map(b => b.editId)).toEqual([known.config.edits[0].id])
+  })
+
   it('Go to rule opens the row on the Loot tab, or Gear', () => {
     expect(open(base, ORB(orb)).card.goTo.value?.at.tier).toMatch(new RegExp(`^cat:[a-z0-9]+:${orb}$`))
     expect(open(base, rare).card.goTo.value?.at).toEqual({ type: 'woke->weights', tier: 'weights' })
@@ -216,5 +248,50 @@ describe.each(GAMES)('the Alt+F card, $base', ({ base, orb, rare, rareBase }) =>
     expect(block.type).toBe('woke->rest')
     expect(c.card.goTo.value?.at.tier).toMatch(new RegExp(`^cat:[a-z0-9]+:${orb}$`))
     expect(lootPlaceOf(c.store, c.facts, block)).toMatchObject({ name: orb, label: c.card.placeOf(block) })
+  })
+})
+
+describe('the Alt+F card on a gem', () => {
+  beforeAll(() => setupRows('poe1'))
+  afterAll(() => teardownRows('poe1'))
+  const GEM = (cls: string, name: string, level: number) => lines(`Item Class: ${cls}`, 'Rarity: Gem', name, '--------', 'Spell, Cold', `Level: ${level}`, '--------', 'Requirements:', `Level: ${level}`)
+
+  it('a number key and Hide take the band it is on, not its cheaper one', () => {
+    for (const [key, verdict] of [['1', 'Shows · Small'], ['0', 'Hidden']]) {
+      const c = open('poe1', GEM('Support Gems', 'Enlighten Support', 3))
+      expect(c.card.onRow.value).toBe(true)
+      press(c, key)
+      expect(c.card.verdict.value).toBe(verdict)
+    }
+  })
+
+  it('a transfigured gem whose other version decides says so', () => {
+    const c = open('poe1', GEM('Skill Gems', 'Ice Nova of Frostbolts', 1))
+    press(c, '0')
+    expect(c.card.verdict.value).not.toBe('Hidden')
+    expect(c.card.why.value).toBe("The filter can't tell the versions of Ice Nova apart, so the loudest one's step decides.")
+  })
+})
+
+describe('the Alt+F card on a special item', () => {
+  beforeAll(() => setupRows('poe1'))
+  afterAll(() => teardownRows('poe1'))
+  const ITEMS = [
+    ['Trinket', lines('Item Class: Trinkets', 'Rarity: Rare', "Thief's Trinket", '--------', 'Item Level: 80', '--------', 'Unidentified')],
+    ['Relic, the good kinds', lines('Item Class: Relics', 'Rarity: Magic', 'Urn Relic', '--------', 'Item Level: 80', '--------', 'Unidentified')],
+    ['Rare or white idol', lines('Item Class: Idols', 'Rarity: Rare', 'Minor Idol', '--------', 'Item Level: 80', '--------', 'Unidentified')]
+  ]
+
+  it.each(ITEMS)('%s: every key is the step in the filter, and Hide hides it', (name, text) => {
+    const c = open('poe1', text)
+    expect(c.card.onRow.value).toBe(true)
+    // Points typed on Gear give way to a key.
+    c.config.presets.weights.cases = { [name]: 80 }
+    c.config.presets.weights.caseAlways = [name]
+    for (const [key, verdict] of [['3', 'Shows · Decent'], ['1', 'Shows · Small'], ['5', 'Shows · Tink'], ['0', 'Hidden']]) {
+      press(c, key)
+      expect(c.config.presets.currency.items[name].step).toBe(Number(key))
+      expect(c.card.verdict.value, key).toBe(verdict)
+    }
   })
 })

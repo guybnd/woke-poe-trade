@@ -17,7 +17,7 @@
     <div v-if="shown('bigger')" :class="$style.card">
       <div class="flex items-center gap-2">
         <WToggle v-model="p.bigger.on">Bigger labels: never smaller than</WToggle>
-        <WField v-model.number="biggerSize" type="number" style="width: 4.5rem;" aria-label="Smallest label font size" />
+        <WField v-model.number="biggerSize" type="number" style="width: 4.5rem;" label="Smallest label font size" />
         <LabelPreview text="Orb of Augmentation" :style-override="{ fontSize: p.bigger.size }" :extras="false" />
       </div>
     </div>
@@ -42,8 +42,8 @@
     <div v-if="shown('volume')" :class="$style.card">
       <div class="flex items-center gap-2">
         <WToggle v-model="p.volume.on">Drop sound volume</WToggle>
-        <WField v-model.number="volumePercent" type="number" suffix="%" style="width: 5rem;" aria-label="Drop sound volume" />
-        <WInfo text="Every alert sound at this share of its volume. Works with quiet mode." />
+        <WField v-model.number="volumePercent" type="number" suffix="%" style="width: 5rem;" label="Drop sound volume" />
+        <WInfo text="Every alert sound at this share of its volume." />
       </div>
     </div>
   </div>

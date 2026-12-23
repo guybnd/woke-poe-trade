@@ -272,11 +272,13 @@ export function describeStep (before: Settings, after: Settings, lookOf: (type: 
   }
   if (!same(before.presets, after.presets)) {
     // A snapshot from before a preset existed reads it as its default.
-    const was = (k: keyof Presets) => before.presets[k] ?? defaultPresets()[k]
+    const was = <K extends keyof Presets>(k: K): Presets[K] => before.presets[k] ?? defaultPresets()[k]
     const key = (Object.keys(after.presets) as Array<keyof Presets>).find(k => !same(was(k), after.presets[k]))
-    if (key === 'weights') parts.push(after.presets.weights.on ? (was('weights').on ? 'Changed rare weights' : 'Rare weights on') : 'Rare weights off')
+    // Ranks set on Base ranks or an Alt+F card, and nothing else of the score.
+    const unranked = (w: Presets['weights']) => ({ ...w, ranks: null, bases: null })
+    if (key === 'gear' || (key === 'weights' && same(unranked(was('weights')), unranked(after.presets.weights)))) parts.push('Changed base ranks')
+    else if (key === 'weights') parts.push(after.presets.weights.on ? (was('weights').on ? 'Changed rare weights' : 'Rare weights on') : 'Rare weights off')
     else if (key === 'currency') parts.push(after.presets.currency.on ? (was('currency').on ? (currencyItemStep(before.presets.currency ?? defaultPresets().currency, after.presets.currency) ?? 'Changed currency weights') : 'Currency weights on') : 'Currency weights off')
-    else if (key === 'gear') parts.push(after.presets.gear.on ? (was('gear').on ? 'Changed the Gear table' : 'Gear table on') : 'Gear table off')
     else parts.push(key ? `Preset: ${PRESET_NAMES[key]} ${after.presets[key].on ? (was(key).on ? 'changed' : 'on') : 'off'}` : 'Changed presets')
   }
   return parts.join('; ') || 'Changed settings'
@@ -329,7 +331,7 @@ const PRESET_NAMES: Record<keyof Presets, string> = {
   weapons: 'weapons for your build',
   look: 'label look',
   lowTiers: 'hide low item tiers',
-  gear: 'gear table',
+  gear: 'base ranks',
   weights: 'rare weights',
   currency: 'currency weights'
 }

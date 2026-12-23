@@ -257,8 +257,8 @@ describe('a folded list\'s ticks', () => {
 // the Loot tab unless the mode was Review all; under Review all the safety
 // net and old-prices notices opened the review list.
 describe('each price notice opens its own tab', () => {
-  it('moves waiting on Price updates, the safety net and old prices on Loot', () => {
+  it('moves waiting on Price updates, old prices on Loot', () => {
     expect(priceNoticeTab('prices')).toBe('prices')
-    for (const id of ['safety', 'net-prices', 'prices-old']) expect(priceNoticeTab(id)).toBe('currency')
+    expect(priceNoticeTab('prices-old')).toBe('currency')
   })
 })

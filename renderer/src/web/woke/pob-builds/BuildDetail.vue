@@ -198,7 +198,7 @@
 
       <!-- Filter -->
       <template v-else-if="details && tab === 'filter'">
-        <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your NeverSink filter.</WEmpty>
+        <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your loot filter.</WEmpty>
         <template v-else>
           <div :class="$style.heading" class="flex items-center gap-1" data-build-filter-head>
             <span>Loot filter rules</span>

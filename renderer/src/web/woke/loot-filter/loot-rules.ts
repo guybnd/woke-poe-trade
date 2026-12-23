@@ -175,14 +175,17 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     bands.set(it, b)
     pushTo(bandsByBt, it.bt, it)
   }
+  // Band `b` only takes gems band `a` takes too.
+  const inBand = (b: CurrencyItem, a: CurrencyItem) => {
+    const [x, y] = [bands.get(b)!, bands.get(a)!]
+    return x.level >= y.level && x.quality >= y.quality && (x.corrupted || !y.corrupted) && x.trans === y.trans
+  }
   const rescue = (list: CurrencyItem[], step: CStep = 5) => {
     for (const it of list) {
-      const a = bands.get(it)
-      if (!a) continue
+      if (!bands.has(it)) continue
       for (const n of bandsByBt.get(it.bt) ?? []) {
-        const b = bands.get(n)!
         if (n === it || rescued.has(`${it.name}|${n.name}`) || forcedHidden(n, cfg)) continue
-        if (!(b.level >= a.level && b.quality >= a.quality && (b.corrupted || !a.corrupted) && b.trans === a.trans)) continue
+        if (!inBand(n, it)) continue
         const top = steps(n)[0]
         // A louder one's rule is above the Hide already.
         if (!top || top[2] || top[0] > step) continue
@@ -191,6 +194,32 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
         blocks.push(block(top[0], condsOf([n]), `${n.name}, above ${it.name}`, { ...currencyLook(top[0], n.cat, cfg, n.name), ...look }, n.cat))
       }
     }
+  }
+  // A band you set quieter than a wider band of its gem would meet that one's
+  // louder rule first (Enlighten 3 set to Small, under Enlighten 1 at Beam):
+  // it goes above everything, under its own narrower bands that are louder.
+  const handSetBands = (): FilterBlock[] => {
+    const out: FilterBlock[] = []
+    const done = new Set<CurrencyItem>()
+    const own = (it: CurrencyItem) => cfg.items[it.name]?.step != null
+    const stepOf = (it: CurrencyItem): CStep => { const top = forcedHidden(it, cfg) ? undefined : steps(it)[0]; return !top || top[2] ? 0 : top[0] }
+    // What a gem on this band shows at: its own step, or a wider band's louder one.
+    const shownAt = (it: CurrencyItem): CStep => own(it) || forcedHidden(it, cfg) ? stepOf(it) : Math.max(...bandsByBt.get(it.bt)!.filter(w => inBand(it, w) && !own(w)).map(stepOf)) as CStep
+    const put = (it: CurrencyItem, step: CStep) => {
+      if (done.has(it)) return
+      done.add(it)
+      const look = cfg.items[it.name]?.look
+      out.push(block(step, condsOf([it]), `${it.name}, ${own(it) ? 'set by hand' : 'above a band set by hand'}`, step ? { ...currencyLook(step, it.cat, cfg, it.name), ...look } : undefined, it.cat, !!look?.text))
+    }
+    const set = [...bands.keys()].filter(it => own(it) && bandsByBt.get(it.bt)!.some(w => w !== it && inBand(it, w) && (stepOf(w) > stepOf(it) || (cfg.items[w.name]?.look && stepOf(w) > 0))))
+    // The narrowest first.
+    const size = (it: CurrencyItem) => { const b = bands.get(it)!; return b.level + b.quality + Number(b.corrupted) }
+    for (const it of set.sort((a, b) => size(b) - size(a))) {
+      const louder = bandsByBt.get(it.bt)!.filter(n => n !== it && inBand(n, it)).map(n => [n, shownAt(n)] as const).filter(([, s]) => s > stepOf(it))
+      for (const [n, s] of louder.sort((a, b) => b[1] - a[1])) put(n, s)
+      put(it, stepOf(it))
+    }
+    return out
   }
   // Items with their own look get rules of their own, first.
   for (const it of items) {
@@ -264,6 +293,7 @@ export function compileCurrency (cfg: CurrencySettings, items: CurrencyItem[], o
     for (const [cat, list] of byCat) blocks.push(faintBlock(condsOf(list, shared(list)), cat, catColour(cat, cfg).rgb))
   } else if (items.length) blocks.push(block(0, condsOf(items, shared(items)), 'under the line'))
   for (const f of opts.lvl ?? []) lvFloor(blocks, f, items.filter(it => (!f.names || f.names.has(it.name)) && !forcedHidden(it, cfg)), cfg)
+  blocks.unshift(...handSetBands())
   rarityText(blocks, cfg)
   return { blocks, items, chars: charsOf(blocks) }
 }

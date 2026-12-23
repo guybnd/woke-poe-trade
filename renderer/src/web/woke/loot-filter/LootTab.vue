@@ -173,7 +173,7 @@ function stateOf (id: ClassId): string {
   // WOKEPOET-1093): every class read "On" from the one shared switch.
   if (id === 'chancing') return props.config.presets.chancing.on ? '' : 'Off'
   if (id === 'recipes' || id === 'levelling' || id === 'charms' || id === 'lifemana') return ''
-  return (props.config.presets.currency.on || (id === 'jewels' && props.config.presets.clusterPrices.on)) ? '' : 'Off'
+  return props.config.presets.currency.on ? '' : 'Off'
 }
 
 // The Always on row's count: what you set yourself there.

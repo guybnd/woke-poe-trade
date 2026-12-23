@@ -234,7 +234,7 @@ const reads = computed(() => (sales.value ? sales.value.rows(maps.value) : incom
 const deathStore = useDeathRecap()
 deathStore.load()
 // A logbook or a listed vault is a row here, but no map to the death log.
-const rowKey = (d: DeathRecord) => d.runKey ?? d.key
+const rowKey = (d: DeathRecord) => d.rowKey ?? d.runKey ?? d.key
 const deathsByRun = computed(() => {
   const out = new Map<string, DeathRecord[]>()
   // Saved newest first; read oldest first under a map.

@@ -68,7 +68,7 @@
         </template>
         <WSkeleton v-if="store.loading.value" :rows="3" />
         <WEmpty v-else-if="!store.error.value" :art="{ item: 'Orb of Scouring' }">
-          No filter picked yet. Open the editor to start with our own filter.
+          No filter yet. Open the editor to start with Woke's filter.
         </WEmpty>
         <template #footer><WButton size="sm" variant="primary" @click="mode = 'editor'">Open editor</WButton></template>
       </WPanel>
@@ -97,7 +97,7 @@ import { isPinned } from '../pins/pins'
 import { configTaken } from '../shared/apply-config'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
-import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices } from './notices'
+import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices, withButton } from './notices'
 import { choiceLabel, copyChoices, dayLabel, oldPricesDays } from './noapp'
 import type { Notice } from './notices'
 import SampleCard from './SampleCard.vue'
@@ -368,12 +368,11 @@ const allNotes = computed<Notice[]>(() => {
   // Only what the Prices list shows: small stacks the net catches aren't listed
   // there, and a note about them opened onto nothing.
   const caught = store.safetyCount.value - store.safetyStackCount.value
-  if (caught > 0) out.push({ id: 'safety', value: caught, tab: priceNoticeTab('safety'), text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
+  if (caught > 0) out.push({ id: 'safety', value: caught, text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
   if (store.netWithoutPrices.value && pricesSettled.value) {
     out.push({
       id: 'net-prices',
       value: store.safetyCount.value,
-      tab: priceNoticeTab('net-prices'),
       text: store.safetyCount.value
         ? `No poe.ninja prices for this league yet. The safety net is using its last list of ${store.safetyCount.value}.`
         : 'No poe.ninja prices for this league yet, so the safety net is empty.'
@@ -387,7 +386,7 @@ const allNotes = computed<Notice[]>(() => {
   if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.' })
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
-  if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
+  if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes does nothing in this filter.' : `${store.failed.value.length} of your changes do nothing in this filter.` })
   // Guy's pick N1: an update's changes wait for yours, until you save or undo.
   if (store.updateWaits.value) out.push({ id: 'update-waits', value: 1, passing: true, tab: 'changes', text: 'An update changed your filter. Save your changes to put it in game.' })
   return out
@@ -399,9 +398,7 @@ const dockNotes = computed(() => visibleNotices(allNotes.value, {
   seen: { ...props.config.noticesSeen, ...sessionSeen.value }
 }))
 const dismissable = computed(() => dockNotes.value.filter(n => !n.passing))
-// Notices with their own buttons above: the editor button is for the rest.
-const OWN_BUTTONS = ['prices-file', 'noapp']
-const seeable = computed(() => dismissable.value.filter(n => !OWN_BUTTONS.includes(n.id)))
+const seeable = computed(() => withButton(dockNotes.value))
 const noAppNote = computed(() => dockNotes.value.some(n => n.id === 'noapp'))
 const fileNoteShown = computed(() => dockNotes.value.some(n => n.id === 'prices-file'))
 const updateNoteShown = computed(() => dockNotes.value.some(n => n.id === 'update-waits'))

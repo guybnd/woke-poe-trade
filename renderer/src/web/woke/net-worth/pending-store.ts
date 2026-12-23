@@ -74,7 +74,6 @@ export async function refreshPending (league: string, quiet = false): Promise<vo
 // on every hideout entry.
 let lastAutoAt = 0
 export async function autoRefreshListed (league: string, now = Date.now()): Promise<boolean> {
-  if (loadedFor != null && loadedFor !== league) return false
   await loadPending(league)
   const doc = pendingDoc.value
   if (!doc || doc.league !== league || pendingReading.value.size) return false

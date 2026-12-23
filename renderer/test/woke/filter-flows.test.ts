@@ -14,6 +14,7 @@ import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { WOKE_MARK, useLootFilter } from '@/web/woke/loot-filter/store'
 import { initLootFilterWidget, normalizeLootFilterWidget, outputName } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { addProfile, switchProfileData } from '@/web/woke/loot-filter/profiles'
 import { newFilePopup } from '@/web/woke/loot-filter/new-file'
 import { setOverlayOpen } from '@/web/woke/shared/hints'
 import { parseClipboard } from '@/parser'
@@ -570,12 +571,29 @@ describe('a filter made from another file', () => {
     expect(config.presets.currency).toMatchObject({ line: 3, mapFrom: 9, catMode: { rcrgb: 0 } })
   })
 
-  it('a filter already ours keeps them, and saving over its file', () => {
-    const config = widget({ sourceName: 'Mine.filter', ownBase: true, saveMode: 'overwrite', ...moved() })
+  it('a filter already ours drops them too, once, and keeps the rest and saving over its file', () => {
+    const last = { plain: ['Chaos Orb'], unique: [], line: 20 }
+    const was = moved()
+    const config = widget({ sourceName: 'Mine.filter', ownBase: true, saveMode: 'overwrite', ...moved(), safetyNet: { on: false, minChaos: 77, last } as never })
     normalizeLootFilterWidget(config)
-    for (const k of NO_CONTROL) expect(config.presets[k].on, k).toBe(true)
-    expect(config.safetyNet).toEqual({ on: false, minChaos: 77 })
+    for (const k of NO_CONTROL) expect(config.presets[k], k).toEqual(config0().presets[k])
+    expect(config.presets.weapons).toEqual({ on: false, archetype: 'bow', classes: [] })
+    expect(config.safetyNet).toEqual({ ...config0().safetyNet, last })
+    for (const k of ['bigger', 'colourBlind', 'volume', 'chaosRecipe', 'msBoots', 'look', 'weights', 'cheapCurrency', 'lowMaps', 'hideRgb'] as const) expect(config.presets[k].on, k).toBe(was.presets[k].on)
     expect(config.saveMode).toBe('overwrite')
+    const once = JSON.stringify(config)
+    normalizeLootFilterWidget(config)
+    expect(JSON.stringify(config)).toBe(once)
+  })
+
+  it('and so does a profile put away with them, once it comes back', () => {
+    const config = widget({ ownBase: true })
+    normalizeLootFilterWidget(config)
+    const away = addProfile(config, 'Old', 'copy')
+    Object.assign(away.data!, moved())
+    switchProfileData(config, away.id)
+    for (const k of NO_CONTROL) expect(config.presets[k].on, k).toBe(false)
+    expect(config.safetyNet.on).toBe(true)
   })
 })
 

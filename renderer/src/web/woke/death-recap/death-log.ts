@@ -7,6 +7,7 @@
 // name and level, and a match says how sure it is.
 import { isFarmedMap } from '../shared/map-areas'
 import { MapRuns, staysInRun } from '../shared/map-runs'
+import { STORY_RULES } from '../session-story/logbook-runs'
 import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
 import { formatTimeOfDay } from '../ui/format'
@@ -61,6 +62,9 @@ export interface DeathRecord {
   key: string
   // The map this happened in, side areas included. Null outside maps.
   runKey: string | null
+  // Its row in Sessions, when that's neither: a side area of a logbook run,
+  // which is no map here (session-story/logbook-runs.ts).
+  rowKey?: string
   name: string
   level: number
   // Which death this was in the instance.
@@ -192,6 +196,7 @@ export class DeathTracker {
   private enteredAt = 0
   private returned = false
   private runKey: string | null = null
+  private rowKey: string | undefined
   // This visit's map already went to onMap: PoE 2 logs the zone's name again
   // each time the world map closes.
   private mapSent = false
@@ -200,6 +205,8 @@ export class DeathTracker {
   private readonly visited = new Set<string>()
   // Which map run you're in, side areas included (shared/map-runs.ts).
   private readonly runs: MapRuns
+  // The same with logbooks as runs, as Sessions lists them.
+  private readonly rows = new MapRuns([], STORY_RULES)
 
   constructor (private readonly events: LogEvents, private readonly areas: AreaRules = POE1_AREA_RULES) {
     this.runs = new MapRuns([], { isMap: areas.isMap, staysInRun: areas.staysInRun })
@@ -225,6 +232,8 @@ export class DeathTracker {
       this.returned = step.kind === 'map' ? !step.isNew : this.visited.has(this.key)
       if (step.kind !== 'map') this.visited.add(this.key)
       this.runKey = step.kind === 'map' ? step.key : step.kind === 'side' ? step.runKey : null
+      const row = this.rows.enter(ev.areaId, ev.seed)
+      this.rowKey = !this.runKey && row.kind === 'side' && row.runKey ? row.runKey : undefined
       return
     }
     if (ev?.kind === 'zone') {
@@ -247,6 +256,7 @@ export class DeathTracker {
         areaId: this.areaId,
         key: this.key,
         runKey: this.runKey,
+        ...(this.rowKey ? { rowKey: this.rowKey } : {}),
         name: this.name || this.areas.name?.(this.areaId) || this.areaId,
         level: this.level,
         sinceEnterMs: Math.max(0, at - this.enteredAt),

@@ -40,6 +40,17 @@ describe('loot filter profiles', () => {
     expect(outputName(w)).toBe('NeverSink Strict (woke).filter')
   })
 
+  it('a profile put away before our own filter names the file it will save to', () => {
+    const w = widget(w => { w.ownBase = true })
+    const old = addProfile(w, 'Old', 'copy')
+    old.legacyFile = true
+    Object.assign(old.data!, { ownBase: false, sourceName: 'Mine.filter', saveMode: 'overwrite' })
+    const said = profileFile(w, old)
+    expect(said).toBe('Mine (woke).filter')
+    switchProfileData(w, old.id)
+    expect(outputName(w)).toBe(said)
+  })
+
   it('gives each new profile its own file and keeps the settings apart', () => {
     const w = widget(w => { w.neversink.on = true; w.edits = [edit(1)] })
     const copy = addProfile(w, 'Bossing', 'copy')

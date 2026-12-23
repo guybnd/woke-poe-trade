@@ -226,6 +226,7 @@ export interface WeightSettings {
   ranks: Record<string, RankKey>
   // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
   // always shows (at least Small) or always hides, whatever its score.
+  // 'never' (Base ranks) hides its white and magic ones too.
   bases: Record<string, BaseMode>
   // Extra score in points (Guy 2026-12-23), on top of the rank's: by base name,
   // or by filter class ("One Hand Maces") for every base in it. A base adds its
@@ -253,7 +254,7 @@ export interface WeightSettings {
   v: number
 }
 
-type BaseMode = 'always' | 'off'
+export type BaseMode = 'always' | 'off' | 'never'
 // The most a base's extra score can add or take.
 export const EXTRA_MAX = 99
 function extraPart (x: unknown): { extra?: Record<string, number> } {
@@ -631,7 +632,7 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
       ? Object.fromEntries(Object.entries(w.ranks).filter(([n, r]) => typeof n === 'string' && n.length < 80 && RANK_KEYS.includes(r)))
       : {},
     bases: w?.bases && typeof w.bases === 'object'
-      ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
+      ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off' || m === 'never')))
       : {},
     // No key when there's none: a filter saved before this still reads as saved.
     ...extraPart(w?.extra),

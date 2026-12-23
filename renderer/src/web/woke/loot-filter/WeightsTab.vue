@@ -96,7 +96,7 @@
             </div>
             <div v-if="CASES.kinds.length" :class="$style.card" data-gear-cases="kinds">
               <h4 :class="$style.head" title="Not rare gear: their points are their whole score"><WIcon item="Thief's Trinket" size="sm" /> Item kinds</h4>
-              <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
         </div>
@@ -127,7 +127,7 @@
             <div :class="[$style.card, $style.legacy]">
               <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><WIcon item="Simulacrum Splinter" size="sm" /> Legacy</h4>
               <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-              <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
           <div v-if="!POE2" :class="$style.col">
@@ -135,21 +135,21 @@
             <!-- League mods as three cards (Guy 2026-12-01: pack tighter). -->
             <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
               <h4 :class="$style.head" title="Veiled mods" style="color: #00f0be"><WIcon :src="LEAGUE_ART.veiled" size="sm" title="Veiled" /> Veiled</h4>
-              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
             <div :class="$style.card" data-gear-cases="temple">
               <h4 :class="$style.head" title="Temple mods"><WIcon :src="LEAGUE_ART.temple" size="sm" title="Temple" /> Temple</h4>
-              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
             <div :class="$style.card" data-gear-cases="delve">
               <h4 :class="$style.head" title="Delve, beast and mercenary mods"><WIcon :src="LEAGUE_ART.delve" size="sm" title="Delve" /> Delve, beasts, mercenaries</h4>
-              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
           <div v-if="!POE2" :class="$style.col">
             <div :class="$style.card" data-gear-cases="more">
               <h4 :class="$style.head" title="Special gear's rules for fractured, corrupted, enchanted and influenced gear"><WIcon item="Vaal Orb" size="sm" /> More special gear</h4>
-              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
         </div>
@@ -221,8 +221,10 @@ import RareLegend from './RareLegend.vue'
 import ClickNum from './ClickNum.vue'
 import ScoreRow from './ScoreRow.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
-import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts } from './special-gear'
+import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts, caseStep } from './special-gear'
 import type { SpecialRow } from './special-gear'
+import { setItemStep } from './currency-edit'
+import { CSTEP_NAMES } from './currency-settings'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
@@ -602,10 +604,12 @@ const CASES = {
   more: caseList(r => r.cat === 'sgvar' || r.cat === 'sginfl')
 }
 const cur = computed(() => props.config.presets.currency)
-const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases, cur.value.items[r.name]?.step)
+const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases)
 function caseProps (r: SpecialRow) {
   const [icon, color] = CASE_ICON[r.cat] ?? ['fas fa-star', 'var(--w-dim)']
-  return { art: caseArt(r), k: r.name, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: its points on this line set its step. Off: no rule, the rest decides.` }
+  const step = caseStep(r.name, w.value.cases, cur.value.items)
+  const hand = step == null ? undefined : CSTEP_NAMES[w.value.caseAlways?.includes(r.name) ? Math.max(1, step) : step]
+  return { art: caseArt(r), k: r.name, hand, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: ${hand ? `set by hand: ${hand}, whatever its points` : 'its points on this line set its step'}. Off: no rule, the rest decides.` }
 }
 function setCase (name: string, p: number) { w.value.cases = { ...w.value.cases, [name]: Math.max(-99, Math.min(300, Math.round(p))) } }
 function toggleCase (list: 'caseOff' | 'caseAlways', name: string) {
@@ -669,7 +673,7 @@ function togglePin (key: WeightKey) {
   w.value.always = a.includes(key) ? a.filter(k => k !== key) : [...a, key]
 }
 
-const changed = computed(() => weightsChanged(w.value))
+const changed = computed(() => weightsChanged(w.value, cur.value.items))
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
 const dragKey = ref<LookKey | null>(null)
@@ -726,7 +730,7 @@ const lookSummary = computed(() => LOOK_CHANNELS.map(c => {
   return `${c.label.toLowerCase()}: ${l.length ? l.slice(0, 2).map(k => LOOK_LABEL[k].toLowerCase()).join(', ') + (l.length > 2 ? '…' : '') : 'none'}`
 }).join(' · '))
 
-function reset () { resetWeights(w.value) }
+function reset () { resetWeights(w.value, cur.value) }
 </script>
 
 <style module>

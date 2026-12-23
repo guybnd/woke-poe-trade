@@ -13,9 +13,12 @@
       <i :class="[$style.box, off ? 'far fa-square' : 'fas fa-square-check']" aria-hidden="true" />
     </button>
     <span :class="$style.name"><slot>{{ label }}</slot></span>
-    <span :class="$style.bar" aria-hidden="true"><i v-if="!off" :class="pts < 0 ? $style.down : $style.up" :style="{ width: `${Math.min(50, Math.abs(pts) / 60 * 50)}%` }" /></span>
-    <span v-if="off" :class="[$style.pts, $style.zero]">off</span>
-    <span v-else :class="[$style.pts, pts < 0 ? $style.neg : Math.round(pts) === 0 ? $style.zero : '']"><ClickNum :value="Math.round(pts)" signed :clearable="clearable" :step="1" :label="`Points for ${label}`" @set="n => emit('set', n)" @clear="emit('clear')" /></span>
+    <span v-if="hand && !off" :class="$style.hand" data-hand-step>By hand: {{ hand }}<button type="button" :aria-label="`Clear the step set by hand for ${label}`" title="Set by hand. Click to go back to its points" @click="emit('clearHand')"><i class="fas fa-times" /></button></span>
+    <template v-else>
+      <span :class="$style.bar" aria-hidden="true"><i v-if="!off" :class="pts < 0 ? $style.down : $style.up" :style="{ width: `${Math.min(50, Math.abs(pts) / 60 * 50)}%` }" /></span>
+      <span v-if="off" :class="[$style.pts, $style.zero]">off</span>
+      <span v-else :class="[$style.pts, pts < 0 ? $style.neg : Math.round(pts) === 0 ? $style.zero : '']"><ClickNum :value="Math.round(pts)" signed :clearable="clearable" :step="1" :label="`Points for ${label}`" @set="n => emit('set', n)" @clear="emit('clear')" /></span>
+    </template>
     <button v-if="pinnable && !off" type="button" :class="[$style.pin, { [$style.pinned]: pinned }]" :aria-pressed="pinned" :aria-label="`Always show ${label.toLowerCase()}`"
       :title="pinned ? `Always shown (at least Small): ${label}. Click to let the score decide.` : `Always show ${label.toLowerCase()}, whatever its score`" @click="emit('pin')"><i class="fas fa-thumbtack" /></button>
     <span v-else />
@@ -43,8 +46,10 @@ defineProps<{
   mark?: boolean
   // An ordered row: an emptied box takes the step before.
   clearable?: boolean
+  // The step it was given by hand, which decides instead of its points.
+  hand?: string
 }>()
-const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [] }>()
+const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [], clearHand: [] }>()
 </script>
 
 <style module>
@@ -70,6 +75,9 @@ const emit = defineEmits<{ set: [p: number], pin: [], toggle: [], clear: [] }>()
 .up { left: 50%; background: linear-gradient(90deg, #4a7a3a, #8ac070); }
 .down { right: 50%; background: linear-gradient(270deg, #7a3a2a, #d07060); }
 .pts { text-align: right; color: var(--w-gold-hi, #e6c98a); }
+.hand { grid-column: 3 / 5; justify-self: end; white-space: nowrap; color: var(--w-gold-hi, #e6c98a); }
+.hand button { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--w-faint); cursor: pointer; }
+.hand button:hover, .hand button:focus-visible { color: var(--w-fg); }
 .neg { color: #e09080; }
 .zero { color: var(--w-faint); }
 .moved .pts { text-shadow: 0 0 6px rgba(230, 201, 138, 0.5); }

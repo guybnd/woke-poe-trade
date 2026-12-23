@@ -44,6 +44,8 @@ describe('gems on the Loot tab', () => {
     const names = new Set(GEMS.map(g => g.name))
     expect(gemCategoryOf('Ice Nova of Frostbolts', names)).toBe('gemtrans')
     expect(gemCategoryOf('Herald of Ice', names)).toBe('gemskill')
+    expect(gemCategoryOf('Orb of Storms of Squalls', new Set(['Orb of Storms', 'Orb of Storms of Squalls']))).toBe('gemtrans')
+    expect(gemCategoryOf('Orb of Storms', new Set(['Orb of Storms', 'Orb of Storms of Squalls']))).toBe('gemskill')
     expect(gemCategoryOf('Awakened Enlighten Support', names)).toBe('gemexc')
     expect(gemCategoryOf('Greater Spell Echo Support', names)).toBe('gemexc')
     expect(gemCategoryOf('Eclipse Support', names)).toBe('gemexc')

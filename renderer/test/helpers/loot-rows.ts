@@ -18,6 +18,7 @@ import type { CurrencySettings, ItemEdit } from '@/web/woke/loot-filter/currency
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { init, isPoe2Data, useGameData } from '@/assets/data'
 import { loadGameData } from './game-data'
 import { fixedPrices } from './drop-corpus'
 import { useFilterPrices } from './fixed-prices-mock'
@@ -37,6 +38,11 @@ export async function setupRows (base: Base) {
     return
   }
   await loadGameData()
+  // After a PoE 2 base in the same file: its data again.
+  if (isPoe2Data()) {
+    useGameData('poe1')
+    await init('en')
+  }
   lootGame.value = 'poe1'
   await Promise.all([loadOwnTables(), loadCardFacts(), loadBaseRanks()])
   lists1 ??= ownTables.value

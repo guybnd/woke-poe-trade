@@ -12,7 +12,7 @@ import type { StrictnessAuto } from './strictness'
 import type { OwnRule } from './rules'
 import { defaultPresets, normalizePresets } from './presets'
 import type { Presets } from './presets'
-import { migrateLootPresets } from './loot-presets'
+import { dropOldSwitches, migrateLootPresets } from './loot-presets'
 import type { NormalizeOpts } from './weight-settings'
 import { popupAnchor } from '../ui/window-anchor'
 import { sortKeys } from './hotkey-match'
@@ -301,6 +301,11 @@ export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeO
   delete old.ruleNav
   delete old.savedClusterSig
   landOnOwnFilter(w)
+  if (w.ownBase) {
+    dropOldSwitches(w.presets)
+    // The safety net's are gone too; its last list stays.
+    Object.assign(w.safetyNet, DEFAULT_SAFETY_NET)
+  }
   normalizeProfiles(w)
 }
 
@@ -318,8 +323,7 @@ function keepOldPriceTiers (w: LootFilterWidget) {
 // GitHub) becomes our own, with its settings: strictness, rules, presets, build
 // rules and profiles all stay. The file it was made from is never written
 // again: one that saved over its source saves to "<source> (woke).filter" now.
-// Switches our own filter has no control for start as a new filter has them:
-// nobody could turn them off again.
+// Switches it has no control for go right after (dropOldSwitches).
 export function landOnOwnFilter (w: LootFilterWidget) {
   if (w.ownBase === true || (!w.sourceName && !w.neversink.on)) return
   w.ownBase = true
@@ -329,12 +333,7 @@ export function landOnOwnFilter (w: LootFilterWidget) {
   // What moved to a control on the Loot tab goes there first (hideRgb,
   // cheapCurrency and lowMaps, so they stay as they were).
   migrateLootPresets(w.presets)
-  const fresh = defaultPresets()
-  for (const k of NO_CONTROL) Object.assign(w.presets, { [k]: fresh[k] })
-  // Its build type and classes are set on Levelling; only its switch is gone.
-  w.presets.weapons.on = fresh.weapons.on
 }
-const NO_CONTROL = ['quiet', 'beams', 'hideFlasks', 'sixSockets', 'vendorQuality', 'dust', 'hideGear', 'lowTiers', 'cheapCards', 'cheapUniques', 'cheapSplinters'] as const satisfies ReadonlyArray<keyof Presets>
 
 // The name the first profile gets: the file it already saves to, so the list
 // says what the game's filter list says.

@@ -93,8 +93,12 @@ export function useItemCard (props: CardProps) {
   const { score, setRank, dropRank } = useItemScore(props.store, props.config, () => props.facts, () => props.match)
   const byScore = computed(() => rule.value?.type === WEIGHT_TYPE && !byNet.value && !!score.value)
   // Always show / Always hide is for a rare's base; a flask has its rank only.
-  const canMode = computed(() => byScore.value && !score.value!.flask && props.facts.rarity === 'Rare' && !!score.value!.base)
-  const baseMode = computed(() => (canMode.value && props.config.presets.weights.bases[score.value!.base!]) || 'auto')
+  // Never on Base ranks hides its white and magic ones too.
+  const canMode = computed(() => byScore.value && !score.value!.flask && !!score.value!.base && (props.facts.rarity === 'Rare' || props.config.presets.weights.bases[score.value!.base] === 'never'))
+  const baseMode = computed(() => {
+    const m = canMode.value ? props.config.presets.weights.bases[score.value!.base!] : undefined
+    return m === 'never' ? 'off' : m ?? 'auto'
+  })
   const ownRank = computed(() => byScore.value && !!score.value!.base && score.value!.base in props.config.presets.weights.ranks)
   function setBaseMode (v: 'auto' | 'off') {
     const w = props.config.presets.weights
@@ -104,7 +108,8 @@ export function useItemCard (props: CardProps) {
 
   // ---- a rule of its own ----
   const ownEdit = computed(() => isOwn.value ? props.config.edits.find(e => e.kind === 'item' && e.id === rule.value!.editId) as Extract<LootFilterWidget['edits'][number], { kind: 'item' }> | undefined : undefined)
-  const canOwn = computed(() => !byLoot.value && !byScore.value && !!props.facts.baseType && (isOwn.value ? !!ownEdit.value : !!rule.value?.type && !!rule.value.tier))
+  const named = computed(() => !!props.facts.baseType && props.store.canName(props.facts.baseType))
+  const canOwn = computed(() => !byLoot.value && !byScore.value && named.value && (isOwn.value ? !!ownEdit.value : !!rule.value?.type && !!rule.value.tier))
   function setOwn (visibility: 'Show' | 'Hide', patch: StylePatch) {
     const from = ownEdit.value ?? { type: rule.value!.type!, tier: rule.value!.tier!, anchor: conditionSignature(rule.value!) }
     // Shown ones, and one the safety net shows, go above every other rule.
@@ -160,6 +165,8 @@ export function useItemCard (props: CardProps) {
     if (always && !older.value.length) return `Always shows: ${always}. ${scoreLine(score.value!)}.`
     if (olderSwitch.value) return `An older change of yours ${visible.value ? 'shows' : 'hides'} this whole rule (${placeOf(b)}). Drop it in the editor, on History.`
     if (isLevellingRule(b.comment)) return `The levelling rules show it at ${CSTEP_NAMES[step.value]} below maps.`
+    // The game knows a transfigured gem only by its base gem.
+    if (onRow.value && props.facts.transfigured) return `The filter can't tell the versions of ${props.facts.filterBase ?? 'a transfigured gem'} apart, so the loudest one's step decides.`
     return isRecipeRule(b.comment) ? placeLine(b.tier ?? '', b.comment, props.facts, cfg.value) : `Rule: ${placeOf(b)}.`
   }
 
@@ -200,10 +207,18 @@ export function useItemCard (props: CardProps) {
   })
 
   // ---- setting the step ----
-  const putRow = (patch: Partial<ItemEdit>) => write.setItemEdit(cfg.value, row.value!.name, Object.fromEntries(Object.entries({ ...loot.edit.value, ...patch }).filter(([, v]) => v !== undefined)) as ItemEdit)
+  const putRow = (patch: Partial<ItemEdit>) => {
+    // A special row's points and Always on Gear would decide over the step.
+    const w = props.config.presets.weights
+    const n = row.value!.name
+    if (patch.step != null && w.cases?.[n] != null) w.cases = Object.fromEntries(Object.entries(w.cases).filter(([k]) => k !== n))
+    for (const k of ['caseOff', 'caseAlways'] as const) if (patch.step != null && w[k]?.includes(n)) w[k] = w[k]!.filter(x => x !== n)
+    write.setItemEdit(cfg.value, row.value!.name, Object.fromEntries(Object.entries({ ...loot.edit.value, ...patch }).filter(([, v]) => v !== undefined)) as ItemEdit)
+  }
 
   const reason = computed(() => byLoot.value ? 'It has no row of its own on the Loot tab: Go to rule opens the rule'
-    : byScore.value ? 'Its mods decide it, not its base: Go to rule opens Gear' : 'No rule to change for this item')
+    : byScore.value ? 'Its mods decide it, not its base: Go to rule opens Gear'
+      : named.value ? 'No rule to change for this item' : "The filter can't name this item, so it can't have a rule of its own")
 
   const steps = computed<CardStep[]>(() => {
     if (onRow.value && loot.normalMap.value) {
@@ -249,8 +264,8 @@ export function useItemCard (props: CardProps) {
       title: canMode.value ? `Always hide every rare ${score.value!.base}` : can ? `Always hide ${name.value}` : byScore.value && score.value!.flask ? "A flask has no Always hide: Don't care, in Gear, is the lowest" : reason.value,
       run: () => {
         if (onRow.value) putRow({ step: 0, supply: undefined, priced: undefined })
-        else if (canMode.value) setBaseMode('off')
-        else setOwn('Hide', {})
+        else if (!canMode.value) setOwn('Hide', {})
+        else if (baseMode.value !== 'off') setBaseMode('off')
       }
     }
   })

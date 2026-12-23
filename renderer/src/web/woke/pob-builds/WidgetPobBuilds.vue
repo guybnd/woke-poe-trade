@@ -633,7 +633,8 @@ async function removeBuilds (list: PobBuildEntry[]) {
   if (!gone.length) return
   note(gone.length === 1 ? `Moved ${list[0].name} to the Recycle Bin` : `Moved ${gone.length} builds to the Recycle Bin`, () => {
     (async () => {
-      for (const back of gone) await back()
+      // Last first: each put its place down after the ones before it had gone.
+      for (const back of [...gone].reverse()) await back()
       saveConfig()
       await refresh()
     })().catch((err: Error) => note(err.message))
