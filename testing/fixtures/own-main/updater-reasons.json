@@ -8,6 +8,7 @@
   "download": true,
   "then turned on": [
    null,
+   true,
    true
   ]
  },
@@ -20,6 +21,7 @@
   "download": false,
   "then turned on": [
    "not-supported",
+   false,
    false
   ]
  },
@@ -32,7 +34,8 @@
   "download": true,
   "then turned on": [
    "not-supported",
-   true
+   true,
+   false
   ]
  },
  "Linux": {
@@ -44,6 +47,7 @@
   "download": true,
   "then turned on": [
    null,
+   true,
    true
   ]
  },
@@ -56,6 +60,7 @@
   "download": false,
   "then turned on": [
    "disabled-by-flag",
+   false,
    false
   ]
  },
@@ -68,6 +73,7 @@
   "download": false,
   "then turned on": [
    null,
+   true,
    true
   ]
  }

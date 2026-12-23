@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({ autoUpdate: true }))
 vi.mock('../../../main/node_modules/electron-updater/out/main.js', async () => {
   const { EventEmitter } = await import('events')
   const { W } = await import('./world')
-  return { autoUpdater: Object.assign(new EventEmitter(), { autoDownload: null, checkForUpdates: async () => { W.rec('check'); throw new Error('offline') }, quitAndInstall () { W.rec('install') } }) }
+  return { autoUpdater: Object.assign(new EventEmitter(), { autoDownload: null, checkForUpdates: async () => { W.rec('check'); throw new Error('offline') }, downloadUpdate: async () => { W.rec('download') }, quitAndInstall () { W.rec('install') } }) }
 })
 vi.mock('../../../main/src/woke/app-prefs', () => ({ appPrefs: () => ({ autoUpdate: h.autoUpdate }), canRestartApp: () => true, onRestartWithUpdate () {}, onPlainQuit () {} }))
 vi.mock('../../../main/src/woke/rollback', async (orig) => ({
@@ -63,7 +63,7 @@ it('who updates by itself, and why not', async () => {
       autoUpdater.emit('update-available', { version: '9.9.9' })
       const found = u.info
       u.setAutoDownload(true)
-      all[name] = { reason: found, download, 'then turned on': [u.noAutoUpdatesReason, autoUpdater.autoDownload] }
+      all[name] = { reason: found, download, 'then turned on': [u.noAutoUpdatesReason, autoUpdater.autoDownload, W.take().some(l => l.endsWith(' download'))] }
     })
     process.argv = [...argv]
     delete process.env.PORTABLE_EXECUTABLE_DIR

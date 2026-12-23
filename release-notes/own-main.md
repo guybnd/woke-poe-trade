@@ -1,0 +1,1 @@
+- App: the code that starts Woke, runs its overlay window, reads the game log and copies items is now our own. Nothing should look or work differently; if focus, hotkeys or the overlay act up, tell us.
