@@ -12,8 +12,8 @@ import { partsLoading } from './lazy-part'
 
 const MAX_MS = 420
 // The fade is over this long after the key press, unless the drawing took too long for that.
-const DUE_MS = 140
-const FRAME_MS = 16
+// Under 150 by what the screen adds: a frame or two before it starts and after it ends.
+const DUE_MS = 115
 // Shorter than this it reads as a blink; the longest is the fade it had.
 const FADE_MIN_MS = 50
 const FADE_MAX_MS = 120
@@ -63,7 +63,7 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     settling.value = false
     const el = root.value
     if (!el) return
-    const left = due - performance.now() - FRAME_MS
+    const left = due - performance.now()
     // To whatever it shows at (a pinned window is see-through). After Vue
     // drops the opacity 0 and before this frame paints, so it never blinks
     // in at full strength first.
