@@ -1,0 +1,46 @@
+{
+  "files": [
+    {
+      "name": "eng.traineddata",
+      "needed": true,
+      "bytes": 4113088,
+      "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+    },
+    {
+      "name": "heist-lock.bmp",
+      "needed": false,
+      "bytes": 1050,
+      "sha256": "448fd09225d49f5455376e213c37ca6fb30f1566cb4453a6dd25d66ecc49ddb6"
+    },
+    {
+      "name": "opencv.js",
+      "needed": true,
+      "bytes": 151432,
+      "sha256": "0bddd12eb70f762a8a4b1d10480728163c1f0f40e6cbdb014db345a497823dca"
+    },
+    {
+      "name": "opencv_js.wasm",
+      "needed": true,
+      "bytes": 2037316,
+      "sha256": "89c7be7efc9ff043af2ba519beb339e2fcdae48b44b667a117f357035286ed41"
+    },
+    {
+      "name": "rus.traineddata",
+      "needed": false,
+      "bytes": 3861738,
+      "sha256": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225"
+    },
+    {
+      "name": "tesseract-core-simd.js",
+      "needed": true,
+      "bytes": 125771,
+      "sha256": "393f0b45c8f10c7006163514497b0f1f8718acaa853abb460c314a54c8becf7b"
+    },
+    {
+      "name": "tesseract-core-simd.wasm",
+      "needed": true,
+      "bytes": 3505066,
+      "sha256": "fafe7f105d6e0e5c6889813abe54b888220e3bea837abb709f9567518569fc7a"
+    }
+  ]
+}

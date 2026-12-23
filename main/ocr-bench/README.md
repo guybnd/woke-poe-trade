@@ -8,8 +8,8 @@ labelled screenshots. Use it before and after any change to
 
 ## Running
 
-You need the OCR files the app uses (APT's `cv-ocr.zip`, see
-`docs/ocr-guide.md`), unzipped anywhere. Runs on Windows, Linux or macOS.
+You need the OCR files the app uses: `npm run unpack-ocr` puts them in
+`build/cv-ocr`. Runs on Windows, Linux or macOS.
 
 ```
 cd main
