@@ -1,0 +1,1 @@
+- Price check: bulk trade is a plain list again: every offer, cheapest first, with the seller, how many you want and Whisper. The price summary above it and the "Buy N" total are gone.

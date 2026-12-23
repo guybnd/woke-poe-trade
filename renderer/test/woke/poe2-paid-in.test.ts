@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { currencySteps, currencyCoins, currencyTitle, currencyWhat, hasCurrencyChoice, nextCurrencyView, inCurrency } from '@/web/woke/price-insight/price-currency'
 import { bulkHave, bulkSides, defaultBulkCurr, ninjaRatio } from '@/web/woke/price-insight/bulk-sides'
-import { pickBulkMarket, pickCheapestMarket, buildBulkInsight } from '@/web/woke/price-insight/bulk-insight'
 import { poe2DefaultCurrency, setPoe2DefaultCurrency } from '@/web/price-check/trade/poe2-currency'
 
 describe('results bar currency chip', () => {
@@ -54,52 +53,11 @@ describe('exchange sides', () => {
     expect(bulkHave('Divine Orb', false)).toEqual(['chaos'])
   })
 
-  it('places poe.ninja on the ladder in exalts as it does in chaos', () => {
+  it('places poe.ninja in the list in exalts as it does in chaos', () => {
     // 0.3 exalt each: 10 ex for 33 items.
     expect(ninjaRatio(0.3, 'xchgExalt')).toEqual({ exchangeAmount: 10, itemAmount: 10 / 0.3 })
     expect(ninjaRatio(46, 'xchgExalt')).toEqual({ exchangeAmount: 46, itemAmount: 1 })
     expect(ninjaRatio(0.5, 'xchgStable')).toEqual({ exchangeAmount: 2, itemAmount: 4 })
-  })
-})
-
-describe('the cheaper market, three ways', () => {
-  const offers = (each: number, sellers: number) => Array.from({ length: sellers }, (_, i) => ({ id: String(i), exchangeAmount: each, itemAmount: 1, stock: 100, accountName: `a${i}`, ign: `a${i}` }))
-  const side = (each: number, sellers: number) => ({ insight: buildBulkInsight(offers(each, sellers) as never, 1), total: sellers })
-  // 1 div = 13.36 chaos = 411.9 exalted.
-  const EX = 13.36 / 411.9
-
-  it('leads with the cheapest in chaos', () => {
-    expect(pickCheapestMarket([
-      { market: 'xchgExalt', ...side(40, 5), inChaos: EX },
-      { market: 'xchgStable', ...side(0.2, 5), inChaos: 13.36 },
-      { market: 'xchgChaos', ...side(2, 5), inChaos: 1 }
-    ])).toBe('xchgExalt')
-    expect(pickCheapestMarket([
-      { market: 'xchgExalt', ...side(80, 5), inChaos: EX },
-      { market: 'xchgStable', ...side(0.1, 5), inChaos: 13.36 },
-      { market: 'xchgChaos', ...side(2, 5), inChaos: 1 }
-    ])).toBe('xchgStable')
-  })
-
-  it('a thin cheapest side loses to a busy one within 3×', () => {
-    expect(pickCheapestMarket([
-      { market: 'xchgExalt', ...side(40, 5), inChaos: EX },
-      { market: 'xchgStable', ...side(0.09, 1), inChaos: 13.36 },
-      { market: 'xchgChaos', ...side(2, 5), inChaos: 1 }
-    ])).toBe('xchgExalt')
-  })
-
-  it('without an exalt rate goes by offer count', () => {
-    expect(pickCheapestMarket([
-      { market: 'xchgExalt', ...side(40, 9), inChaos: undefined },
-      { market: 'xchgStable', ...side(0.2, 5), inChaos: 13.36 }
-    ])).toBe('xchgExalt')
-  })
-
-  it('two sides read as pickBulkMarket always did', () => {
-    expect(pickBulkMarket(side(30, 5), side(0.1, 5), 200)).toBe('xchgStable')
-    expect(pickBulkMarket(side(10, 5), side(0.1, 5), 200)).toBe('xchgChaos')
-    expect(pickBulkMarket({ insight: null, total: 4 }, { insight: null, total: 4 }, 200)).toBe('xchgChaos')
   })
 })
 
