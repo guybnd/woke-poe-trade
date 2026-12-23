@@ -123,6 +123,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRef } from 'vue'
 import { useFold } from '../ui/fold'
 import { WButton, WPrice } from '../ui'
+import { agoLong } from '../ui/format'
 import { liveBuildPath } from './live-pob'
 import { personalOn } from '../personal'
 import { pobApi } from './widget'
@@ -135,7 +136,7 @@ import { useCharacterDefences } from './char-defences-view'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { useActiveBuild } from './active'
 import { slotLabel } from './build-model'
-import { characterStatus, readAgo, readCharacterNow, upgradeList, useCharacterDiff } from './character'
+import { characterStatus, readCharacterNow, upgradeList, useCharacterDiff } from './character'
 import type { GearState } from './character'
 import type { TreeNode } from './passive-tree'
 import type { LoadoutPick, PobBuildsWidget, PobDetails, PobItem } from './widget'
@@ -179,7 +180,7 @@ const namesOpen = useFold('pob.tree-notables')
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => { clearInterval(tick); hideTip() })
-const ago = computed(() => snapshot.value ? readAgo(snapshot.value.readAt, now.value) : '')
+const ago = computed(() => snapshot.value ? agoLong(snapshot.value.readAt, now.value) : '')
 
 const STATE: Record<GearState, string> = { match: 'match', base: 'same base', differs: 'differs', missing: 'missing', extra: 'not in build' }
 function stateTone (s: GearState) {

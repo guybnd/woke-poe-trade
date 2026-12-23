@@ -59,6 +59,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { WButton, WChip, agoPhrase, vItemTip, itemRefFromName } from '../ui'
+import { formatTimeOfDay } from '../ui/format'
 import type { LootFilterStore } from './store'
 import type { TimelineStep } from './timeline'
 import { describeSavedStep } from './timeline'
@@ -108,9 +109,9 @@ function fallback (r: HistoryRow) {
   const step = props.store.timeline.value.steps[r.n]
   return step ? describeSavedStep(step, props.store.sourceLook) : 'Changed settings'
 }
-const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const when = (ts: number) => `${new Date(ts).toLocaleDateString()} ${formatTimeOfDay(ts)}`
 function timeTitle (r: HistoryRow) {
-  return r.count > 1 ? `${new Date(r.firstTs).toLocaleString()} to ${clock(r.ts)}` : new Date(r.ts).toLocaleString()
+  return r.count > 1 ? `${when(r.firstTs)} to ${formatTimeOfDay(r.ts)}` : when(r.ts)
 }
 </script>
 

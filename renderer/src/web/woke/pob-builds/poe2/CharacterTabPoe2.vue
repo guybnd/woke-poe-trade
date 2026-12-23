@@ -137,7 +137,8 @@ import { useUniquePrice } from '../unique-price'
 import { hideTip, showTip } from '../../ui/tooltip/tooltip'
 import { pobApi } from '../widget'
 import { slotLabel } from '../build-model'
-import { readAgo, upgradeList } from '../character'
+import { upgradeList } from '../character'
+import { agoLong } from '../../ui/format'
 import type { GearState } from '../character'
 import type { TreeNode } from '../passive-tree'
 import type { LoadoutPick, PobBuildsWidget, PobDetails, PobItem } from '../widget'
@@ -195,7 +196,7 @@ const namesOpen = useFold('pob.tree-notables')
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => { clearInterval(tick); hideTip() })
-const ago = computed(() => char.value ? readAgo(char.value.entry.mtime, now.value) : '')
+const ago = computed(() => char.value ? agoLong(char.value.entry.mtime, now.value) : '')
 
 const STATE: Record<GearState, string> = { match: 'match', base: 'same base', differs: 'differs', missing: 'missing', extra: 'not in build' }
 function stateTone (s: GearState) {
