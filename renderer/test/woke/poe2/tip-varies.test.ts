@@ -9,6 +9,7 @@ vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], woke: { off: [
 /* eslint-disable import-x/first */
 import { Poe2ItemText, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { poe2Tip } from '@/web/woke/ui/tooltip/poe2/tip'
+import { withVaries } from '@/web/woke/ui/tooltip/poe2/varies'
 import { poe2Card } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Entry, Poe2Index } from '@/web/woke/search/poe2/cards'
 import { baseTip, gemTip, uniqueTip } from '@/web/woke/ui/tooltip/tip-content'
@@ -37,6 +38,15 @@ describe('PoE 2: a number only a copy has', () => {
   })
   it('The Wayfarer keeps the total', () => {
     expect(linesOf(poe2Tip('The Wayfarer', 'unique', uniques, text))).toContain('Waypoints Discovered: varies, out of 128')
+  })
+  it("a Test Barya's lists say varies, and Unmodifiable has its own line", () => {
+    for (const name of ['Test of Cunning Barya', 'Test of Strength Barya', 'Test of Time Barya', 'Test of Will Barya']) {
+      expect(linesOf(tip(name)).slice(1, 6), name).toEqual(['Sacred Water: varies', 'Minor Boons: varies', 'Minor Afflictions: varies', 'Pacts: varies', 'Unmodifiable'])
+    }
+  })
+  it("a line of a real copy is never changed, and a unique's random mod keeps its words", () => {
+    const copy = fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/poe2/DjinnBarya.txt'), 'utf8').split(/\r?\n/)
+    for (const l of [...copy, 'Waypoints Discovered: 45/128', 'Pacts: Sworn Pact', 'Area counts as <Random map biome> Biome']) expect(withVaries(l)).toBe(l)
   })
   it("a unique tablet's uses and its first mod are two lines", () => {
     expect(linesOf(tip('Mastered Domain')).slice(1, 3)).toEqual(['1 use remaining', 'Area counts as <Random map biome> Biome'])
