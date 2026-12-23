@@ -4,12 +4,10 @@ use gpui::{AnyElement, App, Bounds, Div, ElementId, Font, FontWeight, Pixels, Po
 use std::cell::Cell;
 use std::rc::Rc;
 use woke_loot::style::Colour;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 /// Today's --w-panel-2, --w-panel and the gold of a card's name.
-pub const PANEL_2: Rgba = ca(0xffffff, 0.035);
-pub const PANEL: Rgba = ca(0x14100b, 0.72);
 pub const NAME: Rgba = c(0xe2d3ad);
 pub const NONE: Rgba = Rgba { r: 0., g: 0., b: 0., a: 0. };
 
@@ -40,6 +38,7 @@ pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
 }
 /// A bare icon to click (w-icon-btn).
 pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<SharedString>) -> Stateful<Div> {
+    let title: SharedString = title.into();
     div().id(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).cursor_pointer()
         .hover(|s| s.text_color(FG).bg(PANEL_2)).tooltip(tip(title)).child(icon(sign, XS))
 }

@@ -1,11 +1,11 @@
 //! A section's or a tier's state: a quiet chip whose menu says what each
 //! choice does (StateChip.vue).
 use super::On;
-use super::bits::{NONE, PANEL_2, Spot};
+use super::bits::{NONE, Spot};
 use super::popup::Popups;
 use gpui::{AnyElement, Entity, Rgba, SharedString, div, prelude::*, px, relative};
 use woke_loot::cats::Mode;
-use woke_ui::theme::*;
+use crate::look::*;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Choice<T: 'static> { pub value: T, pub label: &'static str, pub says: &'static str, pub ink: Rgba, pub sign: char }

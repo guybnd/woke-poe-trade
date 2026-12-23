@@ -2,7 +2,7 @@
 use super::bits::icon_button;
 use gpui::{AnyElement, App, Entity, Window, div, prelude::*, px};
 use woke_ui::text_input::{Field, FieldEvent, well};
-use woke_ui::theme::*;
+use crate::look::*;
 
 /// Draws a field you keep; listen to its `FieldEvent::Changed`.
 pub fn search(field: &Entity<Field>, width: f32, window: &Window, cx: &App) -> AnyElement {

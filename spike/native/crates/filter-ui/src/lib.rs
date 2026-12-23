@@ -5,6 +5,7 @@
 pub mod edit;
 pub mod facts;
 pub mod level;
+pub mod look;
 pub mod model;
 pub mod names;
 pub mod nav;

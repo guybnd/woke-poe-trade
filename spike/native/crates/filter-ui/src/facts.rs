@@ -103,7 +103,7 @@ pub fn segs(stacks: &Stacks, off: &[u8], full: f64) -> Vec<Seg> {
     out
 }
 /// How wide each piece is, in %: by count, or by log for big stacks.
-fn widths(segs: &[Seg]) -> Vec<f64> {
+pub fn widths(segs: &[Seg]) -> Vec<f64> {
     let full = segs.last().map_or(1., |s| s.to);
     let len = |s: &Seg| if full > 200. { (s.to + 1.).ln() - s.from.ln() } else { s.to - s.from + 1. };
     let sum: f64 = segs.iter().map(len).sum();

@@ -6,7 +6,7 @@ use super::label::SIZE;
 use super::number::shown;
 use super::popup::Popups;
 use super::step_pop::step_pop;
-use super::{On, on};
+use super::on;
 use crate::edit::{Do, Ruler, Scope};
 use crate::model::Filter;
 use crate::price::{self, Label, Rates};
@@ -18,7 +18,7 @@ use woke_loot::cats::{Cat, Kind};
 use woke_loot::currency::STEP_NAMES;
 use woke_loot::look::{cat_colour, faint, full};
 use woke_loot::style::{Colour, Patch};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 /// What a ruler is told besides whose it is; the rest it reads from the filter.

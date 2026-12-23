@@ -12,7 +12,7 @@ impl Held {
 }
 pub fn held(id: impl Into<ElementId>, window: &mut Window, cx: &mut App) -> Entity<Held> { window.use_keyed_state(id, cx, |_, _| Held::default()) }
 
-pub fn part(b: Bounds<Pixels>, x: Pixels) -> f64 { if b.size.width.is_zero() { 0. } else { f64::from((x - b.left()) / b.size.width).clamp(0., 1.) } }
+pub fn part(b: Bounds<Pixels>, x: Pixels) -> f64 { if b.size.width <= Pixels::ZERO { 0. } else { f64::from((x - b.left()) / b.size.width).clamp(0., 1.) } }
 
 /// Lies over the track and follows the mouse while something is held.
 /// `value`: the held handle's value at a spot of the track, 0 to 1.

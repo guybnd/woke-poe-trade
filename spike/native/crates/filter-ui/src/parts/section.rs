@@ -3,7 +3,7 @@ use super::On;
 use super::bits::{NAME, STEP_CSS};
 use gpui::{AnyElement, Div, SharedString, Stateful, div, pattern_slash, prelude::*, px, relative};
 use woke_loot::currency::STEP_NAMES;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 /// A box for a section: its header, then its rows when open.
@@ -15,7 +15,7 @@ pub fn header(id: impl Into<SharedString>, open: bool, fold: On<()>) -> Stateful
         .child(div().flex_none().w(px(10.)).text_color(DIM).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(9.))))
 }
 pub fn name(text: &'static str, custom: usize) -> Div {
-    div().flex().items_center().gap(px(6.)).w(px(170.)).min_w(px(112.)).flex_shrink().num(SM).text_color(NAME).child(div().min_w_0().truncate().child(text))
+    div().flex().items_center().gap(px(6.)).w(px(170.)).min_w(px(112.)).flex_shrink(1.).num(SM).text_color(NAME).child(div().min_w_0().truncate().child(text))
         .when(custom > 0, |d| d.child(div().flex_none().text_size(XS).text_color(ACCENT).child(format!("{custom} custom"))))
 }
 /// "12 of 40".

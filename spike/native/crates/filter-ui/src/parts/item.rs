@@ -5,7 +5,7 @@ use gpui::{AnyElement, AnyView, App, Entity, SharedString, Window, div, prelude:
 use woke_loot::cats::Kind;
 use woke_loot::rows::Row;
 use woke_panel::item_tip::words_tip;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::item_picture;
 
 /// The tooltip of a named item, for `.tooltip(...)` on anything that names one.

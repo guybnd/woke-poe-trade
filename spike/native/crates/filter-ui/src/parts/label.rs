@@ -2,7 +2,7 @@
 use super::bits::{NONE, css, game_colour, glyph};
 use gpui::{Div, SharedString, div, prelude::*, px, relative};
 use woke_loot::style::Patch;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 /// The game's own numbers for a label no rule touches.

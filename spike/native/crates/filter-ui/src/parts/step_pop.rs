@@ -16,7 +16,7 @@ use woke_loot::currency::{Currency, STEP_NAMES};
 use woke_loot::js;
 use woke_loot::look::{cat_colour, full};
 use woke_loot::style::{Effect, Icon, Patch, Sound};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 const SIZES: [(&str, f64, &str); 3] = [("S", 2., "Small"), ("M", 1., "Medium"), ("L", 0., "Large")];

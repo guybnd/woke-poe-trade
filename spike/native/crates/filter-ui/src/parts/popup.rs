@@ -6,7 +6,7 @@ use crate::model::Filter;
 use gpui::{AnyElement, App, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;

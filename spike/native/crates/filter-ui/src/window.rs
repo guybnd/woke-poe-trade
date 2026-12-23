@@ -14,7 +14,7 @@ use std::time::Duration;
 use woke_loot::cats::Kind;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::{picture, shaded, tip};
 
 /// 68rem wide; as tall as 85% of the game's window, at most this.

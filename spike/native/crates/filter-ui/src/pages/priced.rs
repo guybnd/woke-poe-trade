@@ -2,10 +2,10 @@
 //! loot with a price as its sections are named (CurrencyTab.vue).
 use super::{PageCx, item_card, soon};
 use crate::edit::{self, Do, Scope, State};
-use crate::facts::{self, Cut, Group, Only, Page, RowFacts, Section, Whole};
+use crate::facts::{self, Cut, Group, Only, Page, Section, Whole};
 use crate::model::Filter;
 use crate::names;
-use crate::parts::bits::{NAME, NONE, PANEL, PANEL_2, STEP_CSS, Spot, control, css, empty, game_colour, ghost, glyph, icon_button, info, measured, text_width, toggle};
+use crate::parts::bits::{NAME, NONE, STEP_CSS, Spot, control, css, empty, game_colour, ghost, glyph, icon_button, info, measured, text_width, toggle};
 use crate::parts::item::{frame_of, name_tip, picture, price_note};
 use crate::parts::label::{SIZE, label, text_px};
 use crate::parts::look_box::{LookBox, look_box, opener};
@@ -26,7 +26,7 @@ use woke_loot::js;
 use woke_loot::look::{cat_colour, faint, full};
 use woke_loot::rows::Row;
 use woke_loot::style::Patch;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 const INFO: &str = "In maps (area level 68+), currency show by poe.ninja price, in place of NeverSink's tiers.\n- A stack counts at its whole price. Big stacks of cheap items count less.\n- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nOnly this profile. Your own rules, build rules and presets still win.";
@@ -73,9 +73,9 @@ impl Priced {
     }
     /// Works the page out again when the filter, the search or the chip changed.
     fn read(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
         let f = self.p.filter.read(cx);
         let key = (f.stamp(), self.p.nav.read(cx).query.clone(), self.only);
-        cx.notify();
         if self.key.as_ref() == Some(&key) { return }
         let (Some(b), Some(eff), Some(s)) = (&f.built, f.eff(), names::sections(self.kind, f.poe2())) else { return };
         // Only this page's rows, so a finished build can go once all pages let go of it.

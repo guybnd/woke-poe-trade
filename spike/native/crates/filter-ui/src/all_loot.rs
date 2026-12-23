@@ -4,7 +4,7 @@ use crate::edit::Scope;
 use crate::level::SHORT;
 use crate::nav::Loot;
 use crate::pages::PageCx;
-use crate::parts::bits::{NAME, PANEL, icon_button};
+use crate::parts::bits::{NAME, icon_button};
 use crate::parts::drag::{Held, follow, held};
 use crate::parts::on;
 use crate::parts::ruler::{RulerOpts, first_cat, ruler};
@@ -15,7 +15,7 @@ use woke_loot::cats::Kind;
 use woke_loot::currency::{STEP_NAMES, slot_mult};
 use woke_loot::js;
 use woke_loot::tuning::TuningId;
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 const NOTCH: f32 = 54.4;

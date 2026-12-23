@@ -1,6 +1,6 @@
 //! A number you click to type over (ClickNum.vue).
 use super::On;
-use gpui::{AnyElement, App, Entity, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Focusable, Entity, SharedString, Subscription, Window, div, prelude::*, px};
 use woke_ui::text_input::{Field, FieldEvent, show_number};
 
 #[derive(Default)]

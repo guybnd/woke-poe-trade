@@ -1,11 +1,11 @@
 //! The Loot tab's page list (LootTab.vue).
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::PageCx;
-use crate::parts::bits::{NONE, PANEL_2};
+use crate::parts::bits::{NONE};
 use crate::parts::item::picture;
 use gpui::{AnyElement, App, div, prelude::*, px};
 use woke_loot::cats::{Kind, Mode};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::{item_picture, tip};
 
 struct Line { page: Loot, name: &'static str, art: &'static str, sign: char }

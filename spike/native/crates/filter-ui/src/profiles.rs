@@ -4,10 +4,10 @@ use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
-use gpui::{AnyElement, App, Entity, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Entity, Focusable, Window, div, prelude::*, px};
 use woke_loot::LEVEL_NAMES;
 use woke_ui::text_input::{Field, FieldEvent, well};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::{button, tip};
 
 /// Naming or removing one, asked in the title bar.

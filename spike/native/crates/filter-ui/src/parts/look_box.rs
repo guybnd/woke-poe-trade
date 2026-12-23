@@ -1,6 +1,6 @@
 //! The look box: a label as it was and as it will be, with its size, colours,
 //! sound, beam and map icon to change (LookBox.vue).
-use super::bits::{COLOURS, NONE, PANEL_2, SHAPES, Spot, css, game_colour, glyph, icon_button};
+use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button};
 use super::label::{SIZE, label, numbered, sound_name};
 use super::popup::{Entry, Popups, item, menu};
 use super::slider::{Range, slider};
@@ -8,7 +8,7 @@ use super::{On, on};
 use gpui::{AnyElement, App, Div, Entity, SharedString, Stateful, Window, div, prelude::*, px};
 use woke_loot::Str;
 use woke_loot::style::{Colour, Effect, Icon, Patch, Sound};
-use woke_ui::theme::*;
+use crate::look::*;
 use woke_ui::widgets::tip;
 
 pub struct LookBox {
