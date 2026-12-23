@@ -31,7 +31,7 @@ export const OWN_PRICES = /^(price-check-special-items|nightmare-maps|scrying|se
 
 // Items a spec copies without their mods' headers, which the price check reads
 // as "No mods": the same item as the game's advanced copy gives it.
-export const SITE_ITEMS: Record<string, string> = { 'items/unique-headhunter.txt': 'items/unique-headhunter-advanced.txt' }
+export const SITE_ITEMS: Record<string, string> = { 'items/unique-headhunter.txt': 'site/unique-headhunter-advanced.txt' }
 
 // A steady "random" number for a text: the same picture each run.
 function rand (seed: string): number {
