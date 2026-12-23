@@ -15,6 +15,15 @@ history:
     user: Agent
     date: '2026-12-23T01:51:15.984Z'
     comment: Created ticket.
+    id: a-2026-12-23t01-51-15-984z
+  - type: comment
+    user: Agent
+    comment: >-
+      Picks page for Guy (10 questions):
+      https://claude.ai/artifact/73F1qA7ZzSpQzqu7eTN89r
+    date: '2026-12-23T02:27:04.879Z'
+    selfAttested: true
+    id: c-2026-12-23t02-27-04-879z
 ---
 Guy picked this on the Big tasks page (https://claude.ai/artifact/TxbQDTY7pmn886HBkoxGkH, section 1).
 
