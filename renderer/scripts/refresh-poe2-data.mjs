@@ -56,6 +56,7 @@ import { execFileSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
 import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
+import { forReleasedApps } from './released-apps.mjs'
 import { buildItems, finishItems } from './poe2-item-build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -427,7 +428,7 @@ async function main () {
   }
 
   // Build everything before writing anything, so a failure leaves the files as they were.
-  const after = { stats: toNdjson(stats), items: toNdjson(items) }
+  const after = { stats: toNdjson(forReleasedApps(stats, readLines(before.stats))), items: toNdjson(items) }
   let shrunk = false
   for (const [file, keysOf] of itemsOnly ? [['items', itemKey]] : [['stats', statKeys], ['items', itemKey]]) {
     const d = diffData(before[file], after[file], o => [].concat(keysOf(o)))
