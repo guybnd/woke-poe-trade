@@ -325,9 +325,12 @@ const openText = computed(() => {
 .enchant { color: var(--w-mod-enchant); }
 .anoint { color: var(--w-gold-hi, #ffe2a0); }
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; }
-.mod.fractured, .mod.marked { align-items: center; }
 /* The tag in a left gutter and the chips in a right one as wide: the line stays centred, as in game. */
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; align-items: baseline; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+/* A marked line: its tag and chip level with the words, not with the room its roll bar takes; a chip as wide as it needs, never over the words. */
+.mod.fractured, .mod.marked { align-items: center; }
+.mod:is(.fractured, .marked):has(.withRolls) > :is(.tag, .chips) { padding-bottom: 7px; }
+.mod:has(.fracChip, .markChip) { grid-template-columns: 3.2rem minmax(0, 1fr) minmax(3.2rem, auto); }
 .chips { display: flex; justify-content: flex-end; align-self: center; min-width: 0; }
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }

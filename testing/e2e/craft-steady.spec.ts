@@ -70,6 +70,15 @@ for (const [game, fixture, least, runes, size] of [
     }
     // An essence, the Rolls tab, and nothing held.
     const essence = win.locator('[data-craft-essence]:not([data-craft-essence-dim])').first()
+    // Opened, the rune list keeps each group whole: it scrolls, nothing in it is squeezed.
+    if (runes) {
+      const list = win.locator('[data-craft-socketed]')
+      await list.locator('[data-craft-fold]').first().click()
+      const groups = list.locator('[data-craft-rune-group]')
+      await expect(groups.first()).toBeVisible()
+      expect(await groups.evaluateAll(els => els.filter(e => e.scrollHeight - e.clientHeight > 1).map(e => e.getAttribute('data-craft-rune-group')))).toEqual([])
+      await list.locator('[data-craft-fold]').first().click()
+    }
     if (await essence.count()) {
       const scroll = win.locator('[data-craft-left]')
       await essence.click()
@@ -151,7 +160,8 @@ test('Craft faded rows, poe2: a bone lists only its own mods; the other currenci
   await win.locator('[data-craft-action="bone"]').click()
   await expect(win.locator('[data-craft-bones="prefix"] [data-craft-bone]').first()).toBeVisible()
   await expect(win.locator('[data-craft-row="can"]')).toHaveCount(0)
-  await expect(win.locator('[data-craft-side-none]')).toHaveCount(0)
+  // Its three suffixes are full, so the bone lands on a prefix, and the suffix box says so.
+  await expect(win.locator('[data-craft-side-none]')).toHaveText(/^\w+ Collarbone adds no suffixes here\.$/)
   await win.locator('[data-craft-tabs]').click({ button: 'right' })
   await expect(win.locator('[data-craft-faded]')).toHaveCount(0)
 })

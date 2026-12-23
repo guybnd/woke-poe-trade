@@ -127,13 +127,13 @@
           <div v-if="!stacked || dataSource" :class="$style.tabRow">
             <WTabs v-if="!stacked" :model-value="view" :options="tabs" data-craft-tabs @update:model-value="t => tab = t as Tab" />
               <!-- Search and its filters in one box (Guy, 17 Dec, pick A); each side's heading shows its slots. -->
-              <div v-if="!stacked" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
+              <div v-if="!stacked" :class="$style.searchBox" :title="slotText" data-tab-still data-craft-slots :data-craft-slots-text="slotText">
                 <i class="fas fa-search" :class="$style.searchIcon" />
                 <input v-model="modQuery" :class="$style.searchInput" placeholder="Search mods or essences…" data-craft-mod-search>
                 <button v-for="f in FILTERS" :key="f.value" class="w-chip" :class="[$style.inChip, { on: filter === f.value }]" :data-craft-filter="f.value" @click="filterTo(f.value)">{{ f.label }}</button>
               </div>
               <!-- Where the mod data comes from, on hover only (Guy, 19 Dec) -->
-              <i v-if="dataSource" :class="[css.help, $style.dataInfo]" :title="`Data: ${dataSource}`" data-craft-data-source>i</i>
+              <i v-if="dataSource" :class="[css.help, $style.dataInfo]" :title="`Data: ${dataSource}`" data-tab-still data-craft-data-source>i</i>
           </div>
 
           <!-- The base's lines and its corruption, one steady strip. -->
@@ -276,7 +276,7 @@
             </template>
           </div>
           <CraftRolls v-if="stacked" :stats="divineStats" :rolls="rolls" />
-          <CraftSockets v-if="game === 'poe2' && item.sockets" :class="!stacked && $style.sockets" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" />
+          <CraftSockets v-if="game === 'poe2' && item.sockets" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" />
           <!-- A unique in one view (Guy, 20 Dec, pick A): Implicits, Rolls, Socketed, then what corrupting it can do;
                a corrupting orb in hand lights its own part. -->
           <div v-if="stacked && corruptBlocks.length" :class="[css.side, isShut('vaal') && css.shut]" data-craft-unique-vaal>
@@ -1240,7 +1240,7 @@ watch(() => props.press, (p) => { if (p) { craftKeys.own(); read(p) } }, { immed
 .wellOpt:hover .keep { background: var(--w-mod-desecrated); color: #1a1222; }
 .main > .sides { flex: 1 0 20rem; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--w-s2); }
 /* The runes under the boxes: folded they are a heading; open, a box of one height too. */
-.main > .sockets { max-height: 40%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.main > .sockets { max-height: 40%; }
 /* Side by side from 36rem (Guy, 17 Dec): the essences left this column, so its rows are short. */
 @container (min-width: 36rem) { .main > .sides { flex-basis: 10rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } }
 .pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }

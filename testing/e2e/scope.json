@@ -114,8 +114,7 @@
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/craft/",
-   "renderer/src/web/woke/search/",
-   "renderer/src/web/woke/ui/"
+   "renderer/src/web/woke/search/"
   ],
   "craft-uniques.spec.ts": [
    "renderer/src/parser/",
