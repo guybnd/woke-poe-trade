@@ -2,7 +2,7 @@
 // by habit), and every mod on the map strip has an Any / Has / Not switch
 // that goes into the search.
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 
 // The map kind's "not" filters (pseudo/maps.ts): Elder or Shaper, a conqueror, the Originator.
 const KIND_IDS = ['implicit.stat_1792283443', 'implicit.stat_2563183002', 'implicit.stat_2696470877']
@@ -300,7 +300,7 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
   const search = panel.getByRole('button', { name: 'Search', exact: true })
   const ORIGINATOR = 'implicit.stat_2696470877'
   const onIds = (q: Query) => q.query.stats.flatMap(g => g.disabled ? [] : g.filters.filter(f => !f.disabled).map(f => f.id))
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   // And the kinds it isn't (WOKEPOET-523): Elder or Shaper by 2 options, a conqueror's Citadel by 4.
   const CONQ = 'implicit.stat_2563183002'
@@ -308,7 +308,7 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
 
   await panel.locator('[data-trade-presets]').getByText('Bulk', { exact: true }).click()
   const before = searches.length
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBeGreaterThan(before)
   expect(onIds(searches[searches.length - 1])).toContain(ORIGINATOR)
   expect(overlay.errors).toEqual([])
@@ -397,7 +397,7 @@ test('map: a farming goal shows its More X tiles off on a map without them', asy
   await goal('currency').click()
   await expect(extra('Currency')).toBeVisible()
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBe(1)
   const ids = (n: number) => searches[n].query.stats.flatMap(g => g.filters).filter(f => !f.disabled).map(f => f.id)
   expect(ids(0)).not.toContain('pseudo.pseudo_map_more_currency_drops')
@@ -406,7 +406,7 @@ test('map: a farming goal shows its More X tiles off on a map without them', asy
   await extra('Currency').click({ position: { x: 12, y: 8 } })
   await expect(extra('Currency')).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.locator('[data-map-prop-min="Currency"]')).toHaveValue('1')
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBe(2)
   const cur = searches[1].query.stats.flatMap(g => g.filters).find(f => f.id === 'pseudo.pseudo_map_more_currency_drops')
   expect(cur?.disabled).toBeFalsy()

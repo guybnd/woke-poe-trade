@@ -89,8 +89,12 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
   await expect(search).not.toHaveClass(/w-pc-glow/)
 
   // A filtered row keeps the listing's tooltip.
-  await listings.first().hover()
-  await expect(overlay.page.getByRole('tooltip')).toBeVisible()
+  // Hovered again if the rows moved from under the mouse as the filter settled.
+  await expect(async () => {
+    await lifeMin.hover()
+    await listings.first().hover()
+    await expect(overlay.page.getByRole('tooltip')).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 12_000 })
   await lifeMin.hover()
   await overlay.snap('filtered here')
 

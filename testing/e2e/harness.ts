@@ -555,8 +555,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
 // on a busy machine the results replaced the button mid-click and the click
 // then waited 45 s for it. cluster-type.spec.ts (PoE 1) and
 // poe2-price-check.spec.ts (PoE 2) click it for real, the mouse moved away first.
-export async function pressSearch (scope: Locator) {
-  const button = scope.getByRole('button', { name: 'Search', exact: true })
+export const pressSearch = (scope: Locator) => pressButton(scope.getByRole('button', { name: 'Search', exact: true }))
+
+// The same for a button already found.
+export async function pressButton (button: Locator) {
   await expect(button).toBeVisible()
   await expect(button).toBeEnabled()
   await button.dispatchEvent('click')

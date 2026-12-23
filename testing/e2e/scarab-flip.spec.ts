@@ -22,7 +22,9 @@ async function pressOutlines (overlay: Overlay, shows: Locator) {
   const early = overlay.page.getByText(/^No .+ yet, so nothing to outline$/)
   for (let i = 0; ; i++) {
     await overlay.pressHotkey('Alt + J')
-    await expect(shows.or(early).first()).toBeVisible({ timeout: READ })
+    // A press while a read runs does nothing, so asking again is safe; a press
+    // before the screenshot is up says it can't read the tab.
+    await shows.or(early).first().waitFor({ timeout: 6000 }).catch(() => {})
     if (i >= 8 || await shows.isVisible()) return
     // The note goes after 2.5 s: gone before the next press, so a note seen
     // then is that press's own, never this one.

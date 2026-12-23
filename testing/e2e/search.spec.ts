@@ -4,6 +4,7 @@ import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -659,6 +660,20 @@ test('the palette resizes from its corner, adding room, and keeps its size', asy
   await page.getByRole('menuitem', { name: 'Reset size' }).click()
   await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(Math.round(before.width))
 })
+
+// Keys that land before the first one has opened the box, as on a busy PC: each
+// used to take the one before it's place, so "mage" searched "e".
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: letters typed at once all reach search`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ ...bootOptions(), ...(game === 'poe2' ? { game, patch: poe2League } : {}), overlayActive: true })
+    await overlay.page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur()
+      for (const key of 'mage') document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    })
+    await expect(overlay.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('mage')
+  })
+}
 
 test('typing in the overlay opens search with it, and says the key for next time', async ({ overlay }) => {
   await overlay.boot({ ...bootOptions(), overlayActive: true, tips: true })

@@ -2,7 +2,7 @@
 // over the time, so no column moves (Guy's pick B).
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -130,7 +130,7 @@ test('PoE 2: a repeat seller is marked and lit from any of their rows', async ({
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
   await expect(rows).toHaveCount(4, { timeout: 20_000 })
   await checkRepeatSeller(rows, [0, 2, 3], 1, 'Vaalborn')

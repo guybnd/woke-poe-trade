@@ -4,7 +4,7 @@
 // dim door that opens sign-in; with it off, nothing changes.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -119,7 +119,7 @@ test('PoE 2: signed out, merchant rows get the sign-in door', async ({ overlay, 
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   await expect(panel.locator('[data-travel-sign-in]')).toHaveCount(2, { timeout: 20_000 })
   await overlay.snap('price check sign-in door poe2')
   expect(overlay.errors).toEqual([])
@@ -138,7 +138,7 @@ test('PoE 2: signed in (a pass on the rows), no sign-in door', async ({ overlay 
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   await expect(panel.locator('.w-pc-travel:not([data-travel-sign-in])')).toHaveCount(1, { timeout: 20_000 })
   await expect(panel.locator('[data-travel-sign-in]')).toHaveCount(0)
   expect(overlay.errors).toEqual([])

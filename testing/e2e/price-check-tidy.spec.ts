@@ -5,7 +5,7 @@
 // Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
 // Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressButton } from './harness'
 
 const lines = (config: any) => {
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
@@ -31,7 +31,7 @@ async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => an
 
 async function search (page: Page) {
   const button = page.locator('#price-window').getByRole('button', { name: 'Search', exact: true })
-  await button.click()
+  await pressButton(button)
 }
 
 test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows one line', async ({ overlay }) => {

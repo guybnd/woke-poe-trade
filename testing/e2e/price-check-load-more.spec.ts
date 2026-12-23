@@ -4,7 +4,7 @@
 // shows on the button. PoE 1 and PoE 2.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -175,7 +175,7 @@ test('PoE 2: Load more adds the next listings of a trade2 search and goes once a
   const panel = overlay.widget('price-check')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel).toContainText('total maximum Life', SLOW)
-  if (await search.isVisible()) await search.click()
+  if (await search.isVisible()) await pressButton(search)
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '20', SLOW)
   await expect(count).toHaveAttribute('data-found', '45')
