@@ -6,7 +6,7 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, weightLabel, gearRung, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, weightLabel, gearRung, withLine, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
 import type { WeightItem, WeightSettings, BaseRow, LookChannel, LookKey, RankKey } from '@/web/woke/loot-filter/weights'
 import { WEIGHTS_V } from '@/web/woke/loot-filter/weight-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -427,8 +427,13 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
     try {
       const w = defaultWeights()
       expect(w.mult.wn).toBe(0.5)
-      // Item level 65 to 80 counts 0 in PoE 2's early maps.
-      expect([w.mult.i68, w.mult.i75, normalizeWeights(w).mult.i75]).toEqual([1, 1, 1])
+      // Guy's own numbers (2026-12-23), in points as the Gear page shows them.
+      const pt = (x: number) => Math.round(10 * Math.log2(x))
+      expect((['x1', 'x2', 'r1', 'r2', 'r3', 'r0', 'rj'] as const).map(k => pt(w.mult[k]))).toEqual([60, 58, 24, 15, 3, -10, -33])
+      expect((['i68', 'i75', 'i83', 'i86'] as const).map(k => pt(w.mult[k]))).toEqual([-8, -5, 0, 10])
+      const vs = withLine(w, 4)
+      expect([vs.need, ...vs.loud].map(pt)).toEqual([25, 45, 58, 75])
+      expect(normalizeWeights(w).mult).toEqual(w.mult)
       // Its own ladder (rare-stages.test.ts checks Guy's rule against it), lower than PoE 1's.
       for (let l = 0; l <= 6; l++) {
         const [s1, n1] = ladder1[l]
@@ -436,7 +441,6 @@ describe('rare weights: No rank and Large penalties (Guy, 2026-11-28)', () => {
         expect(n2).toBeLessThan(n1)
         if (s1 != null && s2 != null) expect(s2).toBeLessThanOrEqual(s1)
       }
-      expect([w.mult.r1, w.mult.r3]).toEqual([12, 1.2])
       expect(tiers(w.mult, 'mt')).toEqual(tiers(w.mult, 't'))
       // A magic drop scores as a rare of the same tier does.
       for (const t of [2, 5]) expect(weightOf(item('Magic', t), w.mult)).toBeCloseTo(weightOf(item('Rare', t), w.mult))

@@ -367,12 +367,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
             remindedOfReload = true
             // One reminder covers the writes made by itself too.
             remindedOfAuto = true
-            toast(`Loot filter saved. ${reloadHint()}`)
+            if (newInGame.value) tellNewFile()
+            else toast(`Loot filter saved. ${reloadHint()}`)
           } else if (netWaitsForReload.value && cfg().reloadViaChat && !remindedOfAuto) {
             // Written by itself (Guy 2026-12-22: "when am I supposed to get a
             // prompt?"): once, until the game loads it.
             remindedOfAuto = true
-            toast(`${autoNote(autoWhy.value)} ${reloadHint()}`)
+            if (newInGame.value) tellNewFile()
+            else toast(`${autoNote(autoWhy.value)} ${reloadHint()}`)
           }
         }, RELOAD_AFTER_LOAD_MS)
       }
@@ -1094,6 +1096,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   async function readGameFilter () {
     try {
       gameFilter.value = await hostRequest('game-filter', {})
+      // The game loaded it, so it's in its list.
+      const { name, loaded } = gameFilter.value
+      if (name && loaded) listed(`${stem(name)}.filter`)
     } catch {}
   }
   // The game's config file is only rewritten now and then, so after we've
@@ -1493,7 +1498,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(doc.value, header()) })
       // A file the game hasn't listed yet: "/itemfilter" would fail with
       // "Failed to load Item Filter" until its filter list is refreshed.
-      if (res?.created) unlisted.value = name.toLowerCase()
+      if (res?.created) notListed(name)
       if (!behind) forgetGameFile()
       savedEdits.value = written.sig
       cfg().savedBuildSig = written.build
@@ -1518,8 +1523,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       } else {
         netWaitsForReload.value = false
         if (cfg().reloadViaChat) {
-          if (unlisted.value === name.toLowerCase() && res?.created) toast(NEW_FILE_NOTE, { ms: 15000 })
-          else if (opts.auto) holdReload()
+          // Saving again isn't a sign that the game's list was refreshed: the
+          // command waits for Reload now, and the dock card keeps the steps.
+          if (newInGame.value) {
+            holdReload()
+            if (res?.created || opts.reloadNow) tellNewFile()
+          } else if (opts.auto) holdReload()
           else reloadInGame(opts.reloadNow === true)
         }
       }
@@ -1536,17 +1545,38 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
   }
 
-  // The output file this app created since it started: the game may not list
-  // it yet. Only a press sends "/itemfilter" for it (after the refresh).
-  const unlisted = ref<string | null>(null)
+  // Files this app created since it started: the game may not list them yet.
+  // Only a Reload press sends "/itemfilter" for one, and only once you've been
+  // told about the refresh it needs first.
+  const unlisted = ref<Array<{ file: string, told: boolean }>>([])
+  const unlistedFile = (name: string) => unlisted.value.find(u => u.file === name.toLowerCase())
+  function listed (name: string) {
+    if (unlistedFile(name)) unlisted.value = unlisted.value.filter(u => u.file !== name.toLowerCase())
+  }
+  function notListed (name: string) {
+    listed(name)
+    unlisted.value = [...unlisted.value, { file: name.toLowerCase(), told: false }]
+  }
+  // The file we save to is one of them.
+  const newInGame = computed(() => unlistedFile(outputName(cfg())) != null)
+  function tellNewFile () {
+    const file = unlistedFile(outputName(cfg()))
+    if (file) file.told = true
+    toast(NEW_FILE_NOTE, { ms: 15000 })
+  }
   const NEW_FILE_NOTE = 'Saved as a new filter file. The game only sees new filters after a refresh: in Options › Game, press the refresh button by the item filter list, then press Reload now.'
 
   // One chat command, sent because you pressed something. Unless forced,
   // reloadWhenSafe holds it outside town/hideout until you press Reload now.
   function reloadInGame (force = false) {
-    if (unlisted.value != null && unlisted.value === outputName(cfg()).toLowerCase()) {
-      if (!force) return
-      unlisted.value = null
+    const fresh = unlistedFile(outputName(cfg()))
+    if (fresh) {
+      if (!force || !fresh.told) {
+        holdReload()
+        if (force) tellNewFile()
+        return
+      }
+      listed(fresh.file)
     }
     if (!force && cfg().reloadWhenSafe && inSafeZone.value !== true) {
       holdReload()
@@ -1589,7 +1619,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
       // A new file: the game can't load it until its filter list is refreshed.
-      return { name, level, created: res?.created === true, leagueStart: start }
+      // Exported again before that refresh, it still can't.
+      if (res?.created) notListed(name)
+      return { name, level, created: unlistedFile(name) != null, leagueStart: start }
     } catch (e) {
       toast(`Couldn't save the offline copy: ${(e as Error).message}`)
       return null
@@ -1849,6 +1881,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     areaLevel,
     inSafeZone,
     pendingReload,
+    newInGame,
     outputSaved,
     gameFileDoc,
     gameFileOld,

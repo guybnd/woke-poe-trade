@@ -358,10 +358,9 @@ export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 
 // PoE 2's own defaults over the rows' (Guy 2026-12-15): white at -10, and
 // magic's drop tiers the same as rare's. PoE 1 keeps the rows'.
-// Item level 65 to 80 counts 0: PoE 2's early maps drop it (its top is 82).
-// Rank 1 x12 and rank 3 x1.2 put Guy's Strictness rule (2026-12-15, below
-// POE2_LADDER) in reach of one line per level.
-export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
+// Base ranks and item levels are Guy's own tuning (2026-12-23): rank 1 +24,
+// rank 2 +15, rank 3 +3; item level 65 to 74 -8, 75 to 80 -5, 82 +10.
+export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 0.5743, i75: 0.7071, i86: 2, r1: 5.278, r2: 2.828, r3: 1.2 }
 
 export function defaultWeights (): WeightSettings {
   const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
@@ -370,7 +369,7 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 11
+export const WEIGHTS_V = 12
 // Rows pinned in a fresh config: an extra socket always shows (v10).
 export const ALWAYS_DEFAULT: readonly WeightKey[] = ['xsock']
 
@@ -418,14 +417,15 @@ const pts = (x: number) => 10 * Math.log2(x)
 // Strict shows rank 2 and up at any drop tier, rank 3 from Tier 3, any rank
 // at Tier 4 and 5; Very strict (Guy 2026-12-17: the step from Strict was too
 // big) shows rank 1 and up at any tier, rank 2 from Tier 2, rank 3 at Tier 4
-// and 5. Uber starts where Very strict did.
+// and 5. Uber starts where Very strict did. Guy 2026-12-23: Very strict's line
+// at 25, with the lower base ranks and item levels in POE2_MULT.
 // rare-stages.test.ts checks it.
 const POE2_LADDER: ReadonlyArray<readonly [number | null, number, number, number]> = [
   [-10, 20, 40, 70],
   [0, 25, 44, 70],
   [10, 30, 47, 70],
   [15, 34, 50, 70],
-  [24, 45, 58, 75],
+  [25, 45, 58, 75],
   [34, 50, 62, 78],
   [null, 55, 66, 80]
 ]
@@ -588,13 +588,17 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
   if (isPoe2Loot() && w?.mult && !((w.v ?? 0) >= 11)) {
     for (const k of Object.keys(POE2_MULT) as WeightKey[]) if (mult[k] === POE1_DFLT[k]) mult[k] = POE2_MULT[k]!
   }
+  // v12 (Guy 2026-12-23): Very strict's line went up a point in PoE 2. A line
+  // dragged one point up (+25 there) is that new default, so the drag goes, once.
+  let need = ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need
+  if (isPoe2Loot() && w?.lineV === 1 && !((w.v ?? 0) >= 12) && Math.round(pts(need) - REF[0]) === 1) need = d.need
   for (const k of [...MARK_ROWS, ...ID_ROWS]) mult[k] = Math.max(1, mult[k])
   for (const row of ORDERED_ROWS) for (let i = 1; i < row.length; i++) mult[row[i]] = Math.max(mult[row[i]], mult[row[i - 1]])
   return {
     // v9 (Guy 2026-12-15): Rare weights on for every saved config, once; it
     // only decides gear of item level 68 and up (65 in PoE 2), past the campaign.
     on: typeof w?.on === 'boolean' ? w.on || once(9) : false,
-    need: ok(w?.need, SAVED_NEED_MIN, SAVED_NEED_MAX) ? w.need : d.need,
+    need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
     // v10: a saved config pins Extra socket once, as a fresh one does.
