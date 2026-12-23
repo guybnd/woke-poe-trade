@@ -1,7 +1,7 @@
 <template>
   <!-- A look swatch: the text is a sample of what the rule catches. A row that is one item puts the item tooltip around it. -->
   <span :class="$style.wrap" data-label-preview data-no-item-tip="a filter label's look; its text is a sample, the row around it carries the item">
-    <span :class="[$style.label, { [$style.hidden]: visibility === 'Hide' }]" :style="labelStyle">{{ text }}</span>
+    <span data-layout-ok="a filter label at the size the filter gives it in game" :class="[$style.label, { [$style.hidden]: visibility === 'Hide' }]" :style="labelStyle">{{ text }}</span>
     <span v-if="extras && visibility !== 'Hide'" :class="$style.extras">
       <span v-if="style.effect" :title="`Beam: ${style.effect.color}${style.effect.temp ? ' (temporary)' : ''}`" :class="$style.beam" :style="{ background: poeColour(style.effect.color) }" />
       <span v-if="style.icon" :title="`Minimap: ${style.icon.color} ${style.icon.shape}`" :style="{ color: poeColour(style.icon.color) }">{{ shapeGlyph(style.icon.shape) }}</span>

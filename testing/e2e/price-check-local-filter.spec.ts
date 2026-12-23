@@ -1,7 +1,7 @@
 // A tighter stat range filters the listings already loaded, with no new trade
 // search; a wider one keeps them, dimmed, until you search again.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -50,7 +50,7 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '30')
   const listings = panel.locator('.w-pc-table tbody tr[data-item-tip]')
   await expect(listings).toHaveCount(20)

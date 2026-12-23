@@ -2,7 +2,7 @@
 // magic bases with its mods (to craft or recombine), and the chip turns amber
 // when Magic can't match the ticked prefixes and suffixes.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 import { poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -199,7 +199,7 @@ test('PoE 1 rare map: the chip is there and searches Normal', async ({ overlay }
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await overlay.snap('poe1 map rarity chip')
   const before = searches.length
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(before)
   expect(searches.at(-1)?.query.filters.type_filters?.filters.rarity?.option).toBe('normal')
 })

@@ -3,7 +3,7 @@
 // under a "Trade site wait" strip that counts down and searches again by
 // itself at 0. The toolbar says the count once. PoE 1 and PoE 2.
 import type { Locator, Page, Route } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const SLOW = { timeout: 20_000 }
@@ -74,7 +74,7 @@ test('PoE 1: a refused search keeps the listings under a wait strip that searche
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(12, SLOW)
   const count = panel.locator('[data-listing-count]')

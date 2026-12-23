@@ -12,7 +12,7 @@
       <button type="button" :class="$style.ownReset" title="Back to the filter's ranks for all of these" @click="config.presets.weights.ranks = Object.fromEntries(Object.entries(config.presets.weights.ranks).filter(([n]) => !isGearRank(n)))"><i class="fas fa-rotate-left" /> All</button>
     </div>
 
-    <div :class="$style.bar">
+    <div :class="$style.bar" data-layout-ok="with bases picked, the bulk buttons wrap under the search in a narrow editor (flex-wrap)">
       <WField v-model="search" placeholder="Find a base…" style="width: 10rem;" aria-label="Find a base" />
       <span class="w-seg" data-gear-defences>
         <button type="button" :aria-pressed="!def" title="Every armour" @click="def = null">All</button>

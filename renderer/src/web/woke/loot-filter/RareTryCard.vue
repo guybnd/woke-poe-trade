@@ -13,7 +13,7 @@
 
     <ScoreRuler :pts="shownPts" :line="tried.line" :loud="tried.loud" :step="shownStep" drag @drag="dragTo" @drop="dropAt" />
 
-    <div :class="$style.ranks" role="group" aria-label="Base rank">
+    <div :class="$style.ranks" role="group" aria-label="Base rank" data-layout-ok="seven ranks wrap to a second line in the narrow card (flex-wrap)">
       <span class="text-xs w-dim">Base rank</span>
       <button v-for="r in tried.ranks" :key="r.key" type="button" :class="$style.lane" :aria-pressed="r.key === shownRank" :style="{ '--dot': STEP_CSS[r.step] }"
         :title="`${WEIGHT_LABEL[r.key]}: ${STEP_SHORT[r.step]} (${pointsText(r.pts)})`" :data-rare-try-rank="r.key" @click="setRank(r.key)">{{ WEIGHT_LABEL[r.key] }}</button>

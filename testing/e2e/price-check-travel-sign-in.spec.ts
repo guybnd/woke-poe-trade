@@ -4,7 +4,7 @@
 // dim door that opens sign-in; with it off, nothing changes.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -72,7 +72,7 @@ test('PoE 1: reader off, signed out: no door at all, as before', async ({ overla
   await overlay.boot()
   const panel = overlay.widget('price-check')
   await overlay.copyItem('items/rare-body-armour-es.txt')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(4)
   await expect(panel.locator('.w-pc-travel')).toHaveCount(0)
 })
@@ -85,7 +85,7 @@ test('PoE 1: reader on, signed out: merchant rows get a sign-in door', async ({ 
   const panel = overlay.widget('price-check')
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await overlay.copyItem('items/rare-body-armour-es.txt')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(rows).toHaveCount(4)
   const doors = panel.locator('[data-travel-sign-in]')
   await expect(doors).toHaveCount(3)

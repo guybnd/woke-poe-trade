@@ -4,7 +4,7 @@
 // shows on the button. PoE 1 and PoE 2.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -68,7 +68,7 @@ test('PoE 1: Load more under the last listing adds 20 per click, then names the 
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '20', SLOW)
   await expect(count).toHaveAttribute('data-found', String(TOTAL))
@@ -110,7 +110,7 @@ test('PoE 1: a trade wait stops Load more and counts down on the button', async 
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '20', SLOW)
   // From the next fetch on, the trade site says its window is full.
@@ -134,7 +134,7 @@ test('PoE 1: a page that failed to load is asked for again by Load more, with no
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '10', SLOW)
   const row = moreRow(panel)
@@ -152,7 +152,7 @@ test('the sticky Yours row is solid: listings never show through it', async ({ o
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-shown', '20', SLOW)
   // The row's class is shared with the your-unit span; only the span is see-through.
   const opacity = await panel.locator('.w-pc-table tbody').evaluate((body) => {

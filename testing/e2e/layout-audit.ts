@@ -42,9 +42,10 @@ export const gateKey = (rule: string, widget: string | null, where: string) =>
   normalizeGateKey(`${rule} | ${widget ?? 'page'} | ${where}`)
 
 // Classes that only say what state a box is in (folded open, unsaved edits,
-// the row picked) come and go with timing, so a key leaves them out; and
+// the row picked, results from before the last change) come and go with
+// timing, so a key leaves them out; and
 // widget ids vary. The harness puts the baseline's lines through it too.
-const STATE_CLASS = /\.(\$(open|dirtyFrame|hidden|sel|cur|zoomed)|undefined)(?=[.\s]|$)/g
+const STATE_CLASS = /\.(\$(open|dirtyFrame|hidden|sel|cur|zoomed)|w-pc-results-stale|undefined)(?=[.\s]|$)/g
 export const normalizeGateKey = (key: string) =>
   key.replace(/#widget-\d+/g, '#widget').replace(STATE_CLASS, '')
 

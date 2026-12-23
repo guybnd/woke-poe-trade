@@ -3,7 +3,7 @@
 // tooltips dropped together compare, the lines the other lacks lit. Both games.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -48,7 +48,7 @@ test('PoE 1: Alt over a listing number shows how it is made', async ({ overlay }
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const rows = panel.locator('.w-pc-table tbody tr')
   await expect(rows.nth(1)).toBeVisible(SLOW)
   // Mind Thirst (no quality): Physical Damage 158-304 from 53-98, added and increased.

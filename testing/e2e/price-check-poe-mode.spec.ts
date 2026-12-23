@@ -1,7 +1,7 @@
 // Price check "Tooltip lines" filter layout (Settings > Price check > Filter layout), the default.
 // Rows is the window as it was; Tooltip lines draws unpicked mods as tooltip lines in the game's colours,
 // and a picked one as the usual row with boxes.
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -147,7 +147,7 @@ test('PoE mode: a fractured item\'s fractured mod leads with its "fractured" chi
   await expect(chip).toHaveText('fractured')
   await expect(chip).toBeVisible()
   await expect(chip).toHaveClass(/\bon\b/)
-  await win.locator('.btn.w-pc-primary').click()
+  await pressSearch(win)
   await expect.poll(() => fakeApp.requests.some(r => r.url.includes('/api/trade/search') && r.body.includes('fractured.stat_'))).toBe(true)
   await overlay.snap('poe mode fractured only')
   // A click switches it back to any copy: struck through, the row still ticked.
@@ -183,7 +183,7 @@ test('PoE mode: the catalyst Q tag shows on picked rows and unpicked lines, and 
   await overlay.snap('poe mode catalyst tag')
   // Not a mouse click: the mouse coming over Search from the lines searches on
   // its own and takes the button away, so a slow click then waited for it.
-  await win.locator('.btn.w-pc-primary').dispatchEvent('click')
+  await pressSearch(win)
   await expect.poll(() => fakeApp.requests.some(r => r.url.includes('/api/trade/search') && r.body.includes('pseudo_jewellery_attribute_quality'))).toBe(true)
 })
 

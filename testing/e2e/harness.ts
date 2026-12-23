@@ -11,7 +11,7 @@
 // `overlay` is the overlay page in Chromium, booted with a given config.
 import { ALL_NEWS as NEWS } from './news-all'
 import { test as base, expect } from '@playwright/test'
-import type { Page, TestInfo } from '@playwright/test'
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -117,6 +117,7 @@ export class Overlay {
   private ninjaDoneAt = 0
   // No price check yet since this boot (see copyItem).
   private firstCheck = true
+  private slowCpu?: CDPSession
 
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
     page.on('pageerror', (e) => {
@@ -227,6 +228,13 @@ export class Overlay {
   // and waits until it has connected and sent its hotkeys to the app.
   async boot (opts: BootOptions = {}) {
     await this.auditReady
+    // WOKE_TEST_CPU=6 runs the page six times slower, to look for tests that
+    // only fail on a busy machine.
+    const slow = Number(process.env.WOKE_TEST_CPU)
+    if (slow > 1) {
+      this.slowCpu ??= await this.page.context().newCDPSession(this.page)
+      await this.slowCpu.send('Emulation.setCPUThrottlingRate', { rate: slow })
+    }
     // WOKE_UI_ART=poe1|poe2|simple runs a test in that UI style, to look over each.
     const art = process.env.WOKE_UI_ART
     if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
@@ -541,5 +549,15 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     await fakeApp.signOut()
   }
 })
+
+// Presses a price check's Search without moving the mouse. The mouse coming
+// onto the Search row from the filters searches at once (hover to search), so
+// on a busy machine the results replaced the button mid-click and the click
+// then waited 45 s for it. poe2-price-check.spec.ts clicks it for real.
+export async function pressSearch (scope: Locator) {
+  const button = scope.getByRole('button', { name: 'Search', exact: true })
+  await expect(button).toBeEnabled()
+  await button.dispatchEvent('click')
+}
 
 export { expect }
