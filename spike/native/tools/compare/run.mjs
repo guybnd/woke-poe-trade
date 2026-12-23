@@ -1,6 +1,7 @@
 // Both apps, the same key presses on the same items, in alternating starts.
 //   node run.mjs <today's exe> <native exe> <press exe> <items folder> <out folder> [rounds] [passes] [variants]
-// The short run, only to see which app is faster: `2 1 today,native` with COMPARE_REST=8000.
+// The short run, only to see that it works: `2 1 today,native` with COMPARE_REST=8000.
+// Decide on the `-still` pairs: without fades, which are a choice in either app.
 // Each app keeps its own data in the out folder: no real profile is read or
 // written. Neither asks the trade site anything (searching by itself is off).
 // It takes the keyboard, the mouse and the clipboard. PoE must be closed and the
@@ -12,7 +13,7 @@ import path from 'node:path'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 
 const [today, native, presser, items, out] = process.argv.slice(2, 7).map(p => path.resolve(p))
-const rounds = +(process.argv[7] ?? 3), passes = +(process.argv[8] ?? 3)
+const rounds = +(process.argv[7] ?? 4), passes = +(process.argv[8] ?? 2)
 const variants = (process.argv[9] ?? 'today,native,today-gpu,native-still,today-still,today-gpu-still').split(',')
 // How long an app has been up before its first check, ms.
 const rest = process.env.COMPARE_REST ?? '20000'
@@ -59,17 +60,19 @@ async function setUp (game, gpu) {
 }
 
 class InUse extends Error {}
+let ended = 0
 function press (variant, game, round, band, word = 'measure') {
   const [app, ...how] = variant.split('-'), still = how.includes('still'), gpu = how.includes('gpu')
   const cmd = app === 'today'
     ? [today, '--no-updates', ...(still ? ['--force-prefers-reduced-motion'] : [])]
     : [native, '--log', '--title', TITLES[game]]
-  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
+  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
   const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : rest, '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
+  ended = Date.now()
   for (const l of (r.stdout + r.stderr).split('\n')) if (l.trim() && (!l.startsWith('  app:') || /steps:|copied/.test(l))) say(l.trim().startsWith('{') ? l.trim() : `${variant} ${game}: ${l.trim()}`)
-  if (r.status === 5) throw new InUse('Another window came to the front: stopped.')
-  const launch = r.stdout.match(/first check on screen (\d+) ms/)
+  if (r.status === 5) throw new InUse(`The PC was in use: stopped. ${r.stdout.match(/^(in front:|the mouse).*/m)?.[0] ?? 'The stand-in lost the front.'}`)
+  const launch = r.stdout.match(/first check readable (\d+) ms/)
   if (word === 'launch') say(JSON.stringify({ app: variant, game, round, launch: launch ? +launch[1] : null }))
   return r.stdout.match(/^band (\d+) (\d+)/m)?.slice(1).map(Number)
 }
@@ -110,19 +113,20 @@ log.end()
 await new Promise(resolve => log.on('close', resolve))
 
 const rows = fs.readFileSync(path.join(out, 'checks.ndjson'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l))
-const at = (l, p) => { const s = l.slice().sort((a, b) => a - b); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * p))]) : '-' }
-const table = [machine, note, '| Game | App | Checks | Count (not shown) | First pixel | Readable: middle, 9 of 10, slowest | Last pixel: middle, 9 of 10, slowest |', '|---|---|---|---|---|---|---|']
+const at = (l, p) => { const s = l.slice().sort((a, b) => a - b), v = s[Math.min(s.length - 1, Math.floor(s.length * p))]; return !s.length ? '-' : v === Infinity ? 'never' : Math.round(v) }
+const table = [machine, note, '| Game | App | Checks | Count (not shown, not clean before) | Readable: middle, 9 of 10, slowest | Last pixel: middle, 9 of 10, slowest | Frames a second |', '|---|---|---|---|---|---|---|']
 const KINDS = [['first after start', r => r.n === 1], ['an item\'s first time', r => r.n > 1 && r.pass === 0], ['seen before', r => r.pass > 0]]
 for (const game of Object.keys(TITLES)) for (const [kind, is] of KINDS) for (const v of variants) {
-  const all = rows.filter(r => r.item && r.game === game && r.app === v && is(r)), l = all.filter(r => r.shown)
-  const three = k => { const x = l.map(r => r[k]); return `${at(x, 0.5)}, ${at(x, 0.9)}, ${at(x, 1)}` }
-  table.push(`| ${game} | ${v} | ${kind} | ${l.length} (${all.length - l.length}) | ${at(l.map(r => r.first), 0.5)} | ${three('readable')} | ${three('last')} |`)
+  const all = rows.filter(r => r.item && r.game === game && r.app === v && is(r))
+  // One that never showed is the slowest, not left out.
+  const three = k => { const x = all.map(r => r.shown ? r[k] : Infinity); return `${at(x, 0.5)}, ${x.length < 20 ? '-' : at(x, 0.9)}, ${at(x, 1)}` }
+  table.push(`| ${game} | ${v} | ${kind} | ${all.length} (${all.filter(r => !r.shown).length}, ${all.filter(r => !r.clean).length}) | ${three('readable')} | ${three('last')} | ${at(all.filter(r => r.shown).map(r => r.looks / Math.max(1, (r.last + 400) / 1000)), 0.5)} |`)
 }
-table.push('', '| Game | App | Launch to first check: middle, slowest | Private MB at rest | after the checks | Working set at rest | after |', '|---|---|---|---|---|---|---|')
+table.push('', '| Game | App | Launch to a readable check: middle, slowest (count) | Private MB at rest | after the checks |', '|---|---|---|---|---|')
 for (const game of Object.keys(TITLES)) for (const v of variants) {
-  const mine = rows.filter(r => r.game === game && r.app === v && r.round > 0), l = mine.filter(r => r.launch).map(r => r.launch)
+  const mine = rows.filter(r => r.game === game && r.app === v && r.round > 0), l = mine.filter(r => 'launch' in r).map(r => r.launch ?? Infinity)
   const mb = (when, k) => at(mine.filter(r => r.memory === when).map(r => r[k]), 0.5)
-  table.push(`| ${game} | ${v} | ${at(l, 0.5)}, ${at(l, 1)} | ${mb('rest', 'private')} | ${mb('after', 'private')} | ${mb('rest', 'working')} | ${mb('after', 'working')} |`)
+  table.push(`| ${game} | ${v} | ${at(l, 0.5)}, ${at(l, 1)} (${l.length}) | ${mb('rest', 'private')} | ${mb('after', 'private')} |`)
 }
 fs.writeFileSync(path.join(out, 'table.md'), table.join('\n') + '\n')
 console.log(table.join('\n'))
