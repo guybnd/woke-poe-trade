@@ -575,14 +575,16 @@ impl Panel {
         if t.twice { count += 40. }
         count += t.marks;
         let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
+        // Short of room, the two widest give some, on every line alike, so the time stays in.
+        let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(px(w - less));
         let mut d = div().flex().items_center().w_full().h(px(24.))
-            .child(slot(price, first)).child(slot(count, second));
+            .child(give(price, if t.any_yours { 28. } else { 0. }, first)).child(give(count, if t.tags { 28. } else { 0. }, second));
         for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
             if on { d = d.child(slot(NUMBER, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
         d.children(stats.into_iter().map(|s| slot(STAT, s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
-            .child(div().flex_1().h_full().flex().items_center().justify_end().child(last))
+            .child(div().flex_1().min_w(px(54.)).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
