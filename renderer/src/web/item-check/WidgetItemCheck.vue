@@ -53,7 +53,7 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, inject, ref, watch } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard, ParsedItem } from '@/parser'
 import { registerActions } from './hotkeyable-actions'
@@ -62,14 +62,21 @@ import type { Anchor } from '../overlay/widgets'
 
 import Widget from '../overlay/Widget.vue'
 import ItemInfo from './ItemInfo.vue'
-import WokeMapVerdictCard from '@/web/woke/map-mods/MapVerdictCard.vue'
-import ItemLookup from '@/web/woke/item-lookup/ItemLookup.vue'
 import { lookupRequest as lookup } from '@/web/woke/item-lookup/lookup'
 import { wokeMapCheck, ensureMapModsConfig, isMapLike as wokeIsMapLike } from '@/web/woke/map-mods/check'
 import { isModuleAllowed } from '@/web/woke/modules'
+import { whenIdle } from '@/web/woke/shared/perf'
 import { isPoe2Data } from '@/assets/data'
 // PoE 2 waystones have their own card (Alt+M), not this hint.
 const isPoe2 = isPoe2Data()
+
+// woke: kept out of the startup JS, and loaded once the overlay is idle so the
+// first card doesn't wait for its code.
+const loadVerdict = () => import('@/web/woke/map-mods/MapVerdictCard.vue')
+const loadLookup = () => import('@/web/woke/item-lookup/ItemLookup.vue')
+const WokeMapVerdictCard = defineAsyncComponent(loadVerdict)
+const ItemLookup = defineAsyncComponent(loadLookup)
+whenIdle(() => { Promise.all([loadVerdict(), loadLookup()]).catch(() => {}) })
 
 const props = defineProps<{
   config: ItemCheckWidget

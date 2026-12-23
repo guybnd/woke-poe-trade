@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { JEWEL_IDS, Timeless } from '@/web/woke/megalo/timeless/engine'
+import { JEWELS, JEWEL_IDS, Timeless } from '@/web/woke/megalo/timeless/engine'
 import type { JewelId, TimelessFile } from '@/web/woke/megalo/timeless/engine'
 import { rank, rollPart, rolledLines, scan, seededTypes, statOptions } from '@/web/woke/megalo/timeless/find'
 import { ABYSS, TIMELESS } from '@/web/woke/related-family/conquest'
@@ -63,7 +63,7 @@ describe('the stats to pick from', () => {
   it('fills in every roll, whichever way round or in what unit the text has it', () => {
     for (const jewel of JEWEL_IDS) {
       for (const which of ['skills', 'adds'] as const) {
-        for (const type of [1, 2, 3] as const) {
+        for (const type of [1, 2, 3, 5] as const) {
           for (const row of t.pool(which, jewel, type).rows) {
             const lines = rolledLines({ row, rolls: row.stats.map(s => s[2]) })
             expect(lines.join(), row.id).not.toMatch(/\([\d.]+-/)
@@ -80,6 +80,97 @@ describe('the stats to pick from', () => {
     expect(rolledLines({ row: blind, rolls: [-18] })).toEqual(['Enemies Blinded by you have 18% reduced Critical Strike Chance'])
     expect(rollPart({ row: blind, rolls: [-20] })).toBe(1)
     expect(rollPart({ row: blind, rolls: [-15] })).toBe(0.75)
+  })
+})
+
+describe("Zorath's jewel", () => {
+  const file = JSON.parse(readFileSync(join(data, 'tree/timeless.json'), 'utf8')) as TimelessFile
+  const links = new Map(file.nodes.map(n => [n[0], n[3]]))
+  const full = JSON.parse(readFileSync(join(data, 'tree/passive-tree.json'), 'utf8')) as { nodes: Array<[number, number, number, string, string, string[], number[]]> }
+  const starts = new Map(full.nodes.filter(n => n[3] === 'start').map(n => [n[0], new Set(n[6])]))
+  for (const n of full.nodes) for (const to of n[6]) starts.get(to)?.add(n[0])
+  const [, shadow, , notables] = file.asc!.find(a => a[0] === 'Assassin')!
+  const OPPORTUNISTIC = idOf('Opportunistic')
+  // The shortest way over the whole tree from a socket to the Shadow's start.
+  const from = new Map([[SOCKET, 0]])
+  const ascendancy = new Set(full.nodes.filter(n => t.ascendancy([n[0]])).map(n => n[0]))
+  for (const id of from.keys()) for (const n of links.get(id)!) if (!from.has(n) && !ascendancy.has(n)) from.set(n, id)
+  const way = [...starts.get(shadow)!].filter(id => from.has(id)).map(id => {
+    const out = [id]
+    while (out[out.length - 1] !== SOCKET) out.push(from.get(out[out.length - 1])!)
+    return out
+  }).sort((a, b) => a.length - b.length)[0].slice(0, -1)
+
+  it('changes one ascendancy notable, picked as the game does', () => {
+    // Seen in game: Path of Building's issue 10584.
+    expect(t.ascendancyPick('Assassin', 6696)).toBe(OPPORTUNISTIC)
+    expect(t.result('zorath', OPPORTUNISTIC, 6696)!.skill!.row.name).toBe('From Below')
+    // Path of Building's table.
+    const names = (asc: string) => [100, 101, 8000].map(seed => tree.nodes.find(n => n[0] === t.ascendancyPick(asc, seed))![4])
+    expect(names('Juggernaut')).toEqual(['Unbreakable', 'Unbreakable', 'Unbreakable'])
+    expect(names('Deadeye')).toEqual(['Occupying Force', 'Focal Point', 'Gathering Winds'])
+    expect(names('Saboteur')).toEqual(['Chain Reaction', 'Born in the Shadows', 'Born in the Shadows'])
+    expect(names('Luminary')).toEqual(['Noble Blood', 'Noble Blood', 'Noble Blood'])
+    // Its notables all give a choice or a point.
+    expect(t.ascendancyPick('Ascendant', 100)).toBeNull()
+  })
+
+  it('leaves ascendancy notables alone on every other jewel', () => {
+    for (const jewel of JEWEL_IDS) if (jewel !== 'zorath') expect(t.result(jewel, OPPORTUNISTIC, JEWELS[jewel].min), jewel).toBeNull()
+  })
+
+  it("follows the build's own passives to its class's start", () => {
+    const taken = new Set([SOCKET, ...way, notables[0], DEFLECTION])
+    expect(t.ascendancy(taken)).toBe('Assassin')
+    expect(t.ascendancy([...way, SOCKET, DEFLECTION])).toBeNull()
+    const got = t.path(SOCKET, taken, starts)!
+    expect(got.way).toHaveLength(way.length)
+    expect(got.way.every(id => taken.has(id))).toBe(true)
+    expect(got.tie).toBe(false)
+    // Every passive taken: the same length, and it says when there's more than one such way.
+    const all = t.path(SOCKET, new Set([...full.nodes.map(n => n[0]).filter(id => !ascendancy.has(id)), notables[0]]), starts)!
+    expect(all.way).toHaveLength(way.length)
+    expect(all.tie).toBe(true)
+  })
+
+  // A tree of its own: socket 1, start 9 beside 4 and 5, start 8 beside 2.
+  const small = (links: Array<[number, number]>, asc: TimelessFile['asc'] = []) => {
+    const ids = [...new Set(links.flat())]
+    return new Timeless({ ...file, asc, nodes: ids.map(id => [id, id === 6 || id === 7 ? 0 : 2, 5, links.flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : [])]) } as TimelessFile)
+  }
+  const near = new Map([[9, new Set([4, 5])], [8, new Set([2])]])
+
+  it('says when two ways are as short, whether they meet again or not', () => {
+    const go = (links: Array<[number, number]>) => small(links).path(1, new Set([1, 2, 3, 4, 5, 9]), near)
+    expect(go([[1, 2], [2, 4]])).toEqual({ way: [4, 2], tie: false })
+    expect(go([[1, 2], [1, 3], [2, 4], [3, 4]])).toMatchObject({ tie: true })
+    expect(go([[1, 2], [2, 4], [2, 5]])).toMatchObject({ tie: true })
+  })
+
+  it("goes to the build's own class, not the nearest start", () => {
+    const t = small([[1, 2], [2, 3], [3, 4]])
+    expect(t.path(1, new Set([1, 2, 3, 4, 9]), near)!.way).toEqual([4, 3, 2])
+    // A character's passives leave the start out: its class says which.
+    expect(t.path(1, new Set([1, 2, 3, 4]), near, 9)!.way).toEqual([4, 3, 2])
+    expect(t.path(1, new Set([1, 2, 3, 4]), near)!.way).toEqual([2])
+  })
+
+  it("never goes through the ascendancy, as an Ascendant's Path of the… would", () => {
+    const t = small([[1, 2], [2, 3], [3, 4], [6, 7], [7, 1], [7, 4]], [['X', 9, 6, []]])
+    expect(t.ascendancy([7])).toBe('X')
+    expect(t.hasPicks('X')).toBe(false)
+    expect(t.path(1, new Set([1, 2, 3, 4, 6, 7]), near)!.way).toEqual([4, 3, 2])
+  })
+
+  it('counts the ascendancy notable only when the build takes it', async () => {
+    const below = statOptions(t, 'zorath').find(o => o.name === 'From Below')!
+    expect(below.types).toEqual([5])
+    const ask = { jewel: 'zorath' as const, socket: SOCKET, keys: [below.key], ascendancy: 'Assassin' }
+    const got = (await scan(t, { ...ask, nodes: [...way, OPPORTUNISTIC] }))!
+    expect(got.get(6696 - 100)!.map(h => h.node)).toEqual([OPPORTUNISTIC])
+    expect((await scan(t, { ...ask, nodes: way }))!.size).toBe(0)
+    // Seeds that leave it alone: none of them gives the stat.
+    expect(rank('zorath', got, [{ weight: 100 }], 6696, seed => t.ascendancyPick('Assassin', seed) !== OPPORTUNISTIC)).toMatchObject({ seeds: [], mine: { rank: null, seed: { score: 100 } } })
   })
 })
 
@@ -115,6 +206,15 @@ describe('ranking the seeds', () => {
     for (const h of hits.filter(h => h.lines.length === 1)) expect(h.part).toBeCloseTo(Number(/\d+/.exec(h.lines[0])![0]) / 12, 5)
   })
 
+  it('counts a small passive\'s roll for less than a notable\'s bigger one', async () => {
+    const life = statOptions(t, 'zorath').find(o => /to maximum Life$/.test(o.lines[0]) && o.types.length > 1)!
+    expect(life.lines).toEqual(['+(9-30) to maximum Life'])
+    const got = (await scan(t, { jewel: 'zorath', socket: SOCKET, nodes: ring, keys: [life.key] }))!
+    const hits = [...got.values()].flat().filter(h => h.lines.length === 1)
+    expect(hits.length).toBeGreaterThan(0)
+    for (const h of hits) expect(h.part).toBeCloseTo(Number(/\d+/.exec(h.lines[0])![0]) / 30, 5)
+  })
+
   it('stops when the answer is no longer wanted', async () => {
     expect(await scan(t, { jewel: 'vaal', socket: SOCKET, nodes: ring, keys: [option('vaal', /Fire Damage/).key] }, () => false)).toBeNull()
   })
@@ -130,6 +230,8 @@ describe('the trade search', () => {
       stats: [{ type: 'count', value: { min: 1 }, filters: [16338, 17960].map(n => ({ id: 'explicit.pseudo_timeless_jewel_kaom', value: { min: n, max: n }, disabled: false })) }],
       filters: { trade_filters: { filters: { price: { max: 5, option: 'divine' } } } }
     })
+    expect(readSeed(['Binding 6696 souls to phylacteries to sustain Zorath'], 'zorath')).toBe(6696)
+    expect(seedQuery({ jewel: 'zorath', conquerors: ['zorath'], seeds: [6696] })).toMatchObject({ name: 'Reclaimed Malevolence', type: 'Assembled Eye Jewel', stats: [{ filters: [{ id: 'explicit.pseudo_timeless_jewel_zorath' }] }] })
     expect(seedQuery({ jewel: 'tecrod', conquerors: ['tecrod'], seeds: [300] }).type).toBe('Murderous Eye Jewel')
   })
 
@@ -153,6 +255,14 @@ describe('the pictures', () => {
   it('every stat you can pick and every conqueror\'s keystone has one', () => {
     for (const jewel of JEWEL_IDS) for (const o of statOptions(t, jewel)) expect(existsSync(picture(o.icon)), `${jewel}: ${o.lines.join()}`).toBe(true)
     for (const l of [...Object.values(TIMELESS).flat(), ...ABYSS]) if (l.keystone && l.name !== 'Zorath') expect(existsSync(picture(file.keystones![l.keystone.name])), l.keystone.name).toBe(true)
+  })
+  it('every ascendancy notable a seed can change has its own', () => {
+    for (const [name, , , ids, art] of file.asc!) {
+      expect(art, name).toHaveLength(ids.length)
+      for (const n of art!) expect(existsSync(picture(n)), name).toBe(true)
+    }
+    const [, , , ids, art] = file.asc!.find(a => a[0] === 'Assassin')!
+    expect(file.art![art![ids.indexOf(idOf('Opportunistic'))]]).toBe('assassinate')
   })
   it('is the right one', () => {
     const stat = (id: string) => file.art![[...file.skills, ...file.adds].find(r => r.stats.length === 1 && file.stats[r.stats[0][0]] === id)!.icon!]

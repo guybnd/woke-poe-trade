@@ -35,6 +35,41 @@ Historic
   return dir
 }
 
+// The same build as an Assassin with Reclaimed Malevolence 6696 (Opportunistic
+// becomes From Below) and nothing but the way from its socket to the Shadow's start.
+const OPPORTUNISTIC = 19083
+const ZORATH_SOCKET = 41263
+function zorathBuild (): string {
+  const file = JSON.parse(fs.readFileSync(path.join(FIXTURES, '../../renderer/public/data/tree/timeless.json'), 'utf8')) as { asc: Array<[string, number, number, number[]]>, nodes: Array<[number, number, number, number[]]> }
+  const [, start, , notables] = file.asc.find(a => a[0] === 'Assassin')!
+  const links = new Map(file.nodes.map(n => [n[0], n[3]]))
+  const all = tree.nodes as unknown as Array<[number, number, number, string, string, string[], number[]]>
+  const beside = new Set(all.flatMap(n => n[0] === start ? n[6] : n[6].includes(start) ? [n[0]] : []))
+  const onTree = new Set(all.filter(n => ['small', 'notable', 'key', 'jewel'].includes(n[3])).map(n => n[0]))
+  const from = new Map([[ZORATH_SOCKET, 0]])
+  let end = 0
+  for (const id of from.keys()) {
+    if (beside.has(id)) { end = id; break }
+    for (const n of links.get(id) ?? []) if (onTree.has(n) && !from.has(n)) from.set(n, id)
+  }
+  const way: number[] = []
+  for (let at = end; at; at = from.get(at)!) way.push(at)
+  const xml = fs.readFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), 'utf8')
+    .replace('className="Witch" ascendClassName="Elementalist"', 'className="Shadow" ascendClassName="Assassin"')
+    .replace('<ItemSet id="1"', `<Item id="9">
+			Rarity: UNIQUE
+Reclaimed Malevolence
+Assembled Eye Jewel
+Implicits: 0
+Binding 6696 souls to phylacteries to sustain Zorath
+		</Item>
+		<ItemSet id="1"`)
+    .replace('<Spec title="Endgame">', `<Spec title="Endgame" nodes="${[...way, start, OPPORTUNISTIC, notables.find(n => n !== OPPORTUNISTIC)].join(',')}"><Sockets><Socket nodeId="${ZORATH_SOCKET}" itemId="9"/></Sockets>`)
+  const dir = tempDir('timeless-zorath')
+  fs.writeFileSync(path.join(dir, 'Juggernaut.xml'), xml)
+  return dir
+}
+
 const build = (dir: string) => ({
   wmType: 'woke-pob-builds',
   wmWants: 'hide' as const,
@@ -207,6 +242,45 @@ test('PoE 1: an Abyss jewel, no build: every passive its seed reaches counts', a
   await expect(tab.locator('[data-qa="timeless-seed"]')).toHaveCount(30, SLOW)
   await expect(tab.locator('[data-qa="timeless-mine"]')).toHaveCount(0)
   await overlay.snap('timeless seeds abyss')
+})
+
+test("PoE 1: Zorath's jewel follows your way to the start, and says which ascendancy notable each seed changes", async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show', tab: 'timeless' }, build(zorathBuild())] })
+  const tab = windowOf(overlay).locator('[data-qa="timeless"]')
+  await expect(tab.locator('[data-qa="timeless-jewel"]')).toHaveAttribute('data-value', 'zorath', SLOW)
+  await expect(tab.locator('[data-qa="timeless-socket"]')).toHaveAttribute('data-value', String(ZORATH_SOCKET))
+  const add = tab.locator('[data-qa="timeless-add"] input, input[data-qa="timeless-add"]').first()
+  await add.fill('from below')
+  await add.press('Enter')
+  await expect(tab.locator('[data-qa="timeless-want"]')).toHaveCount(1)
+  const seeds = tab.locator('[data-qa="timeless-seed"]')
+  await expect(seeds).toHaveCount(30, SLOW)
+  // Only notables your build takes count, so each of these seeds changes one of yours.
+  await expect(seeds.locator('[data-qa="timeless-pick"][data-mine]')).toHaveCount(30)
+  const own = tab.locator('[data-qa="timeless-mine"]')
+  await expect(own).toContainText('6696')
+  await expect(own.locator('[data-qa="timeless-pick"]')).toHaveAttribute('aria-label', 'Opportunistic')
+  await expect.poll(() => tab.locator('[data-qa="timeless-pick"] img, [data-qa="timeless-key"] img').evaluateAll(els => els.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(32)
+  await own.locator('[data-qa="timeless-pick"]').hover()
+  await expect(overlay.page.getByText('Opportunistic becomes From Below')).toBeVisible()
+  await overlay.snap('timeless seeds zorath')
+
+  // Seeds that leave your ascendancy alone can't give it; a stat for the way there they can.
+  await tab.locator('[data-qa="timeless-keep"]').getByText('Keep my ascendancy').click()
+  await expect(tab.locator('[data-qa="timeless-empty"]')).toBeVisible()
+  await tab.locator('[data-qa="timeless-remove"]').click()
+  await add.fill('')
+  await add.click()
+  await tab.locator('[data-qa="timeless-option"]').first().click()
+  await expect(seeds.first()).toBeVisible(SLOW)
+  await expect(seeds.locator('[data-qa="timeless-pick"][data-mine]')).toHaveCount(0)
+  await overlay.snap('timeless seeds zorath kept')
+
+  // A socket your build doesn't reach says so.
+  await tab.locator('[data-qa="timeless-socket"]').click()
+  await overlay.page.getByRole('menuitemcheckbox').last().click()
+  await expect(tab.locator('[data-qa="timeless-empty"]')).toContainText("doesn't reach this socket")
 })
 
 test('PoE 1: picks still save after Settings replaced the whole config', async ({ overlay }) => {

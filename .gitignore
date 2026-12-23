@@ -35,7 +35,7 @@ testing/report
 testing/perf-results
 testing/screens-out
 
-# woke: OCR data fetched for packaging (main/build/fetch-ocr.mjs)
+# woke: OCR files unpacked for packaging (main/build/unpack-ocr.mjs)
 main/build/cv-ocr
 main/build/THIRD_PARTY_NOTICES.txt
 
