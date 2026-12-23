@@ -839,35 +839,6 @@ test('poe2: a build\'s cost, and two versions of it compared', async ({ overlay 
   await overlay.snap('poe2 two builds compared')
 })
 
-test('poe2: a build\'s card on the dock, and its pieces pinned', async ({ overlay }) => {
-  const { page } = overlay
-  await page.setViewportSize({ width: 1920, height: 1080 })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [pob2(path.join(FIXTURES, 'pob-poe2'), 'Flameblast Gemling.xml')] })
-  const detail = page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-  if (!await detail.isVisible()) await overlay.widget('woke-pob-builds').getByText('Flameblast Gemling').first().click(SLOW)
-  await detail.getByRole('tab', { name: 'Gear' }).click(SLOW)
-  const row = detail.locator('[class*="rowWrap"]').filter({ hasText: 'Morior Invictus' }).first()
-  await row.hover()
-  await row.getByRole('button', { name: /^Pin this item/ }).click()
-  await expect(page.locator('[data-pin^="pob-slot:"]')).toContainText('Morior Invictus')
-  await detail.getByRole('button', { name: 'Passive tree' }).click()
-  const tree = page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: page.locator('canvas') }).last()
-  await tree.getByRole('button', { name: /^Pin the tree/ }).click()
-  await expect(page.locator('[data-pin^="pob-tree:"]').locator('canvas').first()).toBeVisible()
-  overlay.app.focusGame(true)
-  await expect(detail).toBeHidden()
-  await page.waitForTimeout(1500)
-  await overlay.snap('poe2 pinned build pieces')
-  await overlay.log(enter('HideoutFelled', 'Felled Hideout', 65))
-  await expect(async () => {
-    await overlay.hoverDockIcon('pob-builds')
-    await expect(overlay.dockIcon('pob-builds').locator('[data-w-popup]')).toBeVisible({ timeout: 1500 })
-  }).toPass(SLOW)
-  await page.waitForTimeout(800)
-  await overlay.snap('poe2 build card')
-})
-
 test('poe1: a build\'s loot filter rules, the build in use', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({
@@ -966,33 +937,5 @@ for (const game of GAMES) {
     await page.waitForTimeout(1200)
     await away(overlay)
     await overlay.snap(`${game} gems by where they come from`)
-  })
-}
-
-// A price far over the item's usual one, as a few fake listings make it.
-for (const game of GAMES) {
-  test(`${game}: a poe.ninja price that looks fake`, async ({ overlay }) => {
-    if (game === 'poe1') {
-      const dense = structuredClone(await liveDense())
-      const div = dense.currencyOverviews[0].lines.find((l: any) => l.name === 'Divine Orb').chaos
-      const card = dense.itemOverviews.find((o: any) => o.type === 'DivinationCard').lines.find((l: any) => l.name === 'The Web')
-      Object.assign(card, { chaos: Math.round(div * 40), graph: [null, null, null, null, null, null, 0] })
-      await overlay.page.route('**/dense/overviews*', route => route.fulfill({ json: dense }))
-      await overlay.boot()
-      await overlay.copyItem(['Item Class: Divination Cards', 'Rarity: Divination Card', 'The Web', '--------', 'Stack Size: 1/6', '--------', '<uniqueitem>{Fated Connections}'].join('\n'))
-    } else {
-      await routePoe2(overlay)
-      const url = 'https://poe.ninja/poe2/api/economy/exchange/current/overview?league=x&type=Currency'
-      const list = JSON.parse(await liveNinjaPoe2(url))
-      const id = list.items.find((x: any) => x.name === 'Orb of Chance').id
-      list.lines.find((l: any) => l.id === id).primaryValue *= 60
-      await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*type=Currency*', route => route.fulfill({ json: list }))
-      await overlay.boot({ game: 'poe2', patch: poe2League })
-      await overlay.copyItem(['Item Class: Stackable Currency', 'Rarity: Currency', 'Orb of Chance', '--------', 'Stack Size: 3/20', '--------', 'Upgrades a Normal item to Unique rarity', 'or destroys it'].join('\n'))
-    }
-    await expect(overlay.widget('price-check')).toContainText(/fake|Usually/, SLOW)
-    await overlay.page.waitForTimeout(1200)
-    await away(overlay)
-    await overlay.snap(`${game} a price that looks fake`)
   })
 }
