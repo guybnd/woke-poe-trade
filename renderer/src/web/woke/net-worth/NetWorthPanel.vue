@@ -357,6 +357,7 @@ import { basketLine, basketSentence, moveCaret, movePct, moveSize } from './bask
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
 import { activeGame } from '../game'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
@@ -784,7 +785,7 @@ const session = computed(() => {
   const ms = s.ms(now.value)
   const divVal = toDiv(sessionChaos.value)
   const tip = `Per hour, ${leftOutText(rateTime())}. ${RATE_TIME_WHERE}`
-  return { div: divVal, ms, maps: s.maps, perHour: ms >= 10 * 60_000 ? divVal / (ms / 3_600_000) : null, spent: sessionSpent.value, tip }
+  return { div: divVal, ms, maps: s.maps, perHour: ratePerHour(divVal, ms, MIN_RATE_MS), spent: sessionSpent.value, tip }
 })
 const gainAt = computed(() => new Map(gainsNow.value.map(g => [g.at, g])))
 // Every refresh's share of profit (spend.ts), worked out in time order.

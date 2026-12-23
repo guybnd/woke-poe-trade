@@ -51,7 +51,7 @@
             <span v-if="run.fights">{{ run.fights }} {{ run.fights === 1 ? 'fight' : 'fights' }}</span>
           </template>
           <span v-if="on.profit" :class="run.profitChaos >= 0 ? 'w-up' : 'w-down'" :title="run.readAt ? `Profit at the last stash read, ${clock(run.readAt)}` : undefined"><WPriceText :text="formatSigned(run.profitChaos, chaosAt(run.divine))" /></span>
-          <span v-if="on.perHour && runRate != null" data-glance-rate :title="leftOutText(time)"><WPriceText :text="formatChaos(runRate, run.divine)" />/h</span>
+          <span v-if="on.perHour && runRate != null" data-glance-rate :title="leftOutText(craftTime(time, run.craft))"><WPriceText :text="formatChaos(runRate, run.divine)" />/h</span>
           <span v-if="on.total" data-glance-total title="Since the run started">{{ hoursText(clockNow - run.startAt) }}</span>
           <span v-if="on.avg && runAvg != null" class="w-dim" data-glance-avg title="Average map time in the run, its last 20 maps at most">avg {{ formatClock(runAvg) }}</span>
         </span>
@@ -102,7 +102,8 @@ import WPriceText from '../ui/WPriceText.vue'
 import { logMechanic } from '../ui/game-icons'
 import { isSkippedArea } from '../shared/skip-areas'
 import { nightRateMs, nightUpTo, playedMs } from './night-rate'
-import { countedMs, leftOutText } from '../shared/rate-time'
+import { countedOrClock, craftTime } from '../shared/per-hour'
+import { leftOutText } from '../shared/rate-time'
 import type { TimeSplit } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 
@@ -181,7 +182,7 @@ const time = computed(() => rateTime())
 // are pressed there) and, while the bar stays out of maps, each minute.
 // `at`: when it was saved (its map count is up to then); `readAt`: the stash
 // read its profit is from.
-interface RunNumbers { name: string, maps: number, fights: number, profitChaos: number, divine: number | null, at: number, startAt: number, lastMapAt?: number, readAt: number | null, time: TimeSplit | null }
+interface RunNumbers { name: string, maps: number, fights: number, profitChaos: number, divine: number | null, at: number, startAt: number, lastMapAt?: number, readAt: number | null, time: TimeSplit | null, craft: boolean }
 const run = shallowRef<RunNumbers | null>(null)
 const recent = useNights()
 type SavedGlance = Partial<RunNumbers> & { league?: string, timeTo?: number }
@@ -198,7 +199,7 @@ function readRun () {
       if (seq !== readSeq) return
       const o = g as SavedGlance | null
       run.value = o && o.league === league && typeof o.profitChaos === 'number' && Number.isFinite(o.profitChaos) && typeof o.maps === 'number'
-        ? { name: String(o.name ?? ''), maps: o.maps, fights: typeof o.fights === 'number' ? o.fights : 0, profitChaos: o.profitChaos, divine: typeof o.divine === 'number' ? o.divine : null, at: typeof o.at === 'number' ? o.at : 0, startAt: typeof o.startAt === 'number' ? o.startAt : 0, ...(typeof o.lastMapAt === 'number' ? { lastMapAt: o.lastMapAt } : {}), readAt: typeof o.timeTo === 'number' ? o.timeTo : null, time: isSplit(o.time) ? o.time : null }
+        ? { name: String(o.name ?? ''), maps: o.maps, fights: typeof o.fights === 'number' ? o.fights : 0, profitChaos: o.profitChaos, divine: typeof o.divine === 'number' ? o.divine : null, at: typeof o.at === 'number' ? o.at : 0, startAt: typeof o.startAt === 'number' ? o.startAt : 0, ...(typeof o.lastMapAt === 'number' ? { lastMapAt: o.lastMapAt } : {}), readAt: typeof o.timeTo === 'number' ? o.timeTo : null, time: isSplit(o.time) ? o.time : null, craft: o.craft === true }
         : null
     })
     .catch(() => {})
@@ -240,9 +241,7 @@ const runMaps = computed(() => {
 const runRate = computed(() => {
   const r = run.value
   if (!r) return null
-  const to = r.readAt ?? r.at
-  const known = r.time && r.time.map + r.time.play + r.time.hub > 0 ? r.time : null
-  return perHourOf(r.profitChaos, known && time.value !== 'all' ? countedMs(known, time.value) : to - r.startAt)
+  return perHourOf(r.profitChaos, countedOrClock(r.time, (r.readAt ?? r.at) - r.startAt, time.value, r.craft))
 })
 const runAvg = computed(() => {
   const r = run.value

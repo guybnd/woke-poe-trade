@@ -6,6 +6,7 @@ import { lineTime } from '../campaign/log-tail'
 import { isFarmedMap, isMapSideArea } from '../shared/map-areas'
 import { isBossArea } from '../shared/boss-areas'
 import { MapRuns, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { RATE_TIME_WHERE } from '../shared/rate-time'
 import { formatDuration } from '../ui/format'
 
@@ -199,9 +200,6 @@ export interface PlayRate {
   medianMapMs: number | null
 }
 
-// Needs this much play in the window before giving a rate.
-export const MIN_PLAY_MS = 10 * 60_000
-
 // Gains from reads in [from, to] over play time. A read's gain happened
 // between it and the read before; one that started before `from` counts the
 // share of its play that falls inside the window. `withHub`: hideout and
@@ -264,7 +262,7 @@ export function playRate (
   }).filter(ms => ms > 0).sort((x, y) => x - y)
   const mid = durations.length >> 1
   const medianMapMs = !durations.length ? null : durations.length % 2 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2
-  const perHour = rateMs >= MIN_PLAY_MS ? rateChaos / (rateMs / 3_600_000) : null
+  const perHour = ratePerHour(rateChaos, rateMs, MIN_RATE_MS)
   const hubOnly = perHour == null && marks.length > 0 && last != null && total.map + total.play === 0 && total.hub > 0
   return {
     perHour,

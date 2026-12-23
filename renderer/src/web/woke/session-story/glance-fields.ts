@@ -3,6 +3,7 @@
 // holds the saved values' types.
 import type { GlanceField, GlanceShow } from './widget'
 import { formatDuration } from '../ui/format'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 
 export const GLANCE_FIELDS: ReadonlyArray<{ id: GlanceField, label: string, hint: string }> = [
   { id: 'map', label: 'Map and tier', hint: 'The map you are in and its tier' },
@@ -57,10 +58,8 @@ export function avgMapMs (maps: ReadonlyArray<{ mapMs: number }>): number | null
   return real.length >= 2 ? real.reduce((s, m) => s + m.mapMs, 0) / real.length : null
 }
 
-// Per hour needs this much counted time, like Net worth's runs.
-const MIN_RATE_MS = 10 * 60_000
 export function perHourOf (profitChaos: number | null, ms: number): number | null {
-  return profitChaos != null && ms >= MIN_RATE_MS ? profitChaos / (ms / 3_600_000) : null
+  return profitChaos != null ? ratePerHour(profitChaos, ms, MIN_RATE_MS) : null
 }
 
 // "45m", "2h 31m": whole minutes so far (it never runs ahead of the clock).
