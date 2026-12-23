@@ -12,6 +12,15 @@ export function tableReader (files, game) {
   }
 }
 
+/** What is wrong with a table's values by our layout, in words; undefined when they look right. */
+export async function tableProblem (read, layouts, table, layout) {
+  // Only the tables its keys point at.
+  const counts = new Map()
+  for (const { type, to } of layout.columns) if (type === 'key' && to in layouts.tables && !counts.has(to)) counts.set(to, (await read(to))?.count)
+  const suspects = suspectColumns(table, layout, { count: table.count, enums: layouts.enums, rowsIn: (name) => counts.get(name) })
+  if (suspects.length) return suspects.map(s => `${s.column.name} doesn't hold ${s.column.type}${s.column.list ? 's' : ''} in ${Math.ceil(s.share * 100)}% of rows (row ${s.row})`).join(', ')
+}
+
 /** What sanity.mjs needs to know about the tables around one: how long the ones we read are. */
 export async function contextFor (read, layouts, table) {
   const counts = new Map()
@@ -36,8 +45,8 @@ export async function layoutProblems (files, game, layouts) {
       found.push({ table: name, kind: 'width', text: `${name}: rows are ${table.width} bytes, ours ${layout.width}` })
       continue
     }
-    const suspects = suspectColumns(table, layout, await contextFor(read, layouts, table))
-    if (suspects.length) found.push({ table: name, kind: 'values', text: `${name}: ${suspects.map(s => `${s.column.name} doesn't hold ${s.column.type}${s.column.list ? 's' : ''} in ${Math.ceil(s.share * 100)}% of rows (row ${s.row})`).join(', ')}` })
+    const wrong = await tableProblem(read, layouts, table, layout)
+    if (wrong) found.push({ table: name, kind: 'values', text: `${name}: ${wrong}` })
   }
   return found
 }

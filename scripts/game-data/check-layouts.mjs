@@ -16,9 +16,9 @@
 // can be what each column says. For a table that grew or shrank it proposes
 // where the bytes went (regrow.mjs). Exits 1 when a table doesn't read.
 //
-// --pick writes `ready` and `version` to $GITHUB_OUTPUT and never fails: on a
-// patch day our layouts can't read yet, a scheduled workflow should say so and
-// stop, not turn red.
+// --pick writes `ready` and `version` to $GITHUB_OUTPUT. On a patch day our
+// layouts can't read yet it says so and exits 0: a scheduled workflow should
+// stop, not turn red. Anything else that goes wrong exits 1.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -112,6 +112,8 @@ async function seenEnums (files, game, layouts) {
 }
 
 async function addTables (game, layouts, files, names) {
+  const known = names.filter(n => n in layouts.tables)
+  if (known.length) throw new Error(`${game}: we have a layout for ${known.join(', ')} already. To take the community schema's, remove it from layouts/${game}.json first`)
   const schema = await fetchSchema()
   for (const name of names) {
     const lines = schemaLines(schema, game, name)
@@ -173,11 +175,13 @@ async function check (game, o) {
     console.log(lines.length ? `  the community schema differs in ${lines.length} places:\n    ${lines.join('\n    ')}` : '  the community schema agrees')
   }
   const clean = !problems.length
+  const added = o.add?.every(n => !problems.some(p => p.table === n))
+  if (o.add && !added) console.log('  not written: a new table doesn\'t read')
   if (clean && o.write && !version.startsWith('steam-')) {
     layouts.patch = version
     layouts.enums = await seenEnums(files, game, layouts)
   }
-  if (o.add || proposed || (clean && o.write)) {
+  if (added || proposed || (clean && o.write)) {
     await saveLayouts(game, layouts)
     console.log(`  layouts/${game}.json written${proposed ? `: ${proposed} proposals. Read them (git diff), then run this again` : ''}`)
   }
@@ -195,7 +199,10 @@ async function pick (game, o) {
     if (ready) await openPatch(game, version)
     if (ready && o.write && version !== layouts.patch) await check(game, { version, write: true })
     out = { ready, version, note }
-  } catch (e) { out = { ready: false, version: '', note: e.message } }
+  } catch (e) {
+    out = { ready: false, version: '', note: e.message }
+    process.exitCode = 1
+  }
   const text = `${game}: ${out.ready ? `reading patch ${out.version}` : 'nothing built this time'}${out.note ? `. ${out.note}` : ''}`
   console.log(process.env.GITHUB_ACTIONS && out.note ? `::warning title=Game data::${text}` : text)
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, `ready=${out.ready}\nversion=${out.version}\n`)

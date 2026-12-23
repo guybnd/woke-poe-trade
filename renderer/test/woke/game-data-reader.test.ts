@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as bundle from '../../../scripts/game-data/bundle.mjs'
 import * as dat from '../../../scripts/game-data/dat.mjs'
+import * as layoutFiles from '../../../scripts/game-data/layouts.mjs'
+import * as problems from '../../../scripts/game-data/problems.mjs'
 import * as regrow from '../../../scripts/game-data/regrow.mjs'
 import * as sanity from '../../../scripts/game-data/sanity.mjs'
 import * as source from '../../../scripts/game-data/source.mjs'
@@ -15,6 +17,8 @@ const { murmurPath, fnvPath, openFiles, readPaths, unpack, INDEX } = bundle as a
 const { layoutOf, openTable, parseColumn, readValue, fits } = dat as any
 const { proposeLayout } = regrow as any
 const { suspectColumns } = sanity as any
+const { tableProblem } = problems as any
+const { layoutsHash } = layoutFiles as any
 const { choosePatch, cdnUrl, parsePatchReply } = source as any
 
 const ROOT = join(__dirname, '../../..')
@@ -215,6 +219,12 @@ describe('a patch that changed a table', () => {
       // Same width, but the first column moved to the end.
       expect(suspectColumns(old, layoutOf([...lines.slice(1), lines[0]]), context).length).toBeGreaterThan(2)
     })
+    it(`${game}: a build stops at a table whose columns swapped places in rows as wide as before`, async () => {
+      const read = async () => undefined
+      const own = { ...layouts[game], enums: {} }
+      expect(await tableProblem(read, own, old, layout)).toBe(undefined)
+      expect(await tableProblem(read, own, old, layoutOf([...lines.slice(1), lines[0]]))).toContain("doesn't hold")
+    })
     it(`${game}: finds a number added in the middle and one at the end`, () => {
       const after = layout.columns[3]
       const grown = widened(widened(old, layout.width, r => u32(1000 + r)), after.offset, r => u32(3 + r % 4))
@@ -241,6 +251,12 @@ describe('a patch that changed a table', () => {
       expect(p.lines).toEqual(lines.filter((_, i) => layout.columns[i] !== cut))
     })
   }
+})
+
+it('a noted verdict is asked again when a column or a fixed list changed', () => {
+  const l = layouts.poe1
+  expect(layoutsHash({ ...l, patch: 'other' })).toBe(layoutsHash(l))
+  expect(layoutsHash({ ...l, enums: { ...l.enums, PassiveSkillSizes: [1, 6] } })).not.toBe(layoutsHash(l))
 })
 
 describe('which patch a build reads', () => {

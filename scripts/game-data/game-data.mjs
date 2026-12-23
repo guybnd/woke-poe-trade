@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { INDEX, openFiles } from './bundle.mjs'
 import { fits, openTable, readValue } from './dat.mjs'
 import { layoutsHash, loadLayouts, tableLayout, TABLE_DIR } from './layouts.mjs'
-import { layoutProblems } from './problems.mjs'
+import { layoutProblems, tableProblem, tableReader } from './problems.mjs'
 import { oodle } from './oodle.mjs'
 import { cdnUrl, choosePatch, livePatch, steamSource, versionGame, wantsSteam } from './source.mjs'
 
@@ -71,9 +71,14 @@ export const openInstall = (dir) => open(diskBundles(path.join(dir, 'Bundles2'))
 /** The game's files as far as a cache folder has them. */
 export const openCached = (dir) => open(cachedBundles(dir))
 
-async function cdnHas (game, version) {
-  try { await fs.access(path.join(cacheDir(game, version), INDEX)); return true } catch {}
-  try { return (await fetch(cdnUrl(version, INDEX), { method: 'HEAD', signal: AbortSignal.timeout(30_000) })).ok } catch { return false }
+async function canHave (game, version, layouts) {
+  try { if ((await fetch(cdnUrl(version, INDEX), { method: 'HEAD', signal: AbortSignal.timeout(30_000) })).ok) return true } catch {}
+  // Gone from the CDN: the cache will do if it holds every table we read, not just what one build fetched.
+  try {
+    const read = tableReader(await openCached(cacheDir(game, version)), game)
+    for (const name of Object.keys(layouts.tables)) if (!await read(name)) return false
+    return true
+  } catch { return false }
 }
 
 /** What our layouts can't read in a patch, asked of the game's files once and noted in the cache. */
@@ -96,7 +101,7 @@ export async function buildPatch (game, layouts) {
     live: () => livePatch(game),
     lastGood: layouts.patch,
     readable: (version) => patchProblems(game, version, layouts),
-    have: (version) => cdnHas(game, version),
+    have: (version) => canHave(game, version, layouts),
     stayLive: process.env.GAME_DATA_PATCH === 'live'
   })
 }
@@ -131,6 +136,7 @@ export async function openGame (game, opts = {}) {
     files = await openPatch(game, version)
   }
 
+  const tableIn = tableReader(files, game)
   return {
     game,
     version,
@@ -158,9 +164,13 @@ export async function openGame (game, opts = {}) {
       const layout = tableLayout(layouts, game, name)
       const wanted = layout.columns.filter(c => columns ? columns.includes(c.name) : c.named)
       for (const c of columns ?? []) if (!wanted.some(w => w.name === c)) throw new Error(`${game}: ${name} has no column ${c}`)
+      const advice = `the patch changed the table. Run node scripts/game-data/check-layouts.mjs ${game}${steam ? ' --steam' : ''}`
       // Another language's copy of a table sits in its own folder (Data/Russian/...).
       const table = openTable(await files.read(`${TABLE_DIR[game]}/${lang ? lang + '/' : ''}${name}.datc64`))
-      if (!fits(table, layout)) throw new Error(`${game} ${version}: ${name}'s rows are ${table.width} bytes, our layout's columns ${layout.width}: the patch changed the table. Run node scripts/game-data/check-layouts.mjs ${game}${steam ? ' --steam' : ''}`)
+      if (!fits(table, layout)) throw new Error(`${game} ${version}: ${name}'s rows are ${table.width} bytes, our layout's columns ${layout.width}: ${advice}`)
+      // Columns that swapped places keep the row's width: their values give them away.
+      const wrong = await tableProblem(tableIn, layouts, table, layout)
+      if (wrong) throw new Error(`${game} ${version}: ${name}: ${wrong}: ${advice}`)
       return Array.from({ length: table.count }, (_, row) => {
         const out = { _index: row }
         for (const c of wanted) out[c.name] = readValue(table, c, row)

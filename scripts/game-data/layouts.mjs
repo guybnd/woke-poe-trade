@@ -25,9 +25,12 @@ export async function saveLayouts (game, { patch, tables, enums }) {
   await fs.writeFile(fileOf(game), text + '\n')
 }
 
-/** Changes with the columns, not with the patch: names a verdict on "do these layouts read that patch". */
-export function layoutsHash ({ tables }) {
-  return createHash('sha1').update(JSON.stringify(tables)).digest('hex').slice(0, 12)
+// Raise when sanity.mjs judges differently: verdicts noted before are asked again.
+const RULES = 1
+
+/** Changes with the columns and lists, not with the patch: names a verdict on "do these layouts read that patch". */
+export function layoutsHash ({ tables, enums }) {
+  return createHash('sha1').update(JSON.stringify([RULES, tables, enums])).digest('hex').slice(0, 12)
 }
 
 /** A table's parsed layout, or an error that says how to get one. */
