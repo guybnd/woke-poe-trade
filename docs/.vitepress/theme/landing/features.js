@@ -75,7 +75,7 @@ export const HEADLINES = [
     line: 'Every poe.ninja price, what moved, and what turns a profit today.',
     subs: [
       ['Prices', ['market', 'market-map']],
-      ['Flips', ['flips', 'stash-outlines', 'disenchant', 'soul-cores', 'stacked-decks', 'scrying']]
+      ['Flips', ['flips', 'disenchant', 'soul-cores', 'stacked-decks', 'scrying']]
     ] },
   { id: 'maps', step: 'big', name: 'Pick maps your build can run',
     line: 'Rate mods once. Every map is then marked for your build.',
@@ -475,8 +475,6 @@ export const FEATURES = [
     both: 'Currencies drawn by how much is traded and coloured by how far the price moved.' },
   { id: 'flips', name: 'Flips',
     poe1: 'Vendor recipes and rerolls by profit per item at today\'s prices: Threads, catalysts, delirium orbs and more. Tattoo rerolls show the average result for each tribe.' },
-  { id: 'stash-outlines', name: 'Smart Views on-screen',
-    poe1: 'Outlines the stacks to use for a flip on the open stash tab, coloured by profit.' },
   { id: 'disenchant', name: 'Disenchant Calculators',
     poe1: 'Uniques that give the most Thaumaturgic Dust per chaos, by item level and quality, with a trade search for each.' },
   { id: 'soul-cores', name: 'Soul Core profit EV',

@@ -36,11 +36,10 @@ Your gear, gem links and gems by level, from your PoB folder. See what your next
 </p>
 
 ### Market
-Flips that pay today, outlined in your stash tab (Scarab, plus Delirium, Delve, Essence and Blight at 1440p), plus boss runs and lab gems.
+Flips that pay today, plus boss runs and lab gems.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#flips"><img src="docs/public/f/flips-1.webp" width="49%" alt="Flips window: scarabs worth vendoring"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#stash-outlines"><img src="docs/public/f/stash-outlines-1.webp" width="49%" alt="A scarab stash tab with the worthwhile stacks outlined"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#boss-runs"><img src="docs/public/f/boss-runs-1.webp" width="49%" alt="Boss runs window: Uber Atziri profit and luck check"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab-gems"><img src="docs/public/f/lab-gems-1.webp" width="49%" alt="Lab gems window: gem values by colour and level"></a>
 </p>

@@ -140,7 +140,6 @@
  "market-map-1": {"from": "landing-scenes--poe1-market-map"},
  "market-map-2": {"from": "landing-website--poe2-market-map"},
  "flips-1": {"from": "scarab-flip--flips-sorted-profit"},
- "stash-outlines-1": {"from": "scarab-flip--flips-stash-outlines", "crop": [0, 60, 750, 640]},
  "disenchant-1": {"from": "landing--hl-disenchant", "trim": [0, 0, 0, 12]},
  "soul-cores-1": {"from": "imbue-chip--soul-cores-instability"},
  "stacked-decks-1": {"from": "landing--hl-stacked-decks", "crop": "card", "trim": [0, 0, 12, 0]},

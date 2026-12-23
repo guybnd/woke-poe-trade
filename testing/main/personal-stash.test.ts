@@ -188,11 +188,6 @@ describe('stash reader gate', () => {
     expect(prefs.stashSignedIn).toBe(false)
     request.mockRestore()
   })
-
-  it('never takes the OCR stash read op name', () => {
-    expect(READER_OPS).not.toContain('stash-read')
-    expect(READER_OPS).not.toContain('stash-watch-stop')
-  })
 })
 
 describe('stash reader on and off at runtime', () => {

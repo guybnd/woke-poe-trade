@@ -36,9 +36,6 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-session-story.chipKey': 'Closes the small card that sums up the map you just ran.',
   'woke-drop-counter.hotkey': 'Adds one to the count of the item under your mouse. A new item gets its own line.',
   'woke-craft.hotkey': 'Opens Craft with the item under your mouse: its tiers, free slots, and what each currency can add, with chances.',
-  'woke-scarab-flip.stashHotkey': `Outlines the items worth flipping in the open stash tab.
-- Works on the Delirium, Delve, Essence and Blight tabs.
-- The outlines clear on the next click, scroll or key press.`,
   'woke-runeshape-scan.hotkey': 'Starts or stops Expedition mode, which keeps watching the screen for rune charts and islands.',
   'woke-runeshape-scan.scanHotkey': 'Reads the rune chart or island on screen once and marks it. Any click puts the marks away.',
   'woke-runeshape-scan.carryHotkey': 'Adds the rune under your mouse to your "Taking to the next Remnant" list. Press it again to take it off.',
