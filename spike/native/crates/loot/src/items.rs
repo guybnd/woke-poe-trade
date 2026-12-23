@@ -47,6 +47,8 @@ pub struct Item {
     pub gem: Option<Gem>,
     /// No longer in the game: found by name, left out of lists.
     pub gone: bool,
+    /// PoE 2: a Lineage support.
+    pub lineage: bool,
 }
 #[derive(Debug, Clone, Default)]
 pub struct Gem {
@@ -80,6 +82,8 @@ struct Raw<'a> {
     gem: Option<RawGem<'a>>,
     #[serde(default)]
     gone: bool,
+    #[serde(borrow)]
+    icon: Option<Cow<'a, str>>,
 }
 #[derive(Deserialize)]
 struct RawCraft<'a> {
@@ -122,6 +126,7 @@ impl Items {
     pub fn load(public: &Path, game: Game) -> std::io::Result<Items> {
         let path = public.join(if game == Game::Poe2 { "data/poe2/en/items.ndjson" } else { "data/en/items.ndjson" });
         let text = std::fs::read_to_string(path)?;
+        let lineage = if game == Game::Poe2 { Some(crate::lists::Lineage::load(public)?) } else { None };
         let mut list = Vec::with_capacity(8192);
         let mut at = HashMap::with_capacity(8192);
         let mut words: HashMap<String, Str> = HashMap::new();
@@ -148,6 +153,7 @@ impl Items {
                     (false, false, false) => None,
                 }
             });
+            let lineage = r.namespace == "GEM" && category.as_deref() == Some("Support Skill Gem") && lineage.as_ref().is_some_and(|l| l.has(&name, r.icon.as_ref()));
             at.entry(name.clone()).or_insert(list.len() as u32);
             list.push(Item {
                 ns: match &*r.namespace {
@@ -168,6 +174,7 @@ impl Items {
                 base: r.unique.and_then(|u| u.base).map(|b| words.entry(b.to_string()).or_insert_with(|| Str::from(&*b)).clone()),
                 gem: r.gem.map(|g| Gem { transfigured: g.transfigured, normal: g.normal_variant.map(|n| words.entry(n.to_string()).or_insert_with(|| Str::from(&*n)).clone()) }),
                 gone: r.gone,
+                lineage,
             });
         }
         list.shrink_to_fit();
@@ -183,6 +190,10 @@ impl Items {
             return Some(it);
         }
         self.list[first..].iter().find(|i| i.ns == ns && i.name == name)
+    }
+    /// The name as the items hold it, so tables share its text.
+    pub fn name(&self, name: &str) -> Str {
+        self.at.get_key_value(name).map_or_else(|| Str::from(name), |k| k.0.clone())
     }
     /// Every item still in the game, in the data's order.
     pub fn iter(&self) -> impl Iterator<Item = &Item> {

@@ -20,7 +20,7 @@ impl Visibility {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Cond {
     pub key: Str,
     #[serde(default)]
@@ -142,7 +142,7 @@ pub struct Block {
     pub look_only: bool,
     pub muted: Option<Box<Muted>>,
     /// The Loot section a rule was made for, and whether its text colour is your own.
-    pub cat: Str,
+    pub cat: Option<crate::cats::Cat>,
     pub own_text: bool,
 }
 
@@ -169,7 +169,7 @@ impl Block {
             unlooked: None,
             look_only: false,
             muted: None,
-            cat: Str::new(),
+            cat: None,
             own_text: false,
         }
     }

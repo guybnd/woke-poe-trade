@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod prices;
 use serde::Deserialize;
 use std::io::Read;
 use std::path::PathBuf;

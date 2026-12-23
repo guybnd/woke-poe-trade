@@ -8,15 +8,26 @@ pub use arcstr::ArcStr as Str;
 #[doc(hidden)]
 pub use arcstr::literal as l;
 
+pub mod cats;
+pub mod clusters;
+pub mod currency;
 pub mod doc;
+pub mod economy;
 pub mod flask_weights;
 pub mod id_mods;
 pub mod items;
 pub mod js;
 pub mod keys;
+pub mod levelling;
+pub mod lists;
+pub mod look;
+pub mod loot;
 pub mod own_base;
 pub mod pairs;
 pub mod ranks;
+pub mod rows;
+pub mod steps;
+pub mod style;
 pub mod tables;
 pub mod tables_gen;
 pub mod tuning;
@@ -32,6 +43,10 @@ pub struct GameTables {
     pub items: items::Items,
     pub ranks: ranks::Ranks,
     pub facts: ranks::BaseFacts,
+    /// What can drop, and its usual worth.
+    pub rows: Vec<lists::ListRow>,
+    pub uniques: lists::Bases,
+    pub drops: lists::Drops,
 }
 
 impl GameTables {
@@ -40,7 +55,9 @@ impl GameTables {
         let public = renderer.join("public");
         let src = renderer.join("src/web/woke/loot-filter");
         let (ranks, facts) = ranks::load(&src, game)?;
-        Ok(GameTables { game, items: items::Items::load(&public, game)?, ranks, facts })
+        let items = items::Items::load(&public, game)?;
+        let lists::Lists { rows, uniques, drops } = lists::Lists::load(renderer, game, &items)?;
+        Ok(GameTables { game, items, ranks, facts, rows, uniques, drops })
     }
     pub fn ctx(&self, tuning: TuningId) -> Ctx<'_> {
         Ctx { tables: self, tuning: tuning.get(), tuning_id: tuning }

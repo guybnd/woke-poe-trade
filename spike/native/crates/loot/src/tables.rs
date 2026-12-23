@@ -43,6 +43,7 @@ pub struct SetRow {
     pub floor: Option<i64>,
     pub off_from: Option<i64>,
     pub off: bool,
+    pub tip: Option<&'static Str>,
     pub ninja: Option<(&'static [Str], bool)>,
     pub conds: &'static [SCond],
 }
@@ -72,4 +73,14 @@ pub struct ChaseLook {
 
 pub fn get<'a, T>(map: &'a [(Str, T)], key: &str) -> Option<&'a T> {
     map.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+}
+
+pub struct ClusterRow {
+    pub size: Str,
+    pub name: Str,
+    pub bts: &'static [Str],
+    pub guess: f64,
+    pub passives: (f64, f64),
+    pub ilvl: (f64, f64),
+    pub conds: &'static [SCond],
 }

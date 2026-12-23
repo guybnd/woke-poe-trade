@@ -26,7 +26,7 @@ const OR = (t: Ty, d: any): Ty => ({ rs: t.rs, put: v => t.put(v ?? d) })
 
 const REF = (t: Ty): Ty => ({ rs: '', put: v => '&' + t.put(v) })
 const NINJA: Ty = { rs: '', put: v => `(${L(S).put(v.bases)}, ${B.put(v.max)})` }
-const ROWS = L(R('SetRow', { cat: ['cat', REF(S)], name: ['name', REF(S)], cls: ['cls', REF(S)], bts: ['bts', L(S)], guess: ['guess', F], fixed: ['fixed', O(I)], floor: ['floor', O(I)], off_from: ['offFrom', O(I)], off: ['off', B], ninja: ['ninja', O(NINJA)], conds: ['conds', L(C)] }))
+const ROWS = L(R('SetRow', { cat: ['cat', REF(S)], name: ['name', REF(S)], cls: ['cls', REF(S)], bts: ['bts', L(S)], guess: ['guess', F], fixed: ['fixed', O(I)], floor: ['floor', O(I)], off_from: ['offFrom', O(I)], off: ['off', B], tip: ['tip', O(REF(S))], ninja: ['ninja', O(NINJA)], conds: ['conds', L(C)] }))
 
 const LF = '@/web/woke/loot-filter/'
 const TABLES: Array<[file: string, name: string, type: Ty, as?: string]> = [
@@ -87,6 +87,9 @@ const TABLES: Array<[file: string, name: string, type: Ty, as?: string]> = [
   ['card-classes', 'CARD_LOOK', M(LOOK)],
   ['gem-classes', 'GEM_CATEGORIES', CATS],
   ['gem-classes', 'GEM_LOOK', M(LOOK)],
+  ['jewel-classes', 'JEWEL_LOOK', M(LOOK)],
+  ['league-classes', 'LEAGUE_LOOK', M(LOOK)],
+  ['flask-classes', 'FLASK_LOOK', M(LOOK)],
   ['currency-weights', 'CURRENCY_CATEGORIES', CATS],
   ['currency-weights', 'CAT_LOOK', M(LOOK)],
   ['currency-weights', 'TABLET_LOOK', M({ rs: '([f64; 3], Str)', put: v => `(${RGB.put(v.rgb)}, ${S.put(v.color)})` })],
