@@ -182,8 +182,9 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
   const count = (rule.max - rule.min) / rule.step + 1
   const inScope = new Set(nodes)
   const asc = mine.size ? ask.ascendancy : null
+  if (!nodes.length && !asc) return out
   let until = performance.now() + STRETCH_MS
-  for (let at = 0; at < count && (nodes.length || asc); at++) {
+  for (let at = 0; at < count; at++) {
     if (rule.spreads) {
       for (const node of t.spread(ask.socket, rule.min + at * rule.step)) if (inScope.has(node)) look(node, at)
     } else for (const node of nodes) look(node, at)

@@ -35,8 +35,8 @@ export interface TimelessFile {
   keystones?: Record<string, number>
   skills: TimelessRow[]
   adds: TimelessRow[]
-  // [name, class start, its own start, the notables a seed can pick]
-  asc?: Array<[string, number, number, number[]]>
+  // [name, class start, its own start, the notables a seed can pick, their pictures' places in `art`]
+  asc?: Array<[string, number, number, number[], number[]?]>
   // [id, type (0: a jewel leaves it alone), spread weight, linked ids]
   nodes: Array<[number, number, number, number[]]>
 }

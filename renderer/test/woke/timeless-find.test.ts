@@ -256,6 +256,14 @@ describe('the pictures', () => {
     for (const jewel of JEWEL_IDS) for (const o of statOptions(t, jewel)) expect(existsSync(picture(o.icon)), `${jewel}: ${o.lines.join()}`).toBe(true)
     for (const l of [...Object.values(TIMELESS).flat(), ...ABYSS]) if (l.keystone && l.name !== 'Zorath') expect(existsSync(picture(file.keystones![l.keystone.name])), l.keystone.name).toBe(true)
   })
+  it('every ascendancy notable a seed can change has its own', () => {
+    for (const [name, , , ids, art] of file.asc!) {
+      expect(art, name).toHaveLength(ids.length)
+      for (const n of art!) expect(existsSync(picture(n)), name).toBe(true)
+    }
+    const [, , , ids, art] = file.asc!.find(a => a[0] === 'Assassin')!
+    expect(file.art![art![ids.indexOf(idOf('Opportunistic'))]]).toBe('assassinate')
+  })
   it('is the right one', () => {
     const stat = (id: string) => file.art![[...file.skills, ...file.adds].find(r => r.stats.length === 1 && file.stats[r.stats[0][0]] === id)!.icon!]
     expect(stat('base_strength')).toBe('plusstrength')

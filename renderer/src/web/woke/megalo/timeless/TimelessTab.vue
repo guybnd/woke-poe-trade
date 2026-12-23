@@ -16,7 +16,7 @@
           <RingView :nodes="tree!" :socket="socket" :taken="lit" :centre="view" :reach="view.reach" :ring="ringed ? RING : null" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
           <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.7}em` }" data-qa="timeless-key">
             <div v-if="!wants.length" :class="$style.dim">Pick the stats you want to see which seeds give them.</div>
-            <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><PassiveIcon v-if="k.node" :node="k.node" :size="16" :class="$style.ringed" /><i v-else :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
+            <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><StatIcon v-if="k.art" :src="k.art" :colour="k.colour" /><PassiveIcon v-else-if="k.node" :node="k.node" :size="16" :class="$style.ringed" /><i v-else :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
           </div>
         </div>
 
@@ -75,7 +75,7 @@
                   <td :class="$style.seed">{{ s.seed }}</td>
                   <td :class="$style.n">{{ s.score }}</td>
                   <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="count(s, i)" /></td>
-                  <td v-if="ascendancy"><SeedPick :node="pickOf(s.seed)" :taken="taken" :tip="pickTip(s.seed)" /></td>
+                  <td v-if="ascendancy"><SeedPick :node="pickOf(s.seed)" :src="notableArt.get(pickOf(s.seed)?.id ?? 0)" :taken="taken" :tip="pickTip(s.seed)" /></td>
                   <td :class="$style.right">
                     <button type="button" :class="$style.price" :title="priceTitle(s.seed)" data-qa="timeless-price" @click="open([s.seed])">
                       <template v-if="priceOf(s.seed)?.state === 'listed'"><WPrice v-if="chaosOf(priceOf(s.seed) as Listed) != null" :chaos="chaosOf(priceOf(s.seed) as Listed)" :divine="divine" /><template v-else>{{ rawPrice(priceOf(s.seed) as Listed) }}</template></template>
@@ -89,7 +89,7 @@
                   <td :class="$style.seed">{{ worn }}</td>
                   <td :class="$style.n">{{ ranked.mine!.seed.score }}</td>
                   <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="count(ranked.mine!.seed, i)" /></td>
-                  <td v-if="ascendancy"><SeedPick :node="pickOf(worn)" :taken="taken" :tip="pickTip(worn)" /></td>
+                  <td v-if="ascendancy"><SeedPick :node="pickOf(worn)" :src="notableArt.get(pickOf(worn)?.id ?? 0)" :taken="taken" :tip="pickTip(worn)" /></td>
                   <td :class="[$style.right, $style.dim]">yours</td>
                 </tr>
               </tfoot>
@@ -183,6 +183,8 @@ function passiveArt (n: TreeNode | undefined): string | undefined {
   const name = n?.icon.split('/').pop()!.replace(/\.\w+$/, '').toLowerCase()
   return name ? artOf(art.value.indexOf(name)) : undefined
 }
+// Ascendancy notables' pictures: the tree's own data has none.
+const notableArt = shallowRef(new Map<number, string | undefined>())
 const engine = shallowRef<Timeless | null>(null)
 const failed = shallowRef(false)
 const ready = computed(() => tree.value != null && engine.value != null && sockets.value.length > 0)
@@ -199,6 +201,7 @@ async function load () {
     engine.value = new Timeless(file)
     art.value = file.art ?? []
     keystoneArt.value = file.keystones ?? {}
+    notableArt.value = new Map((file.asc ?? []).flatMap(([, , , ids, art]) => ids.map((id, i) => [id, artOf(art?.[i])] as const)))
     tree.value = t
   } catch { if (mine === reads) failed.value = true }
 }
@@ -428,7 +431,7 @@ const current = computed<Seed | null>(() => {
 // An ascendancy notable isn't in the picture.
 const circles = computed(() => (current.value?.hits ?? []).filter(h => engine.value?.typeFor(jewel.value, h.node) !== 5).map(h => ({ node: h.node, colour: COLOURS[h.want] })))
 const key = computed(() => [...(current.value?.hits ?? [])].sort((a, b) => a.want - b.want).map(h => ({
-  id: `${h.node}|${h.want}`, colour: COLOURS[h.want], node: tree.value?.get(h.node), name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
+  id: `${h.node}|${h.want}`, colour: COLOURS[h.want], node: tree.value?.get(h.node), art: notableArt.value.get(h.node), name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
 })))
 // Every seed whose passives can be looked at: the rows and yours.
 const lookable = computed(() => ranked.value.mine ? [...rows.value, ranked.value.mine.seed] : rows.value)
@@ -520,7 +523,7 @@ const footTip = computed(() => wants.value.length ? `${item.value} seeds for ${w
 .controls { display: flex; align-items: center; gap: 6px; }
 .controls > * { flex: 0 1 auto; min-width: 0; }
 .controls > :last-child { flex: none; }
-.controls .pick { flex: 0 1 auto; max-width: 13rem; }
+.controls .pick { flex: 0 1 auto; max-width: 15rem; }
 .pick > span { overflow: hidden; text-overflow: ellipsis; }
 .jewel > img { border-radius: 0; box-shadow: none; object-fit: contain; width: 1.5em; height: 1.5em; }
 .cols { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 12px; align-items: start; }

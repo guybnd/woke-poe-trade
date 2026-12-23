@@ -261,6 +261,7 @@ test("PoE 1: Zorath's jewel follows your way to the start, and says which ascend
   const own = tab.locator('[data-qa="timeless-mine"]')
   await expect(own).toContainText('6696')
   await expect(own.locator('[data-qa="timeless-pick"]')).toHaveAttribute('aria-label', 'Opportunistic')
+  await expect.poll(() => tab.locator('[data-qa="timeless-pick"] img, [data-qa="timeless-key"] img').evaluateAll(els => els.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(32)
   await own.locator('[data-qa="timeless-pick"]').hover()
   await expect(overlay.page.getByText('Opportunistic becomes From Below')).toBeVisible()
   await overlay.snap('timeless seeds zorath')
