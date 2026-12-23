@@ -2,14 +2,13 @@
 // from it. Pure functions, no Vue or IO.
 //
 // Worth comes from the best source available per mod:
-//   measured  - the price drivers search (exact, one trade search per mod)
-//   poeprices - poeprices.info's breakdown of its estimate (free, rares only)
-//   guess     - the known-valuable mod list plus how well the mod rolled
+//   measured - the price drivers search (exact, one trade search per mod)
+//   guess    - the known-valuable mod list plus how well the mod rolled
 
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { isOpenBound } from './roll-presets'
 
-export type WorthSource = 'measured' | 'poeprices' | 'guess'
+export type WorthSource = 'measured' | 'guess'
 
 export interface ModWorth {
   statRef: string
@@ -28,7 +27,6 @@ export const NOTHING_SHARE = 0.05
 
 export const WORTH_SOURCE_LABEL: Record<WorthSource, string> = {
   measured: 'measured with trade searches',
-  poeprices: 'from poeprices.info',
   guess: 'rough guess from the mod and its roll'
 }
 
@@ -44,40 +42,6 @@ function statList (stats: FilterOrGroup[]): StatFilter[] {
   return stats.filter((f): f is StatFilter => !f.group && !f.hidden && !f.not && !f.inTotal)
 }
 
-const STOP_WORDS = new Set(['to', 'total', 'pseudo', 'implicit', 'crafted', 'fractured', 'enchant', 'explicit', 'of', 'a', 'an', 'the'])
-
-/** Words of a mod text with numbers as '#', for loose matching across sites. */
-export function modTokens (text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/\((pseudo|total|implicit|crafted|fractured|enchant|explicit|scourge|crucible)\)/g, ' ')
-    .replace(/[+-]?\d+(\.\d+)?/g, '#')
-    .replace(/[^a-z#]+/g, ' ')
-    .split(' ')
-    .filter(w => w && !STOP_WORDS.has(w))
-}
-
-function similarity (a: string[], b: string[]): number {
-  if (!a.length || !b.length) return 0
-  const sb = new Set(b)
-  const common = new Set(a.filter(w => sb.has(w))).size
-  return common / Math.max(new Set(a).size, sb.size)
-}
-
-const MATCH_MIN = 0.75
-
-/** Best-matching stat for a mod text from another site, or null. */
-export function matchStat (text: string, stats: StatFilter[]): StatFilter | null {
-  const t = modTokens(text)
-  let best: StatFilter | null = null
-  let bestScore = MATCH_MIN
-  for (const s of stats) {
-    const score = similarity(t, modTokens(s.text))
-    if (score >= bestScore) { best = s; bestScore = score }
-  }
-  return best
-}
-
 function seedRank (statRef: string, seed: string[]): number {
   const t = statRef.toLowerCase()
   const idx = seed.findIndex(s => s.trim() !== '' && t.includes(s.trim().toLowerCase()))
@@ -86,8 +50,6 @@ function seedRank (statRef: string, seed: string[]): number {
 
 export interface WorthInput {
   measured?: Array<{ statRef: string, share: number | null }>
-  /** poeprices.info's explanation: mod text and contribution in percent. */
-  explanation?: Array<{ name: string, contrib: number }>
   seed: string[]
   /** The item's price in chaos, to turn shares into chaos. */
   fair?: number | null
@@ -104,21 +66,6 @@ export function estimateWorth (stats: FilterOrGroup[], input: WorthInput): Map<s
 
   for (const m of input.measured ?? []) {
     if (m.share != null && list.some(s => s.statRef === m.statRef)) put(m.statRef, m.share, 'measured')
-  }
-
-  if (input.explanation?.length) {
-    const fromPp = new Map<string, number>()
-    for (const e of input.explanation) {
-      const s = matchStat(e.name, list)
-      if (!s) continue
-      fromPp.set(s.statRef, (fromPp.get(s.statRef) ?? 0) + e.contrib / 100)
-    }
-    // Nothing matched: the texts differ too much to trust, fall back to a guess.
-    for (const s of fromPp.size ? list : []) {
-      if (out.has(s.statRef)) continue
-      // poeprices explains every mod it weighs; one it never names adds nothing.
-      put(s.statRef, fromPp.get(s.statRef) ?? 0, 'poeprices')
-    }
   }
 
   const rest = list.filter(s => !out.has(s.statRef))

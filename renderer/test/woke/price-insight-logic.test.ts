@@ -6,7 +6,7 @@ import { test } from 'vitest'
 import { buildInsight, InsightListing } from '@/web/woke/price-insight/insight'
 import { buildBlend, headlinePrice } from '@/web/woke/price-insight/sources'
 import { ninjaWeek, leagueSeries, chartGeometry, seriesChange } from '@/web/woke/price-insight/history'
-import { estimateWorth, valueChanges, matchStat, worthBand } from '@/web/woke/price-insight/mod-worth'
+import { estimateWorth, valueChanges, worthBand } from '@/web/woke/price-insight/mod-worth'
 import { addLogEntry, previousCheck } from '@/web/woke/price-insight/price-log'
 
 test('price check pure logic: fixing flags, blend, history, price log, mod worth', () => {
@@ -64,8 +64,8 @@ const opts = { divine: 180, now: NOW }
 // blend
 {
   const ins = buildInsight([42, 45, 48, 50, 52, 55, 58, 60].map(c => L(c)), opts)
-  const b = buildBlend({ insight: ins, ninja: { chaos: 49, gaps: 0 }, poeprices: { min: 40, max: 60, confidence: 80 }, mine: { chaos: 55, ts: NOW - 2 * 24 * H }, now: NOW })
-  assert.equal(b.points.length, 4); assert.equal(b.agreement, 'agree')
+  const b = buildBlend({ insight: ins, ninja: { chaos: 49, gaps: 0 }, mine: { chaos: 55, ts: NOW - 2 * 24 * H }, now: NOW })
+  assert.equal(b.points.length, 3); assert.equal(b.agreement, 'agree')
   assert.ok(b.fair! > 45 && b.fair! < 55, String(b.fair))
   assert.equal(headlinePrice(b, ins)!.from, 'listings')
   // ninja faked: thin + 3x away -> not counted
@@ -119,9 +119,7 @@ const opts = { divine: 180, now: NOW }
     stat('+#% to Cold Resistance', '+#% to Cold Resistance', 44, 42, 45),
     stat('+# to Strength', '+# to Strength', 31, 28, 32)
   ]
-  assert.equal(matchStat('(pseudo) (total) +# to maximum Life', stats)!.statRef, '+# to maximum Life')
-  assert.equal(matchStat('+#% to Fire Resistance', stats), null)
-  const w = estimateWorth(stats, { explanation: [{ name: '+# to maximum Life', contrib: 60 }, { name: '+#% to Cold Resistance', contrib: 15 }], seed: [], fair: 50 })
+  const w = estimateWorth(stats, { measured: [{ statRef: '+# to maximum Life', share: 0.6 }, { statRef: '+#% to Cold Resistance', share: 0.15 }, { statRef: '+# to Strength', share: 0 }], seed: [], fair: 50 })
   assert.equal(worthBand(w.get('+# to maximum Life')!), 'carry')
   assert.equal(worthBand(w.get('+#% to Cold Resistance')!), 'adds')
   assert.equal(worthBand(w.get('+# to Strength')!), 'nothing')
@@ -131,8 +129,8 @@ const opts = { divine: 180, now: NOW }
   assert.equal(life.min, 75); assert.equal(life.max, undefined)
   assert.equal(ch.find(c => c.statRef === '+#% to Cold Resistance')!.min, 42)
   assert.equal(ch.find(c => c.statRef === '+# to Strength')!.disabled, true)
-  // no explanation match -> guesses, which never untick
-  const g = estimateWorth(stats, { explanation: [{ name: 'Something else entirely', contrib: 90 }], seed: ['to maximum Life'] })
+  // nothing measured -> guesses, which never untick
+  const g = estimateWorth(stats, { seed: ['to maximum Life'] })
   assert.ok([...g.values()].every(v => v.source === 'guess'))
   assert.ok(valueChanges(stats, g).every(c => !c.disabled))
   assert.equal(worthBand(g.get('+# to maximum Life')!), 'carry')

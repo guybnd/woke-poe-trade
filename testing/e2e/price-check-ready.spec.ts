@@ -10,7 +10,7 @@ import { ANNUL, poe2Item, poe2League, routePoe2 } from './poe2-world'
 test.describe.configure({ mode: 'parallel' })
 
 const ROOT = '[data-wm-type="price-check"]'
-const ASKS = /\/api\/trade2?\/(search|fetch|exchange)\/|poeprices|\/character-window\//
+const ASKS = /\/api\/trade2?\/(search|fetch|exchange)\/|\/character-window\//
 
 // The length of the window's fade-in, as it starts.
 const FADE = (root: string) => {

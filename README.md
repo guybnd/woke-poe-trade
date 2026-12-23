@@ -117,7 +117,7 @@ Run Path of Exile in Windowed or Windowed Fullscreen. The game can be in English
 ## Privacy and safety
 
 - **Nothing is sent to the developer.** No accounts, no analytics, no tracking. Crash reports stay on your PC; Report opens a GitHub issue you read and send yourself.
-- **Sites it uses, only when a tool needs them:** pathofexile.com (trade, your public profile for the challenge guide), poe.ninja and poeprices.info (prices), poelab, the wiki, poedb, Craft of Exile, poe.how, pobb.in and pastebin (build imports), GitHub (updates, new item data, NeverSink filters and GGG's atlas tree). Switched-off tools make no requests.
+- **Sites it uses, only when a tool needs them:** pathofexile.com (trade, your public profile for the challenge guide), poe.ninja (prices), poelab, the wiki, poedb, Craft of Exile, poe.how, pobb.in and pastebin (build imports), GitHub (updates, new item data, NeverSink filters and GGG's atlas tree). Switched-off tools make no requests.
 - **Keyboard and clipboard.** A keyboard hook listens for the hotkeys you set. A price check presses Ctrl+C once to copy the item; stash searches and chat commands are pasted when you press a key or click. One press, one action, as in Awakened PoE Trade. It never moves or clicks the mouse.
 - **Game files.** It never touches the game's install. It follows `Client.txt` for zones, trades and deaths, reads the PoB builds and loot filters in folders you pick, and writes only what you ask for: a loot filter you edit, a build you import. Screen reading (map and essence scans, the passive tree overlay) works on screenshots that never leave your PC.
 - **Local only.** The overlay talks to the app through a server on 127.0.0.1 that refuses other web pages.
