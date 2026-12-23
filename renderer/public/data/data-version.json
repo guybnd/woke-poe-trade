@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 122,
+  "version": 124,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -19,8 +19,8 @@
       "stats": "9ee21a76923483500ee3c8d5bd9df94f07aa69175ad598a25487245fbcf47ab8"
     },
     "poe2/en": {
-      "items": "fcd82dc16fe18e66baafe379b908b671f2a440e448a01d0bc20fd4f3cb26dd68",
-      "stats": "e5323c1786b348746ac9846850734f26300bd075962baf0063e1492a65d403ce"
+      "items": "eb07203edfee4964ad60c3e4d63edff761ead9ed070b690d7c1aa2a109c3ea08",
+      "stats": "bc16b87154d2abc613a0f520612c689e30eff575ba3aa7e1d23efbaa37055de4"
     }
   },
   "shared": {
@@ -47,9 +47,9 @@
     "tips/keywords.json": "bd6be60d2c46b60d20c4373bd880589c05581ab2abffb6f5f4095749265933ee",
     "poe2/affinities.json": "8f087838195172fcca74068d85a428a535020d1890d166f92b71bc5b8415c754",
     "poe2/bespoke-pools.json": "066f0d81b212a15e085f54cc6ecdf618169ce8b6ec2d749113aad18815fd16de",
-    "poe2/areas.json": "e0f4d75324a54481e725b9abc526bae7977e95976d2f6d8d96c6a23b39ce278f",
+    "poe2/areas.json": "165b0b0b9a786d2e347b43177bf02e43646afb9c91acc0050fb3394e5dbb6181",
     "poe2/base-drops.json": "d5f7f74159e584a6da0c051866d88a5eff227cf1d7ca0e511ef8b056638b8bfd",
-    "poe2/bosses.json": "6dfa23bf9dd70eee6202b07d1052610c1ad9f35bf68a88dca9a766d0aa3c5171",
+    "poe2/bosses.json": "5cdcaafabfc3ae25e5c9c24da9713d1686eb7bc197f6f1fab48055ce966bb990",
     "poe2/campaign-route.json": "20467a5e50d476d2d27a411b158504d18001551b7fa52dc897fc190fb38444d3",
     "poe2/corruption.json": "2829fb6b7f278398047c5a90c6556fdfb0938b9c11d1a585a9613d4ebcc0289d",
     "poe2/forgemarks.json": "d51266b2a6c45d1dc9d5943333ba0ebd63aaf2e748b9aec6ed03ebdd19e37286",
@@ -59,7 +59,7 @@
     "poe2/filter-names.json": "3bd76525e8328907126890ab874a0683f217d0d82ccaa5cee33d1aeb5cdf5f5e",
     "poe2/gem-levels.json": "8b7ea1996595c153b495b14d67f89a2a2cdc923fc18425541a98ede11b6d683e",
     "poe2/item-text.json": "ec49d010510f8f387a3d77a1e2503730f50bbdd778c83ef36ccf4b01c6510780",
-    "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
+    "poe2/maps.json": "5faf83843387ec0002e6f50457a0ce507ee130a90d9d92980497672ca675b15d",
     "poe2/mod-tiers.json": "cde4d7e6b51cbfda6f435058a1c5dbd2d21b3c3ac52bb9533b2d6dd19823c1d7",
     "poe2/explicit-pools.json": "605e8e1ac07cc9d10f4e267c71f635677cf9f3a06168ed4d1435b5225d06743e",
     "poe2/passive-tree.json": "8f8aa7d413c901dccecc02bc1999c1d1bfb738fd5a087195039cea60afafc6a2",

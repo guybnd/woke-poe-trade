@@ -1,16 +1,12 @@
 // Builds public/data/poe2/base-drops.json: the item level each PoE 2 gear base
 // starts dropping at, from the game's BaseItemTypes.DropLevel
-// (scripts/game-data/poe2-sources.mjs), or with --repoe from RePoE's PoE 2
-// export of it (https://repoe-fork.github.io/poe2/base_items.min.json, drop_level).
+// (scripts/game-data/poe2-sources.mjs).
 // Ctrl+Space's base cards (search/poe2/cards.ts) show it, as PoE 1's base
 // tooltips do. Also what a base needs (reqs: [level, str, dex, int]) and its
-// implicit lines (implicits, from the game files only: RePoE's export has no
-// mod text), for the base tooltip (ui/tooltip/poe2/tip.ts).
+// implicit lines (implicits), for the base tooltip (ui/tooltip/poe2/tip.ts).
 //
-//   node scripts/build-poe2-base-drops.mjs [--repoe]
-//
-// RePoE's export is cached in .poe2-repoe-cache/; delete it to read it again.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+//   node scripts/build-poe2-base-drops.mjs
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openPoe2Sources } from '../../scripts/game-data/poe2-sources.mjs'
@@ -18,24 +14,11 @@ import { plain } from '../../scripts/game-data/poe2-item-text.mjs'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/base-drops.json')
-const CACHE = join(RENDERER, '.poe2-repoe-cache')
-const URL = 'https://repoe-fork.github.io/poe2/base_items.min.json'
 // Not gear a player looks up.
 const SKIP = new Set(['HiddenItem', 'FishingRod'])
 // The app's own PoE 2 item data: only bases it knows (the game files carry
 // bases that aren't in the game yet).
 const ITEMS = join(RENDERER, 'public/data/poe2/en/items.ndjson')
-
-async function bases () {
-  const file = join(CACHE, 'base_items.min.json')
-  if (!existsSync(file)) {
-    const res = await fetch(URL, { signal: AbortSignal.timeout(180_000) })
-    if (!res.ok) throw new Error(`base items: ${res.status}`)
-    mkdirSync(CACHE, { recursive: true })
-    writeFileSync(file, await res.text())
-  }
-  return JSON.parse(readFileSync(file, 'utf8'))
-}
 
 const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
 
@@ -100,13 +83,12 @@ export const readDrops = (all, known) => readBases(all, known).drops
 
 async function main () {
   const known = new Set(readFileSync(ITEMS, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(i => i.namespace === 'ITEM').map(i => i.name))
-  const repoe = process.argv.includes('--repoe')
-  const src = repoe ? null : await openPoe2Sources()
-  const { drops, reqs, implicits, weapons } = readBases(repoe ? await bases() : src.baseItems, known, src?.mods)
+  const src = await openPoe2Sources()
+  const { drops, reqs, implicits, weapons } = readBases(src.baseItems, known, src.mods)
   const n = Object.keys(drops).length
-  if (n < 500) throw new Error(`only ${n} bases read: has the export changed?`)
-  if (Object.keys(reqs).length < n / 2) throw new Error(`only ${Object.keys(reqs).length} of ${n} bases have requirements: has the export changed?`)
-  const source = repoe ? `${URL} (drop_level, requirements, weapon properties)` : "the game's BaseItemTypes (DropLevel, Implicit_Mods), AttributeRequirements and WeaponTypes"
+  if (n < 500) throw new Error(`only ${n} bases read: has the table changed?`)
+  if (Object.keys(reqs).length < n / 2) throw new Error(`only ${Object.keys(reqs).length} of ${n} bases have requirements: has the table changed?`)
+  const source = "the game's BaseItemTypes (DropLevel, Implicit_Mods), AttributeRequirements and WeaponTypes"
   writeFileSync(OUT, `{\n  "source": "${source}",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "drops": ${JSON.stringify(drops)},\n  "reqs": ${JSON.stringify(reqs)},\n  "implicits": ${JSON.stringify(implicits)},\n  "weapons": ${JSON.stringify(weapons)}\n}\n`)
   console.log(`${n} bases, ${Object.keys(reqs).length} with requirements, ${Object.keys(implicits).length} with implicits -> ${OUT}`)
 }

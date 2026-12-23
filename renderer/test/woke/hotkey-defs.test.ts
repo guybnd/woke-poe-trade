@@ -172,6 +172,17 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T', 'Alt + H'] : [])
     })
 
+    it('the price check that stays open keeps a plain Ctrl held for the copy, never Alt or Shift', () => {
+      const kept = (key: string) => {
+        const c = everyKey()
+        const pc = c.widgets.find(w => w.wmType === 'price-check') as unknown as AnyWidget
+        Object.assign(pc, { hotkey: null, hotkeyLocked: key })
+        return g.registered(c).find(s => s.shortcut === key)!.keepModKeys
+      }
+      expect(kept('Ctrl + D')).toBe(true)
+      for (const key of ['Ctrl + Alt + D', 'Ctrl + Shift + D', 'Shift + D', 'Alt + D', 'F5']) expect(kept(key), key).toBeUndefined()
+    })
+
     it('only the first Map mods window has the map scan keys', () => {
       const c = everyKey()
       const second = { ...base('woke-map-mods'), wmId: 90, hotkey: 'second.hotkey', scanHotkey: 'second.scan', scanRollHotkey: 'second.roll' }

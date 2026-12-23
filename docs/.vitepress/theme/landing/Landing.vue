@@ -8,7 +8,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
-import { NAME, SHORT_NAME, TAGLINE, REPO, DOWNLOAD, DISCORD } from './site.js'
+import { NAME, SHORT_NAME, TAGLINE, LEAD, PC_NOTE, PHONE_NOTE, HOW, REPO, DOWNLOAD, DISCORD } from './site.js'
 import { FOLDED, headlinesOf } from './features.js'
 import SIZES from './shot-sizes.json'
 
@@ -133,16 +133,16 @@ onBeforeUnmount(() => removeEventListener('hashchange', onHash))
         </picture>
         <div class="intro">
           <h1>{{ TAGLINE }}</h1>
-          <p class="lead">Price checks, loot filter, builds and map tools, drawn over the game. Free, for Windows 10 and up.</p>
+          <p class="lead">{{ LEAD }}</p>
           <p class="links">
             <a class="btn" :href="DOWNLOAD">Download</a>
             <a :href="REPO">Source on GitHub</a>
             <a :href="DISCORD">Discord</a>
           </p>
-          <p class="note pc-only">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
-          <p class="note phone-only">On a phone? Open this page on your PC to install.</p>
+          <p class="note pc-only">{{ PC_NOTE }}</p>
+          <p class="note phone-only">{{ PHONE_NOTE }}</p>
         </div>
-        <p class="how">Pick a label to see what's behind it.</p>
+        <p class="how">{{ HOW }}</p>
       </div>
 
       <nav :key="game" class="pile" aria-label="Features">

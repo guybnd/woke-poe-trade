@@ -83,7 +83,7 @@
         <template v-if="gemView === 'skills' || !hasGemList">
         <div :class="$style.heading" class="flex items-center">
           <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
-          <WChip v-if="personalOn && character" clickable class="ml-auto normal-case tracking-normal" :active="config.characterGemMarks === true" data-gem-mine
+          <WChip v-if="personalSignedIn && character" clickable class="ml-auto normal-case tracking-normal" :active="config.characterGemMarks === true" data-gem-mine
             :aria-pressed="config.characterGemMarks === true" :title="config.characterGemMarks === true ? 'Hide the marks for your character\'s gems' : 'Show your level beside gems where yours is lower or missing'"
             @click="toggleGemMarks"><i class="fas fa-user text-xs" /> Mine</WChip>
         </div>
@@ -271,7 +271,7 @@ import CharacterTab from './CharacterTab.vue'
 // PoE 2's reads your character from its PoB import: its own chunk.
 const CharacterTabPoe2 = defineAsyncComponent(() => import('./poe2/CharacterTabPoe2.vue'))
 import { CHARACTER_GEMS_ON, character } from './character'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import GearRowHead from './GearRowHead.vue'
 import GemChain from './GemChain.vue'
 import GemName from './GemName.vue'
@@ -313,7 +313,7 @@ const error = shallowRef('')
 const poe2 = activeGame.value === 'poe2'
 const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'character'>('leveling')
 // Signed out of the stash reader: the tab goes with it.
-watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
+watch(personalSignedIn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
 // What's new Show me for the uncut gem list: it sits on Leveling.
@@ -326,7 +326,7 @@ const tabOptions = computed(() => [
   { value: 'notes', label: 'Notes' },
   ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
   // PoE 1: only with the stash reader on, which reads your character.
-  ...(poe2 || personalOn.value ? [{ value: 'character', label: 'Character' }] : [])
+  ...(poe2 || personalSignedIn.value ? [{ value: 'character', label: 'Character' }] : [])
 ])
 
 const isActive = computed(() => props.config.activeBuild === props.entry.relPath)
@@ -479,7 +479,7 @@ const className = computed(() => build.className.value || props.details?.ascendC
 if (!poe2) provide(GEM_CLASS, className)
 // Your character's gems on every gem name here (character-sync), when the
 // Links heading's toggle is on (off to start).
-provide(CHARACTER_GEMS_ON, computed(() => personalOn.value && character.value != null && props.config.characterGemMarks === true))
+provide(CHARACTER_GEMS_ON, computed(() => personalSignedIn.value && character.value != null && props.config.characterGemMarks === true))
 function toggleGemMarks () {
   props.config.characterGemMarks = props.config.characterGemMarks !== true
   saveConfig()

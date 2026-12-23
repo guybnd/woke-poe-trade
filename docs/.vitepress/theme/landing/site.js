@@ -4,6 +4,11 @@ export const NAME = 'Woke PoE Trade'
 // Where the full name doesn't fit (a phone's top bar).
 export const SHORT_NAME = 'Woke'
 export const TAGLINE = 'No more second monitor'
+// The rest of the landing page's top.
+export const LEAD = 'Price checks, loot filter, builds and map tools, drawn over the game. Free, for Windows 10 and up.'
+export const PC_NOTE = 'Windows SmartScreen may warn on first run: click More info > Run anyway.'
+export const PHONE_NOTE = 'On a phone? Open this page on your PC to install.'
+export const HOW = 'Pick a label to see what\'s behind it.'
 export const DESCRIPTION = 'An overlay for Path of Exile 1 and 2: price check, loot filter, builds, maps and profit, drawn over the game'
 
 export const OWNER = 'guybnd'

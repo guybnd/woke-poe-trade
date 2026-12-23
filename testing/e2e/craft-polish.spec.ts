@@ -91,7 +91,6 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     // A Vaal Orb: the odds once in the heading; hovering the reroll lights every line.
     await win.locator('[data-craft-action="vaal"]').click()
     await expect(win.locator('[data-craft-outcomes] [data-craft-each]')).toContainText('each 25%')
-    await expect(win.locator('[data-craft-odds-strip]')).toBeVisible()
     const reroll = win.locator('[data-craft-corrupt]').filter({ hasText: /rerolled|Rerolled as a rare/ }).first()
     await reroll.locator('> div').first().hover()
     await expect(card.locator('[data-craft-glow]').first()).toBeVisible()
@@ -179,7 +178,7 @@ for (const [game, fixture, name, rollText, before] of [
 }
 
 // Guy, 17 Dec (left-side picks): essences in a grid under the card, the held
-// orb's outcomes under it, a folded craft log, the rail's real essence icon
+// orb's outcomes on the right (24 Dec), a folded craft log, the rail's real essence icon
 // and framed grades, and Prefixes beside Suffixes at this width.
 for (const [game, fixture, name] of [
   ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
@@ -220,15 +219,15 @@ for (const [game, fixture, name] of [
     // PoE 2's flails have no spawn weights in our data: their odds are unknown (Guy, 18 Dec).
     await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText(game === 'poe2' ? 'odds unknown' : 'share of the pool')
 
-    // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
+    // A Vaal Orb's outcomes sit in the boxes on the right, not under the held orb (Guy, 24 Dec).
     await win.locator('[data-craft-action="vaal"]').click()
-    await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    await expect(win.locator('[data-craft-boxes] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
     // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button (Guy, 17 Dec).
     await expect(win.locator('[data-craft-rail] [class*="_on_"]')).toHaveCount(1)
     await expect(win.locator('[data-craft-essences]')).not.toHaveClass(/_on_/)
-    // Picking another currency folds the essence grid.
-    await expect(win.locator('[data-craft-essence-group]')).toHaveCount(0)
-    await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
+    // Picking another currency leaves the essence grid as it was.
+    await expect(win.locator('[data-craft-essence-group]').first()).toBeAttached()
+    await expect(win.locator('[data-craft-left] [data-craft-outcomes]')).toHaveCount(0)
     await overlay.snap(`craft-left-vaal-${game}`)
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
 

@@ -63,7 +63,7 @@ test('Expedition card: prices, vendor here on top, no scarab chips or arrows', a
   await overlay.snap('expedition card, Tujen here')
 
   // Through a portal to the hideout and back: still them.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.log([area('HideoutFelled', '1')])
   await expect(icon).toHaveCount(0, SLOW)
   await overlay.log([area('ExpeditionBattlegroundGraves')])

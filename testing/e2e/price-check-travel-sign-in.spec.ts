@@ -1,10 +1,10 @@
 // Signed out of pathofexile.com, the trade site sends no travel pass on any
 // listing (PoE 1 and PoE 2 alike), so instant buyout rows lost their door with
-// no word why. With the Stash reader on (where the app signs in), they get a
-// dim door that opens sign-in; with it off, nothing changes.
+// no word why. A player who signed in here before (the login ran out) gets a
+// dim door that opens sign-in; for anyone else nothing changes.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch, pressButton } from './harness'
+import { test, expect, pressSearch, pressButton, signInStash } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -46,18 +46,19 @@ async function fakeTrade (page: Page) {
   })
 }
 
-// Settings › All modules › Net worth on: the Stash reader, signed out.
-async function readerOn (overlay: Overlay) {
+const account = (status: number) => (url: string) => new URL(url).pathname === '/my-account'
+  ? { status, body: status === 200 ? '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' : '' }
+  : null
+
+// Signs in under Settings › All modules, then the login runs out.
+async function signInThenExpire (overlay: Overlay) {
+  overlay.app.site.reply = account(200)
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  const sw = settings.getByRole('switch', { name: 'Net worth' })
-  if (await sw.getAttribute('aria-checked') !== 'true') {
-    await sw.click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-  }
-  await expect(sw).toHaveAttribute('aria-checked', 'true')
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
+  overlay.app.site.reply = account(401)
   // Back to playing, where the price check key works.
   overlay.app.focusGame(true)
   await overlay.page.waitForTimeout(300)
@@ -66,8 +67,8 @@ async function readerOn (overlay: Overlay) {
 const signInAsks = (overlay: Overlay) =>
   overlay.app.received.filter(e => e.name === 'CLIENT->MAIN::woke-request' && e.payload?.op === 'stash-sign-in').length
 
-// The reader is off at the start of every test (the harness turns it off after each).
-test('PoE 1: reader off, signed out: no door at all, as before', async ({ overlay }) => {
+// Every test starts never signed in (the harness resets the reader after each).
+test('PoE 1: never signed in: no door at all, as before', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot()
   const panel = overlay.widget('price-check')
@@ -77,11 +78,10 @@ test('PoE 1: reader off, signed out: no door at all, as before', async ({ overla
   await expect(panel.locator('.w-pc-travel')).toHaveCount(0)
 })
 
-test('PoE 1: reader on, signed out: merchant rows get a sign-in door', async ({ overlay, fakeApp }) => {
-  fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account' ? { status: 401, body: '' } : null
+test('PoE 1: login ran out: merchant rows get a sign-in door', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot({ overlayActive: true })
-  await readerOn(overlay)
+  await signInThenExpire(overlay)
   const panel = overlay.widget('price-check')
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -104,8 +104,7 @@ test('PoE 1: reader on, signed out: merchant rows get a sign-in door', async ({ 
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 2: signed out, merchant rows get the sign-in door', async ({ overlay, fakeApp }) => {
-  fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account' ? { status: 401, body: '' } : null
+test('PoE 2: login ran out, merchant rows get the sign-in door', async ({ overlay }) => {
   await routePoe2(overlay, {
     listings: [
       { amount: 3, currency: 'exalted', seller: 'A', fee: 1, pass: false },
@@ -114,7 +113,7 @@ test('PoE 2: signed out, merchant rows get the sign-in door', async ({ overlay, 
     ]
   })
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
-  await readerOn(overlay)
+  await signInThenExpire(overlay)
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
@@ -133,7 +132,7 @@ test('PoE 2: signed in (a pass on the rows), no sign-in door', async ({ overlay 
     ]
   })
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
-  await readerOn(overlay)
+  await signInThenExpire(overlay)
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })

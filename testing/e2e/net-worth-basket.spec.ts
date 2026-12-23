@@ -7,7 +7,7 @@
 // (renderer/test/woke/net-worth-basket.test.ts checks PoE 2 reads nothing).
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, fixtureText } from './harness'
+import { test, expect, FIXTURES, fixtureText, signInStash } from './harness'
 
 const LIST = fs.readFileSync(path.join(FIXTURES, 'stash/tab-list.json'), 'utf8')
 const DUMP = fs.readFileSync(path.join(FIXTURES, 'stash/tab-dump.json'), 'utf8')
@@ -47,20 +47,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // The fake app is shared by a worker's tests: the reader may already be on.
-  const reader = settings.getByRole('switch', { name: 'Net worth' })
-  await expect(reader).toBeVisible()
-  await expect(reader).toHaveAttribute('aria-checked', /true|false/)
-  if (await reader.getAttribute('aria-checked') !== 'true') {
-    const turnOn = settings.getByRole('button', { name: 'Turn on' })
-    await expect(async () => {
-      if (!await turnOn.isVisible()) await reader.click()
-      await expect(turnOn).toBeVisible({ timeout: 2000 })
-    }).toPass({ timeout: 20_000 })
-    await turnOn.click()
-    await expect(reader).toHaveAttribute('aria-checked', 'true')
-  }
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()

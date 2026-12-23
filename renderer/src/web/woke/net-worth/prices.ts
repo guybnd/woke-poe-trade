@@ -42,6 +42,22 @@ function modKey (item: StashItemLike): string {
   return isPoe2Data() ? '' : modKind(item) ?? ''
 }
 
+// "Imperial Bow, 6L", or "6L" alone: a unique with that many linked sockets.
+const LINKED = /(?:^|, )(\d)L$/
+const linksOf = (r: Row): number => Number(LINKED.exec(r.variant ?? '')?.[1] ?? 0)
+
+// The row of a unique with 5 or 6 links, on its own base when it can have
+// several. Left out: one poe.ninja had no price for on 3 of the last 7 days
+// (Arborix 6-linked at 1,740c on none of them, against 8c), and one under the
+// unlinked price. 6 links with no such row count as 5: never less than those.
+function linkedRow (rows: Row[], links: number, base: string, plain: Row | undefined, gapsOf: (graph: unknown) => number): Row | undefined {
+  const all = rows.filter(r => linksOf(r) === links)
+  const own = all.filter(r => r.variant!.split(', ').includes(base))
+  const row = cheapest((own.length ? own : all).filter(r => gapsOf(r.graph) < THIN_GAPS))
+  if (row && !(plain && row.chaos < plain.chaos)) return row
+  return links > 5 ? linkedRow(rows, links - 1, base, plain, gapsOf) : undefined
+}
+
 function cheapest (rows: Row[]): Row | undefined {
   return rows.reduce<Row | undefined>((m, r) => !m || r.chaos < m.chaos ? r : m, undefined)
 }
@@ -126,12 +142,14 @@ export function ninjaPriceOf (): PriceOf {
       }
       const rows = ninja.findPricesByName('UNIQUE', name) as Row[]
       const exact = ninja.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })
-      const links = item.links ?? 0
-      const linked = links >= 5 ? rows.find(r => r.variant === `${links}L`) : undefined
       // A PoE 2 unique on a Runemastered or Runeforged base is that row; any
       // other, its own base's (shared/price-row.ts withoutRunicBases).
       const runic = isRunicBase(item.typeLine) ? rows.find(r => r.variant === item.typeLine) : undefined
-      const row = linked ?? exact ?? runic ?? cheapest(withoutRunicBases(rows.filter(r => !/^\dL$/.test(r.variant ?? ''))))
+      const plain = exact ?? runic ?? cheapest(withoutRunicBases(rows.filter(r => !linksOf(r)))) ?? undefined
+      const links = item.links ?? 0
+      const row = (links >= 5 ? linkedRow(rows, links, item.baseType || item.typeLine, plain, gapsOf) : undefined) ?? plain ??
+        // Only linked rows (Tabula Rasa, Shadowstitch): never for one known to have fewer links.
+        (item.links == null || links >= 5 ? cheapest(rows.filter(r => !links || linksOf(r) <= links)) : undefined)
       return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, history: priceHistory('UNIQUE', name, row.variant) } : null
     }
     if (item.frame === 4) {
