@@ -153,7 +153,8 @@ impl Panel {
 
     /// A new check: searches by itself, or shows poe.ninja's price and waits for a click.
     pub fn begin(&mut self, cx: &mut Context<Self>) {
-        if self.searches_itself() {
+        // `WOKE_NO_SEARCH`: a measurement asks the trade site nothing.
+        if self.searches_itself() && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
             let bulk = self.presets.active == "filters.preset_bulk";
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());

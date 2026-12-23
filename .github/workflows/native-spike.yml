@@ -97,6 +97,67 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+  # Both apps against the clock, and a kit to run the same on a real PC.
+  compare:
+    concurrency:
+      group: native-compare-${{ github.ref }}
+      cancel-in-progress: false
+    needs: check
+    if: github.ref_name == 'native-spike'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build --release -p woke-app --bin woke-app --example press
+      # The release is older than the code the native app was ported from, so the
+      # app is also built from that same code (this branch leaves it untouched).
+      - name: Build today's app from this branch's code
+        run: |
+          (cd ../../renderer && npx vite build > /dev/null)
+          cd ../../main && npm ci --no-audit --no-fund
+          node build/script.mjs --prod
+          node build/unpack-ocr.mjs && node build/notices.mjs
+          npx electron-builder build --win dir -p never
+          du -sm dist/win-unpacked
+      - name: Pack the kit
+        run: |
+          mkdir -p out/kit/native out/kit/items/poe1 out/kit/items/poe2
+          cp target/release/woke-app.exe target/release/examples/press.exe out/kit/native/
+          cp -r out/assets out/kit/native/assets && cp -r ../../renderer/public out/kit/native/public
+          cp -r ../../main/dist/win-unpacked out/kit/today
+          cp tools/compare/run.mjs out/kit/
+          F=../../testing/fixtures
+          for f in rare-body-armour-tiers rare-eldritch rare-sword-ele-chaos rare-belt-catalysed unique-impresence-fire map-rare-t16 rare-fractured; do cp $F/items/$f.txt out/kit/items/poe1/; done
+          for f in HighDamageRareItem RareStaffSanctified BowThreeAugments UniqueKeystone RareTrap RareWaystoneT15Corrupted; do cp $F/poe2/$f.txt out/kit/items/poe2/; done
+          ls out/kit/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit
+          path: spike/native/out/kit
+      - name: Both apps, the same key presses
+        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 4 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: |
+            spike/native/out/compare/*.md
+            spike/native/out/compare/*.ndjson
+            spike/native/out/compare/shots
   # Pictures of the window, drawn off screen.
   draw:
     if: "!startsWith(github.ref_name, 'native-spike-loot')"

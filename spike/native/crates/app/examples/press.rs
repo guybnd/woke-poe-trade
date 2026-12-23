@@ -6,6 +6,12 @@
 //! log word (or after `ready ms` for one that prints nothing). The log word
 //! `launch` measures only the start instead: the check key is pressed every
 //! 200 ms until something shows, which asks the same of any app.
+//! The log word `measure` waits `ready ms`, checks every item `PRESS_PASSES`
+//! times and prints a line of JSON for each: ms from the key press to the first
+//! changed pixel, to the contents being readable (the picture is within a tenth
+//! of its final one) and to the last changed pixel. `PRESS_BAND=x,width` is the
+//! part of the screen it watches, top to bottom; without it, it prints where the
+//! window appeared (`band`) and measures nothing.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -24,14 +30,14 @@ use windows::core::{PCWSTR, w};
 
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// The game takes about this long to copy.
-const COPY_MS: u32 = 8;
+const COPY_MS: u64 = 8;
 
 unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match m {
-            WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => { SetTimer(Some(h), 7, COPY_MS, None); }
-            WM_TIMER if wp.0 == 7 => {
-                let _ = KillTimer(Some(h), 7);
+            WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => {
+                // Not SetTimer: that one only ticks every 16 ms.
+                std::thread::sleep(Duration::from_millis(COPY_MS));
                 let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
                 if OpenClipboard(Some(h)).is_ok() {
                     let _ = EmptyClipboard();
@@ -116,6 +122,56 @@ fn memory(root: u32) -> (u64, u64) {
 struct Kill(Child);
 impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 
+/// How far two pictures are apart, summed over their pixels.
+fn apart(a: &[u8], b: &[u8]) -> u64 { a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum() }
+
+fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32)) {
+    let band = std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse::<i32>().ok()?, w.parse::<i32>().ok()?)) });
+    let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let mut n = 0;
+    for pass in 0..passes {
+        for f in files {
+            *ITEM.lock().unwrap() = std::fs::read_to_string(f).unwrap();
+            unsafe { let _ = SetCursorPos(sw * 3 / 4 + (n % 5) * 9, sh / 2); }
+            std::thread::sleep(Duration::from_millis(400));
+            // The window stands left of the mouse.
+            let look = || match band { Some((x, w)) => grab(x, 0, w, sh), None => grab(0, 0, sw * 2 / 3, sh) };
+            let before = look();
+            press(&[(VK_CONTROL, true)]);
+            std::thread::sleep(Duration::from_millis(30));
+            let t = Instant::now();
+            press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+            let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+            let mut looks = 0;
+            while t.elapsed() < Duration::from_millis(1500) {
+                let now = look();
+                looks += 1;
+                if now != *seen.last().map_or(&before, |s| &s.1) { seen.push((t.elapsed(), now)) }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let name = f.file_stem().unwrap().to_string_lossy().into_owned();
+            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, sw, sh) }
+            press(&[(VK_CONTROL, false)]);
+            for _ in 0..10 { nudge(16, 16); std::thread::sleep(Duration::from_millis(8)); }
+            std::thread::sleep(Duration::from_millis(500));
+            n += 1;
+            let ms = |d: Duration| (d.as_secs_f64() * 10000.).round() / 10.;
+            let Some((last, end)) = seen.last() else { println!("{{{tag}\"item\":\"{name}\",\"pass\":{pass},\"n\":{n},\"shown\":false}}"); continue };
+            if band.is_none() {
+                let w = sw * 2 / 3;
+                // Columns where half the window's height changed: its body, not its shadow.
+                let cols: Vec<i32> = (0..w).filter(|x| (0..sh).filter(|y| { let i = ((y * w + x) * 4) as usize; apart(&before[i..i + 3], &end[i..i + 3]) > 24 }).count() as i32 > sh / 5).collect();
+                if let (Some(a), Some(b)) = (cols.first(), cols.last()) { println!("band {a} {}", b - a + 1) }
+                return;
+            }
+            let whole = apart(&before, end).max(1);
+            let readable = seen.iter().find(|s| apart(&s.1, end) * 10 <= whole).map_or(*last, |s| s.0);
+            println!("{{{tag}\"item\":\"{name}\",\"pass\":{pass},\"n\":{n},\"shown\":true,\"first\":{},\"readable\":{},\"last\":{},\"steps\":{},\"looks\":{looks}}}", ms(seen[0].0), ms(readable), ms(*last), seen.len());
+        }
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
@@ -145,6 +201,13 @@ fn main() {
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    if word == "measure" {
+        std::thread::sleep(Duration::from_millis(wait));
+        println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
+        measure(&files, &shots, (sw, sh));
+        memory(pid);
+        return;
+    }
     if word == "launch" {
         *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();
         unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
