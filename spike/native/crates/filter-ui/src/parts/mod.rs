@@ -1,0 +1,22 @@
+//! The pieces every page is made of. Each is a function that draws from what it
+//! is given and calls back; none of them knows a page.
+pub mod bits;
+pub mod drag;
+pub mod item;
+pub mod label;
+pub mod look_box;
+pub mod number;
+pub mod popup;
+pub mod ruler;
+pub mod search;
+pub mod section;
+pub mod slider;
+pub mod state_chip;
+pub mod step_pop;
+
+use gpui::{App, Window};
+use std::rc::Rc;
+
+/// What a piece calls when you change something in it.
+pub type On<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
+pub fn on<T>(f: impl Fn(T, &mut Window, &mut App) + 'static) -> On<T> { Rc::new(f) }

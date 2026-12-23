@@ -219,6 +219,7 @@ impl Eff<'_> {
         }
     }
 }
-fn fixed_of(r: &Row, e: &ItemEdit, mode: Mode) -> Option<u8> {
+/// The step a row is set to when no price decides it.
+pub fn fixed_of(r: &Row, e: &ItemEdit, mode: Mode) -> Option<u8> {
     r.fixed.filter(|_| mode != Mode::Auto && e.step.is_none() && e.price.is_none() && !e.priced && e.supply.is_none())
 }

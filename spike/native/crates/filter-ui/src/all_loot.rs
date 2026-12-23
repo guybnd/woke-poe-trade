@@ -1,0 +1,112 @@
+//! The card over every Loot page: Strictness, the palette, and the steps all
+//! pages follow (CurrencyTab.vue's All loot, StrictnessSlider.vue).
+use crate::edit::Scope;
+use crate::level::SHORT;
+use crate::nav::Loot;
+use crate::pages::PageCx;
+use crate::parts::bits::{NAME, PANEL, icon_button};
+use crate::parts::drag::{Held, follow, held};
+use crate::parts::on;
+use crate::parts::ruler::{RulerOpts, first_cat, ruler};
+use gpui::{AnyElement, App, Entity, MouseButton, Window, div, prelude::*, px};
+use std::rc::Rc;
+use woke_loot::LEVEL_NAMES;
+use woke_loot::cats::Kind;
+use woke_loot::currency::{STEP_NAMES, slot_mult};
+use woke_loot::js;
+use woke_loot::tuning::TuningId;
+use woke_ui::theme::*;
+use woke_ui::widgets::tip;
+
+const NOTCH: f32 = 54.4;
+/// The Strictness ladder and what stands beside it. `tune`: with the tuning switch.
+pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+    let state = held("strictness", window, cx);
+    let f = p.filter.read(cx);
+    let c = f.currency();
+    let start = f.market.start;
+    let level = f.level();
+    let now = state.read(cx).value(0).map_or(level, |v| v as usize);
+    let says = f.ctx().map(|cx| {
+        let n = start.map_or(now, |s| now.min(s.0));
+        let slot = format!("Loot shows from {} a slot", f.rates().text(c.line * slot_mult(&cx, n), None));
+        let w = &f.cfg.presets.weights;
+        if !w.on { return slot }
+        let line = js::round(10. * js::log2(woke_loot::weight_settings::line_of(&cx, w, n)));
+        format!("{slot}; Gear line {}{}", if line > 0. { "+" } else { "" }, js::num(line))
+    }).unwrap_or_default();
+    let capped = |i: usize| start.is_some_and(|s| i > s.0);
+    let notches = (0..7).map(|i| {
+        let dot = if i == now { div().mt(px(1.5)).size(px(12.)).bg(c_(0xffd27a)).border_1().border_color(c_(0xfff2c8)).rounded(px(6.)).shadow(vec![shadow(0., 0., 6., 0., ACCENT, false)]) }
+            else if i < now { div().mt(px(3.)).size(px(9.)).bg(c_(0x8a6a3a)).border_1().border_color(ACCENT).rounded(px(5.)) }
+            else { div().mt(px(3.)).size(px(9.)).bg(c_(0x241c12)).border_1().border_color(c_(0x6b5a40)).rounded(px(5.)) };
+        div().w(px(NOTCH)).h(px(34.)).flex().flex_col().items_center().justify_between().when(capped(i), |d| d.opacity(0.5)).child(dot)
+            .child(if i == now { div().label(SM).text_color(ACCENT).whitespace_nowrap().child(LEVEL_NAMES[i]) }
+                else { div().flex().items_center().gap(px(3.)).label(XS).text_color(FAINT).when(capped(i), |d| d.child(icon('\u{f023}', px(8.)))).child(SHORT[i]) })
+    });
+    let filter = p.filter.clone();
+    let press = { let state = state.clone(); move |_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| { state.update(cx, |s, cx| { *s = Held(Some((0, now as f64))); cx.notify() }); cx.stop_propagation() } };
+    // Pressed notch by notch: each is its own target, a drag goes on from there.
+    let targets = (0..7).map(|i| { let state = state.clone(); div().w(px(NOTCH)).h_full().on_mouse_down(MouseButton::Left, move |_, _, cx| { state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
+    let ladder = div().id("ladder").relative().flex_none().w(px(NOTCH * 7.)).h(px(34.)).cursor_pointer().tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
+        .child(div().absolute().left(px(NOTCH / 2.)).right(px(NOTCH / 2.)).top(px(7.)).h(px(2.)).bg(c_(0x3a2e1f)))
+        .child(div().absolute().top_0().left_0().flex().children(notches))
+        .child(div().absolute().top_0().left_0().size_full().flex().children(targets))
+        .child(follow(state, Rc::new(|_, k| (k * 7.).floor().min(6.)), on(move |(_, v), _, cx| if v as usize != level { filter.update(cx, |f, cx| f.set_level(v as usize, cx)) })));
+    let tuning = c.tuning_id();
+    let tunes = tune.then(|| div().flex().flex_none().border_1().border_color(c_(0x4a3c26)).rounded(px(10.)).overflow_hidden().children([
+        (TuningId::Std, "Standard", "Standard: each Strictness level shows about what NeverSink's filter does"),
+        (TuningId::Woke, "Woke tuned", "Woke tuned: currency stays through Strict (PoE 2: from 0.2 ex); cheap cards, cheap uniques and plain rares go from Strict; campaign gear goes sooner"),
+    ].map(|(t, name, says)| {
+        let (lit, f) = (tuning == t, p.filter.clone());
+        div().id(name).px(px(8.)).py(px(1.)).num(XS).cursor_pointer().whitespace_nowrap().text_color(if lit { ACCENT } else { c_(0xa8987a) }).when(lit, |d| d.bg(ca(0xc8a565, 0.18))).when(t == TuningId::Woke, |d| d.border_l_1().border_color(c_(0x4a3c26)))
+            .child(name).tooltip(tip(says)).on_click(move |_, _, cx| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.tuning = (t != TuningId::default()).then_some(t))))
+    })));
+    let league = start.map(|(cap, days)| {
+        let f = p.filter.clone();
+        div().id("league").flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(c_(0x6fbf7a)).num(XS).text_color(c_(0x8fd49a)).cursor_pointer().whitespace_nowrap()
+            .child(icon('\u{f024}', XS)).child(format!("League start · {days}d"))
+            .tooltip(tip(format!("League start: all currency and fragments show, Strictness at most {}, until prices settle. Click to turn off for this league", LEVEL_NAMES[cap])))
+            .on_click(move |_, _, cx| f.update(cx, |f, cx| f.start_off(cx)))
+    });
+    let mine = by_hand(f);
+    let hand = (mine > 0).then(|| {
+        let nav = p.nav.clone();
+        div().id("by-hand").flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(ACCENT).num(XS).text_color(ACCENT).cursor_pointer()
+            .child(icon('\u{f007}', XS)).child(mine.to_string())
+            .tooltip(tip(format!("Set by hand: {mine} {} Strictness doesn't move (a step, Always or hidden). Click to list them", if mine == 1 { "row or section" } else { "rows and sections" })))
+            .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)))
+    });
+    div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(SM).text_color(NAME).child("Strictness")).child(ladder).children(tunes).children(league).children(hand).into_any_element()
+}
+fn c_(hex: u32) -> gpui::Rgba { c(hex) }
+/// Rows and sections with a state of your own.
+fn by_hand(f: &crate::model::Filter) -> usize {
+    let c = f.currency();
+    c.cat_mode.len() + c.items.values().filter(|e| e.step.is_some() || e.supply == Some(1.)).count()
+}
+
+pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
+    let open: Entity<bool> = window.use_keyed_state("all-loot", cx, |_, _| false);
+    let is_open = *open.read(cx);
+    let f = p.filter.read(cx);
+    let c = f.currency();
+    let cat = first_cat(Kind::Currency, f.poe2());
+    let vivid = c.vivid();
+    let customs: usize = { let mut keys: Vec<&str> = c.rulers.keys().map(|k| k.as_str()).chain(c.off_by.keys().map(|k| k.as_str()).filter(|k| *k != "all")).collect(); keys.sort(); keys.dedup(); keys.len() };
+    let starts = f.eff().map(|e| { let r = crate::edit::Ruler::new(&e, Scope::All); let rates = f.rates(); (1..=5).map(|s| format!("{} {}", STEP_NAMES[s], rates.text(r.shown[s - 1], None))).collect::<Vec<_>>().join(", ") }).unwrap_or_default();
+    let title = format!("All loot: every page and section, unless it has custom steps{}. Steps start at {starts}. Click to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
+    let fold = open.clone();
+    let filter = p.filter.clone();
+    let row = div().flex().flex_wrap().items_center().gap(px(10.))
+        .child(div().id("all").flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().num(MD).bold().text_color(FG).child("All loot"))
+            .tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |o, cx| { *o = !*o; cx.notify() })))
+        .child(strictness(p, true, window, cx)).child(div().flex_1())
+        .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge" })
+            .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))
+        .when(customs > 0, |d| d.child(div().id("customs").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(ACCENT).child(icon('\u{f1de}', XS)).child(customs.to_string())
+            .tooltip(tip(format!("Custom steps: {customs} {} not on All loot's steps. Strictness still moves them. Click to list", if customs == 1 { "page or section" } else { "pages and sections" })))
+            .cursor_pointer().on_click({ let nav = p.nav.clone(); move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)) })));
+    let steps = is_open.then(|| ruler("all-steps", &p.filter, &p.popups, RulerOpts { scope: Scope::All, cat, name: None, samples: Default::default(), built_in: "Built-in".into(), others: vec![] }, window, cx));
+    div().flex_none().mx(px(6.)).mt(px(6.)).flex().flex_col().gap(px(6.)).px(px(10.)).py(px(5.)).border_1().border_color(ACCENT).rounded(px(2.)).bg(PANEL).child(row).children(steps).into_any_element()
+}

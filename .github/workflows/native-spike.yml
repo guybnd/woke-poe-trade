@@ -100,6 +100,10 @@ jobs:
           WOKE_NATIVE_DATA: ../../renderer/public
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
+      - run: cargo run -p woke-filter-ui --example pages -- out/draws/loot
+        env:
+          WOKE_NATIVE_DATA: ../../renderer/public
+          WOKE_NATIVE_ASSETS: out/assets
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -127,7 +131,7 @@ jobs:
             spike/native/target
           key: native-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-test-
-      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel
+      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-filter-ui
   loot:
     concurrency:
       group: native-loot-${{ github.ref }}
@@ -150,3 +154,42 @@ jobs:
           key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-loot-
       - run: cargo test --no-fail-fast -p woke-loot
+  # The loot filter's screens: their tests, and what they cost the app.
+  screens:
+    concurrency:
+      group: native-screens-${{ github.ref }}
+      cancel-in-progress: true
+    needs: check
+    if: github.ref_name == 'native-spike-loot'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-screens-
+      - run: cargo test --no-fail-fast -p woke-filter-ui
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - name: Size, start and memory, without and with the loot filter
+        if: always()
+        run: |
+          export WOKE_NATIVE_DATA=$PWD/../../renderer/public WOKE_NATIVE_ASSETS=$PWD/out/assets WOKE_NATIVE_KEPT=$PWD/out/kept CARGO_TARGET_DIR=$PWD/target
+          cargo build --release -p woke-app --bin woke-app && cp target/release/woke-app.exe out/with.exe
+          git worktree add ../../../before 1aec1546
+          (cd ../../../before/spike/native && cargo build --release -p woke-app --bin woke-app) && cp target/release/woke-app.exe out/without.exe
+          ls -l out/*.exe
+          mkdir -p out/items && cp ../../testing/fixtures/items/rare-*.txt out/items/
+          for i in 1 2 3; do for v in without with; do echo "== $v"; ./out/$v.exe bench poe1 out/items | tail -4; done; done
+          for g in poe1 poe2; do for i in 1 2 3; do ./out/with.exe loot $g --time; done; done

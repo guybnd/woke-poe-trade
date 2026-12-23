@@ -1,0 +1,26 @@
+//! The loot filter's screens. `Editor` is the window; `Filter` the filter it
+//! shows. Pages are in `pages`, what they're made of in `parts`; everything
+//! that needs no window (`edit`, `facts`, `price`, `scale`, `store`...) is
+//! plain Rust with tests of its own.
+pub mod edit;
+pub mod facts;
+pub mod level;
+pub mod model;
+pub mod names;
+pub mod nav;
+pub mod pages;
+pub mod parts;
+pub mod pile;
+pub mod price;
+pub mod scale;
+pub mod store;
+pub mod texts;
+mod all_loot;
+mod footer;
+mod profiles;
+mod rail;
+mod window;
+
+pub use model::{Filter, FilterEvent};
+pub use store::{Disk, Market, keep_written};
+pub use window::{Editor, EditorEvent, SIZE};

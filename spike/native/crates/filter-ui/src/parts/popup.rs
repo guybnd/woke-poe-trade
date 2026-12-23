@@ -1,0 +1,81 @@
+//! One popup at a time over the window: menus and popovers. What it draws is
+//! asked for on every frame, so it shows the filter as it is now.
+use super::On;
+use super::bits::NONE;
+use crate::model::Filter;
+use gpui::{AnyElement, App, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, deferred, div, prelude::*, px};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use woke_ui::theme::*;
+use woke_ui::widgets::tip;
+
+type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)> }
+
+impl Popups {
+    pub fn new(filter: &Entity<Filter>, cx: &mut Context<Self>) -> Popups {
+        cx.observe(filter, |_, _, cx| cx.notify()).detach();
+        Popups { open: None, shut: None }
+    }
+    /// Opens it, or closes it when it's the one open.
+    pub fn toggle(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
+        let id = id.into();
+        // The press that got here already closed it.
+        let same = self.shut.take().is_some_and(|(was, at)| was == id && at.elapsed() < Duration::from_millis(400)) || self.is_open(&id);
+        self.open = (!same).then(|| (id, at, Rc::new(draw) as Draw));
+        cx.notify();
+    }
+    pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
+    pub fn any(&self) -> bool { self.open.is_some() }
+    pub fn close(&mut self, cx: &mut Context<Self>) {
+        self.shut = self.open.take().map(|o| (o.0, Instant::now()));
+        cx.notify();
+    }
+}
+impl Render for Popups {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shown = self.open.clone().map(|(id, at, draw)| {
+            let inside = draw(window, cx);
+            deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
+                div().id(id).occlude().on_mouse_down_out(cx.listener(|this, _, _, cx| this.close(cx))).child(inside))).with_priority(10)
+        });
+        div().absolute().top_0().left_0().children(shown)
+    }
+}
+
+pub enum Entry { Item(Item), Line, Head(SharedString) }
+pub struct Item { label: SharedString, sign: Option<char>, ink: Option<Rgba>, title: Option<SharedString>, checked: bool, off: bool, act: Option<On<()>> }
+/// A menu's line. `sign` is a Font Awesome icon; a ticked line shows its tick instead.
+pub fn item(label: impl Into<SharedString>, act: On<()>) -> Item { Item { label: label.into(), sign: None, ink: None, title: None, checked: false, off: false, act: Some(act) } }
+impl Item {
+    pub fn sign(mut self, sign: char) -> Item { self.sign = Some(sign); self }
+    pub fn ink(mut self, ink: Rgba) -> Item { self.ink = Some(ink); self }
+    pub fn title(mut self, t: impl Into<SharedString>) -> Item { self.title = Some(t.into()); self }
+    pub fn checked(mut self, on: bool) -> Item { self.checked = on; self }
+    pub fn off(mut self, off: bool) -> Item { self.off = off; self }
+}
+impl From<Item> for Entry { fn from(i: Item) -> Entry { Entry::Item(i) } }
+
+/// A menu, in the look of the app's right-click menus. A pick closes it.
+pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
+    let lines = entries.into_iter().enumerate().map(|(i, e)| {
+        let e = match e {
+            Entry::Line => return div().h(px(1.)).my(px(3.)).bg(LINE).into_any_element(),
+            Entry::Head(t) => return div().px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD).child(t).into_any_element(),
+            Entry::Item(i) => i,
+        };
+        let sign = if e.checked { Some('\u{f00c}') } else { e.sign };
+        let (popups, act) = (popups.clone(), e.act.filter(|_| !e.off));
+        div().id(i).flex().flex_none().items_center().gap(px(9.)).h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
+            .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
+            .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
+                .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
+                .children(sign.map(|s| icon(s, px(11.)))))
+            .child(div().min_w_0().truncate().when_some(e.ink, |d, ink| d.text_color(ink)).child(e.label))
+            .when_some(e.title, |d, t| d.tooltip(tip(t)))
+            .when_some(act, |d, act| d.on_click(move |_, w, cx| { popups.update(cx, |p, cx| p.close(cx)); act((), w, cx) }))
+            .into_any_element()
+    });
+    div().id("menu").min_w(px(200.)).max_w(px(320.)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
+        .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(lines.collect::<Vec<_>>()).into_any_element()
+}
