@@ -32,14 +32,20 @@ const skeleton = (t: string) => t
   .replace(/(\w)s\b/g, '$1')
   .toLowerCase()
 
-// The poe2db tags of an item class, for an upgrade's "on" list.
+// The tags of an item class, for an upgrade's "on" list. The enchantment's
+// own words say which defence a piece has ("increased Armour and Evasion"), so
+// armour counts as every kind.
+const ARMOUR = ['armour', 'str_armour', 'dex_armour', 'int_armour', 'str_dex_armour', 'str_int_armour', 'dex_int_armour']
 const CLASS_TAGS: Array<[RegExp, string[]]> = [
   [/^Rings$/, ['ring']], [/^Amulets$/, ['amulet']], [/^Belts$/, ['belt']], [/^Quivers$/, ['quiver']],
-  [/^Body Armours$/, ['body_armour', 'armour']], [/^Helmets$/, ['helmet', 'armour']], [/^Gloves$/, ['gloves', 'armour']], [/^Boots$/, ['boots', 'armour']],
-  [/^(?:Shields|Bucklers)$/, ['shield', 'armour']], [/^Foci$/, ['focus', 'armour']],
+  [/^Body Armours$/, ['body_armour', ...ARMOUR]], [/^Helmets$/, ['helmet', ...ARMOUR]], [/^Gloves$/, ['gloves', ...ARMOUR]], [/^Boots$/, ['boots', ...ARMOUR]],
+  [/^(?:Shields|Bucklers)$/, ['shield', ...ARMOUR]], [/^Foci$/, ['focus', ...ARMOUR]],
   [/^Wands$/, ['wand', 'weapon', 'one_hand_weapon']], [/^Staves$/, ['staff', 'weapon', 'two_hand_weapon']], [/^Sceptres$/, ['sceptre', 'weapon', 'one_hand_weapon']],
   [/^Bows$/, ['bow', 'weapon', 'two_hand_weapon']], [/^Crossbows$/, ['crossbow', 'weapon', 'two_hand_weapon']],
-  [/^Quarterstaves$/, ['warstaff', 'weapon', 'two_hand_weapon']], [/Mace/, ['mace', 'weapon']], [/Sword/, ['sword', 'weapon']], [/Axe/, ['axe', 'weapon']],
+  [/^Quarterstaves$/, ['warstaff', 'weapon', 'two_hand_weapon']],
+  [/^One Hand Maces$/, ['mace', 'weapon', 'one_hand_weapon']], [/^One Hand Swords$/, ['sword', 'weapon', 'one_hand_weapon']], [/^One Hand Axes$/, ['axe', 'weapon', 'one_hand_weapon']],
+  [/^Two Hand Maces$/, ['mace', 'weapon', 'two_hand_weapon']], [/^Two Hand Swords$/, ['sword', 'weapon', 'two_hand_weapon']], [/^Two Hand Axes$/, ['axe', 'weapon', 'two_hand_weapon']],
+  [/^(?:Talismans|Traps)$/, ['weapon', 'two_hand_weapon']],
   [/^Flails$/, ['flail', 'weapon', 'one_hand_weapon']], [/^Daggers$/, ['dagger', 'weapon', 'one_hand_weapon']], [/^Spears$/, ['spear', 'weapon', 'one_hand_weapon']],
   [/^Claws$/, ['claw', 'weapon', 'one_hand_weapon']], [/^Jewels$/, ['jewel']]
 ]
@@ -50,7 +56,7 @@ export function upgradeOf (data: SpecialData, enchant: string, itemClass: string
   const tags = tagsOf(itemClass)
   const key = skeleton(enchant.replace(/\d+(?:\.\d+)?\(([-\d.]+-[-\d.]+)\)/g, '($1)'))
   const found = data.upgrades.filter(u => skeleton(u.text) === key)
-  return (found.find(u => u.on.some(t => tags.includes(t))) ?? found.find(u => !u.on.length) ?? found[0])?.text ?? null
+  return (found.find(u => u.on.some(t => tags.includes(t))) ?? found.find(u => !u.on.length))?.text ?? null
 }
 
 const uniqueMod = (lines: string[]): ItemMod => ({ gen: 'prefix', name: '', lines, tags: [], fractured: false, crafted: false, desecrated: false, unrevealed: false, unique: true })

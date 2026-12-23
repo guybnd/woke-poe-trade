@@ -49,7 +49,7 @@ import { Host } from '@/web/background/IPC'
 import { Widget, WidgetManager } from './interfaces'
 import type { PriceCheckWidget } from './widgets'
 import { registry } from './widget-registry.js'
-import { AppConfig, saveConfig, pushHostConfig } from '@/web/Config'
+import { AppConfig, configReplaced, saveConfig, pushHostConfig } from '@/web/Config'
 import LoadingAnimation from './LoadingAnimation.vue'
 import { WokeOverlay } from '@/web/woke'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
@@ -125,7 +125,9 @@ export default defineComponent({
       })
     })
 
-    Host.onEvent('MAIN->CLIENT::config-changed', () => {
+    // woke: only when the config was swapped under it. The echo of our own save
+    // closed a Settings window opened just after that save went out.
+    configReplaced.add(() => {
       const widget = topmostOrExclusiveWidget.value
       if (widget.wmType === 'settings') {
         hide(widget.wmId)

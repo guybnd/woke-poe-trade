@@ -185,8 +185,8 @@ export function hotkeyFields (config: Config): HotkeyField[] {
           : w.wmType === 'woke-scarab-flip' ? []
             : spec.keys
       for (const [prop, label] of keys) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan, ...field(w, prop) })
-      // Map scan's keys: only the first Map mods window scans (shortcuts.ts).
-      if (w.wmType === MAP_MODS_TYPE && w === find(MAP_MODS_TYPE)) {
+      // Map scan's keys: only the first Map mods window scans, and only in PoE 1 (shortcuts.ts).
+      if (w.wmType === MAP_MODS_TYPE && w === find(MAP_MODS_TYPE) && activeGame.value !== 'poe2') {
         for (const [prop, label] of MAP_SCAN_KEYS) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan: true, ...field(w, prop) })
       }
       // Unset means the default (Alt + H), which netWorthShortcuts registers too.
@@ -195,6 +195,8 @@ export function hotkeyFields (config: Config): HotkeyField[] {
         out.push({ id: `${w.wmId}-runHotkey`, label: 'Net worth: add the hovered item to the run going', group, page: spec.page, off, get: () => runHotkeyOf(nw), set: (v) => { nw.runHotkey = v } })
       }
     } else if (w.wmType === POB_BUILDS_TYPE && w === firstPob) {
+      // PoE 2: neither tree is drawn on the game's, so the key is free (treeKeyOf).
+      if (activeGame.value === 'poe2') continue
       // Unset means the default (Alt + T), which shortcuts.ts registers too.
       const pob = w as unknown as PobBuildsWidget
       out.push({

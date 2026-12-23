@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { MECHANICS, mechanicForZone } from '@/web/woke/mechanics/data'
 import { GUIDE, GUIDE_GROUPS } from '@/web/woke/mechanics/guide'
@@ -26,6 +27,18 @@ describe('league mechanics guide', () => {
   it('says "when an NPC speaks" only for mechanics an NPC triggers', () => {
     for (const m of MECHANICS) {
       if (GUIDE[m.id].kind === 'npc') expect(npcMechanics.has(m.id), m.id).toBe(true)
+    }
+  })
+
+  // 3.30: a mechanic's Thread took its scarabs' place, and vials no longer drop (data.ts).
+  it('names a Thread only for mechanics that have one, and no scarabs or vials', () => {
+    const threads = new Set([...readFileSync('public/data/en/items.ndjson', 'utf8').matchAll(/"([A-Z][a-z]+ Thread)"/g)].map(m => m[1]))
+    expect(threads.size).toBeGreaterThan(5)
+    for (const m of MECHANICS) {
+      const { gets } = GUIDE[m.id]
+      expect(gets, m.id).not.toMatch(/scarab|\bvial/i)
+      const named = /\b([A-Z][a-z]+ Thread)\b/.exec(gets)?.[1]
+      if (named) expect(threads.has(named) && m.scarabs?.test(named), named).toBe(true)
     }
   })
 

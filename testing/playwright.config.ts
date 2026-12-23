@@ -26,6 +26,9 @@ export default defineConfig({
     // Overlay mode: APT checks for Electron in the user agent.
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) awakened-poe-trade/0.0.0-test Chrome/140.0.0.0 Electron/40.0.0 Safari/537.36',
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure'
+    // Recording a trace of every test took 40% of the run (59 s against 100 s
+    // for two spec files) and the load made tests flaky. CI records the second
+    // try, so a test that fails twice has one; `--trace on` gets one any time.
+    trace: process.env.CI ? 'on-first-retry' : 'off'
   }
 })

@@ -19,52 +19,52 @@ const NOT_DETECTED = 'The game log shows nothing for this one, so the icon can\'
 export const GUIDE: Record<string, MechanicGuide> = {
   delve: {
     kind: 'zone',
-    gets: 'Fossils and resonators ranked by price, so you only detour for nodes worth it. Sulphite scarabs and a few rules of thumb in the full panel.',
+    gets: 'Fossils and resonators ranked by price, so you only detour for nodes worth it. A few rules of thumb in the full panel.',
     when: ['You enter the Azurite Mine', 'Niko speaks in a map'],
     tool: { text: 'Delve grid: marks the mine map', go: 'Toggle key in Hotkeys', page: 'hotkeys' }
   },
   expedition: {
     kind: 'zone',
-    gets: 'What each vendor\'s refresh currency is worth, with the vendor in this encounter on top. Expedition scarabs and tips in the full panel.',
+    gets: 'What each vendor\'s refresh currency is worth, with the vendor in this encounter on top. The Expedition Thread and tips in the full panel.',
     when: ['You enter a logbook area', 'Dannig, Tujen, Rog or Gwennen speaks in a map']
   },
   harvest: {
     kind: 'zone',
-    gets: 'Lifeforce colours priced per 100, to pick between paired plots, plus Sacred lifeforce. Harvest scarabs in the full panel.',
+    gets: 'Lifeforce colours priced per 100, to pick between paired plots, plus Sacred lifeforce.',
     when: ['You enter the Sacred Grove', 'Oshabi speaks']
   },
   blight: {
     kind: 'npc',
-    gets: 'Oils by price, to compare against Cassia\'s 3-to-1 upgrade, plus blighted maps. Blight scarabs in the full panel.',
+    gets: 'Oils by price, to compare against Cassia\'s 3-to-1 upgrade, plus blighted maps. The Blight Thread in the full panel.',
     when: ['Sister Cassia speaks in a map']
   },
   essence: {
     kind: 'none',
-    gets: 'Essences by price. Essence scarabs in the full panel. For the monoliths themselves, use Essence scan.',
+    gets: 'Essences by price. For the monoliths themselves, use Essence scan.',
     when: ['Only when you open it'],
     gap: NOT_DETECTED,
     tool: { text: 'Essence scan: reads monoliths and flags the ones you choose, MEDS by default', go: 'Essence scan', page: 'essence-scan' }
   },
   breach: {
     kind: 'boss',
-    gets: 'A tip on Breach Rings, and Breach scarabs in the full panel. Nothing else to price: breaches drop corrupted rings, which poe.ninja doesn\'t list.',
+    gets: 'A tip on Breach Rings, and the Breach Thread in the full panel. Nothing else to price: breaches drop corrupted rings, which poe.ninja doesn\'t list.',
     when: ['You enter a Breachlord\'s domain'],
     gap: 'Breaches inside a map don\'t show in the game log, so the icon won\'t come up for them.'
   },
   legion: {
     kind: 'boss',
-    gets: 'Timeless splinters and emblems by price. Legion scarabs in the full panel.',
+    gets: 'Timeless splinters and emblems by price. The Legion Thread in the full panel.',
     when: ['You enter the Domain of Timeless Conflict'],
     gap: 'Legion encounters inside a map don\'t show in the game log, so the icon won\'t come up for them.'
   },
   delirium: {
     kind: 'zone',
-    gets: 'Delirium orbs by price, and Simulacrum with its splinter. Delirium scarabs in the full panel.',
+    gets: 'Delirium orbs by price, and Simulacrum with its splinter.',
     when: ['You enter a Simulacrum', 'The Strange Voice speaks in a delirious map']
   },
   ritual: {
     kind: 'none',
-    gets: 'Omens and corpses by price, to decide what is worth deferring. Ritual scarabs in the full panel.',
+    gets: 'Omens and corpses by price, to decide what is worth deferring. The Ritual Thread in the full panel.',
     when: ['Only when you open it'],
     gap: NOT_DETECTED
   },
@@ -82,7 +82,7 @@ export const GUIDE: Record<string, MechanicGuide> = {
   },
   ultimatum: {
     kind: 'npc',
-    gets: 'Catalysts by price, since they are what you are usually playing for. Ultimatum scarabs in the full panel.',
+    gets: 'Catalysts by price, since they are what you are usually playing for. The Ultimatum Thread in the full panel.',
     when: ['The Trialmaster speaks in a map']
   },
   sanctum: {
@@ -97,12 +97,12 @@ export const GUIDE: Record<string, MechanicGuide> = {
   },
   bestiary: {
     kind: 'npc',
-    gets: "Captured beasts by price, with each one's group and family, so you know which to itemise and sell. Bestiary scarabs in the full panel.",
+    gets: "Captured beasts by price, with each one's group and family, so you know which to itemise and sell. The Bestiary Thread in the full panel.",
     when: ['Einhar speaks in a map or the Menagerie']
   },
   incursion: {
     kind: 'zone',
-    gets: 'Vials by price, to tell whether a Corruption room upgrade pays. Incursion scarabs in the full panel.',
+    gets: 'The Royal Visage\'s price, which Atziri can drop in level 81+ Temples. The Incursion Thread in the full panel.',
     when: ['You enter the Temple of Atzoatl', 'Alva speaks in a map']
   },
   settlers: {

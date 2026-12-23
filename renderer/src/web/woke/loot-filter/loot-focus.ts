@@ -3,6 +3,7 @@
 import { kindOf } from './currency-weights'
 import { LEAGUE_SECTIONS } from './league-classes'
 import { gemBand } from './gem-classes'
+import { isPoe2Loot } from './loot-game'
 import type { FilterCondition } from './parse'
 
 export type LootClassId = 'currency' | 'gold' | 'fragments' | 'cards' | 'uniques' | 'gems' | 'maps' | 'jewels' | 'league' | 'special' | 'flasks' | 'recipes' | 'levelling' | 'chancing'
@@ -27,7 +28,9 @@ const bandSig = (cs: readonly FilterCondition[]) => JSON.stringify(cs.filter(c =
 
 // A gem's row on the Loot tab ("Arc 20/20"): the band whose rule caught it
 // (`rule`: that rule's conditions), else the most valuable band it falls in.
+// PoE 2's gem rows (uncut gems, lineage supports) have no bands: by name.
 export function gemItemFor<T extends { name: string, bt?: string, chaos: number, conds?: FilterCondition[] }> (items: readonly T[], gem: string, g: { level: number, quality: number, corrupted: boolean }, rule?: readonly FilterCondition[] | null): T | null {
+  if (isPoe2Loot()) return itemFor(items, gem, rule)
   const mine = items.filter(i => i.bt === gem)
   if (rule?.some(c => c.key === 'GemLevel')) {
     const sig = bandSig(rule)

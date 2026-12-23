@@ -68,7 +68,7 @@ test('league mechanics: the Settlers tab lists Tattoos by tribe and Runegrafts',
   await overlay.boot({ widgets: [{ wmType: 'woke-mechanics' }], overlayActive: true })
   const widget = overlay.widget('woke-mechanics')
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /League mechanics/ }).first().click()
   await widget.locator('[data-mech-rail]').getByRole('tab', { name: 'Settlers' }).click()
 
   // Its row drops "Tattoo of the".

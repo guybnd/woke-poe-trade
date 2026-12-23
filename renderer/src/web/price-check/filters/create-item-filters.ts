@@ -606,9 +606,12 @@ function createGemFilters (
     }
   }
 
-  filters.gemLevel = {
-    value: item.gemLevel!,
-    disabled: (item.gemLevel! < item.info.gem!.maxLevel)
+  // A PoE 2 lineage support has no Level line.
+  if (item.gemLevel != null) {
+    filters.gemLevel = {
+      value: item.gemLevel,
+      disabled: (item.gemLevel < item.info.gem!.maxLevel)
+    }
   }
 
   if (!item.quality) {
