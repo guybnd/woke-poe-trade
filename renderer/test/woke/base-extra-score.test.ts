@@ -8,13 +8,12 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, gearClasses, idRareParts, normalizeWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
 import type { BaseRow, WeightItem, WeightSettings } from '@/web/woke/loot-filter/weights'
 import { factsOf, itemOf, points, samplePile } from '@/web/woke/loot-filter/weight-samples'
-import { setExtra, setWeightRank } from '@/web/woke/loot-filter/weight-rank'
+import { setExtra, setWeightRank, stepExtra } from '@/web/woke/loot-filter/weight-rank'
 import { tryDrop } from '@/web/woke/loot-filter/rare-try'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
-import { setupPoe2Filter, teardownPoe2Filter } from '../helpers/poe2/poe2-filter'
 
 const SEMI = neverSink('2-SEMI-STRICT')
 
@@ -45,8 +44,8 @@ const BASES = {
 for (const game of ['poe1', 'poe2'] as const) {
   describe(`a base's extra score, ${game}`, () => {
     const B = BASES[game]
-    beforeAll(async () => { if (game === 'poe2') await setupPoe2Filter(); else await loadGameData() }, 60_000)
-    afterAll(() => { if (game === 'poe2') teardownPoe2Filter(); lootGame.value = 'poe1' })
+    beforeAll(async () => { if (game === 'poe2') await (await import('../helpers/poe2/poe2-filter')).setupPoe2Filter(); else await loadGameData() }, 60_000)
+    afterAll(async () => { if (game === 'poe2') (await import('../helpers/poe2/poe2-filter')).teardownPoe2Filter(); lootGame.value = 'poe1' })
     const on = (extra: Record<string, number>) => normalizeWeights({ ...defaultWeights(), on: true, extra })
     const rowOf = (extra: Record<string, number>, name: string) => filterBases(parseFilter(SEMI), {}, extra).find(b => b.name === name)!
 
@@ -80,6 +79,25 @@ for (const game of ['poe1', 'poe2'] as const) {
       const doc = parseFilter(SEMI)
       applyWeights(doc, on({ [B.strong]: 10 }))
       expect(validateFilter(parseFilter(serializeFilter(doc))).filter(p => /woke/.test(p.message))).toEqual([])
+    })
+
+    it('a score exactly on a line reaches it, on the card and in the filter', () => {
+      const base = itemOf(rowOf({}, B.strong), { itemLevel: 83, tier: 1 })
+      for (const level of [2, 3, 4, 5]) {
+        const ws = { ...withLine(on({}), level), level }
+        const now = Math.round(points(weightOf(base, ws.mult)))
+        const lines = [ws.need, ...ws.loud].map(points)
+        for (const line of lines) {
+          const add = Math.round(line) - now
+          if (!add || Math.abs(add) > 99) continue
+          const mine = on({ [B.strong]: add })
+          const it = itemOf(rowOf(mine.extra!, B.strong), { itemLevel: 83, tier: 1 })
+          // Only when the parts are whole points is the score exactly on it.
+          if (Math.abs(points(weightOf(it, mine.mult)) - line) > 0.01) continue
+          expect(stepFor(it, ws), `level ${level} line ${line}`).toBeGreaterThan(stepFor({ ...it, extra: add - 1 }, ws))
+          check(mine, level, b => b.name === B.strong)
+        }
+      }
     })
 
     it('a whole class: every base in it, on top of a base\'s own', () => {
@@ -125,6 +143,15 @@ describe('saved extra scores', () => {
   afterEach(() => { lootGame.value = 'poe1' })
   it('drops what isn\'t a score, and a config from before has none', () => {
     expect(normalizeWeights({ extra: { a: 10, b: 0, c: 1000, d: 'x' as never, e: -4.4 } }).extra).toEqual({ a: 10, e: -4 })
-    expect(normalizeWeights({ ranks: {} }).extra).toEqual({})
+    // No key at all: a saved filter's stamp is made from these settings, so an
+    // empty one would read as unsaved after the update.
+    expect(normalizeWeights({ ranks: {} })).not.toHaveProperty('extra')
+    expect(defaultWeights()).not.toHaveProperty('extra')
+    const w = normalizeWeights({})
+    const before = JSON.stringify(w)
+    const config = { presets: { weights: w } } as unknown as LootFilterWidget
+    setExtra(config, ['Bows'], 5)
+    stepExtra(config, ['Bows'], -5)
+    expect(JSON.stringify(w)).toBe(before)
   })
 })

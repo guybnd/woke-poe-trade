@@ -2,8 +2,7 @@
   <!-- A base's extra score: 5 points a click, or click the number and type. -->
   <span :class="[$style.wrap, value > 0 ? $style.plus : value < 0 ? $style.minus : '']" data-extra-score>
     <button type="button" :aria-label="`${label}: 5 less`" title="5 less" @click="emit('step', -5)">−</button>
-    <span v-if="mixed" :title="title">mixed</span>
-    <ClickNum v-else :value="value" signed clearable :step="1" :label="label" :title="title" @set="n => emit('set', n)" @clear="emit('set', 0)" />
+    <ClickNum :value="value" :mixed="mixed" signed clearable :step="1" :label="label" :title="title" @set="n => emit('set', n)" @clear="emit('set', 0)" />
     <button type="button" :aria-label="`${label}: 5 more`" title="5 more" @click="emit('step', 5)">+</button>
   </span>
 </template>

@@ -43,24 +43,25 @@ export function setWeightRank (config: LootFilterWidget, row: BaseRow, to: RankK
 
 // The extra score of these bases or whole classes, in points (0 takes it off). A whole new object, so
 // it's one undo step however many bases it covers.
-export function setExtra (config: LootFilterWidget, bases: readonly string[], points: number) {
-  const w = config.presets.weights
-  const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, Math.round(points)))
-  if (!Number.isFinite(p)) return
-  const rest = Object.entries(w.extra ?? {}).filter(([n]) => !bases.includes(n))
-  w.extra = Object.fromEntries([...rest, ...(p ? bases.map(b => [b, p] as const) : [])])
+export function setExtra (config: LootFilterWidget, names: readonly string[], points: number) {
+  if (Number.isFinite(points)) writeExtra(config, names, () => points)
 }
 
-// Each of these bases' extra score moved by this many points.
-export function stepExtra (config: LootFilterWidget, bases: readonly string[], by: number) {
+// Each of them moved by this many points.
+export function stepExtra (config: LootFilterWidget, names: readonly string[], by: number) {
+  writeExtra(config, names, now => now + by)
+}
+
+function writeExtra (config: LootFilterWidget, names: readonly string[], to: (now: number) => number) {
   const w = config.presets.weights
-  const next = { ...w.extra }
-  for (const b of bases) {
-    const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, (next[b] ?? 0) + by))
-    if (p) next[b] = p
-    else delete next[b]
+  const next = new Map(Object.entries(w.extra ?? {}))
+  for (const n of names) {
+    const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, Math.round(to(next.get(n) ?? 0))))
+    if (p) next.set(n, p)
+    else next.delete(n)
   }
-  w.extra = next
+  // None left: no key, as in a filter saved before extra scores.
+  w.extra = next.size ? Object.fromEntries(next) : undefined
 }
 
 export const rankStep = (r: RankKey, dir: 1 | -1): RankKey | null => RANK_KEYS[RANK_KEYS.indexOf(r) + dir] ?? null

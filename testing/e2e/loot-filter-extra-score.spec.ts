@@ -46,6 +46,13 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(num(bow)).toHaveValue('15')
     await expect(num(other)).toHaveValue('5')
     await overlay.snap('two bases picked')
+    // They differ now: one typed number sets both.
+    await expect(ranks.locator('[data-bulk-extra] input')).toHaveValue('')
+    await num(bow).fill('15')
+    await num(bow).press('Enter')
+    await expect(num(other)).toHaveValue('15')
+    await page.keyboard.press('Control+z')
+    await expect(num(other)).toHaveValue('5')
     await page.keyboard.press('Control+z')
     await expect(num(bow)).toHaveValue('10')
     await expect(num(other)).toHaveValue('0')

@@ -256,6 +256,11 @@ export interface WeightSettings {
 export type BaseMode = 'always' | 'off'
 // The most a base's extra score can add or take.
 export const EXTRA_MAX = 99
+function extraPart (x: unknown): { extra?: Record<string, number> } {
+  if (!x || typeof x !== 'object') return {}
+  const kept = Object.entries(x as Record<string, unknown>).flatMap(([n, p]) => typeof p === 'number' && n.length < 80 && Math.abs(p) <= EXTRA_MAX && Math.round(p) ? [[n, Math.round(p)] as const] : [])
+  return kept.length ? { extra: Object.fromEntries(kept) } : {}
+}
 // PoE 2's charms and life and mana flasks (flask-weights.ts FLASK_SETS2).
 export type FlaskSetKey = 'flasks' | 'tinctures' | 'charms' | 'lifemana'
 export type FlaskRank = 'r1' | 'r2' | 'r3' | 'rj'
@@ -371,7 +376,7 @@ export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, 
 export function defaultWeights (): WeightSettings {
   const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
   if (isPoe2Loot()) Object.assign(mult, POE2_MULT)
-  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, extra: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
@@ -628,9 +633,8 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
     bases: w?.bases && typeof w.bases === 'object'
       ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
       : {},
-    extra: w?.extra && typeof w.extra === 'object'
-      ? Object.fromEntries(Object.entries(w.extra).filter(([n, p]) => n.length < 80 && ok(p, -EXTRA_MAX, EXTRA_MAX) && Math.round(p) !== 0).map(([n, p]) => [n, Math.round(p)]))
-      : {},
+    // No key when there's none: a filter saved before this still reads as saved.
+    ...extraPart(w?.extra),
     off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : [],
     cases: w?.cases && typeof w.cases === 'object' ? Object.fromEntries(Object.entries(w.cases).filter(([n, p]) => typeof n === 'string' && n.length < 80 && ok(p, -99, 300))) : {},
     caseOff: Array.isArray(w?.caseOff) ? [...new Set(w.caseOff.filter(n => typeof n === 'string' && n.length < 80))] : [],

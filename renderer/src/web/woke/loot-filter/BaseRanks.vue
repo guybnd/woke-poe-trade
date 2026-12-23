@@ -81,7 +81,8 @@
           <span :class="$style.title">{{ title }}</span>
           <span class="w-faint text-xs">{{ viewBases.length }}</span>
           <span style="flex: 1;" />
-          <span v-if="scored && scopeCls.length" :class="$style.clsExtra" data-class-extra>
+          <span v-if="!scored && extraAsked" class="w-dim text-xs" data-goto-spot="base-extra">Extra scores need Rare gear's score on</span>
+          <span v-if="scored && scopeCls.length" :class="$style.clsExtra" data-class-extra data-goto-spot="base-extra">
             <span class="w-dim text-xs">Extra score for all</span>
             <ExtraScore :value="clsExtra ?? 0" :mixed="clsExtra == null" :label="`Extra score for all ${title}`" :title="clsExtra == null ? 'These classes have different extra scores' : `Extra score for every base in ${scopeCls.join(', ')}. A base's own adds to it.`" @set="n => setExtra(config, scopeCls, n)" @step="n => stepExtra(config, scopeCls, n)" />
           </span>
@@ -90,7 +91,7 @@
             <button v-for="v in LEVELS" :key="v" type="button" :aria-pressed="lvl === v" title="Drop level" @click="lvl = v">{{ v ? `${v}+` : 'All' }}</button>
           </span>
         </div>
-        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows data-goto-spot="base-extra"
+        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows
           @mousedown="onBoxStart">
           <template v-for="r in shownRows" :key="r.id">
             <div v-if="r.kind === 'group'" role="button" tabindex="0" :class="[$style.row, $style.group]" :aria-expanded="openGroups.has(r.key)" :data-group="r.key"
@@ -122,7 +123,7 @@
                 <RankGlyph glyph="pob" :colour="inBuild.has(r.base) ? '#7fd6a4' : '#5a5040'" />
               </button>
               <span v-if="scored" :class="[$style.extra, extraOf(r.base) > 0 && $style.up, extraOf(r.base) < 0 && $style.down, !extraOf(r.base) && $style.noExtra]" data-row-extra @click.stop @mousedown.stop>
-                <ClickNum :value="extraOf(r.base)" signed clearable :step="1" :label="`Extra score for ${r.base}`" title="Extra score, on top of the rank" @set="n => setExtra(config, picked.includes(r.base) ? picked : [r.base], n)" @clear="setExtra(config, picked.includes(r.base) ? picked : [r.base], 0)" />
+                <ClickNum :value="extraOf(r.base)" signed clearable :always="picked.length > 1 && picked.includes(r.base)" :step="1" :label="`Extra score for ${r.base}`" title="Extra score, on top of the rank" @set="n => setExtra(config, picked.includes(r.base) ? picked : [r.base], n)" @clear="setExtra(config, picked.includes(r.base) ? picked : [r.base], 0)" />
               </span>
               <span v-else />
               <span class="w-seg" :class="$style.choices" @click.stop>
@@ -157,6 +158,7 @@ import { familyOf, foldFamilies } from './base-families'
 import type { Family } from './base-families'
 import { tierLabel } from './names'
 import type { GearMove } from './gear-drop'
+import { baseExtraAsk } from './gear-drag'
 import { gearClasses } from './weights'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import RankGlyph from './RankGlyph.vue'
@@ -375,6 +377,14 @@ const ownExtra = computed(() => scored.value ? Object.entries(props.config.prese
 // The classes the list is on (a slot or a kind), and their extra score: null when they differ.
 const scopeCls = computed(() => slot.value || kind.value ? [...new Set(scope.value.map(b => baseInfo(b).cls).filter((c): c is string => !!c && gearClasses().includes(c)))] : [])
 const clsExtra = computed(() => { const all = new Set(scopeCls.value.map(extraOf)); return all.size === 1 ? [...all][0] : null })
+// What's new's Show me: a class, where the number for all of it shows.
+const extraAsked = ref(false)
+watch(baseExtraAsk, at => {
+  if (Date.now() - at > 15_000) return
+  extraAsked.value = true
+  slot.value = 'weapon'
+  kind.value = 'Bow'
+}, { immediate: true })
 const bulkChoices = computed(() => choicesFor(picked.value.length > 0 && picked.value.every(b => exotics.value.has(b))))
 function onRow (b: string, e: MouseEvent) {
   if (brush.value) { moveBases([b], brush.value, true); return }
@@ -526,7 +536,7 @@ const ownRanks = computed(() => Object.entries(props.config.presets.weights.rank
 function resetOwn () {
   const w = props.config.presets.weights
   w.ranks = Object.fromEntries(Object.entries(w.ranks).filter(([n]) => !isGearRank(n)))
-  w.extra = {}
+  if (scored.value) w.extra = undefined
 }
 function dropOwnRank (name: string) {
   props.config.presets.weights.ranks = Object.fromEntries(Object.entries(props.config.presets.weights.ranks).filter(([n]) => n !== name))

@@ -358,7 +358,10 @@ const samples = computed(() => {
   const m = live.value
   const step = stepper(wl.value)
   return drops.value.flatMap(d => {
-    const { row, it, label } = d
+    const { row, label } = d
+    // A pasted drop follows its base's rank and extra score as they are now.
+    const now = bases.value.find(b => b.name === row.name) ?? row
+    const it: WeightItem = d.facts ? { ...d.it, rank: now.rank, extra: now.extra, extraCls: now.extraCls } : d.it
     const spec = { label }
     const counted = new Set(countedTerms(it, m))
     const terms = termsOf(it).map(key => ({ key, counts: counted.has(key) }))
@@ -731,7 +734,7 @@ function reset () {
   const d = defaultWeights()
   w.value.look = d.look
   w.value.ranks = {}
-  w.value.extra = {}
+  w.value.extra = undefined
   w.value.need = d.need
   w.value.lineV = d.lineV
   Object.assign(w.value.mult, d.mult)
