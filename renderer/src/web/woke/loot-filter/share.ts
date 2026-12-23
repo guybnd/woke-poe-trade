@@ -123,12 +123,13 @@ function guessGame (raw: Record<string, unknown>): LootGame | null {
     else if (SPLIT_KINDS.has(kindOf(id))) one = true
   }
   // Rare weights: a code holds every row, and the games' defaults differ.
-  // PoE 2 took its own at v11.
+  // PoE 2 took its own at v11. Most of the rows must agree: a player who set
+  // them all by hand lands on a few of the other game's numbers.
   const mult = record(w.mult)
   let lean = 0
   for (const k of Object.keys(POE2_MULT) as WeightKey[]) lean += mult[k] === POE2_MULT[k] ? 1 : mult[k] === POE1_DFLT[k] ? -1 : 0
-  if (lean > 0) two = true
-  else if (lean < 0 && Number(w.v) >= 11) one = true
+  if (lean >= 5) two = true
+  else if (lean <= -5 && Number(w.v) >= 11) one = true
   // Your own rules: conditions and item classes.
   for (const r of Array.isArray(raw.rules) ? raw.rules : []) {
     const conds = record(r).conditions
