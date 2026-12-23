@@ -10,7 +10,8 @@
 // - Essences refuse the item.
 // The lock sits on the other side, so a currency it holds back takes it off.
 // "1 / 2 Prefix Modifiers cannot be changed" (3.30) lock mods picked at
-// random: not followed. PoE 2 has none of these.
+// random: which ones isn't shown, so a reroll doesn't follow them; an essence
+// refuses them as it does the rest. PoE 2 has none of these.
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, Gen } from './pool'
 
@@ -27,6 +28,7 @@ const NONE: Metamods = { keeps: [], blocks: [] }
 
 // 3.30's wording ("Prefix Modifiers cannot be changed") and the one before it.
 const LOCK = /^(?:(Prefix|Suffix)es|(Prefix|Suffix) Modifiers) Cannot Be Changed$/i
+const COUNTED_LOCK = /^\d+ (?:Prefix|Suffix) Modifiers? Cannot Be Changed$/i
 const BLOCK = /^Cannot roll (Attack|Caster) Mod(?:ifier)?s$/i
 
 /** The locks and blocks among these mods. */
@@ -58,7 +60,7 @@ export const blockedBy = (mod: CraftMod, blocks: readonly BlockedType[]): Blocke
 /** The item's line that stops an essence, as the item words it. */
 export function essenceStopper (item: Pick<CraftItem, 'game' | 'mods'>): string | undefined {
   if (item.game !== 'poe1') return undefined
-  return item.mods.flatMap(m => m.lines).find(l => LOCK.test(l) || BLOCK.test(l))
+  return item.mods.flatMap(m => m.lines).find(l => LOCK.test(l) || COUNTED_LOCK.test(l) || BLOCK.test(l))
 }
 
 /** "prefixes", "suffixes", or "prefixes and suffixes". */

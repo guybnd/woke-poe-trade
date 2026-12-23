@@ -32,6 +32,8 @@ const LOCK_SUFFIXES = '{ Master Crafted Prefix Modifier "Suffixed" (Rank: 1) }\n
 const LOCK_PREFIXES = '{ Master Crafted Suffix Modifier "of Prefixes" (Rank: 1) }\nPrefix Modifiers cannot be changed (crafted)'
 const NO_ATTACK = '{ Master Crafted Suffix Modifier "of Spellcraft" (Rank: 1) }\nCannot roll Attack Modifiers (crafted)'
 const NO_CASTER = '{ Master Crafted Suffix Modifier "of Weaponcraft" (Rank: 1) }\nCannot roll Caster Modifiers (crafted)'
+const LOCK_ONE = '{ Master Crafted Suffix Modifier "of Prefixes" (Rank: 1) }\n1 Prefix Modifier cannot be changed (crafted)'
+const LOCK_TWO = '{ Master Crafted Prefix Modifier "Suffixed" (Rank: 1) }\n2 Suffix Modifiers cannot be changed (crafted)'
 const MULTI = '{ Master Crafted Suffix Modifier "of Crafting" (Rank: 1) }\nCan have up to 3 Crafted Modifiers (crafted)'
 
 let kindOf: KindOf = poe1KindOf
@@ -241,7 +243,7 @@ describe('PoE 1', () => {
   })
 
   it('essences refuse the item, but not one with only the multi-craft mod', () => {
-    for (const [mod, says] of [[LOCK_SUFFIXES, 'Suffix Modifiers cannot be changed'], [LOCK_PREFIXES, 'Prefix Modifiers cannot be changed'], [NO_ATTACK, 'Cannot roll Attack Modifiers'], [NO_CASTER, 'Cannot roll Caster Modifiers'], [MULTI, null]] as const) {
+    for (const [mod, says] of [[LOCK_SUFFIXES, 'Suffix Modifiers cannot be changed'], [LOCK_PREFIXES, 'Prefix Modifiers cannot be changed'], [NO_ATTACK, 'Cannot roll Attack Modifiers'], [NO_CASTER, 'Cannot roll Caster Modifiers'], [LOCK_ONE, '1 Prefix Modifier cannot be changed'], [LOCK_TWO, '2 Suffix Modifiers cannot be changed'], [MULTI, null]] as const) {
       const r = withMods(without(RING(), /of Tzteosh/), mod)
       const e = r.pool.essences.find(x => x.essence === 'Deafening Essence of Greed')!
       const o = essenceOutcome(r.item, r.pool, e, essenceActionFor(e, 'poe1'))
