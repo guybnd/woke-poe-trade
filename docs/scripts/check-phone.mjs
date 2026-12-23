@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { FEATURES, HEADLINES, FOLDED, headlinesOf } from '../.vitepress/theme/landing/features.js'
 import { BASE } from '../.vitepress/theme/landing/site.js'
+import { checkEditor } from './editor/check.mjs'
 
 const PORT = 4179
 const SITE = `http://localhost:${PORT}${BASE}`
@@ -36,7 +37,11 @@ for (const f of ['poe1', 'poe2'].flatMap(g => featuresOf(g))) {
   if (!sizes[f.shot]) fail(`${f.id}: no picture ${f.shot}`)
   if (f.text.length > 185) fail(`${f.shot}: the text is ${f.text.length} characters, over three lines`)
 }
-for (const name of Object.keys(sizes)) if (!used.has(name)) fail(`picture ${name} is under no headline`)
+// A feature that is off keeps its pictures for when it is back on.
+const kept = new Set(FEATURES.flatMap(f => [f.poe1 ?? f.both ? `${f.id}-1` : '', f.poe2 ?? f.both ? `${f.id}-2` : '']))
+for (const name of Object.keys(sizes)) if (!kept.has(name)) fail(`picture ${name} is under no headline`)
+
+for (const msg of await checkEditor()) fail(msg)
 
 // Not through npx, so killing it stops the server itself.
 const server = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vitepress/bin/vitepress.js', import.meta.url)), 'preview', '--port', String(PORT)], { stdio: 'ignore' })
@@ -127,8 +132,10 @@ try {
   }
   // Links to a feature only PoE 2 has, to a headline and to a folded feature.
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  const shownIn = (game, id) => featuresOf(game).some(f => f.id === id) || headlinesOf(game).some(h => h.id === id)
   const only = featuresOf('poe2').findLast(f => !FEATURES.find(x => x.id === f.id).poe1 && !FEATURES.find(x => x.id === f.id).both)
   for (const [game, link, id] of [['poe2', only.id, only.id], ['poe2', 'filter', 'filter'], ['poe1', 'tattoos', FOLDED.tattoos], ['poe1', 'price-check', 'price-check']]) {
+    if (!shownIn(game, id)) continue // off or gone
     await page.goto('about:blank')
     await page.goto(`${SITE}?game=${game}#${link}`, { waitUntil: 'networkidle' })
     const at = await page.$eval(`[id="${id}"]`, el => el.offsetParent && el.getBoundingClientRect().top)
