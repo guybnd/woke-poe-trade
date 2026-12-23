@@ -1,30 +1,16 @@
 // @ts-check
+// Bundles the app's main process into dist/. Run from main/:
+//
+//   node build/script.mjs           keeps building, and runs the app after each good build
+//   node build/script.mjs --prod    builds once, for the installer
 import child_process from 'child_process'
+import fs from 'fs'
 import electron from 'electron'
 import esbuild from 'esbuild'
-import fs from 'fs'
 
-const isDev = !process.argv.includes('--prod')
+const isProd = process.argv.includes('--prod')
 
-const electronRunner = (() => {
-  /** @type {child_process.ChildProcess | null} */
-  let handle = null
-  return {
-    restart () {
-      console.info('Restarting Electron process.')
-
-      if (handle) handle.kill()
-      // woke: extra Electron flags from scripts/woke-dev.ps1 (the debug port).
-      const args = [...(process.env.WOKE_ELECTRON_ARGS ?? '').split(' ').filter(Boolean), '.']
-      if (process.platform === 'linux') {
-        args.unshift('--ozone-platform', 'x11')
-      }
-      handle = child_process.spawn(String(electron), args, {
-        stdio: 'inherit'
-      })
-    }
-  }
-})()
+// ---------- What went into the bundles ----------
 
 // npm packages esbuild bundles into the app, for build/notices.mjs (licence texts).
 /** @type {Set<string>} */
@@ -38,50 +24,71 @@ function notePackages (meta) {
   }
 }
 
-const visionBuild = await esbuild.build({
-  metafile: true,
+// ---------- The app, running from the last good build ----------
+
+/** @type {import('child_process').ChildProcess | undefined} */
+let running
+
+function runApp () {
+  running?.kill()
+  const args = [
+    // The overlay addon talks to X11 (native/overlay-window), also on a Wayland desktop.
+    ...(process.platform === 'linux' ? ['--ozone-platform', 'x11'] : []),
+    // Extra Electron flags from scripts/woke-dev.ps1 (the debug port).
+    ...(process.env.WOKE_ELECTRON_ARGS ?? '').split(' ').filter(Boolean),
+    '.'
+  ]
+  // In Node, importing electron gives the path of its program.
+  running = child_process.spawn(/** @type {string} */ (/** @type {unknown} */ (electron)), args, { stdio: 'inherit' })
+}
+
+/** @type {import('esbuild').Plugin} */
+const electronRunner = {
+  name: 'electron-runner',
+  setup (build) {
+    build.onEnd(({ errors }) => {
+      if (!errors.length) runApp()
+    })
+  }
+}
+
+// ---------- The bundles ----------
+
+/** @type {{ bundle: true, platform: 'node', metafile: true }} */
+const common = { bundle: true, platform: 'node', metafile: true }
+
+// Reads the screen off the main thread. Never minified.
+notePackages((await esbuild.build({
+  ...common,
   entryPoints: ['src/vision/link-worker.ts'],
-  bundle: true,
-  platform: 'node',
   outfile: 'dist/vision.js'
-})
-notePackages(visionBuild.metafile)
+})).metafile)
 
 // Reads pasted pictures of a tree off the main thread (woke/tree-overlay.ts).
 notePackages((await esbuild.build({
-  metafile: true,
+  ...common,
   entryPoints: ['src/woke/picture-worker.ts'],
-  bundle: true,
-  minify: !isDev,
-  platform: 'node',
-  outfile: 'dist/picture.js'
+  outfile: 'dist/picture.js',
+  minify: isProd
 })).metafile)
 
-const mainContext = await esbuild.context({
-  metafile: true,
+const main = await esbuild.context({
+  ...common,
   entryPoints: ['src/main.ts'],
-  bundle: true,
-  minify: !isDev,
-  platform: 'node',
-  external: ['electron'],
   outfile: 'dist/main.js',
+  minify: isProd,
+  external: ['electron'],
   define: {
-    'process.env.VITE_DEV_SERVER_URL': (isDev) ? '"http://localhost:5173"' : 'null'
+    // Where the page comes from in development (renderer/: npm run dev).
+    'process.env.VITE_DEV_SERVER_URL': isProd ? 'null' : '"http://localhost:5173"'
   },
-  plugins: (isDev) ? [{
-    name: 'electron-runner',
-    setup (build) {
-      build.onEnd((result) => {
-        if (!result.errors.length) electronRunner.restart()
-      })
-    }
-  }] : []
+  plugins: isProd ? [] : [electronRunner]
 })
 
-if (isDev) {
-  await mainContext.watch()
-} else {
-  notePackages((await mainContext.rebuild()).metafile)
-  mainContext.dispose()
+if (isProd) {
+  notePackages((await main.rebuild()).metafile)
+  await main.dispose()
   fs.writeFileSync('dist/bundled-packages.json', JSON.stringify([...bundled].sort(), null, 1))
+} else {
+  await main.watch()
 }

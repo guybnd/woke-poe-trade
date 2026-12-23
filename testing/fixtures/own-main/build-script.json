@@ -36,9 +36,7 @@
     "minify": false,
     "platform": "node",
     "external": [
-     "electron",
-     "uiohook-napi",
-     "electron-overlay-window"
+     "electron"
     ],
     "outfile": "dist/main.js",
     "define": {
@@ -112,9 +110,7 @@
     "minify": false,
     "platform": "node",
     "external": [
-     "electron",
-     "uiohook-napi",
-     "electron-overlay-window"
+     "electron"
     ],
     "outfile": "dist/main.js",
     "define": {
@@ -196,9 +192,7 @@
     "minify": true,
     "platform": "node",
     "external": [
-     "electron",
-     "uiohook-napi",
-     "electron-overlay-window"
+     "electron"
     ],
     "outfile": "dist/main.js",
     "define": {
