@@ -1,11 +1,8 @@
-// Stack sizes of a group's tiers, on NeverSink's real filter at every strictness.
+// Changing a tier's stack size, on NeverSink's real filter at every strictness.
 import { describe, it, expect, beforeAll } from 'vitest'
-import { addEdit, applyEdits, describeEdit, isValidEdit, rehomeOptions } from '@/web/woke/loot-filter/edits'
+import { addEdit, applyEdits, blocksOf, describeEdit, isValidEdit, rehomeOptions } from '@/web/woke/loot-filter/edits'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
-import { buildTree } from '@/web/woke/loot-filter/groups'
-import type { GroupNode, TierNode } from '@/web/woke/loot-filter/groups'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
-import { cleanStackSize, scaleMax, scalePct, scaleSize, stackLadder, tierStack, unreachableTiers } from '@/web/woke/loot-filter/stack'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadGameData } from '../helpers/game-data'
@@ -13,65 +10,22 @@ import { LEVELS, neverSink } from '../helpers/neversink'
 
 beforeAll(loadGameData)
 
-const groupOf = (text: string, type: string): GroupNode => buildTree(parseFilter(text)).flatMap(s => s.groups).find(g => g.type === type)!
-const tierOf = (g: GroupNode, tier: string): TierNode => g.tiers.find(t => t.tier === tier)!
+const stacksOf = (text: string, tier: string) => blocksOf(parseFilter(text), 'currency->harvest', tier).map(b => b.conditions.find(c => c.key === 'StackSize')?.values.join(' ') ?? null)
 const stackEdit = (tier: string, size: number, id = 1): FilterEdit => ({ id, kind: 'stack', type: 'currency->harvest', tier, size })
-
-describe('reading', () => {
-  it('finds Harvest\'s real ladder', () => {
-    const g = groupOf(neverSink('1-REGULAR'), 'currency->harvest')
-    expect(tierStack(tierOf(g, 't1lifeforce'))).toBe(4000)
-    expect(tierStack(tierOf(g, 't6lifeforce'))).toBeNull()
-    const ladder = stackLadder(g.tiers, tierStack)!
-    expect(ladder.steps.map(s => s.size)).toEqual([4000, 500, 250, 45, 20])
-    expect(ladder.floor).toBe('t6lifeforce')
-  })
-
-  it('finds gold\'s piles', () => {
-    const g = groupOf(neverSink('1-REGULAR'), 'gold')
-    expect(stackLadder(g.tiers, tierStack)!.steps.map(s => s.size)).toEqual([3001, 500, 150, 50])
-  })
-
-  it('has no scale where every tier is the same', () => {
-    expect(stackLadder(groupOf(neverSink('1-REGULAR'), 'currency->stackedsix').tiers, tierStack)).toBeNull()
-  })
-
-  it('has no scale over different items that share numbers', () => {
-    expect(stackLadder(groupOf(neverSink('1-REGULAR'), 'currency->levelingstacked').tiers, tierStack)).toBeNull()
-  })
-
-  it('keeps its scale when you type two tiers to one number', () => {
-    const g = groupOf(neverSink('1-REGULAR'), 'currency->harvest')
-    const ladder = stackLadder(g.tiers, t => t.tier === 't2lifeforce' ? 250 : tierStack(t))!
-    expect(ladder.steps.map(s => s.size)).toEqual([4000, 250, 250, 45, 20])
-  })
-
-  it.each(LEVELS)('no group\'s real tiers are unreachable at %s', (level) => {
-    for (const g of buildTree(parseFilter(neverSink(level))).flatMap(s => s.groups)) {
-      expect(unreachableTiers(g.tiers, tierStack), g.type).toEqual([])
-    }
-  })
-
-  it('a tier whose rules disagree shows no number', () => {
-    const g = groupOf('Show # $type->x $tier->a\n\tStackSize >= 3\n\tBaseType == "A"\nShow # $type->x $tier->a\n\tStackSize >= 5\n\tBaseType == "B"\n', 'x')
-    expect(tierStack(g.tiers[0])).toBeNull()
-  })
-})
 
 describe('changing', () => {
   it.each(LEVELS)('rewrites only that tier, in the file, at %s', (level) => {
     const doc = parseFilter(neverSink(level))
     const [res] = applyEdits(doc, [stackEdit('t2lifeforce', 777)])
-    if (!tierOf(groupOf(neverSink(level), 'currency->harvest'), 't2lifeforce').blocks.some(b => b.conditions.some(c => c.key === 'StackSize'))) {
+    if (!stacksOf(neverSink(level), 't2lifeforce').some(s => s != null)) {
       expect(res.ok).toBe(false)
       return
     }
     expect(res.ok).toBe(true)
     const out = serializeFilter(doc)
     expect(out).toContain('StackSize >= 777')
-    const after = groupOf(out, 'currency->harvest')
-    expect(tierStack(tierOf(after, 't2lifeforce'))).toBe(777)
-    expect(tierStack(tierOf(after, 't3lifeforce'))).toBe(tierStack(tierOf(groupOf(neverSink(level), 'currency->harvest'), 't3lifeforce')))
+    expect(new Set(stacksOf(out, 't2lifeforce'))).toEqual(new Set(['777']))
+    expect(stacksOf(out, 't3lifeforce')).toEqual(stacksOf(neverSink(level), 't3lifeforce'))
   })
 
   it('changes what a stack matches', () => {
@@ -120,34 +74,5 @@ describe('changing', () => {
 
   it('reads in the history', () => {
     expect(describeEdit(stackEdit('t1lifeforce', 600))).toContain('stacks of 600 or more')
-  })
-
-  it('warns when your number puts a tier behind another', () => {
-    const g = groupOf(neverSink('1-REGULAR'), 'currency->harvest')
-    const sizes: Record<string, number> = { t1lifeforce: 100 }
-    expect(unreachableTiers(g.tiers, t => sizes[t.tier] ?? tierStack(t))).toEqual(['t2lifeforce', 't3lifeforce'])
-  })
-})
-
-describe('numbers', () => {
-  it('cleans what you type', () => {
-    expect(cleanStackSize('12')).toBe(12)
-    expect(cleanStackSize('12.6')).toBe(13)
-    expect(cleanStackSize('0')).toBe(1)
-    expect(cleanStackSize('-5')).toBe(1)
-    expect(cleanStackSize('999999')).toBe(99999)
-    expect(cleanStackSize('')).toBeNull()
-    expect(cleanStackSize('abc')).toBeNull()
-  })
-
-  it('the scale goes both ways, to round numbers', () => {
-    const max = scaleMax([{ tier: 'a', size: 4000 }])
-    expect(max).toBe(8000)
-    for (const n of [1, 20, 45, 250, 500, 4000]) {
-      const back = scaleSize(scalePct(n, max), max)
-      expect(Math.abs(back - n) / n).toBeLessThan(0.1)
-    }
-    expect(scaleSize(200, max)).toBe(8000)
-    expect(scaleSize(-5, max)).toBe(1)
   })
 })

@@ -14,7 +14,6 @@ const { agoLong } = await import('@/web/woke/ui/format')
 const { clockOf } = await import('@/web/woke/net-worth/run-summary')
 const { heldTitle } = await import('@/web/woke/loot-filter/step-hold')
 const { default: LedgerChart } = await import('@/web/woke/net-worth/LedgerChart.vue')
-const { default: HistoryList } = await import('@/web/woke/loot-filter/HistoryList.vue')
 const { default: WidgetChallenges } = await import('@/web/woke/challenges/WidgetChallenges.vue')
 
 const MIN = 60_000
@@ -49,15 +48,13 @@ describe('a time of day is 24 hour', () => {
     expect(heldTitle({ live: 100, since: at }, now)).toContain("Past the step's line since 19:05: it moves tomorrow at 19:05")
     expect(heldTitle({ live: 100, snoozed: at }, now)).toContain('It asks again on the Prices tab at 19:05.')
   })
-  it('the Net worth chart, the filter History and the Challenges sync', async () => {
+  it('the Net worth chart and the Challenges sync', async () => {
     const day = new Date(2026, 11, 22).getTime()
     const series = [18, 19, 20].map(h => ({ at: day + h * 60 * MIN, div: h }))
     const chart = await inside(LedgerChart, { series, mode: 'total', goalDiv: null })
     const ticks = chart.xTicks.value.map((t: { text: string }) => t.text)
     expect(ticks.length).toBeGreaterThan(0)
     for (const t of ticks) expect(t).toMatch(/^\d\d:\d\d$/)
-    const list = await inside(HistoryList, { store: { timeline: { value: { steps: [], at: 0 } } } })
-    expect(list.timeTitle({ count: 2, firstTs: at - 10 * MIN, ts: at })).toMatch(/ 18:55 to 19:05$/)
     const wc = await inside(WidgetChallenges, { config: { wmId: 1, wmFlags: [], lastSynced: at, challenges: [], done: {} } })
     expect(wc.syncTitle.value).toBe('Sync from your profile (last 19:05)')
   })

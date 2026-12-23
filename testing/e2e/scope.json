@@ -5,14 +5,6 @@
   "in-game.spec.ts"
  ],
  "specs": {
-  "altf-rare-try.spec.ts": [
-   "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/loot-filter/"
-  ],
   "altf-card-head.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
@@ -258,14 +250,6 @@
    "renderer/src/web/woke/runeshape/widget.ts",
    "renderer/src/web/woke/shared/hints.ts",
    "renderer/src/web/woke/ui/WTipLine.vue"
-  ],
-  "filter-numbers.spec.ts": [
-   "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/loot-filter/"
   ],
   "folds.spec.ts": [
    "renderer/src/web/woke/mechanics/"
@@ -579,13 +563,6 @@
    "renderer/public/data/poe2/trials.json",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "map-mods-scan.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/map-mods/",
-   "renderer/src/web/woke/search/",
-   "renderer/src/web/woke/settings/"
-  ],
   "map-mods-poe2-planner.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/public/data/poe2/waystone-mods.json"
@@ -611,11 +588,6 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/map-mods/"
-  ],
-  "map-scan.spec.ts": [
-   "main/src/woke/map-scan-vision.ts",
-   "main/src/woke/map-scan.ts",
    "renderer/src/web/woke/map-mods/"
   ],
   "map-toast-mechanics.spec.ts": [
@@ -806,6 +778,7 @@
    "main/src/woke/tree-drag.ts",
    "main/src/woke/tree-fit.ts",
    "main/src/woke/tree-overlay.ts",
+   "renderer/src/web/woke/challenges/",
    "renderer/src/web/woke/drop-counter/",
    "renderer/src/web/woke/pins/",
    "renderer/src/web/woke/pob-builds/"
@@ -1192,13 +1165,11 @@
    "testing/e2e/poe2-world.ts"
   ],
   "poe2-tools.spec.ts": [
-   "main/src/woke/death-recap-store.ts",
    "renderer/src/parser/",
    "renderer/src/web/background/poe2/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/boss-runs/",
-   "renderer/src/web/woke/death-recap/",
    "renderer/src/web/woke/drop-counter/",
    "renderer/src/web/woke/item-lookup/",
    "renderer/src/web/woke/loot-filter/",

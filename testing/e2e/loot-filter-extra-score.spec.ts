@@ -80,15 +80,10 @@ for (const game of ['poe1', 'poe2'] as const) {
     await page.keyboard.press('Escape')
     fakeApp.focusGame(true)
     await overlay.copyItem([`Item Class: Bows`, 'Rarity: Rare', bow, '--------', mods, '--------', 'Item Level: 80', '--------', 'Unidentified'].join('\n'), 'Alt + F')
-    const card = page.locator('[data-score-card]')
-    await expect(card).toBeVisible({ timeout: 30_000 })
-    await expect(card.locator('[data-score-term="extra"] input')).toHaveValue('10')
-    await expect(card.locator('[data-score-term="extraCls"] input')).toHaveValue('5')
+    const why = page.locator('[data-altf-why]')
+    await expect(why).toContainText(/Extra score \+?10,/, { timeout: 30_000 })
+    await expect(why).toContainText(/Extra score, its class \+?5/)
     await overlay.snap('the card')
-    const total = async () => Number((await card.locator('[data-score-pts] b').innerText()).replace(/[^-\d]/g, ''))
-    const was = await total()
-    await card.locator('[data-score-term="extra"]').getByRole('button', { name: /5 less/ }).click()
-    await expect.poll(total).toBe(was - 5)
   })
 
   test(`${game}: What's new's Show me opens a class and flashes its extra score`, async ({ overlay }) => {

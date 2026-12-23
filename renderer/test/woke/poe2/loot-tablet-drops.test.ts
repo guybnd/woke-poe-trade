@@ -67,14 +67,12 @@ function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}, twe
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own,
-    ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
   })

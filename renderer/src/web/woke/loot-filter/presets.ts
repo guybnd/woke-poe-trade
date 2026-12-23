@@ -199,8 +199,8 @@ export const RECIPE_SLOTS = [
 ] as const
 
 // 3.30's item tiers run 2 to 5.
-export const ITEM_TIER_MIN = 2
-export const ITEM_TIER_MAX = 5
+const ITEM_TIER_MIN = 2
+const ITEM_TIER_MAX = 5
 
 export function archetypeClasses (p: Presets, buildWeapons: string[] | null): string[] | null {
   if (p.weapons.archetype === 'auto') return buildWeapons?.length ? buildWeapons : null

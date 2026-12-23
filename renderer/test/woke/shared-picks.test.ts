@@ -2,8 +2,6 @@
 // one tier move note.
 import { describe, expect, it } from 'vitest'
 import { runOf, selectPick, togglePick } from '@/web/woke/shared/picks'
-import { pickBases } from '@/web/woke/loot-filter/groups'
-import { movedNote } from '@/web/woke/loot-filter/tier-move'
 
 const LIST = ['a', 'b', 'c', 'd', 'e']
 const plain = { shift: false, ctrl: false }
@@ -28,9 +26,6 @@ describe('togglePick (chips, lanes, check boxes)', () => {
     expect(togglePick(LIST, [], 'd', shift, null)).toEqual(['d'])
     expect(togglePick(LIST, [], 'd', shift, 'gone')).toEqual(['d'])
   })
-  it('is what loot filter chips do', () => {
-    expect(pickBases(LIST, ['e'], 'd', true, 'b')).toEqual(togglePick(LIST, ['e'], 'd', shift, 'b'))
-  })
 })
 
 describe('selectPick (file lists: Atlas strategies)', () => {
@@ -45,12 +40,5 @@ describe('selectPick (file lists: Atlas strategies)', () => {
   it('Shift picks the run from the open one, which stays open', () => {
     expect(selectPick(LIST, ['e'], 'd', shift, 'b')).toEqual({ picked: ['b', 'c', 'd'], anchor: 'b' })
     expect(selectPick(LIST, [], 'd', shift, null)).toEqual({ picked: [], anchor: 'd' })
-  })
-})
-
-describe('tier move note', () => {
-  it('names one item, or counts several', () => {
-    expect(movedNote(['Chaos Orb'], 'Tier 2')).toBe('Moved Chaos Orb to Tier 2')
-    expect(movedNote(['A', 'B'], 'Tier 2')).toBe('Moved 2 items to Tier 2')
   })
 })

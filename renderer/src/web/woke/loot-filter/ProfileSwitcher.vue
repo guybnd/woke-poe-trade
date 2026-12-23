@@ -56,17 +56,14 @@ const byId = (id: number) => props.config.profiles.find(p => p.id === id)
 const fileOf = (p: FilterProfile) => profileFile(props.config, p)
 const problem = computed(() => naming.value ? profileNameProblem(props.config, draft.value, naming.value.kind === 'rename' ? naming.value.id! : null) : null)
 
-// What a profile is made from: NeverSink and its strictness, or the file.
-function sourceOf (p: FilterProfile): string {
+function levelOf (p: FilterProfile): string {
   const d = p.id === props.config.activeProfile ? props.config : (p.data ?? {})
-  if (d.ownBase) return `Our filter · ${LEVEL_NAMES[d.neversink?.level ?? 2] ?? ''}`
-  if (d.neversink?.on) return `NeverSink · ${LEVEL_NAMES[d.neversink.level] ?? ''}`
-  return d.sourceOnline ? (d.sourceTitle || 'Online filter') : (d.sourceName?.replace(/\.filter$/i, '') || 'No filter picked')
+  return LEVEL_NAMES[d.neversink?.level ?? 2] ?? ''
 }
 
 function tipOf (p: FilterProfile): string {
   const lead = p.id === props.config.activeProfile ? 'In use. Click for your other profiles, or to add, rename, share or remove one.' : 'Switch to it; the game loads it too.'
-  return `${p.name} · ${sourceOf(p)}\nSaves to ${fileOf(p)}\n${lead}`
+  return `${p.name} · ${levelOf(p)}\nSaves to ${fileOf(p)}\n${lead}`
 }
 
 function profileMenu (e: MouseEvent) {

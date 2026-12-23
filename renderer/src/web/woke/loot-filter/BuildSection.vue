@@ -48,7 +48,7 @@
       <div class="w-dim text-sm flex items-center gap-2" :class="$style.intro">
         <span>Rules for <span class="w-accent">{{ input.buildName }}</span></span>
         <WInfo text="Rules for your active build's gems, link colours and uniques.
-- They go at the top of your saved copy, ahead of NeverSink's.
+- They go at the top of your saved copy, ahead of the filter's own.
 - They show louder than the levelling looks above." />
       </div>
       <div v-for="r in buildRows" :key="r.key" :class="$style.ruleRow">

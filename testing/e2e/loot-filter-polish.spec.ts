@@ -2,10 +2,7 @@
 // both games: Strictness as seven notches, one search field, quiet rail and
 // tabs, icon column heads, item rows whose prices line up under a solid head,
 // and a Drops preview whose labels fit and count shown and hidden apart.
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -78,9 +75,8 @@ async function polish (page: Page, snap: (name: string) => Promise<void>, game: 
 
 test('PoE 1 Loot filter editor polish: notches, one search, quiet rail, icon heads, rows, preview', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 5), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   await polish(overlay.page, n => overlay.snap(n), 'poe1')
 })

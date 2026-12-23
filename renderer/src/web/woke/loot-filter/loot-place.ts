@@ -10,14 +10,17 @@ import { lootRows } from './loot-rows'
 import { gemItemFor, itemFor, notItsRarity } from './loot-focus'
 import { evalCondition } from './match'
 import type { ItemFacts } from './item-facts'
+import { ruleLabel } from './parse'
 import type { FilterBlock } from './parse'
+import { OWN_REST_TYPE, PLAIN_GEAR } from './own-base'
 import type { LootFilterStore } from './store'
 
 export interface LootPlace { cat: string, catName: string, name: string, label: string }
 
 export function lootPlaceOf (store: LootFilterStore, facts: ItemFacts, block: FilterBlock): LootPlace | null {
   const step = block.type === CURRENCY_TYPE ? /^s([0-5])$/.exec(block.tier ?? '') : null
-  if (!step) return null
+  // One of the filter's plain rules (Everything else): named as that, on the item's row.
+  if (!step && (block.type !== OWN_REST_TYPE || PLAIN_GEAR.test(block.tier ?? ''))) return null
   const name = facts.baseType ?? facts.name
   const gem = / Gems$/.test(facts.itemClass ?? '') ? { level: facts.gemLevel ?? 1, quality: facts.quality ?? 0, corrupted: !!facts.corrupted } : null
   const all = lootRows(store, { gems: gem != null, keep: true })
@@ -28,5 +31,5 @@ export function lootPlaceOf (store: LootFilterStore, facts: ItemFacts, block: Fi
         .sort((a, b) => b.chaos - a.chaos)[0]
   if (!it) return null
   const catName = ALL_CATEGORIES.find(x => x.id === it.cat)?.name ?? 'Other'
-  return { cat: it.cat, catName, name: it.name, label: `Loot › ${catName}, ${CSTEP_NAMES[Number(step[1])]}` }
+  return { cat: it.cat, catName, name: it.name, label: step ? `Loot › ${catName}, ${CSTEP_NAMES[Number(step[1])]}` : ruleLabel(block.type, block.tier) }
 }

@@ -17,7 +17,6 @@ export interface Notice {
 // The button that goes to it. Every label says where you're going.
 export function noticeAction (n: Notice): string {
   switch (n.id) {
-    case 'update': return 'Review update'
     case 'prices': return `Review ${n.value} move${n.value === 1 ? '' : 's'}`
     case 'safety':
     case 'net-prices': return 'See safety net'
@@ -41,16 +40,13 @@ export function visibleNotices (list: Notice[], state: NoticeState): Notice[] {
   })
 }
 
-// The editor tab a price notice opens. On our own filter the Prices tab is
-// Review price moves, in every mode: the moves waiting go there; the safety
-// net and old prices are about its Loot tab. A filter file's Prices tab has
-// them all.
-export function priceNoticeTab (id: string, ours: boolean): 'prices' | 'currency' {
-  return ours && id !== 'prices' ? 'currency' : 'prices'
+// The editor tab a price notice opens: the moves waiting go to Price updates;
+// the safety net and old prices are about the Loot tab.
+export function priceNoticeTab (id: string): 'prices' | 'currency' {
+  return id === 'prices' ? 'prices' : 'currency'
 }
 
-// What "Don't tell me about this" can silence, and the Prices tab can bring back.
-// An update stays: Got it holds it until the next version.
+// What "Don't tell me about this" can silence, and the History tab can bring back.
 export const TURN_OFF_IDS = ['safety', 'prices']
 
 export function canTurnOff (n: Notice): boolean {

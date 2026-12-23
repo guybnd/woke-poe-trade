@@ -1,0 +1,1 @@
+- Map scan, the reader that rated maps while you hovered them, is gone, with its Scan tab and its two hotkeys (Alt + S and Alt + R are free again). The map check key (Alt + M) gives the same rating, and the stash search lights up every good map at once.

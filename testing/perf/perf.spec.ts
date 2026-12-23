@@ -177,7 +177,7 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
   // ---- memory ----
   fakeApp.focusGame(true)
   await page.waitForTimeout(500)
-  // Map scan, essence scan and death recap load theirs on first use.
+  // Essence scan and death recap load theirs on first use.
   record('memory.ocrWorkers', 'OCR workers loaded (no scan used yet)', fakeApp.ocrWorkers(), '', 'count')
   record('memory.heap', 'Overlay JS heap after GC', await heapAfterGc(cdp), 'MB', 'size')
   const m = await cdpMetrics(cdp)

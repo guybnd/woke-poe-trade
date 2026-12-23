@@ -38,8 +38,7 @@ test('a module switched off: no widget, no hotkeys', async ({ overlay, fakeApp }
   await expect(overlay.widget('woke-map-mods')).not.toBeAttached()
   await expect.poll(() => fakeApp.registeredHotkeys()).toContain('Alt+V')
   const keys = fakeApp.registeredHotkeys()
-  expect(keys).not.toContain('Alt+S') // map scan
-  expect(keys).not.toContain('Alt+R') // map scan rolling
+  expect(keys).not.toContain('Alt+M') // map check
   // Price check (an APT feature) switched off: both of its keys.
   expect(keys).not.toContain('Ctrl+D')
   expect(keys).not.toContain('Ctrl+Alt+D')

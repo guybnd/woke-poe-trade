@@ -163,7 +163,7 @@ describe('loot filter profile history', () => {
     expect(h.saves.value).toHaveLength(1)
     await h.switchTo(historyDocFor(2))
     expect(h.saves.value).toEqual([])
-    h.setSaves([{ ts: 2, label: 'two', edits: [], moves: [] }])
+    h.setSaves([{ ts: 2, label: 'two', edits: [] }])
     await h.switchTo(historyDocFor(1))
     expect(h.saves.value.map(s => s.label)).toEqual(['one'])
     expect((docs.get('loot-filter/history-2') as { saves: unknown[] }).saves).toHaveLength(1)

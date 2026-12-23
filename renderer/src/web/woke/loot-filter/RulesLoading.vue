@@ -1,5 +1,5 @@
 <template>
-  <!-- The Rules tab's three columns while the filter, or the tab, loads. -->
+  <!-- Three columns while the filter, or the tab, loads. -->
   <div :class="$style.layout" aria-busy="true">
     <WSkeleton :rows="10" :value="true" />
     <WSkeleton :rows="8" :value="false" />

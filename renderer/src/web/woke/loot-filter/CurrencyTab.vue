@@ -90,8 +90,8 @@
         <span :class="$style.nameCell"><span :class="$style.catName">{{ g.cat.name }}</span><span v-if="g.edited" :class="$style.edited">{{ g.edited }} custom</span>
           <!-- Guy's H4 + I3 (2026-11-30): the section's settings are two icons that show on hover; one that's set stays lit. -->
           <span :class="$style.secTools" :data-goto-spot="g.cat.id === 'orbs' ? 'section-ruler' : undefined" @click.stop @keydown.enter.stop @keydown.space.stop>
-            <button type="button" class="w-icon-btn" :class="{ [$style.lit]: !!c.cats[g.cat.id], [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
-              :title="`Look: ${g.cat.name}'s colour, map icon and beam${c.cats[g.cat.id] ? ' (custom)' : ''}`" :data-goto-spot="g.cat.id === 'orbs' ? 'section-look' : undefined" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
+            <button v-if="g.cat.id !== 'mapnormal'" type="button" class="w-icon-btn" :class="{ [$style.lit]: write.sectionLookSet(c, g.cat.id), [$style.act]: panelIs(g.cat.id, 'look') }" :aria-label="`${g.cat.name} look`" :aria-expanded="panelIs(g.cat.id, 'look')"
+              :title="`Look: how every item in ${g.cat.name} looks and sounds${write.sectionLookSet(c, g.cat.id) ? ' (custom)' : ''}`" :data-goto-spot="g.cat.id === 'orbs' ? 'section-look' : undefined" data-currency-cat-look-open @click="openPanel(g.cat.id, 'look')"><i class="fas fa-palette" aria-hidden="true" /></button>
             <button type="button" class="w-icon-btn" :class="{ [$style.lit]: secCustom(g.cat.id), [$style.act]: panelIs(g.cat.id, 'steps') }" :aria-label="`Customize ${g.cat.name}`" :aria-expanded="panelIs(g.cat.id, 'steps')"
               :title="secCustom(g.cat.id) ? `Customize (custom: ${secCustomText(g.cat.id)})` : 'Customize'" :data-custom="secCustom(g.cat.id) ? '' : undefined" data-currency-cat-customize
               :data-goto-spot="g.cat.id === 'orbs' ? 'section-steps' : undefined" @click="openPanel(g.cat.id, 'steps')"><i class="fas fa-sliders-h" aria-hidden="true" /></button>
@@ -107,43 +107,13 @@
         </span>
       </div>
       <div v-if="isOpen(g.cat.id)" :class="$style.catBody" role="table" :aria-label="`${g.cat.name} and when they show`">
-        <div v-if="panelIs(g.cat.id, 'look')" :class="[$style.catLook, $style.secPanel]" data-currency-cat-look>
-          <span :class="$style.lookLab" :title="g.sample ? `How a Normal ${g.cat.name} label looks: ${g.sample.name} is on Normal now` : `How a Normal ${g.cat.name} label looks`" data-currency-cat-sample-tip>Look</span>
-          <span :class="$style.catSample" data-currency-cat-sample><LabelPreview :text="g.sample?.name ?? catArt(g.cat.id)" :actions="[]" :style-override="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds, name: g.sample?.name })" visibility="Show" :extras="false" :scale="0.75" /></span>
-          <template v-if="g.cat.id === 'uniqchase'">
-            <span :class="$style.lookLab">Style</span>
-            <select :value="chaseLookOf(c.chaseLook).id" :class="$style.sel2" aria-label="Chase uniques style" title="The ground, edge and icon colour every chase base gets" data-loot-chase-look
-              @change="setChaseLook(($event.target as HTMLSelectElement).value)">
-              <option v-for="l in CHASE_LOOKS" :key="l.id" :value="l.id">{{ l.name }}</option>
-            </select>
-          </template>
-          <template v-if="kindOf(g.cat.id) === 'maps'">
-            <span :class="$style.lookLab">Style</span>
-            <select :value="c.mapLook ?? 'tint'" :class="$style.sel2" aria-label="Special maps style" :title="MAP_STYLES.find(m => m.id === (c.mapLook ?? 'tint'))!.desc + '. One style for every special map.'" data-loot-map-look
-              @change="setMapLook(($event.target as HTMLSelectElement).value as MapStyle)">
-              <option v-for="m in MAP_STYLES" :key="m.id" :value="m.id" :title="m.desc">{{ m.name }}</option>
-            </select>
-          </template>
-          <span :class="$style.lookLab">Colour</span>
-          <input type="color" :value="hexOf(catColour(g.cat.id, c).rgb)" :class="$style.swatch" :aria-label="`${g.cat.name} colour`" :title="`${g.cat.name} colour`"
-            @change="setCatLook(g.cat.id, { text: [...rgbOf(($event.target as HTMLInputElement).value), 255] })">
-          <span :class="$style.lookLab" title="Map icon and beam">Icon</span>
-          <select :value="catColour(g.cat.id, c).shape" :class="$style.sel2" :aria-label="`${g.cat.name} map icon shape`" :title="`${g.cat.name} map icon shape`"
-            @change="setCatIcon(g.cat.id, { shape: ($event.target as HTMLSelectElement).value })">
-            <option v-for="sh in ICON_SHAPES" :key="sh" :value="sh">{{ shapeGlyph(sh) }} {{ sh }}</option>
-          </select>
-          <select :value="catColour(g.cat.id, c).color" :class="$style.sel2" :aria-label="`${g.cat.name} map icon and beam colour`" :title="`${g.cat.name} map icon and beam colour`"
-            @change="setCatIcon(g.cat.id, { color: ($event.target as HTMLSelectElement).value })">
-            <option v-for="col in POE_COLOURS" :key="col" :value="col" :style="{ color: col.toLowerCase() }">● {{ col }}</option>
-          </select>
-          <button v-if="c.cats[g.cat.id]" type="button" class="w-icon-btn" :title="`${g.cat.name} back to its own colours`" :aria-label="`Reset ${g.cat.name} colours`" @click="setCatLook(g.cat.id, null)"><i class="fas fa-undo" /></button>
-          <!-- Size, edge, ground, sound and beam too (Guy 2026-11-30, full section looks). -->
-          <LookBox v-if="g.cat.id !== 'mapnormal'" :class="$style.secLookBox" :base="secLookBase(g.cat.id, g.sample?.conds)" :after="currencyFullLook(2, g.cat.id, c, { conds: g.sample?.conds, name: g.sample?.name })" :look="c.cats[g.cat.id]" :text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}`" back-to="its own colours"
-            data-currency-cat-look-box @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
+        <div v-if="panelIs(g.cat.id, 'look')" :class="$style.secPanel" data-currency-cat-look>
+          <StyleEditor kind="section" :look="sectionLook(g.cat.id, c, secDrawn(g))" :drawn="secDrawn(g)" :base="secLookBase(g.cat.id, g.sample?.conds)" :preview-text="g.sample?.name ?? catArt(g.cat.id)" :scope="`every item in ${g.cat.name}, here on Normal`" :back-to="write.sectionBackTo(c, g.cat.id)" :custom="write.sectionLookSet(c, g.cat.id)"
+            @patch="p => setCatLook(g.cat.id, p)" @reset="setCatLook(g.cat.id, null)" />
         </div>
         <div v-if="panelIs(g.cat.id, 'steps')" :class="$style.secPanel" data-currency-cat-customize-panel>
-          <StepRuler v-if="g.cat.id !== 'gold'" toggles :level-name="levelName" :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :samples="{}" :built-in="builtInSec(g.cat.id)" :built-in-name="`${secBase}'s`" :bias="c.bias[g.cat.id] ?? 100" own-cat
-            :faint-active="faintActive" :others="SAMPLE_CATS.filter(x => x !== g.cat.id)" @look="setStepPatch" @faint="setFaint" @bias="n => setBias(g.cat.id, n)" @cat-icon="p => setCatIcon(g.cat.id, p)"
+          <StepRuler v-if="g.cat.id !== 'gold'" toggles :level-name="levelName" :page-name="g.cat.name" :c="c" :eff="eff" :cat="g.cat.id" :faint-look="faintSample" :faint-on="c.faint.on" :off="stepsOffIn(c, g.cat.id)" :samples="{}" :built-in="builtInSec(g.cat.id)" :built-in-name="`${secBase}'s`" :bias="c.bias[g.cat.id] ?? 100"
+            :faint-active="faintActive" :others="SAMPLE_CATS.filter(x => x !== g.cat.id)" @look="setStepPatch" @faint="setFaint" @bias="n => setBias(g.cat.id, n)"
             @set="(i, v) => setOwn(g.cat.id, i, v)" @toggle="s => toggleSecOff(g.cat.id, s)" @strictness="backToStrictness(g.cat.id)" />
           <div v-else :class="$style.secLine">
             <span :class="$style.lookLab">Steps</span>
@@ -204,9 +174,9 @@
 
             <i class="fas fa-pen w-faint" :class="$style.pen" aria-hidden="true" />
           </WItemRow>
-          <!-- Guy's L1 (2026-11-30): the row opens the Alt+F card's body under it. -->
+          <!-- Guy's L1 (2026-11-30): the row opens its settings under it. -->
           <div v-if="sel === r.it.name" :class="$style.rowBody" data-currency-editor data-goto-spot="loot-kit">
-            <CurrencyCard :store="store" :config="config" :name="r.it.bt ?? r.it.name" :stack="r.it.full" :row="baseByName.get(r.it.name) ?? r.it" in-row />
+            <CurrencyCard :store="store" :config="config" :row="baseByName.get(r.it.name) ?? r.it" />
           </div>
         </template>
         </template>
@@ -253,26 +223,23 @@ import StateChip from './StateChip.vue'
 import { countOf } from './store'
 import { sectionIcon } from './section-icons'
 import { SECTION_MODES } from './section-modes'
-import LabelPreview from './LabelPreview.vue'
-import LookBox from './LookBox.vue'
+import StyleEditor from './StyleEditor.vue'
 import type { FilterCondition } from './parse'
 import StepRuler from './StepRuler.vue'
 import BiasSlider from './BiasSlider.vue'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { allOpen } from './all-open'
 import { groundOpen } from './ground-open'
-import { ICON_SHAPES, POE_COLOURS, shapeGlyph } from './colours'
 import type { StylePatch } from './edits'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { CHASE_LOOKS, chaseLookOf } from './unique-classes'
-import { MAP_STYLES, PALETTES, catColour, currencyFullLook, faintLook } from './loot-looks'
+import { PALETTES, catColour, currencyFullLook, faintLook, sectionLook } from './loot-looks'
 import { heldTitle } from './step-hold'
 import { cycleEdit, pinEdit } from './row-pin'
 import type { RowState } from './row-pin'
 import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
-import type { MapStyle, Palette } from './loot-looks'
+import type { Palette } from './loot-looks'
 import { alwaysOf } from './always-on'
 import * as write from './currency-edit'
 import { PAGE_LABEL_FULL, pageInText } from './page-names'
@@ -313,14 +280,14 @@ const CATS = computed(() => ALL_CATEGORIES.filter(x => props.onlyCat ? x.id === 
 // The "?" (help format A: a lead line and bullets, checked by help-format.test.ts).
 const BY = 'poe.ninja price'
 const INFO = props.kind === 'gold'
-  ? `In maps (area level 68+), a gold pile shows by its size, in place of NeverSink's tiers.
+  ? `In maps (area level 68+), a gold pile shows by its size.
 - Slide where each step starts on the **ruler**: bigger piles get a louder step.
 - **Strictness** scales every size.
 - Untick **Show** on a step to hide its piles.
 - The section's chip sets **Hide**, **By price** or **Always**.
 
 Only this profile. Your own rules, build rules and presets still win.`
-  : `In maps (area level 68+), ${pageInText(props.kind)} show by ${BY}, in place of NeverSink's tiers.
+  : `In maps (area level 68+), ${pageInText(props.kind)} show by ${BY}.
 ${props.kind === 'currency' || props.kind === 'fragments' || props.kind === 'cards' ? '- A stack counts at its whole price. Big stacks of cheap items count less.' : ''}
 - Under the **line** it hides. Above it, each step starts at the price you set.
 - A step's dot on the ruler hides it everywhere. A section can set its own.
@@ -369,7 +336,6 @@ function setShown (i: number, shown: number) {
 // The page's items, with prices before any of yours, and rows (kept between visits).
 const page = computed(() => lootPage(props.store, props.config, props.kind, props.onlyCat))
 const baseItems = computed(() => page.value.base.value)
-// The row editor is the Alt+F card's body (lazy, like the card).
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
 const baseByName = computed(() => new Map(linkRows(baseItems.value, props.config.presets.currency.items).map(i => [i.name, i])))
 // With your own prices on top.
@@ -691,40 +657,27 @@ function builtInSec (cat: string) {
   return stepStarts({ ...eff.value, rulers: write.withKey(eff.value.rulers, cat, null) }, cat)
 }
 const setStepLook = (s: number, p: StylePatch | null) => { write.setStepLook(c.value, s, p) }
-// Category colours: the colour, the map icon's shape and the icon and beam colour.
-// A section's look without its own patch (the look box's "before").
+// A section's look without its own patch (what a part switched back on starts from).
 function secLookBase (id: string, conds?: FilterCondition[]): StylePatch {
   const cats = write.withKey(c.value.cats, id, null)
   return currencyFullLook(2, id, { ...c.value, cats }, { conds })
 }
-const setCatLook = (id: string, p: StylePatch | null) => { write.patchSectionLook(c.value, id, p) }
+const secDrawn = (g: { cat: { id: string }, sample?: { conds?: FilterCondition[], name: string } | null }) =>
+  currencyFullLook(2, g.cat.id, c.value, { conds: g.sample?.conds, name: g.sample?.name })
+function setCatLook (id: string, p: StylePatch | null) {
+  if (p) write.patchSectionLook(c.value, id, p)
+  else write.resetSectionLook(c.value, id)
+}
 const SIZE_CUTS = [
   { value: 'auto', label: 'Auto', desc: 'On from Strict (×1.25) up.', dot: 'var(--w-gold)' },
   { value: 'on', label: 'On', desc: 'Big uniques always count part of their price.', dot: 'var(--w-gold-hi)' },
   { value: 'off', label: 'Off', desc: 'Every unique counts its whole price.', dot: 'var(--w-faint)', hollow: true }
 ]
-// The Chase uniques style: a picked style drops your own colours for the section.
-function setChaseLook (id: string) {
-  c.value.chaseLook = id
-  setCatLook('uniqchase', null)
-}
 // The palette (Guy 2026-11-29): Classic, the default, or Colourful.
 function setPalette (id: Palette) {
   if (id === 'classic') delete c.value.palette
   else c.value.palette = id
 }
-// The special maps style, one for every map kind; the tinted card is the default.
-function setMapLook (id: MapStyle) {
-  if (id === 'tint') delete c.value.mapLook
-  else c.value.mapLook = id
-}
-function setCatIcon (id: string, p: { shape?: string, color?: string }) {
-  const cur = catColour(id, c.value)
-  setCatLook(id, { icon: { size: 1, color: p.color ?? cur.color, shape: p.shape ?? cur.shape } })
-}
-const hexOf = (rgb: number[]) => '#' + rgb.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('')
-const rgbOf = (hex: string): [number, number, number] => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
-
 // The section's look from Small to Tink, as a strip on its header (Guy
 // 2026-11-29, idea 8).
 const LADDER_STEPS = [1, 2, 3, 4, 5] as const
@@ -798,7 +751,7 @@ const setEdit = (name: string, e: ItemEdit | null) => { write.setItemEdit(c.valu
 
 const emptyText = computed(() => {
   const what = props.kind === 'currency' ? 'currency' : pageInText(props.kind)
-  if (!props.store.doc.value) return `Load a NeverSink filter to see its ${what}.`
+  if (!props.store.doc.value) return `Start your loot filter to see its ${what}.`
   if (!props.store.prices.lookup.value) return 'Waiting for prices from poe.ninja.'
   // Gem rows come from poe.ninja's gem prices, not from the filter.
   if (props.kind === 'gems') return 'No gem prices from poe.ninja yet.'
@@ -806,9 +759,9 @@ const emptyText = computed(() => {
   return `No ${what} found in this filter.`
 })
 const statusText = computed(() => {
-  if (!c.value.on) return 'Off: NeverSink decides'
+  if (!c.value.on) return 'Off: the filter\'s plain rules decide'
   const n = props.store.currencyRules.value
-  if (!n) return props.store.prices.lookup.value ? 'No rules written' : 'Waiting for prices: NeverSink decides meanwhile'
+  if (!n) return props.store.prices.lookup.value ? 'No rules written' : 'Waiting for prices: the filter\'s plain rules decide meanwhile'
   const kb = Math.max(1, Math.round(props.store.currencyChars.value / 1024))
   return `${n.toLocaleString()} rules · ${kb} KB`
 })
@@ -902,7 +855,7 @@ const chaosText = lootPriceText
 .secTools .lit { color: var(--w-accent); }
 .secTools .act { color: var(--w-accent); background: var(--w-panel-2); }
 .secPanel { margin: 2px 0 4px; padding: 6px 8px; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-panel-2); }
-div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
+div.secPanel { display: flex; flex-direction: column; gap: 4px; }
 .secLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--w-panel-2); min-width: 0; }
 .bar i { display: block; flex: 1 1 0; min-width: 2px; height: 100%; border-right: 1px solid var(--w-panel); }
@@ -923,23 +876,18 @@ div.secPanel:not(.catLook) { display: flex; flex-direction: column; gap: 4px; }
 .subFold { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
 .subName { font-size: var(--w-fs-sm); color: #d8c89c; min-width: 5.5rem; }
 .rowBody { margin: 2px 0 6px 26px; padding: 6px 8px; border-left: 2px solid var(--w-gold); background: var(--w-panel-2); }
-.secLookBox { flex-basis: 100%; }
 .whole { display: inline-flex; align-items: center; gap: 6px; color: var(--w-dim); font-size: var(--w-fs-xs); }
-.sel2 { max-width: 7.5rem; background: var(--w-panel); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); color: inherit; padding: 0 4px; }
 .minLab { color: #e2d3ad; font-size: var(--w-fs-sm); }
 .palBtn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; color: var(--w-dim); border-radius: var(--w-r-sm); cursor: pointer; }
 .palBtn:hover, .palBtn:focus-within { color: var(--w-accent); background: var(--w-panel); }
 .palBtn:focus-within { outline: 1px solid var(--w-accent); }
 .palBtn select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .customDot { display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--w-accent); vertical-align: middle; }
-.catSample { display: inline-flex; pointer-events: none; }
 .lookLab { white-space: nowrap; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); }
 .offTog { display: flex; align-items: center; gap: 4px; font-size: var(--w-fs-xs); color: var(--w-muted, #a89a7a); cursor: pointer; }
 .ownHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .mainLab { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--w-fs-sm); }
 .goldRuler { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 2px; border-bottom: 1px solid var(--w-line); }
-.catLook { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 2px 4px; border-bottom: 1px solid var(--w-line); }
-.swatch { flex-shrink: 0; width: 20px; height: 18px; padding: 0; border: 1px solid var(--w-line); background: none; cursor: pointer; }
 .catBody { border-top: 1px solid var(--w-line); padding: 4px 6px; display: flex; flex-direction: column; }
 .row {
   display: grid;

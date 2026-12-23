@@ -109,7 +109,7 @@ export interface CurrencySettings {
   // The Chase uniques look, a CHASE_LOOKS id (unique-classes.ts); unset is
   // the default one (Guy 2026-11-28: a picker on the section's header).
   chaseLook?: string
-  // Special maps' style, a MAP_STYLES id (loot-looks.ts); unset is the
+  // Special maps' style (mapCard in loot-looks.ts), saved before; unset is the
   // tinted card (Guy 2026-11-28: a style picker in the maps category).
   mapLook?: 'tint' | 'dark' | 'edge'
   // The palette, a PALETTES id (loot-looks.ts); unset is Classic

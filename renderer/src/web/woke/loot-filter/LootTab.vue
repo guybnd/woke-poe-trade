@@ -35,10 +35,10 @@
     </CurrencyTab>
     <ChancingTab v-else-if="sel === 'chancing'" :store="store" :config="config" :class="$style.main" />
     <RecipesTab v-else-if="sel === 'recipes'" :store="store" :config="config" :class="$style.main">
-      <PresetsTab :store="store" :config="config" :only="RECIPE_PRESETS" />
+      <PresetsTab :config="config" :only="RECIPE_PRESETS" />
     </RecipesTab>
     <LevellingTab v-else-if="sel === 'levelling'" :config="config" :store="store" :class="$style.main">
-      <PresetsTab :store="store" :config="config" :only="LEVELLING_PRESETS" />
+      <PresetsTab :config="config" :only="LEVELLING_PRESETS" />
     </LevellingTab>
   </div>
   </div>

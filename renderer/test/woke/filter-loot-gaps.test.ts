@@ -30,7 +30,7 @@ beforeAll(() => loadGameData())
 
 describe('Loot sections for NeverSink\'s last gaps', () => {
   it('prices a replica base by its most valuable Replica, Always shown above NeverSink\'s replica rules', () => {
-    const lookup = priceLookup([priceItem('UniqueAccessory', 'Replica Headhunter', 900), priceItem('UniqueAccessory', 'Headhunter', 9000), priceItem('Currency', 'Divine Orb', 160)], uniquesOnBase, 'max', 'drop')
+    const lookup = priceLookup([priceItem('UniqueAccessory', 'Replica Headhunter', 900), priceItem('UniqueAccessory', 'Headhunter', 9000), priceItem('Currency', 'Divine Orb', 160)], uniquesOnBase, 'drop')
     const items = currencyItems(parseFilter(SEMI), lookup).filter(i => i.cat === 'uniqrep')
     const belt = items.find(i => i.bt === 'Leather Belt')!
     expect(belt).toMatchObject({ name: 'Replica Leather Belt', chaos: 900, est: false, top: 'Replica Headhunter' })
@@ -52,7 +52,7 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
   it('shows every unique map, at least at what the cheapest one sells for', () => {
     const maps = uniquesOnBase('Map')
     expect(maps.length).toBeGreaterThan(10)
-    const lookup = priceLookup([priceItem('UniqueMap', maps[0], 4), priceItem('UniqueMap', maps[1], 40), priceItem('UniqueMap', maps[2], 0.5, { gaps: 7 })], uniquesOnBase, 'max', 'drop')
+    const lookup = priceLookup([priceItem('UniqueMap', maps[0], 4), priceItem('UniqueMap', maps[1], 40), priceItem('UniqueMap', maps[2], 0.5, { gaps: 7 })], uniquesOnBase, 'drop')
     const row = currencyItems(parseFilter(SEMI), lookup).find(i => i.cat === 'mapuniq')!
     expect(row).toMatchObject({ name: 'Unique map', chaos: 4, top: maps[1] })
     const doc = parseFilter(SEMI)

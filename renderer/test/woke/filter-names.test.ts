@@ -1,8 +1,8 @@
-// Plain names for tags, and the add-item box on a tier.
+// Plain names for tags, and moving items between tiers.
 import { describe, it, expect } from 'vitest'
-import { groupLabel, sectionLabel, tierLabel } from '@/web/woke/loot-filter/names'
-import { addResults, addSearch, byPrice, groupName, pickBases } from '@/web/woke/loot-filter/groups'
-import { addEdit, applyEdits, describeEdit, moveTargets } from '@/web/woke/loot-filter/edits'
+import { groupLabel, tierLabel } from '@/web/woke/loot-filter/names'
+import { groupName } from '@/web/woke/loot-filter/groups'
+import { addEdit, applyEdits, describeEdit } from '@/web/woke/loot-filter/edits'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { parseFilter, ruleLabel, serializeFilter } from '@/web/woke/loot-filter/parse'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -48,40 +48,6 @@ describe('group names', () => {
     expect(ruleLabel('rareid', 'weapon_phys')).toBe('Identified rares › Weapons physical')
     expect(ruleLabel('currency', 't1exalted')).toBe('General currency › Tier 1')
   })
-
-  it('leaves mixed-case chapter titles alone and calms capitals', () => {
-    expect(sectionLabel('IDENTIFIED MOD FILTERING')).toBe('Identified mod filtering')
-    expect(sectionLabel('Exotic Bases')).toBe('Exotic Bases')
-  })
-})
-
-describe('picking chips', () => {
-  const list = ['a', 'b', 'c', 'd', 'e']
-
-  it('a click picks or unpicks, keeping the others', () => {
-    expect(pickBases(list, [], 'b', false, null)).toEqual(['b'])
-    expect(pickBases(list, ['b'], 'd', false, 'b')).toEqual(['b', 'd'])
-    expect(pickBases(list, ['b', 'd'], 'b', false, 'd')).toEqual(['d'])
-  })
-
-  it('shift picks the run from the last one clicked, either way', () => {
-    expect(pickBases(list, ['b'], 'd', true, 'b')).toEqual(['b', 'c', 'd'])
-    expect(pickBases(list, ['d'], 'b', true, 'd')).toEqual(['d', 'b', 'c'])
-    expect(pickBases(list, ['e'], 'a', true, 'b')).toEqual(['e', 'a', 'b'])
-  })
-
-  it('shift with nothing to run from is a plain click', () => {
-    expect(pickBases(list, [], 'c', true, null)).toEqual(['c'])
-    expect(pickBases(list, [], 'c', true, 'gone')).toEqual(['c'])
-  })
-})
-
-describe('sorting chips by price', () => {
-  it('puts the most valuable first and no price last, otherwise as they were', () => {
-    const prices: Record<string, number> = { b: 5, c: 90, d: 5 }
-    expect(byPrice(['a', 'b', 'c', 'd', 'e'], x => prices[x] ?? null)).toEqual(['c', 'b', 'd', 'a', 'e'])
-    expect(byPrice(['x', 'y'], () => null)).toEqual(['x', 'y'])
-  })
 })
 
 describe('adding an item to a tier', () => {
@@ -92,37 +58,6 @@ describe('adding an item to a tier', () => {
     'Show # $type->other $tier->x', '\tBaseType == "Ambush Mitts"', '',
     'Show # $type->scarabs $tier->t3', '\tBaseType == "Gilded Scarab"', ''
   ].join('\n')
-
-  it('finds items by any word, best match first, without the tier\'s own', () => {
-    const doc = parseFilter(source)
-    expect(addSearch(doc, 'scarabs', 't2', 'ambush').map(r => r.base)).toEqual(['Ambush Mitts', 'Rusted Ambush Scarab'])
-    expect(addSearch(doc, 'scarabs', 't2', 'r')).toEqual([])
-    expect(addSearch(doc, 'scarabs', 't2', '   ')).toEqual([])
-  })
-
-  it('says where each one sits now', () => {
-    const doc = parseFilter(source)
-    const [rusted] = addSearch(doc, 'scarabs', 't2', 'rusted amb')
-    expect(rusted).toMatchObject({ base: 'Rusted Ambush Scarab', sameGroup: true })
-    expect(rusted.block?.tier).toBe('t4')
-    const [mitts] = addSearch(doc, 'scarabs', 't3', 'mitts')
-    expect(mitts.sameGroup).toBe(false)
-    expect(mitts.caughtBy?.tier).toBe('x')
-    expect(addSearch(doc, 'scarabs', 't2', 'mitts')[0].caughtBy).toBeNull()
-  })
-
-  it('also finds any item in the game, after what the filter lists', () => {
-    const doc = parseFilter(source)
-    const found = addSearch(doc, 'scarabs', 't2', 'ambush', ['Ambush Ring', 'Ambush Mitts'])
-    expect(found.map(r => [r.base, r.block?.tier ?? null])).toEqual([['Ambush Mitts', 'x'], ['Ambush Ring', null], ['Rusted Ambush Scarab', 't4']])
-  })
-
-  it('a family adds by name, leaving out what the tier lists', () => {
-    const doc = parseFilter(source)
-    const rs = addResults(doc, 'scarabs', 't2', ['Rusted Ambush Scarab', 'Ambush Mitts', 'Ambush Ring'])
-    expect(rs.map(r => [r.base, r.sameGroup, r.block?.tier ?? null])).toEqual([['Rusted Ambush Scarab', true, 't4'], ['Ambush Mitts', false, 'x'], ['Ambush Ring', false, null]])
-    expect(addResults(doc, 'scarabs', 't4', ['Rusted Ambush Scarab'])).toEqual([])
-  })
 
   it('moving one in takes it out of its old tier', () => {
     const doc = parseFilter(source)
@@ -167,36 +102,9 @@ describe('adding an item to a tier', () => {
     expect(applyEdits(doc, [{ id: 1, kind: 'move', type: 'scarabs', base: 'Gone', from: 't4', to: '' }])[0].ok).toBe(true)
   })
 
-  it('names its real tier when an own rule or another group lists it first', () => {
-    const doc = parseFilter([
-      'Show # $type->woke->own $tier->divine-1', '\tBaseType == "Divine Orb"', '',
-      'Show # $type->other $tier->o', '\tBaseType == "Divine Orb"', '',
-      'Show # $type->currency $tier->t1', '\tBaseType == "Mirror"', '',
-      'Show # $type->currency $tier->t2', '\tBaseType == "Divine Orb"', ''
-    ].join('\n'))
-    const [r] = addSearch(doc, 'currency', 't1', 'divine')
-    expect(r.sameGroup).toBe(true)
-    expect(r.block?.tier).toBe('t2')
-    expect(r.caughtBy?.type).toBe('woke->own')
-  })
-
-  it('judges what comes first by the tier\'s live rule', () => {
-    const doc = parseFilter([
-      '#Show # $type->c $tier->t1', '#\tBaseType == "Off"', '',
-      'Show # $type->other $tier->o', '\tBaseType == "Item"', '',
-      'Show # $type->c $tier->t1', '\tBaseType == "On"', ''
-    ].join('\n'))
-    expect(addSearch(doc, 'c', 't1', 'item')[0].caughtBy?.tier).toBe('o')
-  })
-
   it('adding then taking off in one go undoes it', () => {
     let list = addEdit([], { id: 1, kind: 'move', type: 'c', base: 'X', from: '', to: 't1' })
     list = addEdit(list, { id: 2, kind: 'move', type: 'c', base: 'X', from: 't1', to: '' })
     expect(list).toEqual([])
-  })
-
-  it('moveTargets is unchanged by an add', () => {
-    const doc = parseFilter(source)
-    expect(moveTargets(doc, 'scarabs')).toEqual(['t4', 't2', 't9', 't3'])
   })
 })

@@ -120,8 +120,8 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     icon: { fa: 'fas fa-eye' },
     description: 'Text recognition (OCR) for the scans that read the game screen.',
     parts: [ScreenPage],
-    find: ['OCR', 'Text recognition', 'Map scan', 'Essence scan'],
-    poe1Only: ['Map scan', 'Essence scan']
+    find: ['OCR', 'Text recognition', 'Essence scan'],
+    poe1Only: ['Essence scan']
   },
   {
     id: 'builds',
@@ -241,12 +241,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
-    description: 'Danger strip for map mods, profiles and weights, map scan (reads hovered maps on screen), and the death recap.',
-    poe2Description: 'Danger strip for map mods, profiles and weights, and the death recap.',
+    description: 'Danger strip for map mods, profiles and weights, and the death recap.',
     modules: ['map-mods', 'death-recap'],
     widgets: ['woke-map-mods'],
-    find: ['Death recap', 'Map scan', 'Scan mode', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Rolling mode', 'Alert when a map passes', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
-    poe1Only: ['Map scan', 'Scan mode', 'Rolling mode', 'Alert when a map passes'],
+    find: ['Death recap', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
     aliases: ['map_check.name']
   },
   {
@@ -343,10 +341,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('loot-filter'),
-    description: 'Edit the NeverSink rule for an item you hover.',
+    description: 'Your own filter, and the rule for an item you hover.',
     modules: ['loot-filter'],
     widgets: ['woke-loot-filter'],
-    find: ['Save mode', 'Reload filter via chat', 'Area level']
+    find: ['Reload filter via chat', 'Area level']
   },
   {
     id: 'regex-library',

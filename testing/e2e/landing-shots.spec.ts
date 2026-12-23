@@ -5,7 +5,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
 import { localIcons } from './profit-showcase'
 import { saveSiteSnap, siteDir } from './site-snap'
@@ -140,42 +140,6 @@ test('tour: market movers, with the item under the cursor', async ({ overlay }) 
   await expect(overlay.page.getByRole('tooltip')).toContainText('Pact of Lycia')
   await save(overlay, 'tour-market')
 })
-
-// The loot filter editor, open from the rail on NeverSink's sample, after a
-// rule that hides valuable uniques (so the safety net has something to catch).
-async function openFilter (overlay: Overlay, folder: string, hideUniques: boolean) {
-  const sample = fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), 'utf8')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), !hideUniques ? sample : [
-    'Hide # $type->uniques $tier->hideable',
-    '\tRarity Unique',
-    '\tBaseType == "Despot Axe" "Sorcerer Boots" "Leather Belt"',
-    '',
-    sample
-  ].join('\r\n'))
-  await bootWithRail(overlay, [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }], true)
-  await closeRail(overlay, 'Loot filter')
-  const icon = overlay.widget('menu').getByRole('button', { name: 'Loot filter', exact: true })
-  if (!/open/.test(await icon.getAttribute('class') ?? '')) await icon.click()
-  await showGame(overlay, 'screens/essence-real-26.png', '../frames/town.jpg')
-}
-
-for (const [tab, name, ready] of [
-  ['Rules', 'tour-filter-rules', /General currency/],
-  ['Prices', 'tour-filter-prices', /would move|to move/]
-] as const) {
-  test(`tour: the loot filter editor, ${tab} tab`, async ({ overlay }) => {
-    const folder = tempDir('woke-filters-')
-    try {
-      await openFilter(overlay, folder, tab === 'Prices')
-      await overlay.page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
-      await expect(overlay.page.getByText(ready).first()).toBeVisible({ timeout: 20_000 })
-      await overlay.page.mouse.move(1800, 1000)
-      await save(overlay, name)
-    } finally {
-      fs.rmSync(folder, { recursive: true, force: true })
-    }
-  })
-}
 
 test('tour: boss runs, every boss priced by its drops', async ({ overlay }) => {
   await withDemoPrices(overlay)
