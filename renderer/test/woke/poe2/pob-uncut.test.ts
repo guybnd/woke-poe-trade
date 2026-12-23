@@ -9,7 +9,7 @@ vi.mock('@/web/woke/game', () => ({ activeGame: { value: 'poe2' } }))
 import { gemInfo } from '@/web/woke/pob-builds/poe2/gems'
 import { uncutGroups, uncutLine } from '@/web/woke/pob-builds/gems'
 import type { Poe2GemInfo } from '@/web/woke/pob-builds/gems'
-import { oldTreeNote, treeVersionNumber } from '@/web/woke/pob-builds/poe2/old-tree'
+import { oldTreeNote } from '@/web/woke/pob-builds/poe2/old-tree'
 import { gearLayout, isGearSlot, slotLabel } from '@/web/woke/pob-builds/build-model'
 import type { Poe2Gem } from '@/assets/data/poe2/wiki'
 
@@ -70,13 +70,6 @@ describe('PoE 2 builds on an older tree', () => {
     const a = /<Spec\b([^>]*)>/.exec(xml)![1]
     return { treeVersion: /treeVersion="([^"]*)"/.exec(a)![1], nodes: /\snodes="([^"]*)"/.exec(a)![1].split(',').map(Number) }
   }
-
-  it('reads tree versions', () => {
-    expect(treeVersionNumber('0_5')).toBe(0.5)
-    expect(treeVersionNumber('1_0')).toBe(1)
-    expect(treeVersionNumber(tree.version)).toBe(1)
-    expect(treeVersionNumber(undefined)).toBeNull()
-  })
 
   it('says how many passives of a real 0.5 build the 1.0 tree lacks', () => {
     const s = spec(fixture('Flameblast Gemling.xml'))

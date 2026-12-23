@@ -1,18 +1,7 @@
 // What's left of NeverSink's PoE 1 filter in the app (retired for good,
-// WOKEPOET-764): the strictness level names and version helpers the PoE 2
-// filter shares, and what the game says about the filter it loaded.
+// WOKEPOET-764): what the game says about the filter it loaded.
 import { promises as fs } from 'fs'
 import ini from 'ini'
-
-export const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
-
-export function versionOf (text: string): string | null {
-  return /^#\s*VERSION:\s*(\S+)/m.exec(text.slice(0, 4096))?.[1] ?? null
-}
-
-export function compareVersions (a: string, b: string): number {
-  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
-}
 
 // item_filter_loaded_successfully holds the name of the filter that loaded,
 // not true or false (older games wrote true/false).

@@ -56,7 +56,7 @@ async function pipe (bytes: Uint8Array, stream: CompressionStream | Decompressio
 }
 
 // JSON as a short code: deflated and base64url'd, behind a prefix that says
-// what it is. PoE 2's codes (poe2/share2.ts) use their own prefixes.
+// what it is.
 export async function packCode (value: object, prefixes: { deflate: string, plain: string }): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(value))
   if (typeof CompressionStream === 'function') {

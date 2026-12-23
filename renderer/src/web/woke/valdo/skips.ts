@@ -102,12 +102,6 @@ function listingKeys (item: ListingItem): string[] {
   return out
 }
 
-/** The first skipped mod on the listing, by key, or null. */
-export function skippedBy (item: ListingItem | undefined, keys: ReadonlySet<string>): string | null {
-  if (!item || !keys.size) return null
-  return listingKeys(item).find(k => keys.has(k)) ?? null
-}
-
 /** The Map mods window's config, or null when Map mods is off or not set up yet. */
 export function valdoConfig (): MapModsWidget | null {
   const config = AppConfig()

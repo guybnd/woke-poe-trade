@@ -31,7 +31,7 @@ export const DEFAULT_LADDER: LadderStep[] = [
 ]
 
 // PoE 2: waystone tier 1 is area level 65 and tier 16 is 80 (the old PoE 2
-// editor's ladder, poe2/ladder2.ts): acts Regular, T1-T10 Semi-strict,
+// editor's ladder): acts Regular, T1-T10 Semi-strict,
 // T11-T15 Strict, T16+ Very strict.
 export const POE2_TIER_1 = 65
 export const DEFAULT_LADDER_POE2: LadderStep[] = [

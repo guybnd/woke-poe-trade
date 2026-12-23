@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { rollsOf, noRange, spacedRange, setRoll, stepRoll } from '@/web/woke/craft/rolls'
+import { rollsOf, noRange, setRoll, stepRoll } from '@/web/woke/craft/rolls'
 import { weaponBaseOf, weaponWith, implicitLines } from '@/web/woke/craft/weapon'
 import { defenceBaseOf, defenceWith } from '@/web/woke/craft/defence'
 
@@ -25,10 +25,9 @@ describe('roll bars', () => {
     expect(rollsOf(speed)).toEqual([{ now: 26, lo: 26, hi: 28, step: 1 }])
   })
 
-  it('shows the line without ranges, and spaces them for the tooltip', () => {
+  it('shows the line without ranges', () => {
     expect(noRange(life)).toBe('+170 to maximum Life')
     expect(noRange(phys)).toBe('160% increased Physical Damage')
-    expect(spacedRange(phys)).toBe('160 (155–169)% increased Physical Damage')
   })
 
   it('sets a roll in place and keeps it inside its range', () => {

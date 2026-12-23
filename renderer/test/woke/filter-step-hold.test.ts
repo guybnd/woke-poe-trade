@@ -8,8 +8,6 @@ import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import { neverSink } from '../helpers/neversink'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
 // One card (a PoE 1 item that doesn't stack in a pile of more than one).
@@ -211,17 +209,5 @@ describe('sticky steps', () => {
     const r2 = run(mid * 0.6, r1.next, T0 + HOLD_MS / 2)
     expect(r2.items[0].held?.since).toBe(T0 + HOLD_MS / 2)
     expect(run(mid * 0.6, r2.next, T0 + HOLD_MS).items[0].held).toBeDefined()
-  })
-
-  // PoE 2's filter (loot-filter/poe2) is its own widget with its own price
-  // ruler: PoE 1's sticky steps must not reach it (its own filter has its
-  // own, shadow/step-hold2.ts).
-  it('PoE 2 filter stays on its own price ruler', () => {
-    const dir = join(__dirname, '../../src/web/woke/loot-filter/poe2')
-    for (const f of readdirSync(dir, { recursive: true }) as string[]) {
-      if (!/\.(ts|vue)$/.test(f)) continue
-      const text = readFileSync(join(dir, f), 'utf8')
-      expect(text, f).not.toMatch(/\/step-hold'|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
-    }
   })
 })

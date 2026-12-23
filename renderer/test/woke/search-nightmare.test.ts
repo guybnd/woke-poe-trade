@@ -1,7 +1,7 @@
 // Search palette: Nightmare (T17) map cards and fragments' "where it drops".
 import { describe, it, expect } from 'vitest'
 import { nightmareLookup } from '@/web/woke/search/lookups/nightmare'
-import { dropLookup, dropLookupWith } from '@/web/woke/search/lookups/bosses'
+import { dropLookupWith } from '@/web/woke/search/lookups/bosses'
 import type { BossPrefs } from '@/web/woke/boss-runs/calc'
 import { BOSS_RUNS_TYPE } from '@/web/woke/boss-runs/widget'
 import type { PriceItem } from '@/web/woke/market/types'
@@ -58,7 +58,7 @@ describe('nightmareLookup', () => {
   })
 })
 
-describe('dropLookup for fragments', () => {
+describe('dropLookupWith for fragments', () => {
   it('lists the Nightmare maps a fragment drops in, likeliest first, as estimates', () => {
     const [card] = dropLookupWith({} as BossPrefs)('reality fragment', ctx)
     const rows = card.sections.find(s => s.label === 'Dropped by')!.rows!
@@ -70,7 +70,7 @@ describe('dropLookup for fragments', () => {
   })
 
   it('leaves Nightmare maps out with the Boss runs module off', () => {
-    expect(dropLookup('wraithlord', ctx)).toEqual([])
+    expect(dropLookupWith(null)('wraithlord', ctx)).toEqual([])
     expect(dropLookupWith({} as BossPrefs)('wraithlord', ctx)[0].name).toBe('Wraithlord drops from Ziggurat Map')
   })
 

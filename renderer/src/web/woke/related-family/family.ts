@@ -158,14 +158,6 @@ export function familiesOf (
   return out
 }
 
-export function familyOf (
-  info: BaseType,
-  search: (needle: string) => Iterable<BaseType>,
-  byRef: (ref: string) => BaseType | undefined
-): Family | null {
-  return familiesOf(info, search, byRef)[0] ?? null
-}
-
 export interface FamilyRow {
   info: BaseType
   chaos: number | null

@@ -10,14 +10,12 @@ import zlib from 'zlib'
 import { site } from '../fake-host/stubs/electron'
 import { defaultFilterDir, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
 import { LIVE_FOLDER, saveLiveBuild } from '../../main/src/woke/pob-builds'
-import { cachedNeverSink2, downloadNeverSink2, readNeverSink2 } from '../../main/src/woke/poe2/neversink'
 import { pointPobAtBuild } from '../../main/src/woke/pob-launch'
 import { pobFlavour } from '../../main/src/woke/pob-game'
 import { takeUpdateNote, writeUpdateNote } from '../../main/src/woke/rollback'
 import { initClaudeLink } from '../../main/src/woke/claude-link'
 import { fileStore } from '../../main/src/woke/personal/character-sync'
 import type { CharacterSnapshot } from '../../main/src/woke/personal/character-sync'
-import { LEVELS } from '../../main/src/woke/neversink'
 import { setActiveGame, type Game } from '../../main/src/woke/game'
 
 const FIXTURES = path.join(__dirname, '../fixtures')
@@ -131,34 +129,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     })
   })
 }
-
-// PoE 2's filter releases, answered from the fixtures.
-const levelTexts = LEVELS.map(name => gunzip('filters', 'neversink2-1.0', `${name}.filter.gz`))
-const filterSite = (url: string) => {
-  if (url.includes('api.github.com')) return { status: 200, body: JSON.stringify({ tag_name: '1.0' }) }
-  const level = LEVELS.findIndex(name => decodeURIComponent(url).endsWith(`- ${name}.filter`))
-  return level < 0 ? null : { status: 200, body: levelTexts[level] }
-}
-
-describe("poe2: the filter author's levels", () => {
-  it('are cached whole, one file a level', async () => {
-    site.reply = filterSite
-    const { version } = await downloadNeverSink2({})
-    expect(await cachedNeverSink2()).toEqual([version])
-    for (let level = 0; level < LEVELS.length; level++) {
-      expect((await readNeverSink2({ version, level })).text).toBe(levelTexts[level])
-    }
-    const dir = path.join(userData(), 'woke', 'neversink-poe2', version, 'DEFAULT')
-    expect(fs.readdirSync(dir).sort()).toEqual(LEVELS.map(l => `${l}.filter`).sort())
-  })
-
-  it('wait while another program holds one', async () => {
-    site.reply = filterSite
-    vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(busy())
-    const { version } = await downloadNeverSink2({})
-    expect((await readNeverSink2({ version, level: 0 })).text).toBe(levelTexts[0])
-  })
-})
 
 describe('small files kept beside the settings', () => {
   const aptData = () => path.join(userData(), 'apt-data')

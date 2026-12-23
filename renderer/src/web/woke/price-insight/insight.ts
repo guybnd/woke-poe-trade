@@ -421,26 +421,3 @@ function fixRisk (kept: KeptRow[], dropped: Map<string, DropReason>, listings: I
   const risk = LEVELS[level]
   return { risk, signals }
 }
-
-export interface NotePrice { amount: number, currency: 'chaos' | 'divine' | 'exalted' }
-
-/** Rounds a chaos value to a price a player would type, in chaos or divines.
- *  PoE 2 (`exalt` set) writes the small price in exalts: the game's note word
- *  for an Exalted Orb is "exalted" (~b/o 120 exalted). */
-export function notePrice (chaos: number, divine: number | undefined, exalt = exaltChaos.value): NotePrice {
-  if (divine && chaos >= divine) {
-    const div = chaos / divine
-    const amount = div >= 20 ? Math.floor(div) : Math.floor(div * 10) / 10
-    return { amount: Math.max(amount, 1), currency: 'divine' }
-  }
-  const n = exalt ? chaos / exalt : chaos
-  let amount: number
-  if (n >= 100) amount = Math.floor(n / 5) * 5
-  else if (n >= 2) amount = Math.floor(n)
-  else amount = 1
-  return { amount, currency: exalt ? 'exalted' : 'chaos' }
-}
-
-export function noteText (p: NotePrice): string {
-  return `~b/o ${p.amount} ${p.currency}`
-}

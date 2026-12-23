@@ -18,7 +18,7 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import { lootDivine, lootGame } from '@/web/woke/loot-filter/loot-game'
 import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 
 const DATA = path.join(__dirname, '../../../public/data/poe2')

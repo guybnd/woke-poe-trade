@@ -56,11 +56,3 @@ export function tourSteps (): TourStep[] {
   if (!isPoe2Data()) return TOUR_STEPS
   return TOUR_STEPS.map(step => step.id === 'price' ? { ...step, text: [POE2_PRICE_TEXT] } : step)
 }
-
-// The next step at or after `from` whose target is on screen, or -1.
-export function nextStep (from: number, onScreen: (step: TourStep) => boolean): number {
-  for (let i = from; i < TOUR_STEPS.length; i++) {
-    if (onScreen(TOUR_STEPS[i])) return i
-  }
-  return -1
-}

@@ -94,11 +94,8 @@ test("lists PoE 2's builds; the panel has PoE 2's parts only", async ({ overlay 
 })
 
 test("the Filter tab sets PoE 2's build rules: no gem or link rows", async ({ overlay }) => {
-  const detail = await openBuild(overlay, [{
-    wmType: 'woke-loot-filter',
-    wmFlags: ['invisible-on-blur'],
-    poe2Loot: { buildRules: { uniques: true, bases: false, hideWeapons: false } }
-  }])
+  // The loot filter as every PoE 2 player has it: its first start fills in the rest.
+  const detail = await openBuild(overlay, [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'] }])
   await detail.getByRole('tab', { name: 'Filter' }).click()
   const rows = detail.locator('[data-build2-rule]')
   await expect(rows).toHaveCount(3)

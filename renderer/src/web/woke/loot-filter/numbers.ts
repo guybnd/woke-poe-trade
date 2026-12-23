@@ -100,23 +100,6 @@ export function boundWords (bound: NumberBound, value: number): string {
   return bound === 'min' ? `${value}+` : bound === 'max' ? `up to ${value}` : `${value}`
 }
 
-// A rule's numbers in words, one per key: "Item level 84+", "Passives up to 8",
-// "Item level 75–83".
-export function numberWords (conditions: FilterCondition[]): Array<{ key: string, text: string }> {
-  const checks = numberChecks(conditions)
-  const keys = [...new Set(checks.map(c => c.key))]
-  return keys.map(key => {
-    const label = NUMBER_KEYS[key].label
-    const lo = checks.find(c => c.key === key && c.bound === 'min')
-    const hi = checks.find(c => c.key === key && c.bound === 'max')
-    const ex = checks.find(c => c.key === key && c.bound === 'exact')
-    if (ex) return { key, text: `${label} ${ex.value}` }
-    if (lo && hi) return { key, text: lo.value === hi.value ? `${label} ${lo.value}` : `${label} ${lo.value}–${hi.value}` }
-    if (lo) return { key, text: `${label} ${lo.value}+` }
-    return { key, text: `${label} up to ${hi!.value}` }
-  })
-}
-
 export function numberEditWords (key: string, bound: NumberBound, value: number | null): string {
   const label = (NUMBER_KEYS[key]?.label ?? key).toLowerCase()
   if (value == null) return `no ${bound === 'min' ? 'lowest' : bound === 'max' ? 'highest' : 'exact'} ${label}`

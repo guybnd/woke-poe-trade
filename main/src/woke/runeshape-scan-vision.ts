@@ -41,8 +41,6 @@ export interface RuneshapeMapTip {
   mods?: Frac
 }
 
-export type RuneshapePanel = RuneshapeCombos | RuneshapeRumours | RuneshapeMapTip
-
 function crop (img: ImageData, r: Rect): ImageData {
   const rowBytes = r.width * 4
   const out = new Uint8Array(rowBytes * r.height)

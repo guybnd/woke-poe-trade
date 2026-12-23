@@ -273,14 +273,6 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
 }
 
 // Rules for gear below maps, highest first; empty when the layer is off.
-// The strictest level each levelling gear step still shows at (Guy's chart
-// comments on the strictness test, 2026-12-02: "what does a player who wants
-// to see less junk do during the campaign"): Small (old and big rares,
-// off-build pieces, small R-G-B) through Regular, Normal (recent rares,
-// weapons and armour on a new base, jewellery, 3-links) through Semi-strict,
-// Decent (4-links, movement speed boots) through Strict, 5- and 6-links always.
-export const LV_STEP_UNTIL: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 }
-
 export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, level: number | null = null): FilterBlock[] {
   const lv = lvConds(cfg)
   if (!lv) return []

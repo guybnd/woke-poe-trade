@@ -3,7 +3,7 @@
 // moved is left out of the chart.
 import { describe, it, expect } from 'vitest'
 import { baselineOf, holdJump, valueStash, HOLD_MS } from '@/web/woke/net-worth/valuation'
-import { priceSpikes, seriesFor, valueByTab } from '@/web/woke/net-worth/ledger'
+import { priceGlitches, seriesFor, valueByTab } from '@/web/woke/net-worth/ledger'
 import { heldNote } from '@/web/woke/net-worth/tips'
 import { pricedOnlyToday } from '@/web/woke/market/parse'
 import type { LedgerPoint } from '@/web/woke/net-worth/ledger'
@@ -187,14 +187,14 @@ describe('pricedOnlyToday', () => {
   })
 })
 
-describe('priceSpikes', () => {
+describe('priceGlitches', () => {
   const cats = (cards: number) => ({ currency: 0, fragments: 0, cards, gear: 0, other: 0 })
   const p = (at: number, chaos: number, netChaos: number | null): LedgerPoint => ({ at, chaos, divine: 214, byCategory: cats(chaos), netChaos, top: [] })
   // Guy's reads on 2026-11-22: 4 pm doubled by The Witch and Rain Tempter.
   const reads = [p(1, 82955, 1137), p(2, 196339, -4288), p(3, 100436, 7824), p(4, 100673, 238)]
 
   it('finds the 4 pm read and charts it without the glitch', () => {
-    expect([...priceSpikes(reads)]).toEqual([2])
+    expect([...priceGlitches(reads).keys()]).toEqual([2])
     const s = seriesFor(reads, {}, 'league', 5, 214)
     expect(s.map(x => x.at)).toEqual([1, 2, 3, 4])
     // The read after kept 13,945c of price rise: counted as real from the start.
@@ -206,17 +206,17 @@ describe('priceSpikes', () => {
 
   it('keeps a real jump that stays, items coming in, and a drop that comes back by trading', () => {
     // Prices rise and stay.
-    expect(priceSpikes([p(1, 100, 0), p(2, 200, 0), p(3, 205, 0)]).size).toBe(0)
+    expect(priceGlitches([p(1, 100, 0), p(2, 200, 0), p(3, 205, 0)]).size).toBe(0)
     // A big drop in, then sold back out: items, not prices.
-    expect(priceSpikes([p(1, 100, 0), p(2, 300, 200), p(3, 100, -200)]).size).toBe(0)
+    expect(priceGlitches([p(1, 100, 0), p(2, 300, 200), p(3, 100, -200)]).size).toBe(0)
     // Small wobble.
-    expect(priceSpikes([p(1, 100, 0), p(2, 120, 0), p(3, 100, 0)]).size).toBe(0)
+    expect(priceGlitches([p(1, 100, 0), p(2, 120, 0), p(3, 100, 0)]).size).toBe(0)
     // Unknown change (tabs changed): left alone.
-    expect(priceSpikes([p(1, 100, 0), p(2, 300, null), p(3, 100, 0)]).size).toBe(0)
+    expect(priceGlitches([p(1, 100, 0), p(2, 300, null), p(3, 100, 0)]).size).toBe(0)
   })
 
   it('finds a glitch down too', () => {
-    expect([...priceSpikes([p(1, 1000, 0), p(2, 400, 0), p(3, 990, 0)])]).toEqual([2])
+    expect([...priceGlitches([p(1, 1000, 0), p(2, 400, 0), p(3, 990, 0)]).keys()]).toEqual([2])
   })
 })
 
@@ -237,7 +237,7 @@ describe('price glitches over several reads', () => {
   ]
 
   it('finds the whole run and charts it without the glitch, keeping what came and went', () => {
-    expect([...priceSpikes(reads)]).toEqual([2, 3, 4])
+    expect([...priceGlitches(reads).keys()]).toEqual([2, 3, 4])
     const s = seriesFor(reads, {}, 'league', 7, 204)
     // The glitch: the price change into the first read (what came in kept).
     const glitch = fake
@@ -250,7 +250,7 @@ describe('price glitches over several reads', () => {
   })
 
   it('leaves a rise that stays, and a run broken by another big price move', () => {
-    expect(priceSpikes([p(1, 47000, 0), p(2, 347000, 0), p(3, 347000, 0), p(4, 350000, 0)]).size).toBe(0)
+    expect(priceGlitches([p(1, 47000, 0), p(2, 347000, 0), p(3, 347000, 0), p(4, 350000, 0)]).size).toBe(0)
   })
 
   const q = (at: number, chaos: number, netChaos: number | null = 0): LedgerPoint => ({ at, chaos, divine: 204, byCategory: cats(chaos, 0), netChaos, top: [] })
@@ -272,8 +272,8 @@ describe('price glitches over several reads', () => {
   })
 
   it('leaves a glitch broken by a tab change, or a rise held over a day', () => {
-    expect(priceSpikes([q(1, 100), q(2, 300), q(3, 300, null), q(4, 100)]).size).toBe(0)
+    expect(priceGlitches([q(1, 100), q(2, 300), q(3, 300, null), q(4, 100)]).size).toBe(0)
     const H = 3_600_000
-    expect(priceSpikes([q(0, 100), q(H, 300), q(20 * H, 300), q(30 * H, 100)]).size).toBe(0)
+    expect(priceGlitches([q(0, 100), q(H, 300), q(20 * H, 300), q(30 * H, 100)]).size).toBe(0)
   })
 })

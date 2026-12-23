@@ -260,10 +260,6 @@ export function ruleBlocks (rules: OwnRule[], knownNames?: NameCheck, kinds: Con
   return out
 }
 
-export function ruleFor (rules: OwnRule[], tier: string | null): OwnRule | undefined {
-  return rules.find(r => ruleTier(r) === tier)
-}
-
 // Bases and classes the doc's own rules name: suggestions for the pickers.
 export function knownValues (doc: FilterDoc | null, key: 'Class' | 'BaseType'): string[] {
   return [...knownSet(doc, key)].sort((a, z) => a.localeCompare(z))

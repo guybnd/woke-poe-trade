@@ -438,7 +438,6 @@ const livePins = (w: { always: readonly WeightKey[], off?: readonly WeightKey[] 
 // 6-link always shows, a 5-link through Strict, whatever its base (plain
 // bases' hid in white and yellow maps). 6-socket items and every rare: by
 // the tuning (tuning.ts socket6Until, rareUntil).
-export const LINK5_PIN_UNTIL = 3
 // A row set to count nothing (×1 or off) doesn't pin by level.
 export function pinnedKeys (w: { always: readonly WeightKey[], off?: readonly WeightKey[], level?: number, mult?: Partial<Record<WeightKey, number>> }): WeightKey[] {
   const out = [...livePins(w)]

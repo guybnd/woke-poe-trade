@@ -114,7 +114,7 @@ These the command can't judge:
    acts 5 and 6 use it, that the endgame town is still `G_Endgame_Town`
    (`poe2/run-timer.ts`), and add their last bosses to `SUB_SPLITS`.
 4. **Waystone tiers.** Tiers 1-16 are area levels 65-80 in `poe2/area-rules.ts`,
-   `death-recap/poe2/rules.ts`, `loot-filter/poe2/ladder2.ts` and
+   `death-recap/poe2/rules.ts`, `loot-filter/strictness.ts` and
    `search/poe2/atlas-progress.ts`. A changed map level range needs all four.
 5. **Logbooks.** In 0.5 a Logbook is plain currency (`create-item-filters.ts`,
    `create-presets.ts`). If 1.0 gives them area levels again, those notes go.
