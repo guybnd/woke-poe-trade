@@ -89,3 +89,51 @@ describe('listing counts (Disenchant)', () => {
     expect(m.listingsError.value).toBe('poe.ninja answered 503')
   })
 })
+
+describe('PoE 2', () => {
+  it("never asks PoE 1's poe.ninja for a PoE 2 league's cluster jewels", async () => {
+    const { activeGame } = await import('@/web/woke/game')
+    activeGame.value = 'poe2'
+    const m = await import('@/web/woke/loot-filter/cluster-ninja')
+    proxy.mockImplementation(async () => answer({}, 404))
+    await m.loadClusterPrices('Runes of Aldur')
+    expect(urls()).toEqual([])
+    expect(m.clusterPricesError.value).toBeNull()
+  })
+})
+
+describe('one pause after "too many requests"', () => {
+  it('a 429 to any reader holds them all for a minute, then they ask again', async () => {
+    const imbue = await import('@/web/woke/soul-cores/useImbue')
+    const cluster = await import('@/web/woke/loot-filter/cluster-ninja')
+    const listings = await import('@/web/woke/disenchant/listings')
+    const daily = await import('@/web/woke/price-insight/ninja-daily')
+    const map = await import('@/web/woke/market/map-feed')
+    proxy.mockImplementation(async () => answer({}, 429))
+    await imbue.loadImbuedPrices('Covens')
+    expect(imbue.imbuedError.value).toBe('poe.ninja answered 429')
+    expect(proxy).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(T0 + 30_000)
+    await cluster.loadClusterPrices('Covens')
+    await listings.loadListingCounts('Covens')
+    await expect(daily.ninjaDailyPrices({ league: 'Covens', type: 'UniqueWeapon', id: 'starforge-infernal-sword', store: 'x' })).rejects.toThrow()
+    const read = await map.loadVolumes('Covens')
+    expect(proxy).toHaveBeenCalledTimes(1)
+    expect(read.limited).toBe(true)
+    expect(read.retryAt).toBe(T0 + 60_000)
+    expect(listings.listingsError.value).toBe('poe.ninja is busy. Try again in a minute')
+
+    vi.setSystemTime(T0 + 61_000)
+    proxy.mockImplementation(async () => answer(CLUSTER))
+    await cluster.loadClusterPrices('Covens')
+    expect(cluster.clusterPricesFor('Covens')).not.toBeNull()
+  })
+  it("the Market map's 429 holds the daily prices too", async () => {
+    const daily = await import('@/web/woke/price-insight/ninja-daily')
+    const map = await import('@/web/woke/market/map-feed')
+    proxy.mockImplementation(async () => answer({}, 429))
+    await map.loadVolumes('Covens')
+    expect(daily.ninjaPausedFor()).toBe(60_000)
+  })
+})
