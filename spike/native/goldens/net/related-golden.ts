@@ -69,6 +69,11 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   const blob = game === 'poe2' ? poe2Book() : poe1Book()
   app.pickLeague(league)
   app.answer.of = url => url.includes('poe.ninja') ? { body: blob, status: 200 } : { body: '{}', status: 404 }
+  if (game === 'poe2') {
+    // The app loads these with its PoE 2 reader (woke/poe2/start.ts).
+    const [{ POE2_FAMILY_RULES }, { usePoe2FamilyRules }] = await Promise.all([import('@/web/woke/related-family/poe2/family'), import('@/web/woke/related-family/family')])
+    usePoe2FamilyRules(POE2_FAMILY_RULES)
+  }
   if (game === 'poe2') vi.spyOn(await import('@/web/background/poe2/ninja'), 'loadPoe2Overviews').mockResolvedValue(blob)
   const ninja = usePoeninja()
   ninja.queuePricesFetch()

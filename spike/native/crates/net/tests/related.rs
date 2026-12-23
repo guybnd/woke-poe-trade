@@ -70,7 +70,14 @@ fn compare(game: Game, name: &str) {
         n += 1;
     }
     assert!(n > 0);
-    assert!(wrong.is_empty(), "{} of {n} items differ:\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+    // A few of each kind of difference, so one common kind doesn't hide the rest.
+    let mut kinds = std::collections::BTreeMap::<String, Vec<&String>>::new();
+    for w in &wrong {
+        let field = w.split(": ").next().unwrap().rsplit('.').next().unwrap();
+        kinds.entry(field.chars().filter(|c| !c.is_ascii_digit()).collect()).or_default().push(w);
+    }
+    let shown: Vec<String> = kinds.iter().map(|(k, all)| format!("{k}: {}\n{}", all.len(), all.iter().take(8).map(|w| w.chars().take(700).collect::<String>()).collect::<Vec<_>>().join("\n"))).collect();
+    assert!(wrong.is_empty(), "{} differences in {n} items:\n{}", wrong.len(), shown.join("\n"));
 }
 
 #[test]

@@ -18,7 +18,7 @@ export const ipc = {
     }
   }
 }
-const app = { apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }
+const app = { language: 'en', apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }
 export const config = {
   AppConfig: () => app,
   poeWebApi: () => 'www.pathofexile.com',
