@@ -1,370 +1,255 @@
-import { calculatedStatToFilter, FiltersCreationContext } from '../create-stat-filters'
+// The item's own numbers as rows: defences, damage per second, base roll,
+// memory strands. The trade site filters these by boxes of their own, not by stats.
+import { calculatedStatToFilter, type FiltersCreationContext } from '../create-stat-filters'
 import { calcPropBounds, propAt20Quality, QUALITY_STATS } from '@/parser/calc-q20'
 import { weaponDps } from '@/web/woke/price-insight/weapon-dps'
-import { stat, StatBetter, Stat, isPoe2Data } from '@/assets/data'
+import { stat, StatBetter, isPoe2Data, type Stat } from '@/assets/data'
 import { ARMOUR, WEAPON, ItemCategory } from '@/parser/meta'
-import { ParsedItem } from '@/parser'
-import { ModifierType, StatRoll, StatSource } from '@/parser/modifiers'
-import { FilterTag, InternalTradeId, StatFilter } from '../interfaces'
+import type { ParsedItem } from '@/parser'
+import { ModifierType, type StatRoll, type StatSource } from '@/parser/modifiers'
+import { FilterTag, type InternalTradeId, type StatFilter } from '../interfaces'
 
-export const BASE_PCTL_AFFECTED_IDS = ['item.armour', 'item.evasion_rating', 'item.energy_shield', 'item.ward']
+type RowState = Partial<Pick<StatFilter, 'disabled' | 'hidden'>>
 
-export function filterEquipmentProps (ctx: FiltersCreationContext) {
-  if (ARMOUR.has(ctx.item.category!)) {
-    armourProps(ctx)
-  }
-  if (WEAPON.has(ctx.item.category!)) {
-    weaponProps(ctx)
-  }
-}
-
-export function filterBasePercentile (ctx: FiltersCreationContext, unticked = false) {
-  if (ctx.item.basePercentile != null) {
-    ctx.filters.push(propToFilter({
-      ref: 'Base Percentile: #%',
-      tradeId: 'item.base_percentile',
-      roll: { min: 0, max: 100, value: ctx.item.basePercentile },
-      sources: [],
-      disabled: unticked || (ctx.item.basePercentile < 50)
-    }, ctx))
-  }
-}
-
-export function filterMemoryStrands (ctx: FiltersCreationContext, hidden?: string) {
-  if (ctx.item.memoryStrands != null) {
-    ctx.filters.push(propToFilter({
-      ref: 'Memory Strands: #',
-      tradeId: 'item.memory_strands',
-      roll: { min: 0, max: 100, value: ctx.item.memoryStrands },
-      sources: [],
-      disabled: (ctx.item.memoryStrands < 60 || hidden !== undefined),
-      hidden: hidden
-    }, ctx))
-  }
-}
-
-// woke: Facetor's Lens, read in millions ("Stored Experience: 512M"; decimals
-// only under 10M). Rounded down, so the default search never asks for more
-// than the lens holds. A lens under 10,000 reads 0: left unticked.
-export function filterStoredExperience (ctx: FiltersCreationContext) {
-  if (ctx.item.storedExperience != null) {
-    const millions = Math.floor(ctx.item.storedExperience / 1e4) / 100
-    ctx.filters.push(propToFilter({
-      ref: 'Stored Experience: #M',
-      tradeId: 'item.stored_experience',
-      roll: { min: 0, max: millions, value: millions },
-      dp: true,
-      sources: [],
-      disabled: millions === 0
-    }, ctx))
-  }
-}
-
-// Block on armour also scales with "increased Chance to Block" (added in 3.25).
-const BLOCK_STATS = {
-  flat: [stat('+#% Chance to Block')],
-  incr: [stat('#% increased Chance to Block')]
-}
-
-export const ARMOUR_STATS = new Set<string>([
-  ...QUALITY_STATS.ARMOUR.flat,
-  ...QUALITY_STATS.EVASION.flat,
-  ...QUALITY_STATS.ENERGY_SHIELD.flat,
-  ...QUALITY_STATS.WARD.flat,
-  ...QUALITY_STATS.ARMOUR.incr,
-  ...QUALITY_STATS.EVASION.incr,
-  ...QUALITY_STATS.ENERGY_SHIELD.incr,
-  ...QUALITY_STATS.WARD.incr,
-  ...BLOCK_STATS.flat,
-  ...BLOCK_STATS.incr
-])
-
-function armourProps (ctx: FiltersCreationContext) {
-  const { item } = ctx
-
-  // woke: a PoE 2 base's defences don't roll: its base is what the copy's
-  // numbers leave (the data's can disagree, which turned the range around).
-  const baseArmour = isPoe2Data() ? undefined : (item.uniqueBase ?? item.info).armour
-
-  if (item.armourAR) {
-    const totalQ20 = propAt20Quality(item.armourAR, QUALITY_STATS.ARMOUR, baseArmour?.ar, item)
-
-    ctx.filters.push(propToFilter({
-      ref: 'Armour: #',
-      tradeId: 'item.armour',
-      roll: totalQ20.roll,
-      sources: totalQ20.sources,
-      disabled: !isSingleAttrArmour(item)
-    }, ctx))
-  }
-
-  if (item.armourEV) {
-    const totalQ20 = propAt20Quality(item.armourEV, QUALITY_STATS.EVASION, baseArmour?.ev, item)
-
-    ctx.filters.push(propToFilter({
-      ref: 'Evasion Rating: #',
-      tradeId: 'item.evasion_rating',
-      roll: totalQ20.roll,
-      sources: totalQ20.sources,
-      disabled: !isSingleAttrArmour(item)
-    }, ctx))
-  }
-
-  if (item.armourES) {
-    const totalQ20 = propAt20Quality(item.armourES, QUALITY_STATS.ENERGY_SHIELD, baseArmour?.es, item)
-
-    ctx.filters.push(propToFilter({
-      ref: 'Energy Shield: #',
-      tradeId: 'item.energy_shield',
-      roll: totalQ20.roll,
-      sources: totalQ20.sources,
-      disabled: !isSingleAttrArmour(item)
-    }, ctx))
-  }
-
-  if (item.armourWARD) {
-    const totalQ20 = propAt20Quality(item.armourWARD, QUALITY_STATS.WARD, baseArmour?.ward, item)
-
-    ctx.filters.push(propToFilter({
-      ref: 'Ward: #',
-      tradeId: 'item.ward',
-      roll: totalQ20.roll,
-      sources: totalQ20.sources,
-      disabled: !isSingleAttrArmour(item)
-    }, ctx))
-  }
-
-  if (item.armourBLOCK) {
-    const block = calcPropBounds(item.armourBLOCK, BLOCK_STATS, item)
-
-    ctx.filters.push(propToFilter({
-      ref: 'Block: #%',
-      tradeId: 'item.block',
-      roll: block.roll,
-      sources: block.sources,
-      disabled: true
-    }, ctx))
-  }
-
-  if (
-    item.armourAR ||
-    item.armourEV ||
-    item.armourES ||
-    item.armourWARD ||
-    item.armourBLOCK
-  ) {
-    removeUsedStats(ctx, ARMOUR_STATS)
-  }
-}
-
-export const WEAPON_STATS = new Set<string>([
-  ...QUALITY_STATS.PHYSICAL_DAMAGE.flat,
-  ...QUALITY_STATS.PHYSICAL_DAMAGE.incr,
-  stat('#% increased Attack Speed'),
-  stat('#% increased Critical Strike Chance'),
-
-  // stat('Adds # to # Chaos Damage'),
-  stat('Adds # to # Lightning Damage'),
-  stat('Adds # to # Cold Damage'),
-  stat('Adds # to # Fire Damage')
-])
-
-// woke: PoE 2's local crit mod adds to the weapon's Critical Hit Chance.
-const POE2_LOCAL_CRIT = '#% to Critical Hit Chance'
-const POE2_WEAPON_STATS = new Set<string>([...WEAPON_STATS, POE2_LOCAL_CRIT])
-
-function weaponProps (ctx: FiltersCreationContext) {
-  const { item } = ctx
-  const poe2 = isPoe2Data()
-
-  // woke: the parts come from weapon-dps.ts; Total DPS counts local chaos, as the trade site's does.
-  const parts = weaponDps(item)
-  const attackSpeed = { roll: parts.aps, sources: parts.apsSources }
-  const pdpsQ20 = parts.phys
-  const edps = parts.ele
-  // The phys/ele shares that pick and hide rows stay as before, without chaos.
-  const dps: StatRoll = {
-    value: pdpsQ20.value + edps.value,
-    min: pdpsQ20.min + edps.min,
-    max: pdpsQ20.max + edps.max
-  }
-
-  const partCount = [item.weaponPHYSICAL, item.weaponELEMENTAL, parts.chaos.value].filter(Boolean).length
-  if (partCount >= 2) {
-    ctx.filters.push(propToFilter({
-      ref: 'Total DPS: #',
-      tradeId: 'item.total_dps',
-      roll: parts.total,
-      sources: [],
-      // Picked as before (phys and ele); a phys or ele weapon with chaos gets it unpicked.
-      disabled: !(item.weaponELEMENTAL && item.weaponPHYSICAL)
-    }, ctx))
-  }
-
-  if (item.weaponELEMENTAL) {
-    ctx.filters.push(propToFilter({
-      ref: 'Elemental DPS: #',
-      tradeId: 'item.elemental_dps',
-      roll: edps,
-      sources: [],
-      disabled: (edps.value / dps.value < 0.67),
-      hidden: (edps.value / dps.value < 0.67) ? 'filters.hide_ele_dps' : undefined
-    }, ctx))
-  }
-
-  if (item.weaponPHYSICAL) {
-    ctx.filters.push(propToFilter({
-      ref: 'Physical DPS: #',
-      tradeId: 'item.physical_dps',
-      roll: pdpsQ20,
-      sources: [],
-      disabled: !isPdpsImportant(item) || (pdpsQ20.value / dps.value < 0.67),
-      hidden: (pdpsQ20.value / dps.value < 0.67) ? 'filters.hide_phys_dps' : undefined
-    }, ctx))
-  }
-
-  // A PoE 2 caster weapon (wand, sceptre, staff) has no attack speed.
-  if (!poe2 || item.weaponAS) {
-    ctx.filters.push(propToFilter({
-      ref: 'Attacks per Second: #',
-      tradeId: 'item.aps',
-      roll: attackSpeed.roll,
-      sources: attackSpeed.sources,
-      dp: true,
-      disabled: true
-    }, ctx))
-  }
-
-  if (item.weaponCRIT) {
-    const critChance = poe2
-      ? calcPropBounds(item.weaponCRIT, { incr: [], flat: [POE2_LOCAL_CRIT] }, item)
-      : calcPropBounds(item.weaponCRIT, { incr: ['#% increased Critical Strike Chance'], flat: [] }, item)
-
-    ctx.filters.push(propToFilter({
-      ref: poe2 ? 'Critical Hit Chance: #%' : 'Critical Strike Chance: #%',
-      tradeId: 'item.crit',
-      roll: critChance.roll,
-      sources: critChance.sources,
-      dp: true,
-      disabled: true
-    }, ctx))
-  }
-
-  if (
-    item.weaponAS ||
-    item.weaponCRIT ||
-    item.weaponELEMENTAL ||
-    item.weaponPHYSICAL
-  ) {
-    removeUsedStats(ctx, poe2 ? POE2_WEAPON_STATS : WEAPON_STATS)
-  }
-}
-
-function removeUsedStats (ctx: FiltersCreationContext, stats: Set<string>) {
-  // woke: the local mods behind a property total are kept aside, so PoE mode can
-  // still list them as the game's tooltip does (initUiModFilters adds them back).
-  // PoE 2's refs drop PoE 1's leading "+" ("# to Armour").
-  const poe2 = isPoe2Data()
-  const has = (ref: string) => stats.has(ref) || (poe2 && stats.has('+' + ref))
-  const used = ctx.statsByType.filter(m => has(m.stat.ref))
-  ctx.inTotal = [...(ctx.inTotal ?? []), ...used]
-  ctx.statsByType = ctx.statsByType.filter(m => !has(m.stat.ref))
-}
-
-function isSingleAttrArmour (item: ParsedItem) {
-  return [
-    item.armourAR,
-    item.armourEV,
-    item.armourES,
-    item.armourWARD
-  ].filter(value => value != null).length === 1
-}
-
-function isPdpsImportant (item: ParsedItem) {
-  switch (item.category) {
-    case ItemCategory.OneHandedAxe:
-    case ItemCategory.TwoHandedAxe:
-    case ItemCategory.OneHandedSword:
-    case ItemCategory.TwoHandedSword:
-    case ItemCategory.Bow:
-    case ItemCategory.Warstaff:
-    case ItemCategory.Crossbow:
-    case ItemCategory.Spear:
-    case ItemCategory.Trap:
-      return true
-    // woke: PoE 2's maces, flails and talismans are its physical weapons.
-    case ItemCategory.OneHandedMace:
-    case ItemCategory.TwoHandedMace:
-    case ItemCategory.Flail:
-    case ItemCategory.Talisman:
-      return isPoe2Data()
-    default:
-      return false
-  }
-}
-
-export function propToFilter (opts: {
+/** A row for one of the item's own numbers. */
+export function propToFilter ({ ref, tradeId, sources, ...look }: {
   ref: string
   tradeId: InternalTradeId
   roll: StatRoll | undefined
   sources: StatSource[]
   dp?: boolean
-  disabled?: StatFilter['disabled']
-  hidden?: StatFilter['hidden']
-}, ctx: FiltersCreationContext): StatFilter {
-  const stat: Stat = {
-    ref: opts.ref,
-    matchers: [{ string: opts.ref }],
-    trade: { ids: { pseudo: [opts.tradeId] } },
+} & RowState, ctx: FiltersCreationContext): StatFilter {
+  const pseudo: Stat = {
+    ref,
+    matchers: [{ string: ref }],
+    trade: { ids: { [ModifierType.Pseudo]: [tradeId] } },
     better: StatBetter.PositiveRoll
   }
-  const filter = noSourcePseudoToFilter({
-    pseudo: stat,
-    roll: opts.roll,
-    dp: opts.dp,
-    disabled: opts.disabled,
-    hidden: opts.hidden
-  }, ctx)
-
-  filter.tag = FilterTag.Property
-  filter.sources = opts.sources
-
-  return filter
+  return { ...noSourcePseudoToFilter({ pseudo, ...look }, ctx), tag: FilterTag.Property, sources }
 }
 
-export function noSourcePseudoToFilter (opts: {
+/** A row for a stat no mod of the item gives by itself: nothing to list as its sources. */
+export function noSourcePseudoToFilter ({ pseudo, roll, dp = false, disabled, hidden }: {
   pseudo: Stat
   roll: StatRoll | undefined
   dp?: boolean
-  disabled?: StatFilter['disabled']
-  hidden?: StatFilter['hidden']
-}, ctx: FiltersCreationContext): StatFilter {
-  const filter = calculatedStatToFilter({
-    stat: opts.pseudo,
-    type: ModifierType.Pseudo,
+} & RowState, ctx: FiltersCreationContext): StatFilter {
+  const type = ModifierType.Pseudo
+  const row = calculatedStatToFilter({
+    stat: pseudo,
+    type,
     sources: [{
-      modifier: {
-        info: { type: ModifierType.Pseudo, tags: [] },
-        stats: []
-      },
+      modifier: { info: { type, tags: [] }, stats: [] },
       stat: {
-        stat: opts.pseudo,
-        translation: opts.pseudo.matchers[0],
-        roll: (opts.roll)
-          ? {
-              dp: opts.dp ?? false,
-              unscalable: false,
-              ...opts.roll
-            }
-          : undefined
+        stat: pseudo,
+        translation: pseudo.matchers[0],
+        roll: roll && { dp, unscalable: false, ...roll }
       },
-      contributes: opts.roll
+      contributes: roll
     }]
   }, ctx.searchInRange, ctx.item)
 
-  filter.sources = []
-  if (opts.disabled != null) filter.disabled = opts.disabled
-  if (opts.hidden != null) filter.hidden = opts.hidden
+  row.sources = []
+  row.disabled = disabled ?? row.disabled
+  if (hidden != null) row.hidden = hidden
+  return row
+}
 
-  return filter
+export function filterEquipmentProps (ctx: FiltersCreationContext) {
+  const { category } = ctx.item
+  if (!category) return
+  if (ARMOUR.has(category)) armourProps(ctx)
+  if (WEAPON.has(category)) weaponProps(ctx)
+}
+
+export function filterBasePercentile (ctx: FiltersCreationContext, unticked = false) {
+  const value = ctx.item.basePercentile
+  if (value == null) return
+  ctx.filters.push(propToFilter({
+    ref: 'Base Percentile: #%',
+    tradeId: 'item.base_percentile',
+    roll: { min: 0, max: 100, value },
+    sources: [],
+    disabled: unticked || value < 50
+  }, ctx))
+}
+
+export function filterMemoryStrands (ctx: FiltersCreationContext, hidden?: string) {
+  const value = ctx.item.memoryStrands
+  if (value == null) return
+  ctx.filters.push(propToFilter({
+    ref: 'Memory Strands: #',
+    tradeId: 'item.memory_strands',
+    roll: { min: 0, max: 100, value },
+    sources: [],
+    disabled: value < 60 || hidden !== undefined,
+    hidden
+  }, ctx))
+}
+
+// Facetor's Lens, read in millions ("Stored Experience: 512M"; decimals only
+// under 10M). Rounded down, so the default search never asks for more than the
+// lens holds. A lens under 10,000 reads 0: left unticked.
+export function filterStoredExperience (ctx: FiltersCreationContext) {
+  const stored = ctx.item.storedExperience
+  if (stored == null) return
+  const value = Math.floor(stored / 1e4) / 100
+  ctx.filters.push(propToFilter({
+    ref: 'Stored Experience: #M',
+    tradeId: 'item.stored_experience',
+    roll: { min: 0, max: value, value },
+    dp: true,
+    sources: [],
+    disabled: value === 0
+  }, ctx))
+}
+
+// ---- armour ----
+
+type DefenceKey = 'armourAR' | 'armourEV' | 'armourES' | 'armourWARD'
+
+const DEFENCES: Array<{
+  key: DefenceKey
+  base: 'ar' | 'ev' | 'es' | 'ward'
+  mods: { flat: string[], incr: string[] }
+  ref: string
+  tradeId: InternalTradeId
+}> = [
+  { key: 'armourAR', base: 'ar', mods: QUALITY_STATS.ARMOUR, ref: 'Armour: #', tradeId: 'item.armour' },
+  { key: 'armourEV', base: 'ev', mods: QUALITY_STATS.EVASION, ref: 'Evasion Rating: #', tradeId: 'item.evasion_rating' },
+  { key: 'armourES', base: 'es', mods: QUALITY_STATS.ENERGY_SHIELD, ref: 'Energy Shield: #', tradeId: 'item.energy_shield' },
+  { key: 'armourWARD', base: 'ward', mods: QUALITY_STATS.WARD, ref: 'Ward: #', tradeId: 'item.ward' }
+]
+
+/** The rows a base's own roll moves. */
+export const BASE_PCTL_AFFECTED_IDS: string[] = DEFENCES.map(({ tradeId }) => tradeId)
+
+// Block on armour also scales with "increased Chance to Block" (added in 3.25).
+const BLOCK_MODS = {
+  flat: [stat('+#% Chance to Block')],
+  incr: [stat('#% increased Chance to Block')]
+}
+
+/** The local mods inside an armour's numbers. */
+export const ARMOUR_STATS = new Set<string>(
+  [...DEFENCES.map(({ mods }) => mods), BLOCK_MODS].flatMap(({ flat, incr }) => [...flat, ...incr]))
+
+function armourProps (ctx: FiltersCreationContext) {
+  const { item } = ctx
+  // A PoE 2 base's defences don't roll: its base is what the copy's numbers
+  // leave (the data's can disagree, which turned the range around).
+  const ranges = isPoe2Data() ? undefined : (item.uniqueBase ?? item.info).armour
+  // With several defences, each alone says little about the item.
+  const hasOne = DEFENCES.filter(({ key }) => item[key] != null).length === 1
+
+  const before = ctx.filters.length
+  for (const { key, base, mods, ref, tradeId } of DEFENCES) {
+    const total = item[key]
+    if (total) {
+      ctx.filters.push(propToFilter({
+        ref, tradeId, ...propAt20Quality(total, mods, ranges?.[base], item), disabled: !hasOne
+      }, ctx))
+    }
+  }
+  if (item.armourBLOCK) {
+    ctx.filters.push(propToFilter({
+      ref: 'Block: #%', tradeId: 'item.block', ...calcPropBounds(item.armourBLOCK, BLOCK_MODS, item), disabled: true
+    }, ctx))
+  }
+  if (ctx.filters.length > before) takeOutCounted(ctx, ARMOUR_STATS)
+}
+
+// ---- weapons ----
+
+/** The local mods inside a weapon's numbers. Chaos damage keeps its own row. */
+export const WEAPON_STATS = new Set<string>([
+  ...QUALITY_STATS.PHYSICAL_DAMAGE.flat,
+  ...QUALITY_STATS.PHYSICAL_DAMAGE.incr,
+  stat('Adds # to # Fire Damage'),
+  stat('Adds # to # Cold Damage'),
+  stat('Adds # to # Lightning Damage'),
+  stat('#% increased Attack Speed'),
+  stat('#% increased Critical Strike Chance')
+])
+
+// PoE 2's local crit mod adds to the weapon's Critical Hit Chance.
+const POE2_LOCAL_CRIT = '#% to Critical Hit Chance'
+const POE2_WEAPON_STATS = new Set<string>([...WEAPON_STATS, POE2_LOCAL_CRIT])
+
+/** Weapons whose physical damage is looked for. */
+const PHYSICAL_WEAPONS = new Set([
+  ItemCategory.OneHandedAxe, ItemCategory.TwoHandedAxe, ItemCategory.OneHandedSword, ItemCategory.TwoHandedSword,
+  ItemCategory.Bow, ItemCategory.Warstaff, ItemCategory.Crossbow, ItemCategory.Spear, ItemCategory.Trap
+])
+const POE2_PHYSICAL_WEAPONS = new Set([
+  ...PHYSICAL_WEAPONS,
+  ItemCategory.OneHandedMace, ItemCategory.TwoHandedMace, ItemCategory.Flail, ItemCategory.Talisman
+])
+
+/** A kind of damage under this share of the total is folded away. */
+const MAIN_SHARE = 0.67
+
+function weaponProps (ctx: FiltersCreationContext) {
+  const { item } = ctx
+  const poe2 = isPoe2Data()
+  // The parts come from weapon-dps.ts; Total DPS counts local chaos, as the trade site's does.
+  const { aps, apsSources, phys, ele, chaos, total } = weaponDps(item)
+  const add = (row: Parameters<typeof propToFilter>[0]) => { ctx.filters.push(propToFilter(row, ctx)) }
+
+  if ([item.weaponPHYSICAL, item.weaponELEMENTAL, chaos.value].filter(Boolean).length >= 2) {
+    // Picked for physical with elemental. With chaos as the second kind it waits unpicked.
+    const picked = item.weaponPHYSICAL && item.weaponELEMENTAL
+    add({ ref: 'Total DPS: #', tradeId: 'item.total_dps', roll: total, sources: [], disabled: !picked })
+  }
+
+  // Shares of the two together, without chaos.
+  const isSmall = (part: StatRoll) => part.value / (phys.value + ele.value) < MAIN_SHARE
+  if (item.weaponELEMENTAL) {
+    const small = isSmall(ele)
+    add({
+      ref: 'Elemental DPS: #',
+      tradeId: 'item.elemental_dps',
+      roll: ele,
+      sources: [],
+      disabled: small,
+      hidden: small ? 'filters.hide_ele_dps' : undefined
+    })
+  }
+  if (item.weaponPHYSICAL) {
+    const small = isSmall(phys)
+    const isWanted = (poe2 ? POE2_PHYSICAL_WEAPONS : PHYSICAL_WEAPONS).has(item.category!)
+    add({
+      ref: 'Physical DPS: #',
+      tradeId: 'item.physical_dps',
+      roll: phys,
+      sources: [],
+      disabled: small || !isWanted,
+      hidden: small ? 'filters.hide_phys_dps' : undefined
+    })
+  }
+
+  // A PoE 2 caster weapon (wand, sceptre, staff) has no attack speed.
+  if (item.weaponAS || !poe2) {
+    add({ ref: 'Attacks per Second: #', tradeId: 'item.aps', roll: aps, sources: apsSources, dp: true, disabled: true })
+  }
+  if (item.weaponCRIT) {
+    const [ref, mods] = poe2
+      ? ['Critical Hit Chance: #%', { flat: [POE2_LOCAL_CRIT], incr: [] }]
+      : ['Critical Strike Chance: #%', { flat: [], incr: ['#% increased Critical Strike Chance'] }]
+    add({ ref, tradeId: 'item.crit', ...calcPropBounds(item.weaponCRIT, mods, item), dp: true, disabled: true })
+  }
+
+  if (item.weaponPHYSICAL || item.weaponELEMENTAL || item.weaponAS || item.weaponCRIT) {
+    takeOutCounted(ctx, poe2 ? POE2_WEAPON_STATS : WEAPON_STATS)
+  }
+}
+
+/** The local mods behind a number are kept aside, so PoE mode can still list
+ *  them as the game's tooltip does (initUiModFilters adds them back). */
+function takeOutCounted (ctx: FiltersCreationContext, counted: Set<string>) {
+  // PoE 2's refs drop PoE 1's leading "+" ("# to Armour").
+  const poe2 = isPoe2Data()
+  const isCounted = ({ stat: { ref } }: ParsedItem['statsByType'][number]) => counted.has(ref) || (poe2 && counted.has('+' + ref))
+  ctx.inTotal = [...ctx.inTotal ?? [], ...ctx.statsByType.filter(isCounted)]
+  ctx.statsByType = ctx.statsByType.filter(mod => !isCounted(mod))
 }

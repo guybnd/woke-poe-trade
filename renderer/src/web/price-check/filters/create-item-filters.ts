@@ -5,7 +5,7 @@ import { getPropQuality } from '@/parser/calc-q20'
 import { tradeTag } from '../trade/common'
 import { ModifierType, ModifierMechanic } from '@/parser/modifiers'
 import { BaseType, ITEM_BY_REF, isPoe2Data } from '@/assets/data'
-import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/pathofexile-trade'
+import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/trade-ids'
 import { PERMANENT_SC } from '../../background/Leagues'
 import { isCorpse } from '@/web/woke/shared/corpses'
 
