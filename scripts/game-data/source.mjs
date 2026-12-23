@@ -29,13 +29,15 @@ const PATCH_SERVER = {
   poe1: { host: 'patch.pathofexile.com', port: 12995 },
   poe2: { host: 'patch.pathofexile2.com', port: 13060 }
 }
-// Third-party copies of the same number, for when the patch server can't be reached.
-const VERSION_URL = {
-  poe1: 'https://raw.githubusercontent.com/poe-tool-dev/latest-patch-version/main/latest.txt',
-  poe2: 'https://repoe-fork.github.io/poe2/version.txt'
-}
 // Per-game install override, for an install no Steam library lists.
 const DIR_ENV = { poe1: 'POE1_STEAM_DIR', poe2: 'POE2_STEAM_DIR' }
+
+const CDN = { poe1: 'https://patch.poecdn.com', poe2: 'https://patch-poe2.poecdn.com' }
+
+/** A bundle's address on GGG's patch CDN. It holds the live patch only: older ones go within days. */
+export function cdnUrl (version, name) {
+  return `${CDN[versionGame(version)]}/${version}/Bundles2/${name}`
+}
 
 /** PoE 1 patches start with 3; anything else is PoE 2's. */
 export function versionGame (version) {
@@ -44,60 +46,58 @@ export function versionGame (version) {
 
 /**
  * The patch number in a patch server reply: a header, then UTF-16 strings
- * (each after a length byte) such as "https://patch.poecdn.com/3.30.0.6/".
+ * (each after a length byte) such as "https://patch.poecdn.com/3.30.0.6/". A
+ * hotfix has a fifth part (3.30.0.9.2).
  */
 export function parsePatchReply (buf) {
   const text = Buffer.from(buf).toString('latin1').replace(/\0/g, '')
-  const m = text.match(/https?:\/\/[^/\s]+\/(\d+\.\d+\.\d+\.\d+[a-z0-9]*)\//i)
+  const m = text.match(/https?:\/\/[^/\s]+\/(\d+(?:\.\d+){3,}[a-z0-9]*)\//i)
   if (!m) throw new Error('patch server: no patch folder in its reply')
   return m[1]
 }
 
-function askPatchServer (game, timeoutMs) {
+/** The live patch number, from the server the game client asks. */
+export function livePatch (game, { timeoutMs = 15_000 } = {}) {
   const { host, port } = PATCH_SERVER[game]
   return new Promise((resolve, reject) => {
     let buf = Buffer.alloc(0)
     const socket = net.connect({ host, port })
     const fail = (e) => { socket.destroy(); reject(e) }
-    socket.setTimeout(timeoutMs, () => fail(new Error(`${host}:${port}: no reply in ${timeoutMs / 1000} s`)))
+    const done = (version) => {
+      socket.destroy()
+      if (versionGame(version) === game) resolve(version)
+      else reject(new Error(`${game}: patch ${version} is the other game's`))
+    }
+    socket.setTimeout(timeoutMs, () => fail(new Error(`${host}:${port}: ${buf.length ? 'no patch number in its reply' : 'no reply'} after ${timeoutMs / 1000} s`)))
     socket.on('error', fail)
     socket.on('connect', () => socket.write(Buffer.from([1, 6])))
     socket.on('data', (d) => {
       buf = Buffer.concat([buf, d])
-      try { const v = parsePatchReply(buf); socket.destroy(); resolve(v) } catch {}
+      try { done(parsePatchReply(buf)) } catch {}
     })
-    socket.on('end', () => { try { resolve(parsePatchReply(buf)) } catch (e) { reject(e) } })
+    socket.on('end', () => { try { done(parsePatchReply(buf)) } catch (e) { reject(e) } })
   })
 }
 
-async function publishedVersion (game) {
-  const res = await fetch(VERSION_URL[game], { signal: AbortSignal.timeout(60_000) })
-  if (!res.ok) throw new Error(`${VERSION_URL[game]}: HTTP ${res.status}`)
-  return (await res.text()).trim()
-}
-
 /**
- * A patch number, from two places. `live` (Steam labelling): GGG's patch
- * server first, current the second a patch goes live. `published` (CDN builds,
- * the default): the published copy first, which moves about when the
- * dat-schema does, so CI keeps building the last patch until the schema reads
- * the new one. Each falls back to the other.
+ * Which patch a CDN build reads. The live one, unless our layouts don't read it
+ * and the last patch they read clean can still be had. `readable` and `have`
+ * are asked only when the live patch isn't that last good one.
+ * @param {{ live: () => Promise<string>, lastGood: string, readable: (version: string) => Promise<string[]>, have: (version: string) => Promise<boolean>, stayLive?: boolean }} o
+ *   readable: what is wrong with a patch ([] when it reads clean)
+ * @returns {Promise<{ version: string, problems: string[], note?: string }>}
  */
-export async function patchVersion (game, { prefer = 'published', timeoutMs = 15_000 } = {}) {
-  const ways = [
-    ['patch server', () => askPatchServer(game, timeoutMs)],
-    [VERSION_URL[game], () => publishedVersion(game)]
-  ]
-  if (prefer !== 'live') ways.reverse()
+export async function choosePatch ({ live, lastGood, readable, have, stayLive = false }) {
   let version
-  for (const [i, [name, ask]] of ways.entries()) {
-    try { version = await ask(); break } catch (e) {
-      if (i === ways.length - 1) throw e
-      console.warn(`${game}: ${name}: ${e.message}; trying ${ways[i + 1][0]}`)
-    }
+  try { version = await live() } catch (e) {
+    return { version: lastGood, problems: [], note: `can't learn the live patch (${e.message}); trying ${lastGood}, the last one that read clean` }
   }
-  if (versionGame(version) !== game) throw new Error(`${game}: patch ${version} is the other game's`)
-  return version
+  if (version === lastGood || stayLive) return { version, problems: [] }
+  const problems = await readable(version)
+  if (!problems.length) return { version, problems }
+  const what = `patch ${version} changed tables our layouts don't read yet (${problems.join('; ')})`
+  if (await have(lastGood)) return { version: lastGood, problems, note: `${what}; reading ${lastGood}, the last one that read clean` }
+  return { version, problems, note: `${what}, and ${lastGood} is gone from the CDN. Builds that need those tables will stop` }
 }
 
 /** Library folders listed in Steam's libraryfolders.vdf. */
@@ -155,7 +155,7 @@ async function steamState (game, dir) {
  * Whether a local _.index.bin is the CDN's for `version`: by hash when the CDN
  * copy is in the cache, else by size plus its first and last 64 KB.
  */
-async function indexMatches (local, version, cachedIndex, cdnUrl) {
+async function indexMatches (local, version, cachedIndex) {
   try {
     const cdn = await fs.readFile(cachedIndex)
     return { match: Buffer.compare(local, cdn) === 0, how: 'hash' }
@@ -177,9 +177,10 @@ async function indexMatches (local, version, cachedIndex, cdnUrl) {
 /**
  * Opens a Steam install: its folder, its index bytes and the patch number it holds.
  * @param {'poe1'|'poe2'} game
- * @param {{ dir?: string, cacheDir: (version: string) => string, cdnUrl: (version: string, name: string) => string, version?: string }} o
+ * @param {{ dir?: string, cacheDir: (version: string) => string, version?: string, lastGood?: string }} o
+ *   lastGood: the patch to try the install against when the patch server doesn't answer
  */
-export async function steamSource (game, { dir, cacheDir, cdnUrl, version }) {
+export async function steamSource (game, { dir, cacheDir, version, lastGood }) {
   dir ??= await findSteamInstall(game)
   const index = await fs.readFile(path.join(dir, 'Bundles2', '_.index.bin'))
   const hash = createHash('sha1').update(index).digest('hex')
@@ -188,12 +189,13 @@ export async function steamSource (game, { dir, cacheDir, cdnUrl, version }) {
   const fallback = `steam-${hash.slice(0, 8)}`
   if (version) return { dir, version, hash, state }
   let live
-  try { live = await patchVersion(game, { prefer: 'live' }) } catch (e) {
-    console.warn(`${game}: can't learn the live patch (${e.message}); labelling the install ${fallback}`)
-    return { dir, version: fallback, hash, state }
+  try { live = await livePatch(game) } catch (e) {
+    console.warn(`${game}: can't learn the live patch (${e.message})`)
+    if (!lastGood) return { dir, version: fallback, hash, state }
+    live = lastGood
   }
   let check
-  try { check = await indexMatches(index, live, path.join(cacheDir(live), '_.index.bin'), cdnUrl) } catch (e) {
+  try { check = await indexMatches(index, live, path.join(cacheDir(live), '_.index.bin')) } catch (e) {
     console.warn(`${game}: can't compare the install with patch ${live} (${e.message}); labelling it ${fallback}`)
     return { dir, version: fallback, hash, state }
   }
