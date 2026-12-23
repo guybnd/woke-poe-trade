@@ -183,3 +183,37 @@ test('the rail picks a view; folders with icons are in the list, and a drag move
   await expect(row('f:Boots').locator('img.w-game-icon')).toBeVisible()
   await overlay.snap('icon picker')
 })
+
+// The list used to stay in the page while you play: with the ready-made
+// Levelling folder, a thousand page elements nobody saw.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game === 'poe1' ? 'PoE 1' : 'PoE 2'}: the list's rows are drawn only while it's on screen, and come back as you left them`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    const entries = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, name: `Search ${i + 1}`, url: url(`s${i + 1}`), category: i < 5 ? 'Boots' : 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }))
+    const list = { entries, levelling: true, closedFolders: ['Boots'] }
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      ...(game === 'poe2' ? { patch: poe2League } : {}),
+      widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 5 }, ...(game === 'poe2' ? { entries: [], poe2: list } : list) }]
+    })
+    const w = overlay.widget('woke-trade-searches')
+    const rows = w.locator('[data-row^="s:"]')
+    await expect(rows).toHaveCount(35)
+    const last = rows.last()
+    await last.scrollIntoViewIfNeeded()
+    await overlay.motionDone()
+    const before = (await last.boundingBox())!
+
+    overlay.app.focusGame(true)
+    await expect(w.locator('[data-row]')).toHaveCount(0)
+    await overlay.pressHotkey(overlay.config.overlayKey)
+    await expect(rows).toHaveCount(35)
+    await overlay.motionDone()
+    // The same place in the list, and the folder still folded.
+    await expect(last).toBeInViewport()
+    expect(Math.abs((await last.boundingBox())!.y - before.y)).toBeLessThan(2)
+    await expect(w.locator('[data-row="f:Boots"]')).toHaveAttribute('aria-expanded', 'false')
+    expect(overlay.errors).toEqual([])
+  })
+}

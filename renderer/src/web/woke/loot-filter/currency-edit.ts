@@ -64,11 +64,12 @@ export function toggleCollect (c: Has<'items'>, name: string) {
   setItemField(c, name, 'min', c.items[name]?.min ? null : 2)
 }
 
-// Show it on several items at once; their other edits stay.
+// Show it on several items at once; their other edits stay. Always show and
+// Always hide replace an item's own By price estimate, as on its card.
 export function setItemsMode (c: Has<'items'>, names: readonly string[], mode: string) {
   const next = { ...c.items }
   for (const name of names) {
-    const rest = Object.fromEntries(Object.entries(next[name] ?? {}).filter(([k, x]) => k !== 'step' && !(k === 'supply' && x === 1))) as ItemEdit
+    const rest = Object.fromEntries(Object.entries(next[name] ?? {}).filter(([k, x]) => k !== 'step' && !(k === 'supply' && x === 1) && !(k === 'priced' && mode !== 'auto'))) as ItemEdit
     next[name] = mode === 'off' ? { ...rest, step: 0 } : mode === 'always' ? { ...rest, supply: 1 } : rest
   }
   c.items = Object.fromEntries(Object.entries(next).filter(([, e]) => Object.keys(e).length))

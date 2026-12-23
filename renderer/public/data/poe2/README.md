@@ -8,8 +8,7 @@ Built from: the game's files (1.0.0.5.3) and the trade site's lists, 2026-12-20.
 
 Rebuild en/ with `node scripts/refresh-poe2-data.mjs` in renderer/ (`--check`
 to compare without writing; needs `npm ci --prefix scripts/game-data` once). It
-reads the game's own files (scripts/game-data/poe2-sources.mjs), or RePoE's
-copy with `--repoe [<dir>]`: stats from the game's stat descriptions joined to
+reads the game's own files (scripts/game-data/poe2-sources.mjs): stats from the game's stat descriptions joined to
 the trade site's stat ids (scripts/poe2-stat-build.mjs), items from the trade
 site's item list and the game's base items (scripts/poe2-item-build.mjs), the
 client strings, this source line, then the trade site sync. Item art, a

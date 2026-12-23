@@ -1,7 +1,10 @@
 // The landing page's features, under the headlines a player would look for. A
 // headline has subsections, and each names its features in order. `step` is the
 // headline's label colour and size: how much it matters. `poe2` is what reads
-// differently there.
+// differently there. `off` keeps something here without showing it, in the games
+// it lists: off: ['poe2'] on a headline or a feature, and after a subsection's
+// features. scripts/editor/apply.mjs writes HEADLINES and FEATURES from the
+// editor page, in this layout; keep to it by hand too.
 export const HEADLINES = [
   { id: 'price', step: 'tink', name: 'Price any item',
     line: 'One key searches the trade site for the item under your cursor and shows today\'s listings beside it.',
@@ -619,15 +622,16 @@ export const FEATURES = [
 const by = new Map(FEATURES.map(f => [f.id, f]))
 const shown = (id, game) => {
   const f = by.get(id)
-  const text = f?.[game] ?? f?.both
+  const text = f?.off?.includes(game) ? undefined : f?.[game] ?? f?.both
   return text && { id, name: f.name, keys: f.keys, text, shot: `${id}-${game === 'poe1' ? 1 : 2}` }
 }
 
 // The headlines with what one game has under them.
-export const headlinesOf = (game) => HEADLINES.map(h => ({
+export const headlinesOf = (game) => HEADLINES.filter(h => !h.off?.includes(game)).map(h => ({
   ...h,
   ...h[game],
   subs: h.subs
+    .filter(([,, off]) => !off?.includes(game))
     .map(([name, ids]) => ({ name, features: ids.map(id => shown(id, game)).filter(Boolean) }))
     .filter(s => s.features.length)
 })).filter(h => h.subs.length)

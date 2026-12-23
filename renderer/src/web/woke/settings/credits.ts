@@ -34,7 +34,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', use: 'The logic of the Disenchant panel: dust per chaos, catalysed jewellery, gold fees and the uniques that take no quality.', license: 'MIT' },
       { name: 'Path of Building Community', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', use: 'The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.', license: 'MIT' },
       { name: 'dat-schema', url: 'https://github.com/poe-tool-dev/dat-schema', use: 'The names of the columns in the game\'s own data files, which our data builds read.', license: 'MIT' },
-      { name: 'RePoE', url: 'https://github.com/repoe-fork/repoe', use: 'Game data behind item parsing, item tooltips (bases, gems, currency text) and the loot filter\'s item lists, and PoE 2 items, stats, areas and gems (repoe-fork).', license: 'MIT' },
+      { name: 'RePoE', url: 'https://github.com/repoe-fork/repoe', use: 'The shape of our own game data builds, the first copies of the data they now make, and the loot filter\'s item lists.', license: 'MIT' },
       { name: 'Sidekick', url: 'https://github.com/Sidekick-Poe/Sidekick', use: 'The copy of the game\'s item header and divider art in tooltips.', license: 'MIT' },
       { name: 'Atlas tree export', url: 'https://github.com/grindinggear/atlastree-export', use: 'The Atlas passive tree data, published by Grinding Gear Games.' },
       { name: 'PoE 2 passive tree export', url: 'https://github.com/grindinggear/poe2-skilltree-export', use: 'The PoE 2 passive tree and ascendancies, published by Grinding Gear Games.' }
@@ -46,7 +46,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     credits: [
       { name: 'Path of Exile Wiki data', url: 'https://www.poewiki.net/', use: 'Where items drop and the vault rewards, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
       { name: 'Path of Exile 2 Wiki data', url: 'https://www.poe2wiki.net/', use: 'PoE 2 uniques, bosses, and gem and stackable item text, made from the wiki by its editors. Those files are shared under the same licence.', license: 'CC BY-NC-SA 3.0' },
-      { name: 'poedb and poe2db data', url: 'https://poedb.tw/', use: 'Delve and Temple mod tiers, map mod bonuses, beast recipes and the pantheon, plus PoE 2 mod tiers and waystone, map, expedition and trial data.' },
+      { name: 'poedb and poe2db data', url: 'https://poedb.tw/', use: 'Delve and Temple mod tiers, map mod bonuses, beast recipes and the pantheon, plus how often PoE 2 mods roll, its special corruptions and rune combinations.' },
       { name: 'divicards', url: 'https://github.com/shonya3/divicards-site', use: 'Where each divination card drops.' },
       { name: 'Prohibited Library', url: 'https://docs.google.com/spreadsheets/d/1PmGES_e1on6K7O5ghHuoorEjruAVb7dQ5m7PGrW7t80', use: 'Stacked Deck card weights, from their community research.' }
     ]

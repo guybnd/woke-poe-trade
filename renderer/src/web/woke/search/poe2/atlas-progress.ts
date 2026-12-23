@@ -41,8 +41,9 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
   let first: number | null = null
   let last: number | null = null
   for (const m of mine) {
-    names.add(m.name)
     const a = area(areaIdOf(m.key))
+    // By the area's name now: a run saved before a patch renamed its map is the same map.
+    names.add(a?.name ?? m.name)
     if (a?.tower) { towers.add(a.name); towerRuns++ }
     if (a?.kind === 'unique-map') uniques.add(a.name)
     // 1.0's league areas (castles at level 80) count as maps, in no waystone tier.

@@ -303,7 +303,7 @@
     "MapPit": {"name":"Pit","bosses":[],"bossCount":1},
     "MapPlantation": {"name":"Plantation","bosses":["Varloch, the Ashen Lord"],"bossCount":1},
     "MapPort": {"name":"Port","bosses":["Malgor, the Nautilord"],"bossCount":1},
-    "MapPrecipice": {"name":"Precipice","bosses":[],"bossCount":1},
+    "MapPrecipice": {"name":"Forge","bosses":[],"bossCount":1},
     "MapPrecursorTower": {"name":"Precursor Tower","bosses":[],"bossCount":2},
     "MapPrecursorTowerDesert": {"name":"Precursor Tower","bosses":[],"bossCount":2},
     "MapPrecursorTowerForest": {"name":"Precursor Tower","bosses":[],"bossCount":2},
