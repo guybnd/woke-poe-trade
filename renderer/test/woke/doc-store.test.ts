@@ -11,11 +11,11 @@ const { DOC_RETRY_MS, docStore } = await import('@/web/woke/shared/doc-store')
 const { activeGame } = await import('@/web/woke/game')
 const { netWorthDocs } = await import('@/web/woke/shared/net-worth-docs')
 
-const list = (old?: () => Promise<unknown>) => docStore<string[]>({
+const list = (more: { old?: () => Promise<unknown>, fresh?: boolean } = {}) => docStore<string[]>({
   collection: netWorthDocs,
   parse: (raw) => Array.isArray(raw) ? raw.filter(x => typeof x === 'string') : [],
   empty: () => [],
-  old
+  ...more
 })
 const add = (x: string) => (l: string[]) => [...l, x]
 
@@ -42,7 +42,7 @@ describe.each([['poe1', 'net-worth'], ['poe2', 'net-worth-poe2']] as const)('a s
     const s = list()
     expect(await s.load('A')).toBe(true)
     expect(s.value.value).toEqual([])
-    const from = list(async () => ['old'])
+    const from = list({ old: async () => ['old'] })
     await from.load('A')
     expect(from.value.value).toEqual(['old'])
     expect(host.puts).toEqual([])
@@ -91,6 +91,45 @@ describe.each([['poe1', 'net-worth'], ['poe2', 'net-worth-poe2']] as const)('a s
     host.state.putFails = false
     await s.flush()
     expect(host.get(`${col}/A`)).toEqual(['b', 'c'])
+  })
+
+  it('two quick changes, the first write fails: both are in the file, neither reports a failure', async () => {
+    const s = list()
+    await s.load('A')
+    host.state.putFails = true
+    const first = s.update(add('a'))
+    host.state.putFails = false
+    const second = s.update(add('b'))
+    expect(await Promise.all([first, second])).toEqual([true, true])
+    expect(host.get(`${col}/A`)).toEqual(['a', 'b'])
+  })
+
+  it('several changes waiting on one locked file all go in, in order, in one write', async () => {
+    host.set(`${col}/A`, ['a'])
+    host.state.locked = true
+    const s = list()
+    expect(await Promise.all([s.update(add('b'), 'A'), s.update(add('c'), 'A')])).toEqual([false, false])
+    expect(await s.update(l => l.filter(x => x !== 'b'), 'A')).toBe(false)
+    expect(await s.update(add('d'), 'A')).toBe(false)
+    expect(s.value.value).toEqual(['c', 'd'])
+    host.state.locked = false
+    await vi.advanceTimersByTimeAsync(DOC_RETRY_MS)
+    expect(host.get(`${col}/A`)).toEqual(['a', 'c', 'd'])
+    expect(host.puts).toHaveLength(1)
+  })
+
+  it('fresh: reads the file again before a change, unless an earlier one is still unsaved', async () => {
+    host.set(`${col}/A`, ['a'])
+    const s = list({ fresh: true })
+    await s.update(add('b'), 'A')
+    host.set(`${col}/A`, ['a', 'b', 'theirs'])
+    expect(await s.update(add('c'))).toBe(true)
+    expect(host.get(`${col}/A`)).toEqual(['a', 'b', 'theirs', 'c'])
+    host.state.putFails = true
+    expect(await s.update(add('d'))).toBe(false)
+    host.state.putFails = false
+    expect(await s.update(add('e'))).toBe(true)
+    expect(host.get(`${col}/A`)).toEqual(['a', 'b', 'theirs', 'c', 'd', 'e'])
   })
 
   it('a league switched mid-read: each league keeps its own, only the picked one shows', async () => {

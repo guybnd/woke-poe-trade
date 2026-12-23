@@ -17,7 +17,14 @@ const sameDoc = (a: PendingDoc, b: PendingDoc | null) => b != null && JSON.strin
 const store = docStore<PendingDoc | null>({
   collection: netWorthDocs,
   parse: (d, key) => isPendingDoc(d) && pendingKey(d.league) === key ? d : null,
-  empty: () => null
+  empty: () => null,
+  // The glance is the PoE 1 dock icon's (WidgetNetWorth): PoE 2 has none.
+  onWrite: (doc) => {
+    if (!doc || isPoe2Data()) return
+    const glance = glanceOfPending(doc)
+    if (listedGlance.value == null || listedGlance.value.league === doc.league) listedGlance.value = glance
+    hostRequest('doc-put', { collection: netWorthDocs(), key: pendingGlanceKey(doc.league), value: glance }).catch(() => {})
+  }
 })
 export const pendingDoc = store.value
 // The leagues whose listings are being read now (a second one waits its turn).
@@ -34,18 +41,11 @@ export function loadPending (league: string): Promise<boolean> {
 // on its own, and what's shown stays the new league's.
 export async function notePendingRead (league: string, read: FaustusRead): Promise<void> {
   loadedFor ??= league
-  let next = null as PendingDoc | null
-  const saved = await store.update((was) => {
-    const merged = mergeRead(was, league, read)
+  await store.update((was) => {
+    const next = mergeRead(was, league, read)
     // The same listings read again (PoE 2's stash file, reopened): no write.
-    next = merged === was || sameDoc(merged, was) ? null : merged
-    return next ?? was
+    return sameDoc(next, was) ? was : next
   }, pendingKey(league))
-  // The glance is the PoE 1 dock icon's (WidgetNetWorth): PoE 2 has none.
-  if (!saved || !next || isPoe2Data()) return
-  const glance = glanceOfPending(next)
-  if (listedGlance.value == null || listedGlance.value.league === league) listedGlance.value = glance
-  await hostRequest('doc-put', { collection: netWorthDocs(), key: pendingGlanceKey(league), value: glance }).catch(() => {})
 }
 
 // Refresh listings: one trade search on your account. `quiet`: the hideout

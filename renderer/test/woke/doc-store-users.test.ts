@@ -2,6 +2,7 @@
 // stays, a file that can't be read right now is never written over, and each
 // game keeps its own. The same for every store, whatever reads and writes it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watch } from 'vue'
 import { fakeDocs } from '../helpers/fake-docs'
 
 const host = fakeDocs()
@@ -197,6 +198,29 @@ describe.each(GAMES)('your Faustus listings (%s)', (g) => {
   })
 })
 
+describe.each(GAMES)('your Faustus listings, file held for a moment (%s)', (g) => {
+  const col = own('net-worth', g)
+  const listing = { ...LISTING[g], at: T0 - 1000, stack: 1, price: { amount: 5, currency: 'divine' } }
+  it.each(['locked', 'putFails'] as const)('%s: the listings and PoE 1\'s dock glance both follow the read', async (how) => {
+    const old = { league: 'Standard', readAt: 1, listings: [listing], firstSeen: { x: 77 } }
+    host.set(`${col}/Standard-pending`, old)
+    await start(g)
+    const m = await import('@/web/woke/net-worth/pending-store')
+    const { listedGlance } = await import('@/web/woke/net-worth/pending-glance')
+    if (how === 'putFails') await m.loadPending('Standard')
+    host.state[how] = true
+    await m.notePendingRead('Standard', { at: T0, listings: [listing] } as never)
+    expect(host.get(`${col}/Standard-pending`)).toEqual(old)
+    // Read but not written: the dock has it at once.
+    if (how === 'putFails') expect(listedGlance.value?.readAt).toBe(g === 'poe1' ? T0 : undefined)
+    host.state[how] = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(host.get(`${col}/Standard-pending`)).toMatchObject({ readAt: T0, firstSeen: { x: 77 } })
+    expect(listedGlance.value).toEqual(g === 'poe1' ? { league: 'Standard', readAt: T0, items: [['x', 77, 5, 'divine']] } : null)
+    expect(host.get(`${col}/Standard-pending-glance`) ?? null).toEqual(listedGlance.value)
+  })
+})
+
 describe.each(GAMES)('Refresh listings (%s)', (g) => {
   const col = own('net-worth', g)
   it('a second Refresh of the same league while it reads makes no second search', async () => {
@@ -281,6 +305,28 @@ describe.each(GAMES)('Session story (%s)', (g) => {
     expect(host.get<Array<{ key: string }>>(recentId).map(m => m.key)).toEqual(['b:2', 'a:1'])
     expect(host.get<Array<{ key: string }>>(dayId).map(m => m.key)).toEqual(['b:2', 'a:1'])
     expect(s.lastSaved.value?.key).toBe('b:2')
+  })
+  it('a map another page saved in the same day stays', async () => {
+    const s = await nights()
+    await s.addMap(mapRec(g, 'a:1', T0) as never)
+    host.set(dayId, [mapRec(g, 'other:9', T0 + 100_000), ...host.get<object[]>(dayId)])
+    await s.addMap(mapRec(g, 'b:2', T0 + 200_000) as never)
+    expect(host.get<Array<{ key: string }>>(dayId).map(m => m.key)).toEqual(['b:2', 'other:9', 'a:1'])
+  })
+  it('locked: the maps waiting reach the open Map history once their day saves', async () => {
+    host.set(dayId, [mapRec(g, 'a:1', T0 - 500_000)])
+    host.state.locked = true
+    const s = await nights()
+    const shown: string[] = []
+    watch(s.lastSaved, (m) => { if (m) shown.push(m.key) }, { flush: 'sync' })
+    await s.addMap(mapRec(g, 'b:2', T0) as never)
+    await s.addMap(mapRec(g, 'c:3', T0 + 100_000) as never)
+    expect(shown).toEqual([])
+    host.state.locked = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(host.get<Array<{ key: string }>>(dayId).map(m => m.key)).toEqual(['c:3', 'b:2', 'a:1'])
+    expect(shown).toEqual(['b:2', 'c:3'])
+    expect(s.mapsError.value).toBe('')
   })
   it('locked: a map writes over neither', async () => {
     host.set(recentId, [mapRec(g, 'a:1', T0 - 500_000)])

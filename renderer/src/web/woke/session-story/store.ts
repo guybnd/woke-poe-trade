@@ -39,9 +39,22 @@ export const useNights = createGlobalState(() => {
     collection: nightsCollection, key: RECENT_MAPS_KEY, parse: (saved) => mapRecords(saved).sort((a, b) => b.enteredAt - a.enteredAt).slice(0, RECENT), empty: () => []
   })
   const maps = recent.value
-  const days = docStore<MapRecord[]>({ collection: mapsCollection, parse: mapRecords, empty: () => [] })
   // The newest map saved, vaults included, for Map history while it's open.
   const lastSaved = shallowRef<MapRecord | null>(null)
+  // Maps not in their day's file yet (it may be locked for a while).
+  const unsaved = new Set<string>()
+  const days = docStore<MapRecord[]>({
+    collection: mapsCollection,
+    parse: mapRecords,
+    empty: () => [],
+    fresh: true,
+    onWrite: (day, _key, saved) => {
+      saved.then(ok => {
+        // As saved: merged with an earlier visit to the same map. Oldest first.
+        for (const m of ok ? [...day].reverse() : []) if (unsaved.delete(m.key)) lastSaved.value = m
+      }).catch(() => {})
+    }
+  })
   const mapsError = computed(() => recent.error.value || days.error.value)
   // Saves run one at a time: each reads its day after the last one wrote.
   let saving: Promise<void> = Promise.resolve()
@@ -67,8 +80,8 @@ export const useNights = createGlobalState(() => {
       await recent.update(list => keepMap(list, row).slice(0, RECENT))
     }
     await days.load(key)
-    // As saved: merged with an earlier visit to the same map.
-    if (await days.update(list => keepMap(list, row), key)) lastSaved.value = days.value.value.find(m => m.key === row.key) ?? row
+    unsaved.add(row.key)
+    await days.update(list => keepMap(list, row), key)
   }
 
   function addMap (rec: MapRecord): Promise<void> {

@@ -25,6 +25,11 @@ export interface DocStoreOptions<T> {
   empty: () => T
   // Where an older version kept it, read when there's no file (null: nothing there).
   old?: (key: string) => Promise<unknown>
+  // Another page of the app may write the same file: read again before each
+  // change, unless an earlier one still has to be saved.
+  fresh?: boolean
+  // Each time a changed document is sent to its file, a retry too. `saved`: whether it got there.
+  onWrite?: (doc: T, key: string, saved: Promise<boolean>) => void
 }
 
 export interface DocStore<T> {
@@ -148,12 +153,14 @@ export function docStore<T> (opts: DocStoreOptions<T>): DocStore<T> {
       .then(() => { s.saved = Math.max(s.saved, n); return true }, () => { retryLater(s); return false })
       .finally(() => { s.writing.delete(p) })
     s.writing.add(p)
-    return p
+    opts.onWrite?.(s.doc, s.key, p)
+    // One that failed is in the file all the same when a later one got there.
+    return p.then(async ok => ok || await settled(s, n))
   }
 
-  async function settled (s: Slot<T>): Promise<boolean> {
+  async function settled (s: Slot<T>, change = s.changes): Promise<boolean> {
     await Promise.all(s.writing)
-    return s.saved >= s.changes
+    return s.saved >= change
   }
 
   function keyOf (key: string | undefined): string {
@@ -171,6 +178,7 @@ export function docStore<T> (opts: DocStoreOptions<T>): DocStore<T> {
       const k = keyOf(key)
       // Another league's than the one shown: changed on its own, not shown.
       const s = !shown || shown.key === k ? pick(k) : slotFor(k)
+      if (opts.fresh && s.saved >= s.changes) s.read = false
       if (!s.read) {
         s.doc = fn(s.doc)
         s.waiting.push(fn)
@@ -185,7 +193,7 @@ export function docStore<T> (opts: DocStoreOptions<T>): DocStore<T> {
     async flush () {
       const all = [...slots.values()]
       for (const s of all) if (s.read && !s.writing.size && s.saved < s.changes) write(s).catch(() => {})
-      await Promise.all(all.map(settled))
+      await Promise.all(all.map(s => settled(s)))
     }
   }
 }

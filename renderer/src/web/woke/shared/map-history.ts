@@ -80,8 +80,8 @@ export function lastDays (now: number, n: number): string[] {
 // The last few maps, in Session story's own collection (nightsCollection).
 export const RECENT_MAPS_KEY = 'recent-maps'
 
-export async function readMapDay (key: string, strict = false, collection = mapsCollection()): Promise<MapRecord[]> {
-  const saved = await (hostRequest(strict ? 'doc-get-strict' : 'doc-get', { collection, key }) as Promise<unknown>)
+export async function readMapDay (key: string, collection = mapsCollection()): Promise<MapRecord[]> {
+  const saved = await (hostRequest('doc-get', { collection, key }) as Promise<unknown>)
   return Array.isArray(saved) ? saved.filter(isMapRecord) : []
 }
 

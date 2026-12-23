@@ -18,7 +18,7 @@ const ALLOWED: Record<string, { ops: string[], why: string }> = {
   'woke/net-worth/WidgetNetWorth.vue': { ops: ['get'], why: SHOWN },
   'woke/search/WidgetSearch.vue': { ops: ['get'], why: SHOWN },
   'woke/session-story/GlanceBar.vue': { ops: ['get'], why: SHOWN },
-  'woke/shared/map-history.ts': { ops: ['get', 'get-strict', 'list'], why: SHOWN },
+  'woke/shared/map-history.ts': { ops: ['get', 'list'], why: SHOWN },
   'woke/shared/stash-gains.ts': { ops: ['get', 'get-strict'], why: 'shown; the strict read is for net-worth/store.ts' },
   'woke/net-worth/line-out-store.ts': { ops: ['get'], why: 'the copy an older version kept in the other folder' },
 
@@ -33,7 +33,7 @@ const ALLOWED: Record<string, { ops: string[], why: string }> = {
   'woke/loot-filter/move-log.ts': { ops: ['delete', 'get-strict', 'put'], why: 'an index and day files written together, old days deleted' },
   'woke/loot-filter/poe2/store.ts': { ops: ['get-strict', 'put'], why: 'undo steps, as history-file.ts' },
   'woke/loot-filter/poe2/shadow/store.ts': { ops: ['get-strict', 'put'], why: 'not moved yet' },
-  'woke/loot-filter/store.ts': { ops: ['delete', 'get', 'put'], why: 'not moved yet' },
+  'woke/loot-filter/store.ts': { ops: ['delete'], why: 'a deleted profile\'s undo steps' },
   'woke/net-worth/run-store.ts': { ops: ['get', 'get-strict', 'put'], why: 'a run shows only once it\'s saved' },
   'woke/net-worth/store.ts': { ops: ['get', 'get-strict', 'put'], why: 'not moved yet' },
   'woke/session-story/store.ts': { ops: ['get', 'get-strict', 'put'], why: 'tonight: a longer night in the file is never replaced by a later read\'s' }
