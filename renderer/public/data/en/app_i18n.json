@@ -89,7 +89,7 @@
     "parse_error_help": "This is probably a bug and you can report it on GitHub.",
     "unknown": "Unknown Item",
     "unknown_help": "If this Item was introduced in this League, it will likely be supported in the next app update.",
-    "identification": "You are trying to price check unidentified Unique item with base type \"{0}\". Which one?",
+    "identification": "This {0} is unidentified. Which unique is it?",
     "complexity_hint": "Price-checking this item will most likely require you to enable the built-in browser and log in to your account.",
     "open_on_wiki": "Open item on wiki",
     "open_bookmarks": "Open bookmarks",

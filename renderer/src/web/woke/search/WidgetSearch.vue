@@ -4,15 +4,15 @@
     <!-- An item's poe.ninja rows (Now, 24h, 7d, pin and watch), for a price
          row and for a PoE 2 item card alike. -->
     <DefinePriceRows v-slot="{ group }">
-      <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right">24h ago</span><span class="text-right">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
-      <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && v.variant === shownVariant, [$style.gridExtra]: extraRange }]" data-search-price-row>
+      <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :class="$style.ago" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right" :class="$style.ago">24h ago</span><span class="text-right" :class="$style.ago">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
+      <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && isVariantRow(v, shownVariant), [$style.gridExtra]: extraRange }]" data-search-price-row>
         <span class="w-trunc">{{ v.variant || group.name }}
           <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
           <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
         <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
-        <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" />
-        <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" />
-        <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" />
+        <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" :class="$style.ago" />
+        <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" :class="$style.ago" />
+        <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" :class="$style.ago" />
         <WDelta v-if="extraRange" :value="changeSince(v.chaos, extraThen(v))" class="text-right" />
         <WDelta :value="changeSince(v.chaos, v.d1)" class="text-right" />
         <WDelta :value="changeSince(v.chaos, v.d7)" class="text-right" />
@@ -122,7 +122,6 @@
               <!-- Rolled uniques drop unidentified: poe.ninja's row stands for that; a click checks real listings. -->
               <div v-if="unidName" :class="[$style.grid, $style.row, { [$style.gridExtra]: extraRange }]" :title="unidTitle">
                 <span class="w-trunc">Unidentified on trade<span v-if="unidQuote?.at" class="w-dim"> · {{ agoPhrase(unidQuote.at) }}</span></span>
-                <span v-if="extraRange" />
                 <WPrice v-if="unidQuote" bulk :chaos="unidQuote.chaos" :divine="divine" class="text-right" />
                 <span v-else-if="tradePrices.pending(unidName)" class="text-right w-faint">…</span>
                 <span v-else class="text-right"><button class="w-icon-btn" title="Search trade for unidentified copies" aria-label="Search trade for unidentified copies" @click="lookUpUnid"><i class="fas fa-search" /></button></span>
@@ -150,7 +149,7 @@
                 @stash="findInStash(selected.name)" @copy="copyName(selected.name)" />
             </template>
             <!-- woke: a PoE 2 item card shows its poe.ninja rows as PoE 1's price rows do (cardGroup). -->
-            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" :craft="craftKind" :craft-key="craftKeyNow" @act="act" @craft="craftSelected(cursorPoint($event))">
+            <LookupDetail v-else-if="selected?.kind === 'lookup'" :card="selected.card" :divine="divine" :craft="craftKind" :craft-key="craftKeyNow" @act="act" @done="focusInput()" @craft="craftSelected(cursorPoint($event))">
               <template v-if="cardGroup">
                 <ReusePriceRows :group="cardGroup" />
                 <ReuseConv :group="cardGroup" />
@@ -163,7 +162,7 @@
             </template>
           </div>
         </div>
-        <div :class="$style.foot">
+        <div :class="$style.foot" :data-poe2-answers="poe2Search?.poe2ItemsListed() || undefined">
           <span><WKbd keys="Up" /> <WKbd keys="Down" /> move</span>
           <span><WKbd keys="Enter" /> {{ enterHint }}</span>
           <span v-if="(itemEntry() && canPriceCheck(itemEntry()!)) || cardItem()"><WKbd keys="Alt + Enter" /> trade site</span>
@@ -190,7 +189,7 @@ export default { widget: widgetSearchSpec }
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import { createReusableTemplate } from '@vueuse/core'
+import { createReusableTemplate } from '@/util/vue'
 import { useI18n } from 'vue-i18n'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import type { Widget as WidgetT } from '@/web/overlay/widgets'
@@ -1169,6 +1168,22 @@ function gearLists (): Lookup {
   const stats = statSourcesLookup(gear.game, gear.mods, list)
   return (q, ctx) => [...bases(q, ctx), ...mods(q, ctx), ...stats(q, ctx)]
 }
+// "dictators siege axe": a base with an affix by its name (lookups/affix-names.ts),
+// its own chunk, with the Craft data, once two words or a long one are typed.
+const affixModule = shallowRef<typeof import('./lookups/affix-names') | null>(null)
+let affixAsked = false
+function affixNames (): Lookup {
+  if (query.value.trim().length < 5) return noLookup
+  const m = affixModule.value
+  if (!m) {
+    if (!affixAsked) {
+      affixAsked = true
+      import('./lookups/affix-names').then(x => { affixModule.value = x }).catch(e => { affixAsked = false; console.warn('[search] affix names', e) })
+    }
+    return noLookup
+  }
+  return m.poe1AffixNames()
+}
 // "onslaught", "blind": a tooltip keyword's definition and what mentions it
 // (keyword-search.ts). Mods load only once a search is a keyword.
 function keywordSearch (): Lookup {
@@ -1199,7 +1214,7 @@ const compareItems: Lookup = (query, ctx) => {
   const data = loadCompareData()
   return compareLookup(n => data?.facts(n) ?? null, t => data?.name(t) ?? null)(query, ctx)
 }
-const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), keywordSearch(), tradeWordsLookup(statTradeIds, namedItem, appTradeUrl(getTradeEndpoint())), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), dpsLookup, xpLookup('poe1'), priceHistoryLookup, compareItems, questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
+const lookups = computed(() => isPoe2Data() ? [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), ...poe2Answers(), savedLookup(saved.value), keysLookup(setKeys)] : [calcLookup(exactCurrency.value), currencyLookup(currencyNames.value), countdownLookup, bossLookup, nightmareLookup(bossPrefs.value, vaultTable.value), vaultLookup(vaultTable.value), dropLookupWith(bossPrefs.value), cardLookup(cards.value, knownItem), mapCardsLookup(cardDrops.value), recipeLookup, flipsLookup(flipsConfig()), craftLookup(craftData.value), mapBonusLookupFn.value, bestiaryLookup(bestiaryData.value), gemLookup(gemTable.value, gemNames.value), vaalGemLookup, passiveListLookup(passives.value, POE1_CLASSES), treeLookup(passives.value, keystoneGrants.value), (q: string, c: LookupContext) => ringAnointLookup(ringAnointList())(q, c), poe1AnointLookup(passives.value), megaloLookup, forbiddenLookup(forbidden.value), watchersEyeLookup(weModList.value), pantheonLookup(pantheonData.value, zones.value ?? []), zoneLookup(zones.value, gemRewards.value), savedLookup(saved.value), betrayalLookup(betrayalOverrides), visceraLookup(isModuleOn(AppConfig(), 'wickerman') ? visceraTable.value : null), netWorthLookup(netWorthGlance.value), worthSellingLookup(netWorthGlance.value), runsLookup(runGlance.value, rateTime(), runBoard.value, lastRun.value), salesLookup(salesList.value, lineOut.value.sale), listedLookup(listedDoc.value, salesList.value, netWorthWidget()?.staleDays, netWorthWidget()?.countListed !== false, cheapestChecks.value, lineOut.value.listed), sessionStoryLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.live.value : null, isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.nights.value[0] ?? null : null, rateTime()), mapsLookup(isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nights.maps.value : []), valdoLookup(name => AppConfig().language === 'en' && knownItem('UNIQUE', name)), uniqueListLookup(loadUniques(), uniqueLevels()), gearLists(), skillLists(), keywordSearch(), tradeWordsLookup(statTradeIds, namedItem, appTradeUrl(getTradeEndpoint())), affixNames(), qualityLookup(POE1_QUALITY), regexWordsLookup('poe1'), dpsLookup, xpLookup('poe1'), priceHistoryLookup, compareItems, questItemLookup(AppConfig().language === 'en' ? questTables.poe1.value : null), keysLookup(setKeys), webLookup])
 
 // "keys": the hotkeys you have set, as the Hotkeys page lists them.
 function setKeys () {
@@ -1264,9 +1279,12 @@ function act (action: LookupAction) {
   else if ('trade' in action) tradeBeast(action.trade)
   else if ('copy' in action) copyText(action.copy).then(ok => { if (ok) toast(`Copied ${action.copy}`, { ms: 1800 }) })
   else {
-    showAnswer = true
+    // A card's number box: that card stays picked, whichever it is.
+    const id = selected.value?.id
+    if (!action.keep) showAnswer = true
+    else if (action.search !== query.value) wantEntry = e => e.id === id
     query.value = action.search
-    focusInput()
+    if (!action.keep) focusInput()
   }
 }
 
@@ -1617,6 +1635,8 @@ const shownVariant = computed(() => {
   if (list.length < 2) return null
   return list.find(v => v.name === pickedVariant.value)?.name ?? list[0].name ?? null
 })
+// poe.ninja adds the base to some variants: "4 Flasks, Heavy Belt" is our "4 Flasks".
+const isVariantRow = (v: { variant?: string }, name: string) => v.variant === name || Boolean(v.variant?.startsWith(`${name}, `))
 const details = computed(() => {
   const name = detailName.value
   const pack = detailPack.value
@@ -1637,7 +1657,7 @@ const details = computed(() => {
     // Only a unique poe.ninja prices by variant can be missing the shown one.
     priced: shownVariant.value == null || sel?.kind !== 'price' ||
       !sel.group.variants.some(v => v.variant) ||
-      sel.group.variants.some(v => v.variant === shownVariant.value)
+      sel.group.variants.some(v => isVariantRow(v, shownVariant.value!))
   }
 })
 // Each new query picks the top result, so Enter does what the first row says.
@@ -2405,10 +2425,19 @@ function pendingSub (e: Entry): string {
 .range { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .none { padding: var(--w-s3) var(--w-pad); color: var(--w-dim); }
 .noMatch { padding: var(--w-s2) var(--w-pad) 0; color: var(--w-dim); font-size: var(--w-fs-sm); }
-.detail { padding: var(--w-s3) var(--w-s4); min-width: 0; }
+.detail { padding: var(--w-s3) var(--w-s4); min-width: 0; container-type: inline-size; }
 .title { display: flex; align-items: center; gap: var(--w-s2); margin-bottom: var(--w-s2); font-size: var(--w-fs-lg); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px 88px 52px 52px 50px; column-gap: 6px; align-items: center; }
 .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 88px 88px 88px 52px 52px 52px 50px; }
+/* Short of room the past prices go (their changes stay), so the variant keeps its name. */
+@container (max-width: 560px) {
+  .grid > .ago { display: none; }
+  .grid { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 50px; }
+}
+@container (max-width: 710px) {
+  .gridExtra > .ago { display: none; }
+  .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 52px 50px; }
+}
 .gridHead { min-height: calc(24px * var(--w-text-scale, 1)); font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); border-bottom: 1px solid var(--w-line); font-family: var(--w-caps-face); }
 .row { min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
 .rowPicked { background: var(--w-panel-2); }

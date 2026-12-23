@@ -1,7 +1,7 @@
 // Refreshes PoE 1's items.ndjson (public/data/en) from the game's own tables
 // (scripts/game-data) and the trade site's item lists
-// (pathofexile.com/api/trade/data/items and data/static), instead of merging
-// Awakened PoE Trade's file (scripts/upstream-data.mjs).
+// (pathofexile.com/api/trade/data/items and data/static), as
+// part of scripts/refresh-english-data.mjs.
 //
 // A refresh, not a rebuild: every line already in the file stays as it is
 // (code, loot filters and saved searches key on names, and item art urls hold
@@ -19,7 +19,7 @@
 // those stay out as they always were. Its "(Legacy)" uniques never count.
 //
 //   node scripts/refresh-poe1-items.mjs [--first-run] [--trade-items <items.json>] [--trade-static <static.json>] [--steam <PoE 1 install>]
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -29,6 +29,16 @@ const SEEN = join(RENDERER, 'scripts/data/poe1-trade-seen.json')
 const CDN = 'https://web.poecdn.com'
 // Every divination card shows the same inventory art.
 const CARD_ICON = 'https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9JbnZlbnRvcnlJY29uIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/f34bf8cbb5/InventoryIcon.png'
+
+// Why an entry was left for a person, by report.skipped's keys.
+const SKIP_WHY = {
+  unknownBase: 'its base is not in the game files or our list',
+  unknownGem: 'no such gem in the game files',
+  unknownClass: 'an item class the price check has no category for',
+  mixedClass: 'an item class our list splits in two',
+  twoBases: 'two bases share the name',
+  unhandled: 'a variant with no rule'
+}
 
 /**
  * The game's bases as the refresh reads them.
@@ -206,7 +216,9 @@ export function refreshItems (prev, src) {
       }
     }
   }
-  return { lines, report, seen: tradeKeys(groups).filter(k => !pending.has(k)) }
+  // Every key ever seen: one missing from a single reply would come back as
+  // new, and a retired item with it.
+  return { lines, report, seen: [...new Set([...seen, ...tradeKeys(groups)])].filter(k => !pending.has(k)).sort() }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -244,6 +256,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // The price check's categories (ItemCategory in src/parser/meta.ts).
   const meta = readFileSync(join(RENDERER, 'src/parser/meta.ts'), 'utf8')
   const categories = [...meta.slice(meta.indexOf('export enum ItemCategory'), meta.indexOf('}', meta.indexOf('export enum ItemCategory'))).matchAll(/= '([^']+)'/g)].map(m => m[1])
+  // A short reply hides what's new.
+  const listed = tradeKeys(tradeItems).length
+  if (listed < Math.max(seen.length * 0.9, 3000) || tradeStatic.flatMap(g => g.entries).length < 500) throw new Error(`The trade site's lists look short (${listed} items, ${seen.length} last time): not trusting them`)
   const { lines, report, seen: nowSeen } = refreshItems(prev, {
     bases: gameBases({ bases, classes, armour }),
     disenchant: new Map(disenchant.map(r => [words[r.UniqueName]?.Text, r.Value])),
@@ -254,9 +269,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     gemLevels: gemLevels({ bases, skillGems, gemEffects, xp })
   })
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
-  // What the site lists now, less what was skipped, so the next refresh adds
-  // only what's new and reports the skipped again.
+  // What the site has listed so far, less what was skipped, so the next refresh
+  // adds only what's new and reports the skipped again.
   writeFileSync(SEEN, '[\n' + nowSeen.map(k => JSON.stringify(k)).join(',\n') + '\n]\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`)
   console.log(JSON.stringify({ ...report, skipped: { ...report.skipped } }, null, 1))
+  // For the pull request (scripts/refresh-english-data.mjs).
+  const { legacy, ...byHand } = report.skipped
+  if (process.env.REFRESH_REPORT) appendFileSync(process.env.REFRESH_REPORT, Object.entries(byHand).flatMap(([why, names]) => names.map(n => JSON.stringify(`${n}: ${SKIP_WHY[why] ?? why}`) + '\n')).join(''))
 }

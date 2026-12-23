@@ -1,7 +1,7 @@
 // The active PoB build, read once and shared by every module that uses it
 // (campaign card, PoB panel tabs, price check chip, loot filter rules).
 import { computed, shallowRef, watch } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { AppConfig } from '@/web/Config'
 import { isWidgetTypeOn } from '../modules'
 import { CAMPAIGN_TYPE } from '../campaign/widget'

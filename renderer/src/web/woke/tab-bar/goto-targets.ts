@@ -20,6 +20,8 @@ export const GOTO_TARGETS = {
   'woke-market-tracker': { prices: 'Prices', map: 'Map' },
   // No tabs (NO_TABS): its one place is the list.
   'woke-regex-library': { list: 'List' },
+  // No tabs (NO_TABS): its one place is the list.
+  'woke-trade-searches': { list: 'List' },
   // No tabs (NO_TABS): its one place is the panel.
   'woke-runeshape-scan': { panel: 'Panel' },
   // The Jewel searcher: Forbidden and Timeless are PoE 1's tabs, Pale Sovereign PoE 2's (megalo/widget.ts jewelTabs).
@@ -28,7 +30,7 @@ export const GOTO_TARGETS = {
 
 // Tools listed above that have no tabs: their one entry is the window itself,
 // so a line on one also needs a spot, or Show me shows nothing new.
-export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-builds', 'woke-loot-filter', 'woke-regex-library', 'woke-runeshape-scan']
+export const NO_TABS: readonly string[] = ['woke-atlas-strategies', 'woke-pob-builds', 'woke-loot-filter', 'woke-regex-library', 'woke-trade-searches', 'woke-runeshape-scan']
 
 // A spot: one thing on a tab that Show me scrolls to and flashes, for a
 // feature that isn't a whole tab. Each names the tab it's on. The tool's
@@ -41,6 +43,7 @@ export const GOTO_SPOTS = {
   'woke-atlas-strategies': { results: 'strategies', import: 'strategies' },
   'woke-pob-builds': { 'import': 'builds', 'uncut-gems': 'builds', 'weapon-sets': 'builds', 'gem-view': 'builds' },
   'woke-regex-library': { generate: 'list' },
+  'woke-trade-searches': { levelling: 'list' },
   'woke-megalo': { 'group-tick': 'megalo', 'meta-tag': 'rare' },
   'woke-runeshape-scan': { 'scan-area': 'panel' },
   'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'noapp-copy': 'editor', 'price-review': 'editor', 'price-log': 'editor', 'gear-special': 'editor', 'loot-pin': 'editor', 'exceptional-uniques': 'editor', 'loot-chancing': 'editor' }
@@ -59,6 +62,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'listed-still-cheapest': 'still-cheapest',
   'net-worth-listed': 'stale',
   'table-keys': 'table-keys',
+  'trade-searches-levelling': 'levelling',
   'atlas-results-from-runs': 'results',
   'pob-import-all-sites': 'import',
   'pob-poe2-uncut-gems': 'uncut-gems',

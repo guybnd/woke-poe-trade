@@ -6,7 +6,7 @@
         :model-value="activePreset" :options="presetOptions"
         @update:model-value="selectPreset" />
       <!-- woke: one box for every row. Unticks all; again brings back the picks it cleared. Never searches. -->
-      <button v-if="stats.some(s => !isSocketBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
+      <button v-if="stats.some(s => !isHeaderBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
         :class="[$style.allBox, { [$style.allOn]: allState !== 'none' }]" data-all-box
         :title="(allState !== 'none') ? 'Untick every mod. Searches only when you press Search.' : 'Tick the mods back. Searches only when you press Search.'"
         aria-label="All mods"
@@ -108,14 +108,14 @@
             :sources="sourcesShown.get(filter)!" />
         </template>
         <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood && !filters.picker"
-          class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
+          class="border-b border-gray-700 py-2 px-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
             :stat="stat" :plain="isKnownNoTrade(item, stat, noTradeList())" />
         </template>
         <!-- woke: mods the item doesn't have, to search for on top of its own. -->
         <!-- woke: on a map the strip's mod list holds this (MapModStrip.vue). -->
-        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" :item="item" />
+        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" :item="item" :stats="stats" />
         <input type="submit" class="hidden" />
       </form>
       <!-- woke: teaches the row keys until one is used (shared/hints.ts). -->
@@ -150,7 +150,7 @@ import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
-import { isSocketBoxRow } from './socket-box'
+import { isHeaderBoxRow } from './uses-box'
 import { lookupsOf } from './util'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
@@ -223,7 +223,7 @@ export default defineComponent({
     let clearedLookup = false
     function toggleAll () {
       const list = toRaw(props.stats)
-      const ticked = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s))
+      const ticked = props.stats.filter(s => isTicked(s) && !isHeaderBoxRow(s))
       if (ticked.length || lookupOn()) {
         clearedPicks.set(list, ticked)
         ticked.forEach(s => { setTicked(s, false) })
@@ -236,7 +236,7 @@ export default defineComponent({
         const saved = clearedPicks.get(list)
         const back = saved
           ? saved.filter(s => props.stats.includes(s))
-          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s) && !isSocketBoxRow(s))
+          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s) && !isHeaderBoxRow(s))
         back.filter(s => !isSplitTotal(s)).forEach(s => { setTicked(s, true) })
         clearedPicks.delete(list)
       }
@@ -244,7 +244,7 @@ export default defineComponent({
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
       const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
-      const on = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s)).length + lookups().filter(l => !l.disabled).length
+      const on = props.stats.filter(s => isTicked(s) && !isHeaderBoxRow(s)).length + lookups().filter(l => !l.disabled).length
       if (!on) return 'none'
       return shown.every(isTicked) && lookups().every(l => !l.disabled) ? 'all' : 'mixed'
     })
@@ -321,7 +321,7 @@ export default defineComponent({
     }
     // An unticked open-affix row isn't listed: its side's heading chip stands for it.
     // PoE 2's sockets row is the Sockets box beside iLvl (socket-box.ts), not a row or chip.
-    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled) && !isSocketBoxRow(s)))
+    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled) && !isHeaderBoxRow(s)))
     const hiddenCount = computed(() => listed.value.filter(isHiddenRow).length)
     // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
     // as they search too), and not a header number left unpicked, which the header draws instead.
@@ -566,7 +566,7 @@ export default defineComponent({
       noTradeList,
       canAddMods,
       isMap,
-      isSocketBoxRow,
+      isHeaderBoxRow,
       hasStats: computed(() =>
         props.stats.length ||
         (canAddMods.value && !props.onStrip) ||

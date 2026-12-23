@@ -9,7 +9,6 @@
 
 import './shared/perf'
 import './ui'
-import './app/prefetch'
 import WokeOverlayRoot from './WokeOverlay.vue'
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
@@ -60,6 +59,16 @@ Host.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target !== CRAFT_TARGET || earlyCraft.mounted) return
   earlyCraft.press = { clipboard: e.clipboard, position: e.position }
   earlyCraft.at = Date.now()
+  earlyCraft.left = false
+})
+// Back in the game before that code has loaded: all three stay closed (as in
+// WidgetMapCheck.vue), instead of opening over the game once it's ready. A
+// pinned Craft still opens: pinned means it stays when you go back.
+Host.onEvent('MAIN->OVERLAY::focus-change', (s) => {
+  if (s.overlay) return
+  earlySearchPress.pressedAt = 0
+  earlyMapCheck.press = null
+  earlyCraft.left = true
 })
 
 export const wokeWidgets: WidgetComponent[] = [

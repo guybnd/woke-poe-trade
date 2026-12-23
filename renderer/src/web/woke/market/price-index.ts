@@ -1,7 +1,7 @@
 // Latest collected prices for the selected league, for modules that need to
 // value items (farming profit, etc.). Requires the market collector.
 import { computed, shallowRef, watch } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig } from '@/web/Config'
 import { isModuleOn } from '../modules'

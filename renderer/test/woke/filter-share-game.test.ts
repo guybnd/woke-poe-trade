@@ -86,6 +86,18 @@ describe('a share code and its game', () => {
     await expect(decodeChanges(two)).rejects.toThrow(POE2_CODE)
   })
 
+  it('an old PoE 2 code with the weight defaults of its day is still told as PoE 2\'s', async () => {
+    const one = defaultPresets()
+    lootGame.value = 'poe2'
+    const p = defaultPresets()
+    // Only the weights tell: no PoE 2 currency settings in it.
+    p.currency = one.currency
+    Object.assign(p.weights.mult, { i68: 1, i75: 1, i86: 3, r1: 12, r2: 4, r3: 1.2 })
+    const code = await unmarked(p, { parts: ['gear'] })
+    lootGame.value = 'poe1'
+    await expect(decodeChanges(code)).rejects.toThrow(/PoE 2/)
+  })
+
   it('an old PoE 1 code with Rare weights set by hand still imports, even where a few match PoE 2\'s', async () => {
     const p = defaultPresets()
     // Item level left out of it, drop tiers and rank 1 worth more.

@@ -94,7 +94,11 @@ function place (position: { x: number, y: number }) {
   }
 }
 
+// Which press may still open the card. Going back to the game cancels one that is
+// still loading: the card would open over the game and hide the dock's icons.
+let pressNo = 0
 function check (e: EarlyMapCheck) {
+  const press = ++pressNo
   ensureMapModsConfig()
   if (!props.config.moved) place(e.position)
   if (poe2) {
@@ -102,7 +106,7 @@ function check (e: EarlyMapCheck) {
     item.value = null
     const parsed = parseClipboard(e.clipboard).unwrapOr(null)
     poe2Expedition.value = parsed && POE2_EXPEDITION.test(parsed.info.refName) ? parsed : null
-    loadPoe2().catch(() => {}).finally(() => wm.show(props.config.wmId))
+    loadPoe2().catch(() => {}).finally(() => { if (press === pressNo) wm.show(props.config.wmId) })
     return
   }
   const parsed = parseClipboard(e.clipboard).unwrapOr(null)
@@ -113,6 +117,7 @@ function check (e: EarlyMapCheck) {
 const handler = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
   if (e.target === MAP_MODS_TARGET) check(e)
 })
+const focus = Host.onEvent('MAIN->OVERLAY::focus-change', (s) => { if (!s.overlay) pressNo++ })
 // Alt+M pressed before this code had loaded (just after start).
 earlyMapCheck.mounted = true
 {
@@ -122,6 +127,7 @@ earlyMapCheck.mounted = true
 }
 onUnmounted(() => {
   handler.abort()
+  focus.abort()
   earlyMapCheck.mounted = false
 })
 

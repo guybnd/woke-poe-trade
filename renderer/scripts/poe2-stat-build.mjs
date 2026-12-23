@@ -1,8 +1,7 @@
 // Builds PoE 2's stats.ndjson (public/data/poe2/en) from two sources we can
 // read on any day, with no other tool's release in between:
 //
-// - the game's stat descriptions, as RePoE exports them
-//   (https://repoe-fork.github.io/poe2/stat_translations/<file>.json)
+// - the game's stat descriptions (scripts/game-data/stat-descriptions.mjs)
 // - the trade site's stat list (api/trade2/data/stats)
 //
 // A trade stat id's number is the game's hash of the stat ids it reads
@@ -223,7 +222,7 @@ function valueOf (placeholders, hash) {
 }
 
 /**
- * One RePoE translation entry ({ ids, English: [{ condition, format,
+ * One stat description ({ ids, English: [{ condition, format,
  * index_handlers, string }] }) as our description: its hash, first stat id,
  * whether higher is better, matchers and decimal places.
  */
@@ -365,6 +364,9 @@ export function buildStats (tradeStats, descs, opts = {}) {
       row.id = head.id
       row.better = head.better
       if (head.dp) row.dp = true
+    } else {
+      // The game's files describe no jewel radius line, but which way is better holds.
+      row.better = hashes.map(h => BETTER.get(h)).find(b => b != null)
     }
     stats.push(row)
   }

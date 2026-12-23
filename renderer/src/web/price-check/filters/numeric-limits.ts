@@ -4,6 +4,7 @@ import type { FilterNumeric } from './interfaces'
 export const NUMERIC_LIMITS = {
   links: 6,
   sockets: 6,
+  uses: 20,
   mapTier: 17,
   areaLevel: 86,
   itemLevel: 100,

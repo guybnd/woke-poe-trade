@@ -186,14 +186,10 @@ let plainQuit: (() => void) | null = null
 export function onPlainQuit (fn: () => void) { plainQuit = fn }
 export function preparePlainQuit () { plainQuit?.() }
 
-// extra: one-run flags for the next start only (setup's --setup).
-export function restartApp (extra: string[] = []) {
+export function restartApp () {
   if (!canRestartApp()) return
-  // A restart with its own flags skips installing a downloaded update, which
-  // would start again without them (it installs on the next quit instead).
-  if (!extra.length && installAndRestart?.()) return
+  if (installAndRestart?.()) return
   // Without a one-run flag (update-install.ts), or it would stick for good.
-  const args = relaunchArgs(process.argv, false)
-  app.relaunch({ args: [...args, ...extra] })
+  app.relaunch({ args: relaunchArgs(process.argv, false) })
   app.quit()
 }

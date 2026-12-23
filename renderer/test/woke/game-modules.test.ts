@@ -79,11 +79,12 @@ describe('tools in PoE 2', () => {
     expect(m.isHiddenByGame('stopwatch')).toBe(false)
   })
 
-  it('a fresh config made in PoE 2 still gets the first preset for PoE 1', async () => {
-    const m = await load()
-    m.hideForGame('poe2')
-    const config = m.ensureWokeConfig({ widgets: [] })
-    expect(config.woke.off).toContain('scarab-flip')
+  it('a fresh config starts with every tool on, in either game', async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      const m = await load()
+      m.hideForGame(game)
+      expect(m.ensureWokeConfig({ widgets: [] }).woke.off).toEqual([])
+    }
   })
 
   it('a preset picked in PoE 2 keeps PoE 1 tools that were off', async () => {
@@ -92,5 +93,15 @@ describe('tools in PoE 2', () => {
     const config = { widgets: [], woke: { setupDone: true, off: ['atlas', 'apt-item-info'] } }
     m.applyPreset(config, { id: 'everything', label: 'Everything', on: 'all' })
     expect(config.woke.off.sort()).toEqual(['apt-item-info', 'atlas'])
+  })
+
+  it("trying a preset, then Everything, leaves the other game's tools on", async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      const m = await load()
+      m.hideForGame(game)
+      const config = m.ensureWokeConfig({ widgets: [] })
+      for (const id of ['mapper', 'price-check-only', 'everything']) m.applyPreset(config, m.PRESETS.find(p => p.id === id)!)
+      expect(config.woke.off, game).toEqual([])
+    }
   })
 })

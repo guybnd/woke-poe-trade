@@ -1180,6 +1180,15 @@ export function fixedOf (it: Pick<CurrencyItem, 'fixed'>, e: ItemEdit | undefine
 export function itemMode (c: Pick<CurrencySettings, 'items' | 'catMode'>, it: Pick<CurrencyItem, 'name' | 'cat'>): SectionMode {
   return c.items[it.name]?.priced ? 'auto' : sectionMode(c, it.cat)
 }
+// From Uber no currency shows Small (Guy 2026-12-23): its line is at Normal's
+// price or over it, and a pile of guesses doesn't come back as Small either.
+// Lowering Small's price under Normal's on the ruler brings both back.
+const SMALL_GONE_FROM = 5
+const smallGone = (it: Pick<CurrencyItem, 'cat'>, c: CurrencySettings): boolean => {
+  if (c.level == null || c.level < SMALL_GONE_FROM || kindOf(it.cat) !== 'currency') return false
+  const [small, normal] = stepStarts(c, it.cat)
+  return small >= normal
+}
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number | null> {
   const e = c.items[it.name]
   // A normal map follows the Maps slider, or its own Always show / hide.
@@ -1208,7 +1217,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
   // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && !smallGone(it, c) && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
     const at = minStack({ ...worth, chaos: estMin() }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }

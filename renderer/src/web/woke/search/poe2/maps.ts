@@ -1,5 +1,5 @@
 // Endgame map cards' provider (registry.ts): reads data/poe2/maps.json (built
-// by scripts/build-poe2-maps.mjs from poe2db) on the first search, and the
+// by scripts/build-poe2-maps.mjs from the game's files) on the first search, and the
 // maps Session story saved (once per 5 minutes) for your runs of each. The
 // answers are map-cards.ts.
 import { liveJson } from '@/web/woke/app/live-json'

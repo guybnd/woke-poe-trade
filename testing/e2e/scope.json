@@ -493,6 +493,28 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "readable-headers.spec.ts": [
+   "renderer/public/data/poe2/waystone-mods.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
+  "map-check-late.spec.ts": [
+   "main/src/windowing/",
+   "renderer/public/data/poe2/waystone-mods.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/index.ts",
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "map-mods-rewards.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -592,6 +614,12 @@
    "renderer/src/web/woke/ui/WSettingRow.vue",
    "renderer/src/web/woke/ui/SizeSettings.vue",
    "renderer/src/web/woke/ui/poe-frame.css"
+  ],
+  "setup-game.spec.ts": [
+   "renderer/src/web/woke/setup/",
+   "renderer/src/web/woke/switchboard/",
+   "renderer/src/web/background/",
+   "main/src/woke/setup.ts"
   ],
   "shell-polish.spec.ts": [
    "renderer/src/web/woke/dock/",
@@ -1255,6 +1283,16 @@
   "poe2-search-socketables.spec.ts": [
    "renderer/src/web/woke/search/poe2/socketables.ts",
    "renderer/src/web/woke/search/poe2/cards.ts"
+  ],
+  "smarter-search.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/pob-builds/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/shared/",
+   "renderer/src/web/woke/trade-searches/"
   ],
   "search-ideas.spec.ts": [
    "renderer/src/web/woke/search/"

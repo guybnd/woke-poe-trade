@@ -2,7 +2,7 @@
 // configs (4), and an older copy taken back (a timeline step, a profile, a
 // share code) keeps Rare weights off and Extra socket unpinned (16).
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultWeights, normalizeWeights, WEIGHT_ROWS } from '@/web/woke/loot-filter/weight-settings'
+import { GEAR_NEED_DEFAULT, defaultWeights, lineOf, normalizeWeights, WEIGHT_ROWS } from '@/web/woke/loot-filter/weight-settings'
 import type { WeightSettings } from '@/web/woke/loot-filter/weight-settings'
 import type { WeightKey } from '@/web/woke/loot-filter/weights'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
@@ -16,7 +16,7 @@ afterEach(() => { lootGame.value = 'poe1' })
 
 const POE1_DFLT = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
 // The rows PoE 2 has its own default for, with PoE 2's.
-const POE2_ROWS: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
+const POE2_ROWS: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 0.5743, i75: 0.7071, i86: 2, r1: 5.278, r2: 2.828, r3: 1.2 }
 const KEYS = Object.keys(POE2_ROWS) as WeightKey[]
 const pick = (m: Record<WeightKey, number>) => Object.fromEntries(KEYS.map(k => [k, m[k]]))
 
@@ -89,5 +89,30 @@ describe('(16) moved defaults still move in a copy taken back', () => {
     expect(pick(p.weights.mult)).toEqual(POE2_ROWS)
     // Its own on/off is kept as it was.
     expect(p.weights.on).toBe(true)
+  })
+})
+
+describe('PoE 2: Guy\'s numbers as defaults (2026-12-23) leave a saved config alone', () => {
+  const v11 = (over: Partial<WeightSettings> = {}): Partial<WeightSettings> => {
+    const d = defaultWeights()
+    return { ...d, mult: { ...d.mult, r1: 12, r2: 4, i68: 1, i75: 1, i86: 3 }, v: 11, ...over }
+  }
+  const at = (w: WeightSettings, level: number) => Math.round(10 * Math.log2(lineOf(w, level)))
+
+  it('saved weights stay as they were', () => {
+    lootGame.value = 'poe2'
+    const m = normalizeWeights(v11()).mult
+    expect([m.r1, m.r2, m.i68, m.i75, m.i86]).toEqual([12, 4, 1, 1, 3])
+  })
+
+  it('a line one point up is the new Very strict line, once; any other drag stays', () => {
+    lootGame.value = 'poe2'
+    const one = normalizeWeights(v11({ need: 14.93 }))
+    expect(one.need).toBe(GEAR_NEED_DEFAULT)
+    expect(at(one, 4)).toBe(25)
+    expect(normalizeWeights({ ...one, need: 14.93 }).need).toBe(14.93)
+    expect(normalizeWeights(v11({ need: 20 })).need).toBe(20)
+    lootGame.value = 'poe1'
+    expect(normalizeWeights(v11({ need: 14.93 })).need).toBe(14.93)
   })
 })

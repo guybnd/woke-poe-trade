@@ -1,6 +1,5 @@
-// PoE 2's tables joined into the shape RePoE's PoE 2 JSON has
-// (https://repoe-fork.github.io/poe2/: base_items, item_classes, augments,
-// mods, stat_translations/<file>), so renderer/scripts/refresh-poe2-data.mjs
+// PoE 2's tables joined into bases, item classes, runes, mods and stat
+// descriptions, so renderer/scripts/refresh-poe2-data.mjs
 // builds stats.ndjson and items.ndjson from the game itself. Only the fields
 // that build reads are filled.
 //
@@ -150,7 +149,7 @@ export async function poe2Sources (game, statFiles) {
 
 /**
  * The stat description files asked for that the game has, parsed. These are
- * text files, so they read even when the community dat-schema doesn't match
+ * text files, so they read even when our layouts don't match
  * a patched table yet (refresh-poe2-data.mjs --stats-only on launch day).
  */
 export async function poe2StatFiles (game, statFiles) {

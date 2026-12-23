@@ -25,7 +25,8 @@
             </div>
           </template>
           <div v-if="reloadWaiting" :class="$style.reload">
-            <div class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
+            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press the refresh button by the item filter list, then reload here.</div>
+            <div v-else class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" @click="store.reloadInGame(true)">Reload now</WButton>
               <span v-if="config.reloadHotkey" class="flex items-center gap-1 text-xs w-dim">or press <WKbd :keys="config.reloadHotkey" /></span>
@@ -420,7 +421,7 @@ const allNotes = computed<Notice[]>(() => {
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
-  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. Open the editor and save again.' })
+  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Open the editor and save again.' })
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })

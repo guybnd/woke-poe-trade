@@ -1,4 +1,4 @@
-import fnv1a from '@sindresorhus/fnv1a'
+import { fnv1a } from '../fnv1a.mjs'
 import type { BaseType, DropEntry, ShippedStat, Stat, StatGroup, StatOrGroup, StatMatcher, TranslationDict } from './interfaces'
 import { buildItemIndexes, buildStatIndexes } from './build-indexes'
 
@@ -132,7 +132,7 @@ function useItems (ndjson: string, indexNames: Uint32Array, indexRefNames: Uint3
 
   function commonFind (index: Uint32Array, prop: 'name' | 'refName') {
     return function (ns: BaseType['namespace'], name: string): BaseType[] | undefined {
-      let start = dataBinarySearch(index, Number(fnv1a(`${ns}::${name}`, { size: 32 })), 0, INDEX_WIDTH)
+      let start = dataBinarySearch(index, fnv1a(`${ns}::${name}`), 0, INDEX_WIDTH)
       if (start === -1) return undefined
       start = index[start * INDEX_WIDTH + 1]
       const out: BaseType[] = []
@@ -189,7 +189,7 @@ function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Ar
   const INDEX_WIDTH = 2
 
   STAT_BY_REF_V2 = function (ref: string) {
-    let start = dataBinarySearch(indexRef, Number(fnv1a(ref, { size: 32 })), 0, INDEX_WIDTH)
+    let start = dataBinarySearch(indexRef, fnv1a(ref), 0, INDEX_WIDTH)
     if (start === -1) return undefined
     start = indexRef[start * INDEX_WIDTH + 1]
     const end = ndjson.indexOf('\n', start)
@@ -197,7 +197,7 @@ function useStats (ndjson: string, indexRef: Uint32Array, indexMatcher: Uint32Ar
   }
 
   STAT_BY_MATCH_STR_V2 = function (matchStr: string) {
-    let start = dataBinarySearch(indexMatcher, Number(fnv1a(matchStr, { size: 32 })), 0, INDEX_WIDTH)
+    let start = dataBinarySearch(indexMatcher, fnv1a(matchStr), 0, INDEX_WIDTH)
     if (start === -1) return undefined
     start = indexMatcher[start * INDEX_WIDTH + 1]
     const end = ndjson.indexOf('\n', start)

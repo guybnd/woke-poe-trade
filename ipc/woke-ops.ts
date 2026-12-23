@@ -188,6 +188,8 @@ export interface WokeOps {
   'filter-list': Op<FilterDir, { dir: string, files: Json[] }>
   'filter-read': Op<FilterDir & { name: string, online?: boolean }, { text: string, mtime: number }>
   'filter-write': Op<FilterDir & { name: string, text: string }, { path: string, created: boolean }>
+  // The running game can't list this file yet; listed: it can now.
+  'filter-unlisted': Op<FilterDir & { name: string, listed?: boolean }, { unlisted: boolean }>
   'filter-folder': Op<FilterDir, void>
   'filter-sounds': Op<FilterDir, { files: Array<{ name: string, size: number }> }>
   'filter-sound-read': Op<FilterDir & { name: string }, { data: string, mime: string }>
@@ -231,14 +233,13 @@ export interface WokeOps {
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
-  // Restart with the setup window open again (its Game step).
-  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>
   'rollback-cancel': Op<NoArgs, WokeRollbackState>
   'rollback-undo-skip': Op<NoArgs, WokeRollbackState>
-  'setup-finish': Op<NoArgs, Ok>
+  // game: the one setup was for; the app restarts when it runs for the other.
+  'setup-finish': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, Ok>
   // The settings file once the overlay has saved what it holds (setup window).
   'config-fresh': Op<{ waitMs?: number } | NoArgs, string | null>
   'crash-pending': Op<NoArgs, WokePendingCrash | null>

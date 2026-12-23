@@ -20,6 +20,8 @@ export interface TradeSearchEntry {
   // When it was last opened (ms) and how often, for the Recent view and sorting.
   lastOpened?: number
   openCount?: number
+  // A ready-made one (levelling.ts): no league of its own, it always opens in yours.
+  preset?: true
 }
 
 // A folder is the `category` its searches share. This only adds its place in
@@ -43,6 +45,8 @@ export interface TradeSearchList {
   // The rail's picked view ("all", "pinned", "recent", "live", "folder:<name>") and the list's sort.
   view?: string
   sort?: SearchSort
+  // The ready-made Levelling folder was added (levelling.ts); removing it sticks.
+  levelling?: true
 }
 
 export interface TradeSearchesWidget extends Widget, TradeSearchList {

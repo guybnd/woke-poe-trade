@@ -6,7 +6,7 @@
 //
 // Kept apart from the boss tables so the tooltip can read quotes without
 // loading them.
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { forActiveGame } from '@/web/price-check/trade/poe2-trade'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'

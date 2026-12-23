@@ -288,13 +288,12 @@ test('the window can be dragged, resized, saved and put back', async ({ overlay,
   await expect(page.getByTestId('price-window-dock')).toHaveCount(0)
 })
 
-// Hiding the window starts a delayed chart redraw. A new check removes the chart first,
-// and the redraw then has nothing to measure: NaN in the svg, page errors.
+// The chart is drawn again by a check right after the window closed, with real numbers in it.
 test('a price check right after closing the window draws no broken chart', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.widget('price-check')
-  const chart = panel.locator('.apexcharts-canvas svg')
+  const chart = panel.getByTestId('week-line')
   // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
   await panel.getByTestId('ninja-verdict-live').click()
   // The poe.ninja card starts folded into the title bar; open it to draw the chart.
@@ -307,7 +306,7 @@ test('a price check right after closing the window draws no broken chart', async
   await overlay.copyItem('items/currency-divine.txt')
   await panel.getByTestId('ninja-verdict-live').click()
   await expect(chart).toBeVisible()
-  await expect(chart).toHaveAttribute('width', /^\d+(\.\d+)?$/)
+  await expect(chart.locator('path').first()).toHaveAttribute('d', /^M0,[\d.]+( C[\d., ]+)+ L100,100 L0,100 Z$/)
 })
 
 test('rare: roll presets search with the item\'s rolls', async ({ overlay, fakeApp }) => {

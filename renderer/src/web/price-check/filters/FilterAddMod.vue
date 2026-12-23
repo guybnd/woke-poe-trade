@@ -52,13 +52,13 @@
         <div v-if="isWeighted(g.type) && signedIn !== true" class="w-add-ghint" data-weight-signin>
           Weighted sums only search while you are signed in to pathofexile.com in Woke (Net worth settings, Stash reader).
         </div>
-        <AddModSearch v-if="groups.length > 1" :map="map" :category="category" :item="item"
+        <AddModSearch v-if="groups.length > 1" :map="map" :category="category" :item="item" :have="have" :picked="picked"
           placeholder="Add a mod to this group…" @add="add($event, g)" />
       </div>
     </template>
     <div class="w-add-main">
       <!-- With several groups each has its own add line (the first too), so this one goes. -->
-      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" :category="category" :item="item" @add="add($event, groups[0])" />
+      <AddModSearch v-if="groups.length === 1" class="w-add-main-search" :map="map" :category="category" :item="item" :have="have" :picked="picked" @add="add($event, groups[0])" />
       <button type="button" class="w-add-newgroup" data-add-group
         title="Another group, like the trade site's: Not, Count, Weighted sum…"
         @click="newGroup">+ group</button>
@@ -69,20 +69,24 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { STAT_BY_REF_V2 } from '@/assets/data'
-import type { ItemCategory } from '@/parser'
-import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, ItemFilters } from './interfaces'
+import type { ItemCategory, ParsedItem } from '@/parser'
+import type { AddedGroup, AddedGroupType, AddedMod, AddedModKind, FilterOrGroup, ItemFilters } from './interfaces'
 import { ADD_KINDS, AddHit, addedModFrom } from '@/web/woke/price-insight/add-mod-search'
-import { augmentTip, type AugmentItem } from '@/web/woke/price-insight/augment-runes'
+import { augmentTip } from '@/web/woke/price-insight/augment-runes'
 import { GROUP_TYPES, addGroup, addedGroupsOf, addedShown, ensureGroups, groupOfMod, groupTypeInfo, hasGroupRange, isWeighted, removeGroup } from './added-groups'
 import { hostRequest } from '@/web/woke/shared/host'
 import AddModSearch from './AddModSearch.vue'
 
 // category: the item's, to pick a stat's local or global version.
 // item: its base too, so Augment lines fit a shield's kind (targe, tower, crest).
-const props = defineProps<{ filters: ItemFilters, map?: boolean, category?: ItemCategory, item?: AugmentItem }>()
+const props = defineProps<{ filters: ItemFilters, map?: boolean, category?: ItemCategory, item?: ParsedItem, stats?: readonly FilterOrGroup[] }>()
 
 const root = shallowRef<HTMLElement>()
 const mods = computed(() => props.filters.addedMods ?? [])
+// What the search has already, for the empty box's list: the item's own rows and the added ones.
+const own = computed(() => (props.stats ?? []).flatMap(s => s.group ? s.stats : [s]))
+const have = computed(() => [...own.value.map(s => s.statRef), ...mods.value.map(m => m.statRef)])
+const picked = computed(() => [...own.value.filter(s => !s.disabled).map(s => s.statRef), ...mods.value.filter(m => !m.disabled).map(m => m.statRef)])
 const groups = computed(() => addedGroupsOf(props.filters))
 const menuFor = ref<number | null>(null)
 // "+ group" with nothing added yet opens the first group's menu instead of
@@ -305,6 +309,7 @@ watch(weightedCount, async (n, was) => {
 .w-add-chips button.none { opacity: .4; }
 .w-add-opt { display: flex; align-items: baseline; gap: 8px; padding: 3px 8px; cursor: pointer; }
 .w-add-opt-text { flex: 1; min-width: 0; }
+.w-add-opt-build { flex: none; align-self: center; font-size: max(var(--w-fs-xs), .7em); color: var(--w-accent); }
 .w-add-opt-kind { flex: none; font-size: max(var(--w-fs-xs), .7em); color: var(--w-dim); }
 /* A rune or soul core found by its name: its icon, its name lit, then the line it gives. */
 .w-add-opt-icon { width: 1.5em; height: 1.5em; flex: none; align-self: center; object-fit: contain; }
