@@ -54,6 +54,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'rare-jewels-meta-group': 'meta-tag',
   'runeshape-scan-area': 'scan-area',
   'loot-chancing-bases': 'loot-chancing',
+  'loot-chancing-chase': 'loot-chancing',
   'regex-library-poe2-list': 'generate',
   'loot-always-show-pin': 'loot-pin',
   'loot-kept-in-divines-poe2': 'section-ruler',
