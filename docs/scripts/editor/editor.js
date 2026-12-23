@@ -485,14 +485,11 @@ function review () {
 }
 const sentNote = () => sent && sent.state !== 'live' ? `Sent ${new Date(sent.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Not live yet.` : ''
 
-let comments = null
 async function sendAll () {
   const note = (words, bad) => { $('send-note').textContent = words; $('send-note').className = bad ? 'bad' : '' }
   $('send').disabled = true
   note('Sending...')
   const list = changesOf(live, now)
-  // Asked for while the click still counts as one.
-  const anchor = comments && await comments.anchorFor($('done')).catch(() => null)
   try {
     clearTimeout(timer)
     await flush()
@@ -505,14 +502,7 @@ async function sendAll () {
     $('send').disabled = false
     return
   }
-  try {
-    if (!anchor) throw new Error('comments unavailable')
-    await comments.sendToClaude({ anchor, text: `Put my website edits live: ${list.length} ${list.length === 1 ? 'change' : 'changes'}, ${list.filter(c => c.type === 'deleted').length} deleted.` })
-    note('Sent. You get a message once it is live.')
-  } catch (e) {
-    console.error(e)
-    note('Saved. Write "website edits sent" in the thread to start it.', true)
-  }
+  note('Sent. It starts within the hour, or at once if you write "go" in the thread.')
 }
 
 // ---- Start ----
@@ -550,7 +540,6 @@ if (!db) {
   clearTimeout(slow)
   notice('Edits can\'t be saved here. Open this page signed in to claude.ai.')
 } else {
-  window.claude.use('comments').then(c => { comments = c })
   db.collection('sent').onSnapshot((s) => { sent = s.docs.map(d => d.data()).sort((a, b) => a.at < b.at ? -1 : 1).at(-1) ?? null }, () => {})
   // This page's own saves come back as well, sometimes one behind: once it is
   // open, only what the store still says a moment later counts.
