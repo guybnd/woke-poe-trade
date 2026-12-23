@@ -37,6 +37,8 @@ type Row = [number, number, number, NodeKind, string, string[], number[], string
 
 export interface SpriteSheet {
   url: string
+  // Drawn when `url` doesn't load, where it can't be told from `url` itself.
+  spare?: string
   coords: Record<string, [number, number, number, number]>
 }
 

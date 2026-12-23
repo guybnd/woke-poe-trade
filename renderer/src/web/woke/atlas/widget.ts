@@ -73,12 +73,28 @@ export function useAtlasData (url: string) {
     atlasDataError.value = ''
     // Off the startup path: reading the cache parses a large JSON.
     whenIdle(() => {
-      perfTimeAsync('Atlas: load tree data', load(target)).catch((err: Error) => {
+      perfTimeAsync('Atlas: load tree data', load(target)).catch(async (err: Error) => {
+        if (target === DEFAULT_ATLAS_DATA_URL && await showSpare(target)) return
         if (loadingUrl === target) atlasDataError.value = err.message
       })
     })
   }
   return { atlasData, atlasDataError, atlasTree, atlasTreeError }
+}
+
+// Nothing cached and the download failed: the tree the app ships. Not saved as
+// the cache, so the next start downloads again. Only for GGG's own address: a
+// mistyped one in the settings still says it failed.
+async function showSpare (target: string): Promise<boolean> {
+  try {
+    const { nodes, tree } = await (await import('./atlas-tree')).loadSpareTree()
+    if (loadingUrl !== target) return true
+    atlasData.value = nodes
+    atlasTree.value = tree
+    return true
+  } catch {
+    return false
+  }
 }
 
 // The loaded data, without starting a load.
