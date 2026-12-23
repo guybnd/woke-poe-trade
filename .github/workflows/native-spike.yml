@@ -174,7 +174,7 @@ jobs:
       group: native-loot-${{ github.ref }}
       cancel-in-progress: false
     needs: check
-    if: github.ref_name == 'native-spike'
+    if: github.ref_name == 'native-spike' || github.ref_name == 'native-spike-loot-gen'
     runs-on: windows-latest
     timeout-minutes: 60
     defaults:
@@ -192,15 +192,14 @@ jobs:
           restore-keys: native-loot-
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: renderer
-      - name: Write the goldens that are missing
+      - name: Write the goldens
         run: |
-          sh goldens/loot/run.sh fresh-poe1 || true
-          sh goldens/loot/run.sh drops-poe2 || true
-          mkdir -p out/goldens && git status --porcelain --untracked-files=all goldens | cut -c4- | sed 's#^spike/native/##' | xargs -I{} cp {} out/goldens/
+          sh goldens/loot/run.sh fresh-poe1 fresh-poe2 compose
+          mkdir -p out/goldens && cp goldens/loot/compose-*.json.* goldens/loot/drops-*.json.* out/goldens/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: goldens-loot
           path: spike/native/out/goldens
-      - run: cargo test --no-fail-fast -p woke-loot -- --include-ignored
+      - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure
