@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1135
 title: 'Price check redesign: god-tier UI/UX proposal (pick page)'
-status: Proposed
+status: Grooming
 priority: Medium
 effort: M
 assignee: unassigned
@@ -10,7 +10,7 @@ tags:
   - ui
   - design
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Engine
 type: spike
 history:
   - type: activity
@@ -48,59 +48,22 @@ history:
       - timestamp: '2026-12-21T16:12:18.828Z'
         message: Reading WOKEPOET-1135
         type: tool
-        data:
-          toolName: mcp__event-horizon__get_ticket
-          parameters:
-            ticketId: WOKEPOET-1135
       - timestamp: '2026-12-21T16:12:18.952Z'
         message: Checking the laws
         type: tool
-        data:
-          toolName: mcp__event-horizon__laws
-          parameters:
-            action: list
       - timestamp: '2026-12-21T16:12:23.494Z'
         message: Reading its instructions
         type: tool
-        data:
-          toolName: mcp__event-horizon__read_skill
-          parameters:
-            module: artifacts
       - timestamp: '2026-12-21T16:12:24.658Z'
         message: >-
           Running: cd /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135;
           ls renderer/src/we...
         type: tool
-        data:
-          toolName: Bash
-          parameters:
-            command: >-
-              cd /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135; ls
-              renderer/src/web/price-check testing testing/e2e | head -120; grep
-              -ril "price.check" testing/e2e --include=*.spec.ts | head -30; ls
-              .docs/design/screens 2>/dev/null; ls testing/e2e/*shot*
-              testing/*shot* scripts 2>/dev/null | head -60
-            description: 'List price check source, e2e specs and screenshot tooling'
       - timestamp: '2026-12-21T16:12:29.093Z'
         message: >-
           Running: cd /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135;
           cd renderer/src/we...
         type: tool
-        data:
-          toolName: Bash
-          parameters:
-            command: >-
-              cd /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135; cd
-              renderer/src/web/price-check; wc -l *.vue filters/*.vue
-              trade/*.vue related-items/*.vue price-prediction/*.vue
-              2>/dev/null; cd
-              /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135/testing;
-              sed -n 1,80p e2e/poe2-price-check.spec.ts; grep -n
-              "shot\|screenshot" e2e/landing-shots.spec.ts | head; ls fixtures |
-              head; pgrep -af PathOfExile | head -2; ls node_modules
-              ../renderer/node_modules ../main/node_modules 2>/dev/null | head
-              -5
-            description: Survey price check files and fake-game screenshot setup
       - timestamp: '2026-12-21T16:12:31.823Z'
         message: >-
           Running: cd /home/guy/work/.eh-worktrees/woke-poe-trade-WOKEPOET-1135;
@@ -399,32 +362,105 @@ history:
       Asked the user: The problem numbers are now on the screenshots. Which
       price check redesign do you want?
     id: a-2026-12-21t16-27-45-698z
-prompt:
-  kind: review
+  - type: activity
+    user: User
+    date: '2026-12-23T08:37:55.261Z'
+    comment: >-
+      Requested changes on the proposal (revision 4): archive this it was a
+      test. Moved Proposed -> Grooming.
+    id: a-2026-12-23t08-37-55-261z
+  - type: status_change
+    from: Proposed
+    to: Grooming
+    user: User
+    date: '2026-12-23T08:37:55.275Z'
+  - type: comment
+    user: Orchestrator
+    date: '2026-12-23T08:37:55.377Z'
+    comment: >-
+      Message from the Overseer:
+
+
+      **Artifact review: changes requested on revision 4** of "Price check
+      redesign: pick a direction (numbered screenshots)" on WOKEPOET-1135.
+
+
+      The user's picks (1):
+
+      - **t4** 1. Which layout? None, see my comment (their comment: keep as
+      is.)
+
+
+      New notes (1):
+
+      - **t3** ("e row you point at" at `div:nth-of-type(6) > h3`): only if it s
+      selected. i dont want the layoout to jitter when i mouse through it
+
+
+      Read them with `get_artifact_feedback`. Answer each with
+      `reply_artifact_thread` (say what you changed, or why not), and when you
+      publish the next revision pass the ids you fixed as `publish_artifact`'s
+      `addresses`.
+
+
+      The user also said: archive this it was a test
+
+
+      When you revise the page, change only what the notes ask. Keep every
+      in-page choice (data-eh-decision) with the same question and option names,
+      picked or not: their picks so far carry over to it by name. Do not settle
+      one for them. Publish with a note saying what changed.
+    id: c-2026-12-23t08-37-55-377z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:38:09.678Z'
+    comment: >-
+      User said this ticket was a test and asked to archive it. Not republished.
+      Replied to threads t3 and t4. My archive tool is blocked by a permission
+      rule, so someone with access must archive it. No code changed; the
+      temporary capture spec and fetched icons were removed from the worktree.
+      WOKEPOET-1136 (cut-off "Merchant only" label) stays in Backlog.
+    id: a-2026-12-23t08-38-09-678z
+prompt: null
+promptAnswer:
   ask: >-
     The problem numbers are now on the screenshots. Which price check redesign
     do you want?
-  why: Nothing gets built until you pick a layout and a mod row style.
-  recommendation: 'A: prices on top, same width, with one-line mod rows.'
-  tldr: >-
-    Numbers 1-5 now mark each problem on today's screenshots, on the same dark
-    page. A puts the cheapest real listings on top, B is side by side, C is a
-    small glance card.
-  options:
-    - 'A, one-line mods'
-    - 'B, side by side'
-    - 'C, glance card'
-  raisedBy: operator
-  raisedAt: '2026-12-21T16:27:45.698Z'
-  raisedAtStatus: Proposed
-  artifact:
-    ticketId: WOKEPOET-1135
-    rev: 4
-    name: redesign
-  revisedFrom:
-    ask: The page is dark now. Which price check redesign do you want?
-    at: '2026-12-21T16:23:50.001Z'
-promptAnswer: null
+  choice: archive this it was a test
+  at: '2026-12-23T08:37:55.261Z'
+  passive: false
+  decision: changes
+  route: operator
+  delivery: delivered
+  message: >-
+    **Artifact review: changes requested on revision 4** of "Price check
+    redesign: pick a direction (numbered screenshots)" on WOKEPOET-1135.
+
+
+    The user's picks (1):
+
+    - **t4** 1. Which layout? None, see my comment (their comment: keep as is.)
+
+
+    New notes (1):
+
+    - **t3** ("e row you point at" at `div:nth-of-type(6) > h3`): only if it s
+    selected. i dont want the layoout to jitter when i mouse through it
+
+
+    Read them with `get_artifact_feedback`. Answer each with
+    `reply_artifact_thread` (say what you changed, or why not), and when you
+    publish the next revision pass the ids you fixed as `publish_artifact`'s
+    `addresses`.
+
+
+    The user also said: archive this it was a test
+
+
+    When you revise the page, change only what the notes ask. Keep every in-page
+    choice (data-eh-decision) with the same question and option names, picked or
+    not: their picks so far carry over to it by name. Do not settle one for
+    them. Publish with a note saying what changed.
 operatorSpendBaseUSD: 0
 operator:
   sessionId: 9de577b5-df09-43a0-a364-7dcfa4818871
@@ -479,12 +515,18 @@ milestone:
   at: '2026-12-21T16:22:46.892Z'
 needsAction: null
 tokenMetadata:
-  inputTokens: 5803574
-  outputTokens: 36862
-  costUSD: 1.883774
+  inputTokens: 6407199
+  outputTokens: 38315
+  costUSD: 2.74695
   costIsEstimated: true
-  cacheReadTokens: 5606598
-  cacheCreationTokens: 196894
+  cacheReadTokens: 6008096
+  cacheCreationTokens: 399015
+proposalBrief:
+  tldr: >-
+    Numbers 1-5 now mark each problem on today's screenshots, on the same dark
+    page. A puts the cheapest real listings on top, B is side by side, C is a
+    small glance card.
+  recommendation: 'A: prices on top, same width, with one-line mod rows.'
 ---
 > **TL;DR:** Guy: "can you look how the price check tool looks like today and propose me a new redesign that would be god tier UI UX". Design only: capture today's price check, then deliver a pick page with redesign options. No code until Guy picks.
 

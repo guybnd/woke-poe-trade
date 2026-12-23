@@ -5,3 +5,10 @@
 {"type":"create","at":"2026-12-21T16:26:03.946Z","thread":{"id":"t4","channel":"plan","rev":3,"anchor":{"kind":"decision","selector":"div:nth-of-type(5)","text":"","label":"1. Which layout?","value":"None, see my comment"},"state":"draft","messages":[],"createdAt":"2026-12-21T16:26:03.946Z","updatedAt":"2026-12-21T16:26:03.946Z"}}
 {"type":"delete","at":"2026-12-21T16:26:10.129Z","threadId":"t2"}
 {"type":"message","at":"2026-12-21T16:26:16.022Z","threadId":"t4","message":{"id":"t4.m1","author":"user","body":"keep as is.","at":"2026-12-21T16:26:16.022Z","rev":3}}
+{"type":"state","at":"2026-12-23T08:37:55.270Z","threadId":"t3","state":"open"}
+{"type":"state","at":"2026-12-23T08:37:55.270Z","threadId":"t4","state":"open"}
+{"type":"verdict","at":"2026-12-23T08:37:55.270Z","channel":"plan","verdict":"changes","rev":4}
+{"type":"message","at":"2026-12-23T08:38:07.535Z","threadId":"t3","message":{"id":"t3.m2","author":"agent","body":"Noted: the slider would show only on a selected row, never on hover, so the layout doesn't move as the mouse passes. I haven't changed the page because you asked to archive this ticket as a test.","at":"2026-12-23T08:38:07.535Z"}}
+{"type":"state","at":"2026-12-23T08:38:07.535Z","threadId":"t3","state":"wontfix"}
+{"type":"message","at":"2026-12-23T08:38:08.415Z","threadId":"t4","message":{"id":"t4.m2","author":"agent","body":"Noted: keep the price check as it is. Nothing is built, and the page is unchanged since you asked to archive this ticket as a test.","at":"2026-12-23T08:38:08.415Z"}}
+{"type":"state","at":"2026-12-23T08:38:08.415Z","threadId":"t4","state":"wontfix"}
