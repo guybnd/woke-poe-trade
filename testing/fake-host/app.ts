@@ -21,6 +21,7 @@ import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
 import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
+import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
 import type { AppUpdater } from '../../main/src/AppUpdater'
@@ -247,6 +248,9 @@ export class FakeApp {
     fs.writeFileSync(this.configPath(), JSON.stringify(config, null, 2))
     startConfigOver()
   }
+
+  // No prices kept from the test before.
+  async clearMarket () { await clearMarketStore() }
 
   unmockedRequests () { return this.requests.filter(r => !r.mocked) }
 
