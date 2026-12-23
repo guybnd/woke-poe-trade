@@ -3,6 +3,9 @@ import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { FIXTURES } from './game-data'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
+import { settleDoc } from '@/web/woke/loot-filter/match'
+import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
 export const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'] as const
 export type Level = typeof LEVELS[number]
@@ -21,6 +24,16 @@ function gz (name: string): string {
 
 export function neverSink (level: Level = '1-REGULAR'): string {
   return gz(level)
+}
+
+// The parsed filter, parsed once and shared by a file's tests: only for
+// reading and walking items, never for a test that edits it (parseFilterCopy
+// is for those).
+const docs = new Map<Level, FilterDoc>()
+export function neverSinkDoc (level: Level = '1-REGULAR'): FilterDoc {
+  let doc = docs.get(level)
+  if (!doc) docs.set(level, doc = settleDoc(parseFilter(neverSink(level))))
+  return doc
 }
 
 // A styled copy, which differs from the default in its actions.

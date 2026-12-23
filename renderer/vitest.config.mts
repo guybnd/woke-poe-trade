@@ -10,6 +10,17 @@ function localWorkers (fallback: number) {
   return Number(process.env.WOKE_TEST_WORKERS) || fallback
 }
 
+// What the app loads alongside these modules, added to the module itself: a
+// test that imports one (through anything) gets it with its data in, and the
+// tests that don't (most of them) spend no time on it.
+const LOADED_WITH = [
+  // The loot filter's own base ranks load with the filter in the app; tests
+  // read them straight away.
+  { file: '/src/web/woke/loot-filter/base-ranks.ts', add: 'await loadBaseRanks()' },
+  // What's new lines from tab-bar/news/<branch>.ts, as main.ts adds them.
+  { file: '/src/web/woke/tab-bar/news.ts', add: "await import('./news-files')" }
+]
+
 export default defineConfig({
   // Data files load from `/data/...` (public/). The fetch shim in
   // test/setup/env.ts reads them; this resolves the dynamic imports.
@@ -22,6 +33,13 @@ export default defineConfig({
       // Images and other files the app serves from public/ (/images/...): only
       // `vitest related` (pull requests, ci-scope) reaches the pages using them.
       if (/^\/[^/]/.test(id) && fs.statSync(path.join(__dirname, 'public', id), { throwIfNoEntry: false })?.isFile()) return path.join(__dirname, 'public', id)
+    }
+  }, {
+    name: 'woke-test-loaded-with',
+    enforce: 'pre',
+    transform (code, id) {
+      const hit = LOADED_WITH.find(l => id.split('?')[0].replace(/\\/g, '/').endsWith(l.file))
+      if (hit) return { code: `${code}\n${hit.add}\n`, map: null }
     }
   }],
   resolve: {

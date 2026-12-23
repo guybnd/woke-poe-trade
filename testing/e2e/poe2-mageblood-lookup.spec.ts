@@ -3,7 +3,7 @@
 // 3 grid of flask art whose last tile holds the extra copies and the "any
 // legacy" switch. A real belt: the Topaz x2 + Bismuth x2 listing.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressButton } from './harness'
 import type { Overlay } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -26,7 +26,7 @@ async function fakeTrade2 (page: Page): Promise<() => any[]> {
 // Searches again when the lookup changed (a first search may run on its own).
 async function search (panel: ReturnType<Overlay['widget']>) {
   const btn = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await btn.isVisible()) await btn.click()
+  if (await btn.isVisible()) await pressButton(btn)
 }
 
 // The last search's count groups, as "min/max legacy-filters".

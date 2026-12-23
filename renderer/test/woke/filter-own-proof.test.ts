@@ -17,7 +17,7 @@ import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import type { ComposeInput } from '@/web/woke/loot-filter/compose'
-import { matchItem, byBase } from '@/web/woke/loot-filter/match'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import type { MatchResult } from '@/web/woke/loot-filter/match'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
@@ -79,7 +79,7 @@ function ours (kind: Prices, ownBase = true, net = true, mapFrom = 1): FilterDoc
   p.currency.on = true
   p.currency.mapFrom = mapFrom
   p.weights.on = true
-  return composeFilter(neverSink(LEVEL), {
+  return settleDoc(composeFilter(neverSink(LEVEL), {
     presets: normalizePresets(p),
     rules: [],
     edits: [],
@@ -95,7 +95,7 @@ function ours (kind: Prices, ownBase = true, net = true, mapFrom = 1): FilterDoc
     own: ownTables.value,
     ids,
     ownBase
-  } as ComposeInput).doc
+  } as ComposeInput).doc)
 }
 
 export interface Row {
@@ -116,13 +116,10 @@ const look = (m: MatchResult): Look => lookOf(m.actions, m.visibility, m.final?.
 const loud = (l: Look) => l.shown && (l.sound || l.beam)
 
 function walk (doc: FilterDoc, ns: FilterDoc, today: FilterDoc, sample: ProofItem[], area: number): Row[] {
-  const a = byBase(doc)
-  const b = byBase(ns)
-  const c = byBase(today)
   return sample.map(x => {
-    const mo = matchItem(a(x.facts), x.facts, { brief: true })
-    const mn = matchItem(b(x.facts), x.facts, { brief: true })
-    const mt = matchItem(c(x.facts), x.facts, { brief: true })
+    const mo = matchItem(doc, x.facts, { brief: true })
+    const mn = matchItem(ns, x.facts, { brief: true })
+    const mt = matchItem(today, x.facts, { brief: true })
     return {
       label: x.label,
       group: x.group,
@@ -160,7 +157,7 @@ beforeAll(async () => {
     await m.loadAffixTable()
     if (m.affixTable.value) ids = m.idGroups(m.affixTable.value, DEFAULT_SEED, defaultPresets().weights.mult)
   } catch {}
-  nsDoc = parseFilter(neverSink(LEVEL))
+  nsDoc = settleDoc(parseFilter(neverSink(LEVEL)))
   const samples = AREAS.map(area => ({ area, items: catalog(area, nsDoc) }))
   const nsRules = nsDoc.blocks.filter(b => !b.disabled && b.visibility !== 'Hide')
   const ruleItems: ProofItem[] = []

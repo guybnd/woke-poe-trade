@@ -3,7 +3,7 @@
 // searches any copy of the mod; pressed again, fractured copies only.
 // Tooltip lines does the same with its "fractured" chip
 // (price-check-poe-mode.spec.ts). Checked on a PoE 1 and a PoE 2 item.
-import { test, expect, fixtureText } from './harness'
+import { test, expect, fixtureText, pressSearch } from './harness'
 
 // The Rows layout (the default is Tooltip lines).
 const rows = (config: any) => {
@@ -24,7 +24,7 @@ test('PoE 1, Standard: the fractured tag switches the fracture, not the row', as
   // Still ticked: only the fracture went.
   await expect(row.locator('.w-pc-check .fa-check-square')).toBeVisible()
   const searches = () => fakeApp.requests.filter(r => r.url.includes('/api/trade/search'))
-  await win.locator('.btn.w-pc-primary').dispatchEvent('click')
+  await pressSearch(win)
   await expect.poll(() => searches().length).toBeGreaterThan(0)
   const body = searches().at(-1)!.body
   expect(body).toContain('explicit.stat_')

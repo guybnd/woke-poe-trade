@@ -1,7 +1,7 @@
 // One level chip on gear (Guy, 22-23 Dec): its label switches it on and off, and a
 // small ⇄ swaps item level (at least) and level requirement (at most). No second chip.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const poeLook = (config: any) => {
@@ -25,7 +25,7 @@ async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => an
 }
 
 async function search (page: Page) {
-  await page.locator('#price-window').getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(page.locator('#price-window'))
 }
 
 for (const game of ['poe1', 'poe2'] as const) {
