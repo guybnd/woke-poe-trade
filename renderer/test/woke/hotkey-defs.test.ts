@@ -79,7 +79,8 @@ async function start (game: Game) {
     C.updateConfig(c)
     return C.getConfigForHost().shortcuts
   }
-  return { defaults, allOn, registered, fields: hotkeyFields, fieldKey }
+  const reload = (c: Config) => C.upgradedConfig(JSON.stringify(c))!
+  return { defaults, allOn, registered, reload, fields: hotkeyFields, fieldKey }
 }
 
 // Every tool key set, to its own name ("woke-lab.hotkeyOverlay").
@@ -97,7 +98,7 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-campaign': ['hotkeyCard', 'hotkeyNext', 'hotkeyPrev'],
   'woke-run-timer': ['hotkeyPause', 'hotkeySplits'],
   'woke-trade': ['stepHotkey', 'busyHotkey', 'skipHotkey'],
-  'woke-net-worth': ['hotkey', 'listedHotkey', 'runHotkey'],
+  'woke-net-worth': ['hotkey', 'listedHotkey'],
   'woke-pob-builds': ['treeHotkey']
 }
 function everyKey (): Config {
@@ -164,11 +165,20 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(off(c).filter(k => !off(everyKey()).includes(k))).toEqual(['woke-session-story.chipKey'])
     })
 
-    it('a key left unset registers nothing, but for the two with a default', () => {
+    it('a key left unset registers nothing, but for the one with a default', () => {
       const c = everyKey()
       for (const w of c.widgets as unknown as AnyWidget[]) for (const p of KEY_PROPS[w.wmType] ?? []) w[p] = undefined
       const tools = g.registered(c).slice(g.registered({ ...c, widgets: c.widgets.slice(0, 3), woke: { setupDone: true, off: ['map-mods'] } } as Config).length)
-      expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T', 'Alt + H'] : [])
+      expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T'] : [])
+    })
+
+    it('the key that held items for a run is dropped from saved settings', async () => {
+      const c = await g.allOn()
+      Object.assign(c.widgets.find(w => w.wmType === 'woke-net-worth')!, { hotkey: 'Ctrl + Alt + N', runHotkey: 'Ctrl + Alt + J' })
+      const loaded = g.reload(c)
+      expect(JSON.stringify(loaded)).not.toContain('Ctrl + Alt + J')
+      expect(g.registered(loaded).map(s => s.shortcut)).toContain('Ctrl + Alt + N')
+      expect(g.registered(loaded).map(s => s.shortcut)).not.toContain('Alt + H')
     })
 
     it('the price check that stays open keeps a plain Ctrl held for the copy, never Alt or Shift', () => {

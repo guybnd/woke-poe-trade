@@ -359,6 +359,9 @@ function upgradeConfig (_config: Config): Config {
   for (const w of config.widgets) {
     if (w.wmType === MEGALO_TYPE && w.wmFlags.includes('menu::skip')) w.wmFlags = w.wmFlags.filter((f: string) => f !== 'menu::skip')
   }
+  // woke: Net worth's key to add the hovered item to a run is gone. It would
+  // still count as taken when a tool below looks for a free one.
+  for (const w of config.widgets) if (w.wmType === 'woke-net-worth') delete w.runHotkey
   // woke: the search hotkey. A key you already use elsewhere isn't taken over.
   {
     const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])

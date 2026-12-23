@@ -394,7 +394,7 @@ const shownOf = (r: CampaignRun) => shown.value.history.find(x => x.id === r.id)
 const cmp = computed(() => R.value.comparisonRun(shown.value))
 const pb = computed(() => R.value.personalBest(shown.value.history))
 const pbTotal = computed(() => pb.value ? R.value.runTotal(pb.value) : null)
-const sob = computed(() => R.value.sumOfBest(shown.value.history))
+const sob = computed(() => R.value.sumOfBestNow(shown.value))
 const rows = computed(() => R.value.splitRows(shown.value.run, cmp.value, shown.value.history, now.value))
 const cmpApprox = computed(() => isApprox(cmp.value, leave.value))
 const approxTitle = 'Timed before town and AFK time were kept: this still has them in'

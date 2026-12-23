@@ -123,7 +123,7 @@ const STATS = runStats({
 })
 
 export const {
-  runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest,
+  runTotal, segmentMs, isComplete, isCleanRun, personalBest, comparisonRun, bestSegments, sumOfBest, sumOfBestNow,
   endRun, startRun, splitRows
 } = STATS
 const saveToHistory = STATS.saveToHistory
@@ -233,6 +233,6 @@ export const POE2_RUN_RULES: RunRules = {
   isComplete,
   personalBest,
   comparisonRun,
-  sumOfBest,
+  sumOfBestNow,
   splitRows
 }

@@ -34,7 +34,6 @@ exports[`tool hotkeys in poe1 > lists these in Settings, in this order 1`] = `
   "16-skipHotkey | woke-trade.skipHotkey | Trade: skip to the next offer | Trades | trade",
   "17-hotkey | woke-net-worth.hotkey | Net worth: show / hide | Net worth | net-worth",
   "17-listedHotkey | woke-net-worth.listedHotkey | Net worth: open your Faustus listings | Net worth | net-worth",
-  "17-runHotkey | woke-net-worth.runHotkey | Net worth: add the hovered item to the run going | Net worth | net-worth",
   "18-treeHotkey | woke-pob-builds.treeHotkey | Draw the build (or atlas strategy) on the game's tree | PoB builds | builds",
 ]
 `;
@@ -70,7 +69,6 @@ exports[`tool hotkeys in poe1 > registers these, in this order 1`] = `
   "woke-trade.skipHotkey | trigger-event | woke-trade:16:skip",
   "woke-net-worth.hotkey | trigger-event | woke-net-worth:17 | keep | focus",
   "woke-net-worth.listedHotkey | trigger-event | woke-net-worth:17:listed | keep | focus",
-  "woke-net-worth.runHotkey | copy-item | woke-net-worth-run-hold",
 ]
 `;
 

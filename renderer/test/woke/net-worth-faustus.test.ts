@@ -92,7 +92,7 @@ describe('outside the stash', () => {
 const held = (id: string, name: string, at: number, unitChaos: number, extra: Partial<HeldItem> = {}): HeldItem =>
   ({ id, key: name, name, icon: '', count: 1, unitChaos, at, tallyAdded: 0, ...extra })
 
-describe('held outside the stash (the run hotkey)', () => {
+describe('held outside the stash (saved runs)', () => {
   it('counts until the stash, a listing or a sale shows it', () => {
     const h = held('h', 'The Dark Seer', T0 + M, 800)
     expect(outsideTotals(run({ held: [h] }), [], RATES).heldChaos).toBe(800)
@@ -118,6 +118,12 @@ describe('held outside the stash (the run hotkey)', () => {
     const t16 = held('h', 'Cemetery Map', T0 + M, 20, { key: 'R:Cemetery Map|T16', base: 'Cemetery Map', mapTier: 16 })
     expect(outsideTotals(run({ held: [t16] }), [{ ...magic, mapTier: 14 }], RATES).heldChaos).toBe(20)
     expect(outsideTotals(run({ held: [t16] }), [magic], RATES).heldChaos).toBe(0)
+  })
+  it('a held Citadel map is taken by a sale of that boss map, not of a plain T16', () => {
+    const h = held('h', 'Baran Map (Tier 16)', T0 + M, 24, { key: 'R:Baran Map (Tier 16)', base: 'Baran Map (Tier 16)' })
+    const sale = (id: string, implicitMods: string[]): Sale => ({ id, at: T0 + 2 * M, name: 'Some Map', typeLine: 'Map (Tier 16)', baseType: 'Map (Tier 16)', frameType: 2, icon: '', stack: 1, price: { amount: 20, currency: 'chaos' }, tip: { implicitMods, explicitMods: ['Monsters Poison on Hit'] } })
+    expect(outsideTotals(run({ held: [h] }), [sale('plain', [])], RATES).heldChaos).toBe(24)
+    expect(outsideTotals(run({ held: [h] }), [sale('baran', ["Map contains Baran's Citadel"])], RATES).heldChaos).toBe(0)
   })
   it('a stack already in the stash when added doesn\'t take it', () => {
     const h = held('h', 'Reality Fragment', T0 + M, 50, { count: 2, tallyAdded: 3 })

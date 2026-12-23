@@ -99,9 +99,9 @@ Path of Exile is open. Run it from anywhere inside a clone or worktree.
   unit tests importing changed files (`vitest related`) and the fake-game specs
   `testing/e2e/scope.json` lists for the changed folders, plus a smoke set.
   Shared code (the UI kit, main, the overlay core, CI) runs everything, as
-  does `-Full`. Master runs everything every 2 hours, when something merged
-  since the last time (`gh workflow run test.yml --ref master` for one now). A
-  failure there opens an issue, "Master's full test run failed", which closes
+  does `-Full`. Master runs everything after a merge, at most every
+  2 hours, and later for the day's last merges (`gh workflow run test.yml
+  --ref master` for one now). A failure there opens an issue, "Master's full test run failed", which closes
   when a later run passes.
 - PoE 2-only files the spec map doesn't list (a `poe2` folder anywhere in the
   path, or a `poe2-*`, `build-poe2-*` or `refresh-poe2-*` file) run the specs
