@@ -1,67 +1,35 @@
 <template>
-  <input
-    @keyup="handleKeyup"
-    @keydown.prevent
+  <!-- Press a key to set it. Its value shows as the placeholder: nothing is typed here. -->
+  <input class="px-1 rounded bg-gray-900 font-poe text-center" :class="{ 'placeholder-red-400': !modelValue }"
     :placeholder="modelValue || t('settings.no_key')"
-    :class="{ 'placeholder-red-400': !modelValue }"
-    class="rounded bg-gray-900 px-1 text-center font-poe" />
+    @keydown.prevent @keyup.prevent.stop="take" />
 </template>
 
-<script lang="ts">
-import { defineComponent, PropType } from 'vue'
+<script setup lang="ts">
 import { useI18n } from '@/web/i18n'
 import { KeyToCode, hotkeyToString } from '@ipc/KeyToCode'
 
-export default defineComponent({
-  emits: ['update:modelValue'],
-  props: {
-    modelValue: {
-      type: String as PropType<string | null>,
-      default: null
-    },
-    noModKeys: {
-      type: Boolean,
-      default: false
-    },
-    required: {
-      type: Boolean,
-      default: false
-    }
-  },
-  setup (props, ctx) {
-    const { t } = useI18n()
+withDefaults(defineProps<{ modelValue?: string | null }>(), { modelValue: null })
+const emit = defineEmits<{ 'update:modelValue': [hotkey: string | null] }>()
+const { t } = useI18n()
 
-    return {
-      t,
-      handleKeyup (e: KeyboardEvent) {
-        e.preventDefault()
-        e.stopPropagation()
+// The key's name as the main process knows it: A, 7, F5, PageUp.
+function nameOf ({ code, key }: KeyboardEvent): string {
+  // Ctrl + Pause is a key of its own.
+  if (code === 'Pause' && key === 'Cancel') return 'Cancel'
+  return code.replace(/^(Key|Digit)/, '')
+}
 
-        if (e.code === 'Backspace') {
-          if (!props.required) {
-            ctx.emit('update:modelValue', null)
-          }
-          return
-        }
-
-        let { code, ctrlKey, shiftKey, altKey } = e
-
-        if (code.startsWith('Key')) {
-          code = code.slice('Key'.length)
-        } else if (code.startsWith('Digit')) {
-          code = code.slice('Digit'.length)
-        } else if (e.key === 'Cancel' && code === 'Pause') {
-          code = 'Cancel'
-        }
-
-        if ((KeyToCode as Record<string, number>)[code]) {
-          code = hotkeyToString([code], ctrlKey, shiftKey, altKey)
-          if (code.includes('F12')) return
-          if (props.noModKeys && code.includes('+')) return
-          ctx.emit('update:modelValue', code)
-        }
-      }
-    }
+function take (e: KeyboardEvent) {
+  if (e.code === 'Backspace') {
+    emit('update:modelValue', null)
+    return
   }
-})
+  const name = nameOf(e)
+  if (!(KeyToCode as Record<string, number>)[name]) return
+  const hotkey = hotkeyToString([name], e.ctrlKey, e.shiftKey, e.altKey)
+  // Windows keeps F12 for debuggers.
+  if (hotkey.includes('F12')) return
+  emit('update:modelValue', hotkey)
+}
 </script>

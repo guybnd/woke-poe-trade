@@ -78,53 +78,42 @@ export interface DbQuery {
   variant: string | undefined
 }
 
-// Where a row ends: it holds no nested objects.
-const rowEnd = (lines: string, at: number) => lines.indexOf('}', at) + 1
+/** `{ name: 'A' }` as a row's text starts: `{"name":"A",`. */
+const openRow = (fields: { name: string, variant?: string }) => `${JSON.stringify(fields).slice(0, -1)},`
 
-// The row with this name and variant (`undefined`: the row with no variant).
-export function findRow (db: PriceDatabase, query: DbQuery): { info: NinjaDenseInfo, slug: string } | null {
-  // NOTE: order of keys is important
-  const searchString = JSON.stringify({
-    name: query.name,
-    variant: query.variant,
-    chaos: 0
-  }).replace(':0}', ':')
-
-  for (const { ns, url, lines } of db) {
-    if (ns !== query.ns) continue
-    const at = lines.indexOf(searchString)
-    if (at !== -1) return { info: JSON.parse(lines.slice(at, rowEnd(lines, at))), slug: url }
-  }
-  return null
-}
-
-// woke: every variant of an item, for when only its name is known. Its row
-// with no variant isn't among them.
-export function findVariants (db: PriceDatabase, ns: string, name: string): NinjaDenseInfo[] {
-  const searchString = JSON.stringify({ name, variant: '' }).replace('""}', '"')
-  const out: NinjaDenseInfo[] = []
-  for (const { ns: rowNs, lines } of db) {
-    if (rowNs !== ns) continue
-    let at = lines.indexOf(searchString)
-    while (at !== -1) {
-      const end = rowEnd(lines, at)
-      out.push(JSON.parse(lines.slice(at, end)))
-      at = lines.indexOf(searchString, end)
+/** Every row of a namespace whose text starts with `start`, with its category's slug. A row holds no nested objects. */
+function * rowsStarting (db: PriceDatabase, ns: string, start: string): Generator<{ info: NinjaDenseInfo, slug: string }> {
+  for (const block of db) {
+    if (block.ns !== ns) continue
+    let from = block.lines.indexOf(start)
+    while (from !== -1) {
+      const end = block.lines.indexOf('}', from) + 1
+      yield { info: JSON.parse(block.lines.slice(from, end)), slug: block.url }
+      from = block.lines.indexOf(start, end)
     }
   }
-  return out
 }
 
-// woke: an item known only by name, as the loot filter's lists know it:
-// its plain row (currency, cards, fragments, all of PoE 2's exchange), else
-// its first variant, never a PoE 2 unique's Runemastered or Runeforged copy
-// while it has a row on its own base.
+/** The row of exactly this name and variant (`undefined`: the one without). poe.ninja writes the price right after them. */
+export function findRow (db: PriceDatabase, { ns, name, variant }: DbQuery): { info: NinjaDenseInfo, slug: string } | null {
+  return rowsStarting(db, ns, `${openRow({ name, variant })}"chaos":`).next().value ?? null
+}
+
+/** The rows of a name that has variants. A row without one isn't among them. */
+export function findVariants (db: PriceDatabase, ns: string, name: string): NinjaDenseInfo[] {
+  return Array.from(rowsStarting(db, ns, `${openRow({ name })}"variant":"`), found => found.info)
+}
+
+/** An item known only by name, as the loot filter's lists know it: its plain
+ *  row (currency, cards, fragments, all of PoE 2's exchange), else its first
+ *  variant, but not a PoE 2 unique's Runemastered or Runeforged copy while it
+ *  has a row on its own base. */
 export function findRowByName (db: PriceDatabase, ns: string, name: string): NinjaDenseInfo | null {
-  // Most names asked are in no block of `ns`: one search each says so.
-  const any = `${JSON.stringify({ name }).slice(0, -1)},`
-  if (!db.some(({ ns: rowNs, lines }) => rowNs === ns && lines.includes(any))) return null
+  // One search each for the many names that aren't priced.
+  const start = openRow({ name })
+  if (!db.some(block => block.ns === ns && block.lines.includes(start))) return null
   const plain = findRow(db, { ns, name, variant: undefined })
   if (plain) return plain.info
-  const rows = findVariants(db, ns, name)
-  return rows.find(r => !isRunicBase(r.variant)) ?? rows[0] ?? null
+  const variants = findVariants(db, ns, name)
+  return variants.find(row => !isRunicBase(row.variant)) ?? variants[0] ?? null
 }

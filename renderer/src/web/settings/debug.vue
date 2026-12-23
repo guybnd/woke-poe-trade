@@ -1,31 +1,24 @@
 <template>
   <div class="layout-column">
     <div class="p-2 shadow">
-      <ui-checkbox v-model="logKeys">{{ t('settings.debug_hotkeys') }}</ui-checkbox>
+      <UiCheckbox v-model="logKeys">{{ t('settings.debug_hotkeys') }}</UiCheckbox>
     </div>
-    <pre class="p-2 overflow-y-scroll flex-1">{{ logs }}</pre>
+    <pre class="flex-1 p-2 overflow-y-scroll">{{ logs }}</pre>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue'
+export default { name: 'settings.debug' }
+</script>
+
+<script setup lang="ts">
 import { useI18n } from '@/web/i18n'
-import UiCheckbox from '@/web/ui/UiCheckbox.vue'
-import { configProp, configModelValue } from './utils'
 import { Host } from '@/web/background/IPC'
+import UiCheckbox from '@/web/ui/UiCheckbox.vue'
+import { configModelValue, configProp } from './utils'
 
-export default defineComponent({
-  name: 'settings.debug',
-  components: { UiCheckbox },
-  props: configProp(),
-  setup (props) {
-    const { t } = useI18n()
-
-    return {
-      t,
-      logs: Host.logs,
-      logKeys: configModelValue(() => props.config, 'logKeys')
-    }
-  }
-})
+const props = defineProps(configProp())
+const { t } = useI18n()
+const { logs } = Host
+const logKeys = configModelValue(() => props.config, 'logKeys')
 </script>
