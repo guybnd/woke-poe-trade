@@ -150,6 +150,7 @@ import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
 import { isSocketBoxRow } from './socket-box'
+import { lookupsOf } from './util'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
@@ -215,9 +216,8 @@ export default defineComponent({
     }
     // An open split's total stays off while its parts are listed.
     const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
-    // PoE 2's Mageblood lookup and an item picker count as one more row each (poe2/mageblood.ts, pickers/pickers.ts).
-    // A picker with nothing picked searches nothing: not counted.
-    const lookups = () => [props.filters.mageblood, props.filters.picker?.picks.length ? props.filters.picker : undefined].filter(<T>(x: T | undefined): x is T => Boolean(x))
+    // PoE 2's Mageblood lookup and an item picker count as one more row each.
+    const lookups = () => lookupsOf(props.filters)
     const lookupOn = () => lookups().some(l => !l.disabled)
     let clearedLookup = false
     function toggleAll () {

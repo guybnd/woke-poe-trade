@@ -499,7 +499,7 @@ async function pobDir (deps: LinkDeps): Promise<string | undefined> {
   return dir || undefined
 }
 
-interface PobItemLike { rarity: string, name: string, base: string, sockets: string, implicits: string[], mods: string[], modKinds?: string[], implicitKinds?: string[], itemLevel?: number, corrupted?: boolean, influences?: string[], quality?: number, radius?: string }
+interface PobItemLike { rarity: string, name: string, base: string, sockets: string, implicits: string[], mods: string[], modKinds?: string[], implicitKinds?: string[], itemLevel?: number, corrupted?: boolean, twiceCorrupted?: boolean, sanctified?: boolean, influences?: string[], quality?: number, radius?: string }
 interface PobDetailsLike {
   className: string, ascendClassName: string, level: number | null, mainSkill: string, stats: Record<string, number>
   pantheonMajor: string, pantheonMinor: string, notes: string
@@ -519,6 +519,8 @@ function itemOut (i: PobItemLike) {
     quality: i.quality,
     influences: i.influences?.length ? i.influences : undefined,
     corrupted: i.corrupted || undefined,
+    twiceCorrupted: i.twiceCorrupted || undefined,
+    sanctified: i.sanctified || undefined,
     implicits: i.implicits.length ? i.implicits.map((m, n) => m + tag(i.implicitKinds, n)) : undefined,
     mods: i.mods.map((m, n) => m + tag(i.modKinds, n))
   }

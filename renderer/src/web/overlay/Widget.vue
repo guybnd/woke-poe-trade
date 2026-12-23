@@ -382,11 +382,13 @@ export default defineComponent({
       updatePosition(e)
       document.addEventListener('mousemove', updatePosition)
       document.addEventListener('mouseup', endMove)
+      window.addEventListener('blur', endMove)
 
       function endMove () {
         restoreWebviews()
         document.removeEventListener('mousemove', updatePosition)
         document.removeEventListener('mouseup', endMove)
+        window.removeEventListener('blur', endMove)
       }
     }
 

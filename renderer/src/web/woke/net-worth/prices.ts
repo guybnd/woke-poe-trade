@@ -14,7 +14,7 @@ import { isRunicBase, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
 import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant, shrineBeltQuery } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
-import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase } from './valuation'
+import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase, modKind } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
 
 interface Row { name?: string, chaos: number, variant?: string, graph?: Array<number | null> }
@@ -39,9 +39,7 @@ const VALDO_VARIANT = 'T0'
 // Desiccated's shrine buffs): that mod, for the
 // cache key. Empty for every other item.
 function modKey (item: StashItemLike): string {
-  if (!isUniqueFrame(item.frame) || !item.mods?.length || isPoe2Data()) return ''
-  const name = (item.name || item.typeLine).replace(/^Foulborn /, '')
-  return modKeyedVariant(name, item.mods) ?? forbiddenQuery(name, item.mods)?.name ?? shrineBeltQuery(name, item.mods)?.variant ?? ''
+  return isPoe2Data() ? '' : modKind(item) ?? ''
 }
 
 function cheapest (rows: Row[]): Row | undefined {

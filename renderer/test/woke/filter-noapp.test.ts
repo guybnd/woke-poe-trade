@@ -82,6 +82,14 @@ describe('no-app copy', () => {
     expect(parseFilter(out).blocks.length).toBe(doc.blocks.length)
   })
 
+  it('names how much looser the copy is than your Strictness', () => {
+    for (const [looser, words] of [[1, 'Strict: one looser than your Very strict'], [2, 'Semi-strict: two looser than your Very strict']] as const) {
+      const pick = copyChoices(4).find(c => c.looser === looser)!
+      const head = noAppHeader({ at: 0, league: null, level: LEVEL_NAMES[pick.level], from: LEVEL_NAMES[4], pricesAt: null })
+      expect(head.join('\n')).toContain(words)
+    }
+  })
+
   it('PoE 2: your hidden step stays hidden in the copy, with a real item', () => {
     const TEXT = fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/filters/neversink2-regular-trimmed.filter'), 'utf8')
     const doc = parseFilter(TEXT)

@@ -6,13 +6,17 @@ import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
-import { fixture, parseItem } from '../../helpers/game-data'
+import { FIXTURES, fixture, parseItem } from '../../helpers/game-data'
 import { POOLS, rareMods, shownMods, wording } from '@/web/woke/megalo/rare/pool'
-import type { JewelEmotionFile, JewelModFile } from '@/web/woke/megalo/rare/pool'
-import { onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
-import { rareStatId } from '@/web/woke/megalo/rare/trade'
+import type { RareSource, JewelEmotionFile, JewelModFile } from '@/web/woke/megalo/rare/pool'
+import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { rareStatId as statId } from '@/web/woke/megalo/rare/trade'
+import { explicitPool, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
+import { ItemCategory } from '@/parser'
 
 const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/poe2/mod-tiers.json'), 'utf8')) as JewelModFile
+const jewelIds = explicitPool(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public/data/poe2/explicit-pools.json'), 'utf8')) as ExplicitPoolsFile, ItemCategory.Jewel)!
+const rareStatId = (text: string, source?: RareSource) => statId(text, source, jewelIds)
 const jewels = rareMods(file, POOLS.poe2.jewels)
 const timeLost = rareMods(file, POOLS.poe2.alt)
 const byWords = (list: typeof jewels, w: string) => list.find(m => wording(m.text) === w)
@@ -50,13 +54,13 @@ describe('Rare jewels tab, PoE 2', () => {
 
   it("a real Ruby's four lines are rows Ruby rolls, with trade2's ids, tagged", () => {
     const item = parseItem(fixture('poe2/RareRubyJewel.txt'))
-    const lines = item.statsByType.map(s => ({ ref: s.stat.ref, id: s.stat.trade.ids.explicit?.[0] }))
+    const lines = item.statsByType.map(s => ({ ref: s.stat.ref, ids: s.stat.trade.ids.explicit }))
     expect(lines.length).toBe(4)
     for (const l of lines) {
       const row = byWords(jewels, l.ref.replace(/[+-]?#/g, '#'))
       expect(row, l.ref).toBeTruthy()
       expect(row!.kinds).toContain('Ruby')
-      expect(rareStatId(row!.text), l.ref).toBe(l.id)
+      expect(l.ids, l.ref).toContain(rareStatId(row!.text))
     }
     expect(byWords(jewels, '#% increased Attack Damage')!.tags).toContain('Attack')
     expect(byWords(jewels, '#% increased Critical Damage Bonus')!.tags).toContain('Critical')
@@ -133,5 +137,43 @@ describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
     expect(allTimeLost.filter(m => m.source === 'instilled' && m.text.includes('\n') && /transformed/.test(m.text)).every(m => rareStatId(m.text, m.source))).toBe(true)
     const missing = [...all, ...allTimeLost.filter(m => m.source === 'instilled')].filter(m => m.source !== 'roll' && !rareStatId(m.text, m.source)).map(m => m.text)
     expect(missing).toEqual([])
+  })
+
+  it('every row searches a stat jewels can have, never a local one', () => {
+    const labels = new Map((JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2/stats.json'), 'utf8')) as Array<[string, string]>))
+    // Trade stats with the same words, "(Local)" ones among them.
+    const words = (id: string) => `${id.split('.')[0]} ${labels.get(id)?.replace(/ \((Local|Jewel|Global)\)$/, '')}`
+    const twins = new Map<string, number>()
+    for (const id of labels.keys()) twins.set(words(id), (twins.get(words(id)) ?? 0) + 1)
+    const rows = [...all, ...allTimeLost]
+    const wrong = rows.flatMap(m => {
+      const id = rareStatId(m.text, m.source)
+      const label = id && labels.get(id)
+      // The game files' jewel pool has it; what the pool lists otherwise
+      // (Time-Lost's "in Radius also grant", instilled) has words of its own.
+      const ok = id && !label?.endsWith('(Local)') && (jewelIds.has(Number(id.split('_')[1])) || (label && twins.get(words(id)) === 1))
+      return ok ? [] : [`${m.source} ${m.text}: ${id} ${label}`]
+    })
+    expect(rows.length).toBeGreaterThan(400)
+    expect(wrong).toEqual([])
+  })
+
+  it.each([
+    ['#% increased Attack Speed', '3(2-4)% increased Attack Speed', '681332047'],
+    ['#% increased Armour', '15(12-18)% increased Armour', '2866361420'],
+    ['#% increased Evasion Rating', '15(12-18)% increased Evasion Rating', '2106365538']
+  ])('%s searches the global stat, one of those the price check reads off a real Ruby', (words, line, global) => {
+    const text = fixture('poe2/RareRubyJewel.txt').split('\n')
+    text[text.findIndex(l => /increased Attack Damage/.test(l))] = line
+    const stat = parseItem(text.join('\n')).statsByType.find(s => s.stat.ref === words)!
+    expect(stat.stat.trade.ids.explicit).toContain(`explicit.stat_${global}`)
+    expect(rareStatId(byWords(jewels, words)!.text)).toBe(`explicit.stat_${global}`)
+  })
+
+  it('a Ruby mod with a Sapphire mod fits a Diamond, which rolls every pool', () => {
+    const ruby = jewels.find(m => m.gen === 'prefix' && m.kinds.join() === 'Ruby')!
+    const sapphire = jewels.find(m => m.gen === 'suffix' && m.kinds.join() === 'Sapphire')!
+    expect(noJewelFits([ruby, sapphire], POOLS.poe2.jewels)).toBe(false)
+    expect(bestTotal([{ ...ruby, hi: 10, weight: 1 }, { ...sapphire, hi: 12, weight: 1 }], POOLS.poe2.jewels)).toBe(22)
   })
 })

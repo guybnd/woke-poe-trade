@@ -49,7 +49,8 @@ export function readClusterJewel (item: PobItem, data: ClusterData): ClusterJewe
   const sizeName = /(Small|Medium|Large) Cluster Jewel/.exec(item.base || item.name)?.[0]
   const template = sizeName ? data.jewels[sizeName] : undefined
   if (!template) return null
-  const lines = [...item.implicits, ...item.mods]
+  // The site joins a two-line enchant into one entry.
+  const lines = [...item.implicits, ...item.mods].flatMap(l => l.split('\n'))
   const lower = lines.map(l => l.toLowerCase())
   let skill: string | null = item.clusterSkill ?? null
   if (!skill) {

@@ -29,7 +29,7 @@ vi.mock('@/web/background/IPC', () => ({
 vi.mock('@/web/overlay/widget-registry.js', () => ({ registry: { widgets: [] } }))
 
 /* eslint-disable import-x/first */
-import { AppConfig, initConfig, saveConfig } from '@/web/Config'
+import { AppConfig, configReplaced, initConfig, saveConfig } from '@/web/Config'
 
 function echo (contents: string) {
   handlers.get('MAIN->CLIENT::config-changed')!({ contents })
@@ -71,5 +71,17 @@ describe('config echo', () => {
     other.fontSize = 14
     echo(JSON.stringify(other))
     expect(AppConfig().fontSize).toBe(14)
+  })
+
+  it("says the config was replaced for another page's save, not for our own echo", () => {
+    const run = vi.fn()
+    configReplaced.add(run)
+    AppConfig().fontSize = 15
+    const ours = save()
+    echo(ours)
+    expect(run).not.toHaveBeenCalled()
+    echo(JSON.stringify({ ...JSON.parse(ours), fontSize: 16 }))
+    expect(run).toHaveBeenCalledTimes(1)
+    configReplaced.delete(run)
   })
 })
