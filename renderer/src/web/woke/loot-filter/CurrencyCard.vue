@@ -112,7 +112,7 @@
 </template>
 
 <script setup lang="ts">
-import { lootFromShown, lootIn, lootPriceText, lootUnit } from './loot-game'
+import { isPoe2Loot, lootFromShown, lootIn, lootPriceText, lootUnit } from './loot-game'
 import type { LootLabel } from './loot-game'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import CanBeList from './CanBeList.vue'
@@ -355,10 +355,13 @@ const placeLine = computed(() => {
   const t = props.tier ?? ''
   if (t === 'mapfloor') {
     const from = cfg.value.mapFrom
-    const mt = props.facts?.mapTier
-    if (from > 16) return 'Maps: every normal map hides. Special maps still show.'
-    if (mt != null && mt >= from) return `Maps: normal maps show from tier ${from}, so this tier ${mt} map shows.`
-    return mt != null ? `Maps: normal maps show from tier ${from}, so this tier ${mt} map hides.` : `Maps: shown from tier ${from}. Lower normal maps hide.`
+    const p2 = isPoe2Loot()
+    const mt = p2 ? props.facts?.waystoneTier : props.facts?.mapTier
+    const [head, plain, one] = p2 ? ['Waystones', 'waystones', 'waystone'] : ['Maps', 'normal maps', 'map']
+    if (from > 16) return `${head}: every ${p2 ? 'plain waystone' : 'normal map'} hides. Special ${p2 ? 'waystones' : 'maps'} still show.`
+    if (from <= 1) return `${head}: ${plain} of every tier show.`
+    if (mt != null) return `${head}: ${plain} show from tier ${from}, so this tier ${mt} ${one} ${mt >= from ? 'shows' : 'hides'}.`
+    return `${head}: ${plain} show from tier ${from}. Lower ones hide.`
   }
   const league = LEAGUE_SECTIONS.find(x => x.id === t)
   if (league) return `League: ${league.name} is set to Always hide.`

@@ -167,9 +167,10 @@
     </div>
 
     <template #footer>
-      <div class="flex items-center gap-2 w-full">
+      <!-- Short of room, the status takes a line of its own ("Uns…" said nothing). -->
+      <div class="flex flex-wrap items-center gap-2 w-full">
         <!-- The editor's footer (Guy's layout A): Unsaved · N changes, the list on hover. -->
-        <span class="text-xs grow min-w-0 truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && unsavedList ? unsavedList : undefined" data-filter-card-status>
+        <span class="text-xs grow min-w-0 max-w-full truncate" :class="store.error.value ? '' : 'w-dim'" :style="store.error.value ? 'color: var(--w-down)' : ''" :title="canUndo && unsavedList ? unsavedList : undefined" data-filter-card-status>
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else-if="canUndo">Unsaved · <u :class="$style.chg">{{ unsavedCount }}</u></template>
           <template v-else-if="store.dirty.value">Unsaved changes</template>

@@ -414,6 +414,9 @@ const WIDTH_SELLER_COUNT = 22 // a repeat seller's ×N by the Listed time
 const WIDTH_TAG = 60
 // "Twice Corrupted" is longer than the other tags.
 const WIDTH_TAG_TWICE = 40
+// A filtered column's range by its name ("≥121"), and its own name when it's folded into "+N".
+const WIDTH_LOCAL_CHIP = 11
+const WIDTH_LOCAL_CHAR = 7
 // Clean, corrupted and twice-corrupted copies sell differently: they never share a row.
 const corruptKind = (r: PricingResult) => r.corrupted ? (r.twiceCorrupted ? 2 : 1) : 0
 const WIDTH_STASH_ICON = 24
@@ -955,6 +958,10 @@ export default defineComponent({
       // listings instead: it may leave room for a ×N that merged rows never show, never too little.
       const seen = new Set<string>()
       if (listings.some(r => { if (!r.accountName || r.isMine) return false; if (seen.has(r.accountName)) return true; seen.add(r.accountName); return false })) width += WIDTH_SELLER_COUNT
+      for (const col of allColumns.value) {
+        const range = localRange(col)
+        if (range) width += WIDTH_LOCAL_CHIP + (col.label.length + 1 + range.length) * WIDTH_LOCAL_CHAR
+      }
       if (anyTravel.value) width += countSlot.value ? WIDTH_TRAVEL_LABEL_BY_COUNT : WIDTH_TRAVEL_LABEL
       return width
     })

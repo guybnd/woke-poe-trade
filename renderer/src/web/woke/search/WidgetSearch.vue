@@ -4,15 +4,15 @@
     <!-- An item's poe.ninja rows (Now, 24h, 7d, pin and watch), for a price
          row and for a PoE 2 item card alike. -->
     <DefinePriceRows v-slot="{ group }">
-      <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right">24h ago</span><span class="text-right">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
-      <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && v.variant === shownVariant, [$style.gridExtra]: extraRange }]" data-search-price-row>
+      <div :class="[$style.grid, $style.gridHead, { [$style.gridExtra]: extraRange }]"><span>Variant</span><span class="text-right">Now</span><span v-if="extraRange" class="text-right" :class="$style.ago" :title="extraTitle">{{ extraRange.label }} ago</span><span class="text-right" :class="$style.ago">24h ago</span><span class="text-right" :class="$style.ago">7d ago</span><span v-if="extraRange" class="text-right" :title="extraTitle">{{ extraRange.label }}</span><span class="text-right">24h</span><span class="text-right">7d</span><span /></div>
+      <div v-for="v in group.variants" :key="key(v)" v-item-tip="v" :class="[$style.grid, $style.row, { [$style.rowPicked]: shownVariant != null && isVariantRow(v, shownVariant), [$style.gridExtra]: extraRange }]" data-search-price-row>
         <span class="w-trunc">{{ v.variant || group.name }}
           <!-- A sudden step up: the price check's doubt line, here as a mark (WOKEPOET-534). -->
           <i v-if="stepOf(v) != null" class="fas fa-exclamation-triangle w-warn" data-price-step :title="stepTitle(v)" /></span>
         <WPrice bulk :chaos="v.chaos" :divine="divine" :thin="isThin(v) && thinTitle(v)" class="text-right" />
-        <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" />
-        <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" />
-        <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" />
+        <WPrice v-if="extraRange" bulk :chaos="extraThen(v)" :divine="divine" class="text-right w-dim" :class="$style.ago" />
+        <WPrice bulk :chaos="v.d1" :divine="divine" class="text-right w-dim" :class="$style.ago" />
+        <WPrice bulk :chaos="v.d7" :divine="divine" class="text-right w-dim" :class="$style.ago" />
         <WDelta v-if="extraRange" :value="changeSince(v.chaos, extraThen(v))" class="text-right" />
         <WDelta :value="changeSince(v.chaos, v.d1)" class="text-right" />
         <WDelta :value="changeSince(v.chaos, v.d7)" class="text-right" />
@@ -122,7 +122,6 @@
               <!-- Rolled uniques drop unidentified: poe.ninja's row stands for that; a click checks real listings. -->
               <div v-if="unidName" :class="[$style.grid, $style.row, { [$style.gridExtra]: extraRange }]" :title="unidTitle">
                 <span class="w-trunc">Unidentified on trade<span v-if="unidQuote?.at" class="w-dim"> · {{ agoPhrase(unidQuote.at) }}</span></span>
-                <span v-if="extraRange" />
                 <WPrice v-if="unidQuote" bulk :chaos="unidQuote.chaos" :divine="divine" class="text-right" />
                 <span v-else-if="tradePrices.pending(unidName)" class="text-right w-faint">…</span>
                 <span v-else class="text-right"><button class="w-icon-btn" title="Search trade for unidentified copies" aria-label="Search trade for unidentified copies" @click="lookUpUnid"><i class="fas fa-search" /></button></span>
@@ -1617,6 +1616,8 @@ const shownVariant = computed(() => {
   if (list.length < 2) return null
   return list.find(v => v.name === pickedVariant.value)?.name ?? list[0].name ?? null
 })
+// poe.ninja adds the base to some variants: "4 Flasks, Heavy Belt" is our "4 Flasks".
+const isVariantRow = (v: { variant?: string }, name: string) => v.variant === name || Boolean(v.variant?.startsWith(`${name}, `))
 const details = computed(() => {
   const name = detailName.value
   const pack = detailPack.value
@@ -1637,7 +1638,7 @@ const details = computed(() => {
     // Only a unique poe.ninja prices by variant can be missing the shown one.
     priced: shownVariant.value == null || sel?.kind !== 'price' ||
       !sel.group.variants.some(v => v.variant) ||
-      sel.group.variants.some(v => v.variant === shownVariant.value)
+      sel.group.variants.some(v => isVariantRow(v, shownVariant.value!))
   }
 })
 // Each new query picks the top result, so Enter does what the first row says.
@@ -2405,10 +2406,16 @@ function pendingSub (e: Entry): string {
 .range { flex: none; display: inline-flex; align-items: center; gap: 4px; }
 .none { padding: var(--w-s3) var(--w-pad); color: var(--w-dim); }
 .noMatch { padding: var(--w-s2) var(--w-pad) 0; color: var(--w-dim); font-size: var(--w-fs-sm); }
-.detail { padding: var(--w-s3) var(--w-s4); min-width: 0; }
+.detail { padding: var(--w-s3) var(--w-s4); min-width: 0; container-type: inline-size; }
 .title { display: flex; align-items: center; gap: var(--w-s2); margin-bottom: var(--w-s2); font-size: var(--w-fs-lg); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 88px 88px 88px 52px 52px 50px; column-gap: 6px; align-items: center; }
 .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 88px 88px 88px 52px 52px 52px 50px; }
+/* Short of room the past prices go (their changes stay), so the variant keeps its name. */
+@container (max-width: 560px) {
+  .ago { display: none; }
+  .grid { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 50px; }
+  .gridExtra { grid-template-columns: minmax(0, 1fr) 88px 52px 52px 52px 50px; }
+}
 .gridHead { min-height: calc(24px * var(--w-text-scale, 1)); font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); border-bottom: 1px solid var(--w-line); font-family: var(--w-caps-face); }
 .row { min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
 .rowPicked { background: var(--w-panel-2); }

@@ -76,10 +76,12 @@ export function lootDivine (divineChaos: number | null | undefined): number | nu
 // A Loot tab section shown in this game: PoE 2's own currency and fragment
 // sections end in "2" (own-lists2.ts) and stand in for PoE 1's there; the
 // rest (uniques, gold, maps, rares) are shared.
+// Uniques PoE 2 doesn't have: Foulborn, replicas and linked sockets.
+const POE1_UNIQUES = new Set(['uniqfoul', 'uniqrep', 'uniqlinks'])
 export function sectionInGame (id: string, kind: string): boolean {
   const own2 = /2$/.test(id)
   if (!isPoe2Loot()) return !own2
   // Uniques and gold use the same sections in both games; every other page
   // lists only PoE 2's own.
-  return own2 || kind === 'uniques' || kind === 'gold'
+  return own2 || (kind === 'uniques' && !POE1_UNIQUES.has(id)) || kind === 'gold'
 }
