@@ -121,6 +121,22 @@ describe('a share code and its game', () => {
     expect(got).toMatchObject({ divV: 2, items: { 'Chaos Orb': { price: 3 } } })
   })
 
+  it('PoE 2: a code from before prices were in chaos still loses its old prices, not mine', async () => {
+    lootGame.value = 'poe2'
+    // As the app shared one until 2026-12-19: exalt steps, no unit.
+    const old = defaultPresets()
+    old.currency.from = [1, 3, 10, 60]
+    old.currency.rulers = {}
+    old.currency.items = { 'Chaos Orb': { price: 40, step: 4 } }
+    const s = await decodeChanges(await unmarked(old, { parts: ['currency'] }))
+    const mine = poe2Presets()
+    mine.currency.from = [0.2, 0.6, 2, 9]
+    mine.currency.items = { 'Rune of Mine': { price: 300 } }
+    const got = mergeParts(mine, s.presets, ['currency'], n => n === 'Chaos Orb' ? 'orbs2' : 'runes2x').currency
+    expect(got).toMatchObject({ divV: 2, from: [0.2, 0.6, 2, 9], items: { 'Chaos Orb': { step: 4 }, 'Rune of Mine': { price: 300 } } })
+    expect(got.items['Chaos Orb'].price).toBeUndefined()
+  })
+
   it('PoE 2: section settings and their items\' sections come through', async () => {
     const p = poe2Presets()
     p.currency.bias = { orbs2: 150 }
