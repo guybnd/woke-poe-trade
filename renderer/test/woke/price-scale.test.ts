@@ -1,7 +1,9 @@
 // The one ruler's log scale (price-scale.ts): steps as wide as their prices.
 import { describe, it, expect } from 'vitest'
 import { scaleOf, stepsShown, tilesOf } from '@/web/woke/loot-filter/price-scale'
-import { defaultCurrency, scaled, stepStarts, stepStartsRaw } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stepStarts, stepStartsRaw } from '@/web/woke/loot-filter/loot-steps'
 import { LEVEL_IDS, LEVEL_NAMES } from '@/web/woke/loot-filter/strictness'
 
 const STARTS = [0.1, 1, 3, 10, 60]

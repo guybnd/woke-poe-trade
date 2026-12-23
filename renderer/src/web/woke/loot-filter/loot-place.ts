@@ -3,8 +3,9 @@
 // it by the item's section ("Loot › Early league, Decent") and Go to rule
 // opens the item's row, as Alt+F's card does. Loaded only when needed: it
 // pulls in the whole Loot tab item list.
-import { ALL_CATEGORIES, CSTEP_NAMES, CURRENCY_TYPE } from './currency-weights'
-import type { CurrencyItem } from './currency-weights'
+import { ALL_CATEGORIES } from './loot-sections'
+import { CSTEP_NAMES, CURRENCY_TYPE } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
 import { lootRows } from './loot-rows'
 import { gemItemFor, itemFor, notItsRarity } from './loot-focus'
 import { evalCondition } from './match'

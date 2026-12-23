@@ -6,8 +6,11 @@
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { setItemField, withKey } from './currency-edit'
-import { ALL_CATEGORIES, CSTEP_NAMES, kindOf, sectionMode } from './currency-weights'
-import type { CStep, CurrencyItem, CurrencySettings, LootKind } from './currency-weights'
+import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
+import { CSTEP_NAMES } from './currency-settings'
+import type { CStep, CurrencySettings } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
+import type { LootKind } from './loot-sections'
 import { sectionInGame } from './loot-game'
 import { PAGE_LABEL } from './page-names'
 

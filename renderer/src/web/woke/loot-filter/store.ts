@@ -2,8 +2,9 @@
 import { setTuning } from './tuning'
 import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
-import type { CurrencyItem } from './currency-weights'
-import { divReset, shownLevel, slotFollows, startCapped, withStart } from './currency-weights'
+import type { CurrencyItem } from './loot-item'
+import { divReset, slotFollows } from './currency-migrate'
+import { shownLevel, startCapped, withStart } from './loot-strictness'
 import { isPoe2Loot } from './loot-game'
 import { leagueStartMode, pricesSettled } from './league-start'
 import { activeGame, gameCollection } from '../game'
@@ -13,8 +14,8 @@ import { hostRequest } from '../shared/host'
 import { docStore } from '../shared/doc-store'
 import { configTaken } from '../shared/apply-config'
 import { customSoundsIn, installPackSounds } from './sounds'
-import { DUST_ILVL, applyPresetChanges, defaultPresets, normalizePresets, presetsOn, priceGuard } from './presets'
-import { normalizeClusterPrices } from './cluster-prices'
+import { DUST_ILVL, applyPresetChanges, priceGuard } from './preset-rules'
+import { asShipped, normalizePresets, presetsOn } from './presets'
 import { dustBases } from '../disenchant/calc'
 import { basesWithoutDust, dustUniques } from '../disenchant/data'
 import { clearUndoToasts } from '../ui/layer'
@@ -34,7 +35,6 @@ import type { AutoWhy } from './auto-note'
 import { gemLinesOf } from './gem-classes'
 import type { FilterDoc, Visibility } from './parse'
 import { addEdit, blocksOf, nextEditId, readStyle } from './edits'
-import { lookChanges } from './look'
 import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
 import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
@@ -131,7 +131,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const loading = ref(false)
   // Not mid-load: a profile switch shows the old doc's level until its own loads.
   // PoE 2: prices saved before the Loot tab counted in chaos go back to the
-  // defaults, once (currency-weights.ts divReset).
+  // defaults, once (currency-migrate.ts divReset).
   watch(() => cfg().presets.currency.divV, () => {
     if (isPoe2Loot() && cfg().presets.currency.divV !== 2) divReset(cfg().presets.currency)
   }, { immediate: true })
@@ -236,10 +236,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
     // keep their order, so saves from before them still match.
-    const drop = (k: string) => (k === 'look' && !lookChanges(p.look)) ||
-      (k === 'clusterPrices' && JSON.stringify(p.clusterPrices) === JSON.stringify(normalizeClusterPrices(undefined))) ||
-      (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
-    return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
+    return Object.fromEntries(Object.entries(p).filter(([k]) => !asShipped(p, k)))
   }
   const extraSig = (as: SigAs = 'now') => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
