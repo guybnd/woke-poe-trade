@@ -57,7 +57,7 @@
               <span class="w-num" :class="tone(c.chaos)">{{ c.chaos ? signed(toUnit(c.chaos)) : '—' }}</span>
             </div>
           </template>
-          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : 'Shows from the second sync on.' }}</div>
+          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : nw.points.value.length > 1 ? 'Shows once two syncs in a row cover the same items.' : 'Shows from the second sync on.' }}</div>
         </div>
         <div>
           <div v-if="recentSales.length" data-poe2-sold>
@@ -210,9 +210,8 @@ const ownTip = (l: ValuedLine): ItemTipRef | null => { const i = firstOf(l.key);
 const startToday = computed(() => { const d = new Date(Math.max(nowMinute.value, Date.now())); d.setHours(0, 0, 0, 0); return d.getTime() })
 // Since the last sync before today (or today's first, on a first day).
 const today = computed(() => {
-  const pts = props.nw.points.value
-  const before = [...pts].reverse().find(p => p.at < startToday.value) ?? pts.find(p => p.at >= startToday.value)
-  return before ? toUnit(props.nw.ledger.value.chaos - before.chaos) : null
+  const gain = props.nw.gainSince(startToday.value)
+  return gain == null ? null : toUnit(gain)
 })
 const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), saleRates.value))
 // Items with a price note (the Listed view), at poe.ninja's price.
