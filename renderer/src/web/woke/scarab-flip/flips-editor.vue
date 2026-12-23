@@ -1,8 +1,5 @@
 <template>
-  <div v-if="poe2" class="max-w-xl p-2 w-dim" data-flips-poe2-note>
-    Flips in PoE 2 has only its Sell for tab, which has nothing to set: the recipes and Harvest rerolls are PoE 1's.
-  </div>
-  <div v-else class="max-w-xl p-2 flex flex-col gap-3">
+  <div class="max-w-xl p-2 flex flex-col gap-3">
     <WSettingRow label="Lifeforce per item for Harvest rerolls"
       :hint="`Lifeforce one item costs at the Horticrafting bench, in the craft's colour.\n- Blank uses ${defaultCost}, from the wiki.\n- Flips times it by poe.ninja's lifeforce price.`">
       <!-- A plain input: WField's number mode turns a cleared field into 0. -->
@@ -29,7 +26,6 @@ import { configModelValue, configProp } from '@/web/settings/utils'
 import { UNTRADED_CHAOS } from './calc'
 import { DEFAULT_LIFEFORCE_PER_ITEM, parseLifeforce } from './families'
 import type { ScarabFlipWidget } from './widget'
-import { activeGame } from '../game'
 
 export default defineComponent({
   name: 'Flips',
@@ -38,7 +34,6 @@ export default defineComponent({
   setup (props) {
     const w = () => props.configWidget
     return {
-      poe2: activeGame.value === 'poe2',
       discounts: [0, 5, 10, 20].map(n => ({ value: String(n), label: `${n}%` })),
       untradedChaos: UNTRADED_CHAOS,
       setDiscount: (v: string) => { w().sellDiscount = Number(v) },

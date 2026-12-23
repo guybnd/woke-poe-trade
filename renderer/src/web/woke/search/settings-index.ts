@@ -2,7 +2,7 @@
 // setting by its label (the same `find` labels Settings' own Ctrl + F box
 // searches), so "text size" jumps straight to its row.
 import { MIN_QUERY, matchRank } from './search'
-import { labelsOf } from '../settings/pages'
+import { labelsOf, nameOf } from '../settings/pages'
 import type { SettingsPage } from '../settings/pages'
 import type { Game } from '../game-profile'
 
@@ -38,7 +38,7 @@ export function settingsHits (pages: readonly SettingsPage[], query: string, gam
   if (all.join(' ').length < MIN_QUERY) return []
   const rest = all.filter(w => !isSettingsWord(w))
   const open: SettingsHit = { id: 's:open', name: 'Open settings', sub: 'Settings', page: null, label: null }
-  const pageHit = (page: SettingsPage): SettingsHit => ({ id: `s:${page.id}`, name: page.name, sub: 'Settings page', page, label: null })
+  const pageHit = (page: SettingsPage): SettingsHit => ({ id: `s:${page.id}`, name: nameOf(page, game), sub: 'Settings page', page, label: null })
 
   const q = rest.join(' ')
   // "settings" alone, or "settings h" on the way to "settings hotkeys".
@@ -47,7 +47,7 @@ export function settingsHits (pages: readonly SettingsPage[], query: string, gam
   const out: SettingsHit[] = []
   if (mentionsSettings || matchRank('Open settings', q) === 0) out.push(open)
 
-  const rankPage = (p: SettingsPage) => Math.min(...[p.name, ...(p.aliases ?? [])].map(n => matchRank(n, q)).filter(r => r >= 0), Infinity)
+  const rankPage = (p: SettingsPage) => Math.min(...[nameOf(p, game), ...(p.aliases ?? [])].map(n => matchRank(n, q)).filter(r => r >= 0), Infinity)
   const pageHits = pages
     .map(page => ({ page, rank: rankPage(page) }))
     .filter(r => r.rank !== Infinity)
@@ -61,11 +61,11 @@ export function settingsHits (pages: readonly SettingsPage[], query: string, gam
   for (const page of pages) {
     for (const label of labelsOf(page, game)) {
       const k = label.toLowerCase()
-      if (seen.has(k) || k === page.name.toLowerCase() || page.aliases?.some(a => a.toLowerCase() === k)) continue
+      if (seen.has(k) || k === nameOf(page, game).toLowerCase() || page.aliases?.some(a => a.toLowerCase() === k)) continue
       const rank = matchRank(label, q)
       if (rank < 0) continue
       seen.add(k)
-      labels.push({ rank, hit: { id: `s:${page.id}:${label}`, name: label, sub: `Setting · ${page.name}`, page, label } })
+      labels.push({ rank, hit: { id: `s:${page.id}:${label}`, name: label, sub: `Setting · ${nameOf(page, game)}`, page, label } })
     }
   }
   labels.sort((a, b) => a.rank - b.rank)

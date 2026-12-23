@@ -1,9 +1,8 @@
 // Asking poe.ninja's economy API for what the app's own price download lacks
 // (cluster jewels, imbued gems, listing counts, volumes, daily prices). They
 // share one pause: it is the same site, so a "too many requests" to one of
-// them holds them all. Not in it yet: the background price download, scarab
-// sell prices (scarab-flip/sell-for-read.ts) and PoE 2 exchange lookups
-// (search/poe2/exchange-read.ts).
+// them holds them all. Not in it yet: the background price download and PoE 2
+// exchange lookups (search/poe2/exchange-read.ts).
 import { shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { GAME_PROFILES } from '../game-profile'
