@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mapCard, mapLookup, runsByMap, runsOf } from '@/web/woke/search/poe2/map-cards'
-import { idsByName, parseMaps } from '../../../scripts/build-poe2-maps.mjs'
+import { mapList } from '../../../scripts/build-poe2-maps.mjs'
 import type { MapsFile } from '@/web/woke/search/poe2/map-cards'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -75,22 +75,41 @@ describe('PoE 2 map cards', () => {
 })
 
 describe('build-poe2-maps', () => {
-  const link = (ref: string, name: string, rest: string) => `<a class="WorldAreas" data-hover="?s=${ref}" href="x">${name}</a>${rest}`
-  const boss = (n: string) => `<div>Boss Fights: <a href="y">${n}</a></div>`
+  const kinds = {
+    MapBastille: { kind: 'map', name: 'Bastille' },
+    MapDomicile: { kind: 'map', name: 'Bastille' },
+    MapTower: { kind: 'map', name: 'Tower', tower: true },
+    MapUniqueFirstTower: { kind: 'unique-map', name: 'Tower' },
+    MapUniqueFreight: { kind: 'unique-map', name: 'Freight' },
+    MapUniqueIsle: { kind: 'unique-map', name: 'Isle' },
+    MapHideout: { kind: 'hideout', name: 'Hideout' },
+    Conquerors_Castle: { kind: 'map', name: 'Castle' }
+  }
+  const area = (id: string, bosses: string[] = [], rules: string[] = []) => ({ id, bosses, rules })
+  const maps = mapList(kinds, [
+    area('MapDomicile', ['Netor, the Gem-Crusted']), area('MapBastille', ['Veynar, the Frostbane ']),
+    area('MapTower', ['Displacer']), area('MapUniqueFirstTower', ['Karash']),
+    area('MapUniqueFreight'), area('MapUniqueIsle', ['[DNT-UNUSED] Dog Trader'], ['Area allows unlimited [LimitedRespawn|Revivals]', '[DNT] note']),
+    area('MapHideout'), area('Conquerors_Castle', ['Eldra']), area('NotInAreasJson', ['Nobody'])
+  ], new Map([
+    ['MapUniqueIsle', { flavour: '<i>{"Sons from}\n<i>{foreign shores"}\r\n- Folklore', rumour: 'Reflective waters...' }],
+    ['MapUniqueFirstTower', { flavour: '' }],
+    ['MapTower', { flavour: '[DNT] Flavour Text' }]
+  ]))
 
-  it('reads a map by its id, or by its name when the link hides it (poe2db, December 2026)', () => {
-    const idOf = idsByName(areas, file.maps)
-    const maps = parseMaps(
-      link('Data%5CWorldAreas%2FMapAugury', 'Augury', boss('Gressor-Kul, the Apex')) +
-      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxGvkZGroaPA%3D%3D', 'Burial Bog', boss('Grudgelash, Vile Thorn')) +
-      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxG', 'The Ziggurat Refuge', ''), idOf)
-    expect(maps).toEqual([
-      { id: 'MapAugury', name: 'Augury', bosses: ['Gressor-Kul, the Apex'] },
-      { id: 'MapBurialBog', name: 'Burial Bog', bosses: ['Grudgelash, Vile Thorn'] }
-    ])
+  it('one card a name: the area named after the map leads, a one-off version adds its boss', () => {
+    expect(maps.map(m => m.name)).toEqual(['Bastille', 'Isle', 'Tower'])
+    expect(maps[0]).toEqual({ id: 'MapBastille', name: 'Bastille', bosses: ['Veynar, the Frostbane'], alt: ['MapDomicile'] })
+    expect(maps[2]).toEqual({ id: 'MapTower', name: 'Tower', bosses: ['Displacer', 'Karash'], tower: true, alt: ['MapUniqueFirstTower'] })
   })
-  it('gives the areas sharing a name one each, then none', () => {
-    const idOf = idsByName({ MapTowerA: { name: 'Tower' }, MapTowerB: { name: 'Tower' }, G1_1: { name: 'Beach' } }, [{ id: 'MapTowerB', name: 'Tower' }])
-    expect([idOf('Tower'), idOf('Tower'), idOf('Tower'), idOf('Beach')]).toEqual(['MapTowerB', 'MapTowerA', undefined, undefined])
+  it('plain words, and no placeholder bosses, rules or flavour', () => {
+    expect(maps[1]).toEqual({
+      id: 'MapUniqueIsle',
+      name: 'Isle',
+      unique: true,
+      rules: ['Area allows unlimited Revivals'],
+      rumour: 'Reflective waters...',
+      flavour: '"Sons from foreign shores" - Folklore'
+    })
   })
 })

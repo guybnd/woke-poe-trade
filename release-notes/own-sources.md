@@ -1,0 +1,1 @@
+- Maps (PoE 2): map cards are built from the game's own files. 22 maps now say which boss they have, and the bosses of Precipice, The Swarm and Chasm are right.
