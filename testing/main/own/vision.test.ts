@@ -139,6 +139,14 @@ describe('the worker', () => {
     all.essence = (await w.scanEssenceLabel(image(1), { a: 1 })).got
     all.runeshape = (await w.scanRuneshape(image(2), { b: 1 })).got
     all.text = (await w.readTooltipText(image(3), { x: 3, y: 4 })).got
+    // The same for every scan that takes a picture.
+    const moved: Record<string, number> = {}
+    for (const [scan, rest] of [['scanMapTooltip', {}], ['scanEssenceLabel', {}], ['scanRuneshape', {}], ['readTooltipText', { x: 1, y: 1 }], ['scanAreaModList', 0]] as const) {
+      const picture = image(1, 2, 3)
+      await w[scan](picture, rest)
+      moved[scan] = picture.data.byteLength
+    }
+    expect(moved).toEqual({ scanMapTooltip: 0, scanEssenceLabel: 0, scanRuneshape: 0, readTooltipText: 0, scanAreaModList: 0 })
     const lines = [image(1, 2), image(3)]
     all.lines = await w.ocrLines(lines)
     expect(lines.map(l => l.data.byteLength)).toEqual([0, 0])
