@@ -115,10 +115,17 @@ export const BETTER = new Map([
   [H.BLEED_DURATION_ON_YOU, -1], [H.CURSE_DURATION_ON_YOU, -1], [H.CHILL_ON_YOU, -1],
   [H.SHOCK_ON_YOU, -1], [H.RITUAL_TABLET_DEFER_COST, -1]
 ])
-// The trade site lists these by the wording where a positive number is better
-// ("#% reduced Charm Charges Used"), the opposite of the game's own.
-// "#% less Damage" (Vivisection) is searched by its "less" number too, as the data had it.
-const TRADE_INVERTED = new Set([H.FLASK_CHARGES_USED, H.CHARM_CHARGES_USED, H.IGNITE_EFFECT_ON_YOU, H.VIVISECTION_DAMAGE])
+/**
+ * Whether the trade site stores a stat the other way round from the game: it
+ * keeps the number as its own wording shows it ("#% reduced Effect of Shock on
+ * you" is 40, not -40), so when that wording is the game's negated one, the
+ * sign flips. Checked on the live sites, 2026-12-23.
+ */
+export function storedInverted (matchers, tradeText) {
+  const plain = t => t.replace(/\+#/g, '#').toLowerCase()
+  if (!tradeText.includes('#')) return false
+  return Boolean(matchers.find(m => plain(m.string) === plain(tradeText))?.negate)
+}
 const ALWAYS_POSITIVE = new Set([
   H.MONSTER_EFFECTIVENESS, H.LIFE_REGENERATION_PERCENT, H.DAMAGE_AS_LIFE_RECOUP_DURING_EFFECT,
   H.DAMAGE_AS_MANA_RECOUP, H.DAMAGE_AS_LIFE_RECOUP, H.ABYSSAL_WASTING_TO_COLD_RES,
@@ -345,7 +352,7 @@ export function buildStats (tradeStats, descs, opts = {}) {
 
   for (const s of stats) {
     if (opts.areaStatIds?.has(s.id)) s.fromAreaMods = true
-    if (s.hash?.length && TRADE_INVERTED.has(s.hash[0])) s.trade.inverted = true
+    if (storedInverted(s.matchers, s.ref)) s.trade.inverted = true
     // Legacy of #: an option that counts (the data had it; nothing reads it yet).
     if (s.trade.option && s.hash?.[0] === H.LEGACY_OF) s.trade.count = true
   }

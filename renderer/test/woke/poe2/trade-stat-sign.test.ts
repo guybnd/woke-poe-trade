@@ -1,0 +1,141 @@
+// The trade site stores a stat's number the way its own wording shows it: "#% reduced
+// Effect of Shock on you" is 40, never -40, in both games (checked on the live sites
+// 2026-12-23). `inverted` in stats.ndjson says that wording is the game's negated one,
+// and an added mod, whose text is the site's wording, is sent as typed.
+import fs from 'fs'
+import path from 'path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import * as Data from '@/assets/data'
+import type { Stat, StatOrGroup } from '@/assets/data'
+import { FIXTURES, fixture, parseItem } from '../../helpers/game-data'
+
+vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
+vi.mock('@/web/Config', () => ({
+  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
+  poeWebApi: () => 'www.pathofexile.com',
+  pushHostConfig: () => {}
+}))
+
+/* eslint-disable import-x/first */
+import { useGameReader } from '@/parser/Parser'
+import { POE2_READER } from '@/parser/poe2/steps'
+import { createPresets } from '@/web/price-check/filters/create-presets'
+import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
+import { createTradeRequest, type TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
+import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
+import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
+import { listingStatValue, pickAddedColumns } from '@/web/woke/price-insight/stat-columns'
+import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
+import { storedInverted } from '../../../scripts/poe2-stat-build.mjs'
+/* eslint-enable import-x/first */
+
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0, useEn: false }
+const ROOT = path.join(FIXTURES, '../..')
+const json = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'))
+const shipped = (p: string): Stat[] => fs.readFileSync(path.join(ROOT, 'renderer/public/data', p), 'utf8').split(/\r?\n/).filter(Boolean)
+  .flatMap(l => { const s = JSON.parse(l) as StatOrGroup; return 'stats' in s ? s.stats : [s] })
+
+// PoE 1 lines our own refresh added without the flag. The rule says they want it
+// too, but the live check couldn't clear them one by one, so they stay as they
+// were until it does: mostly retired enchants and "reduced Reservation" lines.
+const POE1_UNCHECKED = [
+  '#% increased Icicle Mine Throwing Speed', '#% reduced Area Damage taken from Hits', '#% reduced Ball Lightning Projectile Speed',
+  '#% reduced Earthquake Duration', '#% reduced Lightning Warp Duration', '#% reduced Mana Cost of Attacks',
+  "#% reduced Mana Cost of Skills if you've been Hit Recently", '#% reduced Reflected Damage taken', '#% reduced Spark Duration',
+  '#% reduced Spectral Throw Projectile Deceleration', '#% reduced Storm Call Duration', 'Anger has #% reduced Reservation',
+  'Arctic Armour has #% reduced Reservation', 'Berserk has #% reduced Rage loss per second', 'Clarity has #% reduced Reservation',
+  'Conductivity has #% reduced Reservation if Cast as an Aura', 'Despair has #% reduced Reservation if Cast as an Aura',
+  'Determination has #% reduced Reservation', 'Devouring Totem has #% Chance to Consume an additional corpse', 'Discipline has #% reduced Reservation',
+  'Flammability has #% reduced Reservation if Cast as an Aura', 'Flesh and Stone has #% reduced Reservation',
+  'Freeze Mine causes Enemies to lose an additional #% Cold Resistance while Frozen', 'Frostbite has #% reduced Reservation if Cast as an Aura',
+  'Grace has #% reduced Reservation', 'Haste has #% reduced Reservation'
+]
+
+// Stats whose flag isn't what the site's wording says.
+function wrongFlags (stats: Stat[], trade: Map<string, string>): string[] {
+  const out = new Set<string>()
+  for (const s of stats) {
+    for (const id of Object.values(s.trade.ids).flat()) {
+      const text = trade.get(id)?.replace(/\[(?:[^\]|]*\|)?([^\]]*)\]/g, '$1')
+      if (!text || !s.matchers.some(m => m.string.replace(/\+#/g, '#').toLowerCase() === text.replace(/\+#/g, '#').toLowerCase())) continue
+      if (storedInverted(s.matchers, text) !== Boolean(s.trade.inverted)) out.add(s.ref)
+    }
+  }
+  return [...out].sort()
+}
+
+// What a search of the copy sends for this trade id: its own row, and an added mod with the same words.
+function both (text: string, ref: string, id: string, n: number, wrap: (r: TradeRequest) => TradeRequest = r => r) {
+  const out = createPresets(parseItem(text), OPTS)
+  const preset = out.presets.find(p => p.id === out.active)!
+  const read = (filters: ItemFilters, stats: FilterOrGroup[]) => wrap(createTradeRequest(filters, stats)).query.stats
+    .flatMap(g => g.filters).filter(f => f.id === id)
+    .map(f => ({ min: f.value?.min, max: f.value?.max }))[0]
+  const rows = preset.stats.filter((s): s is StatFilter => !s.group).map(s => ({ ...s, disabled: false }))
+  const own = read(preset.filters, rows)
+  const mod = addedModFrom(buildAddIndex(Data.STATS_ITERATOR('')).find(e => e.ref === ref)!, 'explicit')
+  mod.min = n
+  return { own: own.min ?? own.max, added: read({ ...preset.filters, addedMods: [mod] }, []) }
+}
+
+// The added mod's column on a listing, and "yours".
+function column (text: string, ref: string, listing: ListingItem) {
+  const item = parseItem(text)
+  const mod = addedModFrom(buildAddIndex(Data.STATS_ITERATOR('')).find(e => e.ref === ref)!, 'explicit')
+  const col = pickAddedColumns({ addedMods: [mod] }, [], item)[0]
+  return { yours: col.yours, listing: listingStatValue(listing, col, item.category) }
+}
+
+// A real listing's jewel, its mods under their headers as an advanced copy has them.
+const CATACLYSM_EYE = 'Item Class: Jewels\nRarity: Rare\nCataclysm Eye\nViridian Jewel\n--------\nItem Level: 72\n--------\n{ Prefix Modifier "Evasive" (Tier: 1) }\n14(14-18)% increased Evasion Rating\n{ Suffix Modifier "of Venom" (Tier: 1) }\n18(16-20)% increased Damage with Poison\n{ Suffix Modifier "of the Stormdweller" (Tier: 1) }\n30(30-35)% reduced Effect of Shock on you\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.\n'
+const boots = (mod: string) => `Item Class: Boots\nRarity: Rare\nWoe Loop\nTwo-Toned Boots\n--------\nItem Level: 84\n--------\n{ Suffix Modifier "of Testing" (Tier: 1) }\n${mod}\n`
+
+describe('PoE 1: the number the trade site stores', () => {
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+
+  it('every stat is flagged by the site\'s own wording', () => {
+    const trade = new Map((json('scripts/trade-baseline/stats.json') as Array<{ id: string, text: string }>).map(e => [e.id, e.text]))
+    expect(wrongFlags(shipped('en/stats.ndjson'), trade)).toEqual([...POE1_UNCHECKED].sort())
+  })
+  it('"30% reduced Effect of Shock on you": item row and added mod ask for 30', () => {
+    const { own, added } = both(CATACLYSM_EYE, '#% reduced Effect of Shock on you', 'explicit.stat_3801067695', 30)
+    expect(own).toBe(30)
+    expect(added).toEqual({ min: 30, max: undefined })
+  })
+  it('"10% increased Action Speed": both ask for 10', () => {
+    const { own, added } = both(boots('10% increased Action Speed'), '#% increased Action Speed', 'explicit.stat_2878959938', 10)
+    expect(own).toBe(10)
+    expect(added).toEqual({ min: 10, max: undefined })
+  })
+  it('"10% reduced Physical Damage taken over time": the item row asks for 10', () => {
+    expect(both(boots('10% reduced Physical Damage taken over time'), '#% reduced Physical Damage taken over time', 'explicit.stat_511024200', 10).own).toBe(10)
+  })
+  it('the added mod\'s column shows a "reduced" number as positive', () => {
+    const listing = { explicitMods: ['30% reduced Effect of Shock on you'] } as unknown as ListingItem
+    expect(column(CATACLYSM_EYE, '#% reduced Effect of Shock on you', listing)).toEqual({ yours: 30, listing: 30 })
+  })
+})
+
+describe('PoE 2: the number the trade site stores', () => {
+  const WAYSTONE = 'poe2/RareWaystoneT15Corrupted.txt'
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
+  afterAll(async () => { useGameReader(null); Data.useGameData('poe1'); await Data.init('en') })
+
+  it('every stat is flagged by the site\'s own wording', () => {
+    expect(wrongFlags(shipped('poe2/en/stats.ndjson'), new Map(json('testing/fixtures/poe2-trade2/stats.json')))).toEqual([])
+  })
+  it('a waystone\'s "40% less Recovery Rate" and "32% reduced Flask Charges" ask for 40 and 32', () => {
+    const recovery = both(fixture(WAYSTONE), 'Players have #% less Recovery Rate of Life and Energy Shield', 'explicit.stat_4181072906', 40, toPoe2Request)
+    expect(recovery).toEqual({ own: 40, added: { min: 40, max: undefined } })
+    const flask = both(fixture(WAYSTONE), 'Players gain #% reduced Flask Charges', 'explicit.stat_2549889921', 32, toPoe2Request)
+    expect(flask).toEqual({ own: 32, added: { min: 32, max: undefined } })
+  })
+  it('"20% reduced Flask Charges used": both ask for 20', () => {
+    const belt = boots('20% reduced Flask Charges used').replace('Class: Boots', 'Class: Belts').replace('Two-Toned Boots', 'Heavy Belt')
+    expect(both(belt, '#% reduced Flask Charges used', 'explicit.stat_644456512', 20, toPoe2Request)).toEqual({ own: 20, added: { min: 20, max: undefined } })
+  })
+  it('the added mod\'s column shows a listing\'s "less" number as positive', () => {
+    const listing = (json('testing/fixtures/poe2-trade2/listings-properties.json') as Array<ListingItem & { name: string }>).find(l => l.name === 'Secluded Choice')!
+    expect(column(fixture(WAYSTONE), 'Players have #% less Recovery Rate of Life and Energy Shield', listing)).toEqual({ yours: 40, listing: 40 })
+  })
+})

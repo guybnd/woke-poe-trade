@@ -272,7 +272,7 @@ function addedAsFilter (mod: AddedMod): StatFilter {
       default: { min: 0, max: 0 },
       // Decimals when the stat has them, or the range asked for does.
       dp: statDp(mod.statRef) || [min, max].some(n => n != null && !Number.isInteger(n)),
-      isNegated: false,
+      isNegated: refNegated(mod.statRef),
       better: 1
     }
   }
@@ -294,7 +294,8 @@ function ownNumber (mod: AddedMod, stats: readonly FilterOrGroup[], item?: Pick<
     .filter(calc => calc.stat.ref === mod.statRef && kinds.includes(calc.type))
     .flatMap(calc => calc.sources.map(src => src.contributes?.value ?? src.stat.roll?.value))
     .filter((v): v is number => typeof v === 'number')
-  return values.length ? values.reduce((a, b) => a + b, 0) : null
+  const total = sum(values)
+  return total != null && refNegated(mod.statRef) ? -total : total
 }
 
 function rangeText (mod: AddedMod): string {

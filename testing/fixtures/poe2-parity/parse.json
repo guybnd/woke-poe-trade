@@ -7761,7 +7761,7 @@
         {
          "id": "explicit.stat_2549889921",
          "value": {
-          "min": -35
+          "max": 35
          },
          "disabled": false
         },
@@ -10042,7 +10042,7 @@
         {
          "id": "explicit.stat_4181072906",
          "value": {
-          "min": -40
+          "max": 40
          },
          "disabled": false
         },
@@ -10056,7 +10056,7 @@
         {
          "id": "explicit.stat_2549889921",
          "value": {
-          "min": -35
+          "max": 35
          },
          "disabled": false
         }
