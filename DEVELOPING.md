@@ -190,10 +190,11 @@ again.
 - Jobs run as a Windows user of their own, `woke-runner`: not an admin, no access
   to the `-Private` folder (`C:\GitHub`), no windows on the desktop, priority
   below normal.
-- The guard (`job-started.ps1`) gives the same answers as the devbox's and kills
-  the runner's worker on a refusal. `guard-test.ps1` checks it.
-- The runner never updates itself, so a job can't swap its files. GitHub stops
-  giving jobs to one about a month behind: run `update`.
+- The guard (`job-started.js`) gives the same answers as the devbox's and kills
+  the runner's worker on a refusal. `guard-test.mjs` checks it.
+- Jobs can't change the runner's own files, so it never updates itself. GitHub
+  stops giving jobs to one about a month behind: run `update`. Unlike the devbox
+  there is no container here: what a job writes in its own user's folders stays.
 
 ## Stand-in game test (Windows)
 
@@ -201,7 +202,7 @@ again.
 the game's title, for both games, with an empty data folder and no internet. It
 checks that the overlay finds the game, follows a move, a resize and a minimise,
 gives and takes focus, and that hotkeys fire and are let go. Build `main` and
-`renderer` first. It presses real keys for about 40 seconds a game, so ask
+`renderer` first. It presses real keys for about a minute a game, so ask
 whoever is at the PC. `-- --hidden` runs only the start, out of sight, without
 keys. Run it for any change to `main/native`, `main/src/windowing` or
 `main/src/shortcuts`.

@@ -88,7 +88,11 @@ public static class Desk {
     string[] a = line.Split('\t');
     switch (a[0]) {
       // The clipboard is shared even with a hidden desktop: touched only when asked.
-      case "keepClipboard": clipBefore = Copy(Clipboard.GetDataObject()); clipKept = true; return "true";
+      case "keepClipboard": {
+        IDataObject now = Clipboard.GetDataObject(); clipBefore = Copy(now);
+        if (clipBefore == null && now != null && now.GetFormats().Length > 0) throw new Exception("the clipboard holds something this test can't put back: copy some text first");
+        clipKept = true; return "true";
+      }
       case "app": appPid = uint.Parse(a[1]); return "true";
       case "open": {
         var w = new Win(a[2], a[1] == "game" ? Color.FromArgb(30, 30, 34) : Color.FromArgb(60, 60, 90), new Rectangle(int.Parse(a[3]), int.Parse(a[4]), int.Parse(a[5]), int.Parse(a[6])));
@@ -130,9 +134,12 @@ public static class Desk {
   static string Press (string combo) {
     string[] keys = combo.Split('+');
     foreach (int k in Held) if ((GetAsyncKeyState(k) & 0x8000) != 0) throw new Exception("someone is holding a key");
-    if (!Ours(GetForegroundWindow())) throw new Exception("not our window in front: " + TitleOf(GetForegroundWindow()));
     int down = 0;
-    try { foreach (string k in keys) { Send(Vk(k), false); down++; Thread.Sleep(15); } Thread.Sleep(30); }
+    try { foreach (string k in keys) {
+      IntPtr front = GetForegroundWindow();
+      if (!Ours(front)) throw new Exception("not our window in front: " + TitleOf(front));
+      Send(Vk(k), false); down++; Thread.Sleep(15);
+    } Thread.Sleep(30); }
     finally { while (down > 0) { Send(Vk(keys[--down]), true); Thread.Sleep(10); } }
     return "true";
   }
@@ -141,6 +148,8 @@ public static class Desk {
   public static void Main () {
     SetProcessDpiAwarenessContext(new IntPtr(-4));
     Console.OutputEncoding = new UTF8Encoding(false);
+    // Ctrl+C ends the test, which then closes our input: tidy up first.
+    Console.CancelKeyPress += delegate (object o, ConsoleCancelEventArgs e) { e.Cancel = true; };
     frontBefore = GetForegroundWindow();
     pump = new Form(); IntPtr force = pump.Handle; // never shown
     var reader = new Thread(delegate () {
@@ -158,7 +167,7 @@ public static class Desk {
       // Also when the test died: windows closed, clipboard and focus as before.
       pump.Invoke((Action)delegate {
         foreach (var w in new List<Win>(wins.Values)) w.Close();
-        if (clipKept) try { if (clipBefore != null) Clipboard.SetDataObject(clipBefore, true, 5, 50); else Clipboard.Clear(); } catch (Exception) { }
+        if (clipKept) try { if (clipBefore != null) Clipboard.SetDataObject(clipBefore, true, 5, 50); else Clipboard.Clear(); } catch (Exception e) { Console.Error.WriteLine("The clipboard wasn't put back: " + e.Message); }
         if (IsWindow(frontBefore)) Front(frontBefore);
         Application.Exit();
       });

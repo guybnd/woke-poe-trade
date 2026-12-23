@@ -20,6 +20,6 @@ public static class Hidden {
     s.i = GetStdHandle(-10); s.o = GetStdHandle(-11); s.e = GetStdHandle(-12);
     PI pi;
     if (!CreateProcess(null, new StringBuilder(cmd), IntPtr.Zero, IntPtr.Zero, true, 0, IntPtr.Zero, null, ref s, out pi)) { Console.Error.WriteLine("not started: " + Marshal.GetLastWin32Error()); return 9; }
-    WaitForSingleObject(pi.p, 0xFFFFFFFF); int code; GetExitCodeProcess(pi.p, out code); return code;
+    if (WaitForSingleObject(pi.p, 180000) != 0) { Console.Error.WriteLine("still running after 3 minutes"); return 9; } int code; GetExitCodeProcess(pi.p, out code); return code;
   }
 }

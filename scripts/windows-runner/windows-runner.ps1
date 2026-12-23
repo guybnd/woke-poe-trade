@@ -13,9 +13,11 @@
 # The service runs as a Windows user of its own, woke-runner: not an admin, not
 # on the sign-in screen, a random password nobody keeps, no access to the
 # -Private folder. A service has no desktop, so jobs open no windows.
+# -Dir can't be inside -Private: the runner and esbuild list every folder above
+# the one they work in.
 param(
   [Parameter(Position = 0)][ValidateSet('install', 'heartbeat', 'pause', 'status', 'update', 'uninstall', 'beat', 'admin-install', 'admin-uninstall')][string]$Command = 'status',
-  [string]$Dir = 'C:\GitHub\woke\runner',
+  [string]$Dir = 'C:\woke-runner',
   [string]$Private = 'C:\GitHub',
   [string]$Stage = '',
   [switch]$AtLogon
@@ -29,6 +31,7 @@ $Name = "$Label-$env:COMPUTERNAME"
 $Task = 'woke-windows-heartbeat'
 $ps = "$([Environment]::SystemDirectory)\WindowsPowerShell\v1.0\powershell.exe"
 $Data = Join-Path $env:LOCALAPPDATA 'woke-windows-runner'
+$Log = Join-Path $env:TEMP 'woke-windows-runner.log'
 $SignIn = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
 
 function Say ($msg) { Write-Host "windows-runner: $msg" }
@@ -37,10 +40,11 @@ function Get-Beats { Get-CimInstance Win32_Process -Filter "Name = 'powershell.e
 function Set-Seen ([string]$value) { & gh variable set WOKE_WINDOWS_SEEN -R $Slug --body $value | Out-Null }
 
 function Invoke-Admin ([string]$what, [string]$from = '') {
+  Remove-Item $Log -ErrorAction SilentlyContinue
   $a = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" $what -Dir `"$Dir`" -Private `"$Private`""
   if ($from) { $a += " -Stage `"$from`"" }
   $p = Start-Process $ps $a -Verb RunAs -WindowStyle Hidden -Wait -PassThru
-  if (Test-Path "$Dir.log") { Get-Content "$Dir.log" }
+  if (Test-Path $Log) { Get-Content $Log }
   if ($p.ExitCode -ne 0) { throw "the admin part failed ($($p.ExitCode))" }
 }
 
@@ -48,7 +52,8 @@ function Invoke-Admin ([string]$what, [string]$from = '') {
 
 function Install-Runner {
   if (Get-RunnerService) { throw "there is a runner in $Dir already (update or uninstall)" }
-  & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\guard-test.ps1"
+  if ("$Dir\" -like "$Private\*") { throw "$Dir can't be inside $Private" }
+  & node "$PSScriptRoot\guard-test.mjs"
   if ($LASTEXITCODE -ne 0) { throw 'the guard fails its test' }
   # GitHub's own runner, the latest release, checked against the SHA-256 in its
   # release notes.
@@ -65,13 +70,19 @@ function Install-Runner {
     Invoke-WebRequest -UseBasicParsing $asset.browser_download_url -OutFile $zip
   }
   if ((Get-FileHash $zip).Hash -ne $sha) { throw 'checksum mismatch' }
-  Copy-Item "$PSScriptRoot\job-started.ps1" $from -Force
+  Copy-Item "$PSScriptRoot\job-started.js" $from -Force
   # Good for one hour and this repo only; the admin part reads it and deletes it.
   $token = & gh api -X POST "repos/$Slug/actions/runners/registration-token" --jq .token
   if (-not $token) { throw 'no registration token (gh needs admin on the repo)' }
   [IO.File]::WriteAllText("$from\token", $token)
   try { Invoke-Admin 'admin-install' $from } finally { Remove-Item "$from\token" -ErrorAction SilentlyContinue }
-  Say 'installed. test.yml sends nothing here until the heartbeat runs (windows-runner heartbeat).'
+  # A service can say it runs and stop a moment later: ask GitHub.
+  $until = (Get-Date).AddSeconds(60)
+  while (-not (Test-Online)) {
+    if ((Get-Date) -gt $until) { throw "GitHub doesn't see the runner. Its log is in $Dir\_diag" }
+    Start-Sleep -Seconds 3
+  }
+  Say 'installed, and GitHub sees it. test.yml sends nothing here until the heartbeat runs (windows-runner heartbeat).'
 }
 
 function Start-Heartbeat {
@@ -101,13 +112,14 @@ function Stop-Heartbeat {
 # Free: GitHub sees the runner online and idle, the laptop is on mains power (one
 # that isn't may be closed any moment), the game isn't open, and there is memory
 # for a build. test.yml sends a job here only when the time is under 150 s old.
+function Get-Runner { ((& gh api "repos/$Slug/actions/runners?per_page=100" | Out-String) | ConvertFrom-Json).runners | Where-Object { $_.name -eq $Name } }
+function Test-Online { [bool](Get-Runner | Where-Object { $_.status -eq 'online' }) }
 function Test-Free {
   if (Get-Process 'PathOfExile*' -ErrorAction SilentlyContinue) { return $false }
   $battery = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
   if ($battery.Count -and $battery[0].BatteryStatus -eq 1) { return $false }
   if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory -lt 3GB / 1KB) { return $false }
-  $all = (& gh api "repos/$Slug/actions/runners?per_page=100" | Out-String) | ConvertFrom-Json
-  [bool]($all.runners | Where-Object { $_.name -eq $Name -and $_.status -eq 'online' -and -not $_.busy })
+  [bool](Get-Runner | Where-Object { $_.status -eq 'online' -and -not $_.busy })
 }
 
 function Invoke-Beat {
@@ -149,7 +161,11 @@ function Install-AsAdmin {
   Lock-Folder
   Expand-Archive "$Stage\runner.zip" $Dir
   New-Item -ItemType Directory "$Dir\guard", "$Dir\_work", "$Dir\_diag" | Out-Null
-  Copy-Item "$Stage\job-started.ps1" "$Dir\guard\"
+  Copy-Item "$Stage\job-started.js" "$Dir\guard\"
+  # The guard is on from the runner's first second: config.cmd below starts it.
+  # PATH: Windows' and Git's folders only, none of this person's.
+  $git = "$env:ProgramFiles\Git"; $win = $env:SystemRoot
+  [IO.File]::WriteAllLines("$Dir\.env", [string[]]@("ACTIONS_RUNNER_HOOK_JOB_STARTED=$Dir\guard\job-started.js", "PATH=$win\System32;$win;$win\System32\Wbem;$win\System32\WindowsPowerShell\v1.0;$git\cmd;$git\bin", 'PSExecutionPolicyPreference=Bypass', 'NODE_OPTIONS=--max-old-space-size=3072', 'GIT_CONFIG_COUNT=1', 'GIT_CONFIG_KEY_0=core.longpaths', 'GIT_CONFIG_VALUE_0=true'))
 
   $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   # Hex, so nothing in it needs quoting on config.cmd's command line.
@@ -162,10 +178,8 @@ function Install-AsAdmin {
   if (-not (Test-Path $SignIn)) { New-Item $SignIn -Force | Out-Null }
   Set-ItemProperty $SignIn $User 0 -Type DWord
   # The person's own projects, which any Windows user of the machine could change
-  # otherwise. $Dir takes no inherited rules, so this one stops short of it.
-  # Reading, writing and deleting are denied; seeing that a folder exists isn't, as
-  # Node looks at every folder above the one it works in.
-  Invoke-Checked icacls @($Private, '/deny', "${User}:(OI)(CI)(RD,WD,AD,WEA,WA,DC,DE,WDAC,WO)", '/Q')
+  # otherwise.
+  Invoke-Checked icacls @($Private, '/deny', "${User}:(OI)(CI)F", '/Q')
 
   # It keeps its version: a job that can swap the runner's files could drop the
   # guard. GitHub stops giving jobs to one about a month behind, and the heartbeat
@@ -176,14 +190,7 @@ function Install-AsAdmin {
   } finally { Pop-Location }
   $service = Get-RunnerService
   if (-not $service) { throw 'config.cmd made no service' }
-  # Nothing could have reached it yet: no workflow asks for this label before the
-  # heartbeat runs. It starts again below, with the guard on.
   Stop-Service $service.Name
-
-  $git = "$env:ProgramFiles\Git"; $win = $env:SystemRoot
-  [IO.File]::WriteAllLines("$Dir\.env", [string[]]@("ACTIONS_RUNNER_HOOK_JOB_STARTED=$Dir\guard\job-started.ps1", 'PSExecutionPolicyPreference=Bypass', 'NODE_OPTIONS=--max-old-space-size=3072', 'GIT_CONFIG_COUNT=1', 'GIT_CONFIG_KEY_0=core.longpaths', 'GIT_CONFIG_VALUE_0=true'))
-  # Windows' and Git's folders only, none of this person's.
-  [IO.File]::WriteAllText("$Dir\.path", "$win\System32;$win;$win\System32\Wbem;$win\System32\WindowsPowerShell\v1.0;$git\cmd;$git\bin")
 
   # GitHub's setup gave the service's user the whole folder. Take it back: a job
   # can't be allowed to change the guard, or the setting that turns it on.
@@ -195,26 +202,41 @@ function Install-AsAdmin {
   # The runner's key to GitHub: for the service only.
   foreach ($f in '.credentials', '.credentials_rsaparams') { Invoke-Checked icacls @("$Dir\$f", '/inheritance:r', '/grant:r', '*S-1-5-32-544:F', '*S-1-5-18:F', "${User}:R") }
   Start-Service $service.Name
+  Start-Sleep -Seconds 8
+  if ((Get-Service $service.Name).Status -ne 'Running') { throw 'the service started and stopped again' }
   "service $($service.Name): $((Get-Service $service.Name).Status)"
 }
 
+# Can run again after it failed halfway.
 function Uninstall-AsAdmin {
   $s = Get-RunnerService
   if ($s) { Stop-Service $s.Name -Force; Invoke-Checked "$env:SystemRoot\System32\sc.exe" @('delete', $s.Name) }
-  if (Get-LocalUser $User -ErrorAction SilentlyContinue) {
+  $account = Get-LocalUser $User -ErrorAction SilentlyContinue
+  if ($account) {
+    # Anything a job left running, then its profile (npm's cache), then the user.
+    & cmd.exe /c "taskkill /F /FI ""USERNAME eq $User"" >nul 2>&1"
+    Start-Sleep -Seconds 2
+    try { Get-CimInstance Win32_UserProfile -Filter "SID = '$($account.SID.Value)'" | Remove-CimInstance }
+    catch { "its profile folder in C:\Users stays: $_" }
     Invoke-Checked icacls @($Private, '/remove:d', $User, '/Q')
     Remove-LocalUser $User
   }
   Remove-ItemProperty $SignIn $User -ErrorAction SilentlyContinue
-  # Only a folder this script made.
-  if (Test-Path "$Dir\guard\job-started.ps1") { Remove-Item -Recurse -Force $Dir }
+  # Only a folder this script made: the guard says so, and goes last. rd and \\?\
+  # because paths in _work are longer than PowerShell can delete.
+  if (Test-Path "$Dir\guard\job-started.js") {
+    foreach ($f in Get-ChildItem $Dir -Force | Where-Object { $_.Name -ne 'guard' }) {
+      if ($f.PSIsContainer) { & cmd.exe /c rd /s /q "\\?\$($f.FullName)" } else { Remove-Item -Force $f.FullName }
+      if (Test-Path $f.FullName) { throw "couldn't delete $($f.FullName)" }
+    }
+    Remove-Item -Recurse -Force $Dir
+  }
 }
 
 function Uninstall-Runner {
   Stop-Heartbeat
   Invoke-Admin 'admin-uninstall'
-  $all = (& gh api "repos/$Slug/actions/runners?per_page=100" | Out-String) | ConvertFrom-Json
-  foreach ($r in $all.runners | Where-Object { $_.name -eq $Name }) { & gh api -X DELETE "repos/$Slug/actions/runners/$($r.id)" }
+  foreach ($r in @(Get-Runner)) { & gh api -X DELETE "repos/$Slug/actions/runners/$($r.id)" }
 }
 
 switch ($Command) {
@@ -227,7 +249,12 @@ switch ($Command) {
   'update' { Uninstall-Runner; Install-Runner; Say 'start the heartbeat again: windows-runner heartbeat -AtLogon' }
   default {
     # The admin parts have no window: what they say goes to a file.
-    try { $(if ($Command -eq 'admin-install') { Install-AsAdmin } else { Uninstall-AsAdmin }) *> "$Dir.log" }
-    catch { "$_" | Out-File -Append "$Dir.log"; exit 1 }
+    try { $(if ($Command -eq 'admin-install') { Install-AsAdmin } else { Uninstall-AsAdmin }) *> $Log }
+    catch {
+      "$_" | Out-File -Append $Log
+      # Nothing half-made stays behind, a running service least of all.
+      if ($Command -eq 'admin-install' -and "$_" -notlike "*isn't empty") { try { Uninstall-AsAdmin *>> $Log } catch { "$_" | Out-File -Append $Log } }
+      exit 1
+    }
   }
 }

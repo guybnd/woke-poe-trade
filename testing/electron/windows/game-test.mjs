@@ -5,7 +5,7 @@
 //
 //   node electron/windows/game-test.mjs [poe1|poe2] [--hidden]
 //
-// It takes the keyboard for about 40 seconds a game: don't touch anything. It
+// It takes the keyboard for up to a minute a game: don't touch anything. It
 // never moves the mouse, types only while its own windows are in front (it stops
 // otherwise), and puts the clipboard and the window in front back afterwards.
 // --hidden runs it on a desktop nobody sees, where Windows gives no focus and no
@@ -31,6 +31,19 @@ const GAMES = {
   poe2: { title: 'Path of Exile 2', item: 'poe2/RareFocus.txt' }
 }
 if (process.platform !== 'win32') throw new Error('Windows only')
+
+// Both would react to the stand-in and its keys.
+if (!hidden) {
+  const running = execFileSync('tasklist', ['/fo', 'csv', '/nh'], { encoding: 'utf8' }).match(/"(PathOfExile[^"]*|Woke PoE Trade[^"]*|Awakened PoE Trade[^"]*)"/i)
+  if (running) { console.error(`${running[1]} is running: close it first.`); process.exit(2) }
+}
+// Never waits forever, whatever hangs.
+const within = (ms, what, promise) => {
+  let timer
+  return Promise.race([promise, new Promise((_resolve, reject) => { timer = setTimeout(() => reject(new Error(`${what}: no answer in ${ms / 1000} s`)), ms) })]).finally(() => clearTimeout(timer))
+}
+let stopped = false
+process.on('SIGINT', () => { stopped = true })
 
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-game-test-'))
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
@@ -79,9 +92,13 @@ async function run (game, deskExe) {
 
   const desk = spawn(deskExe, [], { stdio: ['pipe', 'pipe', 'inherit'] })
   const lines = readline.createInterface({ input: desk.stdout })[Symbol.asyncIterator]()
+  let deskLost = false
   const ask = async (...parts) => {
+    if (stopped) throw new Error('stopped by Ctrl+C')
+    if (deskLost) throw new Error('the stand-in stopped answering')
     desk.stdin.write(parts.join('\t') + '\n')
-    const { value } = await lines.next()
+    // An answer that comes late would be taken for the next one's: give up on it.
+    const { value } = await within(10000, parts[0], lines.next()).catch(e => { deskLost = true; throw e })
     const answer = JSON.parse(value ?? '{"error":"the stand-in is gone"}')
     if (answer.error) throw new Error(`${parts[0]}: ${answer.error}`)
     return answer.ok
@@ -93,7 +110,7 @@ async function run (game, deskExe) {
   app.stdout.on('data', d => { log += d }); app.stderr.on('data', d => { log += d })
   const door = async (what, body = {}) => {
     const port = fs.readFileSync(path.join(data, 'door'), 'utf8')
-    const answer = await (await fetch(`http://127.0.0.1:${port}/${what}`, { method: 'POST', body: JSON.stringify(body) })).json()
+    const answer = await (await fetch(`http://127.0.0.1:${port}/${what}`, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(10000) })).json()
     if (answer.error) throw new Error(`app ${what}: ${answer.error}`)
     return answer.ok
   }
@@ -104,7 +121,7 @@ async function run (game, deskExe) {
     do {
       try { last = await f(); if (last === true) return { ok: true, last } } catch (e) { last = String(e) }
       await wait(100)
-    } while (Date.now() < end)
+    } while (Date.now() < end && !stopped)
     return { ok: false, last: JSON.stringify(last) }
   }
   const expect = async (what, f, ms) => { const r = await until(f, ms); check(r.ok, what, r.last) }
