@@ -6,7 +6,7 @@
            the pin its controls fade in, in space the head always keeps for them,
            and the half-moon's slider takes the title's place (polish round 2,
            pick A): nothing in or under the pin moves. -->
-      <div ref="head" :class="[$style.head, { [$style.showCtrls]: showControls, [$style.sliding]: sliderOpen }]"
+      <div :class="[$style.head, { [$style.showCtrls]: showControls, [$style.sliding]: sliderOpen }]"
         title="Drag to move. It keeps one spot in towns and hideouts and another everywhere else."
         @pointerdown="startDrag">
         <i :class="pin.icon" class="w-accent" />
@@ -31,13 +31,13 @@
         <button type="button" :class="[$style.btn, $style.ctrl]" class="w-focusable" data-pin-close title="Unpin" aria-label="Unpin"
           @pointerdown.stop @click="removePin(pin.id)"><i class="fas fa-thumbtack-slash" /></button>
       </div>
-      <div :class="[$style.body, { [$style.through]: clickThrough && !wm?.active.value }]" class="w-scroll"><slot /></div>
+      <div :class="$style.body" class="w-scroll"><slot /></div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// One pinned thing: drag it by its head, scroll over the half-moon to make it
+// One pinned card: drag it by its head, scroll over the half-moon to make it
 // more or less see-through, click the pin to let it go. Solid while the mouse
 // is on it, so its details stay readable.
 import { computed, inject, onMounted, onUnmounted, shallowRef, watch } from 'vue'
@@ -56,15 +56,12 @@ const PIN_KEYS: HelpKey[] = [
   { keys: 'Click', label: 'The crossed-out pin: unpin it' }
 ]
 
-// `clickThrough`: only the head takes the mouse, so clicks on the body reach
-// the game under it (a pinned atlas tree over the game's own atlas).
-const props = defineProps<{ pin: Pin, index: number, clickThrough?: boolean }>()
+const props = defineProps<{ pin: Pin, index: number }>()
 
 // With the overlay open, the windows you're using go over the pins.
 const wm = inject<WidgetManager | null>('wm', null)
 
 const el = shallowRef<HTMLElement | null>(null)
-const head = shallowRef<HTMLElement | null>(null)
 // Takes the mouse while it's over the pin, even with the game in focus, so
 // the head drags and the body scrolls instead of walking your character there.
 // Only after the mouse rests on it, so sweeping past a see-through pin still
@@ -72,10 +69,7 @@ const head = shallowRef<HTMLElement | null>(null)
 const rested = shallowRef(false)
 const dragging = shallowRef(false)
 const sliderOpen = shallowRef(false)
-// A click-through pin takes the mouse only on its head, but on all of it
-// while you drag it or use its slider, so neither drops halfway.
-const hovered = useHoverZone(computed(() => props.clickThrough && !dragging.value && !sliderOpen.value ? head.value : el.value),
-  { enabled: () => true, activate: () => rested.value || dragging.value })
+const hovered = useHoverZone(el, { enabled: () => true, activate: () => rested.value || dragging.value })
 const REST_MS = 250
 let restTimer: ReturnType<typeof setTimeout> | null = null
 watch(hovered, (on) => {
@@ -222,7 +216,6 @@ onUnmounted(() => {
   font-size: var(--w-fs-xs);
   cursor: pointer;
 }
-.through { pointer-events: none; }
 .btn:hover { color: var(--w-fg); background: var(--w-hover, rgba(255, 255, 255, .06)); }
 .btnOn { color: var(--w-fg); background: var(--w-accent-soft); }
 .body { min-height: 0; overflow: auto; }

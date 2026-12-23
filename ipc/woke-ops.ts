@@ -353,7 +353,6 @@ export interface WokeOps {
   // restoreAt: Undo of a delete puts the set back at that index and keeps the choice.
   'stash-tab-set-save': Op<{ league: string | undefined, name: string, ids: string[], restoreAt?: number }, Json>
   'stash-tab-set-delete': Op<{ league: string | undefined, name: string }, Json>
-  'worn-items': Op<{ character?: string }, Json>
   'character-sync': Op<{ character?: string, auto?: boolean, read?: 'now' }, Json>
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.

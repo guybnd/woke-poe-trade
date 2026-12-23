@@ -15,7 +15,7 @@
     <div class="w-faint text-xs pt-1">Kept apart from the build: reading your character never changes it.</div>
 
     <template v-if="diff">
-      <CharDiffRows :diff="diff" :no-socket="{ short: 'Cluster', title: 'A socket on a cluster jewel' }" :compare="wornCompare" @tree="emit('tree', $event)">
+      <CharDiffRows :diff="diff" :no-socket="{ short: 'Cluster', title: 'A socket on a cluster jewel' }" @tree="emit('tree', $event)">
         <!-- Resists and attributes -->
         <template v-if="defences">
           <div :class="$style.heading">Resists and attributes</div>
@@ -70,7 +70,6 @@ import { gemData } from './gems'
 import { liveBuildPath } from './live-pob'
 import { personalSignedIn } from '../personal'
 import { pobApi } from './widget'
-import { wornCompare } from './worn-compare'
 import { ATTRIBUTES, RESISTS } from './char-defences'
 import type { Defences, Resist } from './char-defences'
 import { useCharacterDefences } from './char-defences-view'

@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
       <!-- A kept one can stay up over the game: click-through, Alt to move it (Guy's pick). -->
       <button v-if="parked" type="button" :class="[$style.close, $style.keep, { [$style.keepOn]: parked.overGame }]" data-tip-over-game-btn
@@ -16,8 +16,7 @@
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
 
-      <SwapCard v-if="swap" :swap="swap" />
-      <template v-else-if="modTip">
+      <template v-if="modTip">
         <section :class="$style.block">
           <div :class="$style.label">{{ modTip.sub }}</div>
         </section>
@@ -136,10 +135,6 @@
           <span v-if="weapon.edps"><span :class="$style.label">Ele </span><span :class="$style.value">{{ weapon.edps.toFixed(1) }}</span></span>
           <span v-if="weapon.cdps"><span :class="$style.label">Chaos </span><span :class="$style.value">{{ weapon.cdps.toFixed(1) }}</span></span>
         </footer>
-        <template v-if="itemCompare">
-          <div :class="$style.compareHead">{{ itemCompare.title }}</div>
-          <SwapCard :swap="itemCompare" />
-        </template>
       </template>
 
       <template v-else-if="gem">
@@ -246,7 +241,6 @@ import { socketGroups } from '../../pob-builds/build-model'
 import { gemData } from '../../pob-builds/gems'
 import type { GemColour } from '../../pob-builds/gems'
 import type { PobItem } from '../../pob-builds/widget'
-import SwapCard from '../../pob-builds/SwapCard.vue'
 // Only a trade listing's tooltip draws mod groups: loaded on first use.
 const ListingModGroup = defineAsyncComponent(() => import('./ListingModGroup.vue'))
 import WDelta from '../WDelta.vue'
@@ -283,7 +277,7 @@ import { onSharedDataChange } from '../../app/live-data'
 import type { TierData } from './mod-tiers'
 import type { ModLine } from '../../price-insight/listing-tip-detail'
 import { ITEM_BY_REF } from '@/assets/data'
-import type { GemTip, LookupTip, ModTip, PassiveTip, SwapTip } from './tooltip'
+import type { GemTip, LookupTip, ModTip, PassiveTip } from './tooltip'
 
 const props = defineProps<{
   // A tooltip dragged off its row (tooltip.ts parkTip): drawn where it was
@@ -309,7 +303,6 @@ const placed = shallowRef<{ left: number, top: number } | null>(props.parked?.at
 const menuHint = useHint(ITEM_MENU_HINT, { shows: 20, slot: false, when: () => tip.value?.menu === true })
 const item = computed<PobItem | null>(() => tip.value?.content.kind === 'item' ? tip.value.content.item : null)
 const listing = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.listing ?? null : null)
-const itemCompare = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.compare ?? null : null)
 
 // A weapon's damage block, worked out from its base (the tooltip's base file)
 // for items with no game numbers: a build's items, your character's. At once: a
@@ -415,7 +408,6 @@ const tieredMods = computed<ModLine[] | null>(() => {
 const enchantLines = computed(() => listing.value?.implicits.filter(l => l.kind === 'enchant') ?? [])
 const implicitLines = computed(() => listing.value?.implicits.filter(l => l.kind !== 'enchant') ?? [])
 const gem = computed<GemTip | null>(() => tip.value?.content.kind === 'gem' ? tip.value.content : null)
-const swap = computed<SwapTip | null>(() => tip.value?.content.kind === 'swap' ? tip.value.content : null)
 const passive = computed<PassiveTip | null>(() => tip.value?.content.kind === 'passive' ? tip.value.content : null)
 const modTip = computed<ModTip | null>(() => tip.value?.content.kind === 'mod' ? tip.value.content : null)
 // What the item's level lets it roll, when that's not every tier.
@@ -457,7 +449,6 @@ const frameName = computed<string>(() => passive.value ? passive.value.frame : l
 const frame = computed(() => $style[frameName.value])
 
 const lines = computed<string[]>(() => {
-  if (swap.value) return [swap.value.title]
   if (modTip.value) return [modTip.value.title]
   if (passive.value) return [passive.value.name]
   if (lookup.value) return [lookup.value.model.name, lookup.value.model.base ?? ''].filter(Boolean)
@@ -1045,13 +1036,6 @@ onUnmounted(() => {
 .links6 { color: #1a1209; background: linear-gradient(#e8c470, #a8792a); border-color: #7a5518; }
 
 /* A listing's headings and tags need the room. */
-.compareHead {
-  padding: 6px 10px 0;
-  border-top: 1px solid var(--tip-sep, rgba(200, 164, 106, 0.35));
-  color: var(--w-accent);
-  font-family: var(--w-caps-face);
-  text-align: center;
-}
 .wide { max-width: 736px; --tip-range: #d9c48f; }
 .modGap { height: 8px; }
 .p-label { color: var(--tt-label, var(--w-faint)); }

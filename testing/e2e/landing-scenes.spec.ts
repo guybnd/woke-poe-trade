@@ -638,7 +638,7 @@ test('poe2: why a rare base shows, from Alt+F', async ({ overlay, fakeApp }) => 
   await overlay.snap('poe2 score card')
 })
 
-// The PoE 2 build with an earlier gear set, and a sturdier copy to compare it with.
+// The PoE 2 build with an earlier gear set.
 function poe2Builds (): string {
   const xml = fs.readFileSync(path.join(FIXTURES, 'pob-poe2', 'Flameblast Gemling.xml'), 'utf8')
   const dir = tempDir('woke-landing-pob2-')
@@ -646,18 +646,13 @@ function poe2Builds (): string {
   const slot = (from: string, name: string, id: number) => from.replace(new RegExp(`(<Slot name="${name}" itemPbURL="" itemId=")\\d+`), `$1${id}`)
   const early = ['Belt', 'Helmet', 'Body Armour'].reduce((x, name) => slot(x, name, 0), set).replace('title="Default"', 'title="Early maps"').replace('id="1"', 'id="2"')
   const both = xml.replace(set, () => `${early}\n${set.replace('title="Default"', 'title="Endgame"')}`)
-  const stat = (x: string, name: string, by: number) => x.replace(new RegExp(`(<PlayerStat stat="${name}" value=")([\\d.]+)`), (_m, head: string, n: string) => head + Math.round(Number(n) * by))
   fs.writeFileSync(path.join(dir, 'Flameblast Gemling.xml'), both)
-  let safer = slot(xml, 'Ring 1', 16)
-  safer = safer.replace(/nodes="([\d,]+)"/, (_m, ids: string) => `nodes="${ids.split(',').slice(0, -5).join(',')}"`)
-  for (const [name, by] of [['CombinedDPS', 0.81], ['Life', 1.24], ['TotalEHP', 1.37], ['FireResistOverCap', 0.6], ['LightningResistOverCap', 0.5]] as const) safer = stat(safer, name, by)
-  fs.writeFileSync(path.join(dir, 'Flameblast Gemling safer.xml'), safer)
   return dir
 }
 const pob2 = (buildsDir: string, activeBuild: string | null, wmWants: 'show' | 'hide' = 'show') =>
   ({ wmType: 'woke-pob-builds', wmWants, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 }, buildsDir, pobExe: '', pinned: [], activeBuild, followChars: {}, loadouts: {}, fieldsGame: 'poe2' }) as never
 
-test('poe2: a build\'s cost, and two versions of it compared', async ({ overlay }) => {
+test('poe2: a build\'s cost', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true, widgets: [pob2(poe2Builds(), 'Flameblast Gemling.xml')] })
@@ -674,15 +669,6 @@ test('poe2: a build\'s cost, and two versions of it compared', async ({ overlay 
   await page.waitForTimeout(800)
   await away(overlay)
   await overlay.snap('poe2 what a build costs')
-  await detail.getByTitle('More').first().click()
-  await page.getByText('Compare with another build').click()
-  const panel = page.locator('[data-w-panel]').filter({ hasText: 'Compare builds' })
-  await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Flameblast Gemling safer.xml')
-  await expect(panel).toContainText("Gear that's different", SLOW)
-  await detail.evaluate(el => { (el as HTMLElement).style.visibility = 'hidden' })
-  await page.waitForTimeout(800)
-  await away(overlay)
-  await overlay.snap('poe2 two builds compared')
 })
 
 test('poe1: a build\'s loot filter rules, the build in use', async ({ overlay }) => {

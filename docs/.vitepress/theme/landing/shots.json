@@ -1,4 +1,5 @@
 {
+ "pob-next-1": {"from": "landing--hl-pob-next", "crop": [405, 130, 480, 445]},
  "price-check-1": {"from": "defaults/landing--hl-price-columns", "crop": [660, 0, 490, 1001]},
  "price-check-2": {"from": "defaults/landing-highlights--hl-poe2-columns", "crop": "check"},
  "instant-price-1": {"from": "defaults/landing--hl-pc-instant"},
@@ -198,7 +199,6 @@
  "tree-1": {"from": "landing--hl-pob-tree", "crop": [880, 130, 990, 790]},
  "tree-2": {"from": "pob-poe2--poe2-tree", "crop": [900, 130, 980, 745]},
  "pob-costs-1": {"from": "landing--hl-pob-costs", "crop": [405, 130, 480, 625]},
- "pob-compare-1": {"from": "landing--hl-pob-compare", "crop": [900, 140, 590, 520]},
  "character-2": {"from": "pob-poe2--poe2-character-tab", "crop": [416, 122, 496, 772]},
  "pob-filter-2": {"from": "landing-scenes--poe2-build-filter-in-use", "crop": [420, 130, 490, 420]},
  "craft-1": {"from": "craft--craft-poe1-exalted", "css": "narrow craft"},
@@ -279,7 +279,6 @@
  "map-tiers-2": {"from": "landing-website--poe2-filter-follows-maps", "el": "[data-loot-all-top]"},
  "score-card-2": {"from": "landing-scenes--poe2-score-card"},
  "pob-costs-2": {"from": "landing-scenes--poe2-what-a-build-costs", "crop": [416, 122, 496, 772]},
- "pob-compare-2": {"from": "landing-scenes--poe2-two-builds-compared", "crop": [900, 114, 600, 566]},
  "ritual-2": {"from": "landing-scenes--poe2-mechanics-Ritual"},
  "expedition-2": {"from": "landing-scenes--poe2-mechanics-Expedition"},
  "pob-filter-1": {"from": "landing-scenes--poe1-build-filter-in-use", "crop": [416, 112, 496, 400]},

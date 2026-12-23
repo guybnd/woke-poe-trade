@@ -1,10 +1,9 @@
 // PoE 2's price check chips (PoE 2 gaps picks, 2026-12-01): the rarity chip
-// searches trade2 by rarity, the Build fit chips read PoB (PoE 2)'s build,
-// Roll presets / High roll / Base price stay PoE 1 only, and a guessed
-// unidentified unique shows poe.ninja's price before any trade search.
-import path from 'path'
+// searches trade2 by rarity, Roll presets / High roll / Base price stay PoE 1
+// only, and a guessed unidentified unique shows poe.ninja's price before any
+// trade search.
 import type { Page } from '@playwright/test'
-import { test, expect, FIXTURES, pressSearch } from './harness'
+import { test, expect, pressSearch } from './harness'
 import type { Overlay } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
@@ -40,27 +39,6 @@ async function routeNinja (overlay: Overlay) {
     })
   })
 }
-
-const RARE_GLOVES = [
-  'Item Class: Gloves',
-  'Rarity: Rare',
-  'Doom Grip',
-  'Zealot Gauntlets',
-  '--------',
-  'Armour: 120',
-  'Evasion Rating: 110',
-  '--------',
-  'Requires: Level 65',
-  '--------',
-  'Item Level: 80',
-  '--------',
-  '{ Prefix Modifier "Robust" (Tier: 3) — Life }',
-  '+96(80-99) to maximum Life',
-  '{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }',
-  '+31(31-35)% to Fire Resistance',
-  '{ Suffix Modifier "of the Ice" (Tier: 4) — Elemental, Cold, Resistance }',
-  '+27(26-30)% to Cold Resistance'
-].join('\n')
 
 test('rare ring: the rarity chip searches trade2 by rarity; no Roll presets or Base price', async ({ overlay }) => {
   const searches = await fakeTrade2(overlay.page)
@@ -107,31 +85,4 @@ test('unidentified Linen Wraps: Killjoy at poe.ninja\'s price, live offers on a 
   await overlay.snap('poe2 unid guess ninja verdict')
   await verdict.getByTestId('ninja-verdict-live').click()
   await expect.poll(() => JSON.stringify(searches().at(-1) ?? '')).toContain('Killjoy')
-})
-
-test("Build fit: PoB (PoE 2)'s build names your base and compares with its gear", async ({ overlay }) => {
-  await fakeTrade2(overlay.page)
-  await overlay.boot({
-    game: 'poe2',
-    widgets: [{
-      wmType: 'woke-pob-builds',
-      wmWants: 'hide',
-      wmFlags: ['invisible-on-blur'],
-      anchor: { pos: 'tl', x: 5, y: 12 },
-      buildsDir: path.join(FIXTURES, 'pob-poe2'),
-      pobExe: '',
-      pinned: [],
-      activeBuild: 'Flameblast Gemling.xml',
-      followChars: {},
-      fieldsGame: 'poe2'
-    }]
-  })
-  await overlay.copyItem(RARE_GLOVES)
-  const panel = overlay.widget('price-check')
-  await expect(panel.getByText('Your base · Gloves')).toBeVisible({ timeout: 15_000 })
-  const swap = panel.locator('[data-swap-chip]')
-  await expect(swap).toBeVisible()
-  await swap.hover()
-  await expect(overlay.page.getByText("Yours: your PoB build's")).toBeVisible()
-  await overlay.snap('poe2 build fit gloves')
 })
