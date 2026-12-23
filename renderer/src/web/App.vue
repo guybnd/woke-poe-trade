@@ -21,130 +21,46 @@ const isSetupWindow = window.location.hash === '#setup'
 @tailwind components;
 @tailwind utilities;
 
-.table-stripped tbody tr:nth-child(odd) {
-  background: #353f52;
-}
-
+/* The page: as high as the window, nothing scrolls out of it. */
 #app {
-  height: 100vh;
   display: flex;
   flex-direction: column;
-  /* align-items: center; */
-  overflow: hidden;
   justify-content: space-between;
-
-  :focus {
-    outline: 0;
-  }
+  height: 100vh;
+  overflow: hidden;
 }
+#app :focus { outline: 0; }
 
+::-webkit-scrollbar { width: 0.875rem; }
+::-webkit-scrollbar-track { box-shadow: inset 0 0 0.375rem rgba(0, 0, 0, 0.3); }
+::-webkit-scrollbar-thumb { box-shadow: inset 0 0 0.375rem rgba(0, 0, 0, 0.5); }
+
+/* Number boxes step by the mouse wheel, so they have no arrows. */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+/* Styles the price check's parts share. */
 .layout-column {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
+.table-stripped tbody tr:nth-child(odd) { background: #353f52; }
+.btn { @apply px-2 py-1 rounded bg-gray-700 text-gray-400 leading-none; }
+.btn-icon { @apply text-xs text-gray-600; }
 
-::-webkit-scrollbar {
-  width: 0.875rem;
-}
-
-::-webkit-scrollbar-track {
-  -webkit-box-shadow: inset 0 0 0.375rem rgba(0,0,0,0.3);
-}
-
-::-webkit-scrollbar-thumb {
-  -webkit-box-shadow: inset 0 0 0.375rem rgba(0,0,0,0.5);
-}
-
-input[type=number]::-webkit-inner-spin-button,
-input[type=number]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-}
-
-.btn {
-  @apply bg-gray-700;
-  @apply px-2 py-1;
-  @apply text-gray-400;
-  @apply leading-none;
-  @apply rounded;
-}
-
-.btn-icon {
-  @apply text-xs text-gray-600;
-}
-
-@keyframes ring {
-  0% {
-    -webkit-transform: rotate(-15deg);
-    -ms-transform: rotate(-15deg);
-    transform: rotate(-15deg);
-  }
-
-  2% {
-    -webkit-transform: rotate(15deg);
-    -ms-transform: rotate(15deg);
-    transform: rotate(15deg);
-  }
-
-  4% {
-    -webkit-transform: rotate(-18deg);
-    -ms-transform: rotate(-18deg);
-    transform: rotate(-18deg);
-  }
-
-  6% {
-    -webkit-transform: rotate(18deg);
-    -ms-transform: rotate(18deg);
-    transform: rotate(18deg);
-  }
-
-  8% {
-    -webkit-transform: rotate(-22deg);
-    -ms-transform: rotate(-22deg);
-    transform: rotate(-22deg);
-  }
-
-  10% {
-    -webkit-transform: rotate(22deg);
-    -ms-transform: rotate(22deg);
-    transform: rotate(22deg);
-  }
-
-  12% {
-    -webkit-transform: rotate(-18deg);
-    -ms-transform: rotate(-18deg);
-    transform: rotate(-18deg);
-  }
-
-  14% {
-    -webkit-transform: rotate(18deg);
-    -ms-transform: rotate(18deg);
-    transform: rotate(18deg);
-  }
-
-  16% {
-    -webkit-transform: rotate(-12deg);
-    -ms-transform: rotate(-12deg);
-    transform: rotate(-12deg);
-  }
-
-  18% {
-    -webkit-transform: rotate(12deg);
-    -ms-transform: rotate(12deg);
-    transform: rotate(12deg);
-  }
-
-  20% {
-    -webkit-transform: rotate(0deg);
-    -ms-transform: rotate(0deg);
-    transform: rotate(0deg);
-  }
-}
-
+/* A quick shake that dies away, on an icon that was just switched on. */
 .faa-ring {
+  transform-origin: 50% 0;
   animation: ring 2s ease;
-  transform-origin-x: 50%;
-  transform-origin-y: 0px;
-  transform-origin-z: initial;
+}
+@keyframes ring {
+  0%, 16% { transform: rotate(-15deg); }
+  2%, 18% { transform: rotate(15deg); }
+  4%, 12% { transform: rotate(-18deg); }
+  6%, 14% { transform: rotate(18deg); }
+  8% { transform: rotate(-22deg); }
+  10% { transform: rotate(22deg); }
+  20% { transform: none; }
 }
 </style>

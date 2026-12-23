@@ -20,114 +20,88 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, inject, ref, onUnmounted, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import Widget from '../overlay/Widget.vue'
-import { MainProcess } from '@/web/background/IPC'
-import { WidgetManager, StopwatchWidget, WidgetSpec } from '../overlay/interfaces'
-import { stopwatchButtons } from './stopwatch-tips'
+import type { StopwatchWidget, WidgetSpec } from '../overlay/interfaces'
 
-export default defineComponent({
+export default {
   widget: {
     type: 'timer',
     instances: 'multi',
     trNameKey: 'stopwatch.name'
-  } satisfies WidgetSpec,
-  components: { Widget },
-  props: {
-    config: {
-      type: Object as PropType<StopwatchWidget>,
-      required: true
-    }
-  },
-  setup (props) {
-    const wm = inject<WidgetManager>('wm')!
+  } satisfies WidgetSpec
+}
+</script>
 
-    if (props.config.wmFlags[0] === 'uninitialized') {
-      props.config.anchor = {
-        pos: 'cc',
-        x: (Math.random() * (60 - 40) + 40),
-        y: (Math.random() * (60 - 40) + 40)
-      }
-      props.config.toggleKey = null
-      props.config.resetKey = null
-      wm.show(props.config.wmId)
-    }
-    props.config.wmFlags = ['invisible-on-blur']
+<script setup lang="ts">
+import { computed, inject, onUnmounted, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Widget from '../overlay/Widget.vue'
+import { Host } from '@/web/background/IPC'
+import type { WidgetManager } from '../overlay/interfaces'
+import { stopwatchButtons } from './stopwatch-tips'
 
-    const hotkeyController = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
-      if (e.target === `stopwatch-start-stop:${props.config.wmId}`) {
-        if (isRunning.value) {
-          stop()
-        } else {
-          start()
-        }
-      } else if (e.target === `stopwatch-reset:${props.config.wmId}`) {
-        reset()
-      }
-    })
-    onUnmounted(() => {
-      hotkeyController.abort()
-    })
+const props = defineProps<{ config: StopwatchWidget }>()
+const wm = inject<WidgetManager>('wm')!
+const { t } = useI18n()
 
-    const isRunning = ref(false)
-    const millis = ref(0)
-    const prevTick = ref(0)
+// A new one lands near the middle, not exactly on the last one.
+if (props.config.wmFlags[0] === 'uninitialized') {
+  const nearMiddle = () => 40 + Math.random() * 20
+  Object.assign(props.config, { anchor: { pos: 'cc', x: nearMiddle(), y: nearMiddle() }, toggleKey: null, resetKey: null })
+  wm.show(props.config.wmId)
+}
 
-    const timerId = setInterval(updateTime, 1000)
-    onUnmounted(() => {
-      clearInterval(timerId)
-    })
+// Over the game it shows only while it has a time to show.
+const HIDDEN_IN_GAME = 'invisible-on-blur'
+props.config.wmFlags = [HIDDEN_IN_GAME]
+const hideInGame = (hidden: boolean) => { wm.setFlag(props.config.wmId, HIDDEN_IN_GAME, hidden) }
 
-    const formatted = computed(() => {
-      const s = Math.floor(Math.max(0, millis.value) / 1000)
-      const two = (n: number) => String(n).padStart(2, '0')
-      return { h: two(Math.floor(s / 3600)), m: two(Math.floor(s / 60) % 60), s: two(s % 60) }
-    })
+const SECOND = 1000
+const elapsed = shallowRef(0)
+const isRunning = shallowRef(false)
+let countedTo = 0
 
-    // The buttons' themed tips carry the player's own hotkeys.
-    const buttons = computed(() => stopwatchButtons(isRunning.value, props.config.toggleKey, props.config.resetKey))
+function count () {
+  if (!isRunning.value) return
+  const now = Date.now()
+  elapsed.value += now - countedTo
+  countedTo = now
+}
+function start () {
+  countedTo = Date.now()
+  isRunning.value = true
+  hideInGame(false)
+}
+function stop () {
+  count()
+  isRunning.value = false
+  if (elapsed.value < SECOND) hideInGame(true)
+}
+function reset () {
+  countedTo = Date.now()
+  // Running on, it reads 1 at once, so the press is seen.
+  elapsed.value = isRunning.value ? SECOND : 0
+  if (!isRunning.value) hideInGame(true)
+}
 
-    function start () {
-      isRunning.value = true
-      prevTick.value = Date.now()
-      wm.setFlag(props.config.wmId, 'invisible-on-blur', false)
-    }
-    function stop () {
-      updateTime()
-      isRunning.value = false
-      if (millis.value < 1000) {
-        wm.setFlag(props.config.wmId, 'invisible-on-blur', true)
-      }
-    }
-    function reset () {
-      prevTick.value = Date.now()
-      millis.value = (isRunning.value) ? 1000 : 0
-      if (!isRunning.value) {
-        wm.setFlag(props.config.wmId, 'invisible-on-blur', true)
-      }
-    }
-    function updateTime () {
-      if (isRunning.value) {
-        const now = Date.now()
-        millis.value += now - prevTick.value
-        prevTick.value = now
-      }
-    }
-
-    const { t } = useI18n()
-
-    return {
-      t,
-      formatted,
-      buttons,
-      isRunning,
-      start,
-      stop,
-      reset
-    }
-  }
+const ticking = setInterval(count, SECOND)
+const hotkeys = Host.onEvent('MAIN->CLIENT::widget-action', ({ target }) => {
+  const { wmId } = props.config
+  if (target === `stopwatch-reset:${wmId}`) reset()
+  else if (target === `stopwatch-start-stop:${wmId}`) (isRunning.value ? stop : start)()
 })
+onUnmounted(() => {
+  clearInterval(ticking)
+  hotkeys.abort()
+})
+
+const formatted = computed(() => {
+  // A clock set back can count below nothing.
+  const s = Math.floor(Math.max(0, elapsed.value) / SECOND)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return { h: two(Math.floor(s / 3600)), m: two(Math.floor(s / 60) % 60), s: two(s % 60) }
+})
+// The buttons' tips carry the player's own hotkeys.
+const buttons = computed(() => stopwatchButtons(isRunning.value, props.config.toggleKey, props.config.resetKey))
 </script>
 
 <style lang="postcss" module>
