@@ -16,7 +16,7 @@
           <button class="leading-none cursor-move w-btn-soft rounded-l w-6 h-6" data-qa="drag-handle">
             <i class="fas fa-grip-vertical w-dim" />
           </button>
-          <input v-model="entry.url" :placeholder="urlPlaceholder"
+          <input v-model="entry.url" @input="delete entry.preset" :placeholder="urlPlaceholder"
             class="px-1 col-span-2 leading-6"
             :class="(entry.url && !isValidUrl(entry.url)) ? 'w-input w-input-bad' : 'w-input'">
           <button class="leading-none rounded-r w-btn-soft w-6 h-6" @click="removeEntry(entry.id)">

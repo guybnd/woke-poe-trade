@@ -217,10 +217,10 @@ export async function initConfig () {
   }
 }
 
-export function poeWebApi () {
+export function poeWebApi (poe2 = isPoe2Data()) {
   const { language, useIntlSite } = AppConfig()
   // woke: PoE 2's trade site and its English-only data (WOKEPOET-732).
-  if (useIntlSite || isPoe2Data()) {
+  if (useIntlSite || poe2) {
     return 'www.pathofexile.com'
   }
   switch (language) {

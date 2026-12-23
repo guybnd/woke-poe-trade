@@ -3,8 +3,7 @@
 // and jump around, so the Loot tab shows every currency and fragment (at
 // least Small) and Strictness goes no stricter than Semi-strict. It turns
 // itself off at 3 days, or sooner once poe.ninja's currency prices have
-// settled, or when you turn it off for the league. PoE 1 only: PoE 2's loot
-// filter is its own tool (loot-filter/poe2).
+// settled, or when you turn it off for the league. PoE 1 only.
 import type { PriceItem } from '../market/types'
 
 export const START_DAYS = 3

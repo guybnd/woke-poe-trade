@@ -31,8 +31,6 @@ const ALLOWED: Record<string, { ops: string[], why: string }> = {
   'woke/campaign/run-timeline-store.ts': { ops: ['delete', 'exists', 'get', 'get-strict', 'put'], why: 'one document per run, deleted with it' },
   'woke/loot-filter/history-file.ts': { ops: ['get-strict', 'put'], why: 'undo steps: ones made before the file is read can\'t be put on top of its own' },
   'woke/loot-filter/move-log.ts': { ops: ['delete', 'get-strict', 'put'], why: 'an index and day files written together, old days deleted' },
-  'woke/loot-filter/poe2/store.ts': { ops: ['get-strict', 'put'], why: 'undo steps, as history-file.ts' },
-  'woke/loot-filter/poe2/shadow/store.ts': { ops: ['get-strict', 'put'], why: 'not moved yet' },
   'woke/loot-filter/store.ts': { ops: ['delete'], why: 'a deleted profile\'s undo steps' },
   'woke/net-worth/run-store.ts': { ops: ['get', 'get-strict', 'put'], why: 'a run shows only once it\'s saved' },
   'woke/net-worth/store.ts': { ops: ['get', 'get-strict', 'put'], why: 'not moved yet' },

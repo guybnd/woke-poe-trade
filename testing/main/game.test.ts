@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { gameOfPath, gameOfTitle, gamesInProcessList, PROCESS_LIST_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
+import { gameAfterSetup, gameOfPath, gameOfTitle, gamesInProcessList, gameStartIn, PROCESS_LIST_COMMAND, PROCESS_START_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
 
 describe('game of a window title or path', () => {
   it('tells the two windows apart by their exact titles', () => {
@@ -48,6 +48,14 @@ describe('running games', () => {
   it('asks PowerShell without double quotes (they break on the way through execFile)', () => {
     expect(PROCESS_LIST_COMMAND).not.toContain('"')
   })
+
+  it('reads when each game started', () => {
+    const out = 'D:\\Steam\\Path of Exile 2\\PathOfExileSteam.exe\tPath of Exile 2\t2026-12-23T10:44:38.0000000Z\r\nC:\\GGG\\Path of Exile\\PathOfExile.exe\t\t\r\n'
+    expect(gameStartIn(out, 'poe2')).toBe(Date.UTC(2026, 11, 23, 10, 44, 38))
+    expect(gameStartIn(out, 'poe1')).toBeNaN()
+    expect(gameStartIn('', 'poe1')).toBeNull()
+    expect(PROCESS_START_COMMAND).not.toContain('"')
+  })
 })
 describe('picking the game for a start', () => {
   it('keeps a fixed choice whatever is running', () => {
@@ -60,6 +68,23 @@ describe('picking the game for a start', () => {
     expect(pickGame('auto', [], 'poe2')).toBe('poe2')
     expect(pickGame('auto', ['poe1', 'poe2'], 'poe2')).toBe('poe2')
     expect(pickGame('auto', [], null)).toBe('poe1')
+  })
+})
+
+describe('the game after setup', () => {
+  it('Finish on the other game starts again for it, whichever was picked', () => {
+    expect(gameAfterSetup('poe2', 'poe2', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup('poe1', 'poe1', 'poe2')).toBe('poe1')
+    expect(gameAfterSetup('poe2', 'auto', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup('poe1', 'poe1', 'poe1')).toBeNull()
+    expect(gameAfterSetup('poe2', 'auto', 'poe2')).toBeNull()
+  })
+
+  it('closed without Finish: a fixed pick still counts, Automatic stays put', () => {
+    expect(gameAfterSetup(null, 'poe2', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup(null, 'poe1', 'poe2')).toBe('poe1')
+    expect(gameAfterSetup(null, 'auto', 'poe1')).toBeNull()
+    expect(gameAfterSetup(null, 'auto', 'poe2')).toBeNull()
   })
 })
 

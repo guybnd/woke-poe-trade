@@ -298,17 +298,26 @@ prices including a new league's own currency category, trade searches, the
 NeverSink filter, the atlas tree and lab layouts. Items the item data doesn't
 have yet are searched on trade by name until it does.
 
-Item and stat data: the "Upstream item data" workflow checks upstream Awakened
-PoE Trade every hour and opens a pull request when its data changes. Review and
-merge it as usual; players' apps download it within 30 minutes during a league's
-first two weeks. The pull request also lists upstream's code changes since the
-last copy: merge league parser fixes from there by hand.
+Item and stat data, both games: the "English item data" workflow reads the game's
+own files and the trade site's lists every three hours and opens a pull request
+when they changed. Read its changed and dropped lines, then merge it as usual;
+players' apps download it within 30 minutes during a league's first two weeks.
+Any PC can do the same with `node scripts/refresh-english-data.mjs --pr`, from an
+up to date master. It reads
+only the live patch's files: if the patch changed the game's tables, that game
+fails and the run says which (`scripts/game-data/README.md`, "Patch day"). It also
+stops when a trade list lost a tenth of a group, which is nearly always a partial
+reply; `node scripts/poe2-trade-sync.mjs snapshot --trust` accepts it. Push your
+own commit to its branch and it leaves the pull request to you. New wordings the item parser
+has to know are found by the weekly "Game wording" workflow.
+
+Russian, Korean and Chinese item data stays as it last was: English only for now.
 
 By hand, once the league is out (one Event Horizon ticket each):
 
 - [ ] Item tooltips: in `renderer/`, after the patch is out, `npm run gem-tips` and `npm run base-tips` (gems, currency, cards, tattoos and bases, read from the game's own files), then `npm run tip-data -- <League>` once poe.ninja lists the league's uniques.
 - [ ] Passive tree: `npm run tree-data -- "<PoB folder>/TreeData/<version>/tree.lua"` in `renderer/`, once Path of Building has the tree.
-- [ ] Spare copies, used only when a download fails: `npm run spare-tree` in `renderer/` after the passive tree and once GGG's atlas export has the league (a test fails until the passive tree's art is in), and `npm run spare-filter2` now and then for PoE 2's filter.
+- [ ] Spare copies, used only when a download fails: `npm run spare-tree` in `renderer/` after the passive tree and once GGG's atlas export has the league (a test fails until the passive tree's art is in).
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.
 - [ ] Gem vendors (`renderer/src/web/woke/pob-builds/gem-sources.json`) when the league adds gems.

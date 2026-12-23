@@ -1,7 +1,7 @@
 // Deaths and checked maps. Saved by main (main/src/woke/death-recap-store.ts);
 // checks waiting for their map stay in memory.
 import { computed, shallowRef } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'

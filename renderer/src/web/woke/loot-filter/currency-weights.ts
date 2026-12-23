@@ -993,7 +993,6 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 // from 0.2 exalted each in PoE 2, currencyKeptMin).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
-export const CURRENCY_KEPT_UNTIL = 3
 // PoE 2 keeps every currency item through Semi-strict only: from Strict its
 // price decides (Guy 2026-12-15: wisdom scrolls in maps on Strict).
 export const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().currencyKeptUntil) : tuning().currencyKeptUntil
@@ -1032,8 +1031,6 @@ export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<Curre
 // What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
 export const EST_MIN = 1
 const estMin = (): number => isPoe2Loot() ? POE2_LOOT.estMin : EST_MIN
-// The level small gold piles hide from: Very strict.
-export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 // Fixed: saved lines are relative to it, whatever the tuning.
 const SLOT_REF = SLOT_FLOOR[2]
@@ -1141,9 +1138,6 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
 // The line for a category, after its Price bias: items counting at 125% is
 // the same as every step's price at 1/1.25, on top of Strictness.
 export const catMult = (c: Pick<CurrencySettings, 'bias'>, cat: string): number => 100 / (c.bias?.[cat] ?? 100)
-export function catLine (c: Pick<CurrencySettings, 'line' | 'bias'>, cat: string): number {
-  return c.line * catMult(c, cat)
-}
 
 // Where each step 1..5 starts, in chaos, with the category's strictness:
 // Small at the line, the louder ones at their own price, never under it.
@@ -1213,6 +1207,15 @@ export function fixedOf (it: Pick<CurrencyItem, 'fixed'>, e: ItemEdit | undefine
 export function itemMode (c: Pick<CurrencySettings, 'items' | 'catMode'>, it: Pick<CurrencyItem, 'name' | 'cat'>): SectionMode {
   return c.items[it.name]?.priced ? 'auto' : sectionMode(c, it.cat)
 }
+// From Uber no currency shows Small (Guy 2026-12-23): its line is at Normal's
+// price or over it, and a pile of guesses doesn't come back as Small either.
+// Lowering Small's price under Normal's on the ruler brings both back.
+const SMALL_GONE_FROM = 5
+const smallGone = (it: Pick<CurrencyItem, 'cat'>, c: CurrencySettings): boolean => {
+  if (c.level == null || c.level < SMALL_GONE_FROM || kindOf(it.cat) !== 'currency') return false
+  const [small, normal] = stepStarts(c, it.cat)
+  return small >= normal
+}
 export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number | null> {
   const e = c.items[it.name]
   // A normal map follows the Maps slider, or its own Always show / hide.
@@ -1241,7 +1244,7 @@ export function stacksFor (it: CurrencyItem, c: CurrencySettings): Array<number 
   // 2026-11-30: a 0.3c guess showed Small at Uber plus, its price deep in the
   // hidden zone): it shows while 1c clears Strictness's line, and hides past it.
   // (Maps have their own rule for a guess: from the map floor, Small in its tint.)
-  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
+  if (c.slotV === 1 && it.est && it.type !== 'gold' && it.type !== 'maps' && !smallGone(it, c) && worth.chaos < estMin() && c.estLine != null && worth.chaos >= c.estLine) {
     const at = minStack({ ...worth, chaos: estMin() }, stepStarts(c, it.cat)[0], c.from[1])
     if (at != null) out[0] = out[0] == null ? at : Math.min(out[0], at)
   }
@@ -1917,11 +1920,6 @@ function faintBlock (conds: FilterCondition[], cat: string, rgb: readonly number
   b.actions = [a('SetFontSize', 20), a('DisableDropSound', 'True')]
   applyStyle(b, faintLook(rgb))
   return b
-}
-
-export function divineChaos (items: CurrencyItem[]): number {
-  const d = items.find(i => i.name === 'Divine Orb')
-  return d && !d.est ? d.chaos : 150
 }
 
 // The piles of one item that reach each step, loudest first: [step, stack,

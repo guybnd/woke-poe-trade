@@ -31,7 +31,7 @@ const isSetupWindow = window.location.hash === '#setup'
   await Promise.all([
     perfTimeAsync('Startup: load settings', initConfig()),
     // Net worth picks its PoE 2 window by the game, so the game comes first.
-    loadGame().then(() => isSetupWindow ? undefined : loadPersonal()),
+    loadGame(isSetupWindow).then(() => isSetupWindow ? undefined : loadPersonal()),
     loadDrawMode()
   ])
   tidyPersonal(AppConfig())

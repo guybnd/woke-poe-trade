@@ -73,7 +73,7 @@ describe('a pull request', () => {
 
   it('PoE 2-only files the map does not list run the PoE 2 specs, not everything', () => {
     const poe2 = SPECS.filter(s => s.includes('poe2'))
-    for (const f of ['renderer/public/data/poe2/expedition-mods.json', 'renderer/scripts/build-poe2-expedition-mods.mjs', 'testing/fixtures/poe2/LogbookOcean.txt', 'main/src/woke/poe2/neversink.ts']) {
+    for (const f of ['renderer/public/data/poe2/expedition-mods.json', 'renderer/scripts/build-poe2-expedition-mods.mjs', 'testing/fixtures/poe2/LogbookOcean.txt']) {
       const r = scope([f]).e2e as string[]
       expect(r).toEqual([...new Set([...poe2, ...DOC.smoke])].sort())
     }

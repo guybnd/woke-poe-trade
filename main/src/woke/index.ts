@@ -7,8 +7,7 @@ import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
-import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
-import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
+import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
 import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
@@ -58,14 +57,11 @@ const handlers: Partial<WokeHandlers> = {
   'filter-list': listFilters,
   'filter-read': readFilter,
   'filter-write': writeFilter,
+  'filter-unlisted': async (args) => await filterUnlisted(args),
   'filter-folder': showFilterFolder,
   'filter-sounds': listSounds,
   'filter-sound-read': readSound,
   'filter-sound-install': installSound,
-  'ns2-latest': async () => await latestNeverSink2(),
-  'ns2-download': downloadNeverSink2,
-  'ns2-read': readNeverSink2,
-  'ns2-prune': pruneNeverSink2,
   'perf-stats': async () => perfSnapshot(),
   'ocr-check': async () => await ensureOcr(),
   'hotkey-failures': async () => hotkeyFailures(),

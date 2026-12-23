@@ -182,14 +182,68 @@ describe('reloading in game', () => {
     const { store } = await opened()
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual([])
+    // The dock's Reload card stays up with the steps, not just a short note.
+    expect(store.pendingReload.value).toBe(true)
+    expect(store.newInGame.value).toBe(true)
+    host.reportCreated = false
     await store.save({ auto: true })
     store.reloadInGame()
     expect(sent.chat).toEqual([])
+    // Saving again (another Strictness, say) isn't the refresh.
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    expect(store.newInGame.value).toBe(true)
     store.reloadInGame(true)
+    expect(store.newInGame.value).toBe(false)
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
     // Known to the game from now on: the next save reloads as usual.
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)', '/itemfilter NeverSink (woke)'])
+  })
+
+  // Nobody was told about the refresh yet, so the press tells instead of failing.
+  it('a new file written by itself: the first Reload press names the refresh, the next one sends', async () => {
+    const { store, config } = await opened()
+    await store.save()
+    host.files.delete('NeverSink (woke).filter')
+    host.reportCreated = true
+    config.savedDefaultsSig = 'an older version'
+    expect(await store.save({ noReload: true, follow: true })).toBe(true)
+    expect(store.newInGame.value).toBe(true)
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual([])
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+  })
+
+  it('still knows after an app restart with the game open (a first setup ends with one)', async () => {
+    host.reportCreated = true
+    const { store, config } = await opened()
+    await store.save({ reloadNow: true })
+    // The app starts again: a new store on the same settings and folder.
+    host.reportCreated = false
+    const again = useLootFilter(() => config)
+    await again.load()
+    await vi.waitFor(() => expect(again.newInGame.value).toBe(true))
+    expect(again.pendingReload.value).toBe(true)
+    await again.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    again.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    // Listed now, so a third start doesn't ask again.
+    expect(host.unlisted.size).toBe(0)
+  })
+
+  it('a new file the game has loaded reloads as usual', async () => {
+    host.reportCreated = true
+    const { store } = await opened()
+    await store.save({ reloadNow: true })
+    host.reportCreated = false
+    host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+    area('HideoutFelled', 1)
+    await vi.waitFor(() => expect(store.newInGame.value).toBe(false))
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
   })
 
   it('Save + reload sends the command at once, even in a map (regression)', async () => {

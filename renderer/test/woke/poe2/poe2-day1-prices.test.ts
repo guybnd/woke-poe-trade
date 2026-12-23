@@ -10,7 +10,6 @@ import { fixture, FIXTURES } from '../../helpers/game-data'
 import { loadPoe2Overviews, POE2_NOT_LIVE, POE2_EXCHANGE_TYPES, POE2_ITEM_TYPES, type DaysStore } from '@/web/background/poe2/ninja'
 import { day1Applies2, day1Rows, DAY1_DAYS2, type Day1Table2 } from '@/web/background/poe2/day1'
 import { POE2_LEAGUE_STARTS, poe2LeagueStart } from '@/web/background/poe2/league-dates'
-import { poe2LeagueStart as fromFilter } from '@/web/woke/loot-filter/poe2/league-start2'
 import { splitJsonBlob } from '@/web/background/price-blob'
 import { ninjaDoubt } from '@/web/woke/shared/price-trust'
 import { doubtText } from '@/web/woke/price-insight/ninja-trust'
@@ -69,9 +68,9 @@ describe('when the day-one table applies', () => {
     expect(day1Applies2(LEAGUE, undefined, START + 3600e3)).toBe(false)
   })
 
-  it('the start dates moved out of the loot filter read the same', () => {
-    expect(fromFilter(LEAGUE)).toBe(poe2LeagueStart(LEAGUE))
-    expect(fromFilter('HC Runes of Aldur')).toBeNull()
+  it('hardcore leagues have no start date of their own', () => {
+    expect(poe2LeagueStart(LEAGUE)).toBe(START)
+    expect(poe2LeagueStart('HC Runes of Aldur')).toBeNull()
   })
 })
 

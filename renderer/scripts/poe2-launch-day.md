@@ -48,7 +48,7 @@ the report's Sources part shows each one's version.
 
 | Step | Source | Ready when | The report shows |
 |---|---|---|---|
-| `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and the dat-schema reads its tables; trade2 at launch. If a table won't read yet, `--repoe download` builds from RePoE once its index page shows 1.0 | the game version and the date |
+| `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and our column layouts read its tables (`node scripts/game-data/check-layouts.mjs poe2` from the repo root says so, and proposes the fix for a table that grew); trade2 at launch. If a table won't read yet, `--repoe download` builds from RePoE once its index page shows 1.0 | the game version and the date |
 | `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
 | `art` | poe.ninja's PoE 2 replies for the league and the trade2 exchange list | whenever: an item gets its picture once it's listed, so rerun it (`--only art`) as the league fills | items given art, and how many still have none |
 | `areas` | the game's `WorldAreas` table (`scripts/game-data`); RePoE's `poe2/world_areas.json` with `--repoe` | at launch, as `data` | the game version |
@@ -114,7 +114,7 @@ These the command can't judge:
    acts 5 and 6 use it, that the endgame town is still `G_Endgame_Town`
    (`poe2/run-timer.ts`), and add their last bosses to `SUB_SPLITS`.
 4. **Waystone tiers.** Tiers 1-16 are area levels 65-80 in `poe2/area-rules.ts`,
-   `death-recap/poe2/rules.ts`, `loot-filter/poe2/ladder2.ts` and
+   `death-recap/poe2/rules.ts`, `loot-filter/strictness.ts` and
    `search/poe2/atlas-progress.ts`. A changed map level range needs all four.
 5. **Logbooks.** In 0.5 a Logbook is plain currency (`create-item-filters.ts`,
    `create-presets.ts`). If 1.0 gives them area levels again, those notes go.

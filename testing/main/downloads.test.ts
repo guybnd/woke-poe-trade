@@ -8,7 +8,6 @@ import zlib from 'zlib'
 import { net, site } from '../fake-host/stubs/electron'
 import { labLayoutImage } from '../../main/src/woke/lab-layout'
 import { importBuild } from '../../main/src/woke/pob-builds'
-import { latestNeverSink2 } from '../../main/src/woke/poe2/neversink'
 import { setActiveGame, type Game } from '../../main/src/woke/game'
 
 const FIXTURES = path.join(__dirname, '../fixtures')
@@ -90,12 +89,6 @@ describe('downloads', () => {
       vi.spyOn(net, 'fetch').mockImplementation(fetch)
       expect(await after(16_000, () => labLayoutImage({ url: LAB }))).toBe('www.poelab.com stopped answering. Try again later.')
     }
-  })
-
-  // Two requests in turn: the release, then the filter itself.
-  it('poe2: gives up on the filter download when GitHub stops answering', async () => {
-    vi.spyOn(net, 'fetch').mockImplementation(silent)
-    expect(await after(31_000, () => latestNeverSink2())).toBe('raw.githubusercontent.com stopped answering. Try again later.')
   })
 
   it('lets a slow page that keeps coming finish', async () => {

@@ -12,7 +12,7 @@ import type { LootGame } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
 import { SECTION_ID } from './currency-settings'
 import { ALL_CATEGORIES, kindOf } from './currency-weights'
-import { POE1_DFLT, POE2_MULT } from './weight-settings'
+import { WEIGHT_ROWS } from './weight-settings'
 import type { WeightKey } from './weight-settings'
 import { CHANCING_DIV } from './chancing'
 import type { SharePart } from './share-parts'
@@ -56,7 +56,7 @@ async function pipe (bytes: Uint8Array, stream: CompressionStream | Decompressio
 }
 
 // JSON as a short code: deflated and base64url'd, behind a prefix that says
-// what it is. PoE 2's codes (poe2/share2.ts) use their own prefixes.
+// what it is.
 export async function packCode (value: object, prefixes: { deflate: string, plain: string }): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(value))
   if (typeof CompressionStream === 'function') {
@@ -102,6 +102,10 @@ const CLASSES_1 = new Set(['Maps', 'Warstaves', 'Rune Daggers', 'Thrusting One H
 const CLASSES_2 = new Set(['Waystones', 'Tablet', 'Augment', 'Omen', 'Quarterstaves', 'Crossbows', 'Spears', 'Flails', 'Talismans', 'Foci', 'Bucklers'])
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {}
 
+// PoE 2's own weight defaults while codes were unmarked (they changed on
+// 2026-12-23, weight-settings.ts POE2_MULT): kept as they were to read those.
+const POE2_MULT_V11: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
+
 // The game an unmarked code (before 2026-12-23) came from, by what only one
 // game writes. Null when nothing tells, or it holds both games' settings (the
 // other game's code was imported before they were refused): such a code still
@@ -127,7 +131,7 @@ function guessGame (raw: Record<string, unknown>): LootGame | null {
   // them all by hand lands on a few of the other game's numbers.
   const mult = record(w.mult)
   let lean = 0
-  for (const k of Object.keys(POE2_MULT) as WeightKey[]) lean += mult[k] === POE2_MULT[k] ? 1 : mult[k] === POE1_DFLT[k] ? -1 : 0
+  for (const { key, dflt } of WEIGHT_ROWS) if (key in POE2_MULT_V11) lean += mult[key] === POE2_MULT_V11[key] ? 1 : mult[key] === dflt ? -1 : 0
   if (lean >= 5) two = true
   else if (lean <= -5 && Number(w.v) >= 11) one = true
   // Your own rules: conditions and item classes.

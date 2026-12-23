@@ -234,10 +234,6 @@ function isDark (px: Px, x: number, y: number) {
   return x >= 0 && x < px.w && y >= 0 && y < px.h && px.dark[y * px.w + x] === 1
 }
 
-function isGold (px: Px, x: number, y: number) {
-  return x >= 0 && x < px.w && y >= 0 && y < px.h && px.gold[y * px.w + x] === 1
-}
-
 function inkColumnCount (px: Px, x: number, y0: number, y1: number) {
   const a = Math.max(0, y0)
   const b = Math.min(px.h - 1, y1)
@@ -884,24 +880,6 @@ function dominantGlyphHueBucket (sprite: Uint8Array, dim: number) {
     }
   }
   return bestCount >= round(dim * dim * MIN_COLOURED_PIXEL_RATIO) ? best : NO_COLOUR_BUCKET
-}
-
-// rune-seed.json keeps shapeHash as a decimal 64-bit integer (unsigned in the
-// shipped file; a signed export gives negatives, read as two's complement).
-export function seedHashToHex (decimal: string): string {
-  let v = BigInt(decimal.trim())
-  if (v < 0n) v += 1n << 64n
-  return (v & ((1n << 64n) - 1n)).toString(16).padStart(16, '0')
-}
-
-export function hamming (a: string, b: string): number {
-  let x = BigInt('0x' + a) ^ BigInt('0x' + b)
-  let n = 0
-  while (x > 0n) {
-    n += Number(x & 1n)
-    x >>= 1n
-  }
-  return n
 }
 
 // ---- Text rows ----

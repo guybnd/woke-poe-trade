@@ -286,10 +286,6 @@ export function crashIssue (r: CrashReport, context?: string, names: ScrubNames 
   }, names)
 }
 
-export function issueUrl (r: CrashReport, context?: string, names: ScrubNames = localNames()): string {
-  return crashIssue(r, context, names).url
-}
-
 export async function openReport (id: string | null, context?: string, names: string[] = []) {
   const report = id ? readReport(id) : recordCrash('manual', 'Problem report', '')
   if (!report) throw new Error('That report is gone')

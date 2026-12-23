@@ -2,20 +2,23 @@
 // PoE 2: "trade ring 70 life 30 fire res", "trade boots 25 ms 40 cold res",
 // "trade headhunter". The words before the first number name the item (a
 // class, a unique or a base); each number and the words after it are a stat
-// with that minimum. Enter opens the trade site. Plain functions, so they test
+// with that minimum. "max level 30" keeps to gear a level 30 can wear, "4 links"
+// and "100 dps" are the site's own boxes, and in PoE 2 "breach tablet 10 uses"
+// asks for uses left. Enter opens the trade site. Plain functions, so they test
 // without the palette: the stat data and names come in as functions.
 import { parseClass } from './unique-lists'
-import { ITEMS_ITERATOR, STAT_BY_REF_V2 } from '@/assets/data'
+import { ITEMS_ITERATOR, STAT_BY_REF_V2, isPoe2Data } from '@/assets/data'
 import { WEAPON } from '@/parser/meta'
 import type { ItemCategory } from '@/parser/meta'
 import { buildAddIndex, idsForItem } from '../../price-insight/add-mod-search'
 import { tradeUrl } from '../search'
-import type { Lookup, LookupContext, LookupRow } from './types'
+import type { Lookup, LookupContext, LookupField, LookupRow } from './types'
 
 // What players type for a stat, and the stat lines (data refs) it can mean,
 // first found wins (PoE 1 and PoE 2 word some differently). `weapon`: the line
 // a weapon has instead.
-export interface StatWord { words: string[], refs: string[], weapon?: string, label: string }
+// `pseudo`: the trade site's own total, in place of a mod.
+export interface StatWord { words: string[], refs: string[], weapon?: string, label: string, pseudo?: true }
 export const STAT_WORDS: StatWord[] = [
   { words: ['life', 'hp', 'max life'], refs: ['+# to maximum Life'], label: 'maximum Life' },
   { words: ['mana', 'max mana'], refs: ['+# to maximum Mana'], label: 'maximum Mana' },
@@ -36,9 +39,45 @@ export const STAT_WORDS: StatWord[] = [
   { words: ['crit', 'crit chance'], refs: ['#% increased Critical Hit Chance', '#% increased Global Critical Strike Chance'], weapon: '#% increased Critical Strike Chance', label: 'Critical Chance' },
   { words: ['rarity', 'item rarity', 'iir'], refs: ['#% increased Rarity of Items found'], label: 'Rarity of Items found' },
   { words: ['phys', 'physical damage', 'inc phys'], refs: ['#% increased Physical Damage'], label: 'increased Physical Damage' },
+  { words: ['spell damage', 'spell dmg'], refs: ['#% increased Spell Damage'], label: 'increased Spell Damage' },
   { words: ['armour', 'armor'], refs: ['+# to Armour'], label: 'Armour' },
-  { words: ['evasion', 'eva'], refs: ['+# to Evasion Rating'], label: 'Evasion Rating' }
+  { words: ['evasion', 'eva'], refs: ['+# to Evasion Rating'], label: 'Evasion Rating' },
+  { words: ['total res', 'total ele res', 'total elemental resistance'], refs: ['+#% total Elemental Resistance'], label: 'total Elemental Resistance', pseudo: true },
+  { words: ['total life'], refs: ['+# total maximum Life'], label: 'total maximum Life', pseudo: true }
 ]
+// The trade site's own number boxes, by group and key (PoE 1-shaped).
+interface PropWord { words: string[], label: string, site: string, key: string, poe1?: true }
+const PROP_WORDS: PropWord[] = [
+  { words: ['dps'], label: 'DPS', site: 'weapon_filters', key: 'dps' },
+  { words: ['pdps', 'phys dps', 'physical dps'], label: 'Physical DPS', site: 'weapon_filters', key: 'pdps' },
+  { words: ['edps', 'ele dps', 'elemental dps'], label: 'Elemental DPS', site: 'weapon_filters', key: 'edps' },
+  { words: ['link', 'links', 'l', 'linked'], label: 'Links', site: 'socket_filters', key: 'links', poe1: true }
+]
+
+// ---- "max level 30" and "10 uses", anywhere in a search ----
+// "item level 82" is another thing, and a bare "lvl 84" is most likely that too:
+// past 70 it takes a word ("max level 84") to be the level to wear it.
+const MAX_LEVEL = /(?:^|(?<!\b(?:item|gem|area|map|monster)) )((?:(?:max(?:imum)?|up to|under|for) )?(?:req(?:uired)? )?)(?:level|lvl|lv) ?(\d{1,3})(?= |,|$)/i
+const BARE_LEVEL_MAX = 70
+const USES = /(^| )(?:(\d{1,2})\+? ?uses?(?: (?:left|remaining))?|uses?(?: left| remaining)? ?(\d{1,2})\+?)(?= |,|$)/i
+export interface Taken { rest: string, value: number | null }
+const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/ ,/g, ',').replace(/,+(?=,|$)/g, '').trim()
+export function takeMaxLevel (text: string): Taken {
+  const m = MAX_LEVEL.exec(text)
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= (m[1] ? 100 : BARE_LEVEL_MAX) ? { rest: tidy(text.replace(MAX_LEVEL, ' ')), value: Number(m[2]) } : { rest: text, value: null }
+}
+export function takeUses (text: string): Taken {
+  const m = USES.exec(text)
+  return m ? { rest: tidy(text.replace(USES, ' ')), value: Number(m[2] ?? m[3]) } : { rest: text, value: null }
+}
+export const maxLevelField = (query: string): LookupField => {
+  const { rest, value } = takeMaxLevel(query)
+  return { label: 'Max level', value, max: 100, search: v => v == null ? rest : `${rest} max level ${v}` }
+}
+export const usesField = (query: string): LookupField => {
+  const { rest, value } = takeUses(query)
+  return { label: 'Uses left', value, max: 20, search: v => v == null ? rest : `${rest} ${v} uses` }
+}
 
 // Our class labels to the trade site's categories (PoE 1-shaped; tradeUrl
 // renames them for PoE 2).
@@ -76,23 +115,34 @@ const CATEGORY: Record<string, string> = {
 const HANDS: Record<string, string> = { Axes: 'axe', Maces: 'mace', Swords: 'sword' }
 
 /** `classes`: the item classes it can be, for the stats' own versions. */
-export interface TradeItem { name?: string, type?: string, category?: string, classes: ItemCategory[], label: string }
+export interface TradeItem { name?: string, type?: string, category?: string, nonunique?: true, classes: ItemCategory[], label: string }
 /** `ids`: the stat's trade ids, any of which will do. */
 export interface TradeStat { ids: string[], min: number, label: string }
+export interface TradeProp { site: string, key: string, min: number, label: string }
 export interface TradeWords {
   item: TradeItem | null
   stats: TradeStat[]
+  props: TradeProp[]
+  /** The highest level requirement. */
+  maxLevel: number | null
+  /** A PoE 2 tablet's uses left, at least. */
+  uses: number | null
   unknown: string[]
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 const TRADE = /^(?:trade|wtb|buy) (.+)$/
+// PoE 2's tablets need no "trade" in front: "breach tablet", "breach precursor tablet 10 uses".
+const TABLET = /\btablets?\b/
+const TABLET_CLASS = 'TowerAugment'
+const isTablet = (item: TradeItem | null) => !!item && (item.classes as string[]).includes(TABLET_CLASS)
+const USES_ID = 'pseudo.pseudo_number_of_uses_remaining'
 
 /** A stat's explicit trade ids on an item; none when the game hasn't got it. */
 export type StatIds = (stat: StatWord, item: TradeItem | null) => string[]
 export interface NamedItem { name: string, unique: boolean, category?: string }
 
-function classItems (cls: { label: string, classes: string[] }): TradeItem[] {
+export function classItems (cls: { label: string, classes: string[] }): TradeItem[] {
   const classes = cls.classes as ItemCategory[]
   const hand = HANDS[cls.label]
   if (hand) return (['One', 'Two'] as const).map((n, i) => ({ category: `weapon.${n.toLowerCase()}${hand}`, classes: [classes[i]], label: `${n}-handed ${cls.label.toLowerCase()}` }))
@@ -103,7 +153,9 @@ function classItems (cls: { label: string, classes: string[] }): TradeItem[] {
  *  item's name in the data's case, whether it's a unique and its class, or null. */
 export function readTradeWords (text: string, statIds: StatIds, named: (text: string) => NamedItem | null): TradeWords[] {
   // "1,000" is one number.
-  const q = norm(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+  const level = takeMaxLevel(norm(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1'))
+  const used = isPoe2Data() && TABLET.test(level.rest) ? takeUses(level.rest) : { rest: level.rest, value: null }
+  const q = used.rest
   const first = q.search(/(^| )\+?\d/)
   const head = (first < 0 ? q : q.slice(0, first)).trim().replace(/,$/, '')
   const tail = first < 0 ? '' : norm(q.slice(first).replace(/(?<!\d),|,(?!\d)/g, ' '))
@@ -111,22 +163,38 @@ export function readTradeWords (text: string, statIds: StatIds, named: (text: st
   if (head) {
     const { cls } = parseClass(head)
     if (cls) items = classItems(cls)
-    const n = items.length ? null : named(head)
+    const tablet = isPoe2Data() && TABLET.test(head)
+    if (tablet && /^(?:any )?(?:precursor )?tablets?$/.test(head)) items = [{ category: 'map.tablet', classes: [TABLET_CLASS as ItemCategory], label: 'Any tablet' }]
+    const n = items.length ? null : named(tablet ? head.replace(/\bprecursor /, '').replace(/tablets$/, 'tablet') : head)
     if (n) items = [{ ...n.unique ? { name: n.name } : { type: n.name }, classes: n.category ? [n.category as ItemCategory] : [], label: n.name }]
   }
-  return items.length ? items.map(i => readStats(i, tail, [], statIds)) : [readStats(null, tail, head ? [head] : [], statIds)]
+  const read = items.length ? items.map(i => readStats(i, tail, [], statIds)) : [readStats(null, tail, head ? [head] : [], statIds)]
+  return read.map(w => ({ ...w, maxLevel: level.value, uses: isTablet(w.item) ? used.value : null }))
 }
 
 function readStats (item: TradeItem | null, tail: string, unknown: string[], statIds: StatIds): TradeWords {
   const stats: TradeStat[] = []
+  const props: TradeProp[] = []
   for (const m of tail.matchAll(/\+?(\d+(?:\.\d+)?)%? ?([^\d+]+)/g)) {
     const words = m[2].trim().replace(/^(to |of |increased |inc )/, '').replace(/ and$/, '')
+    const prop = PROP_WORDS.find(p => p.words.includes(words) && !(p.poe1 && isPoe2Data()))
+    if (prop) { props.push({ site: prop.site, key: prop.key, min: Number(m[1]), label: prop.label }); continue }
     const known = STAT_WORDS.find(s => s.words.includes(words))
     const ids = known ? statIds(known, item) : []
     if (!known || !ids.length) { unknown.push(`${m[1]} ${words}`); continue }
     stats.push({ ids, min: Number(m[1]), label: known.label })
   }
-  return { item, stats, unknown }
+  return { item, stats, props, maxLevel: null, uses: null, unknown }
+}
+
+function filtersOf (w: TradeWords): Record<string, unknown> {
+  const groups: Record<string, { filters: Record<string, unknown> }> = {}
+  const put = (group: string, key: string, value: unknown) => { (groups[group] ??= { filters: {} }).filters[key] = value }
+  if (w.item?.category) put('type_filters', 'category', { option: w.item.category })
+  if (w.item?.nonunique) put('type_filters', 'rarity', { option: 'nonunique' })
+  for (const p of w.props) put(p.site, p.key, { min: p.min })
+  if (w.maxLevel != null) put('req_filters', 'lvl', { max: w.maxLevel })
+  return Object.keys(groups).length ? { filters: groups } : {}
 }
 
 /** The trade query (PoE 1-shaped) for what was read. */
@@ -134,9 +202,15 @@ export function tradeQueryOf (w: TradeWords): Record<string, unknown> {
   return {
     ...w.item?.name ? { name: w.item.name } : {},
     ...w.item?.type ? { type: w.item.type } : {},
-    ...w.item?.category ? { filters: { type_filters: { filters: { category: { option: w.item.category } } } } } : {},
+    ...filtersOf(w),
     stats: [
-      { type: 'and', filters: w.stats.filter(s => s.ids.length === 1).map(s => ({ id: s.ids[0], value: { min: s.min } })) },
+      {
+        type: 'and',
+        filters: [
+          ...w.stats.filter(s => s.ids.length === 1).map(s => ({ id: s.ids[0], value: { min: s.min } })),
+          ...w.uses != null ? [{ id: USES_ID, value: { min: w.uses } }] : []
+        ]
+      },
       // Any of a stat's versions, as the price check asks it.
       ...w.stats.filter(s => s.ids.length > 1).map(s => ({ type: 'count', value: { min: 1 }, filters: s.ids.map(id => ({ id, value: { min: s.min } })) }))
     ]
@@ -145,20 +219,28 @@ export function tradeQueryOf (w: TradeWords): Record<string, unknown> {
 
 export function tradeWordsLookup (statIds: StatIds, named: (text: string) => NamedItem | null, urlOf: (query: Record<string, unknown>, ctx: LookupContext) => string | null): Lookup {
   return (query, ctx) => {
-    const m = TRADE.exec(norm(query))
-    if (!m || m[1].length < 3) return []
-    return readTradeWords(m[1], statIds, named).filter(w => w.item || w.stats.length).map((w, n) => {
+    const q = norm(query)
+    const m = TRADE.exec(q)
+    const bare = !m && isPoe2Data() && TABLET.test(q)
+    const said = m?.[1] ?? (bare ? q : '')
+    if (said.length < 3) return []
+    return readTradeWords(said, statIds, named).filter(w => bare ? isTablet(w.item) && !w.unknown.length : w.item || w.stats.length || w.props.length).map((w, n) => {
       const url = urlOf(tradeQueryOf(w), ctx)
-      const rows: LookupRow[] = w.stats.map(s => ({ label: s.label, value: `${s.min} or more` }))
+      const rows: LookupRow[] = [...w.props, ...w.stats].map(s => ({ label: s.label, value: `${s.min} or more` }))
       const what = w.item?.label ?? 'Any item'
       return {
-        id: `trade-words:${m[1]}${n ? `:${n}` : ''}`,
+        // Not its numbers: the card stays picked while its boxes change them.
+        id: `trade-words:${takeUses(takeMaxLevel(said).rest).rest}${n ? `:${n}` : ''}`,
         group: 'Trade',
         name: `Search trade: ${what}`,
-        sub: w.stats.length ? `${w.stats.length} stat filter${w.stats.length > 1 ? 's' : ''}` : 'no stat filters',
+        sub: [
+          ...isTablet(w.item) ? [w.uses != null ? `${w.uses}+ uses left` : 'any uses left'] : [rows.length ? `${rows.length} stat filter${rows.length > 1 ? 's' : ''}` : 'no stat filters'],
+          ...w.maxLevel != null ? [`up to level ${w.maxLevel}`] : []
+        ].join(' · '),
         icon: 'fas fa-scale-balanced',
         ...w.item?.name || w.item?.type ? { tip: { name: (w.item.name ?? w.item.type)! } } : {},
         sections: [
+          { fields: [isTablet(w.item) ? usesField(query.trim()) : maxLevelField(query.trim())] },
           ...w.item?.name ? [{ rows: [{ label: w.item.name, item: { name: w.item.name } }] }] : [],
           ...rows.length ? [{ label: 'Stats', rows }] : [],
           ...w.unknown.length ? [{ text: [`Not understood, left out: ${w.unknown.join(', ')}.`] }] : [],
@@ -198,6 +280,10 @@ export function forgetNames () { names = null }
 export function statTradeIds (stat: StatWord, item: TradeItem | null): string[] {
   // PoE 2's data words them without the "+".
   const find = (ref: string) => STAT_BY_REF_V2(ref) ?? STAT_BY_REF_V2(ref.replace(/^\+/, ''))
+  if (stat.pseudo) {
+    const g = find(stat.refs[0])
+    return (!g ? [] : 'stats' in g ? g.stats : [g]).flatMap(s => s.trade.ids.pseudo ?? []).slice(0, 1)
+  }
   const own = stat.weapon ? [stat.weapon] : []
   if (!item?.classes.length) {
     return uniq([...stat.refs, ...own].flatMap(r => {

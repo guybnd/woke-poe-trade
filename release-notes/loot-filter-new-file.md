@@ -1,0 +1,1 @@
+- Loot filter: the first time your filter is saved while the game is running, the app keeps telling you to refresh the game's filter list before it reloads. Saving again before that refresh no longer ends in "Failed to load Item Filter".

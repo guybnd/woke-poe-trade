@@ -219,10 +219,6 @@ export function netFromAudit (verdicts: BaseVerdict[], skip?: (v: BaseVerdict) =
   return { plain: [...plain].sort(), unique: [...unique].sort() }
 }
 
-export function safetyBases (doc: FilterDoc, lookup: PriceLookup, minChaos: number, skip?: (v: BaseVerdict) => boolean): NetList {
-  return netFromAudit(auditBases(doc, lookup, minChaos), skip)
-}
-
 // Everything over the line, hidden or not: what to remember for a time with no
 // prices, so another strictness level can still be judged.
 export function valuableFromAudit (verdicts: BaseVerdict[]): NetList {

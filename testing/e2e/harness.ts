@@ -266,7 +266,9 @@ export class Overlay {
         wmWants: wmWants ?? 'hide',
         wmZorder: null,
         wmFlags: wmFlags ?? ['uninitialized'],
-        ...rest
+        ...rest,
+        // A given list stays as given: the ready-made Levelling folder has its own spec (smarter-search).
+        ...wmType === 'woke-trade-searches' && 'entries' in rest && !('levelling' in rest) ? { levelling: true, poe2: { entries: [], levelling: true, ...(rest as { poe2?: object }).poe2 } } : {}
       })
     }
     // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.
@@ -436,6 +438,22 @@ export class Overlay {
   // have drawn (price-check/warm-check.ts) and are taken down again.
   async priceCheckReady () {
     await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
+  }
+
+  // Search (Ctrl + Space) has what lands after it first opens: poe.ninja's
+  // prices in PoE 1 (up to a second after a boot, priced rows go on top), its
+  // own answers in PoE 2. A row hovered before then slides away or is replaced
+  // under the mouse, and its tooltip closes or becomes the next row's.
+  async searchReady (game: 'poe1' | 'poe2') {
+    if (game === 'poe2') {
+      // Every answer's chunk is in: plain item rows turn into cards then. (No wait for prices: without routePoe2 there are none.)
+      await this.page.locator('[data-poe2-answers]').waitFor({ state: 'attached', timeout: 15_000 })
+    } else await this.searchPrices()
+  }
+
+  // Search's list has the prices: 'none' comes first, once they're downloaded.
+  async searchPrices () {
+    await expect(this.page.locator('[data-price-state]')).toHaveAttribute('data-price-state', /^(fresh|aging|stale)$/, { timeout: 15_000 })
   }
 
   // Waits for the short UI motions (rows falling in, a tab page sliding) to

@@ -3,7 +3,6 @@
 
 import { ItemRarity, ParsedItem } from '@/parser'
 import type { AddedMod, FilterOrGroup, ItemFilters, CorruptedSearch } from '@/web/price-check/filters/interfaces'
-import { isTopTierFilter } from '@/web/price-check/filters/create-stat-filters'
 import { catalystQualityFilter } from './catalyst-filter'
 
 const GOOD_ROLL = 0.5
@@ -61,11 +60,4 @@ export function ninjaFitsSearch (item: ParsedItem, stats: FilterOrGroup[], corru
     return (typeof roll.min === 'number' && (roll.min - roll.bounds.min) / span > GOOD_ROLL) ||
       (typeof roll.max === 'number' && (roll.bounds.max - roll.max) / span > GOOD_ROLL)
   })
-}
-
-/** A rare searched without one of its T1 or T2 mods: too low a bar to call it worthless. */
-export function skipsTopMods (item: ParsedItem, stats: FilterOrGroup[]): boolean {
-  if (item.rarity !== ItemRarity.Rare || item.isVeiled) return false
-  // A local mod already counted in a property total is searched through that total.
-  return stats.some(s => !s.group && s.disabled && !s.hidden && !s.inTotal && isTopTierFilter(s, item))
 }

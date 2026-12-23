@@ -28,8 +28,7 @@ export function nsLists (text) {
 
 /**
  * @param before every gear base of the patch before (0.5); a ranked base not in it is new
- *   and is listed under `estimated`, so an older NeverSink file still ranks it
- *   (loot-filter/poe2/launch-ranks2.ts), with `estimatedFrom` naming this file.
+ *   and is listed under `estimated`, with `estimatedFrom` naming this file.
  */
 export function seedRanks (text, known, version, date, before = null) {
   const lists = nsLists(text)

@@ -110,6 +110,10 @@
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
+      <!-- woke (PoE 2): a tablet's uses left, on at its own number (uses-box.ts). -->
+      <span v-if="usesBox" data-uses-box data-goto-spot="uses-box"
+        title="Uses left: tablets with this many uses or more."><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.uses"
+        :filter="usesBox" name="Uses ≥" /></span>
       <!-- woke (Guy, Dec 22-23): one level chip. Its label switches on and off; with both sides, a small ⇄
            swaps item level (at least) and level requirement (at most). -->
       <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
@@ -150,6 +154,7 @@ import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
+import { usesRow } from './uses-box'
 
 const SOCKET_COLOURS = ['r', 'g', 'b'] as const
 
@@ -341,25 +346,29 @@ export default defineComponent({
     // PoE 2's Sockets box. Its filter object is kept while the box itself
     // edits the row (so typing isn't reset), and made anew when the row
     // changes from elsewhere (another item, a premium read), so the box shows it.
-    const socketRow = computed(() => socketBoxRow(props.stats))
-    let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
-    // The box's own edits: remembered, so the box isn't made anew mid-typing.
-    // Corrupted is never changed here: exceptional bases hold more sockets
-    // uncorrupted (Guy, 22 Dec).
-    function socketsChanged () {
-      const row = socketRow.value
-      if (row && boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
+    function rowBox (find: () => StatFilter | undefined) {
+      let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
+      // The box's own edits: remembered, so the box isn't made anew mid-typing.
+      // Corrupted is never changed here: exceptional bases hold more sockets
+      // uncorrupted (Guy, 22 Dec).
+      const changed = () => {
+        const row = find()
+        if (row && boxCache?.row === row) { boxCache.min = socketMin(row); boxCache.disabled = row.disabled }
+      }
+      return computed(() => {
+        const row = find()
+        if (!row) return null
+        const min = socketMin(row)
+        const disabled = row.disabled
+        if (boxCache && boxCache.row === row && boxCache.min === min && boxCache.disabled === disabled) return boxCache.box
+        const made = { row, box: socketBoxFilter(row, changed), min, disabled }
+        boxCache = made
+        return made.box
+      })
     }
-    const socketBox = computed(() => {
-      const row = socketRow.value
-      if (!row) return null
-      const min = socketMin(row)
-      const disabled = row.disabled
-      if (boxCache && boxCache.row === row && boxCache.min === min && boxCache.disabled === disabled) return boxCache.box
-      const made = { row, box: socketBoxFilter(row, socketsChanged), min, disabled }
-      boxCache = made
-      return made.box
-    })
+    const socketBox = rowBox(() => socketBoxRow(props.stats))
+    // A PoE 2 tablet's Uses box, the same way.
+    const usesBox = rowBox(() => usesRow(props.stats))
     const socketBoxTitle = 'Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.'
 
     // woke: the Unidentified chip's click, once the chip has toggled: a rolled
@@ -370,6 +379,7 @@ export default defineComponent({
     return {
       unidClicked,
       socketBox,
+      usesBox,
       socketBoxTitle,
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
       poe2: isPoe2Data(),

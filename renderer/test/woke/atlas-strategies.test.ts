@@ -6,13 +6,12 @@ import { LIT_COLOURS, litColour } from '@/web/woke/atlas/mechanic-colours'
 import { atlasTotals, filterTotals } from '@/web/woke/atlas/totals'
 import { assetUrl, encodeAtlasTree, pathTo, pointsUsed, readAtlasTree, refundSet } from '@/web/woke/atlas/atlas-tree'
 import { decodeTree, expandShortTreeLinks, extractTreeCode } from '@/web/woke/atlas/tree'
-import { allFolders, claimRegexFolders, dropDraft, isDirty, restoreDrafts, sameTree, saveDraft, setDraft, strategyBack, takeDrafts, workingTree, folderTree, freeRegexFolder, movedFolder, regexFolderOf, emptyStrategy } from '@/web/woke/atlas/strategies'
+import { allFolders, claimRegexFolders, dropDraft, isDirty, restoreDrafts, sameTree, saveDraft, setDraft, strategyBack, takeDrafts, workingTree, freeRegexFolder, regexFolderOf, emptyStrategy } from '@/web/woke/atlas/strategies'
 import { readStrategyCode, strategyCode } from '@/web/woke/atlas/strategy-code'
 import type { AtlasStrategy } from '@/web/woke/atlas/strategies'
 import { parseGuideText } from '@/web/woke/atlas/guide'
 import { parseCostLines, priceLines, treeWarnings } from '@/web/woke/atlas/loadout'
-import { categoryView } from '@/web/woke/regex-library/widget'
-import type { RegexEntry } from '@/web/woke/regex-library/widget'
+import { movedPath, treeOf } from '@/web/woke/shared/saved-tree'
 import { buildRegexFolder, strategyRegexFolder } from '@/web/woke/regex-library/folder-names'
 
 // A small atlas in GGG's export shape: start -> 1 -> 2 -> 3 (notable with a
@@ -164,18 +163,18 @@ describe('strategy folders', () => {
   ]
 
   it('nests folders, counting what is under each', () => {
-    const root = folderTree(list, ['Bossing'])
+    const root = treeOf(list, s => s.folder ?? '', ['Bossing'])
     expect(root.children.map(c => c.name)).toEqual(['Bossing', 'Juicing'])
     const juicing = root.children[1]
     expect(juicing.total).toBe(2)
     expect(juicing.children[0].path).toBe('Juicing/Deep')
-    expect(root.strategies.map(s => s.name)).toEqual(['Alch'])
+    expect(root.items.map(s => s.name)).toEqual(['Alch'])
     expect(allFolders(list)).toEqual(['Juicing', 'Juicing/Deep'])
   })
 
   it('moves a folder with everything under it', () => {
-    expect(movedFolder('Juicing/Deep', 'Juicing', 'League/Juice')).toBe('League/Juice/Deep')
-    expect(movedFolder('Juicingx', 'Juicing', 'X')).toBe('Juicingx')
+    expect(movedPath('Juicing/Deep', 'Juicing', 'League/Juice')).toBe('League/Juice/Deep')
+    expect(movedPath('Juicingx', 'Juicing', 'X')).toBe('Juicingx')
   })
 
   it('round-trips a folder as a strategy code, folders relative to it', () => {
@@ -213,26 +212,6 @@ describe('guide text and costs', () => {
 })
 
 describe('regex library folders', () => {
-  const entry = (id: number, category: string): RegexEntry => ({ id, name: String(id), text: 't' + id, category, tags: [], notes: '', hotkey: null })
-  const entries = [
-    entry(1, 'Maps'),
-    entry(2, 'Atlas strategies/Juicing/Breach'),
-    entry(3, 'Atlas strategies/Juicing/Breach'),
-    entry(4, 'Atlas strategies/Alch'),
-    entry(5, 'PoB builds/RF')
-  ]
-
-  it('shows plain categories as before and nested ones as folders', () => {
-    const top = categoryView(entries, '')
-    expect(top.groups.map(g => g.category)).toEqual(['Maps'])
-    expect(top.folders.map(f => [f.name, f.count])).toEqual([['Atlas strategies', 3], ['PoB builds', 1]])
-    const atlasView = categoryView(entries, 'Atlas strategies')
-    expect(atlasView.folders.map(f => f.path)).toEqual(['Atlas strategies/Juicing'])
-    expect(atlasView.groups.map(g => [g.label, g.entries.length])).toEqual([['Alch', 1]])
-    const juicing = categoryView(entries, 'Atlas strategies/Juicing')
-    expect(juicing.groups.map(g => [g.label, g.entries.length])).toEqual([['Breach', 2]])
-  })
-
   it('names the folders after the strategy and the build file', () => {
     expect(strategyRegexFolder({ folder: 'Juicing/Deep', name: 'Breach / Ritual' })).toBe('Atlas strategies/Juicing/Deep/Breach - Ritual')
     expect(buildRegexFolder('3.30/RF Jugg.xml')).toBe('PoB builds/3.30/RF Jugg')

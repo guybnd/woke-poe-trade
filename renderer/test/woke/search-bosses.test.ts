@@ -1,6 +1,6 @@
 // Search palette boss cards and "where it drops".
 import { describe, it, expect } from 'vitest'
-import { bossLookup, dropLookup, droppedBy, entryCost, lootPerKill } from '@/web/woke/search/lookups/bosses'
+import { bossLookup, dropLookupWith, entryCost, lootPerKill } from '@/web/woke/search/lookups/bosses'
 import { BOSSES } from '@/web/woke/boss-runs/bosses'
 import { BOSS_RUNS_TYPE } from '@/web/woke/boss-runs/widget'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
@@ -15,6 +15,8 @@ const ctx = (over: Partial<LookupContext> = {}): LookupContext => ({
   league: null,
   ...over
 })
+// Boss runs off: no Nightmare maps listed.
+const dropLookup = dropLookupWith(null)
 const maven = BOSSES.find(b => b.id === 'uber-maven')!
 
 describe('boss maths', () => {
@@ -50,7 +52,6 @@ describe('bossLookup', () => {
 
 describe('dropLookup', () => {
   it('names the bosses that drop an item', () => {
-    expect(droppedBy('Progenesis').map(d => d.boss.id)).toContain('uber-maven')
     const [card] = dropLookup('progenesis', ctx())
     expect(card.name).toMatch(/^Progenesis drops from /)
     expect(card.sections[1].rows!.some(r => r.label.startsWith('Uber Maven · 1.7%'))).toBe(true)

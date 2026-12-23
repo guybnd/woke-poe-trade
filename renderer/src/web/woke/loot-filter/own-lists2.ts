@@ -6,7 +6,7 @@
 // PoE 2 prices on the Loot tab are in Exalted Orbs, the orb PoE 2 players
 // count in (small-unit.ts): its rulers, steps and guesses all read exalts.
 import type { ListRow, OwnTables } from './own-lists'
-import type { Poe2DataItem } from './poe2/shadow/lists2'
+import type { Poe2DataItem } from './item-lists2'
 import { POE2_LOOT } from './loot-numbers2'
 
 // Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).

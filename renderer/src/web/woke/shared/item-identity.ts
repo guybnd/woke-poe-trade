@@ -1,42 +1,10 @@
 // One reader for league variant names, so every tool tells a Foulborn unique,
-// a Replica, a Fated base or a transfigured gem from its original the same way.
+// a Replica or a Fated base from its original the same way.
 //
-// `plain` is the original item's name. A Foulborn unique and a Fated base are
-// not in the item data under their own names, so tools look them up by
-// `plain`. A Replica unique and a transfigured gem are in the data under their
-// own names: look those up by `name`, and use `plain` for the original.
+// A Foulborn unique and a Fated base are not in the item data under their own
+// names, so tools look them up by the original's (dataUniqueName, unfatedBase).
+// A Replica unique is in the data under its own name.
 // Pure: no item data is loaded here, so pure modules can use it.
-import type { BaseType } from '@/assets/data/interfaces'
-
-export type ItemVariant = 'foulborn' | 'replica' | 'fated' | 'transfigured'
-
-export interface ItemName {
-  name: string
-  plain: string
-  variant: ItemVariant | null
-}
-
-const PREFIX: Array<[ItemVariant, string]> = [
-  ['foulborn', 'Foulborn '],
-  ['replica', 'Replica '],
-  ['fated', 'Fated ']
-]
-
-type Lookup = (ns: BaseType['namespace'], name: string) => BaseType[] | undefined
-
-// "Foulborn Headhunter" -> { plain: "Headhunter", variant: "foulborn" }.
-// "Ice Nova of Frostbolts" -> { plain: "Ice Nova", variant: "transfigured" }.
-// A name only counts as transfigured when the item data says so: pass
-// `lookup` (ITEM_BY_REF) for that, or gems read as plain names.
-export function readItemName (name: string, lookup?: Lookup): ItemName {
-  for (const [variant, prefix] of PREFIX) {
-    if (variant === 'foulborn' && FOULBORN_ITEMS.has(name)) continue
-    if (name.startsWith(prefix)) return { name, plain: name.slice(prefix.length), variant }
-  }
-  const gem = lookup?.('GEM', name)?.[0]?.gem
-  if (gem?.transfigured && gem.normalVariant) return { name, plain: gem.normalVariant, variant: 'transfigured' }
-  return { name, plain: name, variant: null }
-}
 
 // Currency the game itself names "Foulborn ..." (the orbs that make Foulborn
 // uniques). They are items of their own, not Foulborn copies of a unique. A

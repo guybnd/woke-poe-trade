@@ -135,14 +135,9 @@ function levelIn (strictness: string | null): number {
   const n = Number(/^(\d)/.exec(strictness ?? '')?.[1])
   return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
 }
-// From Very strict, every life, mana and hybrid flask under 20% quality hides
-// in maps, identified magic ones too (Guy 2026-11-30).
-export const FLASKS_OFF_FROM = 4
 // The newest life and mana flask sizes show in maps even without quality,
 // through the tuning's newestFlasksUntil (Woke tuned: through Regular).
 const NEWEST_FLASKS = ['Divine Life Flask', 'Eternal Life Flask', 'Divine Mana Flask', 'Eternal Mana Flask']
-// From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
-export const RARE_JEWELS_OFF_FROM = 5
 
 // `cap`: league start mode's strictest level (league-start.ts); the header
 // keeps the filter's own level, the rules read the capped one.

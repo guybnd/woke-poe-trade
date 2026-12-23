@@ -74,9 +74,6 @@ export function todayOf (wholeDiv: number | null, points: readonly LedgerPoint[]
   return { div: withInflation ? split.lootDiv + split.inflationDiv : split.lootDiv, split }
 }
 
-export const todayDiv = (wholeDiv: number | null, points: readonly LedgerPoint[], fromAt: number | null, at: number, divine: number | null, withInflation: boolean) =>
-  todayOf(wholeDiv, points, fromAt, at, divine, withInflation).div
-
 // Per hour with inflation: a read's price moves count only for the share of
 // its stretch whose time counts (`countedShare`, 0..1), so prices that moved
 // overnight or while AFK don't land on the first minutes of play.

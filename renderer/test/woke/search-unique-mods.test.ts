@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildModIndex, litParts, modQueryWords, queryAtLeast, readMods, rollMax, searchMods } from '@/web/woke/search/mod-index'
+import { buildModIndex, litParts, modQueryWords, queryAtLeast, readMods, rollMax } from '@/web/woke/search/mod-index'
 import { namedUniquePrices } from '@/web/woke/search/search'
 import { MOD_GROUP, chipOf, groupMode } from '@/web/woke/search/groups'
 import type { PriceItem } from '@/web/woke/market/types'
@@ -11,7 +11,7 @@ import type { PriceItem } from '@/web/woke/market/types'
 const TIPS = join(__dirname, '../../public/data/tips')
 const read = (f: string) => JSON.parse(readFileSync(join(TIPS, f), 'utf8'))
 const index = buildModIndex({ ...read('unique-extras.json'), ...read('uniques.json') }, read('vestigial.json'))
-const hit = (q: string, name: string) => searchMods(index, q).find(h => h.unique === name)
+const hit = (q: string, name: string) => readMods(index, q).hits.find(h => h.unique === name)
 
 describe('unique mod search', () => {
   it('lists uniques with the mod, in any word order', () => {
@@ -20,7 +20,7 @@ describe('unique mod search', () => {
     expect(hit('item rarity', 'Andvarius')).toBeTruthy()
   })
   it('gives one hit per unique, its best line', () => {
-    const names = searchMods(index, 'item rarity').map(h => h.unique)
+    const names = readMods(index, 'item rarity').hits.map(h => h.unique)
     expect(new Set(names).size).toBe(names.length)
     // Its own explicit, not the weaker Vestigial copy.
     expect(hit('item rarity', "Greed's Embrace")?.kind).not.toBe('vestigial')
@@ -40,9 +40,9 @@ describe('unique mod search', () => {
     expect(index.some(m => m.unique === "Watcher's Eye" && m.pool)).toBe(true)
   })
   it('waits for 4 letters, words must start words, numbers are ignored', () => {
-    expect(searchMods(index, 'rar')).toEqual([])
-    expect(searchMods(index, 'arity')).toEqual([])
-    expect(searchMods(index, 'a b c d')).toEqual([])
+    expect(readMods(index, 'rar').hits).toEqual([])
+    expect(readMods(index, 'arity').hits).toEqual([])
+    expect(readMods(index, 'a b c d').hits).toEqual([])
     expect(modQueryWords('30% item rarity')).toEqual(['item', 'rarity'])
   })
   it('takes a number as the least roll', () => {
@@ -56,8 +56,8 @@ describe('unique mod search', () => {
     expect(rollMax('Adds (10-15) to (20-30) Physical Damage')).toBe(30)
     expect(rollMax('1% increased Rarity of Items found per 15 Rampage Kills')).toBe(1)
     expect(queryAtLeast('rarity 50%.')).toBe(50)
-    const all = searchMods(index, 'item rarity')
-    const fifty = searchMods(index, 'item rarity 50')
+    const all = readMods(index, 'item rarity').hits
+    const fifty = readMods(index, 'item rarity 50').hits
     expect(fifty.length).toBeGreaterThan(0)
     expect(fifty.length).toBeLessThan(all.length)
     expect(fifty.every(h => (rollMax(h.line) ?? 0) >= 50)).toBe(true)

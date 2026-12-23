@@ -1,5 +1,5 @@
 import { computed, shallowRef, readonly } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
@@ -77,20 +77,6 @@ export const useLeagues = createGlobalState(() => {
   // woke: when the picked league opened, for the item data checks.
   const startedAt = computed(() => tradeLeagues.value.find(league => league.id === selectedId.value)?.startAt ?? null)
 
-  async function readList (): Promise<League[]> {
-    // woke: PoE 2's leagues come from its trade site.
-    const response = await Host.proxy(isPoe2Data() ? `${poeWebApi()}/api/trade2/data/leagues` : `${poeWebApi()}/api/leagues?type=main&realm=pc`)
-    if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
-    const leagues: ApiLeague[] = isPoe2Data() ? [] : await response.json()
-    const listed = isPoe2Data()
-      // "HC Conquerors" opens with Conquerors.
-      ? poe2Leagues(await response.json()).map(id => ({ id, isPopular: true, ...(id.replace(/^HC /, '') === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
-      : poe1Listed(leagues)
-    // woke: an empty answer would leave no league at all.
-    if (!listed.length) throw new Error('The league list came back empty')
-    return listed
-  }
-
   // woke: the list is read again now and then, so a league that opens while
   // the app runs is listed and offered. It never moves your pick, and a failed
   // read waits for the next one.
@@ -106,7 +92,7 @@ export const useLeagues = createGlobalState(() => {
     try {
       // A launch read that failed is being tried again already.
       if (isLoading.value || error.value) return
-      const listed = await readList()
+      const listed = await readLeagues(poe2)
       if (isLoading.value || poe2 !== isPoe2Data() || realm !== AppConfig().realm) return
       tradeLeagues.value = listed
       rememberList()
@@ -131,18 +117,11 @@ export const useLeagues = createGlobalState(() => {
     error.value = null
 
     try {
-      tradeLeagues.value = await readList()
+      tradeLeagues.value = await readLeagues()
       failures = 0
 
-      const leagueIsAlive = tradeLeagues.value.some(league => league.id === selectedId.value)
-      // woke: a fresh PoE 2 profile starts on the challenge league (poe2-trade.ts).
-      const firstPoe2 = isPoe2Data() && !savedLeagueId() ? poe2FirstLeague(tradeLeagues.value.map(l => l.id)) : undefined
-      if (firstPoe2) {
-        selectedId.value = firstPoe2
-      } else if (!leagueIsAlive && !isPrivateLeague(selectedId.value ?? '')) {
-        // woke: the challenge league (second listed), never a hardcore one for a softcore player.
-        selectedId.value = fallbackLeague(tradeLeagues.value.map(l => l.id), selectedId.value)
-      }
+      const start = startLeague(tradeLeagues.value.map(l => l.id), savedLeagueId(), isPoe2Data())
+      if (start !== savedLeagueId()) selectedId.value = start
       rememberList()
     } catch (e) {
       error.value = (e as Error).message
@@ -187,6 +166,32 @@ export const useLeagues = createGlobalState(() => {
     settleOffer
   }
 })
+
+// woke: a game's league list, this start's unless told otherwise (setup asks
+// for both games').
+export async function readLeagues (poe2 = isPoe2Data()): Promise<League[]> {
+  // PoE 2's leagues come from its trade site.
+  const site = poeWebApi(poe2)
+  const response = await Host.proxy(poe2 ? `${site}/api/trade2/data/leagues` : `${site}/api/leagues?type=main&realm=pc`)
+  if (!response.ok) throw new Error(JSON.stringify(Object.fromEntries(response.headers)))
+  const json = await response.json()
+  const listed = poe2
+    // "HC Conquerors" opens with Conquerors.
+    ? poe2Leagues(json).map(id => ({ id, isPopular: true, ...(id.replace(/^HC /, '') === POE2_FIRST_LEAGUE ? { startAt: POE2_FIRST_LEAGUE_AT } : {}) }))
+    : poe1Listed(json as ApiLeague[])
+  // An empty answer would leave no league at all.
+  if (!listed.length) throw new Error('The league list came back empty')
+  return listed
+}
+
+// woke: the league to be on with this list: the saved one while it's listed or
+// private. A fresh PoE 2 profile starts on the challenge league (poe2-trade.ts);
+// otherwise the challenge league (second listed), never a hardcore one for a
+// softcore player.
+export function startLeague (ids: readonly string[], saved: string | undefined, poe2: boolean): string | undefined {
+  if (saved && (ids.includes(saved) || isPrivateLeague(saved))) return saved
+  return (poe2 && !saved ? poe2FirstLeague(ids) : undefined) ?? fallbackLeague(ids, saved)
+}
 
 function isPrivateLeague (id: string) {
   if (id.includes('Ruthless')) {

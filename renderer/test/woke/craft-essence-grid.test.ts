@@ -25,6 +25,8 @@ describe('ranks', () => {
   it('a rank is the name before its type', () => {
     expect(essenceRank('Whispering Essence of Greed')).toBe('Whispering')
     expect(essenceType('Whispering Essence of Greed')).toBe('Essence of Greed')
+    expect(essenceType('Perfect Essence of the Body')).toBe('Essence of the Body')
+    expect(essenceType('Essence of the Abyss')).toBe('Essence of the Abyss')
     expect(essenceRank('Perfect Essence of the Body')).toBe('Perfect')
     expect(essenceRank('Essence of Hysteria')).toBe('')
   })

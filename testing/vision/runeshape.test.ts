@@ -14,8 +14,7 @@ import fs from 'fs'
 import path from 'path'
 import { decodePng } from '../fake-host/png'
 import {
-  detectTextRows, detectCells, extractRowKeys, readCombinationRows, combinationsRegion,
-  seedHashToHex, hamming
+  detectTextRows, detectCells, extractRowKeys, readCombinationRows, combinationsRegion
 } from '../../main/src/woke/runeshape-vision'
 import type { BgraImage, IconCell, RuneKey, Rect } from '../../main/src/woke/runeshape-vision'
 
@@ -32,6 +31,11 @@ function load (file: string): BgraImage {
     data[i + 3] = 255
   }
   return { width: img.width, height: img.height, data }
+}
+
+// How many bits two hashes differ in.
+function hamming (a: string, b: string): number {
+  return (BigInt('0x' + a) ^ BigInt('0x' + b)).toString(2).replace(/0/g, '').length
 }
 
 interface Row { y: number, height: number, cells: IconCell[], keys: RuneKey[] }
@@ -337,14 +341,5 @@ describe('runeshape: helpers', () => {
     expect(combinationsRegion(3440, 1440)).toEqual({ x: 69, y: 205, width: 663, height: 715 })
     expect(combinationsRegion(1600, 900)).toEqual({ x: 43, y: 128, width: 414, height: 447 })
     expect(combinationsRegion(3840, 2160)).toEqual({ x: 104, y: 308, width: 994, height: 1072 })
-  })
-
-  it('reads seed hashes as unsigned 64-bit, negatives as two\'s complement', () => {
-    expect(seedHashToHex('17790598031390427477')).toBe(17790598031390427477n.toString(16).padStart(16, '0'))
-    expect(seedHashToHex('-1')).toBe('ffffffffffffffff')
-    expect(seedHashToHex('-2')).toBe('fffffffffffffffe')
-    expect(seedHashToHex('1')).toBe('0000000000000001')
-    expect(hamming('ffffffffffffffff', '0000000000000000')).toBe(64)
-    expect(hamming('00000000000000f0', '0000000000000010')).toBe(3)
   })
 })

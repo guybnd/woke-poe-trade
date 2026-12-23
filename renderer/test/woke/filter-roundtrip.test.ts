@@ -116,9 +116,7 @@ describe('loot filter round trip, PoE 1', () => {
 describe('loot filter round trip, PoE 2', () => {
   for (const f of POE2) it(f.name, () => checkFilter(f.text))
 
-  it('real PoE 2 item copies land on the same rule after a rewrite', async () => {
-    // PoE 2 code loads on demand, as in the app.
-    const { itemFacts2, matchItem2 } = await import('@/web/woke/loot-filter/poe2/match')
+  it('real PoE 2 item copies land on the same rule after a rewrite', () => {
     const files = fixtureFiles('poe2', '.txt')
     expect(files.length).toBeGreaterThan(30)
     for (const level of ['neversink2/1-REGULAR', 'neversink2/3-STRICT', 'neversink2-1.0/1-REGULAR', 'neversink2-1.0/3-STRICT']) {
@@ -127,10 +125,10 @@ describe('loot filter round trip, PoE 2', () => {
       const after = parseFilter(serializeFilter(rewrite(parseFilter(text))))
       let ruled = 0
       for (const file of files) {
-        const facts = { ...itemFacts2(fixture(`poe2/${file}`), null), areaLevel: 80 }
-        const a = matchItem2(before, facts)
+        const facts = { ...itemFacts(fixture(`poe2/${file}`), null), areaLevel: 80 }
+        const a = matchItem(before, facts)
         if (a.final) ruled++
-        expect(outcome(matchItem2(after, facts)), `${level} ${file}`).toEqual(outcome(a))
+        expect(outcome(matchItem(after, facts)), `${level} ${file}`).toEqual(outcome(a))
       }
       // The check means something only if real items reach real rules.
       expect(ruled).toBeGreaterThan(files.length / 2)

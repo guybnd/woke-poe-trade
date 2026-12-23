@@ -2,7 +2,7 @@
 // for the Alt+M card and the Ctrl+D strip. Reads the copied text only.
 import type { ModRating, Verdict } from '../rules'
 import type { Poe2MapModsState, Poe2ModKind } from './state'
-import { familyKey, matchMods, modLines, rateLines, verdictOf } from './waystone-rules'
+import { matchMods, modLines, rateLines, verdictOf } from './waystone-rules'
 import type { RatedLine, TabletMod, WaystoneData, WaystoneFamily } from './waystone-rules'
 import type { WaystoneMin } from './waystone-regex'
 import { WAYSTONE_MINS } from './waystone-regex'
@@ -96,8 +96,4 @@ export function poe2Headline (r: Poe2CheckResult): string {
   const unread = r.mods.filter(m => !m.mod).length
   if (unread) return `${unread} ${unread === 1 ? "mod I couldn't read" : "mods I couldn't read"}, so check before you run it`
   return r.tab === 'tablet' ? 'Nothing you marked Bad' : "Nothing your build can't run"
-}
-
-export function ratingKey (m: { mod: WaystoneFamily | TabletMod | null }): string | null {
-  return m.mod ? familyKey(m.mod) : null
 }
