@@ -224,7 +224,7 @@ import { historyGroups } from './run-history'
 import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
-import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
+import { DEFAULT_DOCK, dockConfig, dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
 import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
@@ -255,10 +255,12 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
+// The icon row starts out at the top too, and lay over the strip (y was 1).
+const BELOW_ICON_ROW = 6
 if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.wmFlags = ['invisible-on-blur']
   props.config.wmTitle = 'Run timer'
-  props.config.anchor = { pos: 'tc', x: 50, y: 1 }
+  props.config.anchor = { pos: 'tc', x: 50, y: BELOW_ICON_ROW }
   props.config.autoStart = true
   props.config.charName = ''
   props.config.expanded = false
@@ -266,7 +268,10 @@ if (props.config.wmFlags[0] === 'uninitialized') {
   props.config.run = null
   props.config.history = []
   wm.show(props.config.wmId)
+} else if (isOldSpot(props.config.anchor) && dockConfig().x === DEFAULT_DOCK.x && dockConfig().y === DEFAULT_DOCK.y) {
+  props.config.anchor.y = BELOW_ICON_ROW
 }
+function isOldSpot (a?: RunTimerWidget['anchor']) { return a?.pos === 'tc' && a.x === 50 && a.y === 1 }
 migrateRunTimer(props.config)
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
