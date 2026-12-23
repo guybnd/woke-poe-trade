@@ -654,8 +654,10 @@ if (props.parked) {
 function lineEls (root: Element | null): HTMLElement[] {
   if (!root) return []
   return [...root.querySelectorAll<HTMLElement>('section div, section > span')]
-    .filter(d => !d.querySelector('div') && !d.closest('header, footer') && (d.textContent ?? '').trim())
+    .filter(d => !d.closest('header, footer, [data-tip-breakdown]') && [...d.querySelectorAll('div')].every(x => x.closest('[data-tip-breakdown]')) && lineText(d).trim())
 }
+// A line's own text, without the breakdown open under it.
+const lineText = (d: Element) => (d.textContent ?? '').slice(0, -(d.querySelector('[data-tip-breakdown]')?.textContent ?? '').length || undefined)
 function markDiff () {
   const own = el.value
   if (!own) return
@@ -664,9 +666,9 @@ function markDiff () {
   if (pair == null) return
   const other = document.querySelector(`[data-tip-parked="${pair}"]`)
   const mine = lineEls(own)
-  const theirs = lineEls(other).map(d => d.textContent ?? '')
+  const theirs = lineEls(other).map(lineText)
   if (!theirs.length) return
-  for (const i of linesNotIn(mine.map(d => d.textContent ?? ''), theirs)) mine[i].setAttribute('data-tip-diff', '')
+  for (const i of linesNotIn(mine.map(lineText), theirs)) mine[i].setAttribute('data-tip-diff', '')
 }
 // Either of a pair changing size marks both again.
 watch(keptResized, () => { if (props.parked?.pair != null) nextTick(markDiff).catch(() => {}) })
