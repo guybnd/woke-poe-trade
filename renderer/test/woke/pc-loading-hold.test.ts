@@ -50,10 +50,6 @@ vi.mock('@/web/price-check/trends/getDetailsId', () => ({
   getDetailsId: () => 'id',
   exactDetailsId: () => null
 }))
-vi.mock('vue3-apexcharts', async () => {
-  const { h } = await import('vue')
-  return { __esModule: true, default: { render: () => h('div', { 'data-testid': 'apex' }) } }
-})
 vi.mock('@/web/woke/ui/tooltip/item-tip', () => ({ vItemTip: {} }))
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: () => state.host!() }))
 vi.mock('@/web/woke/shared/price', () => ({ useUnidPrice: () => () => null }))
@@ -103,7 +99,7 @@ describe('poe.ninja card: there with the window, never "loading"', () => {
       const card = await render(PriceTrend, props)
       expect(card).not.toContain('w-pc-skel')
       expect(card).toContain('Open on poe.ninja')
-      expect(card).toContain('data-testid="apex"')
+      expect(card).toContain('data-testid="week-line"')
 
       const mark = await render(PriceTrend, { ...props, inline: true })
       expect(mark).toContain('data-testid="price-trend-mark"')

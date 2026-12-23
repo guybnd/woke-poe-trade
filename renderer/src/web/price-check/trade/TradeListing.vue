@@ -332,7 +332,7 @@ import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
 import { defineAsyncComponent, defineComponent, computed, nextTick, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef, toRaw } from 'vue'
 import { settleRows } from '@/web/woke/ui/motion'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
-import { useElementSize } from '@vueuse/core'
+import { useWidth } from '@/util/vue'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
 import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
 import { copyText } from '@/web/woke/ui/copy'
@@ -907,7 +907,7 @@ export default defineComponent({
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)
     const scrollEl = shallowRef<HTMLElement | null>(null)
-    const { width: tableWidth } = useElementSize(scrollEl)
+    const tableWidth = useWidth(scrollEl)
 
     // A row without a stash or hideout icon keeps its room, so the counts line up.
     // Signed out: merchant rows get a dim door that opens sign-in. Only with the

@@ -2,7 +2,7 @@
 // still going. Profit and the best drop come from the stash reader (Net
 // worth), when it read during the night.
 import { computed, shallowRef } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'

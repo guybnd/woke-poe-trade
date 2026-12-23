@@ -4,7 +4,7 @@
 
 <script lang="ts">
 import { defineComponent, computed, shallowRef } from 'vue'
-import { useRafFn } from '@vueuse/core'
+import { useFrames } from '@/util/vue'
 
 export default defineComponent({
   name: 'UiTimeout',
@@ -19,7 +19,7 @@ export default defineComponent({
     const elapsed = shallowRef(0)
 
     let endAt = performance.now()
-    const controls = useRafFn(({ timestamp }) => {
+    const controls = useFrames((timestamp) => {
       const delta = timestamp - endAt
       elapsed.value += delta
       endAt = timestamp
@@ -28,7 +28,7 @@ export default defineComponent({
         controls.pause()
         ctx.emit('timeout')
       }
-    }, { immediate: true })
+    })
 
     function reset () {
       elapsed.value = 0
