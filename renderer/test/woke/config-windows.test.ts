@@ -2,6 +2,7 @@
 // mounted: open one, let a setting change elsewhere, then edit in it. The edit
 // has to be in the config that gets saved (it went to a detached copy, and was
 // gone after a restart).
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-extraneous-class */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 
 vi.hoisted(() => {

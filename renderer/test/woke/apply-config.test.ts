@@ -1,4 +1,5 @@
 // Taking in a config in place: what a page holds of it stays the live one.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi } from 'vitest'
 import { computed, isReactive, nextTick, reactive, toRaw, watch } from 'vue'
 import { applyConfig, configTaken, isTakingConfig } from '@/web/woke/shared/apply-config'

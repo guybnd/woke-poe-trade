@@ -1,5 +1,6 @@
 // What a config taken in (another page's save, Settings) leaves this page with,
 // in both games: the values, the order, and nothing sent back for it.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 
 // Just enough of a browser for Config.ts and what it imports.

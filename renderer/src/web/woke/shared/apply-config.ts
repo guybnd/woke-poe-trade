@@ -56,7 +56,7 @@ function same (live: unknown, next: unknown, seen: Set<object>): boolean {
 function patch (live: Obj, next: Obj, seen: Set<object>, skip?: string) {
   seen.add(live)
   const out = reactive(live) as Obj
-  for (const k of Object.keys(live)) if (k !== skip && (!has(next, k) || next[k] === undefined)) delete out[k]
+  for (const k of Object.keys(live)) if (k !== skip && (!has(next, k) || next[k] === undefined)) Reflect.deleteProperty(out, k)
   const keys = keysOf(next)
   for (const k of keys) {
     if (k === skip) continue
@@ -72,7 +72,7 @@ function patch (live: Obj, next: Obj, seen: Set<object>, skip?: string) {
   for (const k of keys.slice(from)) {
     if (!has(live, k)) continue
     const v = live[k]
-    delete out[k]
+    Reflect.deleteProperty(out, k)
     out[k] = v
   }
 }
