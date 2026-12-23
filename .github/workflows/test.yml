@@ -153,7 +153,7 @@ jobs:
           # failure has an issue). A cancelled run doesn't count.
           tested=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$HEAD_SHA&branch=master&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.event == "schedule" or .event == "workflow_dispatch") | select(.conclusion == "success" or .conclusion == "failure")] | length') || tested=0
           if [ "${tested:-0}" -gt 0 ]; then
-            echo "Master's tip already had its full run, so this run skips."
+            echo "::notice::Master's tip already had its full run, so this one skips. If that run failed, there is an open issue."
             skip_all
           fi
         elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -198,6 +198,8 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               # Only the website and its screenshots use these.
+              # A unit test checks the help page's module table.
+              docs/tools.md) unit=true; site=true ;;
               docs/*) site=true ;;
               testing/fixtures/screens/frames/*|testing/fixtures/lab-layout.jpg) ;;
               testing/e2e/landing-*.spec.ts) landing=true ;;
@@ -205,7 +207,7 @@ jobs:
               # which would match them too.
               renderer/test/*) unit=true ;;
               # What the website reads from the app: the credits, a font, and
-              # the version from main (ci-scope.test.ts checks this list). Its
+              # the version from main (docs/scripts/app-reads.mjs checks this list). Its
               # build also needs the renderer's packages.
               renderer/src/web/woke/settings/credits.ts|renderer/src/assets/font/*|renderer/package.json|renderer/package-lock.json|renderer/tsconfig*.json) unit=true; game=true; site=true ;;
               renderer/*) unit=true; game=true ;;
@@ -333,6 +335,8 @@ jobs:
         cache-dependency-path: |
           docs/package-lock.json
           renderer/package-lock.json
+    - name: The app files the website reads are the listed ones
+      run: node docs/scripts/app-reads.mjs
     - run: npm ci
       working-directory: ./docs
     # The landing page reads the module list from the app.
@@ -719,6 +723,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
     - name: Say so when it failed
@@ -734,12 +739,21 @@ jobs:
       run: |
         title="Master's full test run failed"
         run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        num=$(gh issue list --state open --author 'app/github-actions' --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")
+        num=$(gh issue list --state open --author 'github-actions[bot]' --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty") || num=
         failed=$(printf '%s' "$RESULTS" | grep -v ': success$' | grep . || true)
         if [ -z "$failed" ]; then
-          if [ -n "$num" ]; then gh issue close "$num" --comment "Passes again at $GITHUB_SHA: $run"; fi
+          # An old run started again says nothing about master now.
+          tip=$(gh api "repos/$GH_REPO/commits/master" --jq .sha) || tip=
+          if [ -n "$num" ] && [ "$tip" = "$GITHUB_SHA" ]; then gh issue close "$num" --comment "Passes again at $GITHUB_SHA: $run"; fi
           exit 0
         fi
         printf 'At %s:\n\n%s\n\n[The run](%s). This closes by itself when a full run of master passes.\n' "$GITHUB_SHA" "$(printf '%s\n' "$failed" | sed 's/^/- /')" "$run" > "$RUNNER_TEMP/issue.md"
         if [ -n "$num" ]; then gh issue edit "$num" --body-file "$RUNNER_TEMP/issue.md"
-        else gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file "$RUNNER_TEMP/issue.md"; fi
+        else
+          # This commit isn't tested again, so try more than once.
+          for try in 1 2 3; do
+            gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file "$RUNNER_TEMP/issue.md" && exit 0
+            sleep $((try * 20))
+          done
+          gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+        fi

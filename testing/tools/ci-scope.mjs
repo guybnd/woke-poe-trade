@@ -22,8 +22,9 @@ export const SCANS = [
 
 // Changes no test can see (docs, .gitignore files, how long each spec takes,
 // our machines' own scripts, workflows other than the tests and the release).
-// README.md is read by readme.test.ts.
-const IGNORED = [/^docs\//, /^(?!README\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/,
+// README.md and docs/tools.md are read by readme.test.ts.
+const README = ['README.md', 'docs/tools.md']
+const IGNORED = [/^docs\/(?!tools\.md$)/, /^(?!(README|docs\/tools)\.md$).*\.md$/, /^testing\/fixtures\/screens\/frames\//, /^testing\/e2e\/landing-/, /(^|\/)\.gitignore$/,
   /^testing\/e2e\/times\.json$/, /^scripts\/(woke-check|woke-dev|pc-runner)\./, /^scripts\/(devbox|windows)-runner\//,
   /^\.github\/workflows\/(?!(test|release)\.yml$)/]
 
@@ -55,7 +56,7 @@ function e2eScope (files, doc, baseDoc) {
   const picked = new Set()
   for (const f of files) {
     // Unit tests and main's own tests (run with the OCR job in full) touch nothing the overlay runs.
-    if (/^renderer\/test\/|^testing\/main\/|^testing\/vision\//.test(f) || f === 'README.md' || under(f, UNIT_FIXTURES)) continue
+    if (/^renderer\/test\/|^testing\/main\/|^testing\/vision\//.test(f) || README.includes(f) || under(f, UNIT_FIXTURES)) continue
     const spec = /^testing\/e2e\/([^/]+\.spec\.ts)$/.exec(f)
     if (spec) { picked.add(spec[1]); continue }
     // The spec map itself: the specs whose paths changed against master's
@@ -86,7 +87,7 @@ function unitScope (files) {
   const related = new Set()
   for (const f of files) {
     if (/^testing\/(main|vision|e2e|tools|fake-host|perf|electron)\//.test(f)) continue
-    if (f === 'README.md') { related.add('test/woke/readme.test.ts'); continue }
+    if (README.includes(f)) { related.add('test/woke/readme.test.ts'); continue }
     if (/^(renderer\/src|main\/src|ipc)\//.test(f) || /^renderer\/test\/.*\.test\.ts$/.test(f)) {
       related.add(path.posix.relative('renderer', f))
       continue

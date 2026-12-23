@@ -4,6 +4,8 @@ import path from 'path'
 import { describe, it, expect } from 'vitest'
 // @ts-expect-error plain JS module
 import { scope, SCANS, UNIT_FIXTURES } from '../tools/ci-scope.mjs'
+// @ts-expect-error plain JS module
+import { appReads, APP_FILES } from '../../docs/scripts/app-reads.mjs'
 
 const ROOT = path.resolve(__dirname, '../..')
 const DOC = JSON.parse(fs.readFileSync(path.join(ROOT, 'testing/e2e/scope.json'), 'utf8')) as { smoke: string[], specs: Record<string, string[]> }
@@ -76,6 +78,7 @@ describe('a pull request', () => {
   it('docs alone run nothing; the README runs the test of its module table', () => {
     expect(scope(['docs/index.md', 'CHANGELOG.md', 'renderer/.gitignore'])).toEqual({ e2e: [], unit: [] })
     expect(scope(['README.md'])).toEqual({ e2e: [], unit: ['test/woke/readme.test.ts'] })
+    expect(scope(['docs/tools.md'])).toEqual({ e2e: [], unit: ['test/woke/readme.test.ts'] })
   })
 
   it('files no overlay test can see run none', () => {
@@ -128,22 +131,11 @@ describe('a pull request', () => {
 })
 
 describe('the website check', () => {
-  // test.yml runs it for docs/ and the few app files the site reads. A new one
-  // has to join that list, or a change to it goes unchecked.
+  // test.yml runs it for docs/ and the few app files the site reads.
   it('runs for every app file the website reads', () => {
-    const DOCS = path.join(ROOT, 'docs')
-    const files = [path.join(DOCS, '.vitepress/config.js'),
-      ...(fs.readdirSync(path.join(DOCS, '.vitepress/theme'), { recursive: true }) as string[]).map(f => path.join(DOCS, '.vitepress/theme', f))]
-      .filter(f => /\.(js|ts|mjs|vue|css)$/.test(f))
-    const reads = new Set(files.flatMap(f => [...fs.readFileSync(f, 'utf8').matchAll(/(?:\.\.\/)+((?:renderer|main|testing|ipc)\/[\w./-]+)/g)].map(m => m[1])))
-    expect([...reads].sort()).toEqual([
-      'main/package.json', 'renderer/src/assets/font/Fontin-SmallCaps-Hinted.ttf', 'renderer/src/web/woke/settings/credits.ts'
-    ])
-    // The credits bring nothing else in.
-    expect(fs.readFileSync(path.join(ROOT, 'renderer/src/web/woke/settings/credits.ts'), 'utf8')).not.toMatch(/^\s*(import|export .* from)\b/m)
-    const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8')
-    for (const p of ['main/package.json)', 'renderer/src/assets/font/*', 'renderer/src/web/woke/settings/credits.ts']) {
-      expect(yml.split('\n').find(l => l.includes(p) && l.includes('site=true')), p).toBeTruthy()
-    }
+    expect(appReads()).toEqual([...APP_FILES].sort())
+    const site = fs.readFileSync(path.join(ROOT, '.github/workflows/test.yml'), 'utf8').split('\n').filter(l => l.includes('site=true ;;'))
+      .flatMap(l => l.trim().split(')')[0].split('|'))
+    for (const f of APP_FILES as string[]) expect(site.some(p => p.endsWith('*') ? f.startsWith(p.slice(0, -1)) : f === p), f).toBe(true)
   })
 })
