@@ -2,6 +2,8 @@
 // keystone, notables, a Kulemak unique's mods... picked in one box in place
 // of their rows, and searched as picked. Both games, with items from each.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { createSSRApp, h } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'
 
@@ -18,10 +20,12 @@ import { POE2_READER } from '@/parser/poe2/steps'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
-import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
+import type { FilterOrGroup, PickerFilter, StatFilter } from '@/web/price-check/filters/interfaces'
+import type { ParsedItem } from '@/parser'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { pickList } from '@/web/price-check/filters/pickers/options'
+import ItemPicker from '@/web/price-check/filters/pickers/ItemPicker.vue'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
@@ -41,6 +45,13 @@ const refs = (stats: FilterOrGroup[]) => stats.filter(s => !s.group).map(s => (s
 const opts = (req: { query: { stats: Array<{ filters: Array<{ id: string, value?: { option?: unknown } }> }> } }) => ids(req).map(x => x.replace('|', '#'))
 const ids = (req: { query: { stats: Array<{ filters: Array<{ id: string, value?: { option?: unknown } }> }> } }) =>
   req.query.stats.flatMap(g => g.filters.map(f => f.value?.option != null ? `${f.id}#${String(f.value.option)}` : f.id))
+
+// The box's "At least [2][3] of these N" line: the lit number, or null when it isn't there.
+async function matchSwitch (filter: PickerFilter, item: ParsedItem): Promise<string | null> {
+  const html = await renderToString(createSSRApp({ render: () => h(ItemPicker, { filter, item }) }))
+  const foot = /data-picker-match[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1]
+  return foot ? foot.replace(/<button[^>]*aria-pressed="true"[^>]*>([\s\S]*?)<\/button>/, '[$1]').replace(/<!--[\s\S]*?-->|<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace('[ ', '[').replace(' ]', ']').trim() : null
+}
 
 describe('PoE 1: item pickers', () => {
   beforeAll(async () => {
@@ -88,6 +99,11 @@ describe('PoE 1: item pickers', () => {
     expect(count.filters.map(x => x.id).sort()).toEqual(f.picks.slice(1).sort())
     const list = await pickList('megalo', item)
     expect(list.options.length).toBeGreaterThan(250)
+    // Always three notables in PoE 1: four Wants still ask for three, with no switch.
+    f.picks = [...f.picks, list.options.find(o => !f.picks.includes(o.key))!.key]
+    f.must = []
+    expect(request().query.stats.find(g => g.type === 'count')!.value).toEqual({ min: 3 })
+    expect(await matchSwitch(f, item)).toBeNull()
   })
 
   it("a cluster jewel: its notables stay rows; the box offers its enchant's other notables, at least N of those picked", async () => {
@@ -161,6 +177,44 @@ describe('PoE 2: item pickers', () => {
     expect(opts(request())).toContain(key)
     const list = await pickList('ring', item)
     expect(list.options.length).toBeGreaterThanOrEqual(6)
+  })
+
+  // One drops with 2 or 3 notables, so several Wants ask for 2 unless you say 3 (Guy, 23 Dec 2026).
+  // The copy is put together from the unique's data in a real jewel's layout (From Nothing): no real one is saved yet.
+  it('Megalomaniac: Wants ask for at least 2, or 3 with the switch', async () => {
+    const { item, preset, request } = check(fixture('pickers/poe2/megalomaniac.txt'))
+    const f = preset.filters.picker!
+    expect(f).toMatchObject({ kind: 'megalo', picks: ['enchant.stat_2954116742#3492', 'enchant.stat_2954116742#15829'] })
+    expect(f.must).toEqual(f.picks)
+    expect(await matchSwitch(f, item)).toBeNull()
+    const count = () => request().query.stats.find(g => g.type === 'count')
+    expect(count()).toBeUndefined()
+
+    const more = (await pickList('megalo', item)).options.filter(o => !f.picks.includes(o.key)).slice(0, 2).map(o => o.key)
+    f.picks = [...f.picks, ...more]
+    f.must = []
+    expect(count()!.value).toEqual({ min: 2 })
+    expect(count()!.filters).toHaveLength(4)
+    expect(await matchSwitch(f, item)).toBe('At least [2] 3 of these 4')
+    f.need = 3
+    expect(count()!.value).toEqual({ min: 3 })
+    expect(await matchSwitch(f, item)).toBe('At least 2 [3] of these 4')
+
+    // One Must counts towards the number.
+    f.must = [f.picks[0]]
+    expect(count()!.value).toEqual({ min: 2 })
+    f.need = 2
+    expect(count()!.value).toEqual({ min: 1 })
+    expect(count()!.filters).toHaveLength(3)
+    // Two Musts: a Want is the third notable, as before, so there is nothing to choose.
+    f.must = f.picks.slice(0, 2)
+    expect(count()!.value).toEqual({ min: 1 })
+    expect(await matchSwitch(f, item)).toBeNull()
+    // Two Wants alone: both.
+    f.must = []
+    f.picks = f.picks.slice(0, 2)
+    expect(count()!.value).toEqual({ min: 2 })
+    expect(await matchSwitch(f, item)).toBeNull()
   })
 
   it('From Nothing: its keystone', async () => {

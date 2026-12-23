@@ -2,6 +2,7 @@
 // verified sources (campaign zones, bosses, league content), the lowest area
 // level and how rare it is. From the community Divcord sheet via divicards
 // (scripts/build-card-drops.mjs), fetched once when something needs it.
+import { liveJson } from '../app/live-json'
 import type { LookupTip } from '../ui/tooltip/tooltip'
 import type { TipLine } from '../ui/tooltip/tip-content'
 
@@ -30,16 +31,9 @@ export const DIVCORD_URL = 'https://divicards-site.pages.dev/divcord'
 export const cardPageUrl = (name: string) =>
   `https://divicards-site.pages.dev/card/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 
-let job: Promise<CardDropData | null> | null = null
+const file = liveJson<CardDropData>('card-drops.json', undefined, { orNull: true, bundled: true })
 export function loadCardDrops (): Promise<CardDropData | null> {
-  job ??= fetch(`${import.meta.env.BASE_URL}data/card-drops.json`)
-    .then(r => {
-      if (!r.ok) throw new Error(`${r.status}`)
-      return r.json() as Promise<CardDropData>
-    })
-    // Tried again on the next ask.
-    .catch(() => { job = null; return null })
-  return job
+  return file.load()
 }
 
 export interface DropMap {

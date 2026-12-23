@@ -482,6 +482,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // The trade site found more than the ids it handed back (it hands back 100 at most).
   const sourceCapped = shallowRef(false)
   let fetched = 0
+  // The last ten of them are still on their way.
+  let pageLoading = false
   let pages: Promise<void> = Promise.resolve()
   const morePages = shallowRef(false)
   // woke: ids handed back but not loaded yet (the Load more row's count).
@@ -494,11 +496,12 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
     const ids = _searchResult.result.slice(fetched, fetched + 10)
     fetched += 10
+    pageLoading = true
     return requestResults(_searchResult.id, ids, { accountName: AppConfig().accountName, tag: tagOf() })
       .then(
-        results => { if (_searchId === searchId) into.push(...results) },
+        results => { if (_searchId === searchId) { pageLoading = false; into.push(...results) } },
         // A failed page can be asked for again.
-        err => { if (_searchId === searchId) fetched -= 10; throw err })
+        err => { if (_searchId === searchId) { pageLoading = false; fetched -= 10 } throw err })
   }
 
   function canFetchMore (_searchResult: SearchResult) {
@@ -508,7 +511,6 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   async function search (filters: ItemFilters, stats: FilterOrGroup[]) {
     searchId += 1
     const _searchId = searchId
-    const pageInFlight = fetching.value
     fetching.value = true
     morePages.value = false
     leftToLoad.value = 0
@@ -516,7 +518,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     pages = new Promise(resolve => { done = resolve })
     // What was on screen, put back if the trade site refuses this search for now. A page
     // still loading has counted its ids already; it won't arrive now, so it doesn't count.
-    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: pageInFlight ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, item: shownItem, query: shownQuery }
+    const kept = { result: searchResult.value, rows: fetchResults.value, source, fetched: pageLoading ? Math.max(0, fetched - 10) : fetched, capped: sourceCapped.value, item: shownItem, query: shownQuery }
     let query = ''
     try { query = `${filters.trade.league}|${JSON.stringify(createTradeRequest(filters, stats))}` } catch { query = `failed:${searchId}` }
     const item = toRaw(itemOf())
@@ -530,6 +532,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       const _fetchResults: PricingResult[] = shallowReactive([])
       fetchResults.value = _fetchResults
       fetched = 0
+      pageLoading = false
 
       const request = createTradeRequest(filters, stats)
       const _searchResult = await requestTradeResultList(request, filters.trade.league, false, false, tagOf())
@@ -548,17 +551,19 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       {
         const r1 = (_searchResult.result.length > 0)
           ? requestResults(_searchResult.id, _searchResult.result.slice(0, 10), { accountName: AppConfig().accountName, tag: tagOf() })
-              .then(results => { _fetchResults.push(...results) })
+              .then(results => { if (_searchId === searchId) _fetchResults.push(...results) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
           ? requestResults(_searchResult.id, _searchResult.result.slice(10, 20), { accountName: AppConfig().accountName, tag: tagOf() })
               .then(results => r1
-                .then(() => { _fetchResults.push(...results) }))
+                .then(() => { if (_searchId === searchId) _fetchResults.push(...results) }))
           : Promise.resolve()
         fetched = 20
+        pageLoading = true
         // woke: a failed second page leaves the first on screen. Loading further pages
         // would leave a hole in the prices, so stop there; Load more asks for it again.
         const settled = await Promise.allSettled([r1, r2])
+        if (_searchId === searchId) pageLoading = false
         const failed = settled.find((page): page is PromiseRejectedResult => page.status === 'rejected')
         if (failed) {
           if (!_fetchResults.length) throw failed.reason

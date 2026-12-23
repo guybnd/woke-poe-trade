@@ -123,7 +123,7 @@ async function readRunDays (run: Run, now: number): Promise<MapRecord[]> {
   // a day file that can't be read (or isn't written yet) never reads 0.
   const [days, recent] = await Promise.all([
     Promise.all(keys.map(k => readMapDay(k).catch(() => []))),
-    readMapDay(RECENT_MAPS_KEY, false, nightsCollection()).catch(() => [])
+    readMapDay(RECENT_MAPS_KEY, nightsCollection()).catch(() => [])
   ])
   const byKey = new Map<string, MapRecord>()
   for (const m of [...days.flat(), ...recent]) {

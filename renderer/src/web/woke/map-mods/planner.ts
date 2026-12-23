@@ -1,18 +1,18 @@
 // Map mods' Planner tab: pick a bonus, tick the T17 mods that give it, say how
 // many a map needs (and how many of them prefixes or suffixes), and get a stash
 // search and a trade search for such maps.
-//
-// The stash search can't count, but "at least k of n" is the same as: every
-// group of n-k+1 of the mods holds one of them. Each group becomes one quoted
-// term (`|` is OR inside a term, terms must all match), so k-of-n needs
-// C(n, n-k+1) terms, which only fits for a handful of mods. The trade site
-// counts by itself.
+// The counting itself is plan-core.ts, shared with PoE 2's waystone planner.
 import { STATS_ITERATOR } from '@/assets/data'
 import { bonusOf } from './bonuses'
 import type { BonusKey, MapBonusData, MapBonusMod } from './bonuses'
-import { MAX_SEARCH_LENGTH, MIN_PREFIX, TOOLTIP_LINES, atLeast, uniqueToken } from './regex'
+import { stashSearch, tradeStatGroups } from './plan-core'
+import type { PlanSearch } from './plan-core'
+import { MIN_PREFIX, TOOLTIP_LINES, atLeast, uniqueToken } from './regex'
 import type { MinStat } from './regex'
 import type { ModRating } from './rules'
+
+export { atLeastTerms, planProblem, toggled } from './plan-core'
+export type { PlanSearch } from './plan-core'
 
 // Only T17 mods give the more-X bonuses. Pack size comes with every mod, but a
 // few T17 mods give 17-20% against the usual 5%, so it's a goal too; Atlas Drops
@@ -144,136 +144,35 @@ export function isTicked (row: PlanRow, state: PlannerState, ratings: Record<str
   return !row.wordings.some(m => ratings[m] === 'deadly')
 }
 
-export function toggled (state: PlannerState, key: string, ticked: boolean): PlannerState {
-  const on = (state.on ?? []).filter(k => k !== key)
-  const off = (state.off ?? []).filter(k => k !== key)
-  return { ...state, on: ticked ? on : [...on, key], off: ticked ? [...off, key] : off }
-}
-
-function combos<T> (arr: T[], k: number): T[][] {
-  if (k === 0) return [[]]
-  if (arr.length < k) return []
-  const [head, ...rest] = arr
-  return [...combos(rest, k - 1).map(c => [head, ...c]), ...combos(rest, k)]
-}
-
-// "At least k of these" as stash terms; null when there aren't k of them,
-// 'too-many' when it would take more terms than could ever fit.
-export function atLeastTerms (tokens: string[], k: number): string[] | null | 'too-many' {
-  if (k <= 0) return []
-  if (k > tokens.length) return null
-  const size = tokens.length - k + 1
-  if (size === tokens.length) return [`"${tokens.join('|')}"`]
-  // Even 3-letter tokens: 20 terms of 3 are over 250 characters.
-  if (binomial(tokens.length, size) > 20) return 'too-many'
-  return combos(tokens, size).map(c => `"${c.join('|')}"`)
-}
-
-function binomial (n: number, k: number): number {
-  let r = 1
-  for (let i = 1; i <= k; i++) r = r * (n - k + i) / i
-  return r
-}
-
-// Why the counts can't be met by the ticked mods, for both searches.
-export function planProblem (rows: PlanRow[], ticked: Set<string>, state: PlannerState): string | null {
-  const on = rows.filter(r => ticked.has(r.key))
-  if (state.need > on.length) return `Tick at least ${state.need} mods.`
-  const pre = on.filter(r => r.prefix).length
-  if (state.pre > pre) return `Tick at least ${state.pre} prefixes (${pre} ticked).`
-  const suf = on.length - pre
-  if (state.suf > suf) return `Tick at least ${state.suf} suffixes (${suf} ticked).`
-  return null
-}
-
-export interface PlanSearch {
-  text: string
-  length: number
-  tooLong: boolean
-  // Why there's no search.
-  problem?: string
-  tokens: Record<string, string>
-  // The shortest text each mod was allowed: above 3 when there was room for
-  // longer, safer text (less chance to hit a rare map's random name).
-  minToken: number
-}
-
 // Longest-first: the safest text that still fits.
 const TOKEN_LENGTHS = [6, 5, 4, 3]
 
 // `universe`: every line a T17 map can show, `extra`: other tooltip text (map names).
 export function planStashSearch (rows: PlanRow[], ticked: Set<string>, state: PlannerState, universe: string[], extra: string[], alsoAvoid: PlanRow[] = []): PlanSearch {
-  let res: PlanSearch | null = null
-  for (const len of TOKEN_LENGTHS) {
-    res = stashSearchAt(len, rows, ticked, state, universe, extra, alsoAvoid)
-    if (res.problem || !res.tooLong) return res
-  }
-  return res!
-}
-
-function stashSearchAt (minToken: number, rows: PlanRow[], ticked: Set<string>, state: PlannerState, universe: string[], extra: string[], alsoAvoid: PlanRow[]): PlanSearch {
-  const tokens: Record<string, string> = {}
-  const none = (problem: string, tooLong = false): PlanSearch => ({ text: '', length: 0, tooLong, problem, tokens, minToken })
-  const problem = planProblem(rows, ticked, state)
-  if (problem) return none(problem)
-  const tokenOf = (r: PlanRow): string | null => {
+  const tokenOf = (r: PlanRow, minToken: number): string | null => {
     const mine = new Set([...r.matchers, ...r.wordings].map(m => m.toLowerCase()))
     const others = [...universe.filter(u => !mine.has(u.toLowerCase())), ...TOOLTIP_LINES, ...extra]
     // The first line that has a token of its own stands for the mod.
     for (const m of r.matchers) {
       const t = uniqueToken(m, others, minToken)
-      if (t) { tokens[r.key] = t; return t }
+      if (t) return t
     }
     return null
   }
-  const on = rows.filter(r => ticked.has(r.key)).map(r => ({ r, t: tokenOf(r) }))
-  const lost = on.filter(x => !x.t).map(x => x.r.key)
-  if (lost.length) return none(`No stash search text for ${lost.join(', ')}. Untick it or use the trade search.`)
-  const onTok = on as Array<{ r: PlanRow, t: string }>
-  const terms: string[] = []
-  for (const g of [
-    atLeastTerms(onTok.map(x => x.t), state.need),
-    atLeastTerms(onTok.filter(x => x.r.prefix).map(x => x.t), state.pre),
-    atLeastTerms(onTok.filter(x => !x.r.prefix).map(x => x.t), state.suf)
-  ]) {
-    if (g === 'too-many') return none('Too many combinations for a stash search.', true)
-    if (g) terms.push(...g)
-  }
-  const avoid = [...rows.filter(r => !ticked.has(r.key)), ...alsoAvoid].map(tokenOf).filter((t): t is string => !!t)
-  if (avoid.length) terms.push(`"!${[...new Set(avoid)].join('|')}"`)
-  if (state.total > 0) terms.push(`"${MIN_PREFIX[GOAL_MIN[state.goal]]}${atLeast(state.total)}%"`)
-  const text = [...new Set(terms)].join(' ')
-  return { text, length: text.length, tooLong: text.length > MAX_SEARCH_LENGTH, tokens, minToken }
+  const totalTerm = state.total > 0 ? `"${MIN_PREFIX[GOAL_MIN[state.goal]]}${atLeast(state.total)}%"` : null
+  return stashSearch(rows, ticked, state, { tokenOf, lengths: TOKEN_LENGTHS, totalTerm, alsoAvoid })
 }
-
-// MAX filters the trade site takes in one search.
-const MAX_TRADE_FILTERS = 35
 
 // null when the counts can't be met (planProblem says why).
 export function planTradeQuery (rows: PlanRow[], ticked: Set<string>, state: PlannerState, alsoAvoid: PlanRow[] = []) {
-  if (planProblem(rows, ticked, state)) return null
-  const ids = (list: PlanRow[]) => [...new Set(list.map(r => r.tradeId).filter((id): id is string => !!id))]
-  const on = rows.filter(r => ticked.has(r.key))
-  const stats: Array<{ type: string, value?: { min: number }, filters: Array<{ id: string, value?: { min: number } }> }> = []
-  // The total and the avoided mods first, so the counts are what a long list cuts.
   // Pack size is a map filter on the site, the more-X totals are stats.
   const goalStat = state.goal === 'p' ? null : GOAL_TRADE[state.goal]
-  if (state.total > 0 && goalStat) stats.push({ type: 'and', filters: [{ id: goalStat, value: { min: state.total } }] })
-  const off = ids([...rows.filter(r => !ticked.has(r.key)), ...alsoAvoid])
-  if (off.length) stats.push({ type: 'not', filters: off.map(id => ({ id })) })
-  const count = (list: PlanRow[], min: number) => {
-    const f = ids(list)
-    if (min > 0 && f.length) stats.push({ type: 'count', value: { min }, filters: f.map(id => ({ id })) })
-  }
-  count(on, state.need)
-  count(on.filter(r => r.prefix), state.pre)
-  count(on.filter(r => !r.prefix), state.suf)
-  let used = 0
-  for (const s of stats) {
-    s.filters = s.filters.slice(0, Math.max(0, MAX_TRADE_FILTERS - used))
-    used += s.filters.length
-    if (s.value) s.value.min = Math.min(s.value.min, s.filters.length)
-  }
+  const stats = tradeStatGroups(rows, ticked, state, {
+    idOf: r => r.tradeId,
+    alsoAvoid,
+    total: state.total > 0 && goalStat ? { id: goalStat, min: state.total } : null
+  })
+  if (!stats) return null
   return {
     filters: {
       type_filters: { filters: { category: { option: 'map' } } },
@@ -284,6 +183,6 @@ export function planTradeQuery (rows: PlanRow[], ticked: Set<string>, state: Pla
         }
       }
     },
-    stats: stats.filter(s => s.filters.length)
+    stats
   }
 }

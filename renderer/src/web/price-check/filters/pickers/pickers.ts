@@ -243,13 +243,14 @@ export function itemPicks (item: ParsedItem, def: PickerDef): string[] {
 }
 
 /** The box as the price check opens it: the item's own picks. */
-export function initPicker (item: ParsedItem, def: PickerDef): PickerFilter {
+export function initPicker (item: ParsedItem, def: PickerDef, game: Game): PickerFilter {
   const picks = itemPicks(item, def)
   return {
     kind: def.kind,
     picks,
     must: def.kind === 'megalo' ? [...picks] : undefined,
-    need: def.count ? 1 : undefined,
+    // A PoE 2 Megalomaniac can come with only two notables, a PoE 1 one always has 3.
+    need: def.count ? 1 : (def.kind === 'megalo' && game === 'poe2') ? 2 : undefined,
     num: def.kind === 'prism' ? prismLevel(item) : undefined,
     disabled: false
   }
@@ -276,8 +277,18 @@ function prismLevel (item: ParsedItem): PickerFilter['num'] {
 export function usePicker (item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[], game: Game): FilterOrGroup[] {
   const def = pickerOf(item, game)
   if (!def) return stats
-  filters.picker = initPicker(item, def)
+  filters.picker = initPicker(item, def, game)
   return stats.filter(s => s.group || !(isRowTag(s.tag) && def.rows(s.statRef, isRolled(item, s.statRef, s.tag === FilterTag.Variant || s.tag === FilterTag.Unveiled))))
+}
+
+/** How many of a Megalomaniac's Wants must match. PoE 2: enough to make 2 (or 3)
+ *  notables with the Must, and `choice` when both are possible. With two Musts,
+ *  and in PoE 1, the Wants fill the slots the Musts leave of 3. */
+export function megaloWants (f: PickerFilter): { left: number, choice: boolean } {
+  const must = f.picks.filter(k => f.must?.includes(k)).length
+  const want = f.picks.length - must
+  const choice = f.need != null && must < 2 && f.picks.length > 2
+  return { left: Math.max(0, Math.min((choice ? f.need! : 3) - must, want)), choice }
 }
 
 type StatGroup = TradeRequest['query']['stats'][number]
@@ -301,8 +312,7 @@ export function pickerGroups (f: PickerFilter): { and: Filter[], groups: StatGro
     const must = picks.filter(k => f.must?.includes(k))
     const want = picks.filter(k => !must.includes(k))
     for (const k of must) and.push(...keyFilters(k).map(x => toFilter(x)))
-    // A Megalomaniac has 3 notables: the wants fill what the musts leave.
-    const left = Math.min(3 - must.length, want.length)
+    const { left } = megaloWants({ ...f, picks })
     if (left > 0) groups.push({ type: 'count', value: { min: left }, filters: want.flatMap(k => keyFilters(k).map(x => toFilter(x))) })
   } else if (def.count) {
     const need = Math.max(1, Math.min(f.need ?? picks.length, picks.length))

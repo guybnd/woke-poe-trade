@@ -2,7 +2,9 @@
 // setting by its label (the same `find` labels Settings' own Ctrl + F box
 // searches), so "text size" jumps straight to its row.
 import { MIN_QUERY, matchRank } from './search'
+import { labelsOf } from '../settings/pages'
 import type { SettingsPage } from '../settings/pages'
+import type { Game } from '../game-profile'
 
 export interface SettingsHit {
   id: string
@@ -31,7 +33,7 @@ function words (query: string): string[] {
 
 // "settings" alone lists Open settings and every page; "text size settings"
 // or "hotkeys setting" search what's left once the settings word is gone.
-export function settingsHits (pages: readonly SettingsPage[], query: string): SettingsHit[] {
+export function settingsHits (pages: readonly SettingsPage[], query: string, game: Game = 'poe1'): SettingsHit[] {
   const all = words(query)
   if (all.join(' ').length < MIN_QUERY) return []
   const rest = all.filter(w => !isSettingsWord(w))
@@ -57,7 +59,7 @@ export function settingsHits (pages: readonly SettingsPage[], query: string): Se
   const seen = new Set<string>()
   const labels: Array<{ hit: SettingsHit, rank: number }> = []
   for (const page of pages) {
-    for (const label of page.find) {
+    for (const label of labelsOf(page, game)) {
       const k = label.toLowerCase()
       if (seen.has(k) || k === page.name.toLowerCase() || page.aliases?.some(a => a.toLowerCase() === k)) continue
       const rank = matchRank(label, q)

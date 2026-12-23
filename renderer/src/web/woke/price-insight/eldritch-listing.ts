@@ -5,6 +5,7 @@
 // trade stat, roll range and name.
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
+import { liveJson } from '@/web/woke/app/live-json'
 import type { ListingItem, ListingMod } from './listing-tip'
 import type { ShownRow } from './eldritch-roll'
 
@@ -54,16 +55,11 @@ export interface ImplicitTable {
   shown?: Record<string, ShownRow[]>
 }
 export const implicitTable = shallowRef<ImplicitTable | null>(null)
-let loading: Promise<ImplicitTable | null> | null = null
+const file = liveJson<ImplicitTable>('implicit-sources.json', undefined, { orNull: true, bundled: true, use: d => { implicitTable.value = d } })
 
 /** Starts the read once; resolves with the table, or null when it failed (tried again next time). */
 export function loadImplicitTable (): Promise<ImplicitTable | null> {
-  if (implicitTable.value) return Promise.resolve(implicitTable.value)
-  loading ??= fetch(`${import.meta.env.BASE_URL}data/implicit-sources.json`)
-    .then(r => r.json() as Promise<ImplicitTable>)
-    .then(d => { implicitTable.value = d; return d })
-    .catch(() => { loading = null; return null })
-  return loading
+  return implicitTable.value ? Promise.resolve(implicitTable.value) : file.load()
 }
 
 /** Whether the implicit is one corruption gives, by its stat and roll range. */

@@ -387,3 +387,39 @@ test('Claude link: in PoE 2 it offers PoE 2\'s tools, its league and the last Po
   }
   await expect.poll(() => fetch('http://127.0.0.1:8586/mcp', { method: 'POST' }).then(() => 'open', () => 'closed'), SLOW).toBe('closed')
 })
+
+// The log line comes while PoE 2's own chunks are still on their way: it's
+// kept until they are in, not dropped.
+test('Drop counter and League mechanics: a zone entered before their PoE 2 data is in still counts', async ({ overlay }) => {
+  await routePoe2(overlay)
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  const asked: string[] = []
+  await overlay.page.route(/\/assets\/(mechanics|drops)-[^/]*\.js/, async route => {
+    asked.push(route.request().url())
+    await held
+    await route.continue()
+  })
+  await overlay.boot({
+    game: 'poe2',
+    patch: poe2League,
+    widgets: [{
+      wmType: 'woke-drop-counter',
+      wmFlags: ['invisible-on-blur'],
+      wmTitle: 'Drop counter',
+      anchor: { pos: 'cc', x: 50, y: 50 },
+      items: [],
+      maps: 0,
+      poe2: { items: [{ type: '', name: 'Divine Orb', drops: [0] }], maps: 10 },
+      autoCountMaps: true,
+      layout: 'list',
+      hotkey: null
+    }, { wmType: 'woke-mechanics' }]
+  })
+  await expect.poll(() => new Set(asked).size).toBeGreaterThanOrEqual(2)
+  await overlay.log([...enter('MapCrypt', 'Crypt', 79, 11), ...enter('ExpeditionSubArea_Forest', 'Forest', 80, 12)])
+  release()
+  await expect(overlay.dockIcon('mechanics')).toBeVisible(SLOW)
+  await expect(overlay.dockIcon('drop-counter').getByText('11', { exact: true })).toBeVisible(SLOW)
+  expect(overlay.errors).toEqual([])
+})

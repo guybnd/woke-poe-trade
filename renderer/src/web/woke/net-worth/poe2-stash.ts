@@ -26,6 +26,8 @@ export interface Poe2StashReply {
   waiting: number
   unseen: number
   error: { kind: 'signed-out' | 'rate-limited' | 'failed' | 'busy', message: string, retryAt?: number } | null
+  // A running sync paused for its share of the allowance: when it carries on.
+  resumeAt?: number | null
   // When Sync now is allowed again (main's 15-minute cooldown); null: now.
   nextSyncAt?: number | null
   // Trade categories left out (Settings); their items aren't in items.
@@ -110,6 +112,13 @@ export function syncLine (r: Pick<Poe2StashReply, 'running' | 'phase' | 'progres
   if (r.phase === 'reading' && r.progress) return `Reading items ${r.progress.done} of ${r.progress.total}…`
   if (r.progress) return `Listing your tabs (${r.progress.done} searches)…`
   return 'Starting…'
+}
+
+// While a sync is paused: "Carries on in 3:30".
+export function resumeLine (r: Pick<Poe2StashReply, 'running' | 'resumeAt'>, now: number): string {
+  if (!r.running || r.resumeAt == null) return ''
+  const s = Math.max(0, Math.ceil((r.resumeAt - now) / 1000))
+  return `Carries on in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 // After a sync that couldn't read everything.

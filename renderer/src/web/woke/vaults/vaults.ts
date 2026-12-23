@@ -20,7 +20,7 @@
 //   except the ones the wiki says turn up rarely (a tenth as likely), and
 //   rewards poe.ninja can't price counted as nothing.
 import { isPoe2Data } from '@/assets/data'
-import { dataFileUrl, onSharedDataChange } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 import { BOSSES } from '../boss-runs/bosses'
 import { NIGHTMARE_MAPS } from '../boss-runs/nightmare'
 
@@ -58,22 +58,16 @@ export interface VaultTable {
 export const OFFERS = 4
 export const RARE_WEIGHT = 0.1
 
-let job: Promise<VaultTable | null> | null = null
-onSharedDataChange(() => { job = null })
+const file = liveJson('league/vaults.json', (d: VaultTable) => {
+  if (!Array.isArray(d?.vaults)) throw new Error('vaults.json: no vaults')
+  return d
+}, { orNull: true, failed: (e) => { console.warn('[vaults] No vault table', e) } })
 
 // Null when the file can't be read; a later call tries again.
 export function loadVaults (): Promise<VaultTable | null> {
   // Templar Vaults are PoE 1's (3.30): PoE 2 items with the same name never come from one.
   if (isPoe2Data()) return Promise.resolve(null)
-  job ??= fetch(dataFileUrl('league/vaults.json'))
-    .then(res => res.ok ? res.json() : Promise.reject(new Error(`vaults.json: ${res.status}`)))
-    .then((d: VaultTable) => Array.isArray(d?.vaults) ? d : Promise.reject(new Error('vaults.json: no vaults')))
-    .catch((e) => {
-      console.warn('[vaults] No vault table', e)
-      job = null
-      return null
-    })
-  return job
+  return file.load()
 }
 
 export type PriceOf = (name: string, variant?: string) => number | null

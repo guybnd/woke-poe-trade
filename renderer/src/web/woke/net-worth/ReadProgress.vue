@@ -7,6 +7,7 @@
       <span :class="$style.caps">{{ label }}</span>
       <span v-if="total" class="w-num" :class="$style.count" data-read-count>{{ done }} / {{ total }}</span>
     </div>
+    <div v-if="note" class="w-num" :class="$style.count" data-read-note>{{ note }}</div>
     <div :class="$style.bar"><i :class="{ [$style.busy]: !total }" :style="total ? { width: pct + '%' } : undefined" /></div>
   </div>
 </template>
@@ -14,7 +15,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = defineProps<{ label: string, done?: number | null, total?: number | null, thin?: boolean }>()
+const props = defineProps<{ label: string, done?: number | null, total?: number | null, thin?: boolean, note?: string }>()
 // Never quite empty, so the bar shows a read has begun.
 const pct = computed(() => props.total ? Math.max(4, Math.min(100, (props.done ?? 0) / props.total * 100)) : 0)
 </script>
@@ -22,7 +23,7 @@ const pct = computed(() => props.total ? Math.max(4, Math.min(100, (props.done ?
 <style module>
 .read { display: flex; flex-direction: column; gap: 4px; }
 .full { padding: var(--w-s3) var(--w-pad); }
-.thin { padding: 3px var(--w-pad) 0; border-bottom: 1px solid var(--w-line); }
+.thin { padding: 3px var(--w-pad) 0; text-align: right; border-bottom: 1px solid var(--w-line); }
 .head { display: flex; justify-content: space-between; gap: var(--w-s2); align-items: baseline; }
 .thin .head { justify-content: flex-end; }
 .caps { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); }

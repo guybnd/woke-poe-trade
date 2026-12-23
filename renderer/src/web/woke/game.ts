@@ -5,7 +5,7 @@
 import { shallowRef } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { hostRequest } from './shared/host'
-import { limitModules } from './modules'
+import { MODULES, limitModules } from './modules'
 import { useGameData } from '@/assets/data'
 import { setNewsGame } from './tab-bar/news'
 import { lootGame } from './loot-filter/loot-game'
@@ -29,6 +29,7 @@ export const gameCollection = (name: string): string => gameStoreName(name, acti
 // PoE 1 loses only the PoE 2-only tools (Runeshape scan).
 export function hideForGame (game: Game) {
   limitModules(m => toolGames(m).includes(game), game !== 'poe1')
+  if (game === 'poe2') for (const m of MODULES) m.description = m.poe2Description ?? m.description
 }
 
 // Runs once at startup, before the overlay mounts.

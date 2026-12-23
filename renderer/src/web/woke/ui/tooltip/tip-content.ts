@@ -147,7 +147,7 @@ export function kindOfNinjaType (type: string): TipKind {
 
 const part = (text: string, tone: TipTone): TipPart => ({ text, tone })
 const plain = (text: string, tone: TipTone): TipLine => [part(text, tone)]
-const pair = (label: string, value: string): TipLine => [part(`${label}: `, 'label'), part(value, 'value')]
+export const pair = (label: string, value: string, tone: TipTone = 'value'): TipLine => [part(`${label}: `, 'label'), part(value, tone)]
 // Mod text from poe.ninja wraps at the game's width; ours wraps on its own.
 const unwrap = (s: string) => s.replace(/\s*\n\s*/g, ' ')
 
@@ -359,7 +359,7 @@ function requirements (level: number | undefined, list: string[]): TipLine | nul
   return line
 }
 
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
+export const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
 // ---- one builder per kind ----
 

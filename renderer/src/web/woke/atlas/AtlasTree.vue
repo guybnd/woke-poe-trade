@@ -93,6 +93,7 @@ import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from '
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WBanner, WButton, WField, WPanel, openMenu, useCopy } from '../ui'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 import { fitBox, nodeAt, NODE_RADIUS } from '../pob-builds/passive-tree'
 import type { TreeNode, View } from '../pob-builds/passive-tree'
 import { drawTree, loadSheets } from '../pob-builds/tree-draw'
@@ -686,7 +687,7 @@ function setHovered (n: TreeNode | null) {
     kind: 'passive',
     name: n.name || 'Atlas passive',
     stats,
-    frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'wormhole' ? 'rare' : 'normal',
+    frame: passiveFrame(n),
     note: [props.model.mechanicOf.get(n.id), note].filter(Boolean).join(' · ')
   })
 }

@@ -32,6 +32,7 @@ import { slotLabel, socketGroups } from './build-model'
 import type { GearRow } from './build-model'
 import type { GemColour } from './gems'
 import { itemArt } from './item-art'
+import { pobRarityClass } from './item-look'
 import { openPriceCheck } from './open-price-check'
 import { wornCompare } from './worn-compare'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
@@ -63,16 +64,7 @@ const dots = computed<GemColour[][]>(() => socketGroups(item.value?.sockets ?? '
   .map(g => g.filter((c): c is GemColour => ['r', 'g', 'b', 'w'].includes(c)))
   .filter(g => g.length))
 
-const nameClass = computed(() => {
-  switch (item.value?.rarity) {
-    case undefined: return 'w-dim'
-    case 'UNIQUE':
-    case 'RELIC': return 'w-rarity-unique'
-    case 'RARE': return 'w-rarity-rare'
-    case 'MAGIC': return 'w-rarity-magic'
-    default: return 'w-rarity-normal'
-  }
-})
+const nameClass = computed(() => pobRarityClass(item.value))
 
 const cellClass = computed(() => {
   switch (item.value?.rarity) {

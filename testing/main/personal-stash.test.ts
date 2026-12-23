@@ -1,11 +1,12 @@
 // The stash reader (main/src/woke/personal): off unless the player turns it
 // on (or personal.flag), on and off at runtime, the rate limiter, the reply parser and a whole read against
 // fixtures. No live calls.
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { initPersonal, personalFlagOn, PERSONAL_FLAG, READER_OPS } from '../../main/src/woke/personal'
+import { setActiveGame } from '../../main/src/woke/game'
 import type { PersonalPrefs } from '../../main/src/woke/personal'
 import { RateLimiter, parseRateHeaders, parseRetryAfter } from '../../main/src/woke/personal/rate-limit'
 import { entersHideout, parseStashReply, StashApiError } from '../../main/src/woke/personal/stash-parse'
@@ -37,6 +38,7 @@ function fakeContext (prefs: PersonalPrefs = { experimental: false, stashReader:
   }
 }
 
+afterEach(() => { setActiveGame('poe1') })
 beforeEach(() => {
   process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-personal-'))
 })
@@ -293,6 +295,25 @@ describe('StashReader', () => {
     expect(stash[0].searchParams.get('tabs')).toBe('1')
     const cache = await readCache('Mercenaries')
     expect(cache!.tabs.map(t => t.items.length)).toEqual([2, 5])
+  })
+
+  it.each(['poe1', 'poe2'] as const)("never saves over a stash file it can't read right now (%s)", async (game) => {
+    setActiveGame(game)
+    let limited = false
+    const { reader, advance } = makeReader((u) => limited && u.searchParams.get('tabIndex') === '1' ? { status: 429, headers: { 'retry-after': '900' }, body: '' } : normal(u))
+    await reader.setLeague('Mercenaries')
+    await reader.read('manual')
+    advance(3_600_000)
+    limited = true
+    const real = fs.promises.readFile
+    const spy = vi.spyOn(fs.promises, 'readFile').mockImplementation(async (...a: Parameters<typeof real>) => {
+      if (String(a[0]).endsWith('Mercenaries.json')) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' })
+      return await real(...a)
+    })
+    const s = await reader.read('manual')
+    spy.mockRestore()
+    expect((await readCache('Mercenaries'))!.tabs.map(t => t.items.length)).toEqual([2, 5])
+    expect(s.error).toEqual({ kind: 'failed', message: "Couldn't read your saved stash. Try again in a moment." })
   })
 
   it('in Standard, leaves remove-only tabs out of the read and the cache', async () => {

@@ -1,4 +1,4 @@
-import { uIOhook, UiohookKey as Key } from 'uiohook-napi'
+import { uIOhook, UiohookKey as Key } from '../../native/uiohook'
 import process from 'process';
 import type { HostClipboard } from './HostClipboard'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
