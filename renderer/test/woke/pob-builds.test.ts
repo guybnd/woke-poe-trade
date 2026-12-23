@@ -2,10 +2,8 @@
 import { beforeAll, describe, it, expect } from 'vitest'
 import { parseBuild, parseItemText } from '../../../main/src/woke/pob-parse'
 import { RES_CAP, statCellsOf, allLinkGroups, buildDps, buildFacts, chainGems, gearChange, gearLayout, gemChange, itemBase, nextSet, loadoutOf, noteRuns, pickStage, relevantGems, shortNumber, stageOf, statLine, treeAfter, treeAhead, treeStep, pointsBy } from '@/web/woke/pob-builds/build-model'
-import { moveBuildPins, treePin } from '@/web/woke/pob-builds/build-pins'
-import type { Pin } from '@/web/woke/pins/pins'
 import { gemWhere, gemsReady, nextGems } from '@/web/woke/pob-builds/gems'
-import { PINNED_GROUP, groupBuilds, moveBuildRefs } from '@/web/woke/pob-builds/widget'
+import { migratePobWidget, moveBuildRefs, sortBuilds } from '@/web/woke/pob-builds/widget'
 import type { PobBuildEntry, PobBuildsWidget, PobDetails, PobItem, PobItemSet, PobSkillSet } from '@/web/woke/pob-builds/widget'
 
 // The gem table loads as its own chunk.
@@ -431,20 +429,20 @@ describe('saved stats', () => {
   })
 })
 
-describe('groupBuilds', () => {
-  const b = (relPath: string, folder: string, mtime: number) => ({ relPath, folder, mtime, name: relPath } as PobBuildEntry)
+describe('sortBuilds', () => {
+  const b = (relPath: string, mtime: number) => ({ relPath, mtime, name: relPath } as PobBuildEntry)
 
-  it('puts folders by latest save, pinned first, and nothing twice', () => {
-    const groups = groupBuilds([b('a', '328', 5), b('c', '329', 9), b('d', '', 1), b('e', '329', 7)], ['a'])
-    expect(groups.map(g => g.folder)).toEqual([PINNED_GROUP, '329', ''])
-    expect(groups[1].builds.map(x => x.relPath)).toEqual(['c', 'e'])
-    expect(groups[2].label).toBe('Other')
+  it('puts pinned builds first in pin order, then the latest save', () => {
+    const sorted = sortBuilds([b('a', 5), b('c', 9), b('d', 1), b('e', 7)], ['d', 'a'])
+    expect(sorted.map(x => x.relPath)).toEqual(['d', 'a', 'c', 'e'])
   })
+})
 
-  it('keeps a subfolder with its top folder', () => {
-    const groups = groupBuilds([b('a', '3.27/phys dot', 5), b('c', '3.27', 9)], [])
-    expect(groups.map(g => g.folder)).toEqual(['3.27'])
-    expect(groups[0].builds).toHaveLength(2)
+describe('migratePobWidget', () => {
+  it('drops the size of the Compare builds window and keeps the others', () => {
+    const w = { wokeSizes: { main: { h: 500 }, compare: { w: 700 }, detail: { w: 640 } } } as unknown as PobBuildsWidget
+    migratePobWidget(w)
+    expect(w.wokeSizes).toEqual({ main: { h: 500 }, detail: { w: 640 } })
   })
 })
 
@@ -649,25 +647,6 @@ describe('your notes follow the build file', () => {
 })
 
 describe('bug hunt 3: PoB builds', () => {
-  it('pinned pieces follow a renamed build, and go with a deleted one', () => {
-    const pin = (id: string, kind: Pin['kind'], data: Record<string, string>): Pin => ({ id, kind, title: '', icon: '', opacity: 85, spots: {}, data })
-    const list = [
-      pin('pob-tree:a.xml', 'pob-tree', { relPath: 'a.xml' }),
-      pin('pob-slot:a.xml:Helmet', 'pob-slot', { relPath: 'a.xml', slot: 'Helmet' }),
-      pin('pob-gems:a.xml:Body Armour|x|0', 'pob-gems', { relPath: 'a.xml', group: 'Body Armour|x|0' }),
-      pin('pob-next:b.xml', 'pob-next', { relPath: 'b.xml' }),
-      pin('dock:a.xml', 'dock', { relPath: 'a.xml' })
-    ]
-    const moved = moveBuildPins(list, 'a.xml', 'x/a2.xml').list
-    expect(moved.map(p => p.id)).toEqual(['pob-tree:x/a2.xml', 'pob-slot:x/a2.xml:Helmet', 'pob-gems:x/a2.xml:Body Armour|x|0', 'pob-next:b.xml', 'dock:a.xml'])
-    expect(moved.slice(0, 3).every(p => p.data.relPath === 'x/a2.xml')).toBe(true)
-    expect(moved[1].data.slot).toBe('Helmet')
-    expect(treePin('x/a2.xml', 'A').id).toBe(moved[0].id)
-    const gone = moveBuildPins(list, 'a.xml', null)
-    expect(gone.list.map(p => p.id)).toEqual(['pob-next:b.xml', 'dock:a.xml'])
-    expect(gone.dropped).toHaveLength(3)
-  })
-
   it('drops the note PoB keeps on a rare base', () => {
     const item = { rarity: 'RARE', name: 'Day 1', base: 'Two-Stone Ring (Fire/Cold)', sockets: '', implicits: [], mods: [] } as unknown as PobItem
     expect(itemBase(item)).toBe('Two-Stone Ring')
@@ -746,7 +725,7 @@ describe('allLinkGroups', () => {
       group('Boots', [gem('Blood Rage')], false),
       group('Weapon 2', [gem('Whirling Blades'), gem('Faster Attacks Support')]),
       group('Weapon 1', [gem('Flesh and Stone'), gem('Faster Attacks Support')]),
-      `<Skill enabled="true" source="Tree:12345">${gem("Arcane Surge")}</Skill>`
+      `<Skill enabled="true" source="Tree:12345">${gem('Arcane Surge')}</Skill>`
     ].join('')))
     const sets = b.skillSets
     const shown = allLinkGroups(sets[0].groups).map(g => `${g.slot}: ${g.gems.filter(x => x.enabled).map(x => x.name).join(', ')}`)

@@ -1,0 +1,1 @@
+- App: the small popovers on the price check, the drag handles in the saved lists and the translations now run on our own code. Three outside packages are gone, and the app loads a little less.

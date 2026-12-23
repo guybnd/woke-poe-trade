@@ -55,15 +55,33 @@ describe('pins', () => {
     expect(m.spotOf(pin(), 'field', 0)).toEqual({ x: 10, y: 20 })
   })
 
-  it('toggles, saves and clamps opacity', () => {
-    const p = { id: 'q', kind: 'pob-tree' as const, title: 'Tree', icon: 'x', data: { relPath: 'a.xml' } }
-    m.togglePin(p)
+  it('drops the kinds that are gone, of both games, and keeps the dock cards as they were', () => {
+    const dock = { kind: 'dock', icon: 'fas fa-map', data: { id: 'pob-builds' }, opacity: 60, spots: { town: { x: 3, y: 4 }, field: { x: 50, y: 60 } } }
+    const cards = [{ ...dock, id: 'dock:pob-builds', title: 'PoB builds' }, { ...dock, id: 'dock:run-timer', title: 'Run timer', data: { id: 'run-timer' } }]
+    const old = (id: string, kind: string, data: Record<string, string>) => ({ id, kind, title: 'Old', icon: 'x', opacity: 85, spots: { field: { x: 1, y: 1 } }, data })
+    const read = m.parsePins(JSON.stringify([
+      old('pob-tree:a.xml', 'pob-tree', { relPath: 'a.xml' }),
+      cards[0],
+      old('pob-slot:a.xml:Helmet@poe2', 'pob-slot', { relPath: 'a.xml', slot: 'Helmet', game: 'poe2' }),
+      old('pob-gems:a.xml:Body Armour|x|0', 'pob-gems', { relPath: 'a.xml', group: 'Body Armour|x|0' }),
+      old('pob-next:a.xml@poe2', 'pob-next', { relPath: 'a.xml', game: 'poe2' }),
+      old('atlas-tree:12:3', 'atlas-tree', { widget: '12', strategy: '3' }),
+      old('item-price:Divine Orb', 'item-price', { name: 'Divine Orb' }),
+      old('item-price:Divine Orb@poe2', 'item-price', { name: 'Divine Orb', game: 'poe2' }),
+      cards[1]
+    ]))
+    expect(read).toEqual(cards)
+  })
+
+  it('pins, saves and clamps opacity, and unpins', () => {
+    const p = { id: 'q', kind: 'dock' as const, title: 'Run timer', icon: 'x', data: { id: 'run-timer' } }
+    m.addPin(p)
     expect(m.isPinned('q')).toBe(true)
     m.setPinOpacity('q', 400)
     expect(m.pins.value[0].opacity).toBe(100)
     m.setPinOpacity('q', 3)
     expect(m.pins.value[0].opacity).toBe(20)
-    m.togglePin(p)
+    m.removePin('q')
     expect(m.isPinned('q')).toBe(false)
   })
 

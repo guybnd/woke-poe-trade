@@ -1,3 +1,0 @@
-- Net worth: a unique with 5 or 6 links counts at poe.ninja's price for a linked one, where that has a steady price. Wing of the Wyvern with 6 links counted 36c instead of 522c. Your total can change after this update, and moves if poe.ninja's linked price goes missing for a few days.
-- Watcher's Eye finder and Scrying: what you picked after saving in Settings was lost at the next restart. It is kept now.
-- Loot filter: "By price estimate" set on a single item is still set after a restart. Always show or Always hide on several items at once now replaces it.

@@ -75,22 +75,22 @@ async function checkChips (overlay: Overlay, label: string) {
   await overlay.snap(`${label} chips flipped`)
 }
 
-// Hybrid (the game look) is the default theme; Modern is the plain look.
-for (const theme of ['hybrid', 'modern']) {
-  test(`PoE 1 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+// Each game in its own look and in the other's.
+for (const art of ['poe1', 'poe2']) {
+  test(`PoE 1 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
     await overlay.boot()
     await overlay.copyItem('items/magic-ring.txt')
-    await checkChips(overlay, `poe1 ${theme}`)
+    await checkChips(overlay, `poe1 in ${art} look`)
   })
 
-  test(`PoE 2 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+  test(`PoE 2 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
     await overlay.boot({ game: 'poe2' })
     await overlay.copyItem('poe2/MagicRingLifeCast.txt')
-    await checkChips(overlay, `poe2 ${theme}`)
+    await checkChips(overlay, `poe2 in ${art} look`)
   })
 }
 

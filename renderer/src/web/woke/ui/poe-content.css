@@ -18,7 +18,7 @@
 }
 /* Text is cut into it: a dark lip under every line. Quieter text stays
    readable on the dark floor, as the game's grey hint text is. */
-:root[data-woke-art] :is([data-w-panel], [data-w-settings], [data-w-window], [data-w-popup]) {
+:root[data-woke-art] :is([data-w-panel], [data-w-strip], [data-w-settings], [data-w-window], [data-w-popup]) {
   text-shadow: 0 1px 1px #000;
   --w-dim: #bcae95;
   --w-faint: #8d7e67;
@@ -169,7 +169,7 @@
   border-width: 4px !important;
   border-image-width: 4px !important;
 }
-/* Cards bring their own header marks from the plain game look; the frame replaces them. */
+/* Cards bring their own header marks; the frame replaces them. */
 :root[data-woke-art] [data-w-popup] > :first-child:not(button) {
   background: none !important;
 }
@@ -201,13 +201,9 @@
 :root[data-woke-art] [data-w-settings] .w-search kbd { opacity: 0.75; }
 
 /* PoE 1 / PoE 2 art: click popovers (the divine splitter, menus) as dark game
- * panels instead of tippy's white bubble. */
-:root[data-woke-art] .tippy-box[data-theme~='light'] {
-  background: #0d0a07;
+ * panels instead of a white bubble. */
+:root[data-woke-art] .w-popover { --w-popover-bg: #0d0a07; --w-popover-edge: #4a381c; }
+:root[data-woke-art] .w-popover-box {
   color: #c8c0b0;
   box-shadow: 0 0 0 1px #4a381c, 0 6px 18px rgba(0, 0, 0, 0.6);
 }
-:root[data-woke-art] .tippy-box[data-theme~='light'][data-placement^='top'] > .tippy-arrow::before { border-top-color: #4a381c; }
-:root[data-woke-art] .tippy-box[data-theme~='light'][data-placement^='bottom'] > .tippy-arrow::before { border-bottom-color: #4a381c; }
-:root[data-woke-art] .tippy-box[data-theme~='light'][data-placement^='left'] > .tippy-arrow::before { border-left-color: #4a381c; }
-:root[data-woke-art] .tippy-box[data-theme~='light'][data-placement^='right'] > .tippy-arrow::before { border-right-color: #4a381c; }

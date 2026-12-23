@@ -32,13 +32,12 @@ async function numbersBesideLines (panel: Locator, count: number) {
   await expect(async () => { await numbersBesideLinesNow(panel, count) }).toPass({ timeout: 8000 })
 }
 async function numbersBesideLinesNow (panel: Locator, count: number) {
-  const { title, boxes, colours, build, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
+  const { title, boxes, colours, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
       title: rect(head.querySelector('.filter-name-title')!),
       boxes: [...head.querySelectorAll('.filter-name-tiles > *')].map(rect),
       colours: [...head.querySelectorAll('.filter-name-colours > .filter-name-scol')].map(rect),
-      build: [...head.querySelectorAll('.filter-name-build > *')].map(rect),
       chip: rect(head.querySelector('.filter-name-chips > *')!),
       lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
     }
@@ -49,11 +48,10 @@ async function numbersBesideLinesNow (panel: Locator, count: number) {
     if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
     for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
   }
-  // The colour tiles, when out, end the name's line, clear of the name, the marks and the column.
-  for (const [i, c] of [...colours, ...build].entries()) {
+  // The colour tiles, when out, end the name's line, clear of the name and the column.
+  for (const c of colours) {
     expect(c.right).toBeLessThanOrEqual(boxes[0].x)
-    if (i < colours.length) expect(c.x).toBeGreaterThanOrEqual(title.right - 0.5)
-    if (i >= colours.length && colours.length) expect(c.x).toBeGreaterThanOrEqual(colours.at(-1)!.right)
+    expect(c.x).toBeGreaterThanOrEqual(title.right - 0.5)
   }
   // The switches stay on one line, so the header is two rows high.
   const tops = await panel.locator('.filter-name-chips').evaluate(el => [...el.children].map(c => { const r = c.getBoundingClientRect(); return r.y + r.height / 2 }))

@@ -4,25 +4,22 @@ import { ModifierType } from '@/parser/modifiers'
 import type { FiltersCreationContext } from '../create-stat-filters'
 import { findAndResolveByRef, statToNotFilter } from './utils'
 
-const STATS = {
-  INCR_CHARGE_RECOVERY: stat('#% increased Charge Recovery'),
-  INCR_EFFECT: stat('#% increased effect')
-}
+const CHARGE_RECOVERY = stat('#% increased Charge Recovery')
+const EFFECT = stat('#% increased effect')
 
-// https://github.com/SnosMe/awakened-poe-trade/issues/758
-export function applyFlaskHybridMod (ctx: FiltersCreationContext) {
-  const applicable = ctx.item.rarity === ItemRarity.Magic &&
-    ctx.filters.some(filter => filter.statRef === STATS.INCR_CHARGE_RECOVERY) &&
-    !ctx.filters.some(filter => filter.statRef === STATS.INCR_EFFECT)
-  if (!applicable) return
+// Increased Charge Recovery is a prefix of its own, and also half of one that
+// takes effect away. A search for the first finds the second too, so it asks
+// for flasks without the effect line.
+export function applyFlaskHybridMod ({ item, filters }: FiltersCreationContext) {
+  if (item.rarity !== ItemRarity.Magic) return
+  const recovery = filters.findIndex(filter => filter.statRef === CHARGE_RECOVERY)
+  if (recovery === -1 || filters.some(filter => filter.statRef === EFFECT)) return
 
-  const effectStat = findAndResolveByRef(STATS.INCR_EFFECT, ModifierType.Explicit, ctx.item.category)
-  const filter = statToNotFilter({
-    stat: effectStat,
-    type: ModifierType.Explicit,
+  const type = ModifierType.Explicit
+  filters.splice(recovery + 1, 0, statToNotFilter({
+    stat: findAndResolveByRef(EFFECT, type, item.category),
+    type,
     negateString: true,
     disabled: false
-  })
-  const insertAfter = ctx.filters.findIndex(filter => filter.statRef === STATS.INCR_CHARGE_RECOVERY)
-  ctx.filters.splice(insertAfter + 1, 0, filter)
+  }))
 }

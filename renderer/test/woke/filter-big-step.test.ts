@@ -3,7 +3,9 @@
 // 20 and 40 loot units); PoE 1 keeps its prices. Unique Big no longer looks
 // like Tink (white ground).
 import { afterEach, describe, expect, it } from 'vitest'
-import { currencyLook, scaled, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stepStarts } from '@/web/woke/loot-filter/loot-steps'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 

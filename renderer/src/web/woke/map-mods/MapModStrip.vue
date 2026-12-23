@@ -3,7 +3,7 @@
        search on the left, the verdict (reason, badge) and Juice on the right.
        The counts, the number chips and the mod list (Any / Has / Not) follow. Worth running (a Nightmare
        Map) sits under it. Each mod is listed once. -->
-  <div v-if="result" :class="[$style.strip, isUnsure(result) ? $style.unknown : $style[result.verdict.verdict]]" data-map-strip>
+  <div v-if="result" :class="[$style.strip, isUnsure(result) ? $style.unknown : $style[result.verdict.verdict]]" data-map-strip @click.capture="ensureMapModsConfig()">
     <section :class="$style.zone" data-map-run data-map-trade>
       <button type="button" :class="$style.row" @click="open = !open"
         :aria-expanded="open">
@@ -176,7 +176,7 @@ import { RATE_TITLE, VERDICT_LABEL, modRatings, setModRatings, withModRating } f
 import type { ModRating } from './rules'
 import { activeProfile } from './widget'
 import { heistRowOf } from './data'
-import { checkMap, findMapModsConfig, isMapLike, isUnsure, PROP_TRADE_ID } from './check'
+import { checkMap, ensureMapModsConfig, findMapModsConfig, stripMapModsConfig, isMapLike, isUnsure, PROP_TRADE_ID } from './check'
 import { MAP_KIND_TRADE_IDS, kindChoices, mapKindOf, ownKindKey, pickOf, samePick, setPick } from '@/web/price-check/filters/pseudo/map-kind'
 import type { KindChoice } from '@/web/price-check/filters/pseudo/map-kind'
 import type { AddedMod, FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -225,7 +225,7 @@ const GOAL_ICON: Partial<Record<FarmGoal, IconProps>> = {
 }
 
 const result = computed(() => {
-  const config = findMapModsConfig()
+  const config = stripMapModsConfig()
   // A Valdo map has its own strip (ValdoStrip.vue): its mods are fixed and the trade site can't search them.
   if (!config || !config.stripOnPriceCheck || !isMapLike(props.item) || props.item.isUnidentified || props.item.mapCompletionReward) return null
   return checkMap(props.item, config)
@@ -319,7 +319,7 @@ const rows = computed<Row[]>(() => {
 })
 // Guy (2026-11-24): a word chip per mod, clicked through Bad (red), Care (yellow), Want (green).
 const profileName = computed(() => {
-  const config = findMapModsConfig()
+  const config = stripMapModsConfig()
   return config ? activeProfile(config).name : ''
 })
 const firstOrder = new WeakMap<ParsedItem, string[]>()

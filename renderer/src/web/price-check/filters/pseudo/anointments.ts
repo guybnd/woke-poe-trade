@@ -2,40 +2,23 @@ import { ModifierType, StatCalculated } from '@/parser/modifiers'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '../interfaces'
 
-const OILS = [
-  'Prismatic Oil',
-  'Clear Oil',
-  'Sepia Oil',
-  'Amber Oil',
-  'Verdant Oil',
-  'Teal Oil',
-  'Azure Oil',
-  'Indigo Oil',
-  'Violet Oil',
-  'Crimson Oil',
-  'Black Oil',
-  'Opalescent Oil',
-  'Silver Oil',
-  'Golden Oil'
-]
+// By the number the data has for each.
+const OILS = ['Prismatic', 'Clear', 'Sepia', 'Amber', 'Verdant', 'Teal', 'Azure', 'Indigo', 'Violet', 'Crimson', 'Black', 'Opalescent', 'Silver', 'Golden']
+  .map(name => `${name} Oil`)
+// Anoints with one of these are worth paying for on any amulet or ring.
+const COSTLY = ['Golden Oil', 'Silver Oil']
 
+/** The oils an anoint was made with, highest number first, so Prismatic Oil
+ *  (0) is last: the rule below looks at the first. */
 export function decodeOils (calc: StatCalculated): string[] | undefined {
-  if (calc.type !== ModifierType.Enchant) return
-
-  let encoded: string | undefined
-  if (calc.stat.anointments) {
-    if (calc.stat.anointments.length === 1) {
-      encoded = calc.stat.anointments[0].oils
-    } else {
-      encoded = calc.stat.anointments.find(anoint =>
-        anoint.roll === calc.sources[0].stat.roll?.value)?.oils
-    }
-  }
-  if (!encoded) return
-
-  // By the data's index, highest first: [Golden Oil ... Clear Oil], Prismatic
-  // Oil (index 0) last, as the price check's anoint rule has always read it.
-  return encoded.split(',').map(Number).sort((a, b) => b - a).map(idx => OILS[idx])
+  const { anointments } = calc.stat
+  if (calc.type !== ModifierType.Enchant || !anointments) return
+  // One text with several recipes tells them apart by its roll.
+  const recipe = anointments.length === 1
+    ? anointments[0]
+    : anointments.find(({ roll }) => roll === calc.sources[0].stat.roll?.value)
+  if (!recipe?.oils) return
+  return recipe.oils.split(',').map(Number).sort((a, b) => b - a).map(n => OILS[n])
 }
 
 // The game's tier of an oil index: Clear (1) to Golden (13), then Prismatic
@@ -69,17 +52,17 @@ export function notableOils (name: string, statByRef: (ref: string) => unknown):
   return oils.length === 3 && oils.every(Boolean) ? oils : undefined
 }
 
+/** A cheap anoint isn't searched for: whoever buys the item can put on their own. */
 export function applyAnointmentRules (filters: StatFilter[], item: ParsedItem) {
-  const anointment = filters.find(filter => filter.oils)
-  if (!anointment) return
-
+  const anoint = filters.find(filter => filter.oils)
+  if (!anoint) return
+  // A talisman is corrupted, so its anoint stays. The same goes for any item
+  // that can't be changed: its row is left as it is.
   if (item.talismanTier) {
-    anointment.disabled = false
-  } else if (!item.isCorrupted && !item.isMirrored) {
-    const oils = anointment.oils!
-    if (oils[0] !== 'Golden Oil' && oils[0] !== 'Silver Oil') {
-      anointment.hidden = 'filters.hide_anointment'
-      anointment.disabled = true
-    }
+    anoint.disabled = false
+    return
   }
+  if (item.isCorrupted || item.isMirrored || COSTLY.includes(anoint.oils![0])) return
+  anoint.disabled = true
+  anoint.hidden = 'filters.hide_anointment'
 }

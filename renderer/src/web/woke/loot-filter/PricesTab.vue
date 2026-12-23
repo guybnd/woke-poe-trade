@@ -611,7 +611,6 @@ function undoEditStep<T extends { id: number }> (now: T[], step: EditStep<T>): T
   min-width: 0;
 }
 .check {
-  width: 14px;
   flex: none;
   accent-color: var(--w-accent);
 }

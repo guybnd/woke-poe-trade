@@ -73,6 +73,8 @@ import WKbd from '../ui/WKbd.vue'
 import WIcon from '../ui/WIcon.vue'
 import { logMechanic } from '../ui/game-icons'
 import { hoverZonesMoved, useHoverZone } from '../shared/hover'
+import { dragSpot } from '../ui/drag-spot'
+import { followPointer } from '../ui/pointer-drag'
 import { tierText } from './map-log'
 import type { MapRecord } from './map-log'
 import { TOAST_WIDTH, clampToastSize, hoveredRun } from './chip'
@@ -154,11 +156,7 @@ watch(() => props.chip, (c, old) => {
   if (!c) {
     armed.value = false
     // Closed mid-drag (you went into a map): save what it had got to.
-    if (resizing.value) {
-      endResize?.()
-      if (props.size) emit('resize', props.size, true)
-      else if (props.pos) emit('move', props.pos, true)
-    }
+    endDrag?.()
     resizing.value = false
   }
 })
@@ -167,7 +165,7 @@ watch(() => props.chip, (c, old) => {
 watch(resizing, () => { hoverZonesMoved() })
 // Moved: main needs its new rect, or the pointer leaves the old one mid-drag.
 watch(() => props.pos, () => { hoverZonesMoved() })
-onUnmounted(() => { clearTimeout(armTimer); endResize?.() })
+onUnmounted(() => { clearTimeout(armTimer); endDrag?.() })
 
 function onPointerDown (e: PointerEvent) {
   if (e.button === 0) domDownAt = Date.now()
@@ -177,7 +175,8 @@ function onDomClick (e: MouseEvent) {
   emit('close')
 }
 
-let endResize: (() => void) | null = null
+// Ends the drag under way and saves it.
+let endDrag: (() => void) | null = null
 // Grows from the top centre, so both sides move: a sideways drag counts twice.
 // The size is in the toast's own px: the screen drag is divided by its zoom
 // (UI size, Panel size). Width and height give the content room; only those
@@ -210,28 +209,16 @@ function startResize (e: PointerEvent) {
     s = clampToastSize({ w, h: h > natural + 12 ? h : undefined }) ?? { w: TOAST_WIDTH }
     emit('resize', s, false)
   }
-  const detach = () => {
-    grip.removeEventListener('pointermove', move)
-    grip.removeEventListener('pointerup', up)
-    grip.removeEventListener('pointercancel', up)
-    grip.removeEventListener('lostpointercapture', up)
-    window.removeEventListener('pointerup', up)
-    endResize = null
-  }
-  // pointerup, or the capture lost when the game took the mouse back.
-  function up () {
-    if (endResize !== detach) return
-    detach()
+  // Let go, or the capture lost when the game took the mouse back.
+  const stop = followPointer(move, () => {
+    grip.removeEventListener('lostpointercapture', stop)
+    endDrag = null
     emit('resize', s, true)
     // The click that ends the drag comes after pointerup: keep it from closing.
     setTimeout(() => { resizing.value = false }, 0)
-  }
-  endResize = detach
-  grip.addEventListener('pointermove', move)
-  grip.addEventListener('pointerup', up)
-  grip.addEventListener('pointercancel', up)
-  grip.addEventListener('lostpointercapture', up)
-  window.addEventListener('pointerup', up)
+  })
+  grip.addEventListener('lostpointercapture', stop)
+  endDrag = stop
 }
 
 // The same as a resize for the zone (it grows, a click at the end doesn't close it).
@@ -241,45 +228,17 @@ function startMove (e: PointerEvent) {
   e.stopPropagation()
   domDownAt = Date.now()
   const handle = e.currentTarget as HTMLElement
-  const box = handle.parentElement!.getBoundingClientRect()
-  const dx = e.clientX - (box.left + box.width / 2)
-  const dy = e.clientY - box.top
-  const at = (ev: PointerEvent) => ({
-    x: Math.min(1, Math.max(0, (ev.clientX - dx) / window.innerWidth)),
-    y: Math.max(0, Math.min(1 - box.height / window.innerHeight, (ev.clientY - dy) / window.innerHeight))
-  })
-  const x0 = e.clientX
-  const y0 = e.clientY
-  let last: { x: number, y: number } | null = null
   resizing.value = true
-  try { handle.setPointerCapture(e.pointerId) } catch {}
+  let moved = false
   // A press that barely moves is a click (it closes the toast, like anywhere else on it).
-  const move = (ev: PointerEvent) => {
-    if (!last && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return
-    last = at(ev)
-    emit('move', last, false)
-  }
-  const detach = () => {
-    handle.removeEventListener('pointermove', move)
-    handle.removeEventListener('pointerup', up)
-    handle.removeEventListener('pointercancel', up)
-    handle.removeEventListener('lostpointercapture', up)
-    window.removeEventListener('pointerup', up)
-    endResize = null
-  }
-  function up () {
-    if (endResize !== detach) return
-    detach()
-    if (!last) { resizing.value = false; return }
-    emit('move', last, true)
-    setTimeout(() => { resizing.value = false }, 0)
-  }
-  endResize = detach
-  handle.addEventListener('pointermove', move)
-  handle.addEventListener('pointerup', up)
-  handle.addEventListener('pointercancel', up)
-  handle.addEventListener('lostpointercapture', up)
-  window.addEventListener('pointerup', up)
+  endDrag = dragSpot(e, handle, (spot, done) => { moved = true; emit('move', spot, done) }, handle.parentElement!, {
+    slack: 4,
+    end: () => {
+      endDrag = null
+      if (moved) setTimeout(() => { resizing.value = false }, 0)
+      else resizing.value = false
+    }
+  })
 }
 
 const headDiff = computed(() => {

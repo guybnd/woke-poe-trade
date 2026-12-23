@@ -22,6 +22,15 @@ export function agoPhrase (ts: number | null | undefined): string {
   return !a || a === 'just now' ? a : `${a} ago`
 }
 
+// Written out, for a line on its own: "just now", "4 min ago", "2 h ago", "3 d ago".
+export function agoLong (ts: number, now = Date.now()): string {
+  const mins = Math.max(0, Math.round((now - ts) / 60_000))
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const h = Math.round(mins / 60)
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`
+}
+
 export type Freshness = 'fresh' | 'aging' | 'stale'
 
 // fresh under `freshMin` minutes, stale past `staleMin`.

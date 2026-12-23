@@ -11,7 +11,7 @@ export interface AppColors {
   fg: string
 }
 
-// The Hybrid theme's colours, so switching it on starts from what you see.
+// The app's own gold on dark, where switching it on starts.
 export const DEFAULT_APP_COLORS: AppColors = { accent: '#d4a64a', panel: '#13110f', fg: '#e8e2d6' }
 
 // Starting points; the pickers fine-tune from any of them.
@@ -77,8 +77,8 @@ export function frameColorCss (c: AppColors): string {
   --w-dim: ${mix(c.fg, 65, c.panel)};
   --w-faint: ${mix(c.fg, 42, c.panel)};
 }
-/* The game look's bronze parts, made from the accent instead. */
-:root[data-woke-look="game"] :is(${FRAME_SELECTOR}) {
+/* The bronze parts, made from the accent instead. */
+:root[data-woke-art] :is(${FRAME_SELECTOR}) {
   --w-frame: ${mix(c.accent, 45, c.panel)};
   --w-frame-hi: ${mix(c.accent, 75, c.panel)};
   --w-frame-lit: ${mix(c.accent, 90, c.panel)};
@@ -98,23 +98,5 @@ export function frameColorCss (c: AppColors): string {
   --w-gold-fade: ${mix(c.accent, 55, c.panel)};
   --w-row-fade: ${mix(c.accent, 30, 'transparent')};
 }
-/* The plain look points these at other tokens on :root; point them again here,
- * at the frame's own. */
-:root[data-woke-look="plain"] :is(${FRAME_SELECTOR}) {
-  --w-frame: var(--w-line-strong);
-  --w-frame-hi: var(--w-accent);
-  --w-frame-lit: var(--w-accent);
-  --w-gold: var(--w-fg);
-  --w-gold-hi: var(--w-accent);
-  --w-bevel: var(--w-panel-2);
-  --w-bevel-primary: var(--w-accent);
-  --w-pressed: var(--w-accent-soft);
-  --w-well: var(--w-panel-2);
-  --w-well-line: var(--w-line);
-  --w-chip-line: var(--w-line-strong);
-  --w-chip-on: var(--w-accent-soft);
-  --w-head-ground: var(--w-header-bg);
-  --w-gold-fade: var(--w-line);
-  --w-row-fade: var(--w-line-soft);
 }`
 }

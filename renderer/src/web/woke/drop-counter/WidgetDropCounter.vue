@@ -146,7 +146,7 @@ import { usePriceIndex } from '../market/price-index'
 import { isPoe2Data } from '@/assets/data'
 import type { Poe2Drops } from './poe2/drops'
 import { searchPrices, typeLabel } from '../search/search'
-import { heldUntil, onGameLog } from '../shared/game-log'
+import { onGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import { useZone } from '../shared/zone'
 import { DROP_COUNTER_TARGET, addLine, changeMaps, countsFor, drySpell, dropName, findLine, initDropCounter, lineDetail, minusOne, peekText, plusOne, removeLine, resetCounts, resetLine, restoreCounts, restoreLine, sinceText } from './drop-counter'
@@ -176,14 +176,10 @@ const counts = computed(() => countsFor(props.config, game))
 
 const zone = useZone()
 const prices = usePriceIndex()
-// PoE 2: names from its item data and maps from its area table, as their own chunk.
+// PoE 2: names from its item data, as their own chunk.
 const poe2 = shallowRef<Poe2Drops | null>(null)
-let poe2Ready: Promise<void> | null = null
 if (isPoe2Data()) {
-  poe2Ready = import('./poe2/drops').then(async m => {
-    poe2.value = m.loadPoe2Drops()
-    await poe2.value.ready
-  }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
+  import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
 }
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
@@ -341,12 +337,12 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 ])
 
 // --- Maps ---
-// PoE 2: a map entered before its area rules are in waits for them.
+// PoE 2's area rules are in before the overlay mounts (poe2/start.ts).
 const countMaps = (lines: LogLine[]) => {
   if (!props.config.autoCountMaps) return
   let changed = false
   for (const { ev } of lines) {
-    if (ev?.kind !== 'area' || !(isPoe2Data() ? poe2.value?.isMap(ev.areaId) ?? false : isFarmedMap(ev.areaId))) continue
+    if (ev?.kind !== 'area' || !isFarmedMap(ev.areaId)) continue
     if (countNewMap(counts.value, ev.areaId, ev.seed)) {
       changeMaps(counts.value, 1)
       changed = true
@@ -354,7 +350,7 @@ const countMaps = (lines: LogLine[]) => {
   }
   if (changed) saveConfig()
 }
-onGameLog(poe2Ready ? heldUntil(poe2Ready, countMaps) : countMaps)
+onGameLog(countMaps)
 
 // --- Hotkey: +1 the hovered item (copied by APT), adding it if it's new ---
 const itemListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {

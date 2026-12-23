@@ -1,7 +1,7 @@
 // The build detail panel looks like the game: gem colours, item art, tooltips.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, fixtureText, tempDir } from './harness'
+import { test, expect, FIXTURES, tempDir } from './harness'
 import type { Overlay } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
@@ -226,20 +226,6 @@ test('a picked loadout reaches the other windows, is saved, and Auto undoes it',
   await expect.poll(() => overlay.savedWidget('woke-pob-builds')?.loadouts?.[LOADOUTS_FILE]).toBeUndefined()
 })
 
-test('the price check chip reads the saved loadout', async ({ overlay }) => {
-  await overlay.boot({ widgets: loadoutSeed({}) })
-  await overlay.replayLog('client-logs/campaign-act1.txt')
-  await overlay.copyItem('items/rare-ring.txt')
-  const panel = overlay.widget('price-check')
-  await expect(panel.locator('[data-scope-cycle]')).toBeVisible()
-  await expect(panel).not.toContainText('Your base')
-
-  await overlay.boot({ widgets: loadoutSeed({ [LOADOUTS_FILE]: { skillSet: later } }) })
-  await overlay.replayLog('client-logs/campaign-act1.txt')
-  await overlay.copyItem('items/rare-ring.txt')
-  await expect(overlay.widget('price-check')).toContainText('Your base · Ring')
-})
-
 test('a build that is not in use is a preview, and Use build glows', async ({ overlay }) => {
   const widgets = loadoutSeed({})
   widgets[0].activeBuild = 'Showcase.xml'
@@ -352,86 +338,12 @@ function showcaseSeed () {
   }]
 }
 
-test('the price check compares an item to the one your build wears', async ({ overlay }) => {
-  await overlay.boot({ widgets: showcaseSeed() })
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const chip = overlay.widget('price-check').locator('[data-swap-chip]')
-  await expect(chip).toHaveAttribute('aria-label', 'Compare to your body armour')
-  await chip.hover()
-  const tip = overlay.page.getByRole('tooltip')
-  await expect(tip).toContainText('Against your body armour')
-  await expect(tip).toContainText('Yours')
-  // Without the stash reader it can only be PoB's gear, and it says so.
-  await expect(tip).toContainText('not what you wear in game')
-  await overlay.snap('swap check')
-})
-
-test("price check: your build's chip ends the name's line, over the facts, and the header stays two rows", async ({ overlay }) => {
-  await overlay.boot({ widgets: showcaseSeed() })
-  // Showcase wears a rare Vaal Regalia.
-  await overlay.copyItem(fixtureText('items/rare-body-armour-es.txt').replace('Twilight Regalia', 'Vaal Regalia'))
-  const panel = overlay.widget('price-check')
-  // In your build ends the name's line at the right, over the facts that end the switches' line,
-  // each level with its own line: no third row (Guy, 23 Dec).
-  const fit = panel.locator('.filter-name-line1 [data-build-fit]')
-  await expect(fit).toBeVisible()
-  await expect(fit).toHaveAttribute('title', /^Your base · /)
-  const line = await panel.locator('.filter-name').evaluate(el => {
-    const mid = (e: Element) => { const r = e.getBoundingClientRect(); return r.y + r.height / 2 }
-    const right = (e: Element) => e.getBoundingClientRect().right
-    const shown = (sel: string) => [...el.querySelectorAll(sel)].filter(f => f.getBoundingClientRect().width > 0)
-    const build = shown('.filter-name-build > *')
-    const facts = shown('.filter-name-facts > *')
-    const chip = mid(el.querySelector('[data-corrupted-chip]')!)
-    return {
-      gaps: [build, facts].map((group, i) => !group.length && i ? 0 : right(el.querySelector(`.filter-name-line${i + 1}`)!) - Math.max(...group.map(right))),
-      offBuild: Math.max(...build.map(f => Math.abs(mid(f) - mid(el.querySelector('.filter-name-title')!)))),
-      off: Math.max(...[...facts, ...shown('.filter-name-chips > *')].map(f => Math.abs(mid(f) - chip)))
-    }
-  })
-  for (const gap of line.gaps) expect(Math.abs(gap)).toBeLessThanOrEqual(1)
-  expect(line.offBuild).toBeLessThanOrEqual(3)
-  expect(line.off).toBeLessThanOrEqual(3)
-  await overlay.snap('build chip in the price check')
-})
-
 test('the build in use has a dock icon, with its links on hover', async ({ overlay }) => {
   await overlay.boot({ widgets: showcaseSeed() })
   await overlay.hoverDockIcon('pob-builds')
   const card = overlay.page.getByText('Your links')
   await expect(card).toBeVisible()
   await overlay.snap('build hover card')
-})
-
-test('two builds compare side by side, picked in the window', async ({ overlay }) => {
-  await overlay.boot({ widgets: [{ ...showcaseSeed()[0], wmWants: 'show' as const }], overlayActive: true })
-  const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-  await expect(detail).toContainText('Showcase')
-  await detail.getByRole('button', { name: 'More' }).or(detail.getByTitle('More')).first().click()
-  await overlay.page.getByText('Compare with another build').click()
-  const panel = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Compare builds' })
-  await expect(panel).toContainText('Pick two builds to compare')
-  await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Loadouts.xml')
-  await expect(panel).toContainText("Gear that's different")
-  await expect(panel).toContainText('Passive tree')
-  // Gems only one build has: two columns of gem rows, each with the gem tooltip.
-  const gems = panel.locator('[data-compare-gems]')
-  await expect(gems).toHaveCount(1)
-  const gem = gems.locator('[class*="w-gem-"]').first()
-  await expect(gem.locator('img')).toBeVisible()
-  await gem.hover()
-  await expect(overlay.page.getByRole('tooltip')).toBeVisible()
-
-  // The same build twice isn't a comparison.
-  await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Showcase.xml')
-  await expect(panel).toContainText('same build twice')
-
-  // The list's menu still goes straight there.
-  const list = overlay.widget('woke-pob-builds')
-  await list.getByRole('button', { name: /Loadouts/ }).first().click({ button: 'right' })
-  await overlay.page.getByText('Compare with Showcase').click()
-  await expect(panel).toContainText("Gear that's different")
-  await overlay.snap('compare builds')
 })
 
 test('the Gear tab says what each stage costs', async ({ overlay }) => {

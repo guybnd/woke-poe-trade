@@ -140,8 +140,6 @@ function openCard (e: DockEntry) {
   min-width: 16rem;
   max-width: 32rem;
   display: grid;
-  background: color-mix(in srgb, var(--w-panel) 92%, transparent);
-  border: 1px solid var(--w-line);
   font-size: calc(12px * var(--w-text-scale, 1));
   color: var(--w-fg);
 }

@@ -39,9 +39,9 @@ vi.mock('@/web/background/Leagues', async () => {
   return { useLeagues: () => ({ selectedId: ref('Std') }) }
 })
 vi.mock('@/web/i18n', () => ({
+  useI18n: () => ({ t: (k: string) => k }),
   useI18nNs: () => ({ t: (k: string, a?: unknown[]) => a ? `${k}(${a.join()})` : k })
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }))
 vi.mock('@/web/price-check/trends/getDetailsId', () => ({
   isValuableBasetype: () => false,
   getDetailsId: () => 'id',

@@ -1,1 +1,0 @@
-- Loot filter Price updates: unique names in Recent moves are coloured as uniques, like Moving soon.
