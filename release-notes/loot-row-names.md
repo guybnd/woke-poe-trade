@@ -1,1 +1,0 @@
-- Loot page: a section's name is no longer cut off to "Influence…" while there is room for it. Filter history says "gold sound on → off" instead of "gold soundnone → off". Price alerts show 7.86 instead of 7.8637 after the divine price moves. Net worth in PoE 2: the line of what isn't counted no longer runs off the window, and today's price moves show whole names.
