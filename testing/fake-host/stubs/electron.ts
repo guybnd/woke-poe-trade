@@ -73,7 +73,30 @@ export const dialog = {
 }
 
 export const Menu = { buildFromTemplate: () => ({}), setApplicationMenu () {} }
-export class BrowserWindow { constructor () { throw new Error('No windows in the fake app') } }
+// Only the pathofexile.com sign-in window opens: its login page goes straight
+// to the account page, so the app then asks the test's site who is signed in.
+// Not signed in there: it closes, as a player giving up would.
+export class BrowserWindow extends EventEmitter {
+  webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler () {} })
+  private closed = false
+  constructor (opts: { title?: string }) {
+    super()
+    if (opts.title !== 'Sign in to pathofexile.com') throw new Error('No windows in the fake app')
+  }
+
+  isDestroyed () { return this.closed }
+  focus () {}
+  close () {
+    if (this.closed) return
+    this.closed = true
+    this.emit('closed')
+  }
+
+  async loadURL (url: string) {
+    setImmediate(() => { this.webContents.emit('did-navigate', {}, new URL('/', url).href) })
+    setTimeout(() => { this.close() }, 500)
+  }
+}
 // Pictures pasted into the overlay (PNG data: URLs), as BGRA like Electron's.
 function bgraImage (png: Buffer) {
   const img = PNG.sync.read(png)
@@ -146,7 +169,7 @@ export const net = {
     return req
   }
 }
-export const session = { defaultSession: { webRequest: { onHeadersReceived () {} } } }
+export const session = { defaultSession: { webRequest: { onHeadersReceived () {} }, cookies: Object.assign(new EventEmitter(), { async remove () {}, async flushStore () {} }) } }
 export type Rectangle = { x: number, y: number, width: number, height: number }
 
 export default { app, shell, screen, crashReporter, powerMonitor, clipboard, globalShortcut, dialog, Menu, BrowserWindow, nativeImage, Tray, net, session }

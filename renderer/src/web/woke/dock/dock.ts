@@ -150,6 +150,8 @@ export interface DockConfig {
   // Top-left of the row, in % of the screen.
   x: number
   y: number
+  // x is the row's middle instead, until it's dragged.
+  centred?: boolean
   vertical: boolean
   // Icons put up a message line in the shelf when something happens.
   peeks: boolean
@@ -168,9 +170,10 @@ export interface DockConfig {
 }
 
 export const DEFAULT_DOCK: DockConfig = {
-  // Right of the stash and inventory, above where you fight.
-  x: 35,
-  y: 1.2,
+  // Bottom middle, above the experience bar, between flasks and skills (Guy, 2026-12-23).
+  x: 50,
+  y: 92,
+  centred: true,
   vertical: false,
   peeks: true,
   noPeek: [],

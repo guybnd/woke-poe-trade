@@ -408,7 +408,7 @@
    ":bool",
    "MapContent:key[]>EndgameMapContent",
    ":bool",
-   ":string",
+   "IslandRumour:string",
    ":f32",
    ":bool",
    ":bool",

@@ -2,7 +2,7 @@
 // (main/src/woke/personal/worn-items.ts). Only with the stash reader on:
 // otherwise the compare uses your PoB build and says so.
 import { shallowRef } from 'vue'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { hostRequest } from '../shared/host'
 import type { PobItem } from './widget'
 
@@ -32,7 +32,7 @@ let seq = 0
 // Main keeps the gear a minute and a failure a minute, so asking on every
 // price check of gear costs at most one call a minute.
 export function askWornGear (hint: string) {
-  if (!personalOn.value) return
+  if (!personalSignedIn.value) return
   const mine = ++seq
   worn.value = { ...worn.value, pending: true }
   ;(hostRequest('worn-items', { character: hint }, 20_000) as Promise<Reply>)

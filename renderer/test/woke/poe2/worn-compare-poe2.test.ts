@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { characterStatus } from '@/web/woke/pob-builds/character'
-import { personalOn } from '@/web/woke/personal'
+import { takePersonal } from '@/web/woke/personal'
 import { wornCompare } from '@/web/woke/pob-builds/worn-compare'
 import type { PobItem } from '@/web/woke/pob-builds/widget'
 
@@ -12,7 +12,7 @@ import type { PobItem } from '@/web/woke/pob-builds/widget'
 // RareTrap, RareFocus, RareBuckler).
 const item = (name: string, base: string): PobItem => ({ rarity: 'RARE', name, base, sockets: '', implicits: [], mods: [] })
 function wearInMainHand (main: PobItem) {
-  personalOn.value = true
+  takePersonal({ on: true, signedIn: true })
   characterStatus.value = {
     snapshot: { version: 1, account: 'a', readAt: 0, character: { name: 'whekq', league: 'Rise of the Abyssal', class: 'Mercenary', level: 80 }, gear: [{ slot: 'Weapon 1', item: main }], gems: [], tree: { nodes: [], clusterNodes: [], masteries: {}, jewels: [] } },
     error: null,

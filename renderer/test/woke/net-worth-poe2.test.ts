@@ -13,8 +13,8 @@ vi.mock('@/web/woke/settings/pages', () => {
   const pages = new Map<string, { description: string }>()
   return { PAGE_BY_ID: pages, addPage: (p: { id: string, description: string }) => { pages.set(p.id, p) }, removePage: (id: string) => { pages.delete(id) } }
 })
-vi.mock('@/web/woke/net-worth/WidgetNetWorth.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' }, which: 'poe1' } }))
-vi.mock('@/web/woke/net-worth/WidgetSalesPoe2.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' }, which: 'poe2' } }))
+// Which window's code the tool loads when it opens.
+vi.mock('@/web/woke/lazy-widget', () => ({ lazyWidget: (spec: { type: string }, load: () => unknown) => ({ widget: spec, which: String(load).includes('WidgetSalesPoe2') ? 'poe2' : 'poe1' }) }))
 vi.mock('@/web/woke/editors', () => ({ addEditor () {}, removeEditor () {} }))
 vi.mock('@/web/woke/net-worth/net-worth-editor.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/ui/window-anchor', () => ({ popupAnchor: () => ({ pos: 'cc', x: 50, y: 50 }) }))

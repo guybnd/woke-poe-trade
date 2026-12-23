@@ -37,8 +37,17 @@ class FakeGame extends EventEmitter {
   // Ctrl+D), then lets go. The app sees them held, as in the game.
   holdKeys (keys: string[], fn: () => void) {
     for (const k of keys) this.down.add(k)
-    try { fn() } finally { for (const k of keys) this.down.delete(k) }
+    try {
+      fn()
+      this.heldAfterHotkey = keys.filter(k => this.down.has(k))
+    } finally { for (const k of keys) this.down.delete(k) }
   }
+
+  // Every key the app let go of, in order.
+  letGo: string[] = []
+  // Of the last hotkey's keys, those the app left held: a modifier missing here
+  // is one the player still holds, but the game takes the next key as bare.
+  heldAfterHotkey: string[] = []
 
   // uiohook keycodes -> names, filled by the uiohook stub.
   keyNames: Record<number, string> = {}
@@ -47,7 +56,7 @@ class FakeGame extends EventEmitter {
   onKey (code: number, toggle: 'tap' | 'down' | 'up') {
     const key = this.keyNames[code] ?? `#${code}`
     if (toggle === 'down') { this.down.add(key); return }
-    if (toggle === 'up') { this.down.delete(key); return }
+    if (toggle === 'up') { this.down.delete(key); this.letGo.push(key); return }
     const mods = ['Ctrl', 'Alt', 'Shift'].filter(m => this.down.has(m))
     this.keyTaps.push({ key, mods })
     this.emit('key', { key, mods })
@@ -82,6 +91,7 @@ class FakeGame extends EventEmitter {
 
   resetInputLog () {
     this.keyTaps = []
+    this.letGo = []
     this.chat = []
     this.stashSearches = []
     this.pasteBuffer = ''

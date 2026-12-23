@@ -34,6 +34,12 @@ describe('PoE 2 atlas progress', () => {
     expect(p.towersLeft).not.toContain('Bluff')
     expect(p.towersLeft.length).toBeGreaterThan(0)
   })
+  it('counts a map once when a patch renamed it between two runs', () => {
+    // MapMezzanine was "Decay" in 1.0.0.2 and is "Mezzanine" since 1.0.0.5.3.
+    const p = atlasProgress([map('MapMezzanine:1', 'Decay', 70), map('MapMezzanine:2', 'Mezzanine', 71), map('MapDecay:3', 'Decay', 70)], 'Dawn', id => areas[id], towers)
+    expect(p.maps).toBe(3)
+    expect(p.distinct).toBe(2)
+  })
   it('"atlas" and "towers" answer; a card says when nothing is logged', () => {
     expect(asksForAtlas('atla')).toBe(true)
     expect(asksForAtlas('towers')).toBe(true)

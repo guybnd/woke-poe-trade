@@ -70,9 +70,9 @@ export function barPercent (rate: number): number {
   return Math.max(0, Math.min(100, rate * 100))
 }
 
-// The PoE 2 price check key as the player set it: hold key + key. Null when
-// it has no key.
-export function priceCheckKey (w: { hotkey?: string | null, hotkeyHold?: string } | null | undefined): string | null {
-  if (!w?.hotkey) return null
+// The PoE 2 price check key as the player set it: hold key + key, or
+// the key whose window stays open. Null when neither is set.
+export function priceCheckKey (w: { hotkey?: string | null, hotkeyHold?: string, hotkeyLocked?: string | null } | null | undefined): string | null {
+  if (!w?.hotkey) return w?.hotkeyLocked ?? null
   return `${w.hotkeyHold || 'Ctrl'} + ${w.hotkey}`
 }

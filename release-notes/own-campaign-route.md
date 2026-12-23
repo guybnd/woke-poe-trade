@@ -1,0 +1,1 @@
+- Campaign: PoE 2's guide is the 1.0 one. Acts 5 and 6 have real steps instead of a plain list of zones, and Acts 1 to 4 follow the new guide too.

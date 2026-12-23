@@ -377,7 +377,7 @@ import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
 import { travelState, travelToHideout, travelDoor, travelNow, watchTravelPasses, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
-import { personalOn } from '@/web/woke/personal'
+import { personalSignedIn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
@@ -414,6 +414,9 @@ const WIDTH_SELLER_COUNT = 22 // a repeat seller's ×N by the Listed time
 const WIDTH_TAG = 60
 // "Twice Corrupted" is longer than the other tags.
 const WIDTH_TAG_TWICE = 40
+// A filtered column's range in its header ("≥121"); folded into "+N", its name goes with it.
+const WIDTH_LOCAL_CHIP = 11
+const WIDTH_LOCAL_CHAR = 7
 // Clean, corrupted and twice-corrupted copies sell differently: they never share a row.
 const corruptKind = (r: PricingResult) => r.corrupted ? (r.twiceCorrupted ? 2 : 1) : 0
 const WIDTH_STASH_ICON = 24
@@ -910,12 +913,12 @@ export default defineComponent({
     const tableWidth = useWidth(scrollEl)
 
     // A row without a stash or hideout icon keeps its room, so the counts line up.
-    // Signed out: merchant rows get a dim door that opens sign-in. Only with the
-    // Stash reader on: that's where the app signs in, and players without it
+    // Signed out: merchant rows get a dim door that opens sign-in. Only once
+    // the player has signed in here (their login ran out): anyone else
     // shouldn't get a dead door on every merchant row.
     // Set once the app turned out to be signed in: the door then stays away for this item.
     const signedInAnyway = shallowRef(false)
-    const needsSignIn = computed(() => personalOn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
+    const needsSignIn = computed(() => personalSignedIn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
     const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (!r.isMine && (r.hideoutToken || needsSignIn.value))))
     // A row with a door: hovering anywhere on it slides the door out to read
     // "Travel", over the count beside it. The cell keeps room for that, so it
@@ -955,12 +958,20 @@ export default defineComponent({
       // listings instead: it may leave room for a ×N that merged rows never show, never too little.
       const seen = new Set<string>()
       if (listings.some(r => { if (!r.accountName || r.isMine) return false; if (seen.has(r.accountName)) return true; seen.add(r.accountName); return false })) width += WIDTH_SELLER_COUNT
+      for (const col of allColumns.value) {
+        const range = localRange(col)
+        if (range) width += WIDTH_LOCAL_CHIP + range.length * WIDTH_LOCAL_CHAR
+      }
       if (anyTravel.value) width += countSlot.value ? WIDTH_TRAVEL_LABEL_BY_COUNT : WIDTH_TRAVEL_LABEL
       return width
     })
-    const columnCap = computed(() =>
+    const columnCap = computed(() => {
       // Text grows with Text size and, in this window, Size (theme.css [data-w-window-sized]).
-      statColumnsThatFit(tableWidth.value, otherColumnsWidth.value, textScale.value / 100 * rootFontPx() / 16, allColumns.value.length))
+      const fit = (names: number) => statColumnsThatFit(tableWidth.value, otherColumnsWidth.value + names, textScale.value / 100 * rootFontPx() / 16, allColumns.value.length)
+      const cap = fit(0)
+      const names = allColumns.value.slice(cap).filter(c => localRange(c)).reduce((n, c) => n + (c.label.length + 1) * WIDTH_LOCAL_CHAR, 0)
+      return names ? fit(names) : cap
+    })
     const shownColumns = computed(() => allColumns.value.slice(0, columnCap.value))
     const hiddenColumns = computed(() => allColumns.value.slice(columnCap.value))
 

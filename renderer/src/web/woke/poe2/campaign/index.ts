@@ -152,6 +152,7 @@ export const POE2_CAMPAIGN: CampaignGame = {
     const { actStarts } = poe2Route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart: true })
     return actStarts.has(5) ? (file.listed ? 'list' : 'guide') : ''
   },
+  edition: () => file.commit,
   listedActs: () => file.listedActs ?? [],
   source: { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI' },
   options: ['leagueStart']
