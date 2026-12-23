@@ -107,6 +107,17 @@ describe('the price check window shows once it\'s drawn', () => {
     expect(img.loading).toBe('lazy')
   })
 
+  it('already late, it shows without waiting for a picture', async () => {
+    img.complete = false
+    const piece = open(35)
+    await frame(40)
+    expect(piece.settling.value, 'only a title bar yet').toBe(true)
+    body = 600
+    await frame()
+    expect(piece.settling.value).toBe(false)
+    expect(faded).toEqual([50])
+  })
+
   it('closed before it showed, it does not flash up', async () => {
     body = 600
     const piece = open()

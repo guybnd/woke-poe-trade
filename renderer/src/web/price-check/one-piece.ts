@@ -18,7 +18,8 @@ const DUE_MS = 115
 const FADE_MIN_MS = 50
 const FADE_MAX_MS = 120
 // Once the window is laid out, pictures not read yet hold it a frame at most:
-// one never shown before takes 40 ms, and lands early in the fade.
+// one never shown before takes 40 ms, and lands early in the fade. No hold at
+// all once the shortest fade would end late.
 const PICTURES_MS = 16
 // Pictures asked for ahead of the layout, at most: a window's worth.
 const EARLY_PICTURES = 60
@@ -95,7 +96,7 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
       early = readPicturesEarly(el, early)
       const now = performance.now()
       if (bodyDrawn(el)) laidOut ||= now
-      const ready = laidOut && !partsLoading() && (now - laidOut >= PICTURES_MS || picturesRead(el))
+      const ready = laidOut && !partsLoading() && (now >= due - FADE_MIN_MS || now - laidOut >= PICTURES_MS || picturesRead(el))
       if (ready || now - t0 >= MAX_MS) { reveal(id, due); return }
       requestAnimationFrame(step)
     }
