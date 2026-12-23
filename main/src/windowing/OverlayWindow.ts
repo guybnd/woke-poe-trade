@@ -1,6 +1,6 @@
 import { BrowserWindow, shell, Menu, WebContents, screen } from 'electron'
 import type { Point } from 'electron'
-import { OverlayController, OVERLAY_WINDOW_OPTS } from 'electron-overlay-window'
+import { OverlayController, OVERLAY_WINDOW_OPTS } from '../../native/overlay-window'
 import type { ServerEvents } from '../server'
 import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from './GameWindow'

@@ -1,0 +1,1 @@
+- App: the overlay window and hotkey parts are now built from our own copy of their source.

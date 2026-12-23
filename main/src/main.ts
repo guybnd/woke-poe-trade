@@ -3,7 +3,7 @@
 // woke: must stay the first import (pins the data folder, migrates old data).
 import './woke/user-data'
 import { app, powerMonitor, session, shell } from 'electron'
-import { uIOhook } from 'uiohook-napi'
+import { uIOhook } from '../native/uiohook'
 import os from 'node:os'
 import { startServer, eventPipe, httpRoutes, configFlushed } from './server'
 import { docWritesDone } from './woke/data-files'

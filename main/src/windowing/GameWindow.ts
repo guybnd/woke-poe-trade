@@ -1,6 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import { EventEmitter } from 'events'
-import { OverlayController, AttachEvent } from 'electron-overlay-window'
+import { OverlayController, AttachEvent } from '../../native/overlay-window'
 
 export interface GameWindow {
   on: (event: 'active-change', listener: (isActive: boolean) => void) => this

@@ -1,0 +1,59 @@
+name: Native addons
+
+# Builds the two native addons in main/native (the overlay window tracker and
+# the input hook) from their C source, for Windows (what ships) and Linux (the
+# smoke test), checks they load and keeps the binaries as artifacts. It proves
+# we can still build them. The app keeps shipping the files in
+# main/native/*/prebuilds: see main/native/README.md for replacing one.
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'main/native/**'
+      - '.github/workflows/native-addons.yml'
+  pull_request:
+    paths:
+      - 'main/native/**'
+      - '.github/workflows/native-addons.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-addons-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: win32-x64
+            runner: windows-2022
+          # The oldest one GitHub has, so the result also runs on older systems.
+          - system: linux-x64
+            runner: ubuntu-22.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - if: runner.os == 'Linux'
+      name: X11 headers
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libxcb1-dev libx11-dev libxrandr-dev libxtst-dev libxt-dev
+    - name: Build and load
+      run: node native/rebuild.mjs
+      working-directory: ./main
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: native-addons-${{ matrix.system }}
+        path: main/dist/native-rebuilt/*/prebuilds/**/*.node
+        if-no-files-found: error
+        retention-days: 30

@@ -9,9 +9,9 @@ import fs from 'fs'
 import path from 'path'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { game } from './game'
-import nodeGypBuild from './stubs/node-gyp-build.cjs'
+import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
-import { uIOhook, UiohookKey, EventType } from 'uiohook-napi'
+import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
 import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
@@ -27,8 +27,6 @@ import type { AppUpdater } from '../../main/src/AppUpdater'
 import { decodePng } from './png'
 import { OcrWorker } from '../../main/src/vision/link-main'
 import { tradeAllowance } from '../../main/src/woke/trade-allowance'
-
-const fakeHook = (nodeGypBuild as unknown as { fakeHook: { emit: (e: unknown) => void } }).fakeHook
 
 export { game }
 
