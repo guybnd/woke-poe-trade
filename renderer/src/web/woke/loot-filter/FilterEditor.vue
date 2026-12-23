@@ -240,9 +240,11 @@ let focusTab: string | null = null
 const tab = ref<'rules' | 'preview' | 'legend' | 'currency' | 'weights' | 'style' | 'presets' | 'gear' | 'prices' | 'changes'>(props.config.ownBase === true ? 'currency' : 'rules')
 // Base ranks is a section of the Gear tab.
 function openRanks () {
-  tabFocus.value = 'ranks'
+  // Kept till another tab opens (focusTab): the Gear tab mounts after the next
+  // tick. Asked again: cleared first, so the tab sees a change.
+  if (tab.value === 'weights' && tabFocus.value === 'ranks') { tabFocus.value = null; nextTick(() => { tabFocus.value = 'ranks' }).catch(() => {}) } else tabFocus.value = 'ranks'
   tab.value = 'weights'
-  nextTick(() => { tabFocus.value = null }).catch(() => {})
+  focusTab = 'weights'
 }
 watch(gearRanksAsk, () => { if (takeRanksAsk('tab')) openRanks() }, { immediate: true })
 const search = ref('')

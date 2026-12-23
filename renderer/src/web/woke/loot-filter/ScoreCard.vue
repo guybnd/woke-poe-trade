@@ -62,6 +62,11 @@
           :title="`${r.label}: lands ${STEP_SHORT[r.step]} (${pointsText(r.pts)})`" :data-score-rank="r.key" @click="setRank(r.key)">{{ r.label }}</button>
       </div>
 
+      <div v-if="level === 'base' && view.rankLabel && !flask && rankRow" :class="$style.line" data-score-extra>
+        <span class="w-dim">{{ EXTRA_LABEL }}</span>
+        <ExtraScore :value="ownExtra(rankRow)" :label="`Extra score for ${rankRow.name}`" title="Extra score, on top of the rank" @set="n => setExtra(config, [rankRow!.name], n)" @step="n => stepExtra(config, [rankRow!.name], n)" />
+      </div>
+
       <div :class="$style.terms" data-no-item-tip="the parts of the item's score; the item itself is named in the card title">
         <div :class="$style.sh">Score<WInfo :text="PARTS_HELP" /></div>
         <template v-if="view.rankLabel">
@@ -118,10 +123,11 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, defaultWeights, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { MULT_STEPS, defaultWeights, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, EXTRA_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
-import { setWeightRank, weightRow } from './weight-rank'
+import ExtraScore from './ExtraScore.vue'
+import { setExtra, setWeightRank, stepExtra, weightRow } from './weight-rank'
 import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
 import { isPoe2Loot } from './loot-game'
@@ -202,6 +208,16 @@ const idItem = computed(() => {
   return f.rarity === 'Magic' && /: identified magic/.test(props.match.final?.block.comment ?? '') ? 'Magic' as const : null
 })
 onMounted(() => { loadAffixTable() })
+// The base's own extra score and its class's, parts like the rest.
+const ownExtra = (x: { extra?: number, extraCls?: number }) => (x.extra ?? 0) - (x.extraCls ?? 0)
+function extraRow (it: { extra?: number, extraCls?: number } | null): Row[] {
+  if (!it) return []
+  const row = { icon: 'fas fa-plus-minus', label: EXTRA_LABEL, counts: true, tunable: false }
+  return [
+    ...(ownExtra(it) ? [{ ...row, key: 'extra', group: 'This base', pts: ownExtra(it), title: 'Your extra score for this base, on top of its rank' }] : []),
+    ...(it.extraCls ? [{ ...row, key: 'extraCls', group: `All ${rankRow.value?.cls ?? 'of its class'}`, pts: it.extraCls, title: 'Your extra score for the whole class (Gear › Base ranks)' }] : [])
+  ]
+}
 const ID_ICON = WEIGHT_GROUPS.find(g => g.key === 'idmods')?.icon ?? ''
 
 const view = computed<View | null>(() => {
@@ -217,6 +233,7 @@ const view = computed<View | null>(() => {
     const parts = it ? idRareParts(it, modsW, m) : null
     const weight = parts ? parts.weight : m[bonus] * modsW
     const rows: Row[] = [
+      ...extraRow(it),
       { key: bonus, icon: ID_ICON, label: WEIGHT_LABEL[bonus], group: 'Rarity', pts: points(m[bonus]), counts: true, tunable: true, title: `Shared by every ${WEIGHT_LABEL[bonus].toLowerCase()}` },
       ...(parts?.mark ? [{ key: parts.mark, icon: GROUP_OF[parts.mark]?.icon ?? '', label: WEIGHT_LABEL[parts.mark], group: parts.byMark ? 'instead of the mods' : 'mods count instead', pts: points(m[parts.mark]), counts: parts.byMark, tunable: true, title: 'A mark counts instead of the mods when it\'s worth more' }] : []),
       ...mods.map(d => {
@@ -237,12 +254,12 @@ const view = computed<View | null>(() => {
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
     const ws = { mult: liveMult({ ...w.value, level: props.store.lineLevel.value }), need, always: w.value.always, loud: loudOf(w.value.loud, props.store.lineLevel.value), off: w.value.off, level: props.store.lineLevel.value }
     const counted = new Set(countedTerms(it, ws.mult))
-    const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
+    const rows: Row[] = [...extraRow(it), ...termsOf(it).filter(k => !RANK_SET.has(k)).map((key): Row => {
       const counts = counted.has(key)
       const g = GROUP_OF[key]
       const title = counts ? `${weightLabel(key)}: shared by every rare with it` : `${weightLabel(key)}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`
       return { key, counts, icon: g?.icon ?? '', label: weightLabel(key), group: g?.label ?? '', pts: points(ws.mult[key]), tunable: counts, title }
-    })
+    })]
     return {
       pts: points(weightOf(it, ws.mult)),
       line: points(need),
