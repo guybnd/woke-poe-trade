@@ -1,7 +1,6 @@
 // PoE mode's weapon/armour stat header (Guy's pick F1): the numbers sit at the top of
-// the filter well; clicking one picks its filter and opens its row over the list
-// while it's pointed at, clicking it again unpicks it. Neither spends a search.
-import type { Page } from '@playwright/test'
+// the filter well; clicking one picks its filter and opens its row under the header,
+// clicking it again unpicks it. Neither spends a search.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -28,13 +27,12 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
   const aps = head.locator('[data-cell="aps"]')
   await aps.click()
   await expect(aps).toHaveClass(/sel/)
-  // Its row opens over the list, never in it (Guy's pick D, 23 Dec).
-  const row = win.locator('[data-tile-pop] .w-poe-row', { hasText: 'Attacks per Second' })
+  // Its row is a one-line row in the list (Guy's pick 2026-12-17).
+  const row = win.locator('.w-poe-row', { hasText: 'Attacks per Second' })
   await expect(row).toBeVisible()
-  await expect(win.locator('.w-poe-row', { hasText: 'Attacks per Second' })).toHaveCount(1)
   // Picked by the header: a phys row, hidden by default for its small share.
   await head.locator('[data-cell="phys"]').click()
-  await expect(win.locator('[data-tile-pop] .w-poe-row', { hasText: 'Physical DPS' })).toBeVisible()
+  await expect(win.locator('.w-poe-row', { hasText: 'Physical DPS' })).toBeVisible()
   await overlay.snap('stat header weapon picked')
 
   // Again unpicks it; the header keeps its shape.
@@ -52,7 +50,7 @@ test('armour header: one number per defence', async ({ overlay }) => {
   await expect(head.locator('[data-cell="armour"]')).toBeVisible()
   await expect(head.locator('[data-cell="evasion"]')).toBeVisible()
   await head.locator('[data-cell="evasion"]').click()
-  await expect(overlay.page.locator('#price-window [data-tile-pop] .w-poe-row', { hasText: 'Evasion Rating' })).toBeVisible()
+  await expect(overlay.page.locator('#price-window .w-poe-row', { hasText: 'Evasion Rating' })).toBeVisible()
   await overlay.snap('stat header armour')
 })
 
@@ -84,8 +82,9 @@ for (const game of ['poe1', 'poe2'] as const) {
 }
 
 // Guy (2026-12-18): Morior Invictus's armour, evasion and ES boxes took two lines. They
-// read AR / EV / ES now, so all three sit on one line, in both games, and a picked one's
-// low and high are on its row, which opens on hover.
+// read AR / EV / ES with shorter bars now, so all three sit on one line, in both games.
+// Guy picked B (2026-12-18): with three defences the boxes drop their low and high
+// numbers (bar only); the hover still names the range.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-body-armour-ar-ev-es.txt' },
   { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt' }
@@ -102,22 +101,24 @@ for (const c of [
     await expect(cells[0]).toContainText('AR')
     await expect(cells[1]).toContainText('EV')
     await expect(cells[2]).toContainText('ES')
-    await expect(cells[1]).toHaveAttribute('aria-label', /Evasion Rating/)
+    await expect(cells[1]).toHaveAttribute('title', /Evasion Rating/)
     const tops = await Promise.all(cells.map(cell => cell.evaluate(el => Math.round(el.getBoundingClientRect().top))))
     expect(new Set(tops).size, `tops ${tops.join(', ')}`).toBe(1)
+    for (const cell of cells) await expect(cell.locator('[data-range]')).toHaveCount(0)
+    if (c.game === 'poe2') await expect(cells[0]).toHaveAttribute('title', /from \d+ to \d+/)
     await overlay.snap(`${c.game} stat header AR EV ES`)
   })
 }
 
-// Guy's picks D and B (23 Dec): the numbers, runes and skills are tiles; a picked one's row
-// opens over the list from its tile, so the list never repeats it and nothing under it moves.
-const settle = async (page: Page) => { await page.mouse.move(2, 2); await expect(page.locator('[data-tile-pop]')).toHaveCount(0) }
-
+// Guy's picks D and B (23 Dec): the numbers, runes and skills are tiles, damages in one strip.
+// Each picked tile opens a full row in the list under the tiles, like any mod, and the tiles
+// themselves hold no search numbers and never move.
 for (const c of [
-  { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', name: 'Total DPS', strip: ['dps', 'phys', 'ele', 'chaos'] },
-  { game: 'poe2' as const, item: 'poe2/ItemAllTheModifierTypes.txt', cell: 'aps', name: 'Attacks per Second', strip: ['dps', 'phys', 'ele'] }
+  { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele', 'chaos'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },
+  { game: 'poe2' as const, item: 'poe2/ItemAllTheModifierTypes.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },
+  { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt', cell: 'armour', other: 'es', strip: [], rows: ['Armour:', 'Evasion Rating:', 'Energy Shield:'] }
 ]) {
-  test(`${c.game}: damages are one strip; a picked tile opens its row over the list`, async ({ overlay }) => {
+  test(`${c.game} ${c.rows[0]}: every picked tile has its full row, and works like any line`, async ({ overlay }) => {
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
       ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
@@ -125,129 +126,47 @@ for (const c of [
     await overlay.copyItem(c.item)
     const page = overlay.page
     const win = page.locator('#price-window')
-    const tile = win.locator(`[data-stat-header] [data-cell="${c.cell}"]`)
+    const head = win.locator('[data-stat-header]')
+    const tile = head.locator(`[data-cell="${c.cell}"]`)
     await expect(tile).toBeVisible({ timeout: 15_000 })
     // DPS and its damage types touch, in one strip; APS and crit come after.
     expect(await win.locator('[data-strip] [data-cell]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.cell))).toEqual(c.strip)
 
-    if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click()
-    await settle(page)
-    // The list has no row for it, and it says the least it searches.
-    await expect(win.locator('.w-poe-row', { hasText: c.name })).toHaveCount(0)
-    await expect(tile.locator('[data-search-min]')).toHaveText(/^≥[\d.]+$/)
-    await expect(tile.locator('[data-min-mark]')).toHaveCount(1)
-    await overlay.snap(`${c.game} stat tiles`)
-
-    const form = win.locator('form')
-    const before = (await form.boundingBox())!.height
-    await tile.hover()
-    const row = win.locator('[data-tile-pop] .w-poe-row', { hasText: c.name })
-    await expect(row).toBeVisible()
-    expect((await form.boundingBox())!.height).toBe(before)
-    await overlay.snap(`${c.game} stat tile row open`)
-
-    // The pointer goes down into the row, across any tiles between: it stays.
-    const at = (await row.boundingBox())!
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 6 })
-    await page.waitForTimeout(400)
-    await expect(row).toBeVisible()
-
-    // Dragging the slider off the row keeps it open until the button goes up.
-    const slider = row.locator('[data-roll-slider]')
-    const s = (await slider.boundingBox())!
-    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(2, 2, { steps: 4 })
-    await page.waitForTimeout(400)
-    await expect(row).toBeVisible()
-    await page.mouse.up()
-    await expect(row).toHaveCount(0)
-
-    // Typing in its box keeps it open with the mouse away; the tile follows the number.
-    await tile.hover()
-    const min = row.locator('input').first()
-    await min.click()
-    await min.fill('1')
-    await page.mouse.move(2, 2)
-    await page.waitForTimeout(400)
-    await expect(row).toBeVisible()
-    await expect(tile.locator('[data-search-min]')).toHaveText('≥1')
-    await min.press('Tab')
-    await min.evaluate(() => (document.activeElement as HTMLElement).blur())
-    await expect(row).toHaveCount(0)
-    expect(overlay.errors).toEqual([])
-  })
-}
-
-// Guy (23 Dec): a tile does what a usual stat line does: right click, wheel, Ctrl and Alt click.
-for (const c of [
-  { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', other: 'ele' },
-  { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt', cell: 'armour', other: 'es' }
-]) {
-  test(`${c.game}: a tile takes the wheel, right click, Ctrl + Click and a dragged number`, async ({ overlay }) => {
-    if (c.game === 'poe2') await routePoe2(overlay)
-    await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
-    await overlay.copyItem(c.item)
-    const page = overlay.page
-    const win = page.locator('#price-window')
-    const tile = win.locator(`[data-stat-header] [data-cell="${c.cell}"]`)
-    const other = win.locator(`[data-stat-header] [data-cell="${c.other}"]`)
-    const pop = win.locator('[data-tile-pop]')
-    await expect(tile).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 })
-    const searched = async () => Number((await tile.locator('[data-search-min]').innerText()).replace('≥', ''))
-
-    const from = await searched()
-    await tile.hover()
-    await expect(pop).toBeVisible()
-    await page.mouse.wheel(0, -100)
-    await expect.poll(searched).toBeGreaterThan(from)
-    const up = await searched()
-    await page.mouse.wheel(0, 100)
-    await expect.poll(searched).toBeLessThan(up)
-
-    // Dragging the min sideways changes it, and the row still closes after.
-    const box = (await pop.locator('input').first().boundingBox())!
-    await page.mouse.move(box.x + 10, box.y + box.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 60, box.y + box.height / 2, { steps: 4 })
-    await page.mouse.up()
-    await settle(page)
-
-    // Typed into, the row closes on a press in the list.
-    await tile.hover()
-    await pop.locator('input').first().click()
-    await page.keyboard.type('5')
-    await page.mouse.move(2, 2)
-    await win.locator('[data-side-head], .w-add-main-search').last().click()
-    await expect(pop).toHaveCount(0)
-
-    // Right click: the usual menu, on a searched tile and one that isn't.
-    await tile.click({ button: 'right' })
-    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
-    await overlay.snap(`${c.game} stat tile menu`)
-    await page.keyboard.press('Escape')
-    await expect(page.getByText('My roll', { exact: true })).toHaveCount(0)
-
-    // Every tile picked: nothing moves.
-    const head = win.locator('[data-stat-header]')
+    // Pick every number: each has its own row at the top of the list, with its boxes and slider.
+    const words = await head.innerText()
     const tall = (await head.boundingBox())!.height
     const off = head.locator('[data-cell][aria-pressed="false"]')
     for (let n = await off.count(); n > 0; n--) await off.first().click()
     await expect(off).toHaveCount(0)
+    await page.mouse.move(2, 2)
+    for (const name of c.rows) {
+      const row = win.locator('form > .w-poe-row', { hasText: name })
+      await expect(row).toHaveCount(1)
+      await expect(row.locator('input.w-roll-input').first()).toBeVisible()
+    }
     expect((await head.boundingBox())!.height).toBe(tall)
-    // Nor when a tile searches a range, which reads longer than its min.
-    await settle(page)
-    await tile.hover()
-    await pop.getByText('Near', { exact: true }).click()
-    await expect(tile.locator('[data-search-min]')).toContainText('–')
-    expect((await head.boundingBox())!.height).toBe(tall)
+    expect(await head.innerText()).toBe(words)
+    await overlay.snap(`${c.game} ${c.rows[0]} every tile picked`)
 
+    // The wheel over a row's box, as on any row.
+    const row = win.locator('form > .w-poe-row', { hasText: c.rows[0] })
+    const min = row.locator('input.w-roll-input').first()
+    const from = Number(await min.inputValue())
+    await min.hover()
+    await page.mouse.wheel(0, -100)
+    await expect.poll(async () => Number(await min.inputValue())).toBeGreaterThan(from)
+
+    // Right click on a tile: the usual menu, on a searched one and one that isn't.
+    const other = head.locator(`[data-cell="${c.other}"]`)
+    await tile.click({ button: 'right' })
+    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByText('My roll', { exact: true })).toHaveCount(0)
     await other.click({ modifiers: ['Control'] })
     await expect(other).toHaveAttribute('aria-pressed', 'true')
-    await expect(win.locator('[data-stat-header] [data-cell][aria-pressed="true"]')).toHaveCount(1)
+    await expect(head.locator('[data-cell][aria-pressed="true"]')).toHaveCount(1)
     await expect(win.getByText(/^(Mods )?1 of \d+$/)).toBeVisible()
+    await expect(row).toHaveCount(0)
     await tile.click({ button: 'right' })
     await expect(page.getByText('My roll', { exact: true })).toBeVisible()
     expect(overlay.errors).toEqual([])
@@ -263,7 +182,7 @@ test('poe1: a number that never rolls, searched from the row menu, asks for at l
   await tile.click({ button: 'right' })
   await page.getByText('Search only this', { exact: true }).click()
   await expect(tile).toHaveAttribute('aria-pressed', 'true')
-  await expect(tile.locator('[data-search-min]')).toHaveText(/^≥\d+$/)
+  await expect(page.locator('#price-window form > .w-poe-row', { hasText: 'Armour:' }).locator('input.w-roll-input').first()).toHaveValue(/^\d+$/)
   expect(overlay.errors).toEqual([])
 })
 
@@ -280,12 +199,11 @@ test('poe2: rune and skill tiles say their words on hover', async ({ overlay }) 
   await rune.hover()
   await expect(win.locator('[data-tile-pop]')).toContainText('18% increased Physical Damage')
   await overlay.snap('poe2 rune tile words')
-  // Picked, it opens as a row with its min.
+  // Picked, it is a full row in the list with its min, and the words are gone.
   await rune.click()
-  await expect(win.locator('[data-tile-pop] .w-poe-row')).toBeVisible()
-  await settle(page)
   await expect(rune).toHaveAttribute('aria-pressed', 'true')
-  await expect(win.locator('.w-poe-row', { hasText: 'increased Physical Damage' })).toHaveCount(0)
+  await expect(win.locator('form > .w-poe-row', { hasText: 'increased Physical Damage' })).toHaveCount(1)
+  await expect(win.locator('[data-tile-pop]')).toHaveCount(0)
   // The granted skill: its icon and level, its gem tooltip on hover.
   const skill = win.locator('[data-chip^="skill_"]')
   await expect(skill.locator('img')).toHaveAttribute('src', /poe2-skill-icons/)

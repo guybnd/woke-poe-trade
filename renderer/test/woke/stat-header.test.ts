@@ -5,7 +5,7 @@ import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { rollFill, weaponDps } from '@/web/woke/price-insight/weapon-dps'
-import { pickFixed, buildStatHeader, headerFilters, minMark, searchText, tileGroups } from '@/web/woke/price-insight/stat-header'
+import { pickFixed, buildStatHeader, headerFilters, notePick, pickOrder, tileGroups } from '@/web/woke/price-insight/stat-header'
 
 function load (name: string) {
   const item = parseItem(fixture(`items/${name}`))
@@ -285,31 +285,18 @@ describe('tiles', () => {
     const { m } = head('rare-body-armour-ar-ev-es.txt')
     expect(tileGroups(m).slice(0, 3).map(g => g.map(c => c.key))).toEqual([['armour'], ['evasion'], ['es']])
   })
+})
 
-  it('a picked number says what it searches and marks it on its bar', () => {
-    const { m, prop } = head('rare-sword-ele-chaos.txt')
-    const dps = m.bigs[0]
-    const roll = prop('item.total_dps')!.roll!
-    expect(searchText(dps)).toBe(`≥${roll.min}`)
-    roll.max = 700
-    expect(searchText(dps)).toBe(`${roll.min}–700`)
-    roll.min = undefined
-    expect(searchText(dps)).toBe('≤700')
-    expect(minMark(dps)).toBeNull()
-    roll.min = roll.bounds!.max
-    expect(minMark(dps)).toBe(100)
-    roll.min = 1 // typed under the lowest roll
-    expect(minMark(dps)).toBe(0)
-    dps.filter!.disabled = true
-    expect(searchText(dps)).toBe('')
-    expect(minMark(dps)).toBeNull()
-  })
+describe('pick order', () => {
+  beforeAll(loadGameData)
 
-  it('the chaos tile picks a mod line, so it never shows that mod\'s min as chaos DPS', () => {
-    const { m } = head('rare-sword-ele-chaos.txt')
-    const chaos = m.legend!.find(c => c.key === 'chaos')!
-    chaos.filter!.disabled = false
-    expect(searchText(chaos)).toBe('')
-    expect(minMark(chaos)).toBeNull()
+  it('counts header clicks in order; default picks are 0', () => {
+    const { prop } = load('rare-sword-ele-chaos.txt')
+    const a = prop('item.aps')!
+    const c = prop('item.crit')!
+    expect(pickOrder(a)).toBe(0)
+    notePick(c)
+    notePick(a)
+    expect(pickOrder(c)).toBeLessThan(pickOrder(a))
   })
 })

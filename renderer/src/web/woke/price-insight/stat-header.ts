@@ -1,13 +1,12 @@
 // woke: the weapon/armour stat header at the top of PoE mode's filter well
 // (Guy's pick F1). StatHeader.vue draws this model; FiltersBlock.vue leaves the
-// header's property lines out of the list: a picked one's row opens over the list
-// from its tile (Guy's pick D, 23 Dec).
+// header's unpicked property lines out of the list and shows its picked ones
+// as their usual rows under it.
 import { ARMOUR, WEAPON } from '@/parser/meta'
 import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import { ModifierType } from '@/parser/modifiers'
-import { isOpenBound } from './roll-presets'
 import { getTradeMaxQuality } from '@/parser/calc-q20'
 import { ADDS_CHAOS, rollFill, weaponDps } from './weapon-dps'
 
@@ -56,27 +55,6 @@ export function tileGroups (m: HeaderModel): HeaderCell[][] {
   const alone = (cs: HeaderCell[]) => cs.map(c => [c])
   if (m.kind !== 'weapon') return alone([...m.bigs, ...m.chips])
   return [[...m.bigs, ...(m.legend ?? [])], ...alone(m.chips)]
-}
-
-/** What a picked number searches, short enough for its tile: "≥402". */
-export function searchText (c: HeaderCell): string {
-  const f = c.filter
-  // The chaos tile's mod line searches the mod's own number, not chaos DPS: its row says it.
-  if (!f || f.disabled || !isHeaderFilter(f)) return ''
-  const num = (v: unknown) => typeof v === 'number' && !isOpenBound(v) ? String(v) : ''
-  const min = num(f.roll?.min)
-  const max = num(f.roll?.max)
-  if (min && max) return `${min}–${max}`
-  return min ? `≥${min}` : max ? `≤${max}` : ''
-}
-
-/** Where the searched min sits on the tile's bar, 0 to 100; null draws no mark. */
-export function minMark (c: HeaderCell): number | null {
-  const f = c.filter
-  const b = f?.roll?.bounds
-  const min = f?.roll?.min
-  if (!f || f.disabled || !isHeaderFilter(f) || !b || b.max <= b.min || typeof min !== 'number') return null
-  return Math.round(Math.min(1, Math.max(0, (min - b.min) / (b.max - b.min))) * 100)
 }
 
 /** The ele bar in the elements it really has: a lightning weapon's isn't half red. */
@@ -321,4 +299,15 @@ export function headerCellFilters (model: HeaderModel | null): Set<StatFilter> {
  *  The chaos legend entry is a mod line, which stays in the mod list. */
 export function headerFilters (model: HeaderModel | null): Set<StatFilter> {
   return new Set([...headerCellFilters(model)].filter(isHeaderFilter))
+}
+
+// The order the header's numbers were picked in, so their rows open under it in that order.
+let pickCounter = 0
+const pickSeq = new WeakMap<StatFilter, number>()
+export function notePick (f: StatFilter) {
+  pickSeq.set(f, ++pickCounter)
+}
+/** 0 for a filter picked by default (it keeps the list's order), else its click's turn. */
+export function pickOrder (f: StatFilter): number {
+  return pickSeq.get(f) ?? 0
 }

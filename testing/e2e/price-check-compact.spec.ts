@@ -70,11 +70,10 @@ for (const c of CASES) {
     await expect(aps).toBeVisible()
     await expect(aps).toHaveAttribute('title', /from [\d.]+ to [\d.]+|is at its max/)
 
-    // The count is the mod lines on show and the tiles that search; one collapse, no bar under the list.
+    // The count matches the mod lines on show; one collapse, no bar under the list.
     const rows = win.locator('form [data-stat-row]')
     const shown = await rows.count()
-    const tiles = await win.locator('[data-pc-top] [aria-pressed="true"]').count()
-    await expect(win.getByText(new RegExp(`^(Mods )?\\d+ of ${shown + tiles}$`))).toBeVisible()
+    await expect(win.getByText(new RegExp(`^(Mods )?\\d+ of ${shown}$`))).toBeVisible()
     await expect(win.locator('[data-all-box]')).toContainText('All')
     await expect(win.getByRole('button', { name: /^Collapse/ })).toHaveCount(0)
     const hidden = win.locator('[data-hidden-toggle]')

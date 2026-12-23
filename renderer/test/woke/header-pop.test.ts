@@ -1,9 +1,9 @@
-// Which stat tile's row is open over the price check's list (header-pop.ts).
+// Which rune tile's words are open over the price check's list (header-pop.ts).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { CLOSE_MS, OPEN_MS, SWAP_MS, useHeaderPop } from '@/web/woke/price-insight/header-pop'
 
-describe('stat tile row', () => {
+describe('rune tile words', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
   const make = () => effectScope().run(useHeaderPop)!
@@ -29,7 +29,7 @@ describe('stat tile row', () => {
     expect(p.key.value).toBe('dps')
   })
 
-  it('crossing another tile on the way to the open row keeps it', () => {
+  it('crossing another tile on the way to the open words keeps them', () => {
     const p = make()
     p.open('dps')
     p.point('aps')
@@ -42,16 +42,14 @@ describe('stat tile row', () => {
     expect(p.key.value).toBe('aps')
   })
 
-  it('stays through a drag and typing, and closes after', () => {
+  it('closes a moment after the pointer leaves, unless it comes back', () => {
     const p = make()
     p.open('dps')
-    for (const why of ['drag', 'typing'] as const) {
-      p.hold(why, true)
-      p.leave()
-      vi.advanceTimersByTime(1000)
-      expect(p.key.value).toBe('dps')
-      p.hold(why, false)
-    }
+    p.leave()
+    vi.advanceTimersByTime(CLOSE_MS - 10)
+    p.stay()
+    vi.advanceTimersByTime(1000)
+    expect(p.key.value).toBe('dps')
     p.leave()
     vi.advanceTimersByTime(CLOSE_MS)
     expect(p.key.value).toBeNull()

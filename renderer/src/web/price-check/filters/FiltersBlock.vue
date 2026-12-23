@@ -39,15 +39,11 @@
       <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
         @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts), a granted skill and runes (item-chips.ts)
-             as tiles. A picked one's row opens over the list from its tile, so the list never
-             repeats it (Guy's picks D and B, 23 Dec). -->
+             as tiles (Guy's picks D and B, 23 Dec). A picked one is a full row at the top of the
+             list, like any picked mod. -->
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
-          <component :is="poeKit!.StatHeader" :model="statHeader" :chips="chips" :item="item" :local-row="isLocalRow"
+          <component :is="poeKit!.StatHeader" :model="statHeader" :chips="chips" :item="item"
             @chip="chipClick" @menu="tileMenu">
-            <template #row="{ filter }">
-              <filter-modifier :key="`${filter.tag}_${filter.text}`" :class="{ 'w-pc-local-row': isLocalRow(filter) }"
-                :filter="filter" :item="item" poe @contextmenu="tileMenu($event, filter)" />
-            </template>
             <template #chip="{ chip }">
               <div :class="$style.chipPop" @contextmenu="tileMenu($event, chip.filter)">
                 <div :class="$style.chipLine">{{ chip.full }}</div>
@@ -306,6 +302,7 @@ export default defineComponent({
       : null)
     const headerOwned = computed(() => poeKit.value?.headerFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPicks = computed(() => poeKit.value?.headerCellFilters(statHeader.value) ?? new Set<StatFilter>())
+    const headerPickOrder = (s: FilterOrGroup) => (!s.group && headerOwned.value.has(s)) ? poeKit.value!.pickOrder(s) : 0
     // Tooltip lines: sockets, runes and a granted skill are chips (item-chips.ts), not rows.
     const isChip = (s: FilterOrGroup): s is StatFilter => poeMode.value && isChipRow(s)
     const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChip(s))
@@ -349,10 +346,13 @@ export default defineComponent({
         return { filter, i, section }
       })
       if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
-      // The header's tiles stand for their rows, picked or not.
+      // The header's tiles stand for their unpicked rows; picked ones are rows at the top,
+      // those picked by default first, then the clicked ones in the order they were clicked.
       const sorted = rows
-        .filter(r => !atTop(r.filter))
-        .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.i - b.i)
+        .filter(r => !(atTop(r.filter) && (r.filter as StatFilter).disabled))
+        .sort((a, b) => Number(atTop(b.filter)) - Number(atTop(a.filter)) ||
+          SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
+          headerPickOrder(a.filter) - headerPickOrder(b.filter) || a.i - b.i)
       return groupBySide(sorted, Boolean(slots.value))
     })
     // The chips beside the header's numbers.
@@ -383,9 +383,9 @@ export default defineComponent({
       }
       f.disabled = !f.disabled
     }
-    // Right-click on a tile or its open row: the row menu, as on any line.
+    // Right-click on a tile: the row menu, as on any line.
     function tileMenu (e: MouseEvent, f: StatFilter) {
-      if (!actions || (e.target as HTMLElement).closest('input, [data-roll-slider]')) return
+      if (!actions) return
       e.preventDefault()
       e.stopPropagation()
       actions.menu(e, f).catch(() => {})
