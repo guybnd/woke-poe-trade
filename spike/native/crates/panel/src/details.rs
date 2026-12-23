@@ -1,5 +1,6 @@
 //! "Mod details": the mods a total adds up, under its row.
 use gpui::{AnyElement, div, prelude::*, px};
+use woke_core::data::Decimals;
 use woke_core::parser::mods::{Generation, ModifierInfo, apply_incr};
 use woke_core::parser::modifiers::{ModifierType, StatSource};
 use woke_price::StatFilter;
@@ -24,7 +25,7 @@ pub fn sources(f: &StatFilter, list: &[StatSource], faded: bool) -> AnyElement {
         let share = s.contributes.as_ref().map(|c| {
             let negated = f.roll.as_ref().is_some_and(|r| r.is_negated);
             let v = if negated { -c.value } else { c.value };
-            round_roll(v, f.roll.as_ref().is_some_and(|r| r.dp))
+            round_roll(v, f.roll.as_ref().map_or(Decimals::Flag(false), |r| r.dp_places.map_or(Decimals::Flag(r.dp), Decimals::Places)))
         });
         let lines = s.modifier.stats.iter().map(|p| {
             let p = apply_incr(&s.modifier.info, p).unwrap_or_else(|| p.clone());
