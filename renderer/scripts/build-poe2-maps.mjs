@@ -3,7 +3,7 @@
 // line, from the game's own tables (scripts/game-data): WorldAreas for the
 // bosses and area mods, EndgameMaps for the flavour and the rumour. Ctrl+Space's
 // map cards (search/poe2/maps.ts) read it. The area ids are the ones Client.txt
-// logs ("MapBurialBog"), so a map joins your runs from Session story.
+// logs ("MapBurialBog"), so a map joins your runs from Sessions.
 //
 //   node scripts/build-poe2-maps.mjs
 //

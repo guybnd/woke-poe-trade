@@ -5,7 +5,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test, expect } from './harness'
-import { DIVINE, POE2_LEAGUE, catchOpens, enter, info, poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { DIVINE, POE2_LEAGUE, catchOpens, enter, poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
@@ -134,91 +134,6 @@ test("Boss runs panel: PoE 2's new bosses and the four entries now known", async
   await panel.getByText('The Bodach', { exact: true }).first().click()
   await expect(panel.getByText('Call of the Shadows').first()).toBeVisible(SLOW)
   await overlay.snap('poe2 boss runs bodach entry')
-})
-
-test('Session story: a PoE 2 waystone map gets the after-map toast with its name and tier', async ({ overlay }) => {
-  await routePoe2(overlay)
-  await overlay.boot({
-    game: 'poe2',
-    overlayActive: true,
-    patch: c => {
-      poe2League(c)
-      const w = c.widgets.find((w: { wmType: string }) => w.wmType === 'woke-session-story')
-      w.chipPlace = 'center'
-      w.chipSeconds = 0
-    }
-  })
-  const t = (m: number, s = 0) => new Date(2026, 11, 1, 15, m, s)
-  await overlay.log(enter('HideoutFelled', 'Felled Hideout', 65, 1, t(0)))
-  // The widget follows the log once its saved maps and PoE 2's area table
-  // load: each try runs one more map until a leave is read live.
-  const toast = overlay.page.locator('[data-map-toast]')
-  for (let i = 0; i < 5 && !(await toast.isVisible()); i++) {
-    const m = 1 + i * 4
-    await overlay.log([
-      ...enter('MapCrypt', 'Crypt', 79, 20 + i, t(m)),
-      info('Doryani: Ah, the Rhoa. Majestic creatures.', t(m, 30)),
-      ...enter('HideoutFelled', 'Felled Hideout', 65, 1, t(m + 3))
-    ])
-    await toast.waitFor({ state: 'visible', timeout: 3000 }).catch(() => {})
-  }
-  await expect(toast).toBeVisible({ timeout: 5000 })
-  const title = toast.locator('[data-map-toast-handle]')
-  await expect(title).toContainText('Crypt')
-  // Waystone tiers 1-16 are area levels 65-80: level 79 is T15.
-  await expect(title).toContainText('T15')
-  await overlay.snap('poe2 map toast')
-})
-
-test('Death recap: a death in a PoE 2 map shows the checked waystone\'s mods', async ({ overlay, fakeApp }) => {
-  fs.rmSync(path.join(fakeApp.opts.userData, 'woke-death-recap-poe2'), { recursive: true, force: true })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
-  const icon = overlay.dockIcon('death-recap')
-  await overlay.log(HIDEOUT())
-  await expect(icon).toHaveCount(0)
-  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('WidgetDeathRecap'))), SLOW).toBe(true)
-  await overlay.page.waitForTimeout(300)
-
-  // PoE 2's area rules (tiers, which areas are maps) load from the area table.
-  await expect.poll(() => overlay.page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('poe2/areas.json'))), SLOW).toBe(true)
-  await overlay.page.waitForTimeout(300)
-  // The waystone checked with Alt+M: tier 15, so a level 79 map.
-  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
-  // Its card is up, not just in the page: that text is there before it opens.
-  await expect(overlay.widget('woke-map-check').getByRole('button', { name: 'Close', exact: true })).toBeVisible(SLOW)
-  await expect(overlay.page.locator('body')).toContainText('more Monster Life', SLOW)
-  overlay.app.focusGame(true)
-  await overlay.page.waitForTimeout(300)
-  // The tracker follows the log once its saved history and PoE 2's area
-  // table load, later under load: each try dies in one more fresh map.
-  for (let i = 0; i < 4 && !(await icon.isVisible()); i++) {
-    await overlay.log([...enter('MapCrypt', 'Crypt', 79, 42 + i), info(': Exile_one has been slain.')])
-    await icon.waitFor({ state: 'visible', timeout: 4000 }).catch(() => {})
-  }
-  await expect(icon).toBeVisible(SLOW)
-  await expect(async () => {
-    await overlay.hoverDockIcon('death-recap')
-    await expect(overlay.page.locator('[data-death-card]')).toBeVisible({ timeout: 1500 })
-  }).toPass(SLOW)
-  const card = overlay.page.locator('[data-death-card]')
-  await expect(card).toContainText('Crypt')
-  await expect(card).toContainText('1st death')
-  // A waystone never names its map: matched by tier, so "Likely".
-  await expect(card).toContainText(/likely/i)
-  await expect(card.locator('[data-death-mod]', { hasText: 'more Monster Life' })).toBeVisible()
-  await overlay.snap('poe2 death recap card')
-  // The list: a half pip (likely, by tier) under today's heading.
-  await card.locator('[data-death-open]').click()
-  const row = overlay.page.locator('[data-death-row]').first()
-  await expect(row.locator('[data-death-pip]')).toHaveAttribute('data-death-pip', 'half', SLOW)
-  await expect(overlay.page.locator('[data-death-day]').first()).toContainText('Today')
-
-  // Saved in PoE 2's own folder.
-  const saved = path.join(fakeApp.opts.userData, 'woke-death-recap-poe2', 'deaths.json')
-  await expect.poll(() => fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')).deaths.length : 0, SLOW).toBeGreaterThan(0)
-  const runs = JSON.parse(fs.readFileSync(saved, 'utf8')).runs as Array<{ key: string, match: string }>
-  expect(runs.at(-1)).toMatchObject({ key: expect.stringMatching(/^MapCrypt:4\d$/), match: 'likely' })
 })
 
 test('Loot filter: Alt+F on a PoE 2 item opens the same card as PoE 1 on our own PoE 2 filter', async ({ overlay, fakeApp }) => {

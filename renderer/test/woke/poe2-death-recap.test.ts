@@ -1,4 +1,4 @@
-// Death recap in PoE 2 (death-recap/poe2/rules.ts, search.ts): PoE 2's
+// Deaths in PoE 2 (death-recap/poe2/rules.ts, search.ts): PoE 2's
 // Client.txt lines, its area table and waystone checks.
 import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
 import fs from 'fs'
@@ -209,7 +209,7 @@ describe('Ctrl+Space card', () => {
     expect(card.sections[0].rows).toContainEqual({ label: 'Death', value: '2nd in this map' })
     expect(card.sections[0].rows).toContainEqual({ label: 'Waystone', value: 'Tier 15' })
     expect(card.sections[1].rows?.map(r => r.label)).toEqual(['22% more Monster Life', '+26% to Monster Critical Damage Bonus'])
-    expect(card.actions).toEqual([{ label: 'Open Death recap', tool: 'woke-death-recap' }])
+    expect(card.actions).toEqual([{ label: 'Open Sessions', open: { tool: 'woke-session-analytics', id: 'history' } }])
   })
 
   it('says how to get mods when none were checked, and nothing with no deaths', () => {

@@ -180,7 +180,7 @@ export function markSeen (w: Pick<StackedDecksWidget, 'seenUntil' | 'seenLines'>
   return true
 }
 
-// --- Saved sessions (files next to Session analytics, main/src/woke/session-store.ts) ---
+// --- Saved sessions (files next to Sessions, main/src/woke/session-store.ts) ---
 
 export interface DeckCard {
   name: string

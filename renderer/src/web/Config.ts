@@ -13,8 +13,8 @@ import { addRuneshapeScanWidget, moveRuneshapeKeys } from './woke/runeshape/widg
 import type { RuneshapeScanWidget } from './woke/runeshape/widget'
 import { ensureWokeConfig, renameOldDefaultTitles, isModuleOn, isRetiredWidgetType, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
-import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './woke/death-recap/widget'
-import { SESSION_STORY_TYPE, initSessionStoryWidget } from './woke/session-story/widget'
+import { foldIntoSessions, initAnalyticsWidget } from './woke/analytics/widget'
+import { ANALYTICS_TYPE } from './woke/analytics/types'
 import { STACKED_DECKS_TYPE, initStackedDecksWidget } from './woke/stacked-decks/deck'
 import { POE_RE_TYPE, initPoeReWidget } from './woke/regex-library/poe-re-widget'
 import { MEGALO_TYPE, initMegaloWidget } from './woke/megalo/widget'
@@ -341,15 +341,16 @@ function upgradeConfig (_config: Config): Config {
     itemCheck.bookmarksKey ??= null
     itemCheck.bookmarks ??= []
   }
+  // woke: Session story and Death recap became part of Sessions.
+  foldIntoSessions(config as unknown as Parameters<typeof foldIntoSessions>[0])
   // woke: single-instance windows are only created on a fresh config. One new
   // to this config stays off for anyone who has the module it follows off,
-  // like "Price check only" (death recap: even before any module choice).
+  // like "Price check only".
   {
     const woke = config as unknown as { woke?: WokeModulesConfig, widgets: Array<{ wmType: string }> }
-    const singles: Array<[string, (wmId: number) => unknown, string?, string?, boolean?]> = [
+    const singles: Array<[string, (wmId: number) => unknown, string?, string?]> = [
       [MAP_CHECK_TYPE, initMapCheckWidget],
-      [DEATH_RECAP_TYPE, initDeathRecapWidget, 'death-recap', 'map-mods', true],
-      [SESSION_STORY_TYPE, initSessionStoryWidget, 'session-story', 'farming'],
+      [ANALYTICS_TYPE, initAnalyticsWidget],
       [STACKED_DECKS_TYPE, initStackedDecksWidget, 'stacked-decks', 'farming'],
       [POE_RE_TYPE, initPoeReWidget],
       [MEGALO_TYPE, initMegaloWidget],
@@ -358,10 +359,10 @@ function upgradeConfig (_config: Config): Config {
       [WATCHERS_EYE_TYPE, initWatchersEyeWidget, 'watchers-eye', 'megalo'],
       [CRAFT_TYPE, initCraftWidget]
     ]
-    for (const [type, init, module, follows, always] of singles) {
+    for (const [type, init, module, follows] of singles) {
       if (config.widgets.some(w => w.wmType === type)) continue
       config.widgets.push(init(nextWidgetId(config.widgets)) as typeof config.widgets[number])
-      if (module && follows && (always || woke.woke) && !isModuleOn(woke, follows)) ensureWokeConfig(woke).woke.off.push(module)
+      if (module && follows && woke.woke && !isModuleOn(woke, follows)) ensureWokeConfig(woke).woke.off.push(module)
     }
   }
   for (const w of config.widgets) {

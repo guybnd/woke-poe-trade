@@ -680,7 +680,7 @@ export async function readTooltipByCursor (poeWindow: GameWindow): Promise<{ lin
   }
 }
 
-// Death recap's read of the game's own map mod list (top right, when open).
+// Sessions' read of the game's own map mod list (top right, when open).
 // Only looks at the screen and reads it; no input goes to the game. Null when
 // the list isn't showing. The worker only loads once blue text is there, so a
 // collapsed list costs one screenshot.
@@ -710,7 +710,7 @@ export async function readAreaMods (poeWindow: GameWindow, delayMs = 0): Promise
   }
   try {
     const lines = await worker.scanAreaModList({ width, height, data: corner }, bounds.height)
-    perfRecord('Death recap: map mod list', performance.now() - t0)
+    perfRecord('Sessions: map mod list', performance.now() - t0)
     return { lines }
   } finally {
     releaseWorker()

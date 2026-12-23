@@ -1,6 +1,6 @@
 // Log lines are in the real Client.txt's shape, checked against Guy's log.
 import { describe, expect, it } from 'vitest'
-import { DeathTracker, areaName, deathGroup, isNameless, levelFits, matchCheck, runFromCheck, modDeathStats, ordinal, shortTime, slainName } from '@/web/woke/death-recap/death-log'
+import { DeathTracker, areaName, deathGroup, isNameless, levelFits, matchCheck, runFromCheck, ordinal, shortTime, slainName } from '@/web/woke/death-recap/death-log'
 import { parseAreaModLines } from '@/web/woke/death-recap/area-list'
 import { TooltipMatcher } from '@/web/woke/map-mods/tooltip-parse'
 import type { DeathRecord, MapCheck, MapEntry, RunRecord } from '@/web/woke/death-recap/death-log'
@@ -166,40 +166,6 @@ describe('matching a check to the map', () => {
     expect(levelFits(16, 83)).toBe(true)
     expect(levelFits(17, 85)).toBe(true)
     expect(levelFits(16, 77)).toBe(false)
-  })
-})
-
-describe('mods you die to', () => {
-  const run = (key: string, ...mods: string[]): RunRecord =>
-    ({ key, name: 'Beach', level: 83, at: 0, match: 'exact', mods: mods.map(matcher => ({ matcher })) })
-  const death = (runKey: string | null, i: number): DeathRecord => ({
-    id: `${runKey}:${i}`,
-    at: i,
-    character: 'a',
-    areaId: 'x',
-    key: runKey ?? 'x',
-    runKey,
-    name: 'Beach',
-    level: 83,
-    nth: 1,
-    sinceEnterMs: 0,
-    returned: false,
-    voice: null
-  })
-
-  it('shows only mods above the usual rate with at least 2 deaths', () => {
-    const stats = modDeathStats(
-      [run('r1', 'bad', 'mild'), run('r2', 'bad', 'mild'), run('r3', 'mild'), run('r4', 'once'), run('r5', 'safe')],
-      [death('r1', 1), death('r1', 2), death('r2', 3), death('r4', 4), death(null, 5), death('gone', 6)]
-    )
-    expect(stats).toMatchObject({ maps: 5, deaths: 4, usual: 0.8 })
-    expect(stats.rows.map(r => r.matcher)).toEqual(['bad', 'mild'])
-    expect(stats.rows[0]).toMatchObject({ deaths: 3, maps: 2, rate: 1.5 })
-  })
-
-  it('ignores maps with no check', () => {
-    const noMods: RunRecord = { key: 'r', name: 'Beach', level: 83, at: 0 }
-    expect(modDeathStats([noMods], [death('r', 1)])).toMatchObject({ maps: 0, deaths: 0, rows: [] })
   })
 })
 

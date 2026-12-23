@@ -29,8 +29,8 @@ const CSS: Record<string, string> = {
   'no tooltip': '[role="tooltip"] { display: none !important; }',
   // Tooltips kept on screen, without the search they came from.
   'only kept tooltips': '[id^="widget-"] { visibility: hidden !important; } [data-tip-parked] { visibility: visible !important; }',
-  // A dock card on its own, and the glance bar on its own.
-  'no glance bar': '[data-glance-bar], [data-dock-shelf] { display: none !important; }',
+  // A dock card on its own.
+  'no dock shelf': '[data-dock-shelf] { display: none !important; }',
   'no dock': '[data-dock-row], [data-dock] { visibility: hidden !important; }',
   // The one that stays, without what opened over it.
   'pinned tooltip': '[role="tooltip"]:not([data-tip-pinned]) { display: none !important; }',

@@ -1,20 +1,27 @@
 <template>
-  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true">
-    <WPanel ref="panel" :keys="windowKeys.help" :title="config.wmTitle || 'Session analytics'" :icon="panelIcon" width="34rem" :busy="busy">
+  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true" :removable="false">
+    <PlayRecorder v-if="records" :skip-areas="config.skipAreas" />
+    <!-- Only while a session is going: the rest is in the window. -->
+    <DockItem v-if="records" id="session-analytics" title="Sessions" :show="!!nights.live.value" :wm-id="config.wmId" card-width="24rem" :menu="dockMenu" @activate="openTab('history')">
+      <template #card><TonightBand /></template>
+    </DockItem>
+    <WPanel ref="panel" :keys="windowKeys.help" :title="config.wmTitle || 'Sessions'" :icon="panelIcon" width="34rem" :busy="busy">
       <!-- Status dots in the title bar (pick a1 B): amber while prices load, red
-           when the saved sessions can't be read (a click tries again). -->
-      <template v-if="priceWait || (store.error.value && !farmingTab)" #actions>
+           when the saved sessions or deaths can't be read (a click tries again). -->
+      <template v-if="priceWait || deathStore.loadError.value || (store.error.value && !farmingTab)" #actions>
         <button v-if="store.error.value && !farmingTab" type="button" :class="[$style.dot, $style.dotBad]" data-analytics-error
           :title="errTip(`Couldn't read your saved sessions: ${store.error.value}`)" data-tip-acts="click:Try again" @click="reload" />
+        <button v-else-if="deathStore.loadError.value" type="button" :class="[$style.dot, $style.dotBad]" data-deaths-error
+          :title="errTip(`Couldn't read your saved deaths: ${deathStore.loadError.value}`)" data-tip-acts="click:Try again" @click="deathStore.load()" />
         <span v-else-if="priceWait" :class="$style.dot" data-price-wait title="Waiting for poe.ninja prices: sessions saved without a divine rate need today's" />
       </template>
-      <template v-if="storyOn" #banner>
-        <!-- Tonight's strip and totals stay on top of every tab (Session story's card). -->
-        <div v-if="storyOn" :class="$style.tonight" data-analytics-tonight><TonightBand pickable :selected="focusAt" :night-id="nightId" @pick="pickMap" /></div>
+      <template #banner>
+        <!-- Tonight's strip and totals stay on top of every tab. -->
+        <div :class="$style.tonight" data-analytics-tonight><TonightBand pickable :selected="focusAt" :night-id="nightId" @pick="pickMap" /></div>
       </template>
       <template #tabs>
         <!-- Pick a4 B: Farming's leftover tabs after a divider, dimmed. -->
-        <div :class="{ [$style.frozenTabs]: frozenSplit }" data-analytics-tabs><WTabs v-model="tab" :options="tabOptions" /></div>
+        <div :class="$style.frozenTabs" data-analytics-tabs><WTabs v-model="tab" :options="tabOptions" /></div>
       </template>
       <template #meta>
         <div class="flex flex-wrap items-center gap-1">
@@ -191,7 +198,7 @@
           </template>
         </template>
 
-        <!-- ===== Nights (Session story) ===== -->
+        <!-- ===== Play sessions ===== -->
         <NightsList v-else-if="tab === 'nights'" :selected="nightId" @open="openNight" />
 
         <!-- ===== Stacked decks (woke/stacked-decks) ===== -->
@@ -229,8 +236,7 @@ export default { widget: widgetSessionAnalyticsSpec }
 </script>
 
 <script setup lang="ts">
-import { popupAnchor } from '../ui/window-anchor'
-import { defineAsyncComponent, inject, computed, nextTick, shallowRef, watch } from 'vue'
+import { inject, computed, nextTick, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { formatDuration, NO_PRICE } from '../ui/format'
@@ -256,6 +262,15 @@ import type { BossRunsWidget } from '../boss-runs/widget'
 import { evaluateBoss, priceResolver } from '../boss-runs/calc'
 import { useSessionStore } from './store'
 import { onSavedOpen } from '../shared/saved-open'
+import DockItem from '../dock/DockItem.vue'
+import type { DockMenuAction } from '../dock/dock'
+import { hideWhilePlaying, openOverlay } from '../dock/dock'
+import TonightBand from '../session-story/TonightBand.vue'
+import NightsList from '../session-story/NightsList.vue'
+import { useNights } from '../session-story/store'
+import { useDeathRecap } from '../death-recap/store'
+import PlayRecorder from './PlayRecorder'
+import { initAnalyticsWidget } from './widget'
 import { ANALYTICS_TYPE } from './types'
 import { tradeTotals, tradesInRange, useTradeLog } from '../trade/log-store'
 import { isModuleOn } from '../modules'
@@ -277,10 +292,6 @@ const ANALYTICS_TIME = {
   hub: 'Per hour of the whole session. Saved sessions can\'t tell hideout from AFK, so AFK counts too.',
   all: 'Per hour of the whole session, AFK included.'
 } as const
-// Tonight's card, from Session story's own chunk (already loaded when Session
-// story is on), so it adds nothing to startup.
-const TonightBand = defineAsyncComponent(() => import('../session-story/WidgetSessionStory.vue').then(m => m.TonightBand))
-const NightsList = defineAsyncComponent(() => import('../session-story/WidgetSessionStory.vue').then(m => m.NightsList))
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('session-analytics').art ?? 'divine'
 
@@ -291,20 +302,19 @@ const props = defineProps<{
 const wm = inject<WidgetManager>('wm')!
 
 if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Session analytics'
-  props.config.anchor = popupAnchor()
-  props.config.unit = 'div'
-  props.config.range = 'league'
-  props.config.bosses = true
+  Object.assign(props.config, initAnalyticsWidget(props.config.wmId))
   wm.show(props.config.wmId)
 }
+hideWhilePlaying(props.config)
 
-const storyOn = computed(() => isModuleOn(AppConfig(), 'session-story'))
+// A config may hold two of these windows (older versions placed copies): one records.
+const records = computed(() => wm.widgets.value.find(w => w.wmType === ANALYTICS_TYPE)?.wmId === props.config.wmId)
+const nights = useNights()
+const deathStore = useDeathRecap()
 const decksOn = computed(() => isModuleOn(AppConfig(), 'stacked-decks'))
-// With Session story on, the window opens on the maps you ran: tonight's strip sits above them.
+// The window opens on the maps you ran: tonight's strip sits above them.
 // Live tabs come first (pick a4 B).
-const tab = shallowRef<'strategies' | 'sessions' | 'maps' | 'history' | 'nights' | 'decks'>(storyOn.value ? 'history' : decksOn.value ? 'decks' : 'sessions')
+const tab = shallowRef<'strategies' | 'sessions' | 'maps' | 'history' | 'nights' | 'decks'>('history')
 // The tabs that read Farming's saved sessions.
 const farmingTab = computed(() => tab.value === 'strategies' || tab.value === 'sessions' || tab.value === 'maps')
 // Prices read in the app's one unit (divine units pick "where" A; this window's
@@ -325,37 +335,37 @@ function pickMap (enteredAt: number) {
   focusAt.value = null
   nextTick(() => { focusAt.value = enteredAt })
 }
-// Ctrl+Space ("Open Map history", a map's Show button: "map:<entered at>") and
-// Session story's dock icon ("history", or "nights" from its menu).
-onSavedOpen(ANALYTICS_TYPE, (id) => {
-  if (!storyOn.value) return
+function openTab (id: 'history' | 'nights') {
   wm.show(props.config.wmId)
   nightId.value = null
+  tab.value = id
+}
+// The dock icon's menu, also while playing.
+const dockMenu: DockMenuAction[] = [
+  { label: 'Map history', icon: 'fas fa-map', action: () => { openOverlay(); openTab('history') } },
+  { label: 'All play sessions', icon: 'fas fa-list', action: () => { openOverlay(); openTab('nights') } }
+]
+// Ctrl+Space ("Open Map history", or a map's Show button: "map:<entered at>").
+onSavedOpen(ANALYTICS_TYPE, (id) => {
+  openTab('history')
   if (id.startsWith('map:')) pickMap(Number(id.slice(4)))
-  else tab.value = id === 'nights' ? 'nights' : 'history'
-})
-// Session story turned off while its tab shows: back to Sessions.
-watch(storyOn, (on) => {
-  if (on) return
-  if (tab.value === 'history' || tab.value === 'nights') tab.value = 'sessions'
-  nightId.value = null
 })
 const store = useSessionStore()
 // Until the saved sessions load, keep the tabs: they may have some.
 const farmingHistory = computed(() => !store.loaded.value || store.sessions.value.length > 0)
 // Live tabs first; Farming's leftovers after them, behind a divider and dimmed
-// (pick a4 B), unless they're the only tabs.
-const frozenSplit = computed(() => storyOn.value || decksOn.value)
+// (pick a4 B).
 const FROZEN_TIP = 'From Farming\'s old history'
 const tabOptions = computed(() => [
-  ...(storyOn.value ? [{ value: 'history', label: 'Map history' }, { value: 'nights', label: 'Play sessions' }] : []),
+  { value: 'history', label: 'Map history' },
+  { value: 'nights', label: 'Play sessions' },
   ...(decksOn.value ? [{ value: 'decks', label: 'Stacked decks' }] : []),
   // Strategies is retired (Guy, Nov 2026): it only had Farming's sessions.
   // Its tab body stays below for when Farming comes back.
   // Sessions and Maps only had Farming's sessions too: shown while there are
-  // some saved, or when no other tab is left (veteran critique pick A1).
-  ...(farmingHistory.value || !frozenSplit.value
-    ? [{ value: 'sessions', label: 'Sessions', title: frozenSplit.value ? FROZEN_TIP : undefined }, { value: 'maps', label: 'Maps', title: frozenSplit.value ? FROZEN_TIP : undefined }]
+  // some saved (veteran critique pick A1).
+  ...(farmingHistory.value
+    ? [{ value: 'sessions', label: 'Sessions', title: FROZEN_TIP }, { value: 'maps', label: 'Maps', title: FROZEN_TIP }]
     : [])
 ])
 // A tab that went away (no Farming sessions, a tool switched off): show the first one left.

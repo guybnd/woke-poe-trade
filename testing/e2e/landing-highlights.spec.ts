@@ -9,12 +9,12 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, signInStash } from './harness'
+import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, openWindow, tempDir, signInStash } from './harness'
 import { saveSiteSnap, siteDir } from './site-snap'
-import type { FakeApp, Overlay, WidgetSeed } from './harness'
+import type { FakeApp, Overlay } from './harness'
 import { openEditor } from './loot-filter-kit'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
-import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, lastLeave, localIcons } from './profit-showcase'
+import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, localIcons } from './profit-showcase'
 
 interface Rect { x: number, y: number, width: number, height: number }
 
@@ -754,34 +754,6 @@ test('on screen: the drop counter, on one small icon', async ({ overlay }) => {
   await saveLow(overlay, 'hl-drop-counter')
 })
 
-test('on screen: the death recap names the map\'s mods', async ({ overlay, fakeApp }) => {
-  fs.rmSync(path.join(fakeApp.opts.userData, 'woke-death-recap'), { recursive: true, force: true })
-  // Log times run on from now, so the death comes a while into the map.
-  const stamp = (later = 0) => {
-    const d = new Date(Date.now() + later * 1000)
-    const p = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-  }
-  const areaNow = (id: string, seed: string, level = 83) => `${stamp()} 18884906 1186a8a3 [DEBUG Client 34092] Generating level ${level} area "${id}" with seed ${seed}`
-  const info = (text: string, later = 0) => `${stamp(later)} 18887484 cffb065b [INFO Client 34092] ${text}`
-  await overlay.boot({ patch: lowDock, widgets: [{ wmType: 'woke-map-mods' }] })
-  // Zoomed past the frame's "You have entered" line, which names another area.
-  await backdrop(overlay, 'frames/cave-fight.jpg', 'right bottom / 130%')
-  await overlay.log([areaNow('HideoutArenaSearingExarch', '1', 60), info(': You have entered Searing Hideout.')])
-  await overlay.copyItem('items/map-rare-t16-deadly.txt', 'Alt + M')
-  await expect(overlay.page.locator('body')).toContainText('Cemetery')
-  overlay.app.focusGame(true)
-  await overlay.page.waitForTimeout(300)
-  await overlay.log([areaNow('MapWorldsCemetery', '42'), info(': You have entered Cemetery.'), info('The Maven: Show me.', 248), info(': Exile has been slain.', 252)])
-  const card = overlay.page.locator('[data-death-card]')
-  await expect(async () => {
-    await overlay.hoverDockIcon('death-recap')
-    await expect(card).toBeVisible({ timeout: 1500 })
-  }).toPass({ timeout: 20_000 })
-  await expect(card).toContainText('Exact')
-  await saveLow(overlay, 'hl-death-recap')
-})
-
 // ---- 6. Lab gems and regex ----
 
 test('market: Divine Font gem values', async ({ overlay }) => {
@@ -1182,26 +1154,28 @@ test('market: stacked decks, counted from the log', async ({ overlay }) => {
 
 // The stash read, a week of chart behind it, the run's maps in the log, and a
 // second read with the maps used up and the drops in. Returns the window.
-async function profitSetup (overlay: Overlay, fakeApp: FakeApp, widgets: WidgetSeed[] = [], toast = false) {
+async function profitSetup (overlay: Overlay, fakeApp: FakeApp, sessions = false) {
   clearDocs(fakeApp)
   await localIcons(overlay)
   const site = await showcaseSite(fakeApp)
   await overlay.boot({
     overlayActive: true,
-    widgets,
     // The map log's essences would pop the essence scan's Corrupt card beside the window.
     off: ['essence-scan'],
-    // The after-map card stays up for the shot.
-    patch: c => { const w = c.widgets.find((w: { wmType: string }) => w.wmType === 'woke-session-story'); if (toast) { w.chipSeconds = 0; w.chipPlace = 'center' } }
+    patch: c => {
+      if (!sessions) return
+      openWindow('woke-session-analytics')(c)
+      // Beside Net worth, which is read from first.
+      c.widgets.find((w: { wmType: string }) => w.wmType === 'woke-session-analytics').anchor = { pos: 'tr', x: 97, y: 12 }
+    }
   })
   await firstRead(overlay)
   await overlay.page.waitForTimeout(1000)
   seedWeek(fakeApp, 'Strand farm')
-  // With other windows placed, Net worth stays shut so they are the ones on show.
-  const id = await reload(overlay, widgets.length === 0)
+  // With Sessions open, Net worth stays shut so it is the one on show.
+  const id = await reload(overlay, !sessions)
   await backdrop(overlay, 'frames/hideout.jpg')
   await overlay.log(mapLog())
-  await overlay.log(lastLeave())
   const panel = overlay.page.locator(`#${id ?? 'none'}`)
   return { site, panel }
 }
@@ -1238,13 +1212,11 @@ test('profit: a strategy run, from its start to now', async ({ overlay, fakeApp 
 
 test('profit: every map timed, with stash reads between', async ({ overlay, fakeApp }) => {
   try {
-    await profitSetup(overlay, fakeApp, [{ wmType: 'woke-session-analytics', wmWants: 'show' as const }], true)
+    await profitSetup(overlay, fakeApp, true)
     const maps = overlay.widget('woke-session-analytics')
     await maps.getByRole('tab', { name: 'Map history' }).click()
     await expect(maps.locator('[data-map-row]').first()).toBeVisible({ timeout: 10_000 })
-    const toast = overlay.page.locator('[data-map-toast]')
-    await expect(toast).toBeVisible({ timeout: 10_000 })
-    await saveAround(overlay, 'hl-profit-maps', [maps.locator('[data-w-panel]').first(), toast])
+    await saveAround(overlay, 'hl-profit-maps', [maps.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
 })
 

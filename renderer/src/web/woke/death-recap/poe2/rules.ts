@@ -1,4 +1,4 @@
-// Death recap in PoE 2 (WOKEPOET-729 wave 2). Loaded with import() only when
+// The death log in PoE 2 (WOKEPOET-729 wave 2). Loaded with import() only when
 // the overlay runs for PoE 2: PoE 1 keeps death-log.ts's own rules.
 //
 // What differs from PoE 1:

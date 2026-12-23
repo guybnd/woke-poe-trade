@@ -1,8 +1,8 @@
 // Map history's pace (Guy's pick a3 A, 2026-12-20): each map's time against
-// your usual for it, from the same comparison as the map toast (chip.ts).
+// your usual for it (usual.ts).
 import { afterEach, describe, expect, it } from 'vitest'
 import { PACE_EVEN, mapPace } from '@/web/woke/session-story/history-days'
-import { compareMap } from '@/web/woke/session-story/chip'
+import { usualFor } from '@/web/woke/session-story/usual'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
 import { activeGame } from '@/web/woke/game'
 
@@ -10,10 +10,7 @@ const M = 60_000
 const rec = (name: string, enteredAt: number, mapMs: number, areaLevel = 83): MapRecord => ({
   key: `${name}:${enteredAt}`, name, areaLevel, enteredAt, leftAt: enteredAt + mapMs, mapMs, deaths: 0, npcs: [], char: 'whekq', className: null, charLevel: 90, levelsGained: 0
 })
-const paceIn = (done: MapRecord, older: MapRecord[]) => {
-  const c = compareMap(done, older)
-  return mapPace(done.mapMs, c.hourAvg ?? c.usual)
-}
+const paceIn = (done: MapRecord, older: MapRecord[]) => mapPace(done.mapMs, usualFor(done, older))
 
 describe('mapPace', () => {
   afterEach(() => { activeGame.value = 'poe1' })

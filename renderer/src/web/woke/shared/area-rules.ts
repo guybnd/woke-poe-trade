@@ -2,7 +2,7 @@
 // ones in map-areas.ts, campaign/log-parse.ts, session-story/story.ts and
 // session-story/map-log.ts; with no rules set they run as they always did.
 // PoE 2 sets its own at start (poe2/area-rules.ts, from its area table), so
-// Session story counts waystone maps and hideout time there.
+// Sessions counts waystone maps and hideout time there.
 // Kept free of imports: the files above are in startup JS.
 export interface AreaRules {
   // A map run from the map device.

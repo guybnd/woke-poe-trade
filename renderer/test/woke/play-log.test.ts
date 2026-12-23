@@ -1,4 +1,4 @@
-// The time in maps that Session story's card (story.ts), Map history
+// The time in maps that Sessions' card (story.ts), Map history
 // (map-log.ts) and Net worth (play-time.ts) read from the same Client.txt.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
@@ -37,7 +37,7 @@ afterEach(() => {
 
 const sum = (list: number[]) => list.reduce((n, x) => n + x, 0) / 1000
 
-// Seconds in maps. `logbooks`: Session story's logbook runs, which only it
+// Seconds in maps. `logbooks`: Sessions' logbook runs, which only it
 // counts as maps (session-story/logbook-runs.ts), apart.
 function seconds (log: string[]) {
   const nights: NightDraft[] = []
@@ -45,7 +45,7 @@ function seconds (log: string[]) {
   for (const l of log) tracker.feed(l, 0)
   if (tracker.draft) nights.push(tracker.draft)
   const recs: MapRecord[] = []
-  const maps = new MapLog({ onLeave: () => {}, onDone: r => { recs.push(r) } })
+  const maps = new MapLog(r => { recs.push(r) })
   for (const l of log) maps.feed(l, 0)
   maps.finish(maps.lastAt)
   const m = feedMarks(emptyMarks(), log)
@@ -79,7 +79,7 @@ describe('time in maps, one log through every tool', () => {
     expect(seconds([area('20:00:00', 'MapWorldsStrand', '11'), info('20:10:00', ': hello'), area('21:00:00', 'HideoutLuxurious', '1', 68)])).toEqual({ card: 600, history: 600, netWorth: 1500, logbooks: 0 })
   })
 
-  // Logbooks are maps in Session story only; night 2 has a quiet gap in a map
+  // Logbooks are maps in Sessions only; night 2 has a quiet gap in a map
   // (a night ends at its last line, Net worth counts QUIET_GAP_MS more).
   it('a real log per game: the same map time in all three', () => {
     const same = (log: string[]) => {
@@ -168,19 +168,5 @@ describe('the play log', () => {
       expect(summarize(next.draft!), String(i)).toEqual(summarize(whole.draft!))
     }
     expect(summarize(whole.draft!).mapMs).toBe(6 * 60_000)
-  })
-
-  it("the glance bar's map time stands still while AFK", () => {
-    const maps = new MapLog({ onLeave: () => {}, onDone: () => {} })
-    const shown = (now: string) => (maps.timeBefore + (maps.afkSince ?? at(now)) - maps.enteredThisTime) / 60_000
-    maps.feed(area('20:00:00', 'MapWorldsStrand', '11'), 0)
-    expect(shown('20:03:00')).toBe(3)
-    maps.feed(info('20:05:00', AFK_ON), 0)
-    expect(shown('20:09:00')).toBe(5)
-    maps.feed(info('20:10:00', AFK_OFF), 0)
-    expect(shown('20:12:00')).toBe(7)
-    maps.feed(area('20:13:00', 'HideoutLuxurious', '1', 68), 0)
-    maps.feed(area('20:15:00', 'MapWorldsStrand', '11'), 0)
-    expect(shown('20:16:00')).toBe(9)
   })
 })

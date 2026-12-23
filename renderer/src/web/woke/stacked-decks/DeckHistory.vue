@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-// Session analytics' Stacked decks tab: every saved deck session.
+// Sessions' Stacked decks tab: every saved deck session.
 import { computed, shallowRef } from 'vue'
 import { WButton, WEmpty, WIcon, WSkeleton, lineToast, toast, vItemTip } from '../ui'
 import { ninjaIcon } from '../ui/game-icons'

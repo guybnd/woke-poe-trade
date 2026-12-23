@@ -4,13 +4,12 @@
 // switched-off tool's code never loads.
 import type { WidgetSpec } from '@/web/overlay/interfaces'
 import { ANALYTICS_TYPE } from './analytics/types'
+import { initAnalyticsWidget } from './analytics/widget'
 import { ATLAS_TYPE } from './atlas/widget'
 import { BOSS_RUNS_TYPE } from './boss-runs/widget'
 import { RUN_TIMER_TYPE } from './campaign/run-timer'
 import { CAMPAIGN_TYPE } from './campaign/widget'
 import { CHALLENGES_TYPE } from './challenges/widget'
-import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './death-recap/widget'
-import { SESSION_STORY_TYPE, initSessionStoryWidget } from './session-story/widget'
 import { DISENCHANT_TYPE } from './disenchant/widget'
 import { SOUL_CORES_TYPE } from './soul-cores/widget'
 import { WICKERMAN_TYPE } from './wickerman/widget'
@@ -174,21 +173,8 @@ export const widgetLootFilterSpec = {
 export const widgetSessionAnalyticsSpec = {
   type: ANALYTICS_TYPE,
   instances: 'multi',
-  trNameKey: 'Session analytics'
-} satisfies WidgetSpec
-
-export const widgetDeathRecapSpec = {
-  type: DEATH_RECAP_TYPE,
-  instances: 'single',
-  trNameKey: 'Death recap',
-  initInstance: () => initDeathRecapWidget(0)
-} satisfies WidgetSpec
-
-export const widgetSessionStorySpec = {
-  type: SESSION_STORY_TYPE,
-  instances: 'single',
-  trNameKey: 'Session story',
-  initInstance: () => initSessionStoryWidget(0)
+  trNameKey: 'Sessions',
+  defaultInstances: () => [initAnalyticsWidget(0)]
 } satisfies WidgetSpec
 
 export const widgetTradeSpec = {

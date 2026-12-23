@@ -1,4 +1,4 @@
-// Session analytics in PoE 2: profit from your trade site sales, as PoE 2 has
+// Sessions in PoE 2: profit from your trade site sales, as PoE 2 has
 // no stash reads (analytics/poe2/sales-income.ts), and its Ctrl+Space answer.
 import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'

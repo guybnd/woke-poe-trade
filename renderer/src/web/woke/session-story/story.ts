@@ -88,8 +88,6 @@ export interface NightStory {
   hubMs?: number
   // AFK inside the night (shorter than NIGHT_GAP_MS each).
   afkMs?: number
-  // A night still going: AFK right now, since then.
-  afkSince?: number
   // When each death happened (ms).
   deathsAt: number[]
   // From the stash reader, when it read during the night.
@@ -373,7 +371,7 @@ export function isNightStory (v: unknown): v is NightStory {
 }
 
 // Profit from Farming sessions of the night (loot minus map costs, as
-// Session analytics counts them), or null when there were none. A session
+// Sessions counts them), or null when there were none. A session
 // belongs to the night it started in (or just before), never to two:
 // `nextStartedAt` is the next night's start.
 export function farmingProfit (night: Pick<NightStory, 'startedAt' | 'endedAt'>, nextStartedAt: number | null, sessions: Array<{ startedAt: number, endedAt: number, profit: number }>): { chaos: number, sessions: number } | null {

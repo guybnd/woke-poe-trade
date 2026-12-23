@@ -1,13 +1,10 @@
 <template>
-  <!-- Tonight's card: on the dock and on top of Session analytics. -->
+  <!-- Tonight's card: on the dock and on top of the Sessions window. -->
   <NightCard v-if="shown" :story="shown.story" :live="shown.live" :farm="farmOf(shown.story)" :title="shown.live ? 'This session' : nightTitle(shown.story)"
-    :pickable="pickable" :selected="selected" @pick="emit('pick', $event)">
-    <template v-if="$slots.head" #head><slot name="head" /></template>
-  </NightCard>
+    :pickable="pickable" :selected="selected" @pick="emit('pick', $event)" />
 </template>
 
 <script setup lang="ts">
-// Session analytics gets this through WidgetSessionStory.vue's export.
 import { computed } from 'vue'
 import NightCard from './NightCard.vue'
 import { nightTitle, useNightList } from './nights'
@@ -15,7 +12,7 @@ import { nightTitle, useNightList } from './nights'
 const props = defineProps<{
   pickable?: boolean
   selected?: number | null
-  // A saved night picked in Session analytics › Nights; none: tonight or the last night.
+  // A saved night picked in Play sessions; none: tonight or the last night.
   nightId?: string | null
 }>()
 const emit = defineEmits<{ pick: [enteredAt: number] }>()

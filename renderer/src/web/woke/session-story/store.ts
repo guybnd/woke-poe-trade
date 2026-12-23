@@ -31,8 +31,6 @@ export const useNights = createGlobalState(() => {
     collection: nightsCollection, key: NIGHTS_KEY, parse: (saved) => Array.isArray(saved) ? saved.filter(isNightStory) : [], empty: () => []
   })
   const live = shallowRef<NightStory | null>(null)
-  // Nights finished since the app started: wakes the dock icon.
-  const finished = shallowRef(0)
   // The last RECENT maps, newest first. Kept with the nights, not in
   // map-history: the history tab lists that folder.
   const recent = docStore<MapRecord[]>({
@@ -75,7 +73,7 @@ export const useNights = createGlobalState(() => {
     const key = dayKey(first ? Math.min(first.enteredAt, rec.enteredAt) : rec.enteredAt)
     const league = useLeagues().selectedId.value
     const row = { ...rec, npcs: [...rec.npcs], ...(league ? { league } : {}) }
-    // Vaults go to their day only: the recent list feeds the toast's averages.
+    // Vaults go to their day only: the recent list feeds Ctrl+Space's averages.
     if (!isSkippedArea(row.name)) {
       await recent.update(list => keepMap(list, row).slice(0, RECENT))
     }
@@ -120,7 +118,6 @@ export const useNights = createGlobalState(() => {
     const story = await withStash(summarize(draft))
     const saved = updateNights(list => keepNight(list, story))
     if (live.value?.id === story.id) live.value = null
-    finished.value++
     await saved
     return story
   }
@@ -169,9 +166,9 @@ export const useNights = createGlobalState(() => {
     const sig = d ? `${skipVersion()}:${d.startedAt}:${d.segs.length}:${d.deaths.length}:${d.levels?.length ?? 0}:${d.segs[d.segs.length - 1]?.name}:${Math.floor(d.lastAt / 60_000)}:${d.afkAt ?? ''}` : ''
     if (sig === liveSig) return
     liveSig = sig
-    live.value = d && hasPlay(d) ? { ...summarize(d), ...(d.afkAt != null ? { afkSince: d.afkAt } : {}) } : null
+    live.value = d && hasPlay(d) ? summarize(d) : null
   }
   const keptDraft = () => draft
 
-  return { nights, live, loadError, finished, load, finish, setLive, keptDraft, readDraft, maps, lastSaved, mapsError, loadMaps, retryMaps, addMap }
+  return { nights, live, loadError, load, finish, setLive, keptDraft, readDraft, maps, lastSaved, mapsError, loadMaps, retryMaps, addMap }
 })

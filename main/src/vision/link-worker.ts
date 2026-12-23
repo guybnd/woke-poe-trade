@@ -38,7 +38,7 @@ const WorkerBody = {
     await _changeLangPromise
     return lines.map(ocrLine)
   },
-  // woke death recap: the game's list of the area's mods
+  // woke Sessions: the game's list of the area's mods
   async scanAreaModList (corner: ImageData, refH: number) {
     await _changeLangPromise
     return scanAreaModList(corner, refH)?.map(ocrLine) ?? null

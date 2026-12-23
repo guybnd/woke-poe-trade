@@ -30,8 +30,6 @@ import { CRAFT_TYPE, CRAFT_TARGET } from './craft/widget'
 import type { CraftWidget } from './craft/widget'
 import { SEARCH_TYPE, SEARCH_TARGET } from './search/widget'
 import type { SearchWidget } from './search/widget'
-import { SESSION_STORY_TYPE, CHIP_CLOSE_TARGET } from './session-story/widget'
-import type { SessionStoryWidget } from './session-story/widget'
 
 type Action = ShortcutAction['action']
 const event = (target: string): Action => ({ type: 'trigger-event', target })
@@ -74,9 +72,6 @@ const buildTable = (): Record<string, ToolHotkeys> => ({
       when: w => !!mapModsPasteText(w, isPoe2Data()),
       action: w => ({ type: 'stash-search', text: mapModsPasteText(w, isPoe2Data()) })
     }
-  ]),
-  [SESSION_STORY_TYPE]: toolHotkeys<SessionStoryWidget>('farming', [
-    { prop: 'chipKey', label: 'Sessions: close the map chip', when: w => w.chipPlace !== 'off', freeUnlessWhen: true, keepModKeys: true, action: () => event(CHIP_CLOSE_TARGET) }
   ]),
   [DROP_COUNTER_TYPE]: toolHotkeys<DropCounterWidget>('drop-counter', [
     { prop: 'hotkey', label: 'Drop counter: +1 the hovered item', action: () => copyItem(DROP_COUNTER_TARGET) }

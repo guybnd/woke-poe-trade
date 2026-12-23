@@ -149,7 +149,7 @@ const leagueId = computed<string | undefined>({
 
 const followHint = `The campaign guide and run timer follow this ${poe1 ? '' : `${profile.name} `}character's level-ups. Empty: whoever you played last.`
 // PoE 2 has no stash reader or strategy runs: its per hour numbers are the sessions'.
-const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Session story, Session analytics and [[Ctrl + Space]].
+const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Sessions and [[Ctrl + Space]].
 - **Play** counts only maps and other areas.
 - **Play + hideout** adds hideout and town.
 - **All time** also counts AFK and the game closed.`
@@ -168,9 +168,9 @@ const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
 const listIds = computed(() => leagues.list.value.map(l => l.id))
 
-const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, death recap, drop counter and league mechanics.
+const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, Sessions, drop counter and league mechanics.
 - With the game in another language they still follow zone changes and map counts.
-- They miss zone names, level-ups, boss splits, whispers, deaths and the death recap's map list.`
+- They miss zone names, level-ups, boss splits, whispers, deaths and the game's map mod list.`
 
 const forcedIntl = computed(() => props.config.realm === 'pc-ggg' && props.config.language === 'cmn-Hant')
 function setLanguage (value: Config['language']) {
