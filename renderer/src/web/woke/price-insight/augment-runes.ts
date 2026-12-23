@@ -141,6 +141,17 @@ export function runesGiving (ref: string, category: AugmentItem | ItemCategory |
   return Array.from(new Set(runeLines(category, all).filter(l => l.ref === ref).map(l => l.rune)))
 }
 
+/**
+ * The art for a socketed line: a rune that gives this much, or this much from a few of it
+ * (54% from three 18% runes), else any that gives the line. None for a line no rune in the data gives.
+ */
+export function runeIcon (ref: string, value: number | undefined, item: AugmentItem, all?: readonly Socketable[]): string | undefined {
+  const lines = runeLines(item, all).filter(l => l.ref === ref && l.icon)
+  const times = (l: RuneLine) => (value && l.value) ? value / l.value : 0
+  const whole = lines.filter(l => times(l) >= 1 && times(l) <= 6 && Number.isInteger(times(l)))
+  return (whole.sort((a, b) => times(a) - times(b))[0] ?? lines[0])?.icon
+}
+
 /** An Augment line's hover: what it searches, and which runes give it. */
 export function augmentTip (ref: string, category: AugmentItem | ItemCategory | undefined, not: boolean, all?: readonly Socketable[]): string {
   const head = not

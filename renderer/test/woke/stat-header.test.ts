@@ -5,7 +5,7 @@ import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { rollFill, weaponDps } from '@/web/woke/price-insight/weapon-dps'
-import { pickFixed, buildStatHeader, headerFilters, notePick, pickOrder } from '@/web/woke/price-insight/stat-header'
+import { pickFixed, buildStatHeader, headerFilters, notePick, pickOrder, tileGroups } from '@/web/woke/price-insight/stat-header'
 
 function load (name: string) {
   const item = parseItem(fixture(`items/${name}`))
@@ -253,6 +253,37 @@ describe('buildStatHeader', () => {
   it('no header for an item without property filters', () => {
     const { item, stats } = load('rare-ring.txt')
     expect(buildStatHeader(item, stats)).toBeNull()
+  })
+})
+
+describe('tiles', () => {
+  beforeAll(loadGameData)
+  const head = (name: string) => {
+    const l = load(name)
+    return { ...l, m: buildStatHeader(l.item, l.stats)! }
+  }
+
+  it('DPS and its damage types are one strip, APS and crit after it', () => {
+    const { m } = head('rare-sword-ele-chaos.txt')
+    expect(tileGroups(m).map(g => g.map(c => c.key))).toEqual([['dps', 'phys', 'ele', 'chaos'], ['aps'], ['crit']])
+    // The DPS bar wears each damage type's colour by share.
+    expect(m.splitBar).toMatch(/^linear-gradient\(90deg, #c9c4ba 0\.0% .*#c06ad8 [\d.]+% 100\.0%\)$/)
+  })
+
+  it('the ele bar wears only the elements the weapon has', () => {
+    const { m } = head('rare-sword-ele-chaos.txt')
+    expect(m.legend!.find(c => c.key === 'ele')!.color).toBe('linear-gradient(90deg, #e0613f, #e8c94c)')
+  })
+
+  it('one damage type: DPS on its own with a plain bar', () => {
+    const { m } = head('rare-sword-local-phys.txt')
+    expect(tileGroups(m)[0].map(c => c.key)).toEqual(['dps'])
+    expect(m.splitBar).toBeUndefined()
+  })
+
+  it('armour: each defence is its own tile', () => {
+    const { m } = head('rare-body-armour-ar-ev-es.txt')
+    expect(tileGroups(m).slice(0, 3).map(g => g.map(c => c.key))).toEqual([['armour'], ['evasion'], ['es']])
   })
 })
 
