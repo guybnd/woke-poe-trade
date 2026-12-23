@@ -6,6 +6,7 @@ import type { StashGain } from '../shared/stash-gain'
 import { HOLD_RATIO, HOLD_MIN_JUMP, HOLD_MS, ONE_DAY_MIN, priceStep } from '../shared/price-trust'
 import type { Category, HoldKind } from '../shared/price-trust'
 import { localDay } from '../shared/numbers'
+import { kindlessKey, uniqueModKind } from '../shared/unique-mod-variant'
 
 // The item fields valuing needs. The personal reader's records fit it.
 export interface StashItemLike {
@@ -130,6 +131,9 @@ export interface PricePrefs {
   ignored: string[]
   // Prices and ignores moved to unidentified uniques' own keys (unidPrefs).
   unidKeys?: true
+  // Keys of uniques priced by a mod, saved before each kind had its own, that
+  // no kind has taken over yet (kindPrefs). Missing: not looked at yet.
+  kindsLeft?: string[]
 }
 export const emptyPrefs = (): PricePrefs => ({ prices: {}, ignored: [] })
 
@@ -320,6 +324,12 @@ const ROLLED_MAP_KEY = /^[MR]:[^|]*\bMap(\|T\d+)?$/
 // 16)") by: each by its own name, unpriced.
 const TIER_MAP_KEY = /^[MR]:.*\bMap \(Tier \d+\)(\|T\d+)?$/
 
+// A unique poe.ninja prices by one mod (Mageblood's flask count, a Forbidden
+// jewel's notable...): which kind it is. null for everything else.
+export function modKind (item: StashItemLike): string | null {
+  return isUniqueFrame(item.frame) && item.mods?.length ? uniqueModKind(item.name || item.typeLine, item.mods) : null
+}
+
 export function itemKey (item: StashItemLike): string {
   // Uniques and rares by name and base (each rare is its own thing). Magic and
   // rare items are marked, so an unidentified rare map is never a normal one.
@@ -331,6 +341,9 @@ export function itemKey (item: StashItemLike): string {
   if (item.frame === 4) parts.push(`L${item.gemLevel ?? 1}`, `Q${item.quality ?? 0}`, item.corrupted ? 'C' : '')
   if (item.mapTier) parts.push(`T${item.mapTier}`)
   if (isUniqueFrame(item.frame) && (item.links ?? 0) >= 5) parts.push(`${item.links}L`)
+  // Each kind is priced apart, so each is its own thing.
+  const kind = modKind(item)
+  if (kind) parts.push(kind)
   return parts.filter(Boolean).join('|')
 }
 
@@ -370,7 +383,47 @@ export function unidPrefs (prefs: PricePrefs, items: readonly StashItemLike[], i
     }
     if (!stays.has(from)) { prices.delete(from); ignored.delete(from) }
   }
-  return { prices: Object.fromEntries(prices), ignored: [...ignored], unidKeys: true }
+  return { ...prefs, prices: Object.fromEntries(prices), ignored: [...ignored], unidKeys: true }
+}
+
+// Your price or ignore for a unique priced by a mod went by one key for every
+// kind ("Mageblood Heavy Belt"): the kinds you hold take it over, once. With
+// none held it waits for the first one. The old key stays: an unidentified
+// one still goes by it, and so do older reads.
+export function kindPrefs (prefs: PricePrefs, items: readonly StashItemLike[]): PricePrefs {
+  const waiting = prefs.kindsLeft ?? [...new Set([...Object.keys(prefs.prices), ...prefs.ignored])].filter(k => kindlessKey(k) === k)
+  const prices = { ...prefs.prices }
+  const ignored = new Set(prefs.ignored)
+  const taken = new Set<string>()
+  if (waiting.length) {
+    for (const key of new Set(items.map(itemKey))) {
+      const from = kindlessKey(key)
+      if (from == null || from === key || !waiting.includes(from)) continue
+      taken.add(from)
+      if (prices[from] != null && prices[key] == null) prices[key] = prices[from]
+      if (ignored.has(from)) ignored.add(key)
+    }
+  }
+  if (prefs.kindsLeft && !taken.size) return prefs
+  return { ...prefs, prices, ignored: [...ignored], kindsLeft: waiting.filter(k => !taken.has(k)) }
+}
+
+// A last read from before each kind had its own key, for the holds on fake
+// prices: its one line stands for the kind held, when that's the only one.
+export function kindBaseline (before: Baseline | null, items: readonly StashItemLike[]): Baseline | null {
+  if (!before || !Object.keys(before).some(k => kindlessKey(k) === k)) return before
+  const held = new Map<string, Set<string>>()
+  for (const item of items) {
+    const key = itemKey(item)
+    const from = kindlessKey(key)
+    if (from != null && from !== key) held.set(from, (held.get(from) ?? new Set()).add(key))
+  }
+  const out = { ...before }
+  for (const [from, kinds] of held) {
+    const [key] = kinds
+    if (kinds.size === 1 && before[from] && !before[key]) out[key] = before[from]
+  }
+  return out
 }
 
 export function itemLabel (item: StashItemLike): string {
@@ -380,6 +433,8 @@ export function itemLabel (item: StashItemLike): string {
   if (item.frame === 4) return `${base} ${item.gemLevel ?? 1}/${item.quality ?? 0}${item.corrupted ? ' corrupted' : ''}`
   if (item.mapTier && !isUniqueFrame(item.frame)) return `${base} (T${item.mapTier})`
   if (isUniqueFrame(item.frame) && (item.links ?? 0) >= 5) return `${base} ${item.links}L`
+  const kind = modKind(item)
+  if (kind) return `${base} (${kind})`
   return base
 }
 
@@ -538,6 +593,25 @@ export function diffStash (before: Baseline, after: Valuation, at: number): Stas
       if (n <= 0) continue
       gone.set(m.from, (gone.get(m.from) ?? 0) + n)
       came.set(m.to, (came.get(m.to) ?? 0) + n)
+    }
+  }
+  // Uniques priced by a mod: an unidentified one, or any in a read from before
+  // each kind had its own key, is kept without its kind. The ones that read had
+  // aren't new under their kind, nor gone without it. The kind nearest in
+  // price is taken for the one it was.
+  for (const [key, b] of Object.entries(before)) {
+    if (kindlessKey(key) !== key) continue
+    let left = b.count - (gone.get(key) ?? 0) - (now.get(key)?.count ?? 0)
+    if (left <= 0) continue
+    const kinds = [...after.lines, ...(after.unpricedLines ?? []), ...(after.ignoredLines ?? [])]
+      .filter(l => l.key !== key && kindlessKey(l.key) === key)
+      .sort((x, y) => Math.abs(x.unitChaos - b.unitChaos) - Math.abs(y.unitChaos - b.unitChaos))
+    for (const l of kinds) {
+      const n = Math.min(left, l.count - (before[l.key]?.count ?? 0) - (came.get(l.key) ?? 0))
+      if (n <= 0) continue
+      left -= n
+      gone.set(key, (gone.get(key) ?? 0) + n)
+      came.set(l.key, (came.get(l.key) ?? 0) + n)
     }
   }
   let cash = 0

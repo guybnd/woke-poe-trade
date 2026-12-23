@@ -71,14 +71,14 @@ describe('Add a mod', () => {
     expect(off.filters).toContainEqual(expect.objectContaining({ id: 'explicit.stat_3299347043', disabled: true }))
   })
 
-  it('flips the range of a stat the trade site stores the other way', () => {
+  it('sends a number as typed, for a stat the game stores the other way round too', () => {
     const filters = createFilters(parseItem(fixture('items/rare-ring.txt')), OPTS)
     const speed = index.find(e => e.ref === '#% increased Action Speed')!
     const mod = addedModFrom(speed, 'explicit')
     mod.min = 10
     filters.addedMods = [mod]
     const and = createTradeRequest(filters, []).query.stats[0]
-    expect(and.filters).toContainEqual(expect.objectContaining({ id: 'explicit.stat_2878959938', value: expect.objectContaining({ min: undefined, max: -10 }) }))
+    expect(and.filters).toContainEqual(expect.objectContaining({ id: 'explicit.stat_2878959938', value: expect.objectContaining({ min: 10, max: undefined }) }))
   })
 })
 

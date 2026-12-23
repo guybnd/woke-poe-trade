@@ -74,14 +74,14 @@ test('Alt+F head in PoE 2: unique name over its base, art, help behind a switch'
 // The rare card (Guy's D): an identified rare the Rare weights rules don't
 // score still shows its base's rank, and a click changes it (Guy 2026-12-16:
 // "D should definitely allow me to change the RANK").
-async function rankFromRare (overlay: Overlay, itemName: string, shot: string) {
+async function rankFromRare (overlay: Overlay, itemName: string, shot: string, scored = false) {
   const page = overlay.page
   const head = page.locator('[data-altf-name]')
   const score = page.locator('[data-score-card]')
-  await expect(head.or(score)).toBeVisible({ timeout: 30_000 })
   // With the mod table loaded Rare weights scores an identified rare by its
   // mods: the Score card, whose rank row changes the base's rank.
-  if (await score.isVisible()) {
+  if (scored) {
+    await expect(score).toBeVisible({ timeout: 30_000 })
     const pick = score.locator('[data-score-rank][aria-pressed="false"]').first()
     const key = await pick.getAttribute('data-score-rank')
     await pick.click()
@@ -89,6 +89,7 @@ async function rankFromRare (overlay: Overlay, itemName: string, shot: string) {
     await overlay.snap(`${shot} (score card)`)
     return
   }
+  await expect(head).toBeVisible({ timeout: 30_000 })
   const panel = page.locator('[data-w-panel]').filter({ has: head }).first()
   await expect(panel.locator('[data-weight-rank-unscored]')).toBeVisible()
   await expect(panel.locator('[data-altf-name]')).toHaveText(itemName)
@@ -105,13 +106,16 @@ async function rankFromRare (overlay: Overlay, itemName: string, shot: string) {
 
 const MACE = 'Item Class: One Hand Maces\nRarity: Rare\nHate Knell\nFlanged Mace\n--------\nOne Hand Mace\nPhysical Damage: 30-60\n--------\nRequirements:\nLevel: 47\nStr: 107\n--------\nItem Level: 84\n--------\n+20 to Strength\n'
 
-test('Alt+F rare card in PoE 1: an identified rare changes its base rank', async ({ overlay, fakeApp }) => {
+// With the mod table: the Score card. Without it: the rare card, always (the
+// table coming in mid-test swapped one for the other).
+for (const scored of [true, false]) test(`Alt+F rare card in PoE 1: an identified rare changes its base rank (${scored ? 'scored by its mods' : 'no mod table'})`, async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
+  if (!scored) await overlay.page.route('**/affix-tiers.json*', route => route.fulfill({ json: {} }))
   try {
     await overlay.boot({ widgets: [{ ...ownFilter(folder), presets: { currency: { on: true }, weights: { on: true } } }] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
     await overlay.copyItem(MACE, 'Alt + F')
-    await rankFromRare(overlay, 'Hate Knell', 'alt f rare card poe1')
+    await rankFromRare(overlay, 'Hate Knell', 'alt f rare card poe1', scored)
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }

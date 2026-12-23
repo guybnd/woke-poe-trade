@@ -145,7 +145,8 @@ function _adjustRateLimits (clientLimits: Set<RateLimiter>, limitStr: string, st
       DEBUG && console.log('Limits are in sync')
     } else if (delta > 0) {
       DEBUG && console.error(`Rate limit state on Server is greater by ${Math.abs(delta)}. Bursting to prevent rate limiting.`)
-      for (let i = 0; i < Math.min(delta, limit.available); ++i) {
+      // Counted first: each wait() takes one from `available`.
+      for (let n = Math.min(delta, limit.available); n > 0; --n) {
         limit.wait()
       }
     } else if (delta < 0) {

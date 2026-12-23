@@ -1,5 +1,5 @@
 <template>
-    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="tab === 'rare' ? '44rem' : '37rem'" max-height="80vh">
+    <WPanel ref="panel" size-key="megalo" title="Jewel searcher" :icon="tabIcon" :width="WIDTH[tab] ?? '37rem'" max-height="80vh">
       <template #tabs>
         <WTabs :model-value="tab" :options="tabOptions" data-qa="jewel-tabs" @update:model-value="config.tab = $event as JewelTab" />
       </template>
@@ -15,6 +15,7 @@
       <ForbiddenWindow v-if="tab === 'forbidden' && forbidden" :config="forbidden" :shown="shown" :anchor="panelEl" :set-shared-source="setSharedSource" :use-active="useActive" />
       <PaleTab v-else-if="tab === 'pale'" :config="config" :shown="shown" :anchor="panelEl" />
       <RareTab v-else-if="tab === 'rare'" :config="config" :shown="shown" :anchor="panelEl" :build-tags="found.found" :build-key="source.key" :build-label="source.label" />
+      <TimelessTab v-else-if="tab === 'timeless'" :config="config" :shown="shown" :anchor="panelEl" :build="treeBuild" />
       <div v-else :class="$style.wrap" data-qa="megalo">
         <span class="sr-only" data-qa="megalo-source">{{ source.label }}</span>
 
@@ -159,6 +160,7 @@ import { PALE_NAME } from './pale/affinities'
 // Each tab's own code loads when it's first shown.
 const ForbiddenWindow = defineAsyncComponent(() => import('../forbidden/ForbiddenWindow.vue'))
 const PaleTab = defineAsyncComponent(() => import('./pale/PaleTab.vue'))
+const TimelessTab = defineAsyncComponent(() => import('./timeless/TimelessTab.vue'))
 const RareTab = defineAsyncComponent(() => import('./rare/RareTab.vue'))
 
 const props = defineProps<{ config: MegaloWidget }>()
@@ -180,15 +182,16 @@ const active = useActiveBuild()
 const poe2 = computed(() => activeGame.value === 'poe2')
 
 // ---- tabs: one per jewel; a tab the game in use lacks shows Megalomaniac ----
+const WIDTH: Partial<Record<JewelTab, string>> = { rare: '44rem', timeless: '50rem' }
 const TAB_LABEL: Record<JewelTab, string> = GOTO_TARGETS['woke-megalo']
 const tab = computed<JewelTab>(() => jewelTabs(poe2.value).includes(config.tab) ? config.tab : 'megalo')
 // Each tab names its jewel, so it shows that jewel's item tooltip.
-// Rare jewels names no one item: that tab has no item tooltip.
-const TAB_ITEM: Record<JewelTab, string | null> = { megalo: 'Megalomaniac', forbidden: FLAME, pale: PALE_NAME, rare: null }
+// Rare jewels and Timeless name no one item: those tabs have no item tooltip.
+const TAB_ITEM: Record<JewelTab, string | null> = { megalo: 'Megalomaniac', forbidden: FLAME, pale: PALE_NAME, rare: null, timeless: null }
 const tabOptions = computed(() => jewelTabs(poe2.value).map(t => ({ value: t, label: TAB_LABEL[t], ...(TAB_ITEM[t] ? { tip: { name: TAB_ITEM[t]! } } : {}) })))
 const tabIcon = computed(() => (tab.value === 'forbidden'
   ? itemArt({ name: FLAME })
-  : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : tab.value === 'rare' ? itemArt({ name: poe2.value ? 'Sapphire' : 'Cobalt Jewel' }) : null) ?? '/images/art/o-eternal.png')
+  : tab.value === 'pale' ? itemArt({ name: PALE_NAME }) : tab.value === 'rare' ? itemArt({ name: poe2.value ? 'Sapphire' : 'Cobalt Jewel' }) : tab.value === 'timeless' ? itemArt({ name: 'Lethal Pride' }) : null) ?? '/images/art/o-eternal.png')
 // The Forbidden tab keeps its saved state (source, class) in the old Forbidden
 // pair finder's config, which every config has.
 const forbidden = computed(() => tab.value === 'forbidden' ? forbiddenConfig() : null)
@@ -198,6 +201,7 @@ useGoto(config, 'woke-megalo', {
   forbidden: () => { config.tab = 'forbidden' },
   pale: () => { config.tab = 'pale' },
   rare: () => { config.tab = 'rare' },
+  timeless: () => { config.tab = 'timeless' },
   spots: { 'group-tick': () => { config.tab = 'megalo' }, 'meta-tag': () => { config.tab = 'rare' } }
 })
 const tagSet = shallowRef<TagSet>(POE1_TAG_SET)
@@ -344,6 +348,9 @@ const source = computed<Source>(() => {
   }
   return { key: buildKey('none', ''), label: 'Pick the tags yourself.', build: null }
 })
+
+// The Timeless tab's tree: the build shown in the strip.
+const treeBuild = computed(() => config.source !== 'pob' ? config.source : otherPath.value ? other.value && { details: other.value, inUse: false } : active.details.value && { details: active.details.value, inUse: true })
 
 const waiting = computed(() => source.value.key === WAITING)
 const found = computed<FoundTags>(() => source.value.build ? buildTags(source.value.build) : { found: [], main: [] })

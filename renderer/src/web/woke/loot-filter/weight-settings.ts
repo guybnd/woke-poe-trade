@@ -361,7 +361,7 @@ export const LOUD_DEFAULT: readonly number[] = [16, 64, 256]
 // Item level 65 to 80 counts 0: PoE 2's early maps drop it (its top is 82).
 // Rank 1 x12 and rank 3 x1.2 put Guy's Strictness rule (2026-12-15, below
 // POE2_LADDER) in reach of one line per level.
-const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
+export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
 
 export function defaultWeights (): WeightSettings {
   const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
@@ -544,7 +544,7 @@ function lookV10 (l: Record<LookChannel, LookKey[]>, v: number | undefined): Rec
 // An old Quality 24%+ pin pins 24% and up.
 const QUAL_PINS: WeightKey[] = ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']
 // PoE 1's default for each row PoE 2 has its own for (v11).
-const POE1_DFLT: Partial<Record<WeightKey, number>> = Object.fromEntries(WEIGHT_ROWS.filter(r => r.key in POE2_MULT).map(r => [r.key, r.dflt]))
+export const POE1_DFLT: Partial<Record<WeightKey, number>> = Object.fromEntries(WEIGHT_ROWS.filter(r => r.key in POE2_MULT).map(r => [r.key, r.dflt]))
 // `restored`: an older copy taken back (a timeline step, a profile, a share
 // code), not the saved config loading. The once-only switches that override
 // a choice (v9 weights on, v10 Extra socket pinned and edged) ran on the

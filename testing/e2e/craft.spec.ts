@@ -161,7 +161,7 @@ test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
   // The base's own numbers first, then the totals; crit, unchanged, shows once.
   await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 44-88 → 200-400')
   await expect(win.locator('[data-craft-weapon]')).toContainText('Attacks per Second: 1.50 → 1.89')
-  await expect(win.locator('[data-craft-weapon]')).toContainText(/Critical Hit Chance: 5\.00%(?! →)/)
+  await expect(win.locator('[data-craft-weapon]')).toContainText(/Critical Strike Chance: 5\.00%(?! →)/)
   await expect(win.locator('[data-craft-card]')).toContainText('DPS')
 })
 

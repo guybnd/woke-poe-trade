@@ -276,11 +276,15 @@ Promise.all([store.load(), store.loadMaps()]).then(async () => {
       tailLines = new Set(tail.lines)
       // Read again when the game opens a new log: only lines not seen yet.
       const lastEnd = Math.max(store.nights.value[0]?.endedAt ?? 0, tracker.draft?.lastAt ?? 0)
-      const mapsEnd = Math.max(store.maps.value[0]?.leftAt ?? 0, mapLog.lastAt)
+      // The last map left, not the first in the list: one gone back into is
+      // listed by its first visit. From that second on, since leaving a map can
+      // be the next one's area line (keepMap drops what's saved already).
+      const mapsEnd = Math.max(0, ...store.maps.value.map(m => m.leftAt))
+      const mapsRead = mapLog.lastAt
       for (const line of tail.lines) {
         const at = lineTime(line)
         if (at != null && at > lastEnd) tracker.feed(line, at)
-        if (at != null && at > mapsEnd) mapLog.feed(line, at)
+        if (at != null && at >= mapsEnd && at > mapsRead) mapLog.feed(line, at)
       }
       // A night that went quiet while the app was closed ends now.
       tracker.tick(Date.now())
