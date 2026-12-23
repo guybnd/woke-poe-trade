@@ -21,6 +21,7 @@ import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
 import { activeGame, setActiveGame, type Game, type GameChoice } from '../../main/src/woke/game'
+import { listFilters, writeFilter } from '../../main/src/woke/loot-filter'
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
@@ -74,6 +75,9 @@ export class FakeApp {
   overlayWindow: OverlayWindow | null = null
   // What the 'draw-mode' op answers: false is a start without the graphics card.
   gpuDrawing = true
+  // The game is running and only lists filter files it has seen: a new one
+  // comes back as created, as on Windows with the game open. Reset per boot.
+  newFilterFiles = false
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
@@ -82,6 +86,7 @@ export class FakeApp {
   // Which game the app runs for (main/src/woke/game.ts), set per boot.
   setGame (g: Game) {
     setActiveGame(g)
+    this.newFilterFiles = false
     this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
   }
 
@@ -361,6 +366,11 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
   // Drawn with the graphics card unless a test says otherwise (app.gpuDrawing),
   // so the motion tests see every motion.
+  registerWokeHandler('filter-write', async (args) => {
+    const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
+    const res = await writeFilter(args)
+    return { ...res, created: res.created || (app.newFilterFiles && isNew) }
+  })
   registerWokeHandler('draw-mode', async () => ({ gpu: app.gpuDrawing }))
 
   const overlay = new OverlayWindow(eventPipe, logger, poeWindow)

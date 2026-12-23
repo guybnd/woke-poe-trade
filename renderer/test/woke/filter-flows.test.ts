@@ -2,7 +2,7 @@
 // change something, save, reload. The real store runs against a fake folder and
 // game, and every result is checked by parsing what was written.
 import { LEVEL_IDS } from '@/web/woke/loot-filter/strictness'
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { reactive, ref, shallowRef } from 'vue'
 import { formatBlock, parseFilter, parseFilterCopy, ruleLabel, serializeFilter, tierName } from '@/web/woke/loot-filter/parse'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -13,6 +13,8 @@ import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { WOKE_MARK, useLootFilter } from '@/web/woke/loot-filter/store'
 import { initLootFilterWidget, outputName } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { newFilePopup } from '@/web/woke/loot-filter/new-file'
+import { setOverlayOpen } from '@/web/woke/shared/hints'
 import { parseClipboard } from '@/parser'
 import { fixture, loadGameData } from '../helpers/game-data'
 import { LEVELS, neverSink, neverSinkDoc } from '../helpers/neversink'
@@ -199,6 +201,72 @@ describe('reloading in game', () => {
     // Known to the game from now on: the next save reloads as usual.
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)', '/itemfilter NeverSink (woke)'])
+  })
+
+  // Guy, 2026-12-23: a pop-up on the first save, not a note that goes by itself.
+  describe('the pop-up, with the overlay open', () => {
+    beforeEach(() => { setOverlayOpen(true) })
+    afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })
+
+    it('shows at each save of yours until "I\'ve done it", which loads the filter', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(newFilePopup.value?.name).toBe('NeverSink (woke)')
+      // Later: closed until the next save.
+      newFilePopup.value = null
+      host.reportCreated = false
+      await store.save({ auto: true })
+      expect(newFilePopup.value).toBeNull()
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value?.name).toBe('NeverSink (woke)')
+      expect(sent.chat).toEqual([])
+      newFilePopup.value!.done()
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+      expect(store.pendingReload.value).toBe(false)
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+    })
+
+    it('is not shown again once the game has loaded the file by itself', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      newFilePopup.value = null
+      host.reportCreated = false
+      // Reloaded and picked in the game's options, without telling us.
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('goes away when the game turns out to have loaded the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      host.reportCreated = false
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      sent.log!([{ ev: { kind: 'area', areaId: 'HideoutFelled', areaLevel: 1 } }])
+      await vi.waitFor(() => expect(newFilePopup.value).toBeNull())
+      expect(store.newInGame.value).toBe(false)
+    })
+
+    it('without the chat command: says the steps, and "I\'ve done it" types nothing', async () => {
+      host.reportCreated = true
+      const { store, config } = await opened()
+      config.reloadViaChat = false
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      newFilePopup.value!.done()
+      expect(store.newInGame.value).toBe(false)
+      expect(sent.chat).toEqual([])
+      host.reportCreated = false
+      await store.save()
+      expect(newFilePopup.value).toBeNull()
+    })
   })
 
   // Nobody was told about the refresh yet, so the press tells instead of failing.

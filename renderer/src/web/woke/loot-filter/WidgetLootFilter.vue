@@ -25,7 +25,7 @@
             </div>
           </template>
           <div v-if="reloadWaiting" :class="$style.reload">
-            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press the refresh button by the item filter list, then reload here.</div>
+            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.</div>
             <div v-else class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" @click="store.reloadInGame(true)">Reload now</WButton>
@@ -117,6 +117,7 @@ import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
 import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
+import { RELOAD_STEPS } from './new-file'
 import type { Anchor } from '@/web/overlay/widgets'
 import { activeGame } from '../game'
 import { lootGame } from './loot-game'
@@ -419,7 +420,7 @@ const allNotes = computed<Notice[]>(() => {
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
-  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Open the editor and save again.' })
+  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.' })
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
@@ -492,7 +493,7 @@ function switchBack () {
 // One Strictness looser, in a file of its own (noapp.ts).
 async function exportNoApp (level?: number) {
   const got = await store.exportNoApp(level)
-  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
+  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ` (${RELOAD_STEPS} first: the game only sees new filters after that)` : ''}.`, { ms: 10000 })
 }
 
 function gotIt () {
