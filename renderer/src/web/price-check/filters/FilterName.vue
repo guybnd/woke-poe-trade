@@ -132,7 +132,7 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, computed, inject, nextTick, ref } from 'vue'
+import { defineAsyncComponent, defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -283,6 +283,10 @@ export default defineComponent({
       }
       return requiredLevel ? 'req' : 'ilvl'
     })
+    // The side that shows is the one kept when it's switched off, however it came on (Base item);
+    // another item starts on item level.
+    watch(levelKind, (kind) => { levelPick.value = kind }, { flush: 'sync' })
+    watch(() => props.item, () => { levelPick.value = 'ilvl' }, { flush: 'sync' })
     const levelFilter = computed(() => levelKind.value === 'req' ? props.filters.requiredLevel : props.filters.itemLevel)
     const levelSwaps = computed(() => Boolean(props.filters.itemLevel && props.filters.requiredLevel))
     const levelTitle = computed(() => {
@@ -291,12 +295,12 @@ export default defineComponent({
         : 'Item level: items of this level or higher.'
     })
     // ⇄: the other side, on if this one was. The label only switches on and off (Guy, 23 Dec).
-    function levelSwap () {
+    function levelSwap (wasDisabled: boolean) {
       const { itemLevel, requiredLevel } = props.filters
       if (!itemLevel || !requiredLevel) return
       const [from, to] = levelKind.value === 'ilvl' ? [itemLevel, requiredLevel] : [requiredLevel, itemLevel]
       levelPick.value = levelKind.value === 'ilvl' ? 'req' : 'ilvl'
-      to.disabled = from.disabled
+      to.disabled = wasDisabled
       from.disabled = true
     }
 

@@ -15,7 +15,7 @@
       @pointerdown="pressLabel"
       :aria-label="icon ? label : undefined"
       @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></button>
-    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @click.stop="$emit('swap')"><i class="fas fa-right-left" aria-hidden="true" /></button>
+    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @pointerdown="pressLabel" @click.stop="swapFromButton"><i class="fas fa-right-left" aria-hidden="true" /></button>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="Less" @click="nudge('min', -1)">‹</button>
     <input class="w-poe-ninp" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -52,7 +52,7 @@
     @keydown.enter.space="handleKey"
     @click="handleClick">
     <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></span>
-    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @click.stop="$emit('swap')"><i class="fas fa-right-left" aria-hidden="true" /></button>
+    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @pointerdown="pressLabel" @click.stop="swapFromButton"><i class="fas fa-right-left" aria-hidden="true" /></button>
     <div :class="$style.values">
     <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -83,7 +83,7 @@ import { WIcon } from '@/web/woke/ui'
 
 export default defineComponent({
   components: { WIcon },
-  // Mutates filter; 'swap' is the small ⇄ (swapTo).
+  // Mutates filter; 'swap' is the small ⇄ (swapTo), with whether the filter was off.
   emits: ['swap'],
   props: {
     filter: {
@@ -120,7 +120,7 @@ export default defineComponent({
       default: undefined
     }
   },
-  setup (props) {
+  setup (props, { emit }) {
     let ceiling = filterCeiling(props.limit, props.filter)
     watch(() => [props.filter, props.limit] as const, () => {
       ceiling = filterCeiling(props.limit, props.filter)
@@ -201,14 +201,17 @@ export default defineComponent({
     // switches the filter off before the click lands.
     let labelWasDisabled: boolean | null = null
 
+    // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
+    function pressedState (e?: MouseEvent) {
+      const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
+      labelWasDisabled = null
+      return was
+    }
+
     return {
       pressLabel () { labelWasDisabled = props.filter.disabled },
-      toggleFromLabel (e?: MouseEvent) {
-        // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
-        const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
-        labelWasDisabled = null
-        props.filter.disabled = !was
-      },
+      toggleFromLabel (e?: MouseEvent) { props.filter.disabled = !pressedState(e) },
+      swapFromButton (e: MouseEvent) { emit('swap', pressedState(e)) },
       // Some of these strings are written for "Links: 6", and the value has its own line here.
       label: computed(() => props.name.replace(/[:：]\s*$/, '')),
       // woke: the game font draws ≤ and ≥ as blanks, so they get the number font.

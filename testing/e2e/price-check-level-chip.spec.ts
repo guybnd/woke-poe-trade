@@ -29,9 +29,9 @@ async function search (page: Page) {
 }
 
 for (const game of ['poe1', 'poe2'] as const) {
-  const { fixture, ilvl, req } = game === 'poe1'
-    ? { fixture: 'items/rare-sword-ele-chaos.txt', ilvl: '84', req: '68' }
-    : { fixture: 'poe2/WandRareItem.txt', ilvl: '82', req: '90' }
+  const { fixture, ilvl, req, other, name } = game === 'poe1'
+    ? { fixture: 'items/rare-sword-ele-chaos.txt', ilvl: '84', req: '68', other: 'items/rare-ring.txt', name: 'One-Handed Sword' }
+    : { fixture: 'poe2/WandRareItem.txt', ilvl: '82', req: '90', other: 'poe2/RareFocus.txt', name: 'Wand' }
 
   test(`${game}: a rare's one level chip: its label only switches on and off, ⇄ swaps iLvl and Req ≤`, async ({ overlay }) => {
     const searches = await fakeTrade(overlay.page, game === 'poe2' ? 'trade2' : 'trade')
@@ -101,11 +101,32 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(ilvlAt()).toMatchObject({ min: Number(ilvl) - 1 })
     expect(reqAt()).toBeUndefined()
 
-    // Off from the requirement stays on the requirement.
+    // Emptying the number and going straight to ⇄ still counts as on.
+    await chip.locator('input').click()
+    await chip.locator('input').fill('')
     await swap.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'req')
+    await expect(label).toHaveAttribute('aria-pressed', 'true')
+
+    // Off from the requirement stays on the requirement.
     await label.click()
     await expect(chip).toHaveAttribute('data-level-kind', 'req')
     await expect(label).toHaveAttribute('aria-pressed', 'false')
+
+    // The next item starts on item level again.
+    await overlay.copyItem(other)
+    await expect(win.locator('.filter-name-title')).not.toContainText(name)
+    await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+    if (game === 'poe1') {
+      // Base item turns item level on; the label then switches that off, not to the requirement left behind.
+      await swap.click()
+      await win.getByRole('button', { name: 'Base', exact: true }).click()
+      await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+      await expect(label).toHaveAttribute('aria-pressed', 'true')
+      await label.click()
+      await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+      await expect(label).toHaveAttribute('aria-pressed', 'false')
+    }
     expect(overlay.errors).toEqual([])
   })
 }
