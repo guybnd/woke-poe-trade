@@ -5,7 +5,7 @@ import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { dayOf } from '@/web/woke/loot-filter/move-log'
-import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
@@ -772,6 +772,64 @@ describe('own filter: Loot steps follow prices into the file', () => {
       await flush()
       expect(config.presets.currency.review).toBe('drops')
       expect(store.dirty.value).toBe(false)
+    })
+
+    it('Discard on a brand new filter reads as saved', async () => {
+      const { store, config } = await start()
+      config.presets.currency.line = 7
+      await flush()
+      expect(store.userDirty()).toBe(true)
+      store.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.line).not.toBe(7)
+      expect(store.userDirty()).toBe(false)
+      expect(store.dirty.value).toBe(false)
+      // A real change after it still counts.
+      config.presets.currency.line = 7
+      await flush()
+      expect(store.dirty.value).toBe(true)
+    })
+
+    it('a brand new filter still reads as saved after a restart', async () => {
+      const { store, config } = await start()
+      store.setPriceMode('drops')
+      await flush()
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = JSON.parse(JSON.stringify(config)) as LootFilterWidget
+      normalizeLootFilterWidget(next)
+      const kept = reactive(next) as LootFilterWidget
+      const again = make(() => kept)
+      await again.load()
+      await flush()
+      expect(kept.presets.currency.review).toBe('drops')
+      expect(again.userDirty()).toBe(false)
+      expect(again.dirty.value).toBe(false)
+    })
+
+    it('a filter saved before this with Ask about drops, and changed since without a save, reads as saved', async () => {
+      const { store, config } = await start()
+      store.setPriceMode('drops')
+      config.presets.currency.line = 6
+      await flush()
+      await store.save()
+      // As the version before marked it: the choice among the presets.
+      const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+      const p = JSON.parse(JSON.stringify(config.savedSettings!.presets))
+      Object.assign(p, { look: undefined, clusterPrices: undefined, chancing: undefined })
+      config.savedUserSig = hash(JSON.stringify([config.edits, 'null', config.priceTiers.on, [], config.rules, config.sourceName, config.sourceOnline, config.saveMode, p, ['own', config.neversink.level], null]))
+      delete config.presets.currency.review
+      config.presets.currency.line = 7
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = make(() => config)
+      await next.load()
+      await flush()
+      // Your other change is still unsaved; without it nothing is.
+      expect(next.userDirty()).toBe(true)
+      next.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.line).toBe(6)
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(next.userDirty()).toBe(false)
     })
 
     it('a filter saved before this, with the choice counted in, reads as saved', async () => {

@@ -36,7 +36,7 @@ import { lookChanges } from './look'
 import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
 import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
-import { describeStep, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
+import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
@@ -219,9 +219,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // The look strip counts only while it changes something, so saves from
   // before it existed don't read as changed.
   // How prices update saves by itself (Guy's pick, 2026-12-23), so it isn't in
-  // here. withMode: as saves before that had it (adoptOldSave).
-  const presetsSig = (withMode: boolean) => {
-    const p = withMode ? cfg().presets : withoutPriceMode(cfg().presets)
+  // here.
+  // as: 'write' is how a save marks them; 'now' lists the same settings in the
+  // order that save had them (a restart or Discard puts them in the usual
+  // order, which isn't a change); 'old' as well, with the choice that save had
+  // counted in (adoptOldSave).
+  type SigAs = 'write' | 'now' | 'old'
+  const presetsSig = (as: SigAs) => {
+    const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
+    const now = withoutPriceMode(cfg().presets)
+    const review = as === 'old' ? saved?.currency?.review : undefined
+    const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
     // keep their order, so saves from before them still match.
     const drop = (k: string) => (k === 'look' && !lookChanges(p.look)) ||
@@ -229,20 +237,20 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
-  const extraSig = (withMode = false) => {
+  const extraSig = (as: SigAs = 'now') => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(withMode), presetList.value)
+    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), presetList.value)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
-  const signature = (withMode = false) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(withMode)])
+  const signature = (as: SigAs = 'now') => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as)])
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = (withMode = false) => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(withMode) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
+  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])
@@ -251,11 +259,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // as today's saves are, so changing the choice doesn't read as unsaved.
   let oldSaveChecked = false
   function adoptOldSave () {
-    if (oldSaveChecked || cfg().presets.currency.review === undefined) return
+    if (oldSaveChecked || cfg().savedSettings?.presets?.currency?.review === undefined) return
     const user = userSig()
     const all = signature()
-    if (cfg().savedUserSig != null && cfg().savedUserSig === userSig(true)) cfg().savedUserSig = user
-    if (savedEdits.value === signature(true)) {
+    if (cfg().savedUserSig != null && cfg().savedUserSig === userSig('old')) cfg().savedUserSig = user
+    if (savedEdits.value === signature('old')) {
       savedEdits.value = all
       if (cfg().savedExtraSig != null) cfg().savedExtraSig = extraSig()
     }
@@ -1434,10 +1442,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       // What this write holds, taken now: an edit made while it runs is not in
       // the file and must still read as unsaved.
       const written = {
-        sig: signature(),
+        sig: signature('write'),
         build: hash(buildSig.value),
-        extra: extraSig(),
-        user: userSig(),
+        extra: extraSig('write'),
+        user: userSig('write'),
         cluster: clusterSig.value,
         loot: lootSig.value,
         defaults: defaultsSig(),

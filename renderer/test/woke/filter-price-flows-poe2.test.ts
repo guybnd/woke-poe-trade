@@ -6,7 +6,7 @@ import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { dayOf } from '@/web/woke/loot-filter/move-log'
-import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
@@ -305,6 +305,22 @@ describe('PoE 2: how prices update saves by itself', () => {
     await flush()
     expect(config.presets.currency.review).toBe('drops')
     expect(config.presets.currency.line).not.toBe(7)
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('Discard on a brand new filter, and a restart, read as saved', async () => {
+    const { store, config } = await start()
+    config.presets.currency.line = 7
+    await flush()
+    expect(store.userDirty()).toBe(true)
+    store.discardUnsaved()
+    await flush()
+    expect(config.presets.currency.line).not.toBe(7)
+    expect(store.dirty.value).toBe(false)
+    await store.save()
+    normalizeLootFilterWidget(config)
+    await flush()
+    expect(store.userDirty()).toBe(false)
     expect(store.dirty.value).toBe(false)
   })
 

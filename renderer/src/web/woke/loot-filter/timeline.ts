@@ -74,6 +74,16 @@ export function onlyPriceMode (s: TimelineStep): boolean {
     !same(b.presets, a.presets) && same(withoutPriceMode(b.presets!), withoutPriceMode(a.presets!))
 }
 
+// The same settings with their keys in another copy's order (its own last), at
+// every depth: JSON text then compares what they say, not how they were made.
+export function inOrderOf<T> (order: unknown, v: T): T {
+  if (!plain(v) || !plain(order)) return v
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(order).filter(k => k in v), ...Object.keys(v)])) out[k] = inOrderOf(order[k], v[k])
+  return out as T
+}
+const plain = (x: unknown): x is Record<string, unknown> => x != null && typeof x === 'object' && !Array.isArray(x)
+
 export function emptyTimeline (): Timeline {
   return { steps: [], at: 0 }
 }
