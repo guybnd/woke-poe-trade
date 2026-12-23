@@ -8,7 +8,7 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { evalCondition, matchItem } from '@/web/woke/loot-filter/match'
 import { parseClipboard } from '@/parser'
 import { fixture, fixtureFiles, loadGameData } from '../helpers/game-data'
-import { LEVELS, neverSink } from '../helpers/neversink'
+import { LEVELS, neverSinkDoc } from '../helpers/neversink'
 import { CLASS_ITEMS, STATE_ITEMS } from '../helpers/filter-items'
 
 beforeAll(loadGameData)
@@ -30,7 +30,7 @@ const undecidedKeys = (m: { uncertain: Array<{ conditions: Array<{ condition: { 
 describe('the corpus', () => {
   it('has an item for every class NeverSink names', () => {
     const classes = new Set<string>()
-    for (const b of parseFilter(neverSink('1-REGULAR')).blocks) {
+    for (const b of neverSinkDoc().blocks) {
       for (const c of b.conditions) if (c.key === 'Class') c.values.forEach(v => classes.add(v))
     }
     const have = new Set(ALL.map(i => i.facts.itemClass))
@@ -56,7 +56,7 @@ describe.each(ALL)('$name', ({ text, facts }) => {
   })
 
   it.each(LEVELS)('finds a deciding rule at %s', (level) => {
-    const m = matchItem(parseFilter(neverSink(level)), { ...parsedFacts(text), areaLevel: 83 })
+    const m = matchItem(neverSinkDoc(level), { ...parsedFacts(text), areaLevel: 83 })
     expect(m.visibility === 'Show' || m.visibility === 'Hide').toBe(true)
     // No condition NeverSink uses may be left undecided by the copy.
     const undecided = undecidedKeys(m)
@@ -64,7 +64,7 @@ describe.each(ALL)('$name', ({ text, facts }) => {
   })
 
   it('never shows at a stricter level what a softer one hides, unless a rule says so', () => {
-    const seq = LEVELS.map(l => matchItem(parseFilter(neverSink(l)), { ...parsedFacts(text), areaLevel: 83 }).visibility)
+    const seq = LEVELS.map(l => matchItem(neverSinkDoc(l), { ...parsedFacts(text), areaLevel: 83 }).visibility)
     const firstHide = seq.indexOf('Hide')
     if (firstHide >= 0) expect(seq.slice(firstHide).every(v => v === 'Hide'), seq.join()).toBe(true)
   })
@@ -74,7 +74,7 @@ describe('real captures', () => {
   it.each(fixtureFiles('items', '.txt'))('%s reaches a block at every level', (file) => {
     const text = fixture(`items/${file}`)
     for (const level of LEVELS) {
-      expect(matchItem(parseFilter(neverSink(level)), { ...parsedFacts(text), areaLevel: 83 }).final, level).not.toBeNull()
+      expect(matchItem(neverSinkDoc(level), { ...parsedFacts(text), areaLevel: 83 }).final, level).not.toBeNull()
     }
   })
 })
@@ -166,7 +166,7 @@ describe('conditions, one by one', () => {
 
   it('zana memories and every other condition NeverSink uses are decided', () => {
     const keys = new Set<string>()
-    for (const b of parseFilter(neverSink('1-REGULAR')).blocks) if (!b.disabled) for (const c of b.conditions) keys.add(c.key)
+    for (const b of neverSinkDoc().blocks) if (!b.disabled) for (const c of b.conditions) keys.add(c.key)
     for (const i of ALL) {
       const full = parsedFacts(i.text)
       // A copy with no "Item Level" line can't tell, and neither can we.
@@ -181,7 +181,7 @@ describe('conditions, one by one', () => {
 
 describe('what the game shows at a glance', () => {
   it('rare gear is decided by its real drop level', () => {
-    const doc = parseFilter(neverSink('1-REGULAR'))
+    const doc = neverSinkDoc()
     const facts = parsedFacts(STATE_ITEMS.find(i => i.name === 'dropped level')!.text)
     expect(facts.dropLevel).toBe(64)
     const m = matchItem(doc, { ...facts, areaLevel: 83 })

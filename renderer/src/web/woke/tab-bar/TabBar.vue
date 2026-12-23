@@ -920,6 +920,9 @@ onBeforeUnmount(() => document.removeEventListener('paste', onOverlayPaste))
 // search with it (hidden-features audit, C2). A window that uses the key itself
 // (preventDefault) keeps it: checked once every listener has run.
 const NO_TYPE_SEARCH = 'input, textarea, select, [contenteditable], [role="listbox"], [role="grid"], [role="menu"], [role="tree"], [data-no-type-search]'
+// Letters typed before search is up go in as one, in order: on a busy PC the
+// next ones land before the first one's check has run.
+let waitingKeys: KeyboardEvent[] = []
 function onOverlayKey (e: KeyboardEvent) {
   if (!wm.active.value || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
   if (e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return
@@ -930,10 +933,13 @@ function onOverlayKey (e: KeyboardEvent) {
   if (!wm.widgets.value.some(w => w.wmType === SEARCH_TYPE) || !isWidgetTypeOn(AppConfig(), SEARCH_TYPE)) return
   const t = e.target
   if (t instanceof Element && t.closest(NO_TYPE_SEARCH)) return
+  waitingKeys.push(e)
   setTimeout(() => {
-    if (e.defaultPrevented || !wm.active.value) return
+    const text = waitingKeys.filter(k => !k.defaultPrevented).map(k => k.key).join('')
+    waitingKeys = []
+    if (!text || !wm.active.value) return
     closePopup()
-    searchRequest.value = { query: e.key, typed: true }
+    searchRequest.value = { query: text, typed: true }
   })
 }
 onMounted(() => window.addEventListener('keydown', onOverlayKey))

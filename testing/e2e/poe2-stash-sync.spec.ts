@@ -105,7 +105,7 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   const panel = overlay.page.locator('[data-poe2-stash]')
   await expect(panel).toBeVisible()
   const syncNow = overlay.page.locator('[data-poe2-stash-sync]')

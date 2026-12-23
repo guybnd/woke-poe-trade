@@ -2,7 +2,7 @@
 // a check never fetches extra pages; the Bulk click does, until 10 sellers show.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const ITEMS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))
@@ -53,7 +53,7 @@ test('Bulk shows only multi-copy sellers and loads more pages on the click', asy
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const foot = panel.locator('.w-pc-foot')
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '20')
@@ -129,7 +129,7 @@ test('Pricier searches again from the priciest loaded listing and adds the new o
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const foot = panel.locator('.w-pc-foot')
   const count = panel.locator('[data-listing-count]')
   await expect(count).toHaveAttribute('data-shown', '20')
