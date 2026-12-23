@@ -1,7 +1,8 @@
 // Ctrl+Space's quality answers (lookups/quality.ts): PoE 2 from its real item text, PoE 1 from the table.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { useGameData } from '@/assets/data'
 import { POE1_QUALITY, poe2Quality, qualityLookup } from '@/web/woke/search/lookups/quality'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -11,6 +12,8 @@ const p1 = qualityLookup(POE1_QUALITY)
 const names = (look: typeof p1, q: string) => look(q, ctx)[0]?.sections[0].rows!.map(r => r.label) ?? []
 
 describe('PoE 2 quality', () => {
+  beforeAll(() => { useGameData('poe2') })
+  afterAll(() => { useGameData('poe1') })
   it('"quality ring" lists the ring and amulet catalysts, priced', () => {
     const [card] = p2('quality ring', ctx)
     expect(card.name).toBe('Quality for rings')
@@ -21,6 +24,10 @@ describe('PoE 2 quality', () => {
   it('"catalyst life" and "boots quality"', () => {
     expect(names(p2, 'catalyst life')).toEqual(expect.arrayContaining(['Flesh Catalyst', 'Refined Flesh Catalyst']))
     expect(names(p2, 'boots quality')).toEqual(["Armourer's Scrap"])
+  })
+  it('a caster weapon has its own: "quality staff", "quality wand", "quality sceptre"', () => {
+    for (const q of ['quality staff', 'quality wand', 'quality sceptre']) expect([q, names(p2, q)]).toEqual([q, ["Arcanist's Etcher"]])
+    expect(names(p2, 'quality quarterstaff')).toEqual(["Blacksmith's Whetstone"])
   })
 })
 

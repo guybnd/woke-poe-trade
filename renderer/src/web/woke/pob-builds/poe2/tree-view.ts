@@ -2,7 +2,7 @@
 // tree where GGG puts it, and the build's ascendancy moved into the hole in
 // the middle, where the game shows it. Other ascendancies aren't drawn.
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
-import { NODE_RADIUS } from '../passive-tree'
+import { NODE_RADIUS, nodeAs } from '../passive-tree'
 import type { TreeNode } from '../passive-tree'
 import type { PobTreeSpec } from '../widget'
 import { toTreeNodes } from './tree-nodes'
@@ -26,26 +26,22 @@ export function ascendancyIn (tree: Poe2PassiveTree, spec: PobTreeSpec): string 
 
 const baseNodes = new WeakMap<Poe2PassiveTree, Map<number, TreeNode>>()
 
-// `asc`: the build's ascendancy id as PoB names it ("Witch3b"). Its class
+// `asc`: the build's ascendancy id as PoB names it ("Witch3b"), null before
+// one is taken; `className`: the build's class. The class
 // and the ascendancy itself read some nodes as others (Witch's own passives
 // where Sorceress has hers, Abyssal Lich's over Lich's): those are swapped in.
-export function placedNodes (tree: Poe2PassiveTree, asc: string | null): Map<number, TreeNode> {
+export function placedNodes (tree: Poe2PassiveTree, asc: string | null, className?: string): Map<number, TreeNode> {
   let base = baseNodes.get(tree)
   if (!base) {
     base = toTreeNodes(tree)
     baseNodes.set(tree, base)
   }
   const found = asc ? tree.ascendancy(asc) : undefined
-  if (!asc || !found) return base
-  const drawn = found.asc.variantOf ?? found.asc.id
+  const owner = { className: found?.cls.name ?? className, ascendancy: found?.asc.id }
   const out = new Map(base)
-  const swapped = new Set([...Object.keys(found.cls.overrides ?? {}), ...Object.keys(found.asc.overrides ?? {})].map(Number))
-  for (const id of swapped) {
-    const n = base.get(id)
-    const read = tree.nodeIn(id, found.cls.name, found.asc.id)
-    if (!n || !read) continue
-    out.set(id, { ...n, name: n.kind === 'asc' && n.name === '' ? '' : read.name, stats: read.stats, icon: read.icon })
-  }
+  for (const n of base.values()) if (n.reads) out.set(n.id, nodeAs(n, owner))
+  if (!found) return out
+  const drawn = found.asc.variantOf ?? found.asc.id
   const mine = [...out.values()].filter(n => n.asc === drawn)
   const fit = fitAscendancy(mine)
   if (!fit) return out

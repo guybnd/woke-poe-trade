@@ -10,6 +10,7 @@ import { onSharedDataChange } from '../app/live-data'
 import { loadCardFacts } from './card-facts'
 import { CSTEP_NAMES, faintOn, fixedOf, forcedHidden, kindOf, offSteps, pileSteps, scaled, sectionMode, stacksFor, startCapped, stepOfPile, withEdits } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, ItemEdit, LootKind } from './currency-weights'
+import { isPlaceholderName } from './item-search'
 import { lootRows } from './loot-rows'
 import { loadOwnTables } from './own-lists'
 import { pinnable, pinnedOf, rowState, withoutOff } from './row-pin'
@@ -25,7 +26,8 @@ interface Pill { step: CStep, text: string }
 // off, read from the filter as it is.
 function baseItemsOf (store: PageStore, kind: LootKind, onlyCat?: string): CurrencyItem[] {
   return lootRows(store, { gems: kind === 'gems', cards: kind === 'cards', clusters: kind === 'jewels' })
-    .filter(it => onlyCat ? it.cat === onlyCat : kindOf(it.cat) === kind)
+    // Names the game keeps but never drops ("[DNT] Not Shown To Players").
+    .filter(it => !isPlaceholderName(it.name) && (onlyCat ? it.cat === onlyCat : kindOf(it.cat) === kind))
 }
 
 function pillsOf (stacks: Array<number | null>, edit: ItemEdit | undefined, it: CurrencyItem, off: number[], c: CurrencySettings, faintActive: boolean): Pill[] {

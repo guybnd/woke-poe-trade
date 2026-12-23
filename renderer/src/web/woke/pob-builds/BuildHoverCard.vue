@@ -77,7 +77,7 @@ const nextTree = computed(() => step.value.to)
 watch(nextTree, (t) => {
   if (t) loadPassiveTree().then(data => { treeData.value = data }, () => {})
 }, { immediate: true })
-const nextDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value)))
+const nextDiff = computed(() => treeDiff(treeData.value, passiveIds(step.value.from), passiveIds(nextTree.value), { className: details.value?.className, ascendancy: nextTree.value?.ascendancy }))
 
 // PoB's ids run the words together: "TheBrineKing".
 function godName (id: string) {

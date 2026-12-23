@@ -6,7 +6,7 @@
 // in the search. Checked in PoE 1 and PoE 2, in Tooltip lines (the look in
 // Guy's screenshot) and in Rows.
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 // Tooltip lines (the fake game starts in Rows).
 const lines = (config: any) => {
@@ -84,7 +84,7 @@ test('PoE 1, Tooltip lines: mods under Prefixes and Suffixes; the "1 empty" chip
   await expect(row).toContainText('2 Empty or Crafted Prefixes')
 
   const searches = () => fakeApp.requests.filter(r => r.url.includes('/api/trade/search'))
-  await page.locator('#price-window .btn.w-pc-primary').dispatchEvent('click')
+  await pressSearch(page.locator('#price-window'))
   await expect.poll(() => searches().length).toBeGreaterThan(0)
   const stats = JSON.parse(searches().at(-1)!.body).query.stats as Array<{ type: string, filters: Array<{ id: string, value: { min?: number } }> }>
   const either = stats.find(g => g.type === 'count' && g.filters.some(f => f.id === 'pseudo.pseudo_number_of_empty_prefix_mods'))
@@ -121,7 +121,7 @@ test('PoE 2, Tooltip lines: "2 empty" on Suffixes adds "1 Empty Suffix"; its cou
   await expect(row).toContainText('2 Empty Suffixes')
   await overlay.snap('poe2 sides, suffix row added')
 
-  await page.locator('#price-window').getByRole('button', { name: 'Search', exact: true }).dispatchEvent('click')
+  await pressSearch(page.locator('#price-window'))
   await expect.poll(() => searches().length).toBeGreaterThan(0)
   const filters = searches().at(-1).query.stats.flatMap((g: { filters: unknown[] }) => g.filters)
   expect(filters.find((f: { id: string }) => f.id === 'pseudo.pseudo_number_of_empty_suffix_mods')?.value.min).toBe(2)

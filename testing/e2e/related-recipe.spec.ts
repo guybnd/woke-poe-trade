@@ -169,16 +169,19 @@ test('instant card: the side list ends after its rows, or reaches the graph box 
   // Guy's pick C (2026-11-29): a short list gets no empty box under it. Folding
   // every group leaves only their headings: the list must shrink to them.
   const open = side.locator('[data-related-head][aria-expanded="true"]')
-  for (let n = await open.count(); n > 0; n--) await open.first().click()
-  await expect(open).toHaveCount(0)
+  const foldAll = async () => { for (let n = await open.count(); n > 0; n--) await open.first().click() }
   // The folded list is short beside the card, and ends after its headings: only
   // its own footer lines may sit under the last one, not an empty box.
-  await expect.poll(() => card.evaluate((node) => {
-    const main = node.querySelector('[data-main]')!.getBoundingClientRect()
-    const lists = node.querySelector('[data-lists]')!.getBoundingClientRect()
-    const last = Math.max(...[...node.querySelectorAll('[data-lists] [data-related-head]')].map(e => e.getBoundingClientRect().bottom))
-    return { short: last - lists.top < main.height * 2 / 3, fits: lists.bottom - last < 40 }
-  })).toEqual({ short: true, fits: true })
+  await expect.poll(async () => {
+    // A group that loads late comes in open.
+    await foldAll()
+    return await card.evaluate((node) => {
+      const main = node.querySelector('[data-main]')!.getBoundingClientRect()
+      const lists = node.querySelector('[data-lists]')!.getBoundingClientRect()
+      const last = Math.max(...[...node.querySelectorAll('[data-lists] [data-related-head]')].map(e => e.getBoundingClientRect().bottom))
+      return { short: last - lists.top < main.height * 2 / 3, fits: lists.bottom - last < 40, open: node.querySelectorAll('.w-pc-side [data-related-head][aria-expanded="true"]').length }
+    })
+  }).toEqual({ short: true, fits: true, open: 0 })
 })
 
 test('side window: a card shows what its full stack gives, and the gain', async ({ overlay }) => {

@@ -1,7 +1,7 @@
 // Hovering a trade listing shows the item as the game does, with its tiers and rolls.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 // A fractured weapon, a crafted body armour and a unique.
@@ -36,7 +36,7 @@ test('a listing shows tiers, rolls and its numbers on hover', async ({ overlay }
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
   // Keep only is a captured beast's chip.
   await expect(panel.locator('[data-keep-only]')).toHaveCount(0)
@@ -90,7 +90,7 @@ test('a cluster jewel listing says where each notable sits on hover', async ({ o
   await overlay.boot()
   await overlay.copyItem('items/rare-cluster-large.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
 
   const tip = overlay.page.getByRole('tooltip')
@@ -119,7 +119,7 @@ for (const at of [null, { width: 2560, height: 1440 }] as const) {
     await overlay.boot({ patch: (c: { fontSize: number }) => { c.fontSize = 20 } })
     await overlay.copyItem('items/rare-body-armour-es.txt')
     const panel = overlay.widget('price-check')
-    await panel.getByRole('button', { name: 'Search', exact: true }).click()
+    await pressSearch(panel)
     await expect(panel.locator('.w-pc-foot')).toBeVisible()
     const rows = panel.locator('.w-pc-table tbody tr')
     // A listing's first cell is 13px (--w-fs-md) at 100%.
@@ -147,7 +147,7 @@ test('a tall tooltip from the price check fits the screen at a big Size', async 
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('.w-pc-foot')).toBeVisible()
   // Size up to 150% (24px) from the palette, after the search.
   await overlay.page.locator('[data-price-style] button').first().click()

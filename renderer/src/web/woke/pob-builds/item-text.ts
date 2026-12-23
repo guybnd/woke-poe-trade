@@ -44,11 +44,21 @@ export function pobItemText (item: PobItem): string {
 
   if (item.sockets) sections.push([`Sockets: ${item.sockets} `])
   if (item.itemLevel) sections.push([`Item Level: ${item.itemLevel}`])
-  // PoB lists enchants with the implicits, marked crafted. Anoints may not be.
-  const isEnchant = (line: string, i: number) => item.implicitKinds?.[i] === 'crafted' || line.startsWith('Allocates ')
-  const enchants = item.implicits.filter(isEnchant)
-  const implicits = item.implicits.filter((line, i) => !isEnchant(line, i))
-  if (enchants.length) sections.push(enchants.map(line => `${line} (enchant)`))
+  // PoB lists all of these with the implicits. Enchants are marked crafted in
+  // PoB 1 and enchant in PoB 2; anoints may not be marked. PoE 2's socketed
+  // runes and granted skills have their own sections in the game's text.
+  const runes: string[] = []
+  const enchants: string[] = []
+  const skills: string[] = []
+  const implicits: string[] = []
+  item.implicits.forEach((line, i) => {
+    const kind = item.implicitKinds?.[i]
+    if (kind === 'rune') runes.push(`${line} (rune)`)
+    else if (kind === 'crafted' || kind === 'enchant' || line.startsWith('Allocates ')) enchants.push(`${line} (enchant)`)
+    else if (line.startsWith('Grants Skill: ')) skills.push(line)
+    else implicits.push(line)
+  })
+  for (const lines of [runes, enchants, skills]) if (lines.length) sections.push(lines)
   if (implicits.length) sections.push(['{ Implicit Modifier }', ...implicits])
 
   // A heading on every line: the parser reads lines under one heading as one
@@ -61,7 +71,8 @@ export function pobItemText (item: PobItem): string {
   if (mods.length) sections.push(mods)
 
   if (item.influences?.length) sections.push(item.influences.map(name => `${name} Item`))
-  if (item.corrupted) sections.push(['Corrupted'])
+  if (item.sanctified) sections.push(['Sanctified'])
+  if (item.corrupted) sections.push([item.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted'])
   if (item.mirrored) sections.push(['Mirrored'])
 
   return sections.map(lines => lines.join('\n')).join('\n--------\n') + '\n'

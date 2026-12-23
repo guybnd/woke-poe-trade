@@ -107,12 +107,25 @@ export function readItemMods (text: string): ItemMod[] {
   return out
 }
 
-/** The corruption enchantments on a copy: "(enchant)" lines, not an anointment's "Allocates". */
+/** The corruption enchantments on a copy: a plain one's "(enchant)" lines, an
+ *  advanced one's lines under "{ Corruption Enhancement }"; not an anointment's
+ *  "Allocates" (its header is "{ Enhancement }"). */
 export function enchantLines (text: string): string[] {
-  return text.split(/\r?\n/).map(l => l.trim())
-    .filter(l => / \(enchant\)$/.test(l) && !/^Allocates /.test(l))
-    .map(l => l.replace(/ \(enchant\)$/, ''))
+  const out: string[] = []
+  let on = false
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line.startsWith('{')) { on = /^\{ Corruption Enhancement\b/.test(line); continue }
+    if (line.startsWith('--------') || !line) { on = false; continue }
+    if ((on || / \(enchant\)$/.test(line)) && !/^(?:Allocates |\()/.test(line)) out.push(line.replace(/ \(enchant\)$/, ''))
+  }
+  return out
 }
+
+/** Whether the item is still a fractured one with these mods: one of them is, or
+ *  its copy says "Fractured Item" without marking which mod. */
+export const stillFractured = (item: Pick<CraftItem, 'fractured' | 'mods'>, mods: readonly ItemMod[]) =>
+  mods.some(m => m.fractured) || (item.fractured && !item.mods.some(m => m.fractured))
 
 /** An item's kind of gear in the data ("Helmets_str_int"), or null. PoE 2's
  *  is poe2/kind.ts, loaded on demand. */
@@ -140,13 +153,17 @@ const nameOf = (text: string) => /^Rarity: .+\r?\n(.+)$/m.exec(text)?.[1]?.trim(
 // A unique's base: the line under its name ("Edyrn's Tusks" / "Ironclad Vestments").
 const uniqueBaseOf = (text: string) => /^Rarity: Unique\r?\n.+\r?\n(.+)$/m.exec(text)?.[1]?.trim()
 const itemClassOf = (text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
+// PoE 2 1.0 names three kinds of shield on a copy; the data's runes,
+// corruptions, bones and orbs all list them as one class, Shields.
+const SHIELDS_2 = /^(?:Tower Shields|Targes|Crest Shields)$/
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
+  const itemClass = itemClassOf(text) || (item.category ?? '')
   return {
     game,
     name: nameOf(text) || item.info.refName,
     base: (item.rarity === ItemRarity.Unique ? uniqueBaseOf(text) : undefined) ?? item.info.refName,
-    itemClass: itemClassOf(text) || (item.category ?? ''),
+    itemClass: game === 'poe2' && SHIELDS_2.test(itemClass) ? 'Shields' : itemClass,
     rarity: (item.rarity && RARITY[item.rarity]) ?? 'normal',
     itemLevel: item.itemLevel ?? 1,
     corrupted: item.isCorrupted,
@@ -163,8 +180,8 @@ export function matchMods (item: CraftItem, pool: ModPool): CraftItem {
   return {
     ...item,
     mods: item.mods.map(m => {
-      if (!m.name || m.crafted) return m
-      const mod = pool.find(m.name, m.gen, m.tier, m.lines)
+      if (!m.name) return m
+      const mod = pool.find(m.name, m.gen, m.tier, m.lines) ?? pool.essenceMod(m.gen, m.lines)
       return mod ? { ...m, mod } : m
     })
   }

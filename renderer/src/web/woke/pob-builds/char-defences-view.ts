@@ -6,9 +6,13 @@ import { loadTipBases, loadTipGems } from '../ui/tooltip/item-tip'
 import type { TipPack } from '../ui/tooltip/tip-content'
 import { isGearSlot, itemBase, loadoutOf, orderedGems } from './build-model'
 import { character, characterTreeNodes } from './character'
+import type { CharacterSnapshot } from './character'
 import { ATTRIBUTES, resPenalty, sumDefences } from './char-defences'
 import type { Attribute, Defences } from './char-defences'
-import { withMasteries } from './passive-tree'
+import { buildClusters } from './cluster-graph'
+import { passiveTreeClusters, passiveTreeJewelSlots, withMasteries } from './passive-tree'
+import type { TreeNode } from './passive-tree'
+import { fillsBothHands, pobCategory } from './two-handed'
 import type { LoadoutPick, PobDetails, PobItem } from './widget'
 
 const bases = shallowRef<TipPack['bases'] | null>(null)
@@ -61,6 +65,17 @@ function auraLines (name: string, level: number | null): string[] {
   return [...(g.st ?? []), ...(lv?.x ?? [])]
 }
 
+// The lines of the cluster jewel passives you took: the site gives only their
+// ids, so the read's jewels grow them as PoB does.
+function clusterLines (nodes: Map<number, TreeNode>, tree: CharacterSnapshot['tree']): string[] {
+  const data = passiveTreeClusters()
+  if (!data || !tree.clusterNodes?.length) return []
+  const slots = passiveTreeJewelSlots()
+  const at = new Map(tree.jewels.map(j => [slots[j.x], j.item]))
+  const taken = new Set(tree.clusterNodes)
+  return buildClusters(data, nodes, id => at.get(id), 0).nodes.filter(n => taken.has(n.id)).flatMap(n => n.stats)
+}
+
 export interface Requirement {
   key: string
   what: string
@@ -98,7 +113,7 @@ export function useCharacterDefences (details: Ref<PobDetails | null>, level: Re
     const nodes = characterTreeNodes()
     if (!nodes || !gems.value || !bases.value) return null
     const node = withMasteries(nodes, s.tree.masteries)
-    const treeLines = s.tree.nodes.flatMap(id => node(id)?.stats ?? [])
+    const treeLines = [...s.tree.nodes.flatMap(id => node(id)?.stats ?? []), ...clusterLines(nodes, s.tree)]
     const jewelLines = s.tree.jewels.flatMap(j => itemLines(j.item))
     // Auras on the swap weapon aren't up.
     const auras = s.gems.filter(g => counts(g.slot)).flatMap(g => g.gems.flatMap(x => auraLines(x.name, x.level)))
@@ -114,6 +129,10 @@ export function useCharacterDefences (details: Ref<PobDetails | null>, level: Re
     if (buildGear.length) {
       const bySlot = new Map(worn.map(x => [x.slot, x.item]))
       for (const b of buildGear) bySlot.set(b.slot, b.item)
+      // Your off-hand can't stay beside the build's two-handed weapon, nor your
+      // two-handed weapon beside the build's off-hand.
+      const [main, off] = ['Weapon 1', 'Weapon 2'].map(slot => buildGear.some(b => b.slot === slot))
+      if (main !== off && fillsBothHands(pobCategory(bySlot.get('Weapon 1')), pobCategory(bySlot.get('Weapon 2')))) bySlot.delete(main ? 'Weapon 2' : 'Weapon 1')
       withBuild = sumDefences(s.character.class, [...[...bySlot.values()].flatMap(itemLines), ...shared], penalty)
     }
 

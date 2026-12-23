@@ -51,7 +51,7 @@ test('a holding falling all week shows under the Falling chip and in Ctrl+Space'
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   // The tab picker on a first read; the Holdings view when tabs are picked.
   const page = overlay.page
   let panelId = ''
