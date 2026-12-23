@@ -698,14 +698,14 @@
       "commentRequired": false
     }
   ],
-  "docsEditPermissions": "all",
-  "docsAllowedUsers": [],
   "releaseSettings": {
     "generateDistinctFiles": true,
     "releaseNotesPath": "release-notes"
   },
   "worktreeByDefault": false,
   "orchestratorApprovesPlans": false,
+  "smallTicketsLowEffort": true,
+  "proposedVsBuilt": false,
   "designKit": [],
   "operatorMerge": "off",
   "ticketPlacement": "ask",
@@ -805,6 +805,8 @@
       "runMode": "current"
     }
   ],
+  "docsEditPermissions": "all",
+  "docsAllowedUsers": [],
   "proposedColumnMigrated": true,
   "modelPolicyMigrated": true
 }
