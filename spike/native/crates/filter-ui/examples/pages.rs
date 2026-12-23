@@ -80,6 +80,9 @@ const RULES: &[Shot] = &[
     ("always-menu", &[Right(400., 200.)]),
     ("style", &[Click(5., 400.), Go(Tab::Style, Loot::AlwaysOn)]),
     ("style-moved", &[Set(some_look)]),
+    ("legend", &[Go(Tab::Legend, Loot::AlwaysOn)]),
+    ("legend-uniques", &[Click(150., 72.)]),
+    ("legend-rares", &[Click(650., 72.)]),
 ];
 /// One of every kind of condition, one off, one that can't be read.
 fn some_rules(c: &mut Config) {
