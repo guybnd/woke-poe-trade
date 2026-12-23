@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1139
 title: 'Bug hunt 23 Dec: whole app, everything since 13 Dec'
-status: Ready
+status: Done
 priority: High
 effort: None
 assignee: unassigned
@@ -47,8 +47,20 @@ history:
     to: Ready
     user: Agent
     date: '2026-12-23T05:28:12.076Z'
+  - type: comment
+    user: Agent
+    comment: 'Merged as PRs 1845, 1854 and 1860.'
+    date: '2026-12-23T05:29:01.382Z'
+    completionComment: true
+    id: c-2026-12-23t05-29-01-382z
+  - type: status_change
+    from: Ready
+    to: Done
+    user: Agent
+    date: '2026-12-23T05:29:01.382Z'
 implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1860'
 needsAction: null
+reviewState: null
 ---
 Guy picked this on the Big tasks page (https://claude.ai/artifact/TxbQDTY7pmn886HBkoxGkH, section 1).
 
