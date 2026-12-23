@@ -9,7 +9,7 @@
 // it, doesn't count: chat while AFK doesn't keep a night going, 15 minutes AFK
 // ends it, and a shorter AFK is left out of the night's time.
 import { lineTime } from '../campaign/log-tail'
-import { actFromAreaId, isTownLike, parseLogLine, slainName } from '../campaign/log-parse'
+import { actFromAreaId, isTownLike, parseLogLine } from '../campaign/log-parse'
 import { isBossArea } from '../shared/boss-areas'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
@@ -18,9 +18,6 @@ import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { MyChar, isGameStart } from './my-char'
 
 export const NIGHT_GAP_MS = 15 * 60_000
-const OPENING = '***** LOG FILE OPENING *****'
-const AFK_ON = /\] : AFK mode is now ON/
-const AFK_OFF = /\] : AFK mode is now OFF/
 // Nights kept on disk.
 export const MAX_NIGHTS = 20
 
@@ -126,7 +123,8 @@ export class NightTracker {
       this.me = undefined
       if (this.draft) this.draft.me = undefined
     }
-    if (line.includes(OPENING)) {
+    const ev = parseLogLine(line)
+    if (ev?.kind === 'opening') {
       // The game closed (a crash, a restart): the night ends there only if
       // nothing comes for NIGHT_GAP_MS. Back sooner, it goes on, and the time
       // closed is a stretch outside any map.
@@ -141,19 +139,18 @@ export class NightTracker {
     if (this.draft && at - this.draft.lastAt >= NIGHT_GAP_MS) this.finish()
     this.openedAt = null
     const d = this.draft
-    if (d && AFK_ON.test(line)) {
+    if (d && ev?.kind === 'afk' && ev.on) {
       if (d.afkAt == null) {
         d.afkAt = at
         d.lastAt = Math.max(d.lastAt, at)
       }
       return
     }
-    const ev = parseLogLine(line)
     // AFK ends with its OFF line or a zone change; other lines (chat) don't
     // keep the night going meanwhile.
     let away = false
     if (d?.afkAt != null) {
-      if (AFK_OFF.test(line) || ev?.kind === 'area') {
+      if (ev?.kind === 'afk' || ev?.kind === 'area') {
         if (at > d.afkAt) (d.afk ??= []).push([d.afkAt, at])
         d.afkAt = undefined
       } else away = true
@@ -179,10 +176,9 @@ export class NightTracker {
       }
     } else if (ev?.kind === 'level' && this.draft) {
       if (this.isMe(this.draft, ev.charName)) (this.draft.levels ??= []).push({ char: ev.charName, level: ev.level, mine: true })
-    } else if (!ev && this.draft) {
+    } else if (ev?.kind === 'death' && this.draft) {
       const seg = this.draft.segs[this.draft.segs.length - 1]
-      const slain = slainName(line)
-      if (seg && slain && this.isMe(this.draft, slain)) this.draft.deaths.push({ at, key: seg.key })
+      if (seg && this.isMe(this.draft, ev.charName)) this.draft.deaths.push({ at, key: seg.key })
     }
     if (this.draft && !away) this.draft.lastAt = Math.max(this.draft.lastAt, at)
   }

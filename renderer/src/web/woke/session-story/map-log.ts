@@ -5,7 +5,7 @@
 // death or level-up decides (my-char.ts), kept between runs. Kills, XP and
 // loot aren't logged.
 import { lineTime } from '../campaign/log-tail'
-import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
+import { parseLogLine, speakerOf } from '../campaign/log-parse'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
 import { MapRuns } from '../shared/map-runs'
@@ -22,8 +22,6 @@ import type { MapRecord } from '../shared/map-history'
 // reads them too).
 export { MAX_MAPS, isMapRecord, keepMap } from '../shared/map-history'
 export type { MapRecord }
-
-const OPENING = '***** LOG FILE OPENING *****'
 
 // Maps the "faster than usual" figure averages over.
 export const USUAL_OF = 10
@@ -119,7 +117,8 @@ export class MapLog {
     // ended with the last line, not whenever the next one comes.
     if (this.lastAt && at - this.lastAt >= NIGHT_GAP_MS) this.finish(this.lastAt)
     if (isGameStart(line)) this.who.start()
-    if (line.includes(OPENING)) {
+    const ev = parseLogLine(line)
+    if (ev?.kind === 'opening') {
       // The game closed (a crash, a restart): the stretch inside ends with the
       // last line, but the map goes on if you're back in it soon (the same
       // instance is the same run; a long gap or another map ends it).
@@ -128,7 +127,6 @@ export class MapLog {
       return
     }
     this.lastAt = Math.max(this.lastAt, at)
-    const ev = parseLogLine(line)
     if (ev?.kind === 'area') {
       this.naming = false
       const step = this.runs.enter(ev.areaId, ev.seed)
@@ -190,9 +188,8 @@ export class MapLog {
       }
       return
     }
-    if (ev) return
-    const slain = slainName(line)
-    if (slain) {
+    if (ev?.kind === 'death') {
+      const slain = ev.charName
       if (!this.isMe(slain)) return
       if (this.char?.name !== slain) this.char = { name: slain, className: null, level: null }
       const cur = this.current
@@ -202,6 +199,7 @@ export class MapLog {
       }
       return
     }
+    if (ev) return
     const speaker = speakerOf(line)
     const npc = speaker && /\[INFO Client \d+\]/.test(line) ? npcOf(speaker) : isMirageLoad(line) ? MIRAGE : null
     if (npc && this.inMap) this.mark(npc)

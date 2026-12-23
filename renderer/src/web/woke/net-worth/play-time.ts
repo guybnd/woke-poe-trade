@@ -46,9 +46,6 @@ export const emptyMarks = (offFrom?: number): PlayMarks => offFrom == null
 // No Client.txt line for this long counts as away from that point on (the PC
 // slept, or you walked off without the game's AFK): Session story's quiet gap.
 export const IDLE_GAP_MS = 15 * 60_000
-const OPENING = '***** LOG FILE OPENING *****'
-const AFK_ON = /\] : AFK mode is now ON/
-const AFK_OFF = /\] : AFK mode is now OFF/
 
 function push (marks: PlayMarks['marks'], at: number, s: PlayState) {
   const last = marks[marks.length - 1]
@@ -77,7 +74,8 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
     if (at == null) continue
     if (lastAt != null && at < lastAt) continue
     if (lastAt != null && at === lastAt && lastLines.includes(line)) continue
-    const opening = line.includes(OPENING)
+    const ev = parseLogLine(line)
+    const opening = ev?.kind === 'opening'
     if (!opening && lastAt != null && at - lastAt >= IDLE_GAP_MS) {
       // Away since the quiet gap began; back with this line, as you were
       // (still AFK or closed if you were).
@@ -90,12 +88,9 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
       if (lastAt != null && lastAt < at) push(marks, lastAt, 'off')
       push(marks, at, 'off')
       here = 'off'
-    } else if (AFK_ON.test(line)) {
-      push(marks, at, 'off')
-    } else if (AFK_OFF.test(line)) {
-      push(marks, at, here)
+    } else if (ev?.kind === 'afk') {
+      push(marks, at, ev.on ? 'off' : here)
     } else {
-      const ev = parseLogLine(line)
       if (ev?.kind === 'area') {
         const from = here
         here = stateOfArea(ev.areaId)
