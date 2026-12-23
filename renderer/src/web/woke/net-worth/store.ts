@@ -24,9 +24,9 @@ import type { Baseline, NetWorthHistory, PricePrefs, StashDiff, StashGain, Stash
 import type { ReaderStatus } from './widget'
 import { markReadSeen, recordRunRead } from './run-store'
 import { kitPrice } from './run-kit'
-import { emptyMarks, feedMarks, marksFrom, marksUntil, playRates, timeIn, trimMarks } from './play-time'
+import { countedShare, emptyMarks, feedMarks, marksFrom, marksUntil, playRates, trimMarks } from './play-time'
 import type { PlayMarks, PlayRates } from './play-time'
-import { countedMs, countsHub, countsOff } from '../shared/rate-time'
+import { countsHub, countsOff } from '../shared/rate-time'
 import { divineDays } from './divine-days'
 import { rateTime } from '../shared/rate-time-now'
 import type { RateTime } from '../shared/rate-time'
@@ -161,13 +161,7 @@ export function ratesAt (now: number, time: RateTime = rateTime(), withInflation
   const at = Math.max(now, led[led.length - 1]?.at ?? 0)
   const m = marksUntil(marks.value, at)
   // Price moves count for the share of a read's stretch whose time counts.
-  // Before the log's first mark is unknown: the known part stands for the
-  // whole stretch, so an overnight move isn't counted in full.
-  const share = (from: number, to: number) => {
-    const a = m.length ? Math.max(from, m[0].at) : from
-    return !marksFromLog.value || !m.length || to <= a ? 1 : countedMs(timeIn(m, a, to), time) / (to - a)
-  }
-  const moves = withInflation ? inflationShared(inflationByRead(led), led, share) : null
+  const moves = withInflation ? inflationShared(inflationByRead(led), led, countedShare(m, marksFromLog.value, time)) : null
   const points = led.map(p => ({ at: p.at, netChaos: readGain(p, moves) }))
   return playRates(points, m, at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
 }

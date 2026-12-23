@@ -1,0 +1,1 @@
+- PoE 2 Net worth: Today, Per hour and Since last sync count items gained and lost only, as in PoE 1. Price changes on what you had are in their own Price moves row. Syncs saved before this keep their place on the chart but count as neither a gain nor a loss.

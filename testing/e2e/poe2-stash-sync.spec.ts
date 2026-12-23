@@ -152,6 +152,11 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await expect(since.locator('[data-poe2-change]').filter({ hasText: '+1 Uncut Skill Gem (Level 13)' })).toHaveCount(1)
   await expect(since.locator('[data-poe2-change]').filter({ hasText: '−2 Inscribed Ultimatum' })).toHaveCount(1)
   await expect(since.locator('[data-poe2-change] [data-item-tip]').first()).toBeVisible()
+  // The sync before was saved without its prices (an older version): what came
+  // and went is listed, but no gain or loss is made up from the two totals.
+  await expect(since.locator('[data-poe2-since-total]')).toHaveCount(0)
+  await expect(panel.locator('[data-poe2-today]')).toHaveCount(0)
+  await expect(panel.locator('[data-poe2-rate-moves]')).toHaveCount(0)
   await expect(panel.locator('[data-poe2-per-hour]')).toContainText('Per hour')
   // Where it is counts priced items only: none here (its rows are in net-worth-poe2-ledger.test.ts).
   await expect(panel.locator('[data-poe2-where-none]')).toBeVisible()
