@@ -404,6 +404,11 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-new-file.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/web/woke/WokeOverlay.vue",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-noapp.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "renderer/src/web/woke/loot-filter/"

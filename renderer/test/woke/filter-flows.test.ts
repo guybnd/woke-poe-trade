@@ -207,19 +207,20 @@ describe('reloading in game', () => {
   describe('the pop-up, with the overlay open', () => {
     beforeEach(() => { setOverlayOpen(true) })
     afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })
+    const popupName = () => newFilePopup.value?.name
 
     it('shows at each Save + reload until "I\'ve done it", which loads the filter', async () => {
       host.reportCreated = true
       const { store } = await opened()
       await store.save()
-      expect(newFilePopup.value?.name).toBe('NeverSink (woke)')
+      expect(popupName()).toBe('NeverSink (woke)')
       // Later: closed until the next save.
       newFilePopup.value = null
       host.reportCreated = false
       await store.save({ auto: true })
       expect(newFilePopup.value).toBeNull()
       await store.save({ reloadNow: true })
-      expect(newFilePopup.value?.name).toBe('NeverSink (woke)')
+      expect(popupName()).toBe('NeverSink (woke)')
       expect(sent.chat).toEqual([])
       newFilePopup.value!.done()
       expect(newFilePopup.value).toBeNull()

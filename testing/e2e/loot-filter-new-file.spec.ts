@@ -1,6 +1,8 @@
 // The first save of a filter while the game runs (Guy, 2026-12-23): the game
 // can't load a file it hasn't listed, so a pop-up gives the steps in its
 // options. It shows at each save until "I've done it", which loads the filter.
+import fs from 'fs'
+import path from 'path'
 import { test, expect, tempDir } from './harness'
 import type { FakeApp, Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
@@ -46,7 +48,15 @@ test('PoE 1: the first save says how to reload the game\'s filter list', async (
 })
 
 test('PoE 2: the first save says how to reload the game\'s filter list', async ({ overlay, fakeApp }) => {
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
-  await firstSave(overlay, fakeApp, 'Path of Exile 2')
+  // PoE 2 has its own settings, on the game's own folder: there while it runs.
+  const folder = path.join(fakeApp.opts.userData, 'Documents', 'My Games', 'Path of Exile 2')
+  fs.rmSync(folder, { recursive: true, force: true })
+  fs.mkdirSync(folder, { recursive: true })
+  try {
+    await routePoe2(overlay)
+    await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [widget()] })
+    await firstSave(overlay, fakeApp, 'Path of Exile 2')
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
 })
