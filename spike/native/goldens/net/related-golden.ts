@@ -5,7 +5,7 @@
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
-import { createRenderer, defineComponent, h, nextTick } from 'vue'
+import { createRenderer, defineComponent, h, nextTick, ssrContextKey } from 'vue'
 import { parseClipboard, type ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
 import RelatedItems from '@/web/price-check/related-items/RelatedItems.vue'
@@ -32,6 +32,8 @@ function listOf (item: ParsedItem) {
       return () => h('div')
     }
   }))
+  // Vitest compiles components for a server, and those ask for its context.
+  running.provide(ssrContextKey, {})
   running.mount({})
   return { state, stop: () => running.unmount() }
 }
