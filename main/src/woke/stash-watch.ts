@@ -2,8 +2,8 @@
 // on the wrong slots: a click (swapping tabs, moving items), a scroll (Ctrl +
 // scroll swaps tabs), or any key but a modifier (panel keys can be rebound, so
 // no fixed list covers closing the stash). Listens only while outlines show.
-import { uIOhook, UiohookKey } from 'uiohook-napi'
-import type { UiohookKeyboardEvent } from 'uiohook-napi'
+import { uIOhook, UiohookKey } from '../../native/uiohook'
+import type { UiohookKeyboardEvent } from '../../native/uiohook'
 
 const MODIFIERS = new Set<number>([
   UiohookKey.Ctrl, UiohookKey.CtrlRight,

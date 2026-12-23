@@ -1,5 +1,5 @@
 import { screen, globalShortcut } from 'electron'
-import { uIOhook, UiohookKey, UiohookWheelEvent } from 'uiohook-napi'
+import { uIOhook, UiohookKey, UiohookWheelEvent } from '../../native/uiohook'
 import { noteHotkeyFailures } from '../woke/hotkey-failures'
 import { pickActions } from './pick-actions'
 import { makeRepeatGuard } from './repeat-guard'

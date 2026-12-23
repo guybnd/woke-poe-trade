@@ -1,4 +1,4 @@
-import { uIOhook, UiohookKey } from 'uiohook-napi'
+import { uIOhook, UiohookKey } from '../../native/uiohook'
 
 // woke: 3.30 copies nothing on Ctrl+Alt+C, so copying an item while the
 // player holds Alt (an "Alt + D" price check, the loot filter's Alt+F) lets go

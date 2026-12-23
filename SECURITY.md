@@ -12,7 +12,7 @@ Woke PoE Trade is an overlay for Path of Exile 1, built on [Awakened PoE Trade](
 
 | What | Why | Where in the code |
 | --- | --- | --- |
-| Global keyboard hook (libuiohook) | Your hotkeys, and knowing when keys are idle | `main/src/shortcuts/` |
+| Global keyboard hook (libuiohook) | Your hotkeys, and knowing when keys are idle | `main/src/shortcuts/`, `main/native/uiohook/` |
 | Simulated key presses | Ctrl+C to copy an item for a price check; pasting a stash search or chat command after you press a key or click. Never the mouse, never more than one in-game action per press | `main/src/shortcuts/text-box.ts`, `Shortcuts.ts` |
 | Clipboard | Reading the copied item; it puts your clipboard back afterwards | `main/src/shortcuts/HostClipboard.ts` |
 | Screenshots of the game window | Map, essence and stash scans, processed locally (OpenCV/Tesseract) | `main/src/vision/`, `main/src/woke/*-scan*` |
