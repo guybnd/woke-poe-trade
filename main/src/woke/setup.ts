@@ -132,19 +132,22 @@ export function initSetup (appUpdater: AppUpdater) {
   })
   registerWokeHandler('setup-open', async () => { openSetupWindow(); return true })
   registerWokeHandler('app-restart', async () => { restartApp(); return true })
-  // The setup window's Game step: start again for the game picked there, with
-  // setup open again on it.
-  registerWokeHandler('setup-restart', async () => { restartApp(['--setup']); return true })
   registerWokeHandler('update-check', async () => await appUpdater.checkNow())
   // Going back to the previous release (Settings › About).
   registerWokeHandler('rollback-state', async () => await appUpdater.rollbackState())
   registerWokeHandler('rollback-start', async () => appUpdater.startRollback())
   registerWokeHandler('rollback-cancel', async () => appUpdater.cancelRollback())
   registerWokeHandler('rollback-undo-skip', async () => appUpdater.undoSkip())
-  registerWokeHandler('setup-finish', async () => {
-    setAppPrefs({ wizardShown: true })
+  registerWokeHandler('setup-finish', async (args: { game?: unknown } | null | undefined) => {
+    // The game setup was for. When the app runs for the other one it starts
+    // again; lastGame has Automatic pick it too.
+    const game = isGame(args?.game) ? args.game : activeGame()
+    setAppPrefs({ wizardShown: true, lastGame: game })
     // Let the reply reach the page before it goes away.
-    setTimeout(() => { if (win && !win.isDestroyed()) win.close() }, 50)
+    setTimeout(() => {
+      if (win && !win.isDestroyed()) win.close()
+      if (game !== activeGame()) restartApp()
+    }, 50)
     return true
   })
 

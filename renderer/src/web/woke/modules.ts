@@ -326,6 +326,14 @@ function presetOff (preset: Preset): string[] {
     : [...MODULES, ...hiddenByGame].filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
 }
 
+// The preset whose tools are the ones switched on, if any. A list also names
+// tools this game doesn't have (Mapper's Atlas strategies in PoE 2): those
+// don't count.
+export function activePreset (off: readonly string[], presets: readonly Preset[]): Preset | undefined {
+  const listed = MODULES.filter(m => m.group !== 'apt' && !m.optIn).map(m => m.id)
+  return presets.find(p => listed.every(id => (p.on === 'all' || p.on.includes(id)) === !off.includes(id)))
+}
+
 export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, preset: Preset) {
   // Kept as they are: APT features, and modules not listed in this game
   // (game.ts), so a preset picked in PoE 2 leaves PoE 1's tools alone.
@@ -333,10 +341,9 @@ export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, p
   config.woke.off = [...kept, ...presetOff(preset)]
 }
 
-// A fresh config starts on this preset (veteran critique, Guy's pick C2,
-// 2026-11-25): setup's "Which tools do you want?" opens on it, and so does
+// A fresh config starts on this preset (Guy, 2026-12-23; Mapper before): setup's "Which tools do you want?" opens on it, and so does
 // anyone who skips setup. Configs that already have a module choice keep it.
-export const FIRST_PRESET = 'mapper'
+export const FIRST_PRESET = 'everything'
 
 export function setModuleOn (config: ConfigLike & { woke: WokeModulesConfig }, id: string, on: boolean) {
   const off = config.woke.off.filter(x => x !== id)
