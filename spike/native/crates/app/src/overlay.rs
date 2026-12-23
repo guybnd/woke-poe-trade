@@ -393,7 +393,7 @@ impl Overlay {
         self.show(Shown::Window(checked), events, pressed, copied, window);
         self.stand(cx);
         if focus { platform::send(Cmd::OpenOverlay) } else if self.pinned {
-            platform::send(Cmd::Zone(Some(self.area(right))));
+            platform::send(Cmd::Zone(Some(self.ground(right))));
         } else {
             platform::send(Cmd::Track { from: at, area: self.reach(right, at.0), close_px: 40. * self.scale as f64, hold: Hold::Ctrl });
         }
@@ -503,7 +503,7 @@ impl Overlay {
         platform::send(Cmd::StopTrack);
         // Unpinned by a click the overlay is in use, so the game taking focus back closes it.
         (self.used, self.hovered) = (!on || self.used, true);
-        platform::send(Cmd::Zone(on.then(|| self.area(right))));
+        platform::send(Cmd::Zone(on.then(|| self.ground(right))));
         cx.notify();
     }
     /// Resting the mouse on a pinned window hands it the mouse; leaving gives it back.
@@ -617,14 +617,14 @@ impl Render for Overlay {
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.
-                if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { panel, .. }), .. }) = &this.open {
+                if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.shut(cx)))
             .children(self.open.as_ref().map(|o| {
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
-                        let (f, drawn) = (self.standing(*right), self.drawn.clone());
+                        let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
                         let half = CIRCLE / 2.;
                         // On the checked item, under the window, while the overlay has the mouse.
                         let circle = self.active.then(|| {
@@ -637,8 +637,10 @@ impl Render for Overlay {
                         // The list towards the screen's middle, and with a dragged window.
                         let beside = if f.right { f.left as f32 - SIDE_WIDTH } else { (f.left + f.width) as f32 };
                         div().absolute().size_full().children(circle)
-                            .child(stand(f.left as f32).w(px(f.width as f32)).when(self.place.is_none(), |d| d.bottom_0())
-                                .child(view.draw()).child(canvas(move |b, _, _| drawn.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
+                            .child(stand(f.left as f32).w(px(f.width as f32))
+                                .child(view.draw()).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
+                                    w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
+                                }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
                             .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH)).child(s)))
                     }
                     Shown::Card { card, mouse, size, .. } => {

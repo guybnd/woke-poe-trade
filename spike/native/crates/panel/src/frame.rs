@@ -18,10 +18,11 @@ use woke_ui::art::{self, Set};
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, picture, shaded, tip};
 
-pub const WIDTH: f32 = 460.;
+/// 28.75rem, and the 11 the art's frame keeps clear inside each side.
+pub const WIDTH: f32 = 482.;
 pub(crate) const TITLE: f32 = 40.;
-/// Between the window's edge and what's in it: the frame, then the padding.
-pub(crate) const SIDES: f32 = 2. * (11. + 16.);
+/// Between the window's edge and what's in it: the border, the frame, then the padding.
+pub(crate) const SIDES: f32 = 2. * (1. + 11. + 16.);
 
 /// What a mouse button went down on, to drag.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -46,8 +47,10 @@ enum Open { Look, League }
 
 pub struct Frame {
     pub width: f32,
-    /// Moved off its side of the screen: how high it may be. It is as high as its content.
+    /// How high it may be; without one, as high as the room it is in. It is as high as its content.
     pub tall: Option<f32>,
+    /// The player dragged it off its side of the screen.
+    pub moved: bool,
     /// A drag began here, so the button coming up isn't a click.
     pub dragged: bool,
     pub banner: Option<Banner>,
@@ -81,7 +84,7 @@ impl Frame {
     /// `kept`: this game's own folder.
     pub fn new(poe2: bool, kept: &Path) -> Frame {
         Frame {
-            width: WIDTH, tall: None, dragged: false, banner: None, pin_key: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
             at: Rc::default(), allowance_at: Rc::default(), allowance_open: false, tick: None,
         }
     }
@@ -102,8 +105,8 @@ impl Frame {
             "look" => self.open = Some(Open::Look),
             "league" => self.open = Some(Open::League),
             "allowance" => self.allowance_open = true,
-            "wide" => (self.width, self.tall) = (640., Some(700.)),
-            "moved" => self.tall = Some(700.),
+            "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
+            "moved" => (self.tall, self.moved) = (Some(700.), true),
             "loading" => self.banner = Some(Banner::Loading),
             "failed" => self.banner = Some(Banner::Failed),
             "stale" => self.banner = Some(Banner::Stale),
@@ -151,14 +154,14 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let allowance = allowance_bar(this.frame(), cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();
-    let (set, moved, open, has_leagues) = (f.look, f.tall.is_some(), f.open, !f.leagues.is_empty());
+    let (set, moved, open, has_leagues) = (f.look, f.moved, f.open, !f.leagues.is_empty());
     let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
     let pin_help = f.pin_key.as_ref().map_or(pin_help.to_string(), |k| format!("{pin_help} ({k})"));
     let (name, hint) = title(&league);
     let title_width = text_width(&name, LG, window);
     let at = f.at.clone();
     let close = if set == Set::Poe2 { 14. } else { 10. };
-    div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
+    div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
         .bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
         .child(canvas(move |b, w, cx| if at.replace(b) != b { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
             if let Some(stone) = set.get("stone") {
@@ -167,7 +170,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             }
         }).absolute().top_0().left_0().size_full())
         .children(banners)
-        .child(div().id("scroll").relative().min_h_0().map(|d| if moved { d.flex_initial() } else { d.flex_1() }).overflow_y_scroll().track_scroll(scroll).child(content))
+        .child(div().id("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {
             if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

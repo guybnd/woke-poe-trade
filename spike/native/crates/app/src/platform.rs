@@ -237,7 +237,8 @@ fn command(c: Cmd) {
         }
         Cmd::Zone(zone) => {
             let on = zone.is_some();
-            with(|s| { s.zone = zone; s.in_zone = false });
+            // One that only changed its size keeps the mouse it has.
+            with(|s| { s.in_zone &= on && s.zone.is_some(); s.zone = zone });
             if on { hook_mouse() } else { unhook_mouse() }
         }
         Cmd::StopTrack => stop_track(),

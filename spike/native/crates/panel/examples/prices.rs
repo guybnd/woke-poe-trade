@@ -309,7 +309,7 @@ impl Render for Stage {
         }).collect();
         let ground = div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter");
         if self.inside {
-            ground.child(div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(27.)).py(px(12.)).children(parts))
+            ground.child(div().w(px(woke_panel::WIDTH)).h_full().overflow_hidden().bg(PANEL_SOLID).px(px(28.)).py(px(12.)).children(parts))
         } else {
             ground.p(px(20.)).flex().flex_wrap().items_start().content_start().gap(px(24.)).children(parts)
         }
@@ -405,7 +405,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
 
     // The held search's card and the stack line.
     let shop = (one.clone(), two.clone());
-    add("held", (460., 780.), 60, Box::new(move |_, cx| {
+    add("held", (woke_panel::WIDTH, 780.), 60, Box::new(move |_, cx| {
         let (one, two) = &shop;
         let mut parts = vec![];
         for (shop, text, need) in [(one, own("Orb of Annulment", "14/20"), 14.), (one, one.item("card-the-doctor"), 2.), (one, one.item("currency-chaos"), 1.), (two, own("Orb of Alchemy", "12/20"), 12.), (two, own("Exalted Orb", "20/20"), 20.)] {
@@ -416,7 +416,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         (parts, true)
     }));
     let (shop, dir) = (one.clone(), kept.clone());
-    add("held-unid", (460., 330.), 60, Box::new(move |_, cx| {
+    add("held-unid", (woke_panel::WIDTH, 330.), 60, Box::new(move |_, cx| {
         let mut parts = vec![];
         for quoted in [false, true] {
             let mut about = shop.about(Site::Empty, &shop.item("unique-watchers-eye"));
@@ -462,7 +462,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         }));
     }
     let (shop, dir) = (one.clone(), kept.clone());
-    add("mark-states", (460., 480.), 60, Box::new(move |_, cx| {
+    add("mark-states", (woke_panel::WIDTH, 480.), 60, Box::new(move |_, cx| {
         let mut parts = vec![];
         for (item, times, fits) in [("unique-headhunter", 1.02, true), ("unique-headhunter", 0.6, true), ("unique-headhunter", 1., false), ("rare-ring", 1., true)] {
             let about = shop.about(Site::Empty, &shop.item(item));
@@ -493,7 +493,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     ];
     for (name, poe2, text, ask, site, side, wait, high) in bulks {
         let shop = if poe2 { two.clone() } else { one.clone() };
-        add(name, (460., high), wait, Box::new(move |_, cx| {
+        add(name, (woke_panel::WIDTH, high), wait, Box::new(move |_, cx| {
             let about = shop.about(site, &text);
             let table = cx.new(|cx| BulkTable::new(about, ask.clone(), false, cx));
             if let Some(side) = side {
@@ -534,7 +534,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-nightmare-mods", false, map("map-nightmare-330"), Site::Offers, &["map=fold"]),
         ("map-nightmare-grid", false, map("map-nightmare-330"), Site::Offers, &["map=grid"]),
         ("map-nightmare-vaults", false, map("map-nightmare-330"), Site::Offers, &["map=vaults"]),
-        ("map-valdo", false, map("map-valdo"), Site::Valdo, &["map=not=Flask Charges", "map=bad=Suppress"]),
+        ("map-valdo", false, map("map-valdo"), Site::Valdo, &["map=not=Flask Charges", "map=bad=Suppress", "map=want=The Feared", "search"]),
         ("map-valdo-reward", false, map("map-valdo-void"), Site::Offers, &["map=reward=head"]),
         ("map-poe2-waystone", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &[]),
         ("map-poe2-bad", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=bad=less Recovery"]),
@@ -578,7 +578,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     ];
     for (name, poe2, text, site, steps) in whole.into_iter().chain(chips) {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
-        add(name, (500., 900.), 700, Box::new(move |w, cx| {
+        add(name, (woke_panel::WIDTH + 40., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
@@ -704,7 +704,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     ];
     for (name, poe2, item, right) in windows {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
-        add(name, (800., 900.), 2500, Box::new(move |_, cx| {
+        add(name, (822., 900.), 2500, Box::new(move |_, cx| {
             let about = made(&shop, item);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&about.data, &tables, &about.item, &Options::new(&about.league)).unwrap();

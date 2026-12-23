@@ -244,6 +244,8 @@ impl Panel {
     }
 
     /// Another preset: its splits fold, and the mods added by hand go along.
+    /// Only the look with preset tabs calls this; the default one hides them.
+    #[allow(dead_code)]
     pub(crate) fn switch_preset(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.presets.active == id { return }
         self.act(|p| p.leave());

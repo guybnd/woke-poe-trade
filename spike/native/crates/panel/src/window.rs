@@ -25,7 +25,6 @@ impl Render for Panel {
         self.tour_turn();
         let head = self.header(window, cx);
         let mods = self.mods(window, cx);
-        let added = self.added(window, cx);
         let maps = self.map_strips(window, cx);
         let search = self.search_row(cx);
         let results = self.results(window, cx);
@@ -46,7 +45,7 @@ impl Render for Panel {
                 .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
-                    .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)).child(added))
+                    .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(tabs).children(results.filter(|_| !self.on_flip())).children(self.bulk()).children(self.warrant_hint()).children(self.stack_line()));
         shell(self, &scroll, rate, mark, content, note, window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) || this.shut_swap(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))

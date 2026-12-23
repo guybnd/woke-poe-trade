@@ -38,13 +38,24 @@ impl Overlay {
         let real = |v: f64| (v * scale) as i32;
         Rect { x: self.rect.x + real(f.left), y: self.rect.y + real(f.top), w: real(f.width), h: real(f.tallest(self.screen())) }
     }
+    /// The window as it is drawn, which on a short check is less.
+    pub(super) fn ground(&self, right: bool) -> Rect {
+        let drawn = (f32::from(self.drawn.get().size.height) * self.scale) as i32;
+        let area = self.area(right);
+        Rect { h: if drawn > 0 { drawn.min(area.h) } else { area.h }, ..area }
+    }
+    /// A pinned window grew or shrank with its content: the mouse is felt on it alone.
+    pub(super) fn redrawn(&mut self) {
+        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
+        if self.pinned { platform::send(Cmd::Zone(Some(self.ground(*right)))) }
+    }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
         let (view, f) = (view.clone(), self.standing(*right));
-        let tall = self.place.is_some().then(|| f.tallest(self.screen()) as f32);
+        let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key) = (self.banner(), self.pin_key.clone());
-        view.frame(cx, |v| { (v.width, v.tall, v.banner, v.pin_key) = (f.width as f32, tall, banner, key) });
+        view.frame(cx, |v| { (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
         cx.notify();
     }
 
@@ -85,8 +96,7 @@ impl Overlay {
     fn placed_window(&mut self, cx: &mut Context<Self>) {
         save(FILE, &self.place);
         self.stand(cx);
-        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
-        if self.pinned { platform::send(Cmd::Zone(Some(self.area(*right)))) }
+        self.redrawn();
     }
     /// Hears the mouse everywhere while the window is dragged: it leaves the window's own ground.
     pub(super) fn drag_ears(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
