@@ -1,0 +1,1 @@
+- Data updates: tooltip keywords and the PoE 2 loot filter's day-one prices now use new data as soon as it's downloaded, without a restart.

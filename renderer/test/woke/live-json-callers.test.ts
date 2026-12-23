@@ -283,7 +283,7 @@ describe('a failed read with a readable body (an error page as JSON) is a failur
 
 describe('readers that kept the old file when newer data arrived', () => {
   // The app's own file, and the download's changed copy of it.
-  const download = (file: string, change: (data: any) => void) => {
+  const download = (file: string, change: (data: { k: Record<string, [string, string]>, p: Array<[string, string]>, items: Array<[string, string, string, number]> }) => void) => {
     const own = globalThis.fetch
     vi.stubGlobal('fetch', async (url: string) => {
       const res = await own(url)
