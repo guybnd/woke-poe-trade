@@ -714,6 +714,13 @@
    "renderer/src/web/woke/market/db.ts",
    "renderer/src/web/woke/net-worth/"
   ],
+  "net-worth-default.spec.ts": [
+   "main/src/woke/app-prefs.ts",
+   "main/src/woke/personal/",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/personal.ts",
+   "renderer/src/web/woke/switchboard/"
+   ],
   "new-defaults.spec.ts": [
    "main/src/shortcuts/",
    "renderer/src/parser/",

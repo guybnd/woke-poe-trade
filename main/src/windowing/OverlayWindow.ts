@@ -45,6 +45,8 @@ export class OverlayWindow {
   public wasUsedRecently = true
   // woke: the overlay page loaded again (a reload): what it registered is gone.
   public onPageReload?: () => void
+  // woke: the overlay is about to take the keyboard from the game.
+  public beforeOpen?: () => void
   private window?: BrowserWindow
   private overlayKey: string = 'Shift + Space'
   private isOverlayKeyUsed = false
@@ -171,6 +173,7 @@ export class OverlayWindow {
 
   assertOverlayActive = () => {
     noteOverlayUse()
+    this.beforeOpen?.()
     this.why = 'overlay opened'
     this.isMouseTaken = false
     if (this.isCardActive) {

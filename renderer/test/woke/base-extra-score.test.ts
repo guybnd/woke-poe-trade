@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
-import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, gearClasses, idRareParts, normalizeWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, gearClasses, idRareParts, normalizeWeights, stepFor, stepOf, weightOf, withLine } from '@/web/woke/loot-filter/weights'
 import type { BaseRow, WeightItem, WeightSettings } from '@/web/woke/loot-filter/weights'
 import { factsOf, itemOf, points, samplePile } from '@/web/woke/loot-filter/weight-samples'
 import { setExtra, setWeightRank, stepExtra } from '@/web/woke/loot-filter/weight-rank'
@@ -52,7 +52,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     it('adds its points to the score, and only on that base', () => {
       const w = on({ [B.strong]: 10 })
       const pts = (extra: Record<string, number>, name: string) => points(weightOf(itemOf(rowOf(extra, name), {}), w.mult))
-      expect(pts(w.extra!, B.strong) - pts({}, B.strong)).toBeCloseTo(10, 1)
+      expect(pts(w.extra!, B.strong) - pts({}, B.strong)).toBeCloseTo(10)
       expect(pts(w.extra!, B.plain)).toBeCloseTo(pts({}, B.plain))
     })
 
@@ -100,6 +100,29 @@ for (const game of ['poe1', 'poe2'] as const) {
       }
     })
 
+    // Guy's Fix, 2026-12-24: rows and lines are kept to 4 digits, so an exact hit
+    // read a hair under. Defaults, no extra scores; mostly PoE 2.
+    it('a default drop that adds up to exactly a line reaches it, on the card and in the filter', () => {
+      const w = on({})
+      const rows = filterBases(parseFilter(SEMI))
+      let under = 0
+      for (const level of [0, 1, 2, 3, 4, 5, 6]) {
+        const ws = { ...withLine(w, level), level }
+        const lines = [ws.need, ...ws.loud]
+        for (const { it } of samplePile(rows, 700, 23)) {
+          const score = weightOf(it, ws.mult)
+          lines.forEach((line, i) => {
+            const off = points(score) - points(line)
+            if (Math.abs(off) > 0.04) return
+            if (off < 0) under++
+            expect(stepOf(score, ws.need, ws.loud), `level ${level} ${JSON.stringify(it)}`).toBeGreaterThanOrEqual(i + 1)
+          })
+        }
+        check(w, level)
+      }
+      if (game === 'poe2') expect(under).toBeGreaterThan(0)
+    })
+
     it('a whole class: every base in it, on top of a base\'s own', () => {
       const cls = 'One Hand Maces'
       const names = filterBases(parseFilter(SEMI)).filter(b => b.cls === cls).map(b => b.name)
@@ -129,8 +152,8 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(w.extra![B.strong]).toBe(10)
       const it0 = itemOf(rowOf(w.extra!, B.strong), {})
       const bare: WeightItem = { ...it0, extra: undefined }
-      expect(tryDrop(w, 3, it0).pts - tryDrop(w, 3, bare).pts).toBeCloseTo(10, 1)
-      expect(points(idRareParts(it0, 2, w.mult).weight) - points(idRareParts(bare, 2, w.mult).weight)).toBeCloseTo(10, 1)
+      expect(tryDrop(w, 3, it0).pts - tryDrop(w, 3, bare).pts).toBeCloseTo(10)
+      expect(points(idRareParts(it0, 2, w.mult).weight) - points(idRareParts(bare, 2, w.mult).weight)).toBeCloseTo(10)
       setExtra(config, [B.plain], 0)
       expect(w.extra).toEqual({ [B.strong]: 10 })
       setExtra(config, [B.strong], 500)

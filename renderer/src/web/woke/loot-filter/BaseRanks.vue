@@ -79,7 +79,7 @@
         <div :class="$style.head">
           <img v-if="headArt" :src="headArt" alt="" :class="$style.headArt">
           <span :class="$style.title">{{ title }}</span>
-          <span class="w-faint text-xs">{{ viewBases.length }}</span>
+          <span class="w-faint text-xs">{{ viewBases.length }} bases</span>
           <span style="flex: 1;" />
           <span v-if="!scored && extraAsked" class="w-dim text-xs" data-goto-spot="base-extra">Extra scores need Rare gear's score on</span>
           <span v-if="scored && scopeCls.length" :class="$style.clsExtra" data-class-extra data-goto-spot="base-extra">
@@ -91,8 +91,16 @@
             <button v-for="v in LEVELS" :key="v" type="button" :aria-pressed="lvl === v" title="Drop level" @click="lvl = v">{{ v ? `${v}+` : 'All' }}</button>
           </span>
         </div>
-        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows
+        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="{ '--ranks': rankCols, ...(brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}) }" data-base-rows
           @mousedown="onBoxStart">
+          <div v-if="shownRows.some(r => r.kind === 'base')" :class="[$style.row, $style.colHead]" data-base-columns>
+            <span /><span>Base</span>
+            <span :class="$style.lvl" title="Drop level: the lowest area level it drops in">Level</span>
+            <span />
+            <span style="text-align: center;" title="In your Build">Build</span>
+            <span style="text-align: right;"><span v-if="scored" title="Extra score in points, on top of the rank">Extra</span></span>
+            <span :class="$style.rankHead" title="Its rank in the filter">Rank</span>
+          </div>
           <template v-for="r in shownRows" :key="r.id">
             <div v-if="r.kind === 'group'" role="button" tabindex="0" :class="[$style.row, $style.group]" :aria-expanded="openGroups.has(r.key)" :data-group="r.key"
               @click="toggleSet(openGroups, r.key)" @keydown.enter.prevent="toggleSet(openGroups, r.key)">
@@ -123,7 +131,7 @@
                 <RankGlyph glyph="pob" :colour="inBuild.has(r.base) ? '#7fd6a4' : '#5a5040'" />
               </button>
               <span v-if="scored" :class="[$style.extra, extraOf(r.base) > 0 && $style.up, extraOf(r.base) < 0 && $style.down, !extraOf(r.base) && $style.noExtra]" data-row-extra @click.stop @mousedown.stop>
-                <ClickNum :value="extraOf(r.base)" signed clearable :always="picked.length > 1 && picked.includes(r.base)" :step="1" :label="`Extra score for ${r.base}`" title="Extra score, on top of the rank" @set="n => setExtra(config, picked.includes(r.base) ? picked : [r.base], n)" @clear="setExtra(config, picked.includes(r.base) ? picked : [r.base], 0)" />
+                <ClickNum :value="extraOf(r.base)" signed clearable :always="picked.length > 1 && picked.includes(r.base)" :step="1" :label="`Extra score for ${r.base}`" title="Extra score, on top of the rank" :style="{ width: `${String(extraOf(r.base)).length + 0.3}ch` }" @set="n => setExtra(config, picked.includes(r.base) ? picked : [r.base], n)" @clear="setExtra(config, picked.includes(r.base) ? picked : [r.base], 0)" />
               </span>
               <span v-else />
               <span class="w-seg" :class="$style.choices" @click.stop>
@@ -340,6 +348,9 @@ const rows = computed<Row[]>(() => {
 const cap = ref(300)
 watch([slot, kind, rf, search, def, lvl], () => { cap.value = 300 })
 const shownRows = computed(() => rows.value.slice(0, cap.value))
+// The most rank buttons a listed base has (exotic ones have more), so every
+// row's columns line up (Guy 2026-12-24) and stay put as groups unfold.
+const rankCols = computed(() => viewBases.value.some(b => exotics.value.has(b)) ? choicesFor(true).length : choicesFor(false).length)
 // The bases on screen, in order (for shift runs, Ctrl+A and the box).
 const onScreen = computed(() => shownRows.value.flatMap(r => r.kind === 'base' ? [r.base] : r.kind === 'family' && !openFams.value.has(r.key) ? r.bases : []))
 
@@ -589,15 +600,19 @@ function dropOwnRank (name: string) {
 :global([data-w-sized]) .rows { max-height: none; }
 .painting { box-shadow: inset 0 0 0 1px var(--bc); }
 .painting .row { cursor: crosshair; }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 28px 30px 22px 34px auto; gap: 6px; align-items: center; min-height: 30px; padding: 1px 8px 1px 5px; border-left: 3px solid var(--c, transparent); border-bottom: 1px solid #17130e; cursor: pointer; user-select: none; }
+.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 34px 30px 30px 38px calc(var(--ranks, 5) * 24px + 2px); gap: 6px; align-items: center; min-height: 30px; padding: 1px 8px 1px 5px; border-left: 3px solid var(--c, transparent); border-bottom: 1px solid #17130e; cursor: pointer; user-select: none; }
 .row:hover { background: rgb(255 255 255 / 4%); }
 .picked { background: rgb(230 200 138 / 12%) !important; box-shadow: inset 0 0 0 1px var(--w-gold-hi, #e6c98a); }
+.row.colHead { position: sticky; top: 0; z-index: 1; min-height: 22px; border-left-color: transparent; background: #14100c; color: var(--w-dim); font-size: var(--w-fs-xs); white-space: nowrap; cursor: default; }
+.colHead .lvl { color: inherit; }
+.rankHead { justify-self: center; }
 .kid { padding-left: 19px; }
 .kid { background: rgb(200 164 92 / 4%); }
 .extra { justify-self: end; font-size: var(--w-fs-sm); color: var(--w-faint); }
 .up, .ownRank b.up { color: #8fd18a; }
 .down, .ownRank b.down { color: #e08a8a; }
 /* None yet: there when you're on the row. */
+.extra input:focus { min-width: 3.3ch; }
 .clsExtra { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .noExtra { opacity: 0; }
 .row:hover .noExtra, .picked .noExtra, .noExtra:focus-within { opacity: 1; }
@@ -610,7 +625,7 @@ function dropOwnRank (name: string) {
 .name { color: #c8c8c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvl { text-align: right; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .defs { display: flex; gap: 1px; }
-.pob { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; cursor: pointer; }
+.pob { justify-self: center; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; cursor: pointer; }
 .pob:hover { border-color: #3a3026; }
 .pobOn { border-color: #3a5a44; }
 .choices { justify-self: end; }

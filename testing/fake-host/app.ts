@@ -271,14 +271,14 @@ export class FakeApp {
   // reader on and signed in (pathofexile.com answering /my-account) left the
   // next test on the worker signed in: it saw no "needs a sign-in" notes
   // (the price check's Weighted sum v2 group). Each test ends with the reader
-  // off, which signs out, and with no pathofexile.com answers left set.
+  // as a new player has it (on, signed out), and with no pathofexile.com
+  // answers left set. Off and on again: a fresh reader, with no last error.
   // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
-    // Only when on: a test that never turned it on is left exactly as it was.
-    const state = await runWokeHandler('personal-flag', undefined) as { on?: boolean } | undefined
-    if (state?.on) await runWokeHandler('personal-set', { on: false })
+    await runWokeHandler('personal-set', { on: false })
+    await runWokeHandler('personal-set', { on: true })
   }
 
   // OCR workers (opencv + tesseract, 100-200 MB each) loaded right now.

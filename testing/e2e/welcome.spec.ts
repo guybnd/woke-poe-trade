@@ -20,8 +20,6 @@ test('first open after setup: the welcome card, then the rail names its buttons'
   await expect(card).toBeVisible()
   await expect(card.getByText('Price the item under your cursor')).toBeVisible()
   await expect(card.locator('kbd', { hasText: 'Space' }).first()).toBeVisible()
-  // Net worth is off: the card says where to turn it on.
-  await expect(card.getByText(/Net worth tracks what your stash is worth/)).toBeVisible()
   await overlay.snap('welcome card beside the rail')
   // Hovering the buttons it points at keeps it up.
   await page.locator('[aria-label="All tools"]').hover()
@@ -49,14 +47,15 @@ test('first open after setup: the welcome card, then the rail names its buttons'
   await expect(card).toHaveCount(0)
 })
 
-test('opening a tool puts the welcome card away; Net worth opens its switch in Settings', async ({ overlay, fakeApp }) => {
+test('opening a tool puts the welcome card away', async ({ overlay, fakeApp }) => {
   await overlay.boot({ overlayActive: true, patch: c => { c.woke.welcome = { due: true, labelOpens: 0 } } })
   const page = overlay.page
   const card = page.locator('[data-welcome-card]')
   await expect(card).toBeVisible()
-  await card.locator('[data-welcome-net-worth]').click()
+  await page.getByRole('button', { name: 'All tools' }).click()
+  await page.locator('[data-w-popup]').getByRole('button', { name: 'Net worth', exact: true }).click()
+  await expect(page.locator('[data-nw-sign-in]')).toBeVisible()
   await expect(card).toHaveCount(0)
-  await expect(page.locator('[data-stash-reader]')).toBeVisible()
   await expect.poll(() => fakeApp.readConfig()?.woke?.welcome?.due).toBe(false)
 })
 
@@ -85,9 +84,6 @@ test('PoE 2: the welcome card names only what runs in PoE 2, then the rail names
   await expect(card.locator('kbd', { hasText: 'Space' }).first()).toBeVisible()
   await expect(card.getByText(/All tools\. Pin the ones you use/)).toBeVisible()
   await expect(card.getByText(/Settings: hotkeys, league/)).toBeVisible()
-  // Net worth reads the PoE 1 stash: no line for it in PoE 2.
-  await expect(card.getByText(/Net worth/)).toHaveCount(0)
-  await expect(card.locator('[data-welcome-net-worth]')).toHaveCount(0)
   // The fresh rail's starter tools all run in PoE 2.
   const starters = await page.locator('[data-starter-pin]').evaluateAll(es => es.map(e => e.getAttribute('data-starter-pin')!))
   expect(starters.length).toBe(5)
@@ -123,7 +119,7 @@ test('players who updated get no welcome card', async ({ overlay }) => {
 
 // ---- What's new (tab-bar/news.ts) ----
 
-test('All tools counts what is new; pointing at a tool clears its seal; Net worth is listed while off', async ({ overlay, fakeApp }) => {
+test('All tools counts what is new; pointing at a tool clears its seal; Net worth is there from the start', async ({ overlay, fakeApp }) => {
   await overlay.boot({ overlayActive: true, whatsNew: true })
   const page = overlay.page
   const count = page.locator('[data-news-count]')
@@ -145,9 +141,12 @@ test('All tools counts what is new; pointing at a tool clears its seal; Net wort
   // Only the line shown counts as read; another line of its keeps the seal.
   await expect(row(tool.name).locator('[data-news-seal]')).toHaveCount(toolNews.length > 1 ? 1 : 0)
   await expect(count).toHaveText(String(toolNews.length > 1 ? tools : tools - 1))
-  // Net worth, off: its row goes to the switch in Settings, which asks first.
+  // Net worth opens like any tool, asking to sign in; nothing went to the site.
   await page.getByRole('button', { name: 'Net worth', exact: true }).click()
-  await expect(page.locator('[data-stash-reader]')).toBeVisible()
+  await expect(page.locator('[data-nw-sign-in]')).toContainText('No bans are known')
+  expect(fakeApp.site.requests.filter(u => u.includes('pathofexile.com'))).toEqual([])
+  // Saved once you're back in the game.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect.poll(() => fakeApp.readConfig()?.woke?.seenNews ?? []).toContain(toolNews[0].id)
 })
 
