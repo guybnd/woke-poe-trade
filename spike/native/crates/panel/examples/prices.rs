@@ -72,12 +72,20 @@ fn add_rows(all: &mut Value) {
         ("Scarab", "Ambush Scarab", None, 1.2), ("Scarab", "Ambush Scarab of Hidden Compartments", None, 0.4), ("Scarab", "Ambush Scarab of Potency", None, 2.),
         ("UniqueAccessory", "Lost Unity", None, 700.), ("UniqueWeapon", "Atziri's Disfavour", None, 90.), ("DivinationCard", "The Fiend", None, 2100.), ("UniqueArmour", "Foulborn Kaom's Heart", None, 260.),
         ("UniqueJewel", "Lethal Pride", None, 20.), ("UniqueJewel", "Brutal Restraint", None, 35.), ("UniqueJewel", "Glorious Vanity", None, 12.),
-        ("UniqueRing", "Impresence", Some("Fire"), 30.), ("UniqueRing", "Impresence", Some("Cold"), 14.), ("UniqueRing", "Impresence", Some("Chaos"), 90.), ("UniqueRing", "Impresence", Some("Physical"), 9.), ("UniqueRing", "Impresence", Some("Lightning"), 11.),
+        ("UniqueAccessory", "Impresence", Some("Cold, Onyx Amulet"), 14.), ("UniqueAccessory", "Impresence", Some("Physical, Onyx Amulet"), 9.), ("UniqueAccessory", "Impresence", Some("Lightning, Onyx Amulet"), 11.),
+        ("SkillGem", "Greater Multistrike Support", Some("1"), 140.), ("SkillGem", "Invention Support", Some("1"), 60.),
     ];
-    let Some(blocks) = all["itemOverviews"].as_array_mut() else { return };
     for (kind, name, variant, chaos) in rows {
         let line = json!({ "name": name, "variant": variant, "chaos": chaos, "graph": [] });
-        blocks.push(json!({ "type": kind, "lines": [line] }));
+        // Each kind has one block: a second one of the same kind isn't read.
+        let at = ["currencyOverviews", "itemOverviews"].into_iter().find_map(|k| Some((k, all[k].as_array()?.iter().position(|b| b["type"] == *kind)?)));
+        match at {
+            Some((k, i)) => if let Some(lines) = all[k][i]["lines"].as_array_mut() {
+                lines.retain(|l| l["name"] != *name || l["variant"].as_str() != *variant);
+                lines.push(line);
+            },
+            None => if let Some(blocks) = all["itemOverviews"].as_array_mut() { blocks.push(json!({ "type": kind, "lines": [line] })) },
+        }
     }
 }
 
@@ -474,7 +482,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         }));
     }
     // The instant card with its lists.
-    for (name, poe2, item) in [("side-card-doctor", false, "card-the-doctor"), ("side-card-scarab", false, "scarab-ambush-containment-329"), ("side-card-gem", false, "gem-enlighten"),
+    for (name, poe2, item) in [("side-card-doctor", false, "card-the-doctor"), ("side-card-scarab", false, "scarab-ambush-containment-329"), ("side-card-gem", false, "GEM::Greater Multistrike Support"),
         ("side-card-beast", false, "beast-black-morrigan"), ("side-card-poe2", true, "ITEM::Greater Exalted Orb")] {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (960., 900.), 2500, Box::new(move |_, cx| {
@@ -485,14 +493,17 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         }));
     }
     // The lists alone: sets, recipes, drops, families, emblems.
-    let lone: [(&'static str, bool, &[&'static str]); 3] = [
-        ("side-lists", false, &["fragment-sacrifice-at-dawn", "UNIQUE::The Will of Xoph", "UNIQUE::Lethal Pride", "ITEM::Pristine Fossil"]),
-        ("side-lists-more", false, &["unique-headhunter", "gem-transfigured", "UNIQUE::Atziri's Disfavour", "unique-baleful-dominion"]),
-        ("side-lists-poe2", true, &["ITEM::Exalted Orb", "ITEM::Body Rune", "UNIQUE::Headhunter", "ITEM::Divine Orb"]),
+    let lone: [(&'static str, bool, f32, &[&'static str]); 5] = [
+        ("side-lists", false, 1000., &["fragment-sacrifice-at-dawn", "UNIQUE::The Will of Xoph", "UNIQUE::Lethal Pride"]),
+        ("side-lists-more", false, 1000., &["unique-headhunter", "gem-transfigured", "UNIQUE::Atziri's Disfavour"]),
+        ("side-lists-last", false, 1000., &["ITEM::Pristine Fossil", "unique-baleful-dominion", "unique-kaoms-heart-foulborn"]),
+        ("side-lists-poe2", true, 1000., &["ITEM::Exalted Orb", "ITEM::Body Rune", "UNIQUE::Headhunter"]),
+        // Too little room: the last groups fold.
+        ("side-folded", false, 440., &["fragment-sacrifice-at-dawn", "unique-headhunter", "unique-baleful-dominion"]),
     ];
-    for (name, poe2, items) in lone {
+    for (name, poe2, height, items) in lone {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
-        add(name, (1260., 1000.), 2500, Box::new(move |_, cx| {
+        add(name, (960., height), 2500, Box::new(move |_, cx| {
             let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
             (vec![Part::Row(20., lists)], false)
         }));

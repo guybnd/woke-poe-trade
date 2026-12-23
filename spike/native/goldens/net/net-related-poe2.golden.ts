@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { loadGameData } from '../../../../renderer/test/helpers/game-data'
 import { writeGoldens } from './related-golden'
 

@@ -5,7 +5,7 @@
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createRenderer, defineComponent, h, nextTick } from 'vue'
 import { parseClipboard, type ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
 import RelatedItems from '@/web/price-check/related-items/RelatedItems.vue'
@@ -15,18 +15,24 @@ import * as app from './net-mocks'
 const NOW = Date.UTC(2026, 11, 21, 12)
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
+// A page of nothing: setup and its watchers run, no element is made.
+const node = () => ({})
+const nothing = () => null
+const { createApp } = createRenderer<any, any>({
+  insert: nothing, remove: nothing, patchProp: nothing, setText: nothing, setElementText: nothing, parentNode: nothing, nextSibling: nothing, createElement: node, createText: node, createComment: node
+})
+
 /** The state the list's template reads, with nothing drawn. */
 function listOf (item: ParsedItem) {
   const component = RelatedItems as any
   let state: any
-  const holder = document.createElement('div')
   const running = createApp(defineComponent({
     setup () {
       state = component.setup({ item, clickPosition: 'stash', noFullStack: false }, { emit () {}, attrs: {}, slots: {}, expose () {} })
       return () => h('div')
     }
   }))
-  running.mount(holder)
+  running.mount({})
   return { state, stop: () => running.unmount() }
 }
 
@@ -68,6 +74,9 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   if (!ninja.updatedAt.value) throw new Error('no prices')
 
   const lines = [JSON.stringify({ league, now: NOW, blob })]
+  // The keystones' data loads with the first Timeless jewel; the native list always has it.
+  const jewel = game === 'poe1' ? texts.find(t => t.text.includes('Timeless Jewel')) : undefined
+  if (jewel) { listOf(parseClipboard(jewel.text)._unsafeUnwrap()).stop(); await wait(1000) }
   let first = true
   for (const { id, text } of texts) {
     const read = parseClipboard(text)
