@@ -77,7 +77,7 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
 
   if (category === ItemCategory.Gem) return { searchExact: gemSearch(item, byBase, inTrade) }
   if (isGoods(item)) {
-    return { searchExact: info.refName === 'Scrying Orb' ? { ...byBase, sub: area() } : byBase }
+    return { searchExact: info.refName === 'Scrying Orb' ? { ...byBase, sub: mapArea && area() } : byBase }
   }
 
   const isMap = category === ItemCategory.Map

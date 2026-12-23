@@ -162,7 +162,7 @@ function readListing ({ id, item, listing }: Listing, ownAccount: string): Prici
 
   return {
     id,
-    itemLevel: property(PROPERTY.CORPSE_LEVEL) ?? String(item.ilvl),
+    itemLevel: property(PROPERTY.CORPSE_LEVEL) ?? (item.ilvl == null ? undefined : String(item.ilvl)),
     stackSize: item.stackSize,
     corrupted: item.corrupted,
     twiceCorrupted: item.doubleCorrupted === true,
