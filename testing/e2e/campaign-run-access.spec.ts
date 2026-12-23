@@ -197,7 +197,8 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
   // It still follows Settings' panel size and the hide-all key, as panels do.
   test(`${game}: the strip follows the panel size and the hide-all key`, async ({ overlay }) => {
-    await overlay.boot({ game, overlayActive: true, widgets: [RUN_TIMER], patch: c => { c.woke.hideAllHotkey = 'Alt + H' } })
+    // Over the game: the key is off while the overlay has the mouse.
+    await overlay.boot({ game, widgets: [{ ...RUN_TIMER, wmFlags: [] }], patch: c => { c.woke.hideAllHotkey = 'Alt + H' } })
     const strip = overlay.widget('woke-run-timer').locator('[data-w-strip]')
     await expect(strip).toBeVisible()
     await overlay.page.evaluate(() => document.documentElement.style.setProperty('--w-ui-scale', '1.4'))
