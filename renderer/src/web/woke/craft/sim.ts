@@ -131,7 +131,13 @@ function essenceMod (e: EssenceMod, rnd: Random): ItemMod {
 
 export const modText = (m: ItemMod) => m.unrevealed ? `Unrevealed desecrated ${m.gen}` : m.lines.join(' / ')
 
-const pct = (p: number) => p >= 0.1 ? `${(p * 100).toFixed(0)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
+/** A chance as Craft writes it: "24%", "3.1%", "<0.1%". */
+export function pct (p: number) {
+  const v = p * 100
+  if (v >= 10) return `${v.toFixed(0)}%`
+  if (v >= 0.1) return `${v.toFixed(1)}%`
+  return v > 0 ? '<0.1%' : '0%'
+}
 
 /** What a press says when no weight is known for the mods it adds. */
 export const UNKNOWN_ODDS = 'Odds unknown: no weights for these mods (each taken as equally likely)'
@@ -464,6 +470,10 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
   ]
 }
 
+/** Those it can really give: no enchantment where the class has none in the data. */
+export const vaalOutcomes = (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape) =>
+  corruptOutcomes(game, enchants, shape).filter(o => o.id !== 'enchant' || o.list?.length)
+
 /** The corruption enchantments an Architect's Orb can still give: not the one
  *  the item has, whatever it rolled ("45% increased X" is "(40-50)% increased X"). */
 export const secondEnchants = (item: Pick<SimItem, 'enchant'>, list: readonly string[]) =>
@@ -498,14 +508,10 @@ export function multiplied (m: ItemMod, k: number): ItemMod {
 function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra): PressResult {
   const odds = 'Which outcome: not published, each taken as equally likely'
   const shape = extra.shape ?? { socketable: extra.socketable ?? true, qualityUp: false, unique: item.rarity === 'unique' }
-  const list = corruptOutcomes(extra.game, extra.corruptions ?? [], shape).filter(o => o.id !== 'enchant' || o.list?.length)
-  const o = one(list, rnd)
+  const o = one(vaalOutcomes(extra.game, extra.corruptions ?? [], shape), rnd)
   const done: SimItem = { ...item, corrupted: true }
   switch (o.id) {
-    case 'enchant': {
-      const e = rollText(one(o.list!, rnd), rnd)
-      return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
-    }
+    case 'enchant':
     case 'headhunter': {
       const e = rollText(one(o.list!, rnd), rnd)
       return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
