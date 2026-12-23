@@ -31,7 +31,7 @@ export default {
     dir: here,
     include: ['**/*.golden.ts'],
     globals: true,
-    testTimeout: 600_000,
+    testTimeout: 1_800_000,
     hookTimeout: 600_000
   }
 }

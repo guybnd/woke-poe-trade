@@ -206,7 +206,7 @@ impl Panel {
         let blank = field.read(cx).text().is_empty();
         let open = !field.read(cx).text().trim().is_empty() && field.read(cx).is_focused(window);
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
-        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(px(28.)).border_t_1().border_dashed().border_color(LINE).body(LG)
+        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(px(28.)).border_t_1().border_dashed().border_color(LINE).label(LG)
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
         let mut out = div().id(("add", group as usize)).flex().flex_col()

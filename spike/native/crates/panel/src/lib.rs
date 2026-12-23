@@ -6,6 +6,10 @@ mod cards;
 pub mod chart;
 mod chips;
 mod details;
+pub mod frame;
+mod odd;
+mod tour;
+mod unid;
 mod edits;
 mod files;
 mod gem_versions;
@@ -40,13 +44,15 @@ use woke_price::actions::{Edits, number};
 use woke_price::look::order::Layout;
 use woke_price::look::slider::End;
 use woke_price::*;
-use woke_ui::art::Set;
+
 use woke_ui::text_input::{Field, FieldEvent};
 
 pub use edits::Kit;
+pub use frame::{Banner, Edge, Frame, LeagueAct};
+pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
 pub use prices::{Sources, is_retired};
-pub use window::WIDTH;
+pub use frame::WIDTH;
 
 actions!(overlay, [
     /// Esc: closes what is open on top first.
@@ -59,6 +65,15 @@ pub enum PanelEvent {
     Pin,
     /// Paste this into the game's chat and send it.
     Chat { text: String, from: WeakEntity<bulk_table::BulkTable> },
+    /// The mouse went down on the title bar or an edge.
+    Grab { edge: Edge, at: Point<Pixels> },
+    /// "Back to the side of the screen".
+    Dock,
+    /// Price in this league from now on.
+    League(String),
+    Leagues(LeagueAct),
+    /// The tour was ended by hand.
+    TourOver,
 }
 
 /// What the mouse is doing while a button is held.
@@ -109,6 +124,10 @@ pub struct Panel {
     /// The leagues a search can ask, the game's own order.
     leagues: Arc<[String]>,
     adding: add::Adding,
+    pub frame: Frame,
+    unid: Option<unid::Picker>,
+    tour: tour::Guide,
+
     maps: maps::Maps,
     extras: chips::Extras,
     swaps: swap::Swaps,
@@ -118,7 +137,9 @@ impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
+        let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
+            frame, unid: None, tour: Default::default(),
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
@@ -135,9 +156,7 @@ impl Panel {
         self.pinned = on;
         cx.notify();
     }
-    fn set(&self) -> Set {
-        if self.data.is_poe2() { Set::Poe2 } else { Set::Poe1 }
-    }
+
     fn at(&self) -> usize {
         self.presets.presets.iter().position(|p| p.id == self.presets.active).unwrap_or(0)
     }

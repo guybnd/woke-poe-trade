@@ -161,11 +161,11 @@ jobs:
         run: |
           for g in poe1 poe2; do
             [ -f goldens/net/net-related-$g.ndjson.gz ] || sh goldens/net/run.sh related-$g || true
-            for p in chips maps; do
+            for p in chips maps frame; do
               [ -f goldens/price/$p-$g.ndjson.gz ] || sh goldens/price/run.sh $p-$g || true
             done
           done
-          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz out/goldens/ || true
+          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz goldens/price/frame-*.gz out/goldens/ || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -193,17 +193,5 @@ jobs:
             spike/native/target
           key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-loot-
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: renderer
-      - name: Write the goldens that are missing
-        run: |
-          sh goldens/loot/run.sh fresh-poe1 || true
-          sh goldens/loot/run.sh drops-poe2 || true
-          mkdir -p out/goldens && git status --porcelain --untracked-files=all goldens | cut -c4- | sed 's#^spike/native/##' | xargs -I{} cp {} out/goldens/
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: goldens-loot
-          path: spike/native/out/goldens
-      - run: cargo test --no-fail-fast -p woke-loot -- --include-ignored
+      - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure

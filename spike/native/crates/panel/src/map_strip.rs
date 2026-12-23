@@ -14,8 +14,7 @@ use woke_ui::widgets::{picture, tip};
 
 const HELP: &str = "Tunes this price check's search. Nothing is searched until you press **Search**.\n- **Has** finds maps with the mod, **Not** finds maps without it, **Any** ignores it.\n- A **number tile** searches at least its value. Type or [[Scroll]] to change it.\n- **Kind** finds only maps of this map's kind (its influence). Click it to pick another.\n- The badge and dots are your **Map mods** ratings.";
 const PLAIN_MAP: &str = "maps/normal.png";
-/// The strip's own width inside its border.
-const INNER: f32 = super::WIDTH - 2. * (11. + 16.) - 18.;
+
 
 fn state_title(s: State) -> &'static str {
     match s { State::Any => "Trade search ignores this mod", State::Has => "Trade search finds maps with this mod", State::Not => "Trade search finds maps without this mod" }
@@ -236,7 +235,7 @@ impl Panel {
     }
     fn map_tiles(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let n = f.tiles.len().max(1) as f32;
-        let room = INNER - if f.extra_off.is_empty() { 0. } else { 28. };
+        let room = self.frame.inner() - 18. - if f.extra_off.is_empty() { 0. } else { 28. };
         let narrow = (room - 4. * (n - 1.)) / n <= 92.;
         let mut row = div().relative().flex().gap(px(4.));
         for t in &f.tiles { row = row.child(self.map_tile(t, narrow, window, cx)) }

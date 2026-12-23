@@ -20,8 +20,7 @@ use woke_price::unique::{self, HighRoll, Held, Known, NinjaRow, Premium, Read, S
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-/// The header's width inside the window.
-const ROOM: f32 = super::WIDTH - 2. * (11. + 16.);
+
 
 /// Your own searches of uniques that priced one version, kept on this PC.
 pub(crate) struct Reads { file: PathBuf, list: Mutex<Vec<Read>> }
@@ -343,10 +342,11 @@ impl Panel {
         }).collect();
         let head = wide(window, "Worth vs plain", LABEL, 12., FontWeight::NORMAL) + 2. + GAP;
         let all = head + widths.iter().map(|w| w + GAP).sum::<f32>() - GAP;
-        let fit = if all <= ROOM { widths.len() } else {
+        let room = self.frame.inner();
+        let fit = if all <= room { widths.len() } else {
             let more = 32. + GAP;
             let (mut used, mut k) = (head, 0);
-            while k < widths.len() && used + widths[k] + more <= ROOM { used += widths[k] + GAP; k += 1 }
+            while k < widths.len() && used + widths[k] + more <= room { used += widths[k] + GAP; k += 1 }
             k.max(1)
         };
         let open = x.all_versions;

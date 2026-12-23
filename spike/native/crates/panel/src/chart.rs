@@ -127,6 +127,8 @@ pub struct Chart {
     loading: bool,
     /// Where the mouse is, along the 400.
     mouse: Option<f32>,
+    /// The window's.
+    width: f32,
     at: Rc<Cell<Bounds<Pixels>>>,
     local: Local,
 }
@@ -142,9 +144,13 @@ struct Pointed {
 impl Chart {
     pub fn new(about: About, history: History, kept: Kept, _: &mut Context<Self>) -> Self {
         Chart {
-            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, mouse: None,
+            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, mouse: None, width: super::WIDTH,
             at: Rc::default(), local: Local(local_offset()),
         }
+    }
+    pub fn set_width(&mut self, window: f32, cx: &mut Context<Self>) {
+        self.width = window;
+        cx.notify();
     }
     pub fn is_open(&self) -> bool {
         self.open
@@ -280,7 +286,7 @@ impl Chart {
         // Room on the left for the widest price.
         let left = Shape::new(&points, 34., &ghost).map(|s| (wide(&s).ceil() + 6.).max(34.))?;
         let s = Shape::new(&points, left, &ghost)?;
-        let k = (super::WIDTH - 22. - 32.) / W;
+        let k = (self.width - super::frame::SIDES) / W;
         let span = points[points.len() - 1].ts - points[0].ts;
         let day = |ts: f64| if span > 2. * DAY_MS { self.local.day(ts) } else { self.local.time(ts) };
         let (start, end) = (s.dots[0], s.dots[s.dots.len() - 1]);

@@ -1,6 +1,5 @@
-//! What the filter does with real drops, and the files a new profile saves.
-//! The goldens aren't captured yet (goldens/loot/fresh-poe1.golden.ts and
-//! drops-poe2.golden.ts), so these are off, and nothing here has been compared.
+//! What the filter does with real drops, and the files a new profile saves
+//! (goldens/loot/fresh.ts).
 
 mod common;
 use common::*;
@@ -46,38 +45,46 @@ fn drops(game: Game, name: &str) {
     assert!(bad.is_empty(), "{name}: {} of {n} differ\n{}", bad.len(), bad[..bad.len().min(20)].join("\n"));
 }
 #[test]
-#[ignore = "no golden yet: sh goldens/loot/run.sh fresh-poe1"]
 fn drops_poe1() {
     drops(Game::Poe1, "poe1");
 }
 #[test]
-#[ignore = "no golden yet: sh goldens/loot/run.sh drops-poe2"]
 fn drops_poe2() {
     drops(Game::Poe2, "poe2");
 }
 
 /// The whole file, first lines too, as the app's store saves it.
-#[test]
-#[ignore = "no golden yet: sh goldens/loot/run.sh fresh-poe1"]
-fn fresh_poe1() {
+fn fresh(game: Game, name: &str) {
     #[derive(Deserialize)]
     struct In {
         level: usize,
         config: Value,
     }
-    let t = tables(Game::Poe1);
+    let t = tables(game);
     let affixes: id_mods::AffixTable = woke_loot::ranks::json(&renderer().join("public/data/affix-tiers.json")).unwrap();
     let set = prices::live();
-    let snap = Snapshot { items: set.items, clusters: set.clusters, ..Snapshot::default() };
+    let snap = if game == Game::Poe2 {
+        Snapshot { divine: Some(prices::divine2()), two: set.two, ..Snapshot::default() }
+    } else {
+        Snapshot { items: set.items, clusters: set.clusters, ..Snapshot::default() }
+    };
     check(
-        "fresh-poe1",
-        each("compose-fresh-poe1").map(|c| {
+        &format!("fresh-{name}"),
+        each(&format!("compose-fresh-{name}")).map(|c| {
             let i: In = serde_json::from_value(c.input).unwrap();
             let mut raw = i.config;
             raw["neversink"] = json!({ "level": i.level });
-            let cfg = Config::read(&raw, Game::Poe1);
+            let cfg = Config::read(&raw, game);
             let x = Input { prices: Some(&snap), mods: Some(Mods { table: &affixes, seed: None }), ..Input::default() };
             (c.id, compose::build(&t, &cfg, &x).text(), c.text)
         }),
     );
+}
+#[test]
+fn fresh_poe1() {
+    fresh(Game::Poe1, "poe1");
+}
+#[test]
+fn fresh_poe2() {
+    fresh(Game::Poe2, "poe2");
 }
