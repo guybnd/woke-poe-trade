@@ -1118,6 +1118,7 @@ function betrayalOverrides (): Record<string, string> {
 }
 // New tooltip files after a data update: read them on the next open.
 const stopDataWatch = onSharedDataChange(() => {
+  allItems = null
   forgetUniques()
   forgetNames()
   detailPack.value = null

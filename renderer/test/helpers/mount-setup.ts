@@ -31,11 +31,12 @@ export function stubPage () {
 }
 
 /** `state`: what setup returns. Change `props` to change the component's. */
-export function mountSetup (component: any, given: Record<string, unknown>) {
+export function mountSetup (component: any, given: Record<string, unknown>, provided: Record<string, unknown> = {}) {
   const props = shallowReactive({ ...given })
   const app = createApp({ render: () => h({ ...component, render: () => null }, { ...props }) })
   app.config.warnHandler = noop
   app.provide(ssrContextKey, {})
+  for (const [k, v] of Object.entries(provided)) app.provide(k, v)
   app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} }, missingWarn: false, fallbackWarn: false }))
   app.mount(node())
   return { props, state: (app as any)._instance.subTree.component.setupState as any, unmount: () => { app.unmount() } }
