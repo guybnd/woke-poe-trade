@@ -1,5 +1,6 @@
 //! Tables, builds and files, without a window. Everything is written below one
 //! folder of the app's own: settings.json, history.json, hold.json, filters/.
+use crate::move_log::{self, Logged, Who};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io;
@@ -9,10 +10,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use woke_loot::compose::{Built, Config, HoldInput, Input, Mods, Snapshot, build};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::AffixTable;
+use woke_loot::price_review;
 use woke_loot::profiles::Profiles;
+use woke_loot::rows::Row;
 use woke_loot::step_hold::{self, StepHold};
 use woke_loot::tuning::Game;
 use woke_loot::{GameTables, dust, files, ranks, validate};
+use woke_net::prices::book::PriceBook;
 
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
@@ -39,6 +43,8 @@ pub struct Market {
     pub at: Option<f64>,
     /// League start mode's cap (`compose::league_start`), and the days left of it.
     pub start: Option<(usize, u32)>,
+    /// poe.ninja's own rows: a price's week, and whether to doubt it.
+    pub book: Option<Arc<PriceBook>>,
 }
 
 impl Market {
@@ -50,11 +56,12 @@ impl Market {
 }
 
 pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start: bool, now: f64) -> Built {
+    let doubt = |r: &Row| m.book.as_deref().is_some_and(|b| price_review::doubtful(r, b));
     build(&t.game, cfg, &Input {
         prices: m.prices.as_deref(),
         build: None,
         mods: t.affixes.as_ref().map(|table| Mods { table, seed: None }),
-        hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: None }),
+        hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: Some(&doubt) }),
         start: m.start.map(|s| s.0).filter(|_| start),
         dust: t.dust.as_ref(),
     })
@@ -177,7 +184,11 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
     write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?)?;
-    if let Some(h) = &b.hold { turn.write(&step_hold::save(h, game == Game::Poe2).to_string())? }
+    if let Some(h) = &b.hold {
+        // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.
+        let _ = move_log::append(disk, &h.league, &b.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect::<Vec<_>>());
+        turn.write(&step_hold::save(h, game == Game::Poe2).to_string())?;
+    }
     Ok(true)
 }
 

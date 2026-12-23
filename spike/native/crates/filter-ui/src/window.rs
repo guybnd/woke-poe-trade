@@ -98,7 +98,7 @@ impl Editor {
     }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
-        let (poe2, now, steps) = (f.poe2(), self.p.nav.read(cx).tab, f.timeline.steps.len());
+        let (poe2, now, steps, waits) = (f.poe2(), self.p.nav.read(cx).tab, f.timeline.steps.len(), f.waiting());
         let gear = if poe2 { "Rare gear, charms and flasks by a score you tune, and base ranks" } else { "Rare gear, flasks and tinctures by a score you tune, base ranks and special gear" };
         let all = [
             (Tab::Loot, "Everything that drops, by what it is worth, with your own rules first"), (Tab::Gear, gear), (Tab::Style, "The look and sound of the whole filter"),
@@ -108,8 +108,9 @@ impl Editor {
         div().flex().flex_none().px(px(8.)).gap(px(2.)).border_b_1().border_color(LINE).children(all.map(|(t, says)| {
             let (lit, nav) = (t == now, self.p.nav.clone());
             let name = rail::name_of(t, Loot::OwnRules, poe2);
+            let n = match t { Tab::History => steps, Tab::Prices => waits, _ => 0 };
             div().id(name).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
-                .child(if t == Tab::Loot { "Loot" } else { name }).when(t == Tab::History && steps > 0, |d| d.child(div().num(XS).text_color(FAINT).child(steps.to_string())))
+                .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
                 .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
         }))
     }

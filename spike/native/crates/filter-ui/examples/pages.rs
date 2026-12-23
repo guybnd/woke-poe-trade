@@ -40,6 +40,28 @@ fn prices(public: &Path, poe2: bool) -> Snapshot {
     Snapshot { divine: Some(174.), items, clusters: woke_loot::clusters::read(&c.clusters), ..Default::default() }
 }
 
+/// Prices have moved: every fifth item up, every seventh down, some a lot.
+fn shaken(m: &Market, poe2: bool) -> Market {
+    let mut s = (**m.prices.as_ref().unwrap()).clone();
+    let by = |i: usize| if i % 35 == 1 { 14. } else if i % 5 == 0 { 2.2 } else if i % 7 == 0 { 0.3 } else { 1. };
+    let mut rows: Vec<(String, String, f64)> = vec![];
+    if poe2 {
+        let mut names: Vec<Str> = s.two.item.keys().cloned().collect();
+        names.sort();
+        for (i, n) in names.iter().enumerate() { let v = s.two.item.get_mut(n).unwrap(); *v *= by(i); rows.push(("Currency".into(), n.to_string(), *v)) }
+    } else {
+        for (i, p) in s.items.iter_mut().enumerate() { p.chaos *= by(i); rows.push((p.kind.to_string(), p.name.to_string(), p.chaos)) }
+    }
+    let mut kinds: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+    kinds.sort();
+    kinds.dedup();
+    let line = |(i, r): (usize, &(String, String, f64))| { let g: Vec<i32> = (0..7).map(|d| ((d * d + i as i32 * 7) % 23) * if i % 2 == 0 { 1 } else { -1 }).collect(); format!(r#"{{"name":{},"chaos":{},"graph":{g:?}}}"#, serde_json::Value::from(r.1.as_str()), r.2) };
+    let blocks: Vec<String> = kinds.iter().map(|k| format!(r#"{{"type":"{k}","lines":[{}]}}"#, rows.iter().enumerate().filter(|r| r.1.0 == *k).map(line).collect::<Vec<_>>().join(","))).collect();
+    let book = woke_net::prices::book::PriceBook::read(format!("[{}]", blocks.join(",")), "Standard", poe2, 1.7e12).ok().map(Arc::new);
+    if book.is_none() { println!("no price book") }
+    Market { prices: Some(Arc::new(s)), book, ..m.clone() }
+}
+
 struct Stage(Option<Entity<Editor>>);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone()) }
@@ -48,7 +70,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)), Sec(Kind, Cat), Item(Kind, &'static str) }
+enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -88,6 +110,12 @@ const RULES: &[Shot] = &[
     ("preview-menu", &[Right(300., 300.)]),
     ("history", &[Go(Tab::History, Loot::AlwaysOn)]),
     ("history-open", &[Click(400., 190.)]),
+];
+/// Last: they move the prices.
+const PRICES: &[Shot] = &[
+    ("prices", &[Go(Tab::Prices, Loot::AlwaysOn), Shake]),
+    ("prices-ask", &[Set(|c| c.presets.currency.review = Some(true.into())), Shake]),
+    ("prices-menu", &[Right(400., 300.)]),
 ];
 /// One of every kind of condition, one off, one that can't be read.
 fn some_rules(c: &mut Config) {
@@ -173,7 +201,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | OnGear(_) | Find(_) | Set(_) | Sec(..) | Item(..) => {}
+        Go(..) | OnGear(_) | Find(_) | Set(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -202,7 +230,7 @@ fn main() {
             for (poe2, own) in [(false, [GEAR1, MORE].concat()), (true, [GEAR2, MORE2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
-                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
+                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
                 let public = public.clone();
                 let disk = Disk::new(&kept, game);
                 let editor = win.update(cx, |_, w, cx| {
@@ -218,7 +246,7 @@ fn main() {
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
                 settled(cx).await;
-                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own).filter(|s| s.0.contains(&only)) {
+                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own).chain(PRICES).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
@@ -227,6 +255,7 @@ fn main() {
                                 OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
                                 Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
+                                Shake => editor.read(cx).filter().clone().update(cx, |x, cx| { let m = shaken(&x.market, poe2); x.set_market(m, cx) }),
                                 Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),
                                 Item(k, name) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open_item(k, name.into(), cx)),
                                 s => mouse(w, cx, s),

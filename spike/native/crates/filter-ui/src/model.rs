@@ -3,6 +3,7 @@
 //! `cfg` at once, `built` follows when a build off the window's thread lands.
 use crate::level;
 use crate::edit::{self, Do, Scope};
+use crate::move_log::{self, Logged, Who};
 use crate::price::Rates;
 use crate::sound;
 use crate::store::{self, Disk, LastSave, Market, Tables};
@@ -19,11 +20,11 @@ use woke_loot::compose::{Built, Config, drop_stale};
 use woke_loot::currency::{Currency, Eff, shown_level};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::profiles::Profiles;
-use woke_loot::step_hold::{self, StepHold};
+use woke_loot::step_hold::{self, Answer, StepHold};
 use woke_loot::style::Patch;
 use woke_loot::tuning::{Game, TuningId};
 use woke_loot::doc::{self, Doc};
-use woke_loot::{Ctx, LEVEL_NAMES, own_base};
+use woke_loot::{Ctx, LEVEL_NAMES, Str, own_base};
 
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
@@ -40,6 +41,10 @@ impl Job { pub fn ctx(&self) -> Ctx<'_> { self.tables.game.ctx(self.tuning) } }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Copied { pub name: String, pub level: usize, pub no_start: bool }
 
+/// An answer to waiting prices, to take back.
+struct Answered { undo: step_hold::Undo, logged: Vec<Logged>, soon: bool }
+enum ToLog { Add(String, Vec<Logged>), Drop(String, Vec<Logged>) }
+
 pub struct Filter {
     pub game: Game,
     pub cfg: Config,
@@ -53,6 +58,11 @@ pub struct Filter {
     pub saves: Vec<Value>,
     pub data: Option<Arc<GameData>>,
     pub hold: Option<StepHold>,
+    /// Grows each time the log of price moves changed on disk.
+    pub logs: usize,
+    answers: Vec<Answered>,
+    to_log: Vec<ToLog>,
+    logging: bool,
     pub saving: bool,
     pub copied: Option<Copied>,
     /// Why the last save or load failed.
@@ -105,7 +115,7 @@ impl Filter {
             }).detach();
             let cfg = Config::fresh(game);
             Filter {
-                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None,
+                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
                 saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
             }
         })
@@ -150,6 +160,9 @@ impl Filter {
     }
     pub fn file(&self) -> String { self.profiles.file(self.profiles.active()) }
     pub fn folder(&self) -> PathBuf { self.disk.filters() }
+    pub fn disk(&self) -> Disk { self.disk.clone() }
+    /// Prices that wait for your answer (the Price updates tab's count).
+    pub fn waiting(&self) -> usize { self.built.as_ref().map_or(0, |b| b.review.iter().filter(|m| !m.kept && m.snoozed.is_none()).count()) }
     /// Where the filter's sounds are read from.
     pub fn sounds(&self) -> sound::Places { sound::Places { public: self.public.clone(), folder: self.folder(), poe2: self.poe2() } }
     pub fn last_save(&self) -> Option<LastSave> { store::last_save(&self.cfg.rest) }
@@ -284,8 +297,64 @@ impl Filter {
         cx.notify();
     }
 
-    // ---- files ----
+    // ---- waiting prices ----
 
+    /// Apply, Keep, Let it move or Ask me later, by item and price. `soon`:
+    /// from Moving soon, for that list's own Undo.
+    pub fn answer(&mut self, moves: &[(Str, f64)], how: Answer, soon: bool, cx: &mut Context<Self>) {
+        let Some(hold) = self.hold.clone().filter(|_| !moves.is_empty()) else { return };
+        let now = store::now();
+        let who = match how { Answer::Apply => Some(Who::You), Answer::Keep => Some(Who::Kept), _ => None };
+        let logged: Vec<Logged> = who.zip(self.built.as_ref()).map_or(vec![], |(who, b)| moves.iter().filter_map(|(k, live)| {
+            let m = b.review.iter().find(|m| m.key == *k).map(|m| Logged::answered(m, who, now)).or_else(|| b.soon.iter().find(|m| m.key == *k).map(|m| Logged::moved(m, who, now)))?;
+            Some(Logged { b: *live, ..m })
+        }).collect());
+        self.answers.retain(|a| a.undo.league == hold.league);
+        if self.answers.len() > 19 { self.answers.remove(0); }
+        self.answers.push(Answered { undo: step_hold::undo_point(&hold, moves.iter().map(|m| m.0.clone()).collect()), logged: logged.clone(), soon });
+        self.log(ToLog::Add(hold.league.to_string(), logged), cx);
+        self.put_hold(step_hold::answer(&hold, moves, how, now), cx);
+    }
+    fn last_answer(&self) -> Option<usize> { let league = &self.hold.as_ref()?.league; self.answers.iter().rposition(|a| a.undo.league == *league) }
+    /// Whether an answer can be taken back, and whether it came from Moving soon.
+    pub fn can_undo_answer(&self) -> Option<bool> { Some(self.answers[self.last_answer()?].soon) }
+    pub fn undo_answer(&mut self, cx: &mut Context<Self>) {
+        let Some(at) = self.last_answer() else { return };
+        let a = self.answers.remove(at);
+        let Some(next) = self.hold.as_ref().and_then(|h| step_hold::undo(h, &a.undo)) else { return };
+        self.log(ToLog::Drop(a.undo.league.to_string(), a.logged), cx);
+        self.put_hold(next, cx);
+    }
+    /// The filter then follows as with new prices.
+    fn put_hold(&mut self, hold: StepHold, cx: &mut Context<Self>) {
+        self.hold = Some(hold);
+        self.keep_hold(cx);
+        if self.last_save().is_some() && !self.dirty() { self.save_next.get_or_insert(false); }
+        self.rebuild(cx);
+        cx.notify();
+    }
+    fn keep_hold(&self, cx: &mut Context<Self>) {
+        let (Some(h), two) = (self.hold.clone(), self.poe2()) else { return };
+        self.write_later("hold.json", move || step_hold::save(&h, two).to_string(), cx);
+    }
+    /// In the order asked, one at a time.
+    fn log(&mut self, what: ToLog, cx: &mut Context<Self>) {
+        self.to_log.push(what);
+        if std::mem::replace(&mut self.logging, true) { return }
+        let disk = self.disk.clone();
+        cx.spawn(async move |this, cx| loop {
+            let Ok(list) = this.update(cx, |f, _| { let l = std::mem::take(&mut f.to_log); f.logging = !l.is_empty(); l }) else { return };
+            if list.is_empty() { return }
+            let disk = disk.clone();
+            // A log that can't be read or written is left as it is.
+            cx.background_spawn(async move {
+                for x in list { let _ = match x { ToLog::Add(l, m) => move_log::append(&disk, &l, &m), ToLog::Drop(l, m) => move_log::remove(&disk, &l, &m) }; }
+            }).await;
+            let _ = this.update(cx, |f, cx| { f.logs += 1; cx.notify() });
+        }).detach();
+    }
+
+    // ---- files ----
     pub fn save(&mut self, cx: &mut Context<Self>) {
         if !self.ready() || self.saving { return }
         self.saving = true;
@@ -460,10 +529,13 @@ impl Filter {
     fn landed(&mut self, built: Built, cx: &mut Context<Self>) {
         self.building = false;
         drop_stale(&mut self.cfg, &built);
+        if let Some(h) = built.hold.as_ref().filter(|_| !built.moved.is_empty()) {
+            let moved = built.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect();
+            self.log(ToLog::Add(h.league.to_string(), moved), cx);
+        }
         if built.hold.is_some() && built.hold != self.hold {
             self.hold = built.hold.clone();
-            let (h, two) = (built.hold.clone(), self.poe2());
-            self.write_later("hold.json", move || h.map(|h| step_hold::save(&h, two).to_string()).unwrap_or_default(), cx);
+            self.keep_hold(cx);
         }
         self.built = Some(Arc::new(built));
         if self.save_next.is_some() { self.write(cx) }

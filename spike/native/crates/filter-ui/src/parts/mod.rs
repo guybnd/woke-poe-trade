@@ -17,6 +17,7 @@ pub mod score_row;
 pub mod search;
 pub mod section;
 pub mod slider;
+pub mod spark;
 pub mod state_chip;
 pub mod step_pop;
 pub mod style_editor;

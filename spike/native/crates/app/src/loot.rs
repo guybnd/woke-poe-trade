@@ -40,6 +40,7 @@ pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Opti
     out.start = league_start(game, &LeagueStart { league, started_at: started, now, off_in: None, settled_in: None }, &snap.items)
         .map(|cap| (cap, ((started.unwrap_or(now) + 3. * 86_400_000. - now) / 86_400_000.).ceil().max(1.) as u32));
     out.prices = Some(Arc::new(snap));
+    out.book = Some(Arc::new(book.clone()));
     out
 }
 fn priced(clusters: Option<&Clusters>, league: &str) -> Vec<ClusterPrice> {
