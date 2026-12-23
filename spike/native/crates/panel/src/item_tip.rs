@@ -158,11 +158,11 @@ impl Head {
                 let (x, y, r) = (f32::from(b.origin.x), f32::from(b.origin.y), scaled(right));
                 art::whole(w, right, art::rect(x + wide - r, y, r, h));
                 art::whole(w, left, art::rect(x, y, scaled(left), h));
-            }).absolute().size_full())
+            }).absolute().top_0().left_0().size_full())
             .children(self.influences.iter().enumerate().map(|(i, name)| {
                 div().absolute().top_0().bottom_0().flex().items_center().map(|d| if i == 0 { d.left(px(5.)) } else { d.right(px(5.)) }).child(picture(&format!("influence-{name}.png"), 24.))
             }))
-            .children(self.lines.iter().map(Rich::draw))
+            .child(stack(&self.lines))
     }
 }
 
@@ -301,7 +301,7 @@ impl Block {
     fn draw(&self) -> Div {
         let body = div().relative().flex().flex_col().items_center().px(px(14.)).py(px(5.));
         match self {
-            Block::Lines(l) => body.children(l.iter().map(Rich::draw)),
+            Block::Lines(l) => body.child(stack(l)),
             Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(Group::draw)),
             Block::Sockets { label, count, full, groups } => {
                 let count = div().flex_none().num(SM).font_weight(FontWeight::SEMIBOLD).line_height(px(17.25)).px(px(6.)).border_1().map(|d| if *full {

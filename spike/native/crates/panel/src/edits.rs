@@ -11,6 +11,8 @@ use woke_core::GameData;
 use woke_core::parser::modifiers::StatSource;
 use woke_core::parser::mods::ParsedModifier;
 use woke_price::actions::rolls::{self, RollPreset};
+use woke_price::actions::runes::Pools;
+use woke_price::add::Index;
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
 use woke_price::look::order::{Line, layout};
 use woke_price::look::slider::End;
@@ -24,11 +26,18 @@ pub struct Kit {
     /// Read after the first check can open: the menu does without until then.
     pub tiers: OnceLock<Tiers>,
     pub choices: TickChoices,
+    /// The app's `data` folder.
+    files: PathBuf,
+    /// "Add a mod": every stat, and those a map can roll. Made on the first letter typed.
+    add: [OnceLock<Index>; 2],
+    pools: OnceLock<Option<Pools>>,
 }
 impl Kit {
-    pub fn new(data: Arc<GameData>, tables: Tables, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")) }
+    pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new() }
     }
+    pub(crate) fn add_index(&self, map: bool) -> &Index { self.add[map as usize].get_or_init(|| Index::new(&self.data, map)) }
+    pub(crate) fn pools(&self) -> Option<&Pools> { self.pools.get_or_init(|| Pools::load(&self.files)).as_ref() }
 }
 
 /// "Next price checks, tick this mod": Always (true) or Never, by the row's kind and stat.

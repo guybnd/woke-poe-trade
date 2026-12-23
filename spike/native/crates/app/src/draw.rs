@@ -22,7 +22,7 @@ pub fn run(args: &[String]) {
         }, move |_, cx| cx.new(|cx| Panel::new(books.kit.clone(), check, "Standard".into(), cx)));
         cx.spawn(async move |cx| {
             let win = opening.await.unwrap();
-            win.update(cx, |p, w, cx| { w.resize(full); for s in &steps { p.show(s, cx) } }).unwrap();
+            win.update(cx, |p, w, cx| { w.resize(full); for s in &steps { p.show(s, w, cx) } }).unwrap();
             let any: AnyWindowHandle = win.into();
             // The first drawing asks for the pictures.
             any.update(cx, |_, w, cx| w.draw(cx).clear(cx)).unwrap();

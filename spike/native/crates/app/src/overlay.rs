@@ -12,7 +12,7 @@ use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
-use woke_panel::{Kit, Market, Panel, PanelEvent};
+use woke_panel::{Escape, Kit, Market, Panel, PanelEvent};
 use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
@@ -24,7 +24,6 @@ const FADE: (Duration, Duration) = (Duration::from_millis(50), Duration::from_mi
 /// The game's side panel is 986 wide at 1600 high.
 const SIDE_PANEL: f32 = 986. / 1600.;
 
-actions!(overlay, [Escape]);
 
 /// One game's items and mods, read once.
 pub struct Books { pub kit: Arc<Kit> }
@@ -32,7 +31,7 @@ impl Books {
     pub fn read(game: Game) -> Result<Books, String> {
         let data = GameData::load(&paths::data(), game).map_err(|e| format!("{e:?}"))?;
         let tables = Tables::load(&paths::data().join("data"), game).map_err(|e| format!("{e:?}"))?;
-        Ok(Books { kit: Arc::new(Kit::new(Arc::new(data), tables, &paths::kept().join(if game == Game::Poe2 { "poe2" } else { "poe1" }))) })
+        Ok(Books { kit: Arc::new(Kit::new(Arc::new(data), tables, &paths::data().join("data"), &paths::kept().join(if game == Game::Poe2 { "poe2" } else { "poe1" }))) })
     }
     /// The mod tiers, for the menu and the wheel. Half the reading time, so not before "ready".
     pub fn read_tiers(&self) -> Result<(), String> {
@@ -233,6 +232,7 @@ impl Render for Overlay {
 /// Fonts, art, and where item pictures come from.
 pub fn start(offline: bool, cx: &mut App) {
     woke_ui::init(&paths::assets(), cx);
+    woke_panel::item_tip::set_data_root(paths::data());
     let http = if offline { None } else { WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>) };
     let pictures = Pictures { dir: paths::kept().join("pictures"), http };
     woke_ui::art::set_fetch(move |url| pictures.get(url));

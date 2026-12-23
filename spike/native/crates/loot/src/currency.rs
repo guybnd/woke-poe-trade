@@ -4,7 +4,7 @@
 use crate::cats::{Cat, Kind, Mode, kind_of_key};
 use crate::style::Patch;
 use crate::tuning::{Game, TuningId};
-use crate::weight_settings::{js_len, within};
+use crate::weight_settings::within;
 use crate::{Ctx, Str, js};
 use indexmap::IndexMap;
 use serde::{Serialize, Serializer};
@@ -136,7 +136,7 @@ pub fn section_id(s: &str) -> bool {
 }
 /// `/^[^"\n]{1,80}$/`.
 fn item_name(s: &str) -> bool {
-    !s.contains(['"', '\n']) && (1..=80).contains(&js_len(s))
+    !s.contains(['"', '\n']) && (1..=80).contains(&js::len(s))
 }
 fn whole(v: &Value, lo: f64, hi: f64) -> Option<f64> {
     within(v, lo, hi).filter(|n| n.fract() == 0.0)
@@ -258,7 +258,7 @@ impl Currency {
             palette: text("palette", &["vivid"]),
             gold_sound: (c["goldSound"] == false).then_some(false),
             gold_small: (c["goldSmall"] == true).then_some(true),
-            start_off: c["startOff"].as_str().filter(|s| js_len(s) <= 100).map(Str::from),
+            start_off: c["startOff"].as_str().filter(|s| js::len(s) <= 100).map(Str::from),
             tuning: (c["tuning"] == "woke").then_some(TuningId::Woke),
             review: Some(&c["review"]).filter(|r| **r == true || **r == "drops").cloned(),
             div_v: within(&c["divV"], 1.0, 2.0).filter(|n| n.fract() == 0.0).map(|n| n as u8),

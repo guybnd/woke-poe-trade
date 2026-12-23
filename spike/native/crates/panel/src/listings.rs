@@ -549,6 +549,7 @@ impl Panel {
             .id(("listing", i)).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
             .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
+            .when(super::item_tip::has_item_tip(&self.data, &x.listed_item), |d| d.tooltip(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone())))
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
                 if *on { l.lit = Some(name.clone()) } else if l.lit.as_ref() == Some(&name) { l.lit = None }

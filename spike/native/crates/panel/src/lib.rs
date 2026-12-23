@@ -1,5 +1,6 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
+mod add;
 pub mod bulk_table;
 pub mod chart;
 mod details;
@@ -16,7 +17,7 @@ mod row;
 mod slider;
 mod window;
 
-use gpui::{Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, Window, prelude::*};
+use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, Window, prelude::*};
 use numbers::{Num, NumberBox};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,6 +32,11 @@ use woke_ui::text_input::{Field, FieldEvent};
 pub use edits::Kit;
 pub use listings::Market;
 pub use window::WIDTH;
+
+actions!(overlay, [
+    /// Esc: closes what is open on top first.
+    Escape
+]);
 
 pub enum PanelEvent {
     Close,
@@ -75,6 +81,7 @@ pub struct Panel {
     scroll: ScrollHandle,
     market: Option<Market>,
     listings: Option<listings::Listings>,
+    adding: add::Adding,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -85,7 +92,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None,
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, adding: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();

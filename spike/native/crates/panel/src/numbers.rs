@@ -39,7 +39,10 @@ impl Num {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NumberBox { Head(Num, bool), Row(RowId, End2) }
+pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox) }
+/// The boxes of the mods added by hand, by their place, and of their groups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AddBox { Min(usize), Max(usize), Weight(usize), GroupMin(u32), GroupMax(u32) }
 /// `End`, as a map key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum End2 { Min, Max }
@@ -125,6 +128,17 @@ impl Panel {
                 let roll = self.row(row)?.roll.as_ref()?;
                 if end == End2::Min { roll.min } else { roll.max }
             }
+            NumberBox::Add(b) => {
+                let f = &self.preset().filters;
+                let of = |id| f.added_groups.iter().find(move |g| g.id == id);
+                match b {
+                    AddBox::Min(i) => f.added_mods.get(i)?.min,
+                    AddBox::Max(i) => f.added_mods.get(i)?.max,
+                    AddBox::Weight(i) => f.added_mods.get(i)?.weight,
+                    AddBox::GroupMin(id) => of(id)?.min,
+                    AddBox::GroupMax(id) => of(id)?.max,
+                }
+            }
         }
     }
 
@@ -142,6 +156,16 @@ impl Panel {
                 if let Some(roll) = &mut r.roll { if end == End2::Min { roll.min = v } else { roll.max = v } }
                 r.disabled = false;
             },
+            NumberBox::Add(b) => {
+                let f = &mut self.preset_mut().filters;
+                match b {
+                    AddBox::Min(i) => if let Some(m) = f.added_mods.get_mut(i) { m.min = v },
+                    AddBox::Max(i) => if let Some(m) = f.added_mods.get_mut(i) { m.max = v },
+                    AddBox::Weight(i) => if let Some(m) = f.added_mods.get_mut(i) { m.weight = v },
+                    AddBox::GroupMin(id) => if let Some(g) = woke_price::add::group_mut(f, id) { g.min = v },
+                    AddBox::GroupMax(id) => if let Some(g) = woke_price::add::group_mut(f, id) { g.max = v },
+                }
+            }
         }
         self.changed(cx);
     }
@@ -170,11 +194,12 @@ impl Panel {
         match id {
             NumberBox::Head(n, max) => self.nudge(n, max, if y > 0. { 1. } else { -1. }, cx),
             NumberBox::Row(row, end) => self.wheel_row(row, end.into(), y > 0., cx),
+            NumberBox::Add(_) => {}
         }
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
-            NumberBox::Head(..) => self.number(id).unwrap_or(0.),
+            NumberBox::Head(..) | NumberBox::Add(_) => self.number(id).unwrap_or(0.),
             NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
         };
         self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
@@ -197,7 +222,7 @@ impl Panel {
                         if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
                         self.changed(cx);
                     }
-                    NumberBox::Row(..) => {}
+                    NumberBox::Row(..) | NumberBox::Add(_) => {}
                 }
             }
             Some(Drag::Slide { row, end, track }) => {

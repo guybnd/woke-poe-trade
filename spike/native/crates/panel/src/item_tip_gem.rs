@@ -179,13 +179,13 @@ impl GemView {
                 let wide = f32::from(b.size.width).min(755. * 76. / 118.);
                 let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
                 art::part(w, &img, (0., 0., wide * 118. / 76., 118.), art::rect(x, y, wide, 76.));
-            }).absolute().size_full())
+            }).absolute().top_0().left_0().size_full())
             .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
-                .child(div().absolute().size_full().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
+                .child(div().absolute().top_0().left_0().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
                 .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
             .child(div().relative().flex().flex_col().child(self.name.draw()).children(self.kind.iter().map(Rich::draw)))
             .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
-            .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(5.)).size(px(24.)).flex().items_center().justify_center()
+            .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
                 .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
                 .child(div().absolute().right(px(-2.)).bottom(px(-3.)).label(MD).line_height(px(13.)).text_color(c(0xffffff)).child(woke_ui::widgets::shaded(t.clone().into())))))
     }
@@ -204,7 +204,7 @@ fn tab_row(names: &[String]) -> Div {
                 art::tile(w, &m, b, (end, h), ((wide - end) / 2., 0.));
                 art::whole(w, &r, art::rect(x + wide - end, y, end, h));
                 art::whole(w, &l, art::rect(x, y, end, h));
-            }).absolute().size_full())
+            }).absolute().top_0().left_0().size_full())
             .child(div().relative().child(name.clone()))
     }))
 }

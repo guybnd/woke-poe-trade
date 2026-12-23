@@ -108,7 +108,7 @@ impl EventEmitter<BulkEvent> for BulkTable {}
 impl BulkTable {
     /// Searches at once. `by_account`: the setting for seller names.
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
-        let verdict = cx.new(|_| BulkVerdict { about: about.clone(), read: None, need: 1., loading: true, junk: 0, flipped: false });
+        let verdict = cx.new(|_| BulkVerdict { about: about.clone(), read: None, need: 1., loading: true, failed: false, junk: 0, flipped: false });
         let map = about.item.category == Some(ItemCategory::Map);
         let want = if map { f64::from(MAP_BUY.load(Ordering::Relaxed)) } else { about.item.stack_size.as_ref().map_or(1., |s| s.value) };
         let mut table = BulkTable {
@@ -259,10 +259,10 @@ impl BulkTable {
         let read = insight(&offers, self.need()).map(|insight| Read {
             side: self.side, ninja: self.ninja_each(self.side), others: self.others(), insight,
         });
-        let (need, loading) = (self.need(), self.loading());
+        let (need, loading, failed) = (self.need(), self.loading(), self.error.is_some());
         self.verdict.update(cx, |v, cx| {
             if fresh { v.flipped = false }
-            (v.read, v.need, v.loading, v.junk) = (read, need, loading, junk);
+            (v.read, v.need, v.loading, v.failed, v.junk) = (read, need, loading, failed, junk);
             cx.notify();
         });
         self.shown = Shown { plan: Some(plan(&offers, self.want)).filter(|p| !p.picks.is_empty()), offers, junk, steps, ninja };
@@ -390,10 +390,12 @@ impl BulkTable {
 
     fn toolbar(&self, cx: &mut Context<Self>) -> Div {
         let poe2 = self.about.poe2();
-        let bar = div().flex().items_center().gap(px(5.)).min_h(px(24.)).mb(px(4.)).pl(px(8.)).label(SM).text_color(DIM).whitespace_nowrap();
+        let bar = div().flex().items_start().gap(px(5.)).min_h(px(24.)).mb(px(4.)).pl(px(8.)).label(SM).text_color(DIM).whitespace_nowrap();
+        // Three sides and a map's chip take two lines; the link stays on the first.
+        let left = div().flex().flex_1().min_w_0().flex_wrap().items_center().gap_x(px(5.)).gap_y(px(4.));
         let map = self.is_map().then(|| div().id("exchange-chip").flex().items_center().h(px(19.)).px(px(6.)).border_1().border_color(GOLD).rounded(px(3.)).label(XS).text_color(GOLD_HI)
             .cursor_pointer().child("Exchange").tooltip(tip("Back to listings")).on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))));
-        if !self.searched { return bar.child(div().text_color(FAINT).child("...")).children(map) }
+        if !self.searched { return bar.child(left.child(div().text_color(FAINT).child("...")).children(map)) }
         let sides = Side::all(poe2).iter().enumerate().map(|(i, side)| {
             let side = *side;
             let total = self.sides.get(&side).and_then(|s| s.found.as_ref()).map(|f| f.total);
@@ -407,13 +409,12 @@ impl BulkTable {
         });
         let who = if self.ask.offline { "Offline" } else if self.ask.online_in_league { "In League" } else { "Online" };
         let link = self.trade_link();
-        bar.child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().children(sides))
+        bar.child(left.child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().children(sides))
             .child(div().id("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position)))))
             .children(map)
             .child(div().id("bulk-buy").flex().items_center().gap(px(4.)).child("Buy").tooltip(tip("How many you want: the line below adds up what they cost from the cheapest sellers"))
-                .children(self.buy.as_ref().map(|(f, _)| amount_box(SM).child(f.clone()))))
-            .child(div().flex_1())
+                .children(self.buy.as_ref().map(|(f, _)| amount_box(SM).child(f.clone())))))
             .child(div().id("bulk-trade").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).border_1().border_color(LINE).rounded(px(2.)).text_color(FG).cursor_pointer()
                 .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).child(icon('\u{f35d}', px(10.)).text_color(DIM)).child("Trade").tooltip(tip("Open this search on the trade site"))
                 .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&link))))
@@ -501,14 +502,14 @@ impl BulkTable {
         };
         let name = if o.is_mine {
             div().flex_none().px(px(4.)).rounded(px(2.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")
-        } else { div().min_w_0().truncate().child(self.seller(o)) };
+        } else { div().flex_none().max_w(px(144.)).truncate().child(self.seller(o)) };
         let field = self.boxes.get(&o.id).filter(|_| self.can_whisper(i)).map(|b| b.0.clone());
         let age = self.age(o);
         let listed = o.relative_date.clone();
         div().flex().w_full().items_center().h(px(25.)).border_b_1().border_color(LINE_SOFT).bg(PANEL_2).num(SM)
             .child(div().flex().flex_1().min_w_0().items_center().pl(px(17.)).whitespace_nowrap().overflow_hidden().child(name)
                 .children(status.map(|(t, colour)| div().flex_none().ml(px(4.)).text_size(XS).text_color(colour).child(t)))
-                .child(div().flex_none().flex().items_center().text_color(FAINT).child(format!("\u{a0}· {} in stock", number_text(o.stock)))
+                .child(div().min_w_0().overflow_hidden().flex().items_center().text_color(FAINT).child(format!("\u{a0}· {} in stock", number_text(o.stock)))
                     .when(o.item_amount != 1., |d| d.child("\u{a0}·\u{a0}").child(self.paid(o.exchange_amount, 11.5)).child(format!("\u{a0}per {}", amount(o.item_amount))))))
             .children(field.map(|field| {
                 let most = number_text((o.stock / o.item_amount).floor() * o.item_amount);
@@ -527,7 +528,7 @@ impl BulkTable {
         let limited = wait_named(error).is_some();
         let text = match () {
             _ if limited => "The trade site is limiting requests. Searching again too soon makes the wait longer.".into(),
-            _ if error.contains("JSON") => "The trade site isn't answering as it should. Open it in the browser to see why.".into(),
+            _ if error.contains("JSON") => "Make sure the realm is not under maintenance. Also try clicking on the Browser button, you may need to complete a CAPTCHA there.".into(),
             _ => format!("Error: {error}"),
         };
         let link = self.trade_link();
@@ -603,6 +604,8 @@ pub struct BulkVerdict {
     read: Option<Read>,
     need: f64,
     loading: bool,
+    /// The search failed: the table says so.
+    failed: bool,
     junk: usize,
     /// Under 1 each, the price each instead of "120 ⇄ 1 div".
     flipped: bool,
@@ -663,6 +666,7 @@ impl BulkVerdict {
 
 impl Render for BulkVerdict {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.failed { return div() }
         let line = || div().flex().flex_wrap().items_center().gap(px(8.)).num(SM).line_height(px(16.)).text_color(DIM);
         let Some(r) = &self.read else {
             let (badge, text) = if self.loading { ("…", "Reading offers…") } else { ("No data", "No offers that can be filled") };

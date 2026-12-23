@@ -1,16 +1,22 @@
 // Saving goldens. Every capture runs twice and must come out the same.
 import fs from 'fs'
 import path from 'path'
-import { gzipSync } from 'zlib'
+import { brotliCompressSync, constants, gzipSync } from 'zlib'
 import { expect } from 'vitest'
 
 const here = __dirname
-const gz = (text: string) => gzipSync(text, { level: 9 })
+// The big ones repeat themselves further apart than gzip looks back.
+function write (name: string, text: string) {
+  const big = text.length > 2_000_000 && name.startsWith('compose')
+  const { BROTLI_PARAM_QUALITY, BROTLI_PARAM_LGWIN, BROTLI_PARAM_SIZE_HINT } = constants
+  const data = big ? brotliCompressSync(text, { params: { [BROTLI_PARAM_QUALITY]: 9, [BROTLI_PARAM_LGWIN]: 24, [BROTLI_PARAM_SIZE_HINT]: text.length } }) : gzipSync(text, { level: 9 })
+  fs.writeFileSync(path.join(here, `${name}.json.${big ? 'br' : 'gz'}`), data)
+}
 
 export function saveJson (name: string, twice: () => unknown) {
   const a = JSON.stringify(twice())
   expect(JSON.stringify(twice()) === a, `${name} isn't stable`).toBe(true)
-  fs.writeFileSync(path.join(here, `${name}.json.gz`), gz(a))
+  write(name, a)
 }
 
 // Many filter files that share most of their lines: each line once, and each
@@ -34,5 +40,5 @@ export function saveTexts (name: string, a: TextCase[], b: TextCase[]) {
     }
     return { id, input, runs }
   })
-  fs.writeFileSync(path.join(here, `${name}.json.gz`), gz(JSON.stringify({ lines, cases })))
+  write(name, JSON.stringify({ lines, cases }))
 }

@@ -3,7 +3,7 @@
 use super::Market;
 use super::chart::Chart;
 use gpui::{
-    AnyElement, Context, Div, Entity, EventEmitter, FontWeight, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollWheelEvent,
+    AnyElement, Context, Div, Entity, EventEmitter, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
     SharedString, Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use woke_net::prices::unid::{UnidPrices, identified_spread, range_text, trade_ur
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::art;
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::{item_picture, picture, tip};
 
 pub(crate) const NINJA_BLUE: Rgba = c(0x7fb2e5);
 /// theme.css --w-panel-3.
@@ -38,8 +38,6 @@ pub struct About {
     pub unit: PriceUnit,
     /// When the league opened: picks the chart's first view and last league's line.
     pub league_start: Option<f64>,
-    /// The item's picture, once the caller has it.
-    pub art: Option<Arc<RenderImage>>,
     /// stacked-decks/pl-weights.json, for cards priced over what their drop rate allows.
     pub chances: Option<Arc<CardChances>>,
 }
@@ -104,22 +102,9 @@ impl About {
     fn updated(&self) -> String {
         ago_phrase(self.market.prices.book().updated_at, self.market.client.now())
     }
-    /// The item's own picture: what the caller gave, one in the app, or a box
-    /// with its first letter.
+    /// The item's own picture.
     pub(crate) fn picture(&self, size: f32) -> AnyElement {
-        let own = self.art.clone().or_else(|| self.item.info.icon.strip_prefix("/images/").and_then(art::image));
-        let coin = match self.name() {
-            "Chaos Orb" => Some("c"),
-            "Divine Orb" => Some("div"),
-            "Exalted Orb" => Some("ex"),
-            _ => None,
-        };
-        match (own, coin) {
-            (Some(img), _) => gpui::img(img).size(px(size)).flex_none().object_fit(gpui::ObjectFit::Contain).into_any_element(),
-            (_, Some(unit)) => picture(coin_file(unit, self.poe2()), size),
-            _ => div().size(px(size)).flex_none().flex().items_center().justify_center().border_1().border_color(CHIP_LINE).rounded(px(2.))
-                .num(px(size * 0.5)).text_color(DIM).child(self.name().chars().next().unwrap_or(' ').to_string()).into_any_element(),
-        }
+        item_picture(&self.item.info.icon, size)
     }
 }
 
@@ -479,7 +464,7 @@ impl InstantCard {
         self.span = span;
         cx.notify();
     }
-    fn wheel(&mut self, e: &ScrollWheelEvent, cx: &mut Context<Self>) {
+    fn wheel(&mut self, e: &ScrollEvent, cx: &mut Context<Self>) {
         // A touchpad's many small moves add up to one step.
         self.wheel += match e.delta {
             ScrollDelta::Lines(p) => p.y * 40.,
@@ -576,7 +561,7 @@ impl InstantCard {
         div().id("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
-            .when(has, |d| d.on_scroll_wheel(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
+            .when(has, |d| d.on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
                 .child(div().flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
                     div().id(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
@@ -804,6 +789,3 @@ pub fn stack_value(about: &About, have: f64) -> Option<AnyElement> {
     Some(div().mt(px(8.)).pt(px(6.)).px(px(2.)).border_t_1().border_color(CHIP_LINE).flex().flex_wrap().gap_x(px(16.)).gap_y(px(4.))
         .child(cell("You have", have)).children(max.map(|m| cell("Stack", m))).into_any_element())
 }
-
-/// Weight for text that must stand out in a row.
-pub(crate) const STRONG: FontWeight = FontWeight::SEMIBOLD;

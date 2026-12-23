@@ -8,24 +8,39 @@ pub use arcstr::ArcStr as Str;
 #[doc(hidden)]
 pub use arcstr::literal as l;
 
+pub mod build_rules;
 pub mod cats;
+pub mod chancing;
 pub mod clusters;
+pub mod compose;
 pub mod currency;
 pub mod doc;
+pub mod dust;
 pub mod economy;
+pub mod edits;
 pub mod flask_weights;
+pub mod gem_bases;
 pub mod id_mods;
 pub mod items;
 pub mod js;
 pub mod keys;
+pub mod label_look;
 pub mod levelling;
+pub mod levelling_gear;
 pub mod lists;
 pub mod look;
 pub mod loot;
+pub mod matcher;
+pub mod names2;
+pub mod numbers;
 pub mod own_base;
+pub mod own_rules;
 pub mod pairs;
+pub mod presets;
 pub mod ranks;
 pub mod rows;
+pub mod safety;
+pub mod step_hold;
 pub mod steps;
 pub mod style;
 pub mod tables;
@@ -37,6 +52,9 @@ pub mod weights;
 use std::path::Path;
 use tuning::{Game, Tuning, TuningId};
 
+/// The strictness levels, 0 to 6.
+pub const LEVEL_NAMES: [&str; 7] = ["Soft", "Regular", "Semi-strict", "Strict", "Very strict", "Uber strict", "Uber plus"];
+
 /// One game's tables, loaded once and shared by every build.
 pub struct GameTables {
     pub game: Game,
@@ -47,6 +65,8 @@ pub struct GameTables {
     pub rows: Vec<lists::ListRow>,
     pub uniques: lists::Bases,
     pub drops: lists::Drops,
+    /// PoE 2: the names the game itself reads in a filter.
+    pub names: Option<names2::Names>,
 }
 
 impl GameTables {
@@ -57,7 +77,8 @@ impl GameTables {
         let (ranks, facts) = ranks::load(&src, game)?;
         let items = items::Items::load(&public, game)?;
         let lists::Lists { rows, uniques, drops } = lists::Lists::load(renderer, game, &items)?;
-        Ok(GameTables { game, items, ranks, facts, rows, uniques, drops })
+        let names = if game == Game::Poe2 { ranks::json(&public.join("data/poe2/filter-names.json")).ok() } else { None };
+        Ok(GameTables { game, items, ranks, facts, rows, uniques, drops, names })
     }
     pub fn ctx(&self, tuning: TuningId) -> Ctx<'_> {
         Ctx { tables: self, tuning: tuning.get(), tuning_id: tuning }

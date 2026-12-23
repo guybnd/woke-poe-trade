@@ -15,9 +15,14 @@ pub fn tables(game: Game) -> GameTables {
     GameTables::load(&renderer(), game).unwrap()
 }
 pub fn golden<T: serde::de::DeserializeOwned>(name: &str) -> T {
-    let path = native().join(format!("goldens/loot/{name}.json.gz"));
+    let dir = native().join("goldens/loot");
     let mut text = String::new();
-    flate2::read::GzDecoder::new(std::fs::File::open(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))).read_to_string(&mut text).unwrap();
+    if let Ok(f) = std::fs::File::open(dir.join(format!("{name}.json.br"))) {
+        brotli_decompressor::Decompressor::new(f, 1 << 16).read_to_string(&mut text).unwrap();
+    } else {
+        let f = std::fs::File::open(dir.join(format!("{name}.json.gz"))).unwrap_or_else(|e| panic!("{name}: {e}"));
+        flate2::read::GzDecoder::new(f).read_to_string(&mut text).unwrap();
+    }
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 

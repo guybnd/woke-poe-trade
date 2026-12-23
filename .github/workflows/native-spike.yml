@@ -46,3 +46,65 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+  # Pictures of the window, drawn off screen.
+  draw:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-draw-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-draw-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build -p woke-app --features shots
+      - run: bash tools/draws.sh target/debug/woke-app.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: draws
+          path: spike/native/out/draws
+  # Every answer against today's app.
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-test-
+      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel
+  loot:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-loot-
+      - run: cargo test --no-fail-fast -p woke-loot

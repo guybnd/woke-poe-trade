@@ -1084,3 +1084,7 @@ pub fn apply(cx: &Ctx, doc: &mut Doc, w: &Weights, ids: &[IdGroup]) {
         doc.insert_top(compile(cx, w, &bases, ids));
     }
 }
+/// The lowest item level the weights score from.
+pub fn first_ilvl(cx: &Ctx) -> f64 {
+    ilvl(cx).i68 as f64
+}

@@ -104,7 +104,8 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
     place(&mut lines, &mut word, &mut word_w, &mut x);
 
     let metrics = |f: Face, l: &ShapedLine| {
-        let (up, down) = (f32::from(l.ascent), f32::from(l.descent));
+        // Whole pixels, as the page's text has.
+        let (up, down) = (f32::from(l.ascent).round(), f32::from(l.descent).round());
         if f.lead == 0. { return (0., 0.) }
         let half = (f.size * f.lead - up - down) / 2.;
         (up + half + f.rise, down + half - f.rise)
@@ -137,7 +138,7 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
 impl Rich {
     fn paint(&self, b: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let k = window.scale_factor();
-        let snap = |v: Pixels| px((f32::from(v) * k).round() / k);
+        let snap = |v: Pixels| px((f32::from(v) * k + 0.01).floor() / k);
         for s in &self.segs {
             let baseline = snap(b.origin.y + px(s.baseline));
             let x = b.origin.x + px(s.x);
@@ -151,6 +152,20 @@ impl Rich {
         let rich = self.clone();
         canvas(|_, _, _| (), move |b, _, w, cx| rich.paint(b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
     }
+}
+
+/// Lines one under the other, drawn as one: each line's height ends in a part of a
+/// pixel, and rounded one by one they would drift apart.
+pub fn stack(lines: &[Rc<Rich>]) -> gpui::Canvas<()> {
+    let lines = lines.to_vec();
+    let (w, h) = (lines.iter().map(|l| l.w).fold(0., f32::max), lines.iter().map(|l| l.h).sum::<f32>());
+    canvas(|_, _, _| (), move |b, _, window, cx| {
+        let mut y = b.origin.y;
+        for l in &lines {
+            l.paint(Bounds::new(point(b.origin.x + (b.size.width - px(l.w)) / 2., y), size(px(l.w), px(l.h))), window, cx);
+            y += px(l.h);
+        }
+    }).flex_none().w(px(w)).h(px(h))
 }
 
 // ---- words ----

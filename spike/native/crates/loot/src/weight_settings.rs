@@ -517,12 +517,8 @@ fn rising(v: &Value, lo: f64, hi: f64) -> Option<Vec<f64>> {
     (list.len() == 3 && list.is_sorted()).then_some(list)
 }
 pub fn names(v: &Value) -> Vec<Str> {
-    js::unique(v.as_array().into_iter().flatten().filter_map(Value::as_str).filter(|n| js_len(n) < 80).map(Str::from))
+    js::unique(v.as_array().into_iter().flatten().filter_map(Value::as_str).filter(|n| js::len(n) < 80).map(Str::from))
 }
-pub fn js_len(s: &str) -> usize {
-    s.encode_utf16().count()
-}
-
 fn read_flasks(v: &Value, d: FlaskSettings) -> FlaskSettings {
     if !v.is_object() {
         return d;
@@ -658,7 +654,7 @@ pub fn normalize(w: &Value, game: Game, restored: bool) -> Weights {
             out
         }
     };
-    let entries = |k: &str| w[k].as_object().into_iter().flatten().filter(|(n, _)| js_len(n) < 80);
+    let entries = |k: &str| w[k].as_object().into_iter().flatten().filter(|(n, _)| js::len(n) < 80);
     Weights {
         on: w["on"].as_bool().is_some_and(|on| on || once(9.0)),
         need: within(&w["need"], SAVED_NEED_MIN, SAVED_NEED_MAX).unwrap_or(d.need),

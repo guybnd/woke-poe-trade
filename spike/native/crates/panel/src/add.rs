@@ -1,0 +1,343 @@
+//! Mods the item doesn't have, searched for on top of its own: the search line
+//! with its list, and the trade site's groups they sit in. Nothing here searches.
+use super::numbers::{AddBox, NumberBox};
+use super::row::kind_colour;
+use super::Panel;
+use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, Rgba, SharedString, Subscription, Window, div, prelude::*, px};
+use std::sync::Arc;
+use woke_price::actions::runes;
+use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS, SHOWN};
+use woke_price::look::kind::Kind;
+use woke_price::*;
+use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::theme::*;
+use woke_ui::widgets::{item_picture, tip};
+
+/// One "Add a mod" line: the only group's, or each group's own.
+struct AddLine {
+    field: Entity<Field>,
+    _events: Subscription,
+    wanted: Option<AddedModKind>,
+    counts: [usize; KINDS.len()],
+    hits: Vec<Hit>,
+    sel: usize,
+}
+impl AddLine {
+    /// The kind shown: All when the picked one has no match.
+    fn kind(&self) -> Option<AddedModKind> { self.wanted.filter(|k| self.counts[*k as usize] > 0) }
+}
+
+#[derive(Default)]
+pub(crate) struct Adding {
+    lines: Vec<(u32, AddLine)>,
+    gear: Option<Arc<Gear>>,
+    /// The group whose type list is open.
+    menu: Option<u32>,
+    /// "+ group" with nothing added yet shows the first group.
+    opened: bool,
+}
+
+fn colour(kind: AddedModKind) -> Rgba {
+    kind_colour(match kind {
+        AddedModKind::Pseudo => Kind::Pseudo,
+        AddedModKind::Crafted => Kind::Crafted,
+        AddedModKind::Fractured => Kind::Fractured,
+        AddedModKind::Enchant | AddedModKind::Rune => Kind::Enchant,
+        AddedModKind::Implicit | AddedModKind::Explicit => Kind::Explicit,
+    })
+}
+fn ground() -> gpui::Background {
+    gpui::linear_gradient(90., gpui::linear_color_stop(ca(0xaf8c50, 0.28), 0.), gpui::linear_color_stop(ca(0xaf8c50, 0.06), 1.))
+}
+
+impl Panel {
+    fn on_map(&self) -> bool { self.item.category == Some(woke_core::parser::meta::ItemCategory::Map) }
+
+    pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let groups = add::groups_of(&self.preset().filters);
+        let shown = add::is_shown(&self.preset().filters, self.adding.opened);
+        let one = groups.len() == 1;
+        let mut out = div().flex().flex_col();
+        if shown {
+            let line = || div().flex_1().h(px(1.)).bg(GOLD_FADE).opacity(0.6);
+            out = out.child(div().mt(px(4.)).px(px(6.)).flex().items_center().gap(px(8.)).label(MD).text_color(GOLD).child(line()).child("Added").child(line()));
+            for g in &groups { out = out.child(self.group(g, &groups, window, cx)) }
+        }
+        let first = groups[0].id;
+        out.child(div().flex().items_start().justify_end().gap(px(6.))
+            .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to search for\u{2026}", window, cx))))
+            .child(div().id("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).label(MD).text_color(GOLD).cursor_pointer()
+                .hover(|s| s.text_color(GOLD_HI)).tooltip(tip("Another group, like the trade site's: Not, Count, Weighted sum\u{2026}")).child("+ group")
+                .on_click(cx.listener(|this, _, _, cx| this.new_group(cx)))))
+            .into_any_element()
+    }
+
+    fn group(&mut self, g: &AddedGroup, all: &[AddedGroup], window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let id = g.id;
+        let (_, name, _, help) = GROUP_TYPES[g.kind as usize];
+        let not = g.kind == AddedGroupType::Not;
+        let mods: Vec<(usize, AddedMod)> = self.preset().filters.added_mods.iter().enumerate().filter(|(_, m)| add::home(m, all) == id).map(|(i, m)| (i, m.clone())).collect();
+        let words = match g.kind {
+            AddedGroupType::Count => format!("at least, of {}", mods.iter().filter(|m| !m.1.disabled).count()),
+            k if add::is_weighted(k) => "total".into(),
+            _ => String::new(),
+        };
+        let mut head = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).border_b_1().border_color(LINE).bg(ca(0, 0.25)).label(MD)
+            .child(div().id(("type", id as usize)).flex_none().flex().items_center().gap(px(5.)).px(px(6.)).border_1().cursor_pointer()
+                .border_color(if not { ca(0xc0584a, 0.8) } else { GOLD_FADE }).text_color(if not { c(0xff9b8a) } else { GOLD_HI })
+                .tooltip(tip(help)).child(name).child(icon('\u{f0d7}', px(9.)))
+                .on_click(cx.listener(move |this, _, _, cx| { this.adding.menu = if this.adding.menu == Some(id) { None } else { Some(id) }; this.shut_group_menu(cx) })))
+            .child(div().flex_1().min_w_0().text_color(DIM).child(words));
+        if add::has_range(g.kind) {
+            head = head.child(self.add_box(AddBox::GroupMin(id), "min", 52., window, cx)).child(self.add_box(AddBox::GroupMax(id), "max", 52., window, cx));
+        }
+        if id != all[0].id {
+            head = head.child(cross(("drop", id as usize)).tooltip(tip("Remove this group and its mods")).on_click(cx.listener(move |this, _, _, cx| {
+                add::remove_group(&mut this.preset_mut().filters, id);
+                this.adding.lines.retain(|l| l.0 != id);
+                if this.adding.menu == Some(id) { this.adding.menu = None }
+                this.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_)));
+                this.changed(cx);
+            })));
+        }
+        let mut out = div().my(px(3.)).flex().flex_col().border_1().border_color(if not { ca(0xc0584a, 0.6) } else { LINE }).child(head);
+        if self.adding.menu == Some(id) {
+            let lines: Vec<AnyElement> = GROUP_TYPES.iter().map(|&(kind, name, hint, help)| {
+                div().id(name).flex().justify_between().gap(px(12.)).px(px(10.)).py(px(2.)).cursor_pointer().tooltip(tip(help))
+                    .when(kind == g.kind, |d| d.bg(ground()).text_color(GOLD_HI)).hover(|s| s.bg(ground()).text_color(GOLD_HI))
+                    .child(name).child(div().body(px(12.)).text_color(DIM).child(hint))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        add::set_type(&mut this.preset_mut().filters, id, kind);
+                        this.adding.menu = None;
+                        this.changed(cx);
+                    })).into_any_element()
+            }).collect();
+            out = out.child(div().flex().child(div().mx(px(6.)).mt(px(2.)).mb(px(4.)).border_1().border_color(GOLD_FADE).bg(PANEL_SOLID).label(MD)
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.adding.menu = None; this.shut_group_menu(cx) })).children(lines)));
+        }
+        for (n, (at, m)) in mods.iter().enumerate() {
+            let row = self.added_row(*at, m, g.kind, window, cx);
+            out = out.child(div().when(n > 0, |d| d.border_t_1().border_color(LINE)).child(row));
+        }
+        if add::is_weighted(g.kind) {
+            out = out.child(div().px(px(8.)).pt(px(2.)).pb(px(3.)).body(px(12.)).text_color(DIM).child("Weighted sums only search while you are signed in to pathofexile.com."));
+        }
+        if all.len() > 1 { out = out.child(self.add_line(id, "Add a mod to this group\u{2026}", window, cx)) }
+        out.into_any_element()
+    }
+
+    fn added_row(&mut self, at: usize, m: &AddedMod, group: AddedGroupType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let off = m.disabled;
+        let mut row = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))
+            .child(div().id(("tick", at)).flex_none().cursor_pointer().text_color(if off { DIM } else { GOLD_HI })
+                .tooltip(tip(if off { "Search with this mod" } else { "Leave this mod out of the search" }))
+                .child(icon(if off { '\u{f0c8}' } else { '\u{f14a}' }, px(13.)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(m) = this.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
+                    this.changed(cx);
+                })))
+            .child(div().id(("kind", at)).flex_none().min_w(px(38.)).num(XS).text_color(DIM).tooltip(tip(KINDS[m.kind as usize].2)).child(add::label(m.kind).to_lowercase()));
+        let mut text = div().id(("text", at)).flex_1().min_w_0().text_center().body(LG).text_color(colour(m.kind)).when(off, |d| d.opacity(0.5)).child(m.stat_ref.clone());
+        if m.kind == AddedModKind::Rune {
+            let (data, item, line, not) = (self.data.clone(), self.item.clone(), m.stat_ref.clone(), group == AddedGroupType::Not);
+            text = text.tooltip(move |w, cx| tip(rune_words(runes::giving(&data, &item, &line), not))(w, cx));
+        }
+        row = row.child(text);
+        if add::is_weighted(group) {
+            row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx));
+        }
+        row.child(self.add_box(AddBox::Min(at), "min", 52., window, cx)).child(self.add_box(AddBox::Max(at), "max", 52., window, cx))
+            .child(cross(("remove", at)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| {
+                let mods = &mut this.preset_mut().filters.added_mods;
+                if at < mods.len() { mods.remove(at); }
+                this.boxes.retain(|b, _| !matches!(b, NumberBox::Add(_)));
+                this.changed(cx);
+            })))
+            .into_any_element()
+    }
+
+    fn add_box(&mut self, id: AddBox, hint: &'static str, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let field = self.number_box(NumberBox::Add(id), hint, window, cx);
+        well(field.read(cx).is_focused(window)).flex_none().w(px(width)).h(px(24.)).child(field).into_any_element()
+    }
+
+    /// With the lone first group still an empty And there is nothing to show.
+    fn shut_group_menu(&mut self, cx: &mut Context<Self>) {
+        if self.adding.menu.is_none() && !add::is_shown(&self.preset().filters, false) { self.adding.opened = false }
+        cx.notify();
+    }
+
+    fn new_group(&mut self, cx: &mut Context<Self>) {
+        let f = &mut self.preset_mut().filters;
+        let id = if add::is_shown(f, false) { add::add_group(f) } else { self.adding.opened = true; 0 };
+        // Its types open at once: a new group is mostly for another type.
+        self.adding.menu = Some(id);
+        self.changed(cx);
+    }
+
+    // ---- the search line ----
+
+    fn search_line(&mut self, group: u32) -> Option<&mut AddLine> { self.adding.lines.iter_mut().find(|l| l.0 == group).map(|l| &mut l.1) }
+
+    fn add_line(&mut self, group: u32, hint: &'static str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.search_line(group).is_none() {
+            let field = cx.new(|cx| Field::new(hint, window, cx));
+            let events = cx.subscribe_in(&field, window, move |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
+                FieldEvent::Changed => this.look_up(group, cx),
+                FieldEvent::Submit => if let Some(l) = this.search_line(group) { let sel = l.sel; this.pick_added(group, sel, w, cx) },
+                _ => cx.notify(),
+            });
+            self.adding.lines.push((group, AddLine { field, _events: events, wanted: None, counts: [0; KINDS.len()], hits: vec![], sel: 0 }));
+        }
+        let map = self.on_map();
+        let poe2 = self.data.is_poe2();
+        let kit = self.kit.clone();
+        let l = self.search_line(group).unwrap();
+        let field = l.field.clone();
+        let open = !field.read(cx).text().trim().is_empty() && field.read(cx).is_focused(window);
+        let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
+        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(px(28.)).border_t_1().border_dashed().border_color(LINE).body(LG)
+            .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
+            .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().child(field));
+        let mut out = div().id(("add", group as usize)).flex().flex_col()
+            .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
+            .child(bar);
+        if open {
+            let all = std::iter::once(None).chain(add::chips(map, poe2).into_iter().map(Some));
+            let chips: Vec<AnyElement> = all.enumerate().map(|(i, k)| {
+                let n = k.map_or(counts.iter().sum(), |k| counts[k as usize]);
+                div().id(("chip", i)).px(px(7.)).py(px(1.)).border_1().border_color(LINE).label(px(12.)).text_color(DIM).cursor_pointer()
+                    .when(k == kind, |d| d.border_color(GOLD).text_color(GOLD_HI)).when(n == 0, |d| d.opacity(0.4))
+                    .tooltip(tip(k.map_or("Every kind, each on its own line", |k| KINDS[k as usize].2))).child(k.map_or("All", add::label))
+                    .on_click(cx.listener(move |this, _, _, cx| { if let Some(l) = this.search_line(group) { l.wanted = k } this.look_up(group, cx) }))
+                    .into_any_element()
+            }).collect();
+            let index = kit.add_index(map);
+            let mut lines: Vec<AnyElement> = Vec::new();
+            for (i, h) in hits.iter().enumerate() {
+                if h.unusual && !(i > 0 && hits[i - 1].unusual) {
+                    lines.push(div().id("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
+                        .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
+                        .child("Not usually on this item").into_any_element());
+                }
+                let mut line = div().id(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
+                    .when(i == sel, |d| d.bg(ground()))
+                    .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = i; cx.notify() }))
+                    .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));
+                let text = div().flex_1().min_w_0().when(h.unusual, |d| d.opacity(0.7));
+                line = match &h.rune {
+                    Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(div().text_color(GOLD_HI).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
+                    None => line.child(text.child(index.entry(h).stat_ref.clone())),
+                };
+                lines.push(line.child(div().flex_none().num(XS).text_color(DIM).child(add::label(h.kind).to_lowercase())).into_any_element());
+            }
+            if hits.is_empty() {
+                let word = kind.map_or(String::new(), |k| format!("{} ", add::label(k).to_lowercase()));
+                lines.push(div().px(px(8.)).py(px(3.)).body(MD).text_color(DIM).child(format!("No {word}mod matches")).into_any_element());
+            }
+            debug_assert!(hits.len() <= SHOWN);
+            out = out.child(div().mx(px(2.)).mb(px(2.)).pb(px(2.)).flex().flex_col().border_1().border_color(GOLD_FADE).bg(PANEL_SOLID)
+                .child(div().flex().flex_wrap().gap(px(4.)).px(px(8.)).pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE).children(chips)).children(lines)
+                .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).child("Tab kind").child("\u{2191}\u{2193} pick").child("Enter add")));
+        }
+        out.into_any_element()
+    }
+
+    fn look_up(&mut self, group: u32, cx: &mut Context<Self>) {
+        let map = self.on_map();
+        let gear = self.adding.gear.get_or_insert_with(|| {
+            Arc::new(if self.data.is_poe2() && !map { Gear::new(&self.data, &self.item, self.kit.pools()) } else { Gear::default() })
+        }).clone();
+        let kit = self.kit.clone();
+        let Some(l) = self.search_line(group) else { return };
+        let query = l.field.read(cx).text().to_string();
+        let index = kit.add_index(map);
+        l.counts = index.counts(&query, &gear);
+        l.hits = index.search(&query, l.kind(), &gear);
+        l.sel = 0;
+        cx.notify();
+    }
+
+    fn add_key(&mut self, group: u32, e: &KeyDownEvent, cx: &mut Context<Self>) {
+        let chips = add::chips(self.on_map(), self.data.is_poe2());
+        let Some(l) = self.search_line(group) else { return };
+        if l.field.read(cx).text().trim().is_empty() { return }
+        match e.keystroke.key.as_str() {
+            "down" => l.sel = (l.sel + 1).min(l.hits.len().saturating_sub(1)),
+            "up" => l.sel = l.sel.saturating_sub(1),
+            "tab" => {
+                // Steps through the kinds that have a match.
+                let live: Vec<_> = std::iter::once(None).chain(chips.into_iter().map(Some)).filter(|k| k.map_or(l.counts.iter().any(|n| *n > 0), |k| l.counts[k as usize] > 0)).collect();
+                if !live.is_empty() {
+                    let at = live.iter().position(|k| *k == l.kind()).unwrap_or(0);
+                    let by = if e.keystroke.modifiers.shift { live.len() - 1 } else { 1 };
+                    l.wanted = live[(at + by) % live.len()];
+                }
+                self.look_up(group, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn pick_added(&mut self, group: u32, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(l) = self.search_line(group) else { return };
+        let Some(hit) = l.hits.get(i).cloned() else { return };
+        let field = l.field.clone();
+        if field.read(cx).text().trim().is_empty() { return }
+        field.update(cx, |f, cx| f.set("", cx));
+        l.hits.clear();
+        let (kit, data, item, map) = (self.kit.clone(), self.data.clone(), self.item.clone(), self.on_map());
+        let gear = self.adding.gear.clone().unwrap_or_default();
+        let at = kit.add_index(map).add(&data, &item, &gear, &hit, &mut self.preset_mut().filters, group);
+        self.changed(cx);
+        // Its min, ready to type.
+        let min = self.number_box(NumberBox::Add(AddBox::Min(at)), "min", window, cx);
+        window.focus(&min.focus_handle(cx), cx);
+    }
+
+    /// Esc empties an open search line before it closes anything else.
+    pub(crate) fn clear_add_line(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let open = self.adding.lines.iter().map(|l| l.1.field.clone()).find(|f| f.read(cx).is_focused(window) && !f.read(cx).text().is_empty());
+        if let Some(f) = &open { f.update(cx, |f, cx| f.set("", cx)); cx.notify() }
+        if self.adding.menu.take().is_some() { self.shut_group_menu(cx); return true }
+        open.is_some()
+    }
+
+    /// For off-screen drawing: `group:words` typed and, with `pick`, its first line taken.
+    pub(crate) fn type_added(&mut self, text: &str, pick: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let group = add::groups_of(&self.preset().filters).last().map_or(0, |g| g.id);
+        let _ = self.add_line(group, "", window, cx);
+        let Some(l) = self.search_line(group) else { return };
+        let field = l.field.clone();
+        field.update(cx, |f, cx| f.set(SharedString::from(text.to_owned()), cx));
+        window.focus(&field.focus_handle(cx), cx);
+        self.look_up(group, cx);
+        if pick { self.pick_added(group, 0, window, cx) }
+    }
+    pub(crate) fn group_step(&mut self, kind: &str, cx: &mut Context<Self>) {
+        self.new_group(cx);
+        let Some(id) = self.adding.menu else { return };
+        if let Some(t) = GROUP_TYPES.iter().find(|t| t.1 == kind) {
+            add::set_type(&mut self.preset_mut().filters, id, t.0);
+            self.adding.menu = None;
+        }
+        self.changed(cx);
+    }
+}
+
+fn cross(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
+    div().id(id).flex_none().px(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(11.)))
+}
+
+fn rune_words(names: Vec<String>, not: bool) -> String {
+    let head = if not { "Leaves out listings with this line from a rune or soul core." } else { "A line from a rune or soul core in the item's sockets." };
+    let by = match &names[..] {
+        [] => return head.into(),
+        [one] => one.clone(),
+        many if many.len() > 8 => format!("{} and {} more", many[..8].join(", "), many.len() - 8),
+        [most @ .., last] => format!("{} and {last}", most.join(", ")),
+    };
+    format!("{head}\nGiven by {by}.")
+}

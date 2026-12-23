@@ -4,6 +4,7 @@ use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja
 use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
+use woke_net::js::{civil_from_days, days_from_civil};
 use woke_net::prices::book::details_id;
 use woke_net::prices::card::data_age;
 use woke_net::prices::history::{
@@ -88,26 +89,8 @@ fn local_offset() -> f64 {
         GetLocalTime(&mut here);
     }
     // year, month, weekday, day, hour, minute, second, ms
-    let minutes = |t: &Time| days_from(i64::from(t.0[0]), i64::from(t.0[1]), i64::from(t.0[3])) as f64 * 1440. + f64::from(t.0[4]) * 60. + f64::from(t.0[5]);
+    let minutes = |t: &Time| days_from_civil(i64::from(t.0[0]), i64::from(t.0[1]), i64::from(t.0[3])) as f64 * 1440. + f64::from(t.0[4]) * 60. + f64::from(t.0[5]);
     ((minutes(&here) - minutes(&utc)) / 15.).round() * 15.
-}
-/// Days since 1970 of a date.
-fn days_from(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
-}
-fn date_of(days: i64) -> (i64, usize, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(m <= 2), m as usize, doy - (153 * mp + 2) / 5 + 1)
 }
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -115,12 +98,12 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 struct Local(f64);
 impl Local {
     fn day(self, ts: f64) -> String {
-        let (_, m, d) = date_of(((ts / 60_000. + self.0) / 1440.).floor() as i64);
-        format!("{} {d}", MONTHS[m - 1])
+        let (_, m, d) = civil_from_days(((ts / 60_000. + self.0) / 1440.).floor() as i64);
+        format!("{} {d}", MONTHS[m as usize - 1])
     }
     fn date(self, ts: f64) -> String {
-        let (y, m, d) = date_of(((ts / 60_000. + self.0) / 1440.).floor() as i64);
-        format!("{} {d}, {y}", MONTHS[m - 1])
+        let (y, m, d) = civil_from_days(((ts / 60_000. + self.0) / 1440.).floor() as i64);
+        format!("{} {d}, {y}", MONTHS[m as usize - 1])
     }
     fn time(self, ts: f64) -> String {
         let at = (ts / 60_000. + self.0).floor().rem_euclid(1440.) as u32;

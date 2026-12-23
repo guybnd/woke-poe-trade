@@ -55,6 +55,6 @@ for (const f of ['Regular', 'SmallCaps', 'Bold', 'Italic']) {
 }
 fs.copyFileSync(path.join(renderer, 'node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf'), path.join(out, 'fonts/icons.ttf'))
 const images = path.join(renderer, 'public/images')
-for (const d of ['poe-ui', 'poe2-ui']) fs.cpSync(path.join(images, d), path.join(out, 'images', d), { recursive: true, filter: s => !s.endsWith('.md') })
+for (const d of ['poe-ui', 'poe2-ui', 'item-frame', 'poe2-gem-art', 'poe2-skill-icons']) fs.cpSync(path.join(images, d), path.join(out, 'images', d), { recursive: true, filter: s => !s.endsWith('.md') })
 for (const f of fs.readdirSync(images)) if (/\.(png|webp|svg|jpg)$/.test(f)) fs.copyFileSync(path.join(images, f), path.join(out, 'images', f))
 console.log('assets in', out)

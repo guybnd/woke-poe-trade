@@ -180,3 +180,8 @@ pub fn locale_cmp(a: &str, b: &str) -> Ordering {
 pub fn sort_locale(v: &mut [Str]) {
     v.sort_by(|a, b| locale_cmp(a, b));
 }
+
+/// `text.length`: UTF-16 units.
+pub fn len(s: &str) -> usize {
+    s.encode_utf16().count()
+}

@@ -2,6 +2,7 @@
 //! request bodies. No drawing, no network, no Windows calls.
 
 pub mod actions;
+pub mod add;
 pub mod filters;
 pub mod look;
 pub mod tables;

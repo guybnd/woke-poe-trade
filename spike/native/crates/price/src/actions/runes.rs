@@ -1,12 +1,14 @@
 //! PoE 2: the runes and soul cores that give a line on this item, for an
 //! excluded rune line's hover text (TypeScript's augment-runes.ts).
 
+use serde::Deserialize;
+use std::collections::{HashMap, HashSet};
 use woke_core::GameData;
-use woke_core::data::{BaseType, Namespace};
+use woke_core::data::{Augment, BaseType, Namespace};
 use woke_core::parser::item::ParsedItem;
 
 /// Its class as the rune data names it ("One Hand Axe").
-fn class_of(item: &ParsedItem) -> Option<String> {
+pub(crate) fn class_of(item: &ParsedItem) -> Option<String> {
     let name = item.category.as_ref()?.as_str();
     Some(match (name.strip_prefix("One-Handed "), name.strip_prefix("Two-Handed ")) {
         (Some(rest), _) => format!("One Hand {rest}"),
@@ -37,15 +39,19 @@ fn counts_as(text: &str) -> Option<&str> {
     Some(line.strip_suffix('.').unwrap_or(line))
 }
 
-/// Some lines name a kind of shield.
-fn shield_kinds(data: &GameData, item: &ParsedItem) -> &'static [&'static str] {
+/// The tags of its base; `None` when the base isn't known.
+pub(crate) fn base_tags(data: &GameData, item: &ParsedItem) -> Option<Vec<String>> {
     let own = |b: &BaseType| b.tags.clone();
-    let tags = item.unique_base.as_deref().and_then(own).or_else(|| {
+    item.unique_base.as_deref().and_then(own).or_else(|| {
         if item.info.namespace != Namespace::Unique { return own(&item.info) }
         let base = &item.info.unique.as_ref()?.base;
         data.items_by_ref(Namespace::Item, base)?.first().and_then(|b| own(b))
-    });
-    match tags {
+    })
+}
+
+/// Some lines name a kind of shield.
+fn shield_kinds(data: &GameData, item: &ParsedItem) -> &'static [&'static str] {
+    match base_tags(data, item) {
         None => &["Targe", "Tower Shield", "Crest Shield"],
         Some(t) if t.iter().any(|t| t == "targe") => &["Targe"],
         Some(t) if t.iter().any(|t| t == "crest") => &["Crest Shield"],
@@ -65,3 +71,54 @@ pub fn giving(data: &GameData, item: &ParsedItem, line: &str) -> Vec<String> {
     }
     out
 }
+
+/// What a rune, soul core or idol gives on a kind of gear.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RuneLine {
+    pub rune: String,
+    pub icon: String,
+    /// The line as the trade site lists it, "#" for each number.
+    pub stat_ref: String,
+    /// With its numbers.
+    pub line: String,
+    /// Its one number.
+    pub value: Option<f64>,
+}
+
+fn fill(a: &Augment) -> String {
+    let mut values = a.values.iter();
+    let mut line = String::new();
+    for c in a.string.chars() {
+        match values.as_slice() { [] => line.push(c), _ if c == '#' => line += &values.next().unwrap().to_string(), _ => line.push(c) }
+    }
+    // The game writes a flat "to" bonus with its sign.
+    let flat = a.string.strip_prefix('#').is_some_and(|r| r.strip_prefix('%').unwrap_or(r).starts_with(" to "));
+    if flat && !line.starts_with('-') { format!("+{line}") } else { line }
+}
+
+/// Every line a rune gives on this gear, and the rune ids none gives here while
+/// one gives them on other gear (only for gear whose rune data is whole).
+pub fn lines_on(data: &GameData, item: &ParsedItem) -> (Vec<RuneLine>, HashSet<String>) {
+    const WHOLE: [&str; 24] = ["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Spear", "Talisman",
+        "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Warstaff", "Staff", "Wand", "Helmet", "Body Armour", "Boots", "Gloves", "Buckler", "Focus", "Shield", "Sceptre"];
+    let classes = classes_of(data, item);
+    let whole = classes.as_ref().is_some_and(|c| WHOLE.contains(&c[0].as_str()));
+    let (mut lines, mut on, mut off) = (Vec::new(), HashSet::new(), HashSet::new());
+    for rune in data.items("\"augment\"", &[]) {
+        for a in rune.augment.iter().flatten() {
+            let fits = classes.as_ref().is_none_or(|mine| a.categories.iter().any(|c| mine.contains(c)));
+            if whole { (if fits { &mut on } else { &mut off }).extend(a.trade_id.iter().flatten().cloned()) }
+            if !fits { continue }
+            let value = match a.values[..] { [one] => Some(one), _ => None };
+            lines.push(RuneLine { rune: rune.name.clone(), icon: rune.icon.clone(), stat_ref: a.string.clone(), line: fill(a), value });
+        }
+    }
+    off.retain(|id| !on.contains(id));
+    (lines, off)
+}
+
+/// The explicit stats each kind of gear can carry (poe2/explicit-pools.json).
+#[derive(Debug, Deserialize)]
+pub struct Pools { pub(crate) kinds: HashMap<String, Pool> }
+#[derive(Debug, Deserialize)]
+pub(crate) struct Pool { pub(crate) cls: String, pub(crate) tag: String, pub(crate) ids: Vec<u32> }
