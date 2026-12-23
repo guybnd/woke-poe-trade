@@ -42,6 +42,7 @@ impl Render for Stage {
 
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
@@ -63,7 +64,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, a, None); w.draw(cx).clear(cx); down(w, cx, a); w.draw(cx).clear(cx);
             to(w, cx, b, Some(MouseButton::Left)); w.draw(cx).clear(cx); up(w, cx, b)
         }
-        Wheel(x, y, by) => { w.dispatch_event(ScrollWheelEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
+        Wheel(x, y, by) => { w.dispatch_event(ScrollEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
         Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
         Go(..) | Find(_) => {}
     }
@@ -88,18 +89,20 @@ fn main() {
         }, |_, cx| cx.new(|_| Stage(None)));
         cx.spawn(async move |cx| {
             let win = opening.await.unwrap();
+            // Drawing needs the view free, so by the window alone from here.
+            let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
+            let win: AnyWindowHandle = win.into();
             for (poe2, shots) in [(false, ONE), (true, TWO)] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
                 let public = public.clone();
                 let disk = Disk::new(&kept, game);
-                let editor = win.update(cx, |st, w, cx| {
+                let editor = win.update(cx, |_, w, cx| {
                     w.resize(full);
                     let filter = Filter::open(public, disk, game, data, market, cx);
                     let e = cx.new(|cx| Editor::new(filter, None, w, cx));
-                    st.0 = Some(e.clone());
-                    cx.notify();
+                    stage.update(cx, |st, cx| { st.0 = Some(e.clone()); cx.notify() });
                     e
                 }).unwrap();
                 let settled = async |cx: &mut AsyncApp| for _ in 0..3000 {

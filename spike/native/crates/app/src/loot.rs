@@ -92,6 +92,7 @@ pub fn run(args: &[String]) {
         cx.spawn(async move |cx| {
             let Ok(win) = opening.await else { return };
             let Ok(filter) = win.update(cx, |a, _, cx| a.editor.read(cx).filter().clone()) else { return };
+            let win: AnyWindowHandle = win.into();
             if time {
                 let _ = win.update(cx, |_, w, cx| w.draw(cx).clear(cx));
                 println!("loot: first frame {:.1} ms", ms(start.elapsed()));
