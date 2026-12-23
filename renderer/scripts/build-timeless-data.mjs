@@ -8,6 +8,9 @@
 // skills: a passive's replacements. adds: the stats a jewel adds to one.
 // nodes: every passive as [id, type, spread weight, linked ids], the links in
 // the game's own order, since an Abyss jewel's random spread depends on it.
+// asc: each ascendancy as [name, class start, its own start, notables, their
+// pictures], for
+// Zorath's jewel, whose seed also changes one ascendancy notable.
 // art: the pictures in public/images/timeless, one per passive picture used:
 // each stat's (a row's `icon` is its place in the list), the conquerors'
 // keystones and the passives sockets are named after.
@@ -31,7 +34,7 @@ const statIds = (await game.table('Stats', ['Id'])).map(s => s.Id)
 const versions = await game.table('AlternateTreeVersions', ['Id'])
 
 // The jewels by the game's own name for their tree, so a reordered table can't mix them up.
-const JEWELS = ['Vaal', 'Karui', 'Maraketh', 'Templar', 'Eternal', 'Kalguuran', 'AbyssMurderous', 'AbyssSearching', 'AbyssHypnotic', 'AbyssGhastly']
+const JEWELS = ['Vaal', 'Karui', 'Maraketh', 'Templar', 'Eternal', 'Kalguuran', 'AbyssMurderous', 'AbyssSearching', 'AbyssHypnotic', 'AbyssGhastly', 'AbyssSpecial']
 const jewelOf = new Map(JEWELS.map(id => {
   const v = versions.find(v => v.Id === id)
   if (!v) throw new Error(`No AlternateTreeVersions row called ${id}`)
@@ -120,6 +123,16 @@ const nodes = [...links].filter(([id]) => passives.has(id)).map(([id, to]) => {
 const taken = new Set(nodes.filter(n => n[2]).map(n => n[0]))
 for (const n of nodes) n[3] = n[3].filter(id => taken.has(id))
 
+// The ascendancies. Notables that grant passive points or give a choice are never picked.
+const asc = (await game.table('Ascendancy', ['Name'])).flatMap(a => {
+  const own = [...passives.values()].filter(p => p.AscendancyKey === a._index && links.has(p.PassiveSkillGraphId))
+  const start = own.find(p => p.IsAscendancyStartingNode)?.PassiveSkillGraphId
+  const from = start && links.get(start).find(id => passives.get(id)?.Characters?.length)
+  if (!from) return []
+  const pickable = p => p.IsNotable && !p.SkillPointsGranted && !p.IsMultipleChoice && !p.IsMultipleChoiceOption && !p.IsProxyPassive && !p.IsJewelSocket && !p.IsJustIcon && p.MasteryGroup == null && !p.IsAscendancyStartingNode
+  return [[a.Name, from, start, own.filter(pickable).map(p => p.PassiveSkillGraphId)]]
+})
+
 // ---- pictures ----
 // A stat wears the picture of the tree's own passives with it: the one most of
 // them have, small passives with nothing else first.
@@ -137,9 +150,14 @@ const pictureOf = id => [...(worn.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]
 // Where most passives with the stat are about something else too (poison comes
 // with cast speed, spell block with mana), the picture of a plainer stat.
 const RATHER = {
-  'base_poison_damage_+%': 'base_avoid_poison_%', 'faster_poison_%': 'base_avoid_poison_%', 'minions_chance_to_poison_on_hit_%': 'base_avoid_poison_%',
-  'base_spell_block_%': 'dual_wield_or_shield_block_%', 'chance_to_block_spells_%_if_damaged_by_a_hit_recently': 'dual_wield_or_shield_block_%',
-  'base_cooldown_speed_+%': 'skill_effect_duration_+%', 'shock_effect_+%': 'lightning_damage_+%', 'projectile_attack_damage_+%': 'projectile_damage_+%'
+  'base_poison_damage_+%': 'base_avoid_poison_%',
+  'faster_poison_%': 'base_avoid_poison_%',
+  'minions_chance_to_poison_on_hit_%': 'base_avoid_poison_%',
+  'base_spell_block_%': 'dual_wield_or_shield_block_%',
+  'chance_to_block_spells_%_if_damaged_by_a_hit_recently': 'dual_wield_or_shield_block_%',
+  'base_cooldown_speed_+%': 'skill_effect_duration_+%',
+  'shock_effect_+%': 'lightning_damage_+%',
+  'projectile_attack_damage_+%': 'projectile_damage_+%'
 }
 // Stats no passive on the tree has: the nearest one that a passive does.
 const LIKE = [
@@ -159,8 +177,11 @@ const art = []
 const nameOf = dds => dds.split('/').pop().replace(/\.(dds|png)$/i, '').toLowerCase()
 const files = new Map()
 function use (dds) {
-  const name = nameOf(dds)
-  if (!files.has(name)) { files.set(name, dds.replace(/\.png$/i, '.dds')); art.push(name) }
+  const file = dds.replace(/\.png$/i, '.dds')
+  let name = nameOf(dds)
+  // Two folders can have a picture of the same name: the later one takes its folder's name too.
+  if (files.has(name) && files.get(name).toLowerCase() !== file.toLowerCase()) name = `${dds.split('/').at(-2).toLowerCase()}-${name}`
+  if (!files.has(name)) { files.set(name, file); art.push(name) }
   return art.indexOf(name)
 }
 const own = new Map(alternates.map(r => [r.Id, r.DDSIcon]))
@@ -183,6 +204,8 @@ for (const s of treeNodes.filter(n => n[3] === 'jewel' && n[4])) {
   const near = treeNodes.filter(n => n[3] === 'notable' && n[0] < 0x10000).sort((a, b) => far(a) - far(b))[0]
   if (near?.[7]) use(near[7])
 }
+// The app's tree data has no pictures of ascendancy passives.
+for (const a of asc) a.push(a[3].map(id => use(passives.get(id).Icon_DDSFile)))
 mkdirSync(ART, { recursive: true })
 for (const f of readdirSync(ART)) if (!files.has(f.replace(/\.png$/, ''))) unlinkSync(join(ART, f))
 for (const [name, dds] of files) {
@@ -190,6 +213,6 @@ for (const [name, dds] of files) {
   writeFileSync(join(ART, `${name}.png`), encodePng(resize(bcFormat(b) ? decodeBcDds(b) : decodeDds(b), ART_PX, ART_PX)))
 }
 
-writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, art, keystones, skills, adds, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
+writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, art, keystones, skills, adds, asc, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
 console.log(`${skills.length} replacements, ${adds.length} additions, ${nodes.length} passives (patch ${game.version})`)
 console.log(`${art.length} pictures; no picture: ${[...new Set(plain)].join(', ') || 'none'}`)
