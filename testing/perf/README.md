@@ -26,6 +26,28 @@ Results: `perf-results/perf.md` (the table, also in the GitHub job summary)
 and `perf-results/perf.json` (plus details: startup marks, timings, which
 intervals ticked, DOM elements per widget).
 
+## Price check, key press to finished
+
+`price-check-open.spec.ts` times the check a player sees: from the hotkey to the
+last row, roll bar, tile, chip, side card and picture drawn, the fade-in over.
+Guy's limit is 150 ms (23 Dec), in both games, for the first check after launch
+too. The trade site never answers in it: its reply isn't part of the measure.
+
+It runs a few heavy items and warns when their median is over the limit
+(2.5 times that on CI's slower machines). `perf-results/price-check-<game>.json`
+lists what changed last for each check, which finds what to blame. Time it on a
+quiet machine: a busy one adds 50 ms and more.
+
+| Setting | What |
+| --- | --- |
+| `WOKE_PC_ITEMS` | fixtures, comma separated; `all` for every one |
+| `WOKE_PC_GAME` | `poe1` or `poe2` only |
+| `WOKE_PC_ROUNDS` | times through the list (2) |
+| `WOKE_PC_FRESH=1` | each check is the first after a launch |
+
+`e2e/price-check-ready.spec.ts` holds what keeps it quick, the same on any machine:
+no code left to load on the first check, and no set wait before the fade.
+
 ## Over budget?
 
 - **A new timer or message while playing** (`map.*.wakeups`, `messages`):

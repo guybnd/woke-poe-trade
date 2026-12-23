@@ -16,9 +16,14 @@ const WIDGET_TYPES = MODULES.flatMap(m => m.widgetTypes)
 const WATCH_MS = Number(process.env.WOKE_PC_WATCH_MS) || 1500
 
 const listItems = (dir: string, re: RegExp) => fs.readdirSync(path.join(FIXTURES, dir)).filter(f => re.test(f)).map(f => `${dir}/${f}`)
-const pick = process.env.WOKE_PC_ITEMS?.split(',')
+// Heavy ones: many rows, side cards, the versions lookup, the map strip. WOKE_PC_ITEMS=all runs every fixture.
+const HEAVY = ['items/rare-ring.txt', 'items/rare-sword-ele-chaos.txt', 'items/unique-watchers-eye.txt', 'items/map-originator-special.txt',
+  'poe2/RareRingResLife.txt', 'poe2/ItemAllTheModifierTypes.txt', 'poe2/UniqueMageblood.txt', 'poe2/RareWaystoneT15Corrupted.txt']
+const pick = process.env.WOKE_PC_ITEMS === 'all' ? null : process.env.WOKE_PC_ITEMS?.split(',') ?? HEAVY
+// Guy's limit on a player's PC (23 Dec). CI's machines are about 2.5 times slower.
+const LIMIT_MS = process.env.CI ? 375 : 150
 const FRESH = !!process.env.WOKE_PC_FRESH
-const ROUNDS = Number(process.env.WOKE_PC_ROUNDS) || 1
+const ROUNDS = Number(process.env.WOKE_PC_ROUNDS) || 2
 
 interface Seen { last: number, shown: number, opaque: number, late: Array<{ at: number, what: string }>, frames: number }
 
@@ -130,5 +135,10 @@ for (const game of ['poe1', 'poe2'] as const) {
         console.log(`${game} #${r.n} ${item}: first change ${r.copied}, shown ${r.shown}, solid ${r.opaque}, finished ${r.done}`)
       }
     }
+    // A time depends on the machine: over it warns, as perf.spec.ts's times do.
+    const times = rows.map(r => r.done).sort((a, b) => a - b)
+    const median = times[times.length >> 1]
+    const line = `Price check, key press to finished (${game}): median ${median} ms, slowest ${times[times.length - 1]} ms, limit ${LIMIT_MS} ms`
+    console.log(median > LIMIT_MS ? `::warning title=Price check is slow to open::${line}` : line)
   })
 }
