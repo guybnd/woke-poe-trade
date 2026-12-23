@@ -71,7 +71,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
+enum Do { Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Type(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -92,6 +92,10 @@ const ONE: &[Shot] = &[
     ("unsaved", &[Click(906., 20.), Click(347., 132.)]),
     ("offline", &[Click(838., 742.)]),
     ("search", &[Click(838., 742.), Find("essence of h")]),
+    ("found", &[Go(Tab::Loot, CURRENCY), Type("grace")]),
+    ("found-none", &[Type("zzzz")]),
+    ("found-jump", &[Type("exalted orb"), Key("enter")]),
+    ("empty-page", &[Type(""), Go(Tab::Loot, Loot::AlwaysOn)]),
 ];
 /// Rules, what's always on, looks and the other tabs, after ONE in both games.
 const RULES: &[Shot] = &[
@@ -189,6 +193,8 @@ const MORE: &[Shot] = &[
     ("maps-open", &[Sec(Kind::Maps, Cat::Mapnormal), Sec(Kind::Maps, Cat::Maporig)]),
     ("maps-item", &[Item(Kind::Maps, "Map (Tier 16)")]),
     ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewclus)]),
+    ("card-chaos", &[Item(Kind::Currency, "Chaos Orb")]),
+    ("card-canbe", &[Item(Kind::Uniques, "Leather Belt")]),
     ("league-open", &[Sec(Kind::League, Cat::Lgheist)]),
 ];
 const MORE2: &[Shot] = &[
@@ -203,6 +209,8 @@ const MORE2: &[Shot] = &[
     ("gems-open", &[Sec(Kind::Gems, Cat::Gemskill2)]),
     ("fragments-open", &[Sec(Kind::Fragments, Cat::Tablets2)]),
     ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewels2)]),
+    ("card-chaos", &[Item(Kind::Currency, "Chaos Orb")]),
+    ("card-canbe", &[Item(Kind::Uniques, "Heavy Belt")]),
 ];
 
 /// The Alt+F card over items as the game copies them.
@@ -243,7 +251,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | OnGear(_) | Find(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
+        Go(..) | OnGear(_) | Find(_) | Type(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -308,6 +316,7 @@ fn main() {
                                 }
                                 Ui(f) => editor.update(cx, |e, cx| f(e, w, cx)),
                                 Shake => editor.read(cx).filter().clone().update(cx, |x, cx| { let m = shaken(&x.market, poe2); x.set_market(m, cx) }),
+                                Type(t) => { let find = editor.read(cx).search_box().clone(); let h = find.focus_handle(cx); w.focus(&h, cx); find.update(cx, |f, cx| { f.set(t, cx); cx.emit(woke_ui::text_input::FieldEvent::Changed) }) }
                                 Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),
                                 Item(k, name) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open_item(k, name.into(), cx)),
                                 s => mouse(w, cx, s),
