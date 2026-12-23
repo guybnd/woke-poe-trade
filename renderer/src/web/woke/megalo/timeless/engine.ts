@@ -21,11 +21,17 @@ export interface TimelessRow {
   // A replacement that is a handful of added stats (Might of the Vaal).
   add?: [number, number]
   lines: string[]
+  // Its picture: a place in the file's `art`.
+  icon?: number
 }
 
 export interface TimelessFile {
   patch: string
   stats: string[]
+  // Pictures in public/images/timeless, by file name. A file from before them has none.
+  art?: string[]
+  // The conquerors' keystones, by name: which picture each has.
+  keystones?: Record<string, number>
   skills: TimelessRow[]
   adds: TimelessRow[]
   // [id, type (0: a jewel leaves it alone), spread weight, linked ids]

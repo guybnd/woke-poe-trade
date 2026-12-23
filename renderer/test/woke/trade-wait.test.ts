@@ -22,7 +22,7 @@ describe('trade wait', () => {
   })
 
   it('counts down from the wait it was given, keeping that wait to drain from', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setInterval', 'clearInterval'] })
     const scope = effectScope()
     const error = shallowRef<string | null>(null)
     const countdown = scope.run(() => useRetryCountdown(error))!
@@ -35,6 +35,20 @@ describe('trade wait', () => {
     expect(countdown.retryFrom.value).toBe(3)
     vi.advanceTimersByTime(1000)
     expect(countdown.retryIn.value).toBe(0)
+    scope.stop()
+  })
+
+  it('keeps its pace when the PC clock moves', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setInterval', 'clearInterval'] })
+    const scope = effectScope()
+    const error = shallowRef<string | null>('Retry after 60 seconds')
+    const countdown = scope.run(() => useRetryCountdown(error))!
+    for (const by of [3_600_000, -7_200_000]) vi.setSystemTime(Date.now() + by)
+    vi.advanceTimersByTime(20_000)
+    expect(countdown.retryIn.value).toBe(40)
+    vi.setSystemTime(Date.now() + 7_200_000)
+    vi.advanceTimersByTime(1000)
+    expect(countdown.retryIn.value).toBe(39)
     scope.stop()
   })
 })

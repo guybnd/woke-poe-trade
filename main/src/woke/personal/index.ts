@@ -329,6 +329,7 @@ function startReader (ctx: PersonalContext, prefs: { get: () => PersonalPrefs, s
       return { signedIn: !!(account ?? reader.account), account: account ?? reader.account }
     },
     'stash-sign-out': async () => {
+      poe2Stash.signedOut()
       await (ctx.signOut ?? removeLoginCookies)()
       reader.signedOut()
       await saveAccount(null)

@@ -1,8 +1,8 @@
 // App-level preferences the main process owns (the overlay owns config.json).
 // Small and read once at start.
 import { app } from 'electron'
-import fs from 'fs'
 import path from 'path'
+import { readJsonStrictSync, writeAtomicSync } from './data-files'
 import { relaunchArgs } from './update-install'
 import { isGame, isGameChoice, type Game, type GameChoice } from './game'
 
@@ -67,42 +67,55 @@ const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePl
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 
 let prefs: AppPrefs | null = null
+// Changes made while the file couldn't be read. This run then plays on the
+// defaults, which must never replace the player's choices: each change tries
+// the file again, and they all go on top of it once it reads.
+let unsaved: Array<Partial<AppPrefs>> | null = null
 const listeners: Array<(p: AppPrefs) => void> = []
 
 // Called after every change, wherever it came from (the tray's checkbox
 // follows a change made in Settings).
 export function onAppPrefsChange (fn: (p: AppPrefs) => void) { listeners.push(fn) }
 
+// Throws when the file is there but can't be read, or is damaged and can't be
+// moved aside.
+function readPrefs (waits?: number[]): AppPrefs {
+  const saved = readJsonStrictSync<Record<string, unknown> | null>(file(), null, waits)
+  if (!saved) return { ...DEFAULTS }
+  const prefs = { ...DEFAULTS }
+  // Booleans only: a hand-edited "false" string would read as on.
+  for (const key of BOOL_KEYS()) {
+    if (typeof saved[key] === 'boolean') prefs[key] = saved[key] as boolean
+  }
+  if (isGameChoice(saved.game)) prefs.game = saved.game
+  if (isGame(saved.lastGame)) prefs.lastGame = saved.lastGame
+  if (Array.isArray(saved.poe2StashExclude)) prefs.poe2StashExclude = saved.poe2StashExclude.filter((x): x is string => typeof x === 'string')
+  if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
+  if (!prefs.poe2StashExcludeChosen) {
+    const beforeFlag = typeof saved.poe2StashExcludeChosen !== 'boolean'
+    if (beforeFlag && prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
+    else prefs.poe2StashExclude = [...DEFAULTS.poe2StashExclude]
+  }
+  // PoE 2 was never the default, so a saved 'poe2' is a pick.
+  if (prefs.game === 'poe2') prefs.gameChosen = true
+  if (!prefs.gameChosen) prefs.game = DEFAULTS.game
+  return prefs
+}
+
 export function appPrefs (): AppPrefs {
   if (!prefs) {
     try {
-      const saved = JSON.parse(fs.readFileSync(file(), 'utf8')) as Record<string, unknown> | null
-      prefs = { ...DEFAULTS }
-      // Booleans only: a hand-edited "false" string would read as on.
-      for (const key of BOOL_KEYS()) {
-        if (typeof saved?.[key] === 'boolean') prefs[key] = saved[key] as boolean
-      }
-      if (isGameChoice(saved?.game)) prefs.game = saved.game
-      if (isGame(saved?.lastGame)) prefs.lastGame = saved.lastGame
-      if (Array.isArray(saved?.poe2StashExclude)) prefs.poe2StashExclude = saved.poe2StashExclude.filter((x): x is string => typeof x === 'string')
-      if (!prefs.gpuDrawingChosen) prefs.gpuDrawing = DEFAULTS.gpuDrawing
-      if (!prefs.poe2StashExcludeChosen) {
-        const beforeFlag = typeof saved?.poe2StashExcludeChosen !== 'boolean'
-        if (beforeFlag && prefs.poe2StashExclude.length) prefs.poe2StashExcludeChosen = true
-        else prefs.poe2StashExclude = [...DEFAULTS.poe2StashExclude]
-      }
-      // PoE 2 was never the default, so a saved 'poe2' is a pick.
-      if (prefs.game === 'poe2') prefs.gameChosen = true
-      if (!prefs.gameChosen) prefs.game = DEFAULTS.game
+      prefs = readPrefs()
     } catch {
       prefs = { ...DEFAULTS }
+      unsaved = []
     }
   }
   return prefs
 }
 
-export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
-  const next = { ...appPrefs() }
+function withPatch (from: AppPrefs, patch: Partial<AppPrefs>): AppPrefs {
+  const next = { ...from }
   for (const key of BOOL_KEYS()) {
     if (typeof patch[key] === 'boolean') next[key] = patch[key] as boolean
   }
@@ -114,13 +127,46 @@ export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
   }
   if (typeof patch.gpuDrawing === 'boolean') next.gpuDrawingChosen = true
   if (isGameChoice(patch.game)) next.gameChosen = true
+  return next
+}
+
+// The file with the held back changes on top, once it reads.
+function readAgain (): AppPrefs | null {
+  if (!unsaved) return null
+  try {
+    const next = unsaved.reduce(withPatch, readPrefs([]))
+    unsaved = null
+    return next
+  } catch {
+    return null
+  }
+}
+
+function apply (next: AppPrefs): AppPrefs {
   prefs = next
   for (const fn of listeners) fn(next)
-  try {
-    fs.mkdirSync(path.dirname(file()), { recursive: true })
-    fs.writeFileSync(file(), JSON.stringify(next, null, 2))
-  } catch {}
+  if (!unsaved) {
+    try { writeAtomicSync(file(), JSON.stringify(next, null, 2)) } catch {}
+  }
   return next
+}
+
+// Waits a little for a file that couldn't be read at start (~3 s at most).
+export async function appPrefsRead (): Promise<void> {
+  appPrefs()
+  for (const wait of [100, 250, 500, 1000, 1000]) {
+    if (!unsaved) return
+    await new Promise(resolve => setTimeout(resolve, wait))
+    const next = readAgain()
+    if (next) apply(next)
+  }
+}
+
+export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
+  const next = withPatch(appPrefs(), patch)
+  // The last game was picked without the player's choices: not one to keep.
+  unsaved?.push({ ...patch, lastGame: undefined })
+  return apply(readAgain() ?? next)
 }
 
 // The app can start itself again: not a dev build (its launcher restarts it)

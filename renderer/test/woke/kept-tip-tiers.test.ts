@@ -109,3 +109,39 @@ describe("PoE 2: a build item's tooltip", () => {
     expect(kept.tieredMods?.[0].tags).toEqual([expect.stringMatching(/^P\d/)])
   })
 })
+
+describe("a PoE 2 skill's tooltip with its second tab open", () => {
+  const model = { name: 'Sunder', frame: 'gem-r', sections: [[[{ text: 'First', tone: 'text' }]]], tabs: { at: 0, list: [{ name: 'Slam', lines: [[{ text: 'First', tone: 'text' }]] }, { name: 'Shockwave', lines: [[{ text: 'Second', tone: 'text' }]] }] } }
+  const skill = { ...entry, content: { kind: 'lookup', model } } as any
+  const drawn = async (tab?: number) => {
+    const TipSections = (await import('@/web/woke/ui/tooltip/TipSections.vue')).default
+    const { renderToString } = await import('vue/server-renderer')
+    const { createSSRApp } = await import('vue')
+    return renderToString(createSSRApp({ render: () => h(TipSections as any, { model, ...(tab == null ? {} : { tab }) }) }))
+  }
+  it('is kept with that tab open; another skill starts on its first', async () => {
+    const on: Record<string, (e: any) => void> = {}
+    ;(window as any).addEventListener = (k: string, fn: any) => { on[k] = fn }
+    const live = mount({})
+    tooltip.tip.value = skill
+    await settle()
+    tooltip.pinTip(true)
+    live.placed = { left: 100, top: 100 }
+    live.tab = 1
+    // Drag it off by its name.
+    live.onHeadDown({ button: 0, target: null, clientX: 0, clientY: 0, preventDefault: noop })
+    on.mousemove({ clientX: 30, clientY: 0, buttons: 1 })
+    const parked = tooltip.parkedTips.value.at(-1)!
+    expect(parked.entry.content).toEqual(skill.content)
+    const kept = mount({ parked })
+    expect(kept.tab).toBe(1)
+    expect(await drawn(kept.tab)).toContain('Second')
+    expect(await drawn()).toContain('First')
+    tooltip.tip.value = skill
+    await settle()
+    live.tab = 1
+    tooltip.tip.value = { ...skill, content: { kind: 'lookup', model: { ...model, name: 'Boneshatter' } } }
+    await settle()
+    expect(live.tab).toBe(0)
+  })
+})
