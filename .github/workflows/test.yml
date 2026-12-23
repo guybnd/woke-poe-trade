@@ -57,6 +57,7 @@ jobs:
       tests: ${{ steps.where.outputs.tests }}
       linux: ${{ steps.where.outputs.linux }}
       small: ${{ steps.where.outputs.small }}
+      windows: ${{ steps.where.outputs.windows }}
       shards: ${{ steps.where.outputs.tests && '[1]' || '[1,2,3,4]' }}
       shardCount: ${{ steps.where.outputs.tests && '1' || '4' }}
     steps:
@@ -70,6 +71,9 @@ jobs:
     #   - The devbox (scripts/devbox-runner) takes what is left, by the repo
     #     variable WOKE_DEVBOX: "always", or "spill" when no other run has test
     #     jobs there. Anything else is off.
+    #   - The laptop (scripts/windows-runner) takes "Windows package" when its
+    #     heartbeat (WOKE_WINDOWS_SEEN, set only while it is free) is under 150 s
+    #     old and no other run has a job for it.
     # Otherwise, or on an error here, GitHub's runners.
     - id: where
       continue-on-error: true
@@ -78,6 +82,7 @@ jobs:
         REPO: ${{ github.repository }}
         SEEN: ${{ vars.WOKE_PC_SEEN }}
         SLOTS: ${{ vars.WOKE_PC_SLOTS || '2' }}
+        WINDOWS_SEEN: ${{ vars.WOKE_WINDOWS_SEEN }}
         DEVBOX: ${{ vars.WOKE_DEVBOX }}
         OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
       run: |
@@ -110,6 +115,11 @@ jobs:
           n=$(busy woke-pc)
           echo "PC jobs queued or running: $n of $SLOTS"
           if [ $((n + 2)) -le "$SLOTS" ]; then echo 'tests=["self-hosted", "woke-pc"]' >> "$GITHUB_OUTPUT"; fi
+        fi
+        if [ -n "$WINDOWS_SEEN" ] && [ $(( $(date +%s) - WINDOWS_SEEN )) -lt 150 ]; then
+          n=$(busy woke-windows)
+          echo "Laptop jobs queued or running: $n"
+          if [ "$n" = 0 ]; then echo 'windows=["self-hosted", "woke-windows"]' >> "$GITHUB_OUTPUT"; fi
         fi
     - id: files
       env:
@@ -584,7 +594,7 @@ jobs:
     name: Windows package
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.package != 'false' }}
-    runs-on: windows-2022
+    runs-on: ${{ fromJSON(needs.changes.outputs.windows || '"windows-2022"') }}
     timeout-minutes: 40
     # Electron's zip comes from GitHub releases, which sometimes answers 504.
     # Keep it between runs (npm ci and electron-builder both read this cache).
