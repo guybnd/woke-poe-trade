@@ -50,14 +50,19 @@ type Shot = (&'static str, &'static [Do]);
 const CURRENCY: Loot = Loot::Priced(Kind::Currency);
 const ONE: &[Shot] = &[
     ("currency", &[Go(Tab::Loot, CURRENCY)]),
-    ("open", &[Click(280., 338.)]),
-    ("tooltip", &[Hover(290., 382.)]),
-    ("card", &[Click(290., 382.)]),
-    ("all-loot", &[Go(Tab::Loot, CURRENCY), Click(280., 338.), Click(60., 142.)]),
+    ("state-menu", &[Click(700., 338.)]),
+    ("look-panel", &[Click(700., 338.), Click(334., 338.)]),
+    ("steps-panel", &[Click(356., 338.)]),
+    ("step", &[Click(356., 338.), Click(480., 215.)]),
+    ("drag", &[Click(480., 215.), Drag((525., 236.), (570., 236.))]),
+    ("tooltip", &[Hover(290., 389.)]),
+    ("card", &[Click(290., 389.)]),
+    ("card-look", &[Click(278., 499.)]),
+    ("all-loot", &[Click(280., 338.), Click(60., 142.)]),
     ("profiles", &[Click(60., 142.), Click(906., 20.)]),
-    ("unsaved", &[Key("escape"), Click(347., 132.)]),
+    ("unsaved", &[Click(906., 20.), Click(347., 132.)]),
     ("offline", &[Click(838., 742.)]),
-    ("search", &[Key("escape"), Find("essence of greed")]),
+    ("search", &[Click(838., 742.), Find("essence of h")]),
     ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
 ];
 const TWO: &[Shot] = ONE;

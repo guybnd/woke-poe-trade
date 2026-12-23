@@ -66,7 +66,7 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, cx: &App) -> AnyElement {
     let says = format!("{name} · Our filter · {}\nSaves to {}\nIn use. Click for your other profiles, or to add, rename, share or remove one.", LEVEL_NAMES[f.level()], f.file());
     let (popups, filter, ask, at) = (p.popups.clone(), p.filter.clone(), ask.clone(), spot.clone());
     div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)).cursor_pointer()
-        .child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).tooltip(tip(says))
+        .child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).when(!p.popups.read(cx).is_open("profiles"), |d| d.tooltip(tip(says)))
         .on_click(move |_, _, cx| {
             let (filter, ask, inner) = (filter.clone(), ask.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("profiles", at.under(), cx, move |_, cx| {

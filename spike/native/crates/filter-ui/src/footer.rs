@@ -46,7 +46,7 @@ pub fn footer(p: &PageCx, reload: &Entity<Option<woke_reload::Reload>>, cx: &App
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
-        ghost("offline").when(!f.ready(), |d| d.opacity(0.5)).child(spot.mark()).child("Offline copy").tooltip(tip("Save a copy: pick its Strictness")).on_click(move |_, _, cx| {
+        ghost("offline").when(!f.ready(), |d| d.opacity(0.5)).child(spot.mark()).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
             let (filter, inner) = (filter.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("offline", at.under(), cx, move |_, cx| {
                 let level = filter.read(cx).level();
