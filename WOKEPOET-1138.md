@@ -18,5 +18,14 @@ history:
     user: Agent
     date: '2026-12-23T01:50:59.440Z'
     comment: Created ticket.
+    id: a-2026-12-23t01-50-59-440z
+  - type: comment
+    user: Agent
+    comment: >-
+      Mockups waiting for Guy's picks:
+      https://claude.ai/artifact/M7L5WZ1PgZQifVys8n6Erd
+    date: '2026-12-23T01:56:44.197Z'
+    selfAttested: true
+    id: c-2026-12-23t01-56-44-197z
 ---
 Guy picked this on the Big tasks page (section 4). A tool of its own like Path of Building's: jewel + socket + wanted stats -> ranked seeds -> trade searches. Seed tables are read from the Path of Building install (main/src/woke/pob-timeless.ts). Mocks first. Loads only when opened (perf budgets nearly full). PoE 2 (Heroic Tragedy, Undying Hate): results must be calculated from the seed; unproven, check against real jewels before offering it.
