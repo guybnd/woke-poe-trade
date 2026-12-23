@@ -1,14 +1,10 @@
 // How each Net worth screen writes money, asked of the real components in both
 // games: their own `div`, `unit`, `inChaos`, `signed` and `tone`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, h, shallowRef } from 'vue'
-import type { Component } from 'vue'
-import { renderToString } from 'vue/server-renderer'
+import { shallowRef } from 'vue'
+import { inside, stubPage } from '../helpers/inside-component'
 
-// The window's own bits (theme, scale) want a page; none is drawn here.
-const page: any = new Proxy(function () {}, { get: (_t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'innerHeight' ? 1080 : page, apply: () => page, set: () => true })
-for (const k of ['document', 'window', 'matchMedia']) vi.stubGlobal(k, page)
-vi.stubGlobal('Element', class {})
+stubPage()
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], language: 'en' }), saveConfig: () => {}, saveConfigQuietly: () => {} }))
 
 // The window and its card take the divine from poe.ninja's prices.
@@ -39,15 +35,6 @@ const poe2 = () => { setDivineRate(DIV2); setExaltRate(EX2); rate.ref.value = DI
 beforeEach(() => { setSmallUnitPick('ex') })
 afterEach(() => { setDivineRate(undefined); setExaltRate(undefined); rate.ref.value = undefined })
 
-type Bag = Record<string, any>
-/** What a component's script sets up, by name. */
-async function inside (comp: unknown, props: Record<string, unknown>): Promise<Bag> {
-  const c = comp as { setup: (p: unknown, ctx: unknown) => Bag }
-  let bag: Bag = {}
-  const spy = { ...c, ssrRender: undefined, setup: (p: unknown, ctx: unknown) => { bag = c.setup(p, ctx); return () => null } }
-  await renderToString(createSSRApp({ render: () => h(spy as Component, props) }))
-  return bag
-}
 const val = (x: any) => x && typeof x === 'object' && 'value' in x ? x.value : x
 
 const row = (divine: number | null, extra = {}) => inside(RunRow, { name: 'Orb of Annulment', tip: null, count: 1, chaos: 45, divine, ...extra })
