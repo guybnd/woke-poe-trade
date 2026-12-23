@@ -451,6 +451,11 @@ export class Poe2StashSync {
   resume () { this.cancelled = false }
   private cancelled = false
 
+  // Signed out in the app: a sync under way (it can be minutes into a pause)
+  // ends at its next call, rather than go on without your login.
+  signedOut () { this.loggedOut = true }
+  private loggedOut = false
+
   // Paused for a while (the trade allowance card's Pause sync): no sync
   // starts before then, and one under way stops at its next call.
   private pauseEnd = 0
@@ -576,6 +581,7 @@ export class Poe2StashSync {
       if (mode === 'auto' && !this.lastAuto && g.at <= now && now - g.at < AUTO_EVERY_MS) return null
       this.lastAuto = now
       this.cancelled = false
+      this.loggedOut = false
       this.runningLeague = league
       this.gateBefore = g.at
       this.gate = { ...g, at: now }
@@ -612,6 +618,7 @@ export class Poe2StashSync {
     for (;;) {
       if (this.pausedUntil != null) throw new Stop(PAUSED)
       if (this.stopped || this.cancelled) throw new Stop(OFF)
+      if (this.loggedOut) throw new Stop(SIGNED_OUT)
       const now = this.deps.now()
       const limit = limiter.delay(now)
       if (limit > 0) pausedSince ??= now

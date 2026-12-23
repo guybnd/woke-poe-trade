@@ -415,6 +415,17 @@ describe('a sync', () => {
     expect((await asked!).nextSyncAt).not.toBeNull()
   })
 
+  it('signing out during a pause ends the sync there, keeps what it read, and a new login syncs again', async () => {
+    let calls = -1
+    const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (calls < 0 && s.gets.length === 33) { calls = s.calls(); s.sync.signedOut() } return 0 } })
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(s.calls()).toBe(calls)
+    expect(r).toMatchObject({ running: false, resumeAt: null, error: { kind: 'signed-out' } })
+    expect(r.items.length).toBeGreaterThan(300)
+    s.advance(AUTO_EVERY_MS)
+    expect(await s.sync.read(LEAGUE, ACCOUNT, 'manual')).toMatchObject({ error: null, waiting: 0 })
+  })
+
   it("its own pacing isn't called the trade site asking to slow down", async () => {
     let busy = true
     const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (busy && s.gets.length >= 20) s.sync.onTrade('fetch', 200, FULL); return 0 } })
