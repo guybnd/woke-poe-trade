@@ -135,15 +135,20 @@ const ZERO_WIDTH_SPACE = /\u200B/g
 // of error and where in the code. Never the error's own message: it can quote the copy.
 let parseFailure = ''
 export const lastParseFailure = () => parseFailure
-function failureReason (e: unknown): string {
-  if (!(e instanceof Error)) return 'unknown error'
-  const kind = /^Cannot read properties of (?:undefined|null)/.exec(e.message)?.[0] ?? e.constructor.name
-  // Past the message, which the stack repeats.
-  const stack = e.stack ?? ''
-  const from = stack.indexOf(e.message)
-  const frames = stack.slice(from < 0 ? 0 : from + e.message.length)
-  const at = [...frames.matchAll(/([\w.-]+\.(?:js|ts|vue))(?:\?[^\s:)]*)?(:\d+:\d+)\)?$/gm)].slice(0, 3).map(m => m[1] + m[2])
-  return at.length ? `${kind} at ${at.join(' < ')}` : kind
+export function failureReason (e: unknown): string {
+  try {
+    if (!(e instanceof Error)) return 'unknown error'
+    const kind = /^Cannot read properties of (?:undefined|null)/.exec(e.message)?.[0] ?? e.constructor.name
+    // Past the message, which the stack repeats. Not found: only the kind is safe to log.
+    const stack = e.stack ?? ''
+    const from = e.message ? stack.indexOf(e.message) : -1
+    if (from < 0) return kind
+    const at = stack.slice(from + e.message.length).split('\n').filter(l => l.startsWith('    at ')).slice(0, 3)
+      .map(l => /([\w.-]{1,80}\.(?:js|ts|vue))(?:\?[^\s:)]*)?(:\d+:\d+)\)?$/.exec(l)).flatMap(m => m ? [m[1] + m[2]] : [])
+    return at.length ? `${kind} at ${at.join(' < ')}` : kind
+  } catch {
+    return 'unknown error'
+  }
 }
 
 export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
@@ -456,6 +461,7 @@ function parseNamePlate (section: string[]) {
   if (line?.startsWith(_$.RARITY)) {
     section.unshift(line)
   } else if (!line?.startsWith(_$.ITEM_CLASS)) {
+    parseFailure = "no item class or rarity line in the app's language"
     return err('item.parse_error')
   }
 
@@ -470,6 +476,7 @@ function parseNamePlate (section: string[]) {
   if (line != null) {
     name = markupConditionParser(line)
   } else {
+    parseFailure = 'the copy ends before the name'
     return err('item.parse_error')
   }
 

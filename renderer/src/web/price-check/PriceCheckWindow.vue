@@ -314,7 +314,7 @@ export default defineComponent({
         if (!quick) countPriceCheck()
       } else if (item.value.error.name === 'item.parse_error') {
         // Seen once in PoE 2 right after start and never again: the log says why next time.
-        uiTrace(`price check: item not read: ${lastParseFailure() || 'its first lines are not an item\'s'}`)
+        uiTrace(`price check: item not read: ${lastParseFailure()}`)
       }
     })
 
