@@ -1,5 +1,5 @@
 <template>
-  <div id="overlay-window" class="relative w-full h-full overflow-hidden"
+  <div id="overlay-window" class="overflow-hidden relative w-full h-full"
     :style="{ '--game-panel': `${wm.poePanelWidth.value.toFixed(4)}px` }">
     <!-- The click layer keeps a 1/255 tint while there's a backdrop: without the GPU, Windows sends
          clicks on fully clear pixels to the game, and the vignette's middle (or its first faded-in
