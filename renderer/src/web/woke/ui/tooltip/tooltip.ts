@@ -5,7 +5,6 @@ import { shallowRef } from 'vue'
 import { tipZoom } from '../popup-zoom'
 import type { PobItem } from '../../pob-builds/widget'
 import type { ListingDetail } from '../../price-insight/listing-tip-detail'
-import type { SwapResult } from '../../pob-builds/swap-check'
 import type { DropSource, TipModel } from './tip-content'
 
 export interface GemTip {
@@ -22,8 +21,6 @@ export interface ItemTip {
   item: PobItem
   // A trade listing also has its tiers, rolls and weapon stats.
   listing?: ListingDetail
-  // A build's item against the one you wear in its slot, shown under it.
-  compare?: { title: string, source?: string, result: SwapResult }
 }
 
 // The market strip at the foot of a looked-up item.
@@ -77,15 +74,6 @@ export interface TipEffect {
   hovered?: boolean
 }
 
-// A checked item against the one your build wears there.
-export interface SwapTip {
-  kind: 'swap'
-  title: string
-  // Where "Yours" came from: the game, or a PoB set.
-  source?: string
-  result: SwapResult
-}
-
 // A passive tree node, framed as the game frames its kind.
 export interface PassiveTip {
   kind: 'passive'
@@ -118,7 +106,7 @@ export interface ModTip {
 // One tier of a mod's ladder (TierLadder.vue); weight: its spawn weight, where known.
 export type LadderRow = ModTip['steps'][number] & { weight?: number }
 
-export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | ModTip
+export type TipContent = GemTip | ItemTip | LookupTip | PassiveTip | ModTip
 
 // `menu`: a right-click on the hovered row opens the item's menu (item-tip.ts),
 // so the tooltip can say so (shared/hints.ts).

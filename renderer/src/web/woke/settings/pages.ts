@@ -154,7 +154,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'Prices for the item under your cursor.',
     modules: ['apt-price-check'],
     parts: [SettingsPricecheck, DisenchantVerdictSetting, defineAsyncComponent(() => import('../harvest-swap/SwapSetting.vue'))],
-    find: ['Window style', 'PoE mode', 'Listings', 'Classic', 'Improved', 'Disenchant or sell', 'Dust per chaos', 'Show seller', 'Fill rolls', 'Stock filter', 'Price prediction', 'Built-in browser', 'Auto search', 'poe.ninja price first', 'Instant price card', 'Collapse listings'],
+    find: ['Window style', 'PoE mode', 'Listings', 'Classic', 'Improved', 'Disenchant or sell', 'Dust per chaos', 'Show seller', 'Fill rolls', 'Stock filter', 'Built-in browser', 'Auto search', 'poe.ninja price first', 'Instant price card', 'Collapse listings'],
     aliases: ['price_check.name']
   },
   {
@@ -200,7 +200,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'Movers, watchlist, flips and dust from poe.ninja.',
     modules: ['market', 'scarab-flip', 'disenchant', 'soul-cores'],
     widgets: ['woke-market-tracker', 'woke-scarab-flip', 'woke-disenchant', 'woke-soul-cores'],
-    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Stash outlines', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth', 'Soul cores', 'Imbue']
+    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth', 'Soul cores', 'Imbue']
   },
   {
     id: 'campaign',

@@ -11,9 +11,8 @@ const HYSTERESIS = 16
 const crestWidth = new WeakMap<HTMLElement, { text: string, width: number }>()
 
 export function fitTitle (bar: HTMLElement) {
-  const art = document.documentElement.dataset.wokeArt != null
   const title = bar.querySelector<HTMLElement>(':scope > .w-trunc')
-  if (!art || !title) {
+  if (!title) {
     delete bar.dataset.titleTight
     bar.style.removeProperty('--w-title-clear')
     return
@@ -80,7 +79,7 @@ export function watchTitle (bar: HTMLElement) {
   // importing theme.ts, which touches the document when it loads (and so breaks
   // rendering a panel outside a browser, as the tests do).
   look ??= new MutationObserver(() => requestAnimationFrame(() => bars.forEach(fitTitle)))
-  if (bars.size === 0) look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-woke-art', 'data-woke-theme'] })
+  if (bars.size === 0) look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-woke-art'] })
   // A new title text can need the other layout even when no size changes (a
   // truncated title keeps its width). One observer for every bar's title.
   texts ??= new MutationObserver(records => {

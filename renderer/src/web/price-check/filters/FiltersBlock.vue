@@ -1,6 +1,5 @@
 <template>
   <div>
-    <!-- The roll presets stay mounted without stats: they ask poeprices for the item. -->
     <div :class="hasStats ? [$style.statHead, { [$style.open]: !statsVisibility.disabled }] : 'hidden'">
       <w-segmented v-if="presets.length > 1" data-trade-presets
         :model-value="activePreset" :options="presetOptions"
@@ -129,7 +128,7 @@
 <script lang="ts">
 import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
 import FilterGroup from './FilterGroup.vue'

@@ -82,8 +82,7 @@ watch(() => props.modelValue, v => panelTabs?.(tabsId, v), { immediate: true })
 <style module>
 .icon { font-size: 0.85em; margin-right: 6px; opacity: 0.8; }
 .keys { margin-left: 6px; align-self: center; font-family: var(--w-num); letter-spacing: 0; text-transform: none; }
-/* Boxed tabs on a baseline for the Modern look; the game looks restyle them as a
-   lit underline (controls.css). Too many for the width wraps to a second row. */
+/* controls.css draws the tabs as text with a lit underline. Too many for the width wraps to a second row. */
 .tabs {
   position: relative;
   display: flex;
@@ -121,8 +120,4 @@ watch(() => props.modelValue, v => panelTabs?.(tabsId, v), { immediate: true })
 .count { margin-left: 5px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .active .count { color: color-mix(in srgb, var(--w-accent) 80%, var(--w-fg)); }
 .badge { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; margin-left: 5px; padding: 0 0.3em; border-radius: 0.7em; background: var(--w-accent); color: var(--w-accent-fg, #1a120a); font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: 1; vertical-align: 0.1em; letter-spacing: 0; text-transform: none; }
-:global([data-woke-theme="native"]) .tab { font-family: var(--w-head); letter-spacing: 0.05em; }
-:global([data-woke-theme="modern"]) .tabs { border: 0; }
-:global([data-woke-theme="modern"]) .tab { border: 0; border-radius: 6px; padding: 3px 10px; margin: 0 0 4px; background: none; box-shadow: none; }
-:global([data-woke-theme="modern"]) .active { background: var(--w-panel-3); color: var(--w-fg); }
 </style>

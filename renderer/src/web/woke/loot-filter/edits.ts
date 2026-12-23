@@ -312,7 +312,8 @@ function applyOne (doc: FilterDoc, edit: FilterEdit): EditStatus {
       const blocks = blocksOf(doc, edit.type, edit.tier)
       if (!blocks.length) return { edit, ok: false, blocks: 0, message: 'Tier not found in this filter' }
       for (const b of blocks) {
-        if (edit.on !== undefined && b.disabled === edit.on) {
+        // Moves go first: a tier they emptied stays off (rule-rows.ts emptied).
+        if (edit.on !== undefined && b.disabled === edit.on && !(edit.on && b.conditions.some(c => c.key === 'BaseType' && !c.values.length))) {
           b.disabled = !edit.on
           b.dirty = true
         }

@@ -1,97 +1,65 @@
 <template>
-  <div
-    @mousemove="handleMouseMove"
-    @mouseleave="handleMouseLeave"
-    @click="handleClick">
-    <img :class="$style.img" :src="resolvedSrc">
-    <teleport v-if="isHovered && !disabled" to="body">
-      <div :class="$style.imgFullscreenWrapper">
-        <img :class="$style.imgFullscreen" :src="resolvedSrc">
-      </div>
-    </teleport>
+  <!-- A picture that fills the screen while the pointer is on it. -->
+  <div @mousemove="onMove" @mouseleave="onLeave" @click="open = !disabled">
+    <img :class="$style.thumb" :src="address">
+    <Teleport v-if="open && !disabled" to="body">
+      <div :class="$style.screen"><img :class="$style.full" :src="address"></div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { defineProps, shallowRef, computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 
-const props = defineProps<{
-  src: string
-  disabled?: boolean
-}>()
+const props = defineProps<{ src: string, disabled?: boolean }>()
 
-const isHovered = shallowRef(false)
-let requiresLeave = false
-
-function handleMouseMove (e: MouseEvent) {
-  if (props.disabled || isHovered.value || requiresLeave) return
-
-  const el = e.currentTarget as HTMLElement
-  const rect = el.getBoundingClientRect()
-
-  const prevX = e.clientX - e.movementX
-  const prevY = e.clientY - e.movementY
-
-  const wasOutside =
-    prevX <= rect.left + 2 ||
-    prevX >= rect.right - 2 ||
-    prevY <= rect.top + 2 ||
-    prevY >= rect.bottom - 2
-
-  if (wasOutside) {
-    isHovered.value = true
-  } else {
-    requiresLeave = true
-  }
-}
-
-function handleMouseLeave () {
-  isHovered.value = false
-  requiresLeave = false
-}
-
-function handleClick () {
-  if (!props.disabled) {
-    isHovered.value = true
-  }
-}
-
-const resolvedSrc = computed(() => {
-  if (props.src.includes('://')) {
-    return props.src
-  } else {
-    return (props.src.length < 32)
-      ? `${import.meta.env.BASE_URL}images/${props.src}`
-      : `/uploads/${props.src}`
-  }
+// The player's own pictures are stored under a hash, longer than any name the app ships.
+const HASH_LENGTH = 32
+const address = computed(() => {
+  if (props.src.includes('://')) return props.src
+  return props.src.length < HASH_LENGTH ? `${import.meta.env.BASE_URL}images/${props.src}` : `/uploads/${props.src}`
 })
+
+const open = shallowRef(false)
+// The strip opened under a resting pointer: wait for it to leave and come back.
+let wasUnderneath = false
+const EDGE_PX = 2
+
+function onMove (e: MouseEvent) {
+  if (props.disabled || open.value || wasUnderneath) return
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const from = { x: e.clientX - e.movementX, y: e.clientY - e.movementY }
+  const cameIn = from.x <= box.left + EDGE_PX || from.x >= box.right - EDGE_PX ||
+    from.y <= box.top + EDGE_PX || from.y >= box.bottom - EDGE_PX
+  if (cameIn) open.value = true
+  else wasUnderneath = true
+}
+function onLeave () {
+  open.value = false
+  wasUnderneath = false
+}
 </script>
 
 <style lang="postcss" module>
-.img {
+.thumb {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-
-.imgFullscreenWrapper {
+.screen {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
+  /* Over everything, the overlay's own pop-ups too. */
+  z-index: 2147483647;
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 1rem;
   pointer-events: none;
-  z-index: 2147483647;
 }
-
-.imgFullscreen {
+.full {
   max-height: 100%;
   border: 0.25rem solid theme('colors.gray.900');
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.75),
-              0 1px 2px 0 rgba(0, 0, 0, 0.75);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 </style>

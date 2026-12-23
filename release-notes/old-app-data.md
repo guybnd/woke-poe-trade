@@ -1,1 +1,0 @@
-- Fixed: for a short time on 23 December, Add a mod in the price check found almost nothing for some "reduced" mods with a number typed in, such as "Herald of Ash has 20% reduced Reservation" in PoE 1 or "reduced effect of Curses on you" in PoE 2.

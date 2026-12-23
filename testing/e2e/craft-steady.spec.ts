@@ -117,7 +117,8 @@ for (const [game, fixture, mods] of [
       await win.locator('[data-craft-mod-search]').fill('')
     } else {
       await expect(right).toContainText('Corrupted implicits')
-      await expect(right.locator('[data-craft-list-none]')).toContainText("isn't in our data")
+      // Every one the item can get, each with its chance (Guy, 24 Dec).
+      await expect(right.locator('[data-craft-enchant-chance]').first()).toHaveText(/%$/, SLOW)
     }
     await expect(win.locator('[data-craft-left] [data-craft-corrupt]')).toHaveCount(0)
     await overlay.snap(`craft-steady-vaal-${game}`)
@@ -145,7 +146,7 @@ for (const [game, fixture, mods] of [
   })
 }
 
-test('Craft faded rows, poe2: a bone lists only its own mods; the other currencies fade what they can\'t touch', async ({ overlay }) => {
+test('Craft faded rows, poe2: a bone and a Forgemark list every mod; a lord\'s omen and a Bloodvial only their own', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   const rows = win.locator('[data-craft-key]')
   await expect(rows.first()).toBeVisible(SLOW)
@@ -158,10 +159,32 @@ test('Craft faded rows, poe2: a bone lists only its own mods; the other currenci
   await expect(win.locator('[data-craft-faded] > [data-craft-row="on"]').first()).toHaveCSS('opacity', '1')
   await expect(win.locator('[data-craft-faded]').first()).toHaveCSS('opacity', '0.32')
   await win.locator('[data-craft-action="bone"]').click()
-  await expect(win.locator('[data-craft-bones="prefix"] [data-craft-bone]').first()).toBeVisible()
-  await expect(win.locator('[data-craft-row="can"]')).toHaveCount(0)
-  // Its three suffixes are full, so the bone lands on a prefix, and the suffix box says so.
+  // Every mod is still there (Guy, 24 Dec), its own first; its three suffixes are full, so only the prefixes light.
+  const own = win.locator('[data-craft-bones="prefix"]')
+  await expect(own.locator('[data-craft-bone]').first()).toBeInViewport()
+  expect(await keys()).toEqual(before)
+  await expect(win.locator('[data-craft-side="prefix"] [data-craft-faded] > [data-craft-row="can"]')).toHaveCount(0)
+  await expect(win.locator('[data-craft-side="suffix"] [data-craft-faded]').first()).toBeVisible()
+  const all = await own.locator('[data-craft-bone]').count()
+  await overlay.snap('craft-steady-bone')
+  // One lord's omen: only that lord's.
+  await win.locator('[data-craft-omen="Omen of the Blackblooded"]').click()
+  await expect(rows).toHaveCount(0)
+  await expect(own.locator('[data-craft-bone]').first()).toContainText('Kurgal')
+  const kurgal = await own.locator('[data-craft-bone]').allTextContents()
+  expect(kurgal.every(t => t.includes('Kurgal'))).toBe(true)
+  expect(kurgal.length).toBeLessThan(all)
   await expect(win.locator('[data-craft-side-none]')).toHaveText(/^\w+ Collarbone adds no suffixes here\.$/)
+  await overlay.snap('craft-steady-bone-lord')
+  await win.locator('[data-craft-omen="Omen of the Blackblooded"]').click()
+  expect(await keys()).toEqual(before)
+  // A Forgemark: every mod in its place, what the bench can make of it unfaded.
+  await win.locator('[data-craft-action="forge-gold"]').click()
+  expect(await keys()).toEqual(before)
+  await expect(win.locator('[data-craft-faded] > [data-craft-row="can"]')).toHaveCount(0)
+  await win.locator('[data-craft-action="blood-rithva"]').click()
+  await expect(win.locator('[data-craft-blood]').first()).toBeVisible()
+  await expect(win.locator('[data-craft-row="can"]')).toHaveCount(0)
   await win.locator('[data-craft-tabs]').click({ button: 'right' })
   await expect(win.locator('[data-craft-faded]')).toHaveCount(0)
 })
@@ -200,3 +223,39 @@ test('Craft marks, both parts of a fractured line sit level with its text', asyn
   expect(Math.abs(mid.tier - mid.text)).toBeLessThanOrEqual(3)
   expect(Math.abs(mid.chip - mid.text)).toBeLessThanOrEqual(3)
 })
+
+// Dragged as narrow as it goes, a bone's grades and all its omens stay in their row.
+test('Craft held box, poe2: every omen fits the narrowest left side', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1280, height: 720 })
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  await win.locator('[data-craft-action="bone"]').click()
+  await expect(win.locator('[data-craft-omen]')).toHaveCount(5)
+  const bar = (await win.locator('[data-craft-split]').boundingBox())!
+  await overlay.page.mouse.move(bar.x + bar.width / 2, bar.y + 200)
+  await overlay.page.mouse.down()
+  await overlay.page.mouse.move(bar.x - 600, bar.y + 200, { steps: 6 })
+  await overlay.page.mouse.up()
+  expect((await win.locator('[data-craft-left]').boundingBox())!.width).toBeLessThanOrEqual(245)
+  const slot = (await win.locator('[data-craft-slot]').boundingBox())!
+  for (const o of await win.locator('[data-craft-omen], [data-craft-grade]').all()) {
+    const b = (await o.boundingBox())!
+    expect(b.x).toBeGreaterThanOrEqual(slot.x)
+    expect(b.x + b.width).toBeLessThanOrEqual(slot.x + slot.width)
+    // In the window's own pixels: at this size it is drawn smaller as a whole.
+    expect(await o.evaluate(e => (e as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(18)
+  }
+  await overlay.snap('craft-steady-narrow')
+})
+
+// One tier per mod: the card's badge is the one on the mod's row in the lists.
+// The sword's Fire Resistance can't roll on a sword today, so no list has it: the card keeps the copy's T1.
+for (const [game, fixture, unlisted] of [['poe1', 'items/rare-sword-ele-chaos.txt', ['1']], ['poe2', 'poe2/FracturedFireResBody.txt', []]] as const) {
+  test(`Craft tiers, ${game}: the item card and the lists agree`, async ({ overlay }) => {
+    const win = await open(overlay, fixture, game)
+    await win.locator('[data-craft-filter="on"]').click()
+    const card = await win.locator('[data-craft-card] [data-craft-tier-badge]').allTextContents()
+    expect(card.length).toBeGreaterThan(3)
+    const rows = await win.locator('[data-craft-row="on"]').evaluateAll(els => els.map(e => [...e.querySelectorAll('span')].map(x => /^\s*T(\d+)\s*$/.exec(x.textContent!)?.[1]).find(Boolean) ?? ''))
+    expect([...rows, ...unlisted].sort()).toEqual(card.sort())
+  })
+}

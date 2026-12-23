@@ -104,6 +104,12 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-by-hand.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-polish.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -185,10 +191,10 @@
    "renderer/src/web/woke/search/"
   ],
   "craft-bench-locks.spec.ts": [
-    "renderer/public/data/craft-mods.json",
-    "renderer/public/data/poe2/mod-tiers.json",
-    "renderer/src/parser/",
-    "renderer/src/web/woke/craft/"
+   "renderer/public/data/craft-mods.json",
+   "renderer/public/data/poe2/mod-tiers.json",
+   "renderer/src/parser/",
+   "renderer/src/web/woke/craft/"
   ],
   "craft-fixes.spec.ts": [
    "renderer/src/parser/",
@@ -370,6 +376,7 @@
    "renderer/src/web/woke/lab/"
   ],
   "landing-highlights.spec.ts": [],
+  "landing-scenes.spec.ts": [],
   "landing-shots.spec.ts": [],
   "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],
@@ -720,7 +727,7 @@
    "renderer/src/web/woke/net-worth/",
    "renderer/src/web/woke/personal.ts",
    "renderer/src/web/woke/switchboard/"
-   ],
+  ],
   "new-defaults.spec.ts": [
    "main/src/shortcuts/",
    "renderer/src/parser/",
@@ -733,11 +740,6 @@
   ],
   "net-worth.spec.ts": [
    "main/src/woke/personal/",
-   "main/src/woke/stash-digits-data.ts",
-   "main/src/woke/stash-read.ts",
-   "main/src/woke/stash-scarab-data.ts",
-   "main/src/woke/stash-tabs-data.ts",
-   "main/src/woke/stash-watch.ts",
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/net-worth/"
@@ -1137,7 +1139,6 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/background/poe2/"
   ],
@@ -1164,13 +1165,6 @@
    "renderer/src/web/woke/regex-library/",
    "testing/e2e/poe2-world.ts"
   ],
-  "poe2-price-exchange.spec.ts": [
-   "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/background/poe2/ninja.ts",
-   "renderer/src/web/woke/market/types.ts"
-  ],
   "no-divine-rate.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/background/ninja-units.ts",
@@ -1195,19 +1189,15 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
    "testing/e2e/poe2-world.ts"
   ],
   "poe2-tools.spec.ts": [
-   "main/src/woke/claude-link/",
    "main/src/woke/death-recap-store.ts",
    "renderer/src/parser/",
    "renderer/src/web/background/poe2/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/boss-runs/",
-   "renderer/src/web/woke/claude-link/",
    "renderer/src/web/woke/death-recap/",
    "renderer/src/web/woke/drop-counter/",
    "renderer/src/web/woke/item-lookup/",
@@ -1513,12 +1503,6 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/pins/"
   ],
-  "unique-premiums.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/price-insight/"
-  ],
   "valdo-map.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -1584,15 +1568,6 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "drag-to-pin.spec.ts": [
-   "renderer/src/web/woke/pins/",
-   "renderer/src/web/woke/scarab-flip/",
-   "renderer/src/web/woke/ui/tooltip/item-tip.ts",
-   "renderer/src/web/woke/ui/WItemRow.vue",
-   "renderer/src/web/woke/ui/patterns.css",
-   "testing/e2e/ninja-exchange-route.ts",
-   "testing/fixtures/ninja-exchange/"
-  ],
   "flips-sell-for.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",
    "testing/fixtures/ninja-exchange/",
@@ -1636,6 +1611,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/cluster-type/",
    "renderer/src/web/woke/forbidden/"
+  ],
+  "popover-drag-list.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/",
+   "renderer/src/web/woke/trade-searches/",
+   "testing/e2e/poe2-world.ts"
   ]
  }
 }

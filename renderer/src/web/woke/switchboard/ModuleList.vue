@@ -68,8 +68,8 @@ const groups = computed(() => MODULE_GROUPS
   // The stash reader's module has its own row (StashReaderRow).
   .map(g => ({ ...g, modules: MODULES.filter(m => m.group === g.id && !m.optIn) })))
 
-// Clicking Economy 5 times in Settings shows the experimental rows, the AI
-// link (experimental.ts, loaded on the first click).
+// Clicking Economy 5 times in Settings shows the experimental row
+// (experimental.ts, loaded on the first click).
 function onGroupLabel (id: ModuleGroup, e: MouseEvent) {
   if (!props.showStatus || id !== 'economy' || !Host.isElectron) return
   if (experimentalUnlocked.value) return
@@ -108,15 +108,10 @@ function statusLine (m: ModuleDef) {
   padding: 6px var(--w-pad);
   border-bottom: 1px solid var(--w-line-soft);
 }
-.name { font-weight: 500; color: var(--w-fg); }
+.name { font-weight: 500; }
 .desc { font-size: var(--w-fs-sm); color: var(--w-dim); }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .switch {
-  width: 30px;
-  height: 16px;
-  border-radius: var(--w-r-pill);
-  background: var(--w-panel-3);
-  border: 1px solid var(--w-line-strong);
   position: relative;
   cursor: pointer;
 }
@@ -149,7 +144,6 @@ function statusLine (m: ModuleDef) {
   font-size: var(--w-fs-xs);
   line-height: calc(15px * var(--w-text-scale, 1));
   padding: 0 6px;
-  border-radius: var(--w-r-pill);
   border: 1px solid var(--w-line-strong);
   color: var(--w-dim);
   white-space: nowrap;

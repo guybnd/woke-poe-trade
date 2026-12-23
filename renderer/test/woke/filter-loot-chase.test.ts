@@ -4,8 +4,10 @@
 // boss base that also drops world uniques is priced by those.
 import { describe, it, expect } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { currencyItems, currencyLook, defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeCurrency, toggleNotAvg } from '@/web/woke/loot-filter/currency-settings'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { defaultCurrency, normalizeCurrency, toggleNotAvg } from '@/web/woke/loot-filter/currency-settings'
+import { sectionMode } from '@/web/woke/loot-filter/loot-sections'
 import { NET_GROUPS, dropLookup } from '@/web/woke/loot-filter/economy'
 import type { PriceItem } from '@/web/woke/market/types'
 import { neverSink } from '../helpers/neversink'

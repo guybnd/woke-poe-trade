@@ -1,192 +1,38 @@
-import { shallowReactive } from 'vue'
-import type { ItemFilters, FilterOrGroup } from '../filters/interfaces'
-import { AppConfig } from '@/web/Config'
-import type { PriceCheckWidget } from '@/web/overlay/interfaces'
-import { RateLimiter } from './RateLimiter'
-import { ParsedItem } from '@/parser'
-export { poeWebApi as getTradeEndpoint } from '@/web/Config'
+// What the trade site's search and its bulk exchange have in common.
+import type { ParsedItem } from '@/parser'
+import type { FilterOrGroup, ItemFilters } from '../filters/interfaces'
 
+export { poeWebApi as getTradeEndpoint } from '@/web/Config'
+export { RATE_LIMIT_RULES, adjustRateLimits, preventQueueCreation, restrictedMs } from './rate-limits'
+
+/** A seller, as both list them. */
 export interface Account {
   name: string
   lastCharacterName: string
-  online?: {
-    status?: 'afk'
-  }
+  online?: { status?: 'afk' } | null
 }
 
-export type TradeResponse<T> = (T & { error?: null }) | {
-  error: {
-    code: number
-    message: string
-  }
+export type AccountStatus = 'offline' | 'online' | 'afk'
+
+export function statusOf (account: Account): AccountStatus {
+  if (!account.online) return 'offline'
+  return account.online.status === 'afk' ? 'afk' : 'online'
 }
 
-/** Trade listings name accounts as `Name#1234`; settings may hold it with or without the number. */
+/** Listings name accounts as `Name#1234`; settings may hold it with or without the number. */
 export function isOwnAccount (listed: string, configured: string): boolean {
   const mine = (configured ?? '').trim()
   return mine !== '' && (listed === mine || listed.split('#')[0] === mine)
 }
 
-export function apiToSatisfySearch (item: ParsedItem, stats: FilterOrGroup[], filters: ItemFilters): 'trade' | 'bulk' {
-  if (stats.some(s => s.group ? !s.meta.disabled : !s.disabled) ||
-    // woke: an added mod can only be searched for on the trade site.
-    filters.addedMods?.some(m => !m.disabled)) {
-    return 'trade'
-  }
-
-  return tradeTag(item) != null ? 'bulk' : 'trade'
-}
-
+/** The item's id on the bulk exchange; undefined for what isn't traded there. */
 export function tradeTag (item: ParsedItem): string | undefined {
   return item.info.tradeTag
 }
 
-export const RATE_LIMIT_RULES = {
-  SEARCH: shallowReactive(new Set([
-    new RateLimiter(1, 5)
-  ])),
-  EXCHANGE: shallowReactive(new Set([
-    new RateLimiter(1, 5)
-  ])),
-  FETCH: shallowReactive(new Set([
-    new RateLimiter(1, 5)
-  ]))
-}
-
-// When the server's penalty ends, per policy. A penalty runs longer than the
-// rate limit window, so the limiters alone would let a request through too soon.
-// By performance.now(): the PC's clock can be put back or forward meanwhile.
-const restrictedUntil = new WeakMap<Set<RateLimiter>, number>()
-const UNKNOWN_PENALTY_SECONDS = 60
-
-export function restrictedMs (clientLimits: Set<RateLimiter>): number {
-  return Math.max((restrictedUntil.get(clientLimits) ?? 0) - performance.now(), 0)
-}
-
-function restrictFor (clientLimits: Set<RateLimiter>, seconds: number): void {
-  restrictedUntil.set(clientLimits, performance.now() + Math.max(restrictedMs(clientLimits), seconds * 1000))
-}
-
-// Each rule's state is `hits:window:seconds restricted`.
-function penaltySeconds (headers: Headers): number {
-  const retryAfter = Number(headers.get('retry-after'))
-  const rules = (headers.get('x-rate-limit-rules') ?? '').split(',').filter(Boolean)
-  const fromRules = rules.flatMap(rule =>
-    (headers.get(`x-rate-limit-${rule}-state`) ?? '').split(',').map(state => Number(state.split(':')[2])))
-  return Math.max(0, ...[retryAfter, ...fromRules].filter(Number.isFinite))
-}
-
-function retryAfterError (ms: number): Error {
-  return new Error(`Retry after ${Math.ceil(ms / 1000)} seconds`)
-}
-
-export function throwIfRestricted (clientLimits: Set<RateLimiter>): void {
-  const ms = restrictedMs(clientLimits)
-  if (ms > 0) throw retryAfterError(ms)
-}
-
-/** Call after `adjustRateLimits`: a 429 becomes the wait the server asked for. */
-export function throwIfRateLimited (clientLimits: Set<RateLimiter>, response: Response): void {
-  if (response.status !== 429) return
-  if (restrictedMs(clientLimits) === 0) restrictFor(clientLimits, UNKNOWN_PENALTY_SECONDS)
-  throwIfRestricted(clientLimits)
-}
-
-export function adjustRateLimits (clientLimits: Set<RateLimiter>, headers: Headers): void {
-  const penalty = penaltySeconds(headers)
-  if (penalty > 0) restrictFor(clientLimits, penalty)
-
-  if (!headers.has('x-rate-limit-rules')) return
-
-  const rules = headers.get('x-rate-limit-rules')!.split(',')
-
-  _adjustRateLimits(
-    clientLimits,
-    rules.map(rule => headers.get(`x-rate-limit-${rule}`)!).join(','),
-    rules.map(rule => headers.get(`x-rate-limit-${rule}-state`)!).join(',')
-  )
-}
-
-function _adjustRateLimits (clientLimits: Set<RateLimiter>, limitStr: string, stateStr: string): void {
-  /* eslint-disable @typescript-eslint/no-unused-expressions */
-
-  const DEBUG = false
-  const DESYNC_FIX = AppConfig<PriceCheckWidget>('price-check')!.apiLatencySeconds
-
-  const limitRuleState = stateStr
-    .split(',')
-    .map(rule => rule.split(':'))
-    .map(rule => Number(rule[0]))
-  const limitRule = limitStr
-    .split(',')
-    .map(rule => rule.split(':'))
-    .map((rule, idx) => ({
-      max: Number(rule[0]),
-      window: Number(rule[1]) + DESYNC_FIX,
-      state: limitRuleState[idx]
-    }))
-
-  // destroy
-  for (const limit of clientLimits) {
-    const isActive = limitRule.some(serverLimit => limit.isEqualLimit(serverLimit))
-    if (!isActive) {
-      clientLimits.delete(limit)
-      limit.destroy()
-      DEBUG && console.log('Destroy', limit.toString())
-    }
-  }
-
-  // compare client<>server state
-  for (const limit of clientLimits) {
-    const serverLimit = limitRule.find(serverLimit => limit.isEqualLimit(serverLimit))!
-    const delta = (serverLimit.state - limit.stack.length)
-
-    if (delta === 0) {
-      DEBUG && console.log('Limits are in sync')
-    } else if (delta > 0) {
-      DEBUG && console.error(`Rate limit state on Server is greater by ${Math.abs(delta)}. Bursting to prevent rate limiting.`)
-      // Counted first: each wait() takes one from `available`.
-      for (let n = Math.min(delta, limit.available); n > 0; --n) {
-        limit.wait()
-      }
-    } else if (delta < 0) {
-      DEBUG && console.warn(`Rate limit state on Client is greater by ${Math.abs(delta)}`)
-    }
-  }
-
-  // add new
-  serverLimits:
-  for (const serverLimit of limitRule) {
-    for (const limit of clientLimits) {
-      if (limit.isEqualLimit(serverLimit)) continue serverLimits
-    }
-
-    const rl = new RateLimiter(serverLimit.max, serverLimit.window)
-    clientLimits.add(rl)
-    DEBUG && console.log('Add', rl.toString())
-
-    // Over the limit the site can count past max: a wait() too many would queue for nothing,
-    // count a request nobody sent, and throw unhandled if this one is replaced.
-    for (let i = 0; i < Math.min(serverLimit.state, serverLimit.max); ++i) {
-      rl.wait()
-    }
-  }
-
-  /* eslint-enable */
-}
-
-export function preventQueueCreation (targets: Array<{ count: number, limiters: Set<RateLimiter> }>) {
-  for (const target of targets) throwIfRestricted(target.limiters)
-
-  const estimatedMillis = Math.max(...targets.map(target => {
-    const estimated = RateLimiter.estimateTime(target.count, target.limiters)
-    const estimatedCleanState = RateLimiter.estimateTime(target.count, target.limiters, true)
-
-    // ignore if impossible to run without queue
-    return (estimated === estimatedCleanState) ? 0 : estimated
-  }))
-
-  if (estimatedMillis >= 1500) {
-    throw new Error(`Retry after ${Math.round(estimatedMillis / 1000)} seconds`)
-  }
+/** Where to look an item up: a ticked mod can only be searched for on the trade site. */
+export function apiToSatisfySearch (item: ParsedItem, stats: FilterOrGroup[], filters: ItemFilters): 'trade' | 'bulk' {
+  const anyTicked = stats.some(row => !(row.group ? row.meta : row).disabled) ||
+    filters.addedMods?.some(mod => !mod.disabled)
+  return (anyTicked || tradeTag(item) == null) ? 'trade' : 'bulk'
 }

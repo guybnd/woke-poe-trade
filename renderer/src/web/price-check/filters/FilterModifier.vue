@@ -150,7 +150,7 @@ const ORIGIN_TAGS = {
 import { mayHaveTiers, useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
 import { defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { rowLabel } from './row-label'
 import UiPopover from '@/web/ui/Popover.vue'
 import StatRollSlider from '../../ui/StatRollSlider.vue'

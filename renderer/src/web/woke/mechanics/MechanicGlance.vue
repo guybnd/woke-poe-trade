@@ -52,6 +52,6 @@ const { starredGlance, glanceBetrayal, goals, goalRows, goalsDone } = useBetraya
 </script>
 
 <style module>
-.grid { grid-template-columns: minmax(0, 1fr) 64px; }
+.grid { grid-template-columns: minmax(0, 1fr) auto; }
 .pad { padding: 4px var(--w-pad) 8px; }
 </style>

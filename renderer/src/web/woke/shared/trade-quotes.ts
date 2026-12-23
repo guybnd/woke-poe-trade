@@ -46,10 +46,12 @@ export function quoteFromListings (
   listings: Array<{ priceAmount: number, priceCurrency: string }>,
   divine: number,
   // Needed before the price counts; a thin market shouldn't beat poe.ninja.
-  minListings = 1
+  minListings = 1,
+  // An Exalted Orb in chaos (PoE 2, where most listings ask in exalts); without it they don't count.
+  exalt?: number | null
 ): number | null {
   const chaos = listings
-    .map(l => l.priceCurrency === 'chaos' ? l.priceAmount : l.priceCurrency === 'divine' ? l.priceAmount * divine : null)
+    .map(l => l.priceCurrency === 'chaos' ? l.priceAmount : l.priceCurrency === 'divine' ? l.priceAmount * divine : l.priceCurrency === 'exalted' && exalt ? l.priceAmount * exalt : null)
     .filter((n): n is number => n != null && n > 0)
     .sort((a, b) => a - b)
   if (!chaos.length || chaos.length < minListings) return null

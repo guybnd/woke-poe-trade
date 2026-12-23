@@ -8,6 +8,7 @@
 // any-base rules in gear->tiered (and its over-quality rules, when that table
 // is on) are commented out and rules built from the table take their place,
 // with NeverSink's own looks (your restyles included) for each rank and tier.
+import { cond } from './filter-parts'
 import { isPoe2Loot } from './loot-game'
 import { baseRankTable } from './base-ranks'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
@@ -362,8 +363,6 @@ function gearBlock (from: FilterBlock, tier: string, note: string, visibility: '
     inherited: true
   }
 }
-
-const cond = (k: string, op: string, values: Array<string | number>): FilterCondition => ({ key: k, op, count: null, values: values.map(String) })
 
 // White gear follows the rare column: NeverSink's rules took all three.
 function rarityCondition (rs: GearRarity[]): FilterCondition {

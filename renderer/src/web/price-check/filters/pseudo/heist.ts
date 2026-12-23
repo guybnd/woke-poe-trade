@@ -1,57 +1,52 @@
 import { stat, pseudoStatByRef } from '@/assets/data'
-import { ItemCategory, ItemRarity } from '@/parser'
-import type { FiltersCreationContext } from '../create-stat-filters'
-import { statToNotFilter } from './utils'
-import { propToFilter } from './item-property'
-import { FilterTag, InternalTradeId } from '../interfaces'
+import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
+import type { FiltersCreationContext } from '../create-stat-filters'
+import { FilterTag, type InternalTradeId } from '../interfaces'
+import { propToFilter } from './item-property'
+import { statToNotFilter } from './utils'
 
-const PSEUDO = {
-  ENCHANT_MODS: stat('# Enchant Modifiers')
+type Job = NonNullable<NonNullable<ParsedItem['heistContract']>['requiredJob']>
+
+const JOB_IDS: Record<Job, InternalTradeId> = {
+  'Lockpicking': 'item.heist_job_lockpicking',
+  'Brute Force': 'item.heist_job_bruteforce',
+  'Perception': 'item.heist_job_perception',
+  'Demolition': 'item.heist_job_demolition',
+  'Counter-Thaumaturgy': 'item.heist_job_counterthaumaturgy',
+  'Trap Disarmament': 'item.heist_job_trapdisarmament',
+  'Agility': 'item.heist_job_agility',
+  'Deception': 'item.heist_job_deception',
+  'Engineering': 'item.heist_job_engineering'
 }
+
+const ENCHANTS = stat('# Enchant Modifiers')
 
 export function applyHeistRules (ctx: FiltersCreationContext) {
-  applyContractRules(ctx)
-  applyBlueprintRules(ctx)
+  const { item } = ctx
+  if (item.rarity === ItemRarity.Unique) return
+  if (item.category === ItemCategory.HeistContract) contractRows(ctx, item.heistContract)
+  if (item.category === ItemCategory.HeistBlueprint) blueprintRows(ctx, item.heistBlueprint)
 }
 
-function applyContractRules (ctx: FiltersCreationContext) {
-  if (ctx.item.category !== ItemCategory.HeistContract || ctx.item.rarity === ItemRarity.Unique) return
+/** A number searched as it is, whatever the search range. */
+function addCount (ctx: FiltersCreationContext, ref: string, tradeId: InternalTradeId, value: number | undefined) {
+  if (value === undefined) return
+  ctx.filters.push(propToFilter({
+    ref,
+    tradeId,
+    roll: { min: 0, max: Number.MAX_SAFE_INTEGER, value },
+    sources: [],
+    disabled: false
+  }, { ...ctx, searchInRange: 0 }))
+}
 
-  const { item } = ctx
-  if (item.heistContract?.requiredJob && item.heistContract.jobLevel) {
-    let internalId: InternalTradeId
-    switch (item.heistContract.requiredJob) {
-      case 'Lockpicking':
-        internalId = 'item.heist_job_lockpicking'; break
-      case 'Brute Force':
-        internalId = 'item.heist_job_bruteforce'; break
-      case 'Perception':
-        internalId = 'item.heist_job_perception'; break
-      case 'Demolition':
-        internalId = 'item.heist_job_demolition'; break
-      case 'Counter-Thaumaturgy':
-        internalId = 'item.heist_job_counterthaumaturgy'; break
-      case 'Trap Disarmament':
-        internalId = 'item.heist_job_trapdisarmament'; break
-      case 'Agility':
-        internalId = 'item.heist_job_agility'; break
-      case 'Deception':
-        internalId = 'item.heist_job_deception'; break
-      case 'Engineering':
-        internalId = 'item.heist_job_engineering'; break
-    }
-
-    ctx.filters.push(propToFilter({
-      ref: internalId,
-      tradeId: internalId,
-      roll: { min: 0, max: Number.MAX_SAFE_INTEGER, value: item.heistContract.jobLevel },
-      sources: [],
-      disabled: false
-    }, { ...ctx, searchInRange: 0 }))
+function contractRows (ctx: FiltersCreationContext, contract: ParsedItem['heistContract']) {
+  if (contract?.requiredJob && contract.jobLevel) {
+    const id = JOB_IDS[contract.requiredJob]
+    addCount(ctx, id, id, contract.jobLevel)
   }
-
-  if (item.heistContract?.targetValue === 'Priceless') {
+  if (contract?.targetValue === 'Priceless') {
     ctx.filters.push(propToFilter({
       ref: 'Heist Target: Priceless',
       tradeId: 'item.heist_target_priceless',
@@ -62,32 +57,11 @@ function applyContractRules (ctx: FiltersCreationContext) {
   }
 }
 
-function applyBlueprintRules (ctx: FiltersCreationContext) {
-  if (ctx.item.category !== ItemCategory.HeistBlueprint || ctx.item.rarity === ItemRarity.Unique) return
-
-  if (!ctx.filters.some(filter => filter.tag === FilterTag.Enchant)) {
-    const filter = statToNotFilter({
-      stat: pseudoStatByRef(PSEUDO.ENCHANT_MODS)!,
-      type: ModifierType.Pseudo,
-      disabled: false
-    })
-    ctx.filters.push(filter)
+function blueprintRows (ctx: FiltersCreationContext, blueprint: ParsedItem['heistBlueprint']) {
+  // One without enchants is searched among those without.
+  if (!ctx.filters.some(row => row.tag === FilterTag.Enchant)) {
+    ctx.filters.push(statToNotFilter({ stat: pseudoStatByRef(ENCHANTS)!, type: ModifierType.Pseudo, disabled: false }))
   }
-
-  const { item } = ctx
-  ctx.filters.push(propToFilter({
-    ref: 'Wings Revealed: #',
-    tradeId: 'item.heist_wings_revealed',
-    roll: { min: 0, max: Number.MAX_SAFE_INTEGER, value: item.heistBlueprint!.wingsRevealed! },
-    sources: [],
-    disabled: false
-  }, { ...ctx, searchInRange: 0 }))
-
-  ctx.filters.push(propToFilter({
-    ref: 'Total Wings: #',
-    tradeId: 'item.heist_wings_total',
-    roll: { min: 0, max: Number.MAX_SAFE_INTEGER, value: item.heistBlueprint!.wingsTotal! },
-    sources: [],
-    disabled: false
-  }, { ...ctx, searchInRange: 0 }))
+  addCount(ctx, 'Wings Revealed: #', 'item.heist_wings_revealed', blueprint?.wingsRevealed)
+  addCount(ctx, 'Total Wings: #', 'item.heist_wings_total', blueprint?.wingsTotal)
 }

@@ -57,6 +57,7 @@ import WSortHead from '../ui/WSortHead.vue'
 import type { Game } from '../game-profile'
 import { DEFAULT_GAP_SORT, WILD, gapText, gapTitle, isUnsure, isWild, sellForText, sortGaps, unitWord } from './sell-for'
 import { coinSrc } from '../ui/coins'
+import { formatTimeOfDay } from '../ui/format'
 import type { GapSort, GapSortKey, SmallId } from './sell-for'
 import { loadSellGaps, sellGapKey, sellGapState } from './sell-for-read'
 
@@ -103,7 +104,7 @@ const failed = computed(() => mine.value?.failed === true)
 const missed = computed(() => mine.value?.missed ?? 0)
 // A refusal stopped the read with some rows shown.
 const stopped = computed(() => !!mine.value && mine.value.strikes > 0 && !mine.value.loading)
-const retryClock = computed(() => mine.value ? new Date(mine.value.retryAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+const retryClock = computed(() => mine.value ? formatTimeOfDay(mine.value.retryAt) : '')
 
 const sort = computed<GapSort>(() => {
   const s = props.sort

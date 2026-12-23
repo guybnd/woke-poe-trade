@@ -1,45 +1,38 @@
 import type { ItemFilters } from './interfaces'
 
-function decimalPlaces (value: number, dp: number | boolean): number {
-  if (typeof dp === 'number') {
-    return dp
-  } else if (!dp || Math.abs(value) >= 10) {
-    return 0
-  } else {
-    return (Math.abs(value) < 2.3) ? 2 : 1
-  }
+type Rounding = Math['floor'] | Math['ceil']
+
+/** 10 for one decimal, 100 for two. A decimal number shows fewer the bigger it is. */
+function precision (value: number, decimals: number | boolean): number {
+  if (typeof decimals === 'number') return 10 ** decimals
+  const size = Math.abs(value)
+  return !decimals || size >= 10 ? 1 : size >= 2.3 ? 10 : 100
 }
 
+/** The number without its extra decimals, towards zero. */
 export function roundRoll (value: number, dp: boolean) {
-  const rounding = Math.pow(10, decimalPlaces(value, dp))
-  // woke: 1.15 * 100 is 114.999..., which truncates to 1.14 and puts the
-  // default min above the item's own value. A small nudge away from zero
-  // keeps the float error out (as percentRoll's epsilon does).
-  const scaled = value * rounding
-  return Math.trunc(scaled + Math.sign(scaled) * 1e-9) / rounding
+  const by = precision(value, dp)
+  // 1.15 * 100 is 114.999..., which truncates to 1.14 and puts the default min
+  // above the item's own value. A small nudge away from zero keeps the float
+  // error out (as withDecimalsOf's epsilon does).
+  const scaled = value * by
+  return Math.trunc(scaled + Math.sign(scaled) * 1e-9) / by
 }
 
-export function percentRoll (
-  value: number,
-  p: number,
-  method: Math['floor'] | Math['ceil'],
-  dp: number | boolean = false
-): number {
-  const res = value + Math.abs(value) * p / 100
-  const rounding = Math.pow(10, decimalPlaces(value, dp))
-  return method((res + Number.EPSILON) * rounding) / rounding
+/** Rounded to as many decimals as `like` shows. */
+function withDecimalsOf (like: number, result: number, round: Rounding, dp: number | boolean) {
+  const by = precision(like, dp)
+  return round((result + Number.EPSILON) * by) / by
 }
 
-export function percentRollDelta (
-  value: number,
-  delta: number,
-  p: number,
-  method: Math['floor'] | Math['ceil'],
-  dp = false
-): number {
-  const res = value + delta * p / 100
-  const rounding = Math.pow(10, decimalPlaces(value, dp))
-  return method((res + Number.EPSILON) * rounding) / rounding
+/** The value moved by a percentage of itself. */
+export function percentRoll (value: number, percent: number, round: Rounding, dp: number | boolean = false): number {
+  return withDecimalsOf(value, value + Math.abs(value) * percent / 100, round, dp)
+}
+
+/** The value moved by a percentage of `range` (what the mod's tier can roll). */
+export function percentRollDelta (value: number, range: number, percent: number, round: Rounding, dp = false): number {
+  return withDecimalsOf(value, value + range * percent / 100, round, dp)
 }
 
 // PoE 2's Mageblood lookup and an item picker each search like a row

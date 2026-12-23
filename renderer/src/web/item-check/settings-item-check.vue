@@ -15,43 +15,26 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { defineProps, computed } from 'vue'
-import { configProp, _configModelValue, findWidget } from '../settings/utils.js'
-import type { ItemCheckWidget } from './widget.js'
-
-import HotkeysGeneric, { HotkeySchema } from '../settings/HotkeysGeneric.vue'
+import { computed } from 'vue'
 import { isModuleAllowed } from '@/web/woke/modules'
+import HotkeysGeneric from '../settings/HotkeysGeneric.vue'
+import { _configModelValue, configProp, findWidget } from '../settings/utils'
+import type { ItemCheckWidget } from './widget.js'
 
 const props = defineProps(configProp())
 const emit = defineEmits<{ (e: 'open', page: string): void }>()
 
 const hotkeys = computed(() => {
-  const out: HotkeySchema[] = []
-
-  const isEnglish = props.config.language === 'en'
   const widget = findWidget<ItemCheckWidget>('item-check', props.config)!
-  out.push({
-    translationKey: 'item.open_on_wiki',
-    config: _configModelValue(widget, 'wikiKey')
-  })
-  out.push({
-    translationKey: 'item.open_on_poedb',
-    config: _configModelValue(widget, 'poedbKey')
-  })
-  if (isEnglish) {
-    out.push({
-      translationKey: 'item.open_on_craftofexile',
-      config: _configModelValue(widget, 'craftOfExileKey')
-    })
-  }
-  out.push({
-    translationKey: 'item.find_in_stash',
-    config: _configModelValue(widget, 'stashSearchKey')
-  })
-  out.push({
-    translationKey: 'item.open_bookmarks',
-    config: _configModelValue(widget, 'bookmarksKey')
-  })
-  return out
+  const key = (name: string, setting: 'wikiKey' | 'poedbKey' | 'craftOfExileKey' | 'stashSearchKey' | 'bookmarksKey') =>
+    ({ translationKey: `item.${name}`, config: _configModelValue(widget, setting) })
+  return [
+    key('open_on_wiki', 'wikiKey'),
+    key('open_on_poedb', 'poedbKey'),
+    // Craft of Exile reads English items only.
+    ...(props.config.language === 'en' ? [key('open_on_craftofexile', 'craftOfExileKey')] : []),
+    key('find_in_stash', 'stashSearchKey'),
+    key('open_bookmarks', 'bookmarksKey')
+  ]
 })
 </script>

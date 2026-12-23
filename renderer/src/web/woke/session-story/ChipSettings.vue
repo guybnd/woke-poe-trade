@@ -102,10 +102,5 @@ const seconds = computed({
   overflow: visible;
 }
 .grid > :global(.w-seg) > button { flex: none; }
-:global(:root:not([data-woke-art])) .grid > :global(.w-seg) > button {
-  border: 1px solid var(--w-line);
-  border-radius: var(--w-r-sm);
-}
-:global(:root[data-woke-look="game"]:not([data-woke-art])) .grid > :global(.w-seg) > button { border-color: var(--w-frame); }
 .showMe { margin-top: 6px; }
 </style>

@@ -1,5 +1,5 @@
 // Guy's compact price check picks (12 Dec, from his PoE 2 Rampart Raptor screenshot):
-// - the facts (loot filter mark, dust, premiums) ride the switches' row: two lines under the name, not three;
+// - the facts (loot filter mark, dust) ride the switches' row: two lines under the name, not three;
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
 // - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit name their low/high on hover;

@@ -12,7 +12,7 @@ const byRef = new Map<string, typeof rows>()
 for (const r of rows) { const k = `${r.namespace}:${r.refName}`; byRef.set(k, [...(byRef.get(k) ?? []), r]) }
 vi.mock('@/assets/data', () => ({ ITEM_BY_REF: (ns: string, name: string) => byRef.get(`${ns}:${name}`), isPoe2Data: () => false }))
 /* eslint-disable import/first */
-import { ALL_CATEGORIES } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES } from '@/web/woke/loot-filter/loot-sections'
 import { LEVELLING_ICONS, SECTION_ICONS, sectionIcon } from '@/web/woke/loot-filter/section-icons'
 import { artByName } from '@/web/woke/ui/game-icons'
 /* eslint-enable import/first */

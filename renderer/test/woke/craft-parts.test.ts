@@ -8,7 +8,7 @@ import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { actionsFor, POE2_OMENS } from '@/web/woke/craft/actions'
 import { corrupts, heldCorrupting, outcomesOf, uniqueBlocks, worksOnCorrupted } from '@/web/woke/craft/corrupting'
-import { baseStep, modStep, rollStep, whiteStep } from '@/web/woke/craft/edits'
+import { baseStep, modStep, removeStep, rollStep, whiteStep } from '@/web/woke/craft/edits'
 import { outcomeOf } from '@/web/woke/craft/engine'
 import { focusOf, foldsOver, isLitBy, litBy } from '@/web/woke/craft/focus'
 import { useSteps } from '@/web/woke/craft/history'
@@ -73,6 +73,9 @@ for (const [game, data, rare, weapon, unique] of [
       const gone = modStep(item, m, 'remove', Math.random)
       expect(gone.item.mods).toHaveLength(item.mods.length - 1)
       expect(gone.note).toMatch(/^Removed [^(]+$/)
+      // The same word in the history as its row's remove; the other changes are edits.
+      expect([gone.label, removeStep(item, m).label]).toEqual(['Remove', 'Remove'])
+      expect(modStep(item, m, 'max', Math.random).label).toBe('Edit')
       const fractured = modStep(item, m, 'fracture', Math.random).item
       expect(fractured.fractured).toBe(true)
       const white = whiteStep({ ...fractured, quality: 0 }, true)

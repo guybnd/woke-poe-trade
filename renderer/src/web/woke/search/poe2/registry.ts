@@ -17,28 +17,12 @@
 // store) there, and the results follow them. Keep it fast: it runs per key.
 import { shallowRef } from 'vue'
 import type { Lookup } from '../lookups/types'
+import type { SearchProvider } from '../provider'
 export { POE2_EXAMPLES, poe2Placeholder } from './examples'
 
-export interface Poe2SearchProvider {
-  // Short and unique, for logs.
-  id: string
-  // 'items': its cards list every item, so the palette's plain "Other items"
-  // list steps aside once it's in. Only the item answers set it.
-  lists?: 'items'
-  // Where its results come: lower first, then by id. Left out: after the rest (100).
-  order?: number
-  lookup: () => Lookup
-  // "Do it now" rows: what a PoE 2 tool does on a hotkey (`target`: the
-  // widget-action its hotkey sends), listed under Do it now as PoE 1's are.
-  commands?: () => Poe2Command[]
-}
-
-export interface Poe2Command {
-  name: string
-  // The hotkey shown on the row, if one is set.
-  keys: string | null
-  target: string
-}
+// Its fields: ../provider.ts. Every PoE 2 provider gives cards, and needs
+// nothing passed: its files load as it's first asked.
+export type Poe2SearchProvider = SearchProvider & { lookup: () => Lookup }
 
 type Loader = () => Promise<{ provider?: Poe2SearchProvider }>
 
@@ -65,33 +49,8 @@ function load () {
   }))).then(list => { loaded.value = list.filter((p): p is Poe2SearchProvider => p != null).sort(byOrder) })
 }
 
-// Every provider's answers, as one lookup; none until they're in.
-export function poe2Lookups (): Lookup[] {
-  const list = loaded.value
-  if (!list) {
-    if (!started) load()
-    return []
-  }
-  return list.map(p => {
-    try {
-      return p.lookup()
-    } catch (e) {
-      console.warn(`[search] PoE 2 provider ${p.id}`, e)
-      return () => []
-    }
-  })
-}
-
-export const poe2ItemsListed = () => !!loaded.value?.some(p => p.lists === 'items')
-
-// Every provider's "Do it now" rows; none until they're in.
-export function poe2Commands (): Poe2Command[] {
-  return (loaded.value ?? []).flatMap(p => {
-    try {
-      return p.commands?.() ?? []
-    } catch (e) {
-      console.warn(`[search] PoE 2 provider ${p.id}`, e)
-      return []
-    }
-  })
+/** Every provider, in order; none until they're in. Asking starts the load. */
+export function poe2Providers (): readonly Poe2SearchProvider[] {
+  if (!loaded.value && !started) load()
+  return loaded.value ?? []
 }

@@ -194,6 +194,11 @@ test('PoE 2: once Expedition mode was on, its icon stays; a click turns it off a
   await expect(power.first()).toBeVisible({ timeout: 20_000 })
   await overlay.page.waitForTimeout(4000)
   await expect(power.first()).toBeVisible()
+  // A click the game got too, walking off the icon: it keeps watching.
+  await overlay.clickDockIconAndLeave('runeshape-scan')
+  overlay.app.releaseMouse()
+  await overlay.page.waitForTimeout(800)
+  await expect(overlay.widget('woke-runeshape-scan').getByTestId('runeshape-tile-watch')).toHaveAttribute('aria-pressed', 'true')
   // Off again: main's scanner outlives the page, and the next test starts from off.
   await overlay.restAndClickDockIcon('runeshape-scan')
   await expect(power).toHaveCount(0, { timeout: 10_000 })

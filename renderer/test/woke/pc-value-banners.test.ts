@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h, shallowRef } from 'vue'
 import type { Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createI18n } from 'vue-i18n'
+import { setMessages } from '@/web/i18n'
 
 const ninja = { chaos: 0.4, exalt: undefined as number | undefined }
 vi.mock('@/web/background/Prices', async (orig) => ({
@@ -46,10 +46,10 @@ const { default: RelatedError } = await import('@/web/price-check/related-items/
 type Item = ReturnType<typeof parseItem>
 
 const MESSAGES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/en/app_i18n.json'), 'utf8'))
+setMessages('en', MESSAGES)
 
 async function render (c: Component, props: Record<string, unknown> = {}) {
   const app = createSSRApp({ render: () => h(c, props) })
-  app.use(createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES }, missingWarn: false, fallbackWarn: false }))
   app.provide('builtin-browser', () => {})
   return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '')
 }

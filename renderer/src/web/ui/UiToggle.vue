@@ -1,41 +1,20 @@
 <template>
-  <button @click="updateInput" :class="[$style.toggle, 'w-apt-choice', { on: modelValue }]">
+  <button class="w-apt-choice" :class="[$style.toggle, { on: modelValue }]" @click="emit('update:modelValue', !modelValue)">
     <i v-if="modelValue" class="fas fa-toggle-on pr-1 text-gray-300"></i>
     <i v-else class="fas fa-toggle-off pr-1 text-gray-600"></i>
     <slot />
   </button>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
-
-export default defineComponent({
-  name: 'UiToggle',
-  emits: ['update:modelValue'],
-  props: {
-    modelValue: {
-      type: Boolean,
-      required: true
-    }
-  },
-  setup (props, ctx) {
-    return {
-      updateInput () {
-        ctx.emit('update:modelValue', !props.modelValue)
-      }
-    }
-  }
-})
+<script setup lang="ts">
+defineProps<{ modelValue: boolean }>()
+const emit = defineEmits<{ 'update:modelValue': [on: boolean] }>()
 </script>
 
 <style lang="postcss" module>
 .toggle {
-  display: flex;
-  align-items: center;
+  @apply flex items-center;
   height: 1.375rem;
-
-  &:disabled, &:disabled > i {
-    @apply text-gray-600;
-  }
 }
+.toggle:disabled, .toggle:disabled > i { @apply text-gray-600; }
 </style>
