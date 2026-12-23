@@ -33,6 +33,7 @@ import type { Poe2PriceRows, PresetOptions } from '../poe2-hooks'
 import type { TradeRequest } from '../../trade/pathofexile-trade'
 import { magebloodRequest, useMagebloodLookup } from './mageblood'
 import { takesRuneSockets, usualRuneSockets } from '../socket-box'
+import { tickUses } from '../uses-box'
 
 export { usualRuneSockets }
 
@@ -208,6 +209,7 @@ function presets (item: ParsedItem, out: { presets: FilterPreset[], active: stri
     tweakFilters(item, preset.filters, preset.id === 'filters.preset_base_item')
     preset.stats = useMagebloodLookup(item, preset.filters, preset.stats)
     markOrigins(preset.stats)
+    tickUses(preset.stats)
     const rows = topRows(item, opts, preset.id === 'filters.preset_base_item')
     if (!rows.length) continue
     // Under the item's own properties.

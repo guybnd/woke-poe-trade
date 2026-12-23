@@ -1,6 +1,6 @@
 // @ts-check
 
-import fnv1a from '@sindresorhus/fnv1a'
+import { fnv1a } from './fnv1a.mjs'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -30,18 +30,18 @@ export function makeIndexFiles () {
         const statOrGroup = JSON.parse(ndjson.slice(start, end))
         const stats = ('stats' in statOrGroup) ? statOrGroup.stats : [statOrGroup]
         for (const stat of stats) {
-          lineStarts.statsByRef.push({ start, hash: Number(fnv1a(stat.ref, { size: 32 })) })
+          lineStarts.statsByRef.push({ start, hash: fnv1a(stat.ref) })
           for (const matcher of stat.matchers) {
             if (matcher.advanced) {
-              lineStarts.matchers.push({ start, hash: Number(fnv1a(matcher.advanced, { size: 32 })) })
+              lineStarts.matchers.push({ start, hash: fnv1a(matcher.advanced) })
               if (matcher.advanced !== matcher.string) {
                 // same plain-text fallback as build-indexes.ts buildStatIndexes
-                const h = Number(fnv1a(matcher.string, { size: 32 }))
+                const h = fnv1a(matcher.string)
                 const seen = plain.get(h)
                 plain.set(h, (seen === undefined || seen === start) ? start : null)
               }
             } else {
-              lineStarts.matchers.push({ start, hash: Number(fnv1a(matcher.string, { size: 32 })) })
+              lineStarts.matchers.push({ start, hash: fnv1a(matcher.string) })
             }
           }
         }
@@ -95,8 +95,8 @@ export function makeIndexFiles () {
         const key = `${item.namespace}::${item.refName}`
         if (!startsByName.has(key)) {
           startsByName.set(key, {
-            hashName: Number(fnv1a(`${item.namespace}::${item.name}`, { size: 32 })),
-            hashRefName: Number(fnv1a(`${item.namespace}::${item.refName}`, { size: 32 })),
+            hashName: fnv1a(`${item.namespace}::${item.name}`),
+            hashRefName: fnv1a(`${item.namespace}::${item.refName}`),
             start: start
           })
         }

@@ -1,7 +1,7 @@
 // Refreshes PoE 1's stats.ndjson (public/data/en) from the game's own stat
 // descriptions (scripts/game-data) and the trade site's stat list
-// (pathofexile.com/api/trade/data/stats), instead of merging Awakened PoE
-// Trade's file (scripts/upstream-data.mjs).
+// (pathofexile.com/api/trade/data/stats), as part of
+// scripts/refresh-english-data.mjs.
 //
 // A refresh, not a rebuild: every line already in the file stays, with its
 // ref (code, loot filters, fixtures and saved searches key on it) and the
@@ -17,7 +17,7 @@
 //   node scripts/refresh-poe1-stats.mjs [--trade <stats.json>] [--steam <PoE 1 install>]
 //
 // Lines are built with poe2-stat-build.mjs's rules (shared with PoE 2).
-import { readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildStats, descriptions, describe, statHash } from './poe2-stat-build.mjs'
@@ -284,12 +284,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { gameSources } = await import('../../scripts/game-data/game-sources.mjs')
   const { mods } = await gameSources(game)
   const tradeFile = opt('--trade')
-  const trade = tradeFile
-    ? JSON.parse(readFileSync(tradeFile, 'utf8'))
-    : await (await fetch('https://www.pathofexile.com/api/trade/data/stats', { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })).json()
+  const live = async (url) => {
+    const res = await fetch(url, { headers: { 'User-Agent': 'woke-poe-trade data build' }, signal: AbortSignal.timeout(60_000) })
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+    return await res.json()
+  }
+  const trade = tradeFile ? JSON.parse(readFileSync(tradeFile, 'utf8')) : await live('https://www.pathofexile.com/api/trade/data/stats')
   const tradeStats = trade.result.flatMap(g => g.entries.map(e => [e.id, e.text]))
+  if (!tradeFile && tradeStats.length < 5000) throw new Error(`The trade site's stat list looks short (${tradeStats.length}): not trusting it`)
   const prev = readFileSync(OUT, 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
   const { lines, report } = refreshStats(prev, freshStats(files, tradeStats, areaOnlyStats(mods)), tradeStats, oneNumberHashes(files))
   writeFileSync(OUT, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   console.log(`patch ${game.version}: ${prev.length} -> ${lines.length} lines`, report)
+  if (process.env.REFRESH_REPORT) appendFileSync(process.env.REFRESH_REPORT, report.unplacedOptions.map(id => JSON.stringify(`${id}: an option of a stat we have no line for`) + '\n').join(''))
 }

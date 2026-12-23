@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon'
+import { relativeTime } from '@/util/relative-time'
 import { Host } from '@/web/background/IPC'
 import { TradeResponse, Account, getTradeEndpoint, RATE_LIMIT_RULES, adjustRateLimits, tradeTag, preventQueueCreation, throwIfRateLimited, throwIfRestricted, isOwnAccount } from './common'
 import { RateLimiter } from './RateLimiter'
@@ -135,7 +135,7 @@ function toPricingResult (
 ): PricingResult {
   return {
     id: result.id,
-    relativeDate: DateTime.fromISO(result.listing.indexed).toRelative({ style: 'short' }) ?? '',
+    relativeDate: relativeTime(result.listing.indexed, 'short') ?? '',
     indexedAt: result.listing.indexed,
     exchangeAmount: result.listing.offers[offer].exchange.amount,
     itemAmount: result.listing.offers[offer].item.amount,

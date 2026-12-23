@@ -1,5 +1,5 @@
 import { computed, shallowRef, readonly } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { AppConfig, poeWebApi } from '@/web/Config'
 import { Host } from './IPC'
 import { ensureWokeConfig } from '@/web/woke/modules'
