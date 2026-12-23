@@ -669,7 +669,7 @@ impl Panel {
             .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
             .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.).when(covered, |d| d.invisible())))
             .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. }).when(covered, |d| d.invisible())))
-            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).min_w_0().max_w(px(220.)).truncate()
+            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(px(220.)).truncate()
                 .tooltip(tip(format!("{}: {label}", r.word()))).child(label.clone())))
             .when(line.marks.len() > 3, |d| d.child(div().id(("more-marks", i)).flex_none().text_size(XS).text_color(DIM)
                 .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));
