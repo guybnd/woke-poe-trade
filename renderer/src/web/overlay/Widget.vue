@@ -76,6 +76,19 @@ export default defineComponent({
     type WokeConfig = { wokeSizes?: Record<string, unknown>, wokeMinimized?: MinimizedState }
     const woke = () => props.config as unknown as WokeConfig
 
+    // woke: true from the first time this window is shown, for good. Until then
+    // its panels hold back their contents (WPanel), so a tool nobody opens
+    // costs no page elements or click handlers. Sync: a tool that asks to show
+    // and reaches into its panel on the next tick finds it filled.
+    const opened = shallowRef(props.config.wmWants === 'show')
+    if (!opened.value) {
+      const stop = watch(() => props.config.wmWants, (wants) => {
+        if (wants !== 'show') return
+        opened.value = true
+        stop()
+      }, { flush: 'sync' })
+    }
+
     // woke: panels that have a title bar, first one shows the window buttons.
     const panels = shallowRef<symbol[]>([])
 
@@ -278,6 +291,7 @@ export default defineComponent({
     // config is (settings changes), while this component stays mounted.
     provide('wokeWidgetConfig', {
       get wmId () { return props.config.wmId },
+      get opened () { return opened.value },
       get anchor () { return props.config.anchor },
       get wokeSizes () { return woke().wokeSizes },
       set wokeSizes (v: Record<string, unknown> | undefined) { woke().wokeSizes = v },
