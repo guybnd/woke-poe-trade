@@ -72,7 +72,7 @@
       <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
       <AllowanceWhy />
     </div>
-    <teleport v-if="improved && verdictSlot" :to="verdictSlot">
+    <teleport v-if="verdictSlot" :to="verdictSlot">
       <!-- poe.ninja's mark (on the name line) and its chart; no price row (WOKEPOET-933). -->
       <price-verdict
         :item="item"
@@ -83,7 +83,7 @@
         :ninja-fits="ninjaFits" />
     </teleport>
     <div ref="scrollEl" class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
-      <table class="w-pc-table table-stripped w-full" :data-tour="improved ? 'listings' : undefined">
+      <table class="w-pc-table table-stripped w-full" data-tour="listings">
         <thead>
           <tr class="text-left">
             <th :class="[$style.tableHeading, 'text-right']">
@@ -148,13 +148,13 @@
           <template v-else>
             <tr v-for="row in rows" :key="row.key"
               :class="{
-                'w-pc-ignored': improved && row.dropped,
-                'w-pc-in-range': improved && inRange(row),
-                'w-pc-stale': improved && row.band === 'stale' && !row.dropped && !allStale,
+                'w-pc-ignored': row.dropped,
+                'w-pc-in-range': inRange(row),
+                'w-pc-stale': row.band === 'stale' && !row.dropped && !allStale,
                 'w-pc-same-seller': !!litSeller && row.lead.accountName === litSeller
               }"
               :style="sellerColour(row.lead) ? { '--w-seller': sellerColour(row.lead) } : undefined"
-              :title="improved && !row.lead.tipItem && !gemTip(row.lead) ? rowTitle(row) : undefined"
+              :title="!row.lead.tipItem && !gemTip(row.lead) ? rowTitle(row) : undefined"
               :data-item-tip="row.lead.tipItem || gemTip(row.lead) ? '' : undefined"
               @mouseenter="enterRow($event, row)"
               @mouseleave="leaveRow(row)"
@@ -197,9 +197,9 @@
                   <span v-else-if="anyIcon" class="w-pc-travel-gap" aria-hidden="true" />
                   <span v-if="showCountBar" class="w-pc-count-bar" :class="{ invisible: row.count < 2 }"><span :style="{ width: Math.round(row.count / maxCount * 100) + '%' }" /></span>
                   <!-- woke: the count keeps its slot on every row, so the tags after it line up. -->
-                  <span v-if="countSlot" class="w-pc-count-n"><template v-if="row.count >= countFrom"><span class="font-sans">×</span>{{ row.count }}</template></span>
+                  <span v-if="countSlot" class="w-pc-count-n"><template v-if="row.count > 1"><span class="font-sans">×</span>{{ row.count }}</template></span>
                   </span>
-                  <span v-if="improved && row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
+                  <span v-if="row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
                   <span v-if="row.lead.corrupted" class="w-pc-tag" :class="{ 'w-pc-tag-fit': anyTwice }" :data-fit="anyTwice ? 'Twice Corrupted' : undefined">{{ row.lead.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</span>
                   <!-- woke: a beast's chance to survive the Blood Altar; the trade site can't filter by it. -->
                   <span v-if="beastKeep(row.lead) != null" class="w-pc-tag w-pc-tag-up" data-beast-keep
@@ -237,7 +237,7 @@
                   <span v-if="namedRow(row)" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
                   <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} rows here. Point at one to light up the rest.`">×{{ sellerRows.get(row.lead.accountName) }}</span>
-                  <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
+                  <span>{{ row.ageText || row.lead.relativeDate }}</span>
                 </span>
               </td>
             </tr>
@@ -308,10 +308,10 @@
     </div>
     <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a rare
          searched with no mods. They sat under the price row's flag before it went (WOKEPOET-933). -->
-    <div v-if="improved && list && listSettled && listWarnings.length" class="w-pc-warnings" data-listing-warnings>
+    <div v-if="list && listSettled && listWarnings.length" class="w-pc-warnings" data-listing-warnings>
       <div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div>
     </div>
-    <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
+    <div class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
       title="Prices come from the cheapest listings the trade site returned"><!-- woke: only why rows are hidden or old; the count is the toolbar's (pick A, 2026-12-19). --><template v-if="list"><span v-if="allStale && !narrow" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }}</span><span v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }}</span><span v-if="bulk && !narrow">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }}</span><span v-if="valdoHiddenCount && !narrow">{{ valdoHiddenCount }} hidden by your Valdo Has / Not</span><span v-if="keepHiddenCount && !narrow">{{ keepHiddenCount }} without the keep mod hidden</span></template>&nbsp;</div>
   </div>
   <ui-error-box v-else>
@@ -362,7 +362,6 @@ import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
 import PriceVerdict from '@/web/woke/price-insight/PriceVerdict.vue'
-import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
@@ -784,7 +783,7 @@ export default defineComponent({
     const swap = useSwap()
     if (swap) watch(groupedResults, (list) => { swap.resultsChanged(list, props.stats) })
 
-    // woke: improved view reads the same listings, nothing extra is requested
+    // woke: the insight reads the same listings, nothing extra is requested
     // woke: tighter ranges hide what no longer fits; the verdict reads what's left.
     // woke: a Valdo map hides listings with a mod the build skips (valdo/skips.ts).
     const valdoSkips = computed(() => {
@@ -887,8 +886,6 @@ export default defineComponent({
 
     const { t } = useI18nNs('trade_result')
 
-    const improved = computed(() => priceView.value === 'improved')
-
     const showItemLevel = computed(() => Boolean(props.filters.itemLevel && !props.filters.itemLevel.disabled))
     // Quality gets a column on gems, and on other items once the search asks for it:
     // most gear now has a Quality box, and an unused one mustn't take a stat column's room.
@@ -974,7 +971,7 @@ export default defineComponent({
     const shownColumns = computed(() => allColumns.value.slice(0, columnCap.value))
     const hiddenColumns = computed(() => allColumns.value.slice(columnCap.value))
 
-    // woke: improved merges a seller's listings at one price into one row; classic stays one row per listing.
+    // woke: a seller's listings at one price share one row.
     // The trade site orders by its own currency ratios; re-sort what's fetched by
     // poe.ninja's rates so chaos and divine prices interleave by real value.
     // woke: Bulk keeps sellers with two or more copies at a price. Off for each new search.
@@ -1149,7 +1146,6 @@ export default defineComponent({
 
     const rows = computed(() => sortByValue(groupListings(tableListings.value, {
       now: nowMinute.value,
-      merge: improved.value,
       dropped: insight.value.dropped,
       detail: (r) => {
         // Corrupted and clean copies sell differently, so they keep their own rows.
@@ -1171,9 +1167,8 @@ export default defineComponent({
     const allStale = computed(() => rows.value.length > 0 && rows.value.every(r => r.band === 'stale'))
 
     const maxCount = computed(() => Math.max(1, ...rows.value.map(r => r.count)))
-    // Counts show from 2 copies (3 on the plain table); when any row has one, every row keeps the slot.
-    const countFrom = computed(() => improved.value ? 2 : 3)
-    const countSlot = computed(() => rows.value.some(r => r.count >= countFrom.value))
+    // Counts show from 2 copies; when any row has one, every row keeps the slot.
+    const countSlot = computed(() => rows.value.some(r => r.count > 1))
     const anyTwice = computed(() => rows.value.some(r => r.lead.corrupted && r.lead.twiceCorrupted))
 
     function inRange (row: ListingRow<PricingResult & { listedTimes: number }>) {
@@ -1393,7 +1388,6 @@ export default defineComponent({
       socketDots,
       ownSocketDots,
       list: searchResult,
-      improved,
       blankSearch,
       listWarnings,
       verdictInsight,
@@ -1420,7 +1414,6 @@ export default defineComponent({
       coinFor: (currency: string) => COINS[currency] ? coinSrc(COINS[currency]) : undefined,
       inRange,
       maxCount,
-      countFrom,
       countSlot,
       anyTwice,
       allStale,
@@ -1428,7 +1421,7 @@ export default defineComponent({
       // The stat columns need the bar's room.
       anyIcon,
       anyTravel,
-      showCountBar: computed(() => improved.value && maxCount.value > 1 && !shownColumns.value.length),
+      showCountBar: computed(() => maxCount.value > 1 && !shownColumns.value.length),
       showItemLevel,
       showQuality,
       scrollEl,
