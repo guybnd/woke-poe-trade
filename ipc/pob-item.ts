@@ -30,6 +30,7 @@ export interface PobItem {
   evasion?: number
   energyShield?: number
   ward?: number
+  spirit?: number
   itemLevel?: number
   levelReq?: number
   // Catalyst quality (rings, amulets, belts): raises one kind of mod's values.
@@ -64,18 +65,20 @@ export function decodeEntities (s: string): string {
 // Mod lines may start with {tags}; {variant:1,2} limits a line to variants.
 // A meta line is "Key: value" or a flag on its own: a base can start with a
 // flag's word ("Mirrored Spiked Shield").
-const ITEM_META = /^(?:(?:Unique ID|Item Level|Quality(?: \([^)]*\))?|Sockets|LevelReq|Selected Variant|Selected Alt Variant|Variant|Has Alt Variant|League|Source|Upgrade|Radius|Limited to|Crafted|Prefix|Suffix|Catalyst|CatalystQuality|Cluster Jewel Skill|Cluster Jewel Node Count|Armour|Evasion(?: Rating)?|Energy Shield|Ward|Talisman Tier|Item Class|Note)\s*:|(?:Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds|Synthesised|Fractured) Item$|(?:Corrupted|Mirrored|Split|Unreleased|Foulborn)$|Foil Unique\b|Requires\b)/
+const ITEM_META = /^(?:(?:Unique ID|Item Level|Quality(?: \([^)]*\))?|Sockets|LevelReq|Selected Variant|Selected Alt Variant|Variant|Has Alt Variant|League|Source|Upgrade|Radius|Limited to|Crafted|Prefix|Suffix|Catalyst|CatalystQuality|Cluster Jewel Skill|Cluster Jewel Node Count|Armour|Evasion(?: Rating)?|Energy Shield|(?:Runic )?Ward|Spirit|Talisman Tier|Item Class|Note)\s*:|(?:Shaper|Elder|Crusader|Hunter|Redeemer|Warlord|Searing Exarch|Eater of Worlds|Synthesised|Fractured) Item$|(?:Corrupted|Mirrored|Split|Unreleased|Foulborn)$|Foil Unique\b|Requires\b)/
 
 // Lines after the implicits that are the item's numbers or looks, not mods.
-const NOT_A_MOD = /^(?:(?:Quality(?: \([^)]*\))?|Armour|Evasion(?: Rating)?|Energy Shield|Ward)\s*:|Foil Unique\b)/
+const NOT_A_MOD = /^(?:(?:Quality(?: \([^)]*\))?|Armour|Evasion(?: Rating)?|Energy Shield|(?:Runic )?Ward|Spirit)\s*:|Foil Unique\b)/
 
-const ITEM_NUMBERS: Array<[RegExp, 'quality' | 'armour' | 'evasion' | 'energyShield' | 'ward' | 'itemLevel' | 'levelReq' | 'catalystQuality']> = [
+const ITEM_NUMBERS: Array<[RegExp, 'quality' | 'armour' | 'evasion' | 'energyShield' | 'ward' | 'spirit' | 'itemLevel' | 'levelReq' | 'catalystQuality']> = [
   [/^Quality:\s*\+?(\d+)/, 'quality'],
   [/^CatalystQuality:\s*(\d+)/, 'catalystQuality'],
   [/^Armour:\s*(\d+)/, 'armour'],
   [/^Evasion:\s*(\d+)/, 'evasion'],
   [/^Energy Shield:\s*(\d+)/, 'energyShield'],
-  [/^Ward:\s*(\d+)/, 'ward'],
+  // PoB 2 writes PoE 2's "Runic Ward: 36" and "Spirit: 100".
+  [/^(?:Runic )?Ward:\s*(\d+)/, 'ward'],
+  [/^Spirit:\s*(\d+)/, 'spirit'],
   [/^Item Level:\s*(\d+)/, 'itemLevel'],
   [/^LevelReq:\s*(\d+)/, 'levelReq']
 ]

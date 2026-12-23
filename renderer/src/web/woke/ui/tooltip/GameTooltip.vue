@@ -482,7 +482,8 @@ const itemProps = computed(() => {
   if (i.armour) out.push({ label: 'Armour', value: String(i.armour) })
   if (i.evasion) out.push({ label: 'Evasion Rating', value: String(i.evasion) })
   if (i.energyShield) out.push({ label: 'Energy Shield', value: String(i.energyShield) })
-  if (i.ward) out.push({ label: 'Ward', value: String(i.ward) })
+  if (i.ward) out.push({ label: poe2 ? 'Runic Ward' : 'Ward', value: String(i.ward) })
+  if (i.spirit) out.push({ label: 'Spirit', value: String(i.spirit) })
   return out
 })
 
