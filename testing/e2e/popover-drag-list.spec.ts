@@ -75,9 +75,18 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(order).toEqual(['second', 'first', 'third'])
     await drag(1, 0)
     await expect.poll(order).toEqual(['first', 'second', 'third'])
-    // A press without a move changes nothing.
-    await handles.nth(1).click()
+    // A press without a move lifts nothing and scrolls nothing, however long
+    // it's held and wherever the handle is.
+    await handles.nth(1).hover()
+    await page.mouse.down()
+    await page.waitForTimeout(200)
+    await expect(win.locator('[data-lifted]')).toHaveCount(0)
+    await page.mouse.up()
     expect(await order()).toEqual(['first', 'second', 'third'])
+    // What was being typed is kept when a drag starts.
+    await names.nth(2).fill('last')
+    await drag(2, 0)
+    await expect.poll(order).toEqual(['last', 'first', 'second'])
     expect(overlay.errors).toEqual([])
   })
 }

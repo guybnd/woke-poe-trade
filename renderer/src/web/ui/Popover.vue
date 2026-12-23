@@ -1,6 +1,7 @@
 <template>
   <component :is="tagName" ref="target" v-bind="$attrs"
-    @click="onClick" @mouseenter="onEnter" @mouseleave="onLeave">
+    :aria-expanded="trigger === 'click' ? open : undefined"
+    @click="onClick" @mouseenter="onEnter" @mouseleave="onLeave" @focusin="onFocus" @focusout="onBlur">
     <slot name="target" />
   </component>
   <Teleport v-if="shown" :to="appendTo" :disabled="inPlace">
@@ -106,7 +107,10 @@ export default defineComponent({
         bounds: inset(around ? cut(around, screen) : clip, EDGE * zoom)
       })
       side.value = at.side
-      el.style.transform = `translate(${(at.left - from.left) / zoom}px, ${(at.top - from.top) / zoom}px)`
+      // On whole screen pixels, so its text stays sharp.
+      const dot = window.devicePixelRatio || 1
+      const onDot = (px: number) => Math.round(px * dot) / dot
+      el.style.transform = `translate(${(onDot(at.left) - from.left) / zoom}px, ${(onDot(at.top) - from.top) / zoom}px)`
       if (point.value) {
         const along = at.side === 'top' || at.side === 'bottom'
         const length = (along ? from.width : from.height) / zoom
@@ -125,6 +129,9 @@ export default defineComponent({
     }
     function onMove (e: MouseEvent) {
       if (!pop.value || !target.value) return
+      // The element under the pointer says so first: its box can be smaller
+      // than what's in it, and the pointer's spot is a rounded number.
+      if (inside(target.value, e) || inside(pop.value, e)) return
       const stays = pointerStays(e.clientX, e.clientY, target.value.getBoundingClientRect(),
         pop.value.getBoundingClientRect(), side.value, GAP * zoomOf(pop.value))
       if (!stays) hide()
@@ -194,7 +201,14 @@ export default defineComponent({
         else show()
       },
       // Once open, the pointer's moves close it (onMove).
-      onLeave () { clearTimeout(wait) }
+      onLeave () { clearTimeout(wait) },
+      // Reached with the keyboard, it opens as on hover.
+      onFocus (e: FocusEvent) {
+        if (props.trigger !== 'click' && (e.target as Element).matches(':focus-visible')) show()
+      },
+      onBlur (e: FocusEvent) {
+        if (props.trigger !== 'click' && e.relatedTarget && !pop.value?.contains(e.relatedTarget as Node) && !target.value?.contains(e.relatedTarget as Node)) hide()
+      }
     }
   }
 })
@@ -216,7 +230,7 @@ export default defineComponent({
   @apply rounded p-1;
   background: var(--w-popover-bg);
   color: #26323d;
-  font-size: 14px;
+  font-size: calc(14px * var(--w-text-scale, 1));
   line-height: 1.4;
   white-space: normal;
   box-shadow: 0 4px 24px rgba(36, 40, 47, 0.3);

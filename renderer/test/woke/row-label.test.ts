@@ -24,7 +24,7 @@ describe('row labels', () => {
     expect(rowLabel(g, 'item.pseudo_count', 'Count (1)')).toBe('하나')
   })
   it("PoE 2's own rows with no string in any language read their own text", async () => {
-    for (const lang of ['en', 'ko']) {
+    for (const lang of ['en', 'ko'] as const) {
       expect(rowLabel(await i18n(lang), 'item.rune_sockets', 'Augmentable Sockets: #')).toBe('Augmentable Sockets: #')
     }
   })

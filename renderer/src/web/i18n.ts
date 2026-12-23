@@ -44,7 +44,7 @@ export const I18nT: FunctionalComponent<{ keypath: string, tag?: string }> = ({ 
   const parts: VNode[] = slots.default?.() ?? []
   // Every other piece of the split is a place's number.
   const children = textOf(keypath).split(/\{(\d+)\}/).map((piece, i) => i % 2 ? parts[Number(piece)] : piece)
-  return h(tag ?? Fragment, null, children)
+  return tag ? h(tag, null, children) : h(Fragment, null, children)
 }
 I18nT.props = ['keypath', 'tag']
 

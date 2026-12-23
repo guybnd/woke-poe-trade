@@ -6,7 +6,7 @@
         class="leading-4 rounded text-gray-100 p-1 bg-gray-700 w-full mb-1"
         :placeholder="t('widget.title')"
         v-model="config.wmTitle">
-      <DragList sideways class="flex gap-x-1" v-model="config.images">
+      <DragList sideways :class="$style.strip" v-model="config.images">
         <template #item="{ element: img }">
           <div :class="$style.card">
             <FullscreenImage
@@ -112,8 +112,15 @@ function remove (id: number) {
 </script>
 
 <style lang="postcss" module>
-.card {
+/* The pictures shrink together once the strip is as wide as it gets. */
+.strip {
+  @apply flex gap-x-1;
+}
+.strip > * {
   width: 12rem;
+  min-width: 0;
+}
+.card {
   height: 6.5rem;
   @apply p-1;
   @apply bg-gray-800;
