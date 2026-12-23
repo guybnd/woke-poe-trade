@@ -1,5 +1,5 @@
 <template>
-  <Widget :config="config" move-handles="corners" :inline-edit="false">
+  <Widget :config="config" move-handles="corners" :inline-edit="false" build-idle>
     <!-- PoE 2: waystones and tablets (map-mods/poe2), its own chunk. No map
          scan there: Guy left screen reading out for PoE 2. -->
     <Poe2MapMods v-if="poe2" :config="config" />

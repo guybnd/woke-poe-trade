@@ -2257,18 +2257,21 @@ onMounted(() => {
   const fresh = Date.now() - earlySearchPress.pressedAt < EARLY_PRESS_MS
   earlySearchPress.pressedAt = 0
   if (fresh) start('')
+  // The same for a request (the welcome card's Try it, All tools' prices).
+  takeRequest(searchRequest.value)
 })
 onBeforeUnmount(() => {
   hotkeys.abort()
   earlySearchPress.mounted = false
 })
 
-watch(searchRequest, (request) => {
+function takeRequest (request: typeof searchRequest.value) {
   if (!request) return
   searchRequest.value = null
   openedByTyping.value = request.typed === true
   start(request.query)
-})
+}
+watch(searchRequest, takeRequest)
 // The hotkey can arrive before the overlay has the keyboard.
 watch(wm.active, (active) => { if (active && open.value) focusInput(true) })
 // A new "Try: …" in the empty box each open (hidden-features audit, P5).

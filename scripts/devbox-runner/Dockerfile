@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 # Chromium's system packages are Playwright's own list for the version in
 # testing/package-lock.json; the rest is what the workflow calls.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl gh git jq unzip zip xz-utils procps python3 xvfb xauth nodejs npm libicu-dev \
+ && apt-get install -y --no-install-recommends ca-certificates curl gh git jq unzip zip xz-utils procps python3 xvfb xauth libgtk-3-0t64 nodejs npm libicu-dev \
  && npx --yes playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 RUN useradd --create-home --uid 1501 runner

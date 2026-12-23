@@ -346,6 +346,12 @@ function switchPage (item: { page: SettingsPage, navSwitch: string[], off: boole
   for (const id of item.navSwitch) setModuleOn(woke, id, item.off)
 }
 
+// Up here, before the flag watch: a page asked for by flag opens as this
+// window mounts (lazy.ts), and open() below needs them then.
+const query = shallowRef('')
+const searchEl = shallowRef<HTMLInputElement | null>(null)
+const mainEl = shallowRef<HTMLElement | null>(null)
+
 function open (id: string) {
   // A scroll-to-a-setting still waiting for its row is for the page left behind.
   clearTimeout(goTimer)
@@ -427,10 +433,6 @@ const hotkeyProblems = computed(() => {
 })
 
 // ---------- search ----------
-const query = shallowRef('')
-const searchEl = shallowRef<HTMLInputElement | null>(null)
-const mainEl = shallowRef<HTMLElement | null>(null)
-
 interface Result { page: SettingsPage, label: string, highlight: string | null, value?: string | null, key?: string | null }
 const results = computed<Result[]>(() => {
   const q = query.value.trim().toLowerCase()

@@ -3,7 +3,9 @@
 // drawing draws it. Plus allocating and refunding with paths, and writing a
 // pathofexile.com link back out.
 import type { TreeArt, TreeNode, NodeKind } from '../pob-builds/passive-tree'
-import { plainText } from './tree'
+import { SPARE_TREE, spareSheet } from '../pob-builds/spare-sheets'
+import { parseAtlasData, plainText } from './tree'
+import type { AtlasNode } from './tree'
 
 export interface AtlasVariant {
   effect: number
@@ -182,7 +184,9 @@ export function readAtlasTree (json: unknown, dataUrl?: string): AtlasTreeModel 
     for (const [key, c] of Object.entries(sheet.coords)) {
       if (kind === 'frame' || kind === 'groupBackground' || kind === 'background' || usedIcons.has(key)) coords[key] = [c.x, c.y, c.w, c.h]
     }
-    sprites[name] = { url: assetUrl(sheet.filename, dataUrl), coords }
+    // assetUrl drops the version, so the spare is looked up here.
+    const spare = spareSheet(sheet.filename)
+    sprites[name] = { url: assetUrl(sheet.filename, dataUrl), coords, ...(spare ? { spare } : {}) }
   }
 
   const mechanicArt: AtlasTreeModel['mechanicArt'] = new Map()
@@ -203,6 +207,16 @@ export function readAtlasTree (json: unknown, dataUrl?: string): AtlasTreeModel 
     points: typeof data.points?.totalPoints === 'number' && data.points.totalPoints > 0 ? data.points.totalPoints : DEFAULT_POINTS,
     links
   }
+}
+
+// The atlas tree shipped with the app, for a first download that fails: the
+// notable list's nodes and the tree, its art beside it.
+export async function loadSpareTree (): Promise<{ nodes: Map<number, AtlasNode>, tree: AtlasTreeModel }> {
+  const url = `${SPARE_TREE}data.json`
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const json: unknown = await res.json()
+  return { nodes: parseAtlasData(json), tree: readAtlasTree(json, url) }
 }
 
 // The cheapest way from what's allocated to `target`: the nodes to add, target

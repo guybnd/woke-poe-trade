@@ -1,46 +1,48 @@
 <template>
   <div ref="root" class="w-surface w-enter" :class="$style.panel" :style="boxStyle" data-w-panel :data-w-sized="sized ? '' : undefined"
     @keydown="onKey">
-    <div v-if="title || $slots.title || $slots.actions || icon" ref="head" :class="$style.head" data-widget-drag
-      :title="headTip" :data-tip-acts="headTip ? 'dbl' : undefined" @dblclick="onHeadDblClick">
-      <WIcon v-if="icon" v-bind="iconProps" size="md" :class="$style.icon" />
-      <span :class="$style.title" class="w-trunc">
-        <!-- A plain image, not a second WIcon: one per panel adds up (perf budget). -->
-        <img v-if="crest?.src" :key="crest.src" :src="crest.src" class="w-crest-icon w-game-icon" alt="" aria-hidden="true" draggable="false">
-        <i v-else-if="crest" :class="[crest.fa, 'w-crest-icon']" aria-hidden="true" />
-        <slot name="title">{{ title }}</slot>
-      </span>
-      <span v-if="!minimized && (updated != null || hotkey || helpKeys.length || $slots.actions)" :class="$style.actions">
-        <span v-if="updated != null && (busy || fresh !== 'fresh')" :class="[$style.age, $style[fresh]]" :title="ageTitle">
-          <span :class="$style.dot" />{{ busy ? 'refreshing' : ago(updated) }}
+    <template v-if="opened">
+      <div v-if="title || $slots.title || $slots.actions || icon" ref="head" :class="$style.head" data-widget-drag
+        :title="headTip" :data-tip-acts="headTip ? 'dbl' : undefined" @dblclick="onHeadDblClick">
+        <WIcon v-if="icon" v-bind="iconProps" size="md" :class="$style.icon" />
+        <span :class="$style.title" class="w-trunc">
+          <!-- A plain image, not a second WIcon: one per panel adds up (perf budget). -->
+          <img v-if="crest?.src" :key="crest.src" :src="crest.src" class="w-crest-icon w-game-icon" alt="" aria-hidden="true" draggable="false">
+          <i v-else-if="crest" :class="[crest.fa, 'w-crest-icon']" aria-hidden="true" />
+          <slot name="title">{{ title }}</slot>
         </span>
-        <WKbd v-if="hotkey" :keys="hotkey" :title="`Opens with ${hotkey}`" />
-        <WInfo v-if="helpKeys.length" :keys="helpKeys" text="Keys and mouse in this window" />
-        <slot name="actions" />
-      </span>
-      <span v-if="primary && titleActions.length" :class="$style.controls">
-        <button v-for="a in titleActions" :key="a.id" type="button" class="w-icon-btn"
-          :class="[$style.control, { 'w-icon-btn--on': a.active, [$style.danger]: a.danger }]"
-          :title="a.label" :aria-label="a.label" @click="a.action()"><i :class="a.icon" /></button>
-      </span>
-      <span v-if="busy" :class="$style.busy" aria-hidden="true" />
-      <div v-if="peek" :class="$style.peek" data-key-peek role="status">Next time: <WKbd :keys="peek.keys" /> {{ peek.what }}</div>
-    </div>
-    <div v-if="$slots.banner" v-show="!minimized"><slot name="banner" /></div>
-    <div v-if="$slots.tabs" v-show="!minimized" :class="$style.tabs"><slot name="tabs" /></div>
-    <div v-if="$slots.toolbar" v-show="!minimized" class="w-toolbar" :class="$style.toolbar"><slot name="toolbar" /></div>
-    <div v-if="$slots.meta" v-show="!minimized" :class="$style.meta"><slot name="meta" /></div>
-    <div v-show="!minimized" ref="bodyEl" data-tab-page :class="[$style.body, { 'w-scroll': scroll, 'w-stale': stale, [$style.bodyFill]: fill }]"><slot /></div>
-    <div v-if="$slots.footer" v-show="!minimized" :class="$style.footer"><slot name="footer" /></div>
-    <template v-if="canResize">
-      <span v-for="s in hSides" :key="`x${s}`" :class="[$style.edgeX, s === 'start' ? $style.onLeft : $style.onRight]"
-        @mousedown="startResize($event, s, null)" />
-      <span v-for="s in vSides" :key="`y${s}`" :class="[$style.edgeY, s === 'start' ? $style.onTop : $style.onBottom]"
-        @mousedown="startResize($event, null, s)" />
-      <template v-for="h in hSides" :key="`c${h}`">
-        <span v-for="v in vSides" :key="v"
-          :class="[$style.grip, h === 'start' ? $style.onLeft : $style.onRight, v === 'start' ? $style.onTop : $style.onBottom]"
-          title="Resize" data-tip-acts="drag|right:Reset, on the panel" @mousedown="startResize($event, h, v)" />
+        <span v-if="!minimized && (updated != null || hotkey || helpKeys.length || $slots.actions)" :class="$style.actions">
+          <span v-if="updated != null && (busy || fresh !== 'fresh')" :class="[$style.age, $style[fresh]]" :title="ageTitle">
+            <span :class="$style.dot" />{{ busy ? 'refreshing' : ago(updated) }}
+          </span>
+          <WKbd v-if="hotkey" :keys="hotkey" :title="`Opens with ${hotkey}`" />
+          <WInfo v-if="helpKeys.length" :keys="helpKeys" text="Keys and mouse in this window" />
+          <slot name="actions" />
+        </span>
+        <span v-if="primary && titleActions.length" :class="$style.controls">
+          <button v-for="a in titleActions" :key="a.id" type="button" class="w-icon-btn"
+            :class="[$style.control, { 'w-icon-btn--on': a.active, [$style.danger]: a.danger }]"
+            :title="a.label" :aria-label="a.label" @click="a.action()"><i :class="a.icon" /></button>
+        </span>
+        <span v-if="busy" :class="$style.busy" aria-hidden="true" />
+        <div v-if="peek" :class="$style.peek" data-key-peek role="status">Next time: <WKbd :keys="peek.keys" /> {{ peek.what }}</div>
+      </div>
+      <div v-if="$slots.banner" v-show="!minimized"><slot name="banner" /></div>
+      <div v-if="$slots.tabs" v-show="!minimized" :class="$style.tabs"><slot name="tabs" /></div>
+      <div v-if="$slots.toolbar" v-show="!minimized" class="w-toolbar" :class="$style.toolbar"><slot name="toolbar" /></div>
+      <div v-if="$slots.meta" v-show="!minimized" :class="$style.meta"><slot name="meta" /></div>
+      <div v-show="!minimized" ref="bodyEl" data-tab-page :class="[$style.body, { 'w-scroll': scroll, 'w-stale': stale, [$style.bodyFill]: fill }]"><slot /></div>
+      <div v-if="$slots.footer" v-show="!minimized" :class="$style.footer"><slot name="footer" /></div>
+      <template v-if="canResize">
+        <span v-for="s in hSides" :key="`x${s}`" :class="[$style.edgeX, s === 'start' ? $style.onLeft : $style.onRight]"
+          @mousedown="startResize($event, s, null)" />
+        <span v-for="s in vSides" :key="`y${s}`" :class="[$style.edgeY, s === 'start' ? $style.onTop : $style.onBottom]"
+          @mousedown="startResize($event, null, s)" />
+        <template v-for="h in hSides" :key="`c${h}`">
+          <span v-for="v in vSides" :key="v"
+            :class="[$style.grip, h === 'start' ? $style.onLeft : $style.onRight, v === 'start' ? $style.onTop : $style.onBottom]"
+            title="Resize" data-tip-acts="drag|right:Reset, on the panel" @mousedown="startResize($event, h, v)" />
+        </template>
       </template>
     </template>
   </div>
@@ -51,7 +53,7 @@
 // the hotkey that opens it, then optional banner/tabs/toolbar/meta, a
 // scrolling body and a footer. Keyboard (P8): arrow keys move between rows,
 // "/" jumps to the first search field, Esc leaves a field.
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots, watch } from 'vue'
 import { usePanelHold } from './panel-hold'
 import { releaseWebviewsForDrag } from './drag'
 import { anchorShare, edgeSlack, heightCap, resizeAxis, unzoom } from './panel-fit'
@@ -126,6 +128,8 @@ const root = ref<HTMLElement | null>(null)
 interface WindowAction { id: string, label: string, icon: string, active?: boolean, danger?: boolean, action: () => void }
 interface SizedConfig {
   wmId?: number
+  // From the surrounding Widget: it has been shown at least once.
+  opened?: boolean
   anchor?: { pos: string, x: number, y: number }
   wokeSizes?: Record<string, { w?: number, h?: number }>
   // From the surrounding Widget: whether it can move, its box and element, and
@@ -145,6 +149,11 @@ interface SizedConfig {
   isPrimaryPanel?: (id: symbol) => boolean
 }
 const cfg = inject<SizedConfig | null>('wokeWidgetConfig', null)
+// Nothing inside is built until the window first opens; from then on it stays,
+// so a typed filter or an open tab is still there after closing. The tool's own
+// setup (its dock icon, hotkeys and data) runs either way: keep what must work
+// with the window closed there, not in a component inside the panel.
+const opened = computed(() => cfg?.opened !== false)
 
 // ---- Window buttons ----
 // The widget's first titled panel carries them. While the widget is minimized
@@ -219,7 +228,10 @@ onBeforeUnmount(() => stopWatchingSize?.())
 const head = ref<HTMLElement | null>(null)
 // One shared ResizeObserver and one look watcher for every panel (title-fit.ts),
 // not a pair per panel.
-onMounted(() => { if (head.value) watchTitle(head.value) })
+watch(head, (el, was) => {
+  if (was) unwatchTitle(was)
+  if (el) watchTitle(el)
+}, { flush: 'post' })
 onBeforeUnmount(() => { if (head.value) unwatchTitle(head.value) })
 
 function uiScale () {

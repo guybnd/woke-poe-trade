@@ -8,7 +8,7 @@
 #   devbox-runner.sh update     build again and put the runners on the new image
 #   devbox-runner.sh start      start them again
 #   devbox-runner.sh stop       stop sending runs here, let running jobs finish
-#                               (up to 30 minutes), stop
+#                               (up to 90 minutes), stop
 #   devbox-runner.sh use MODE   who gets the runs (repo variable WOKE_DEVBOX):
 #                               off     GitHub's machines
 #                               spill   shared: no e2e or performance jobs here,
@@ -78,10 +78,16 @@ install () {
   done
 }
 
-mode () { gh api "repos/$SLUG/actions/variables/WOKE_DEVBOX" --jq .value 2>/dev/null || echo off; }
+mode () { local m; m=$(gh api "repos/$SLUG/actions/variables/WOKE_DEVBOX" --jq .value 2>/dev/null) || m=off; echo "$m"; }
 has () { sudo docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 
-busy () { gh api "repos/$SLUG/actions/runners" --jq '[.runners[] | select(.name | startswith("woke-devbox")) | select(.busy)] | length'; }
+# Runs that started before now and may still send a job here: a run keeps the
+# runners it was given at its start, and its last job comes minutes after the rest.
+unfinished () {
+  for s in queued in_progress; do
+    gh api "repos/$SLUG/actions/workflows/test.yml/runs?status=$s&per_page=100" --jq ".workflow_runs[] | select(.created_at <= \"$1\") | .id"
+  done
+}
 
 update () {
   build
@@ -98,7 +104,13 @@ update () {
 stop () {
   gh variable set WOKE_DEVBOX -R $SLUG --body off
   say 'new runs go to GitHub'
-  for _ in $(seq 60); do [ "$(busy)" = 0 ] && break; say 'waiting for running jobs'; sleep 30; done
+  local now left
+  now=$(date -u +%FT%TZ)
+  for _ in $(seq 180); do
+    left=$(unfinished "$now" | wc -l)
+    [ "$left" = 0 ] && break
+    say "waiting for $left runs"; sleep 30
+  done
   for r in "${RUNNERS[@]}"; do if has "${r%% *}"; then sudo docker stop "${r%% *}" > /dev/null; fi; done
 }
 

@@ -44,6 +44,8 @@ export interface TimelessConfig {
   socket: number | null
   // Every passive in reach, not just the ones your build takes.
   whole: boolean
+  // Zorath's jewel: only seeds that leave your ascendancy notables alone.
+  keepAsc?: boolean
   maxDiv: number | null
   // The stats wanted, kept for each jewel.
   wants: Record<string, TimelessWant[]>

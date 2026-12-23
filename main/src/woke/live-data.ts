@@ -128,7 +128,7 @@ function isManifest (value: Manifest | null, lang: string): value is Manifest {
 
 // Windows refuses to move a folder while antivirus reads the files just written
 // in it, usually for well under a second.
-async function move (from: string, to: string) {
+export async function move (from: string, to: string) {
   for (let wait = 50; ; wait *= 2) {
     try {
       await fs.rename(from, to)

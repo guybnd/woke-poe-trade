@@ -30,7 +30,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: 'Exiled Exchange 2', url: 'https://github.com/Kvan7/Exiled-Exchange-2', use: 'How our Path of Exile 2 item and stat data is built (ported from its data parser), and the first copy of that data.', license: 'MIT' },
       { name: 'exile-leveling', url: 'https://github.com/HeartofPhos/exile-leveling', use: 'The campaign route, area data and gem sources.', license: 'MIT' },
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', use: 'The Divine Font maths.', license: 'MIT' },
-      { name: 'NeverSink filter', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', use: 'The loot filter base and its alert sounds.', license: 'MIT' },
+      { name: 'NeverSink filter', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', use: 'The loot filter base in both games, and its alert sounds.', license: 'MIT' },
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', use: 'The logic of the Disenchant panel: dust per chaos, catalysed jewellery, gold fees and the uniques that take no quality.', license: 'MIT' },
       { name: 'Path of Building Community', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', use: 'The build files and codes the PoB builds panel reads, and unique and base item data for tooltips.', license: 'MIT' },
       { name: 'pathofexile-dat', url: 'https://github.com/SnosMe/poe-dat-viewer', use: 'Reads the game\'s own data files for our data builds: mod tiers, the loot filter\'s affix tiers, eldritch and corruption implicits, the crafting bench and Harvest crafts, and transfigured gem colours. Column names from the community dat-schema.', license: 'MIT' },

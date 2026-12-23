@@ -176,7 +176,7 @@ const liveLit = computed(() => props.lit.filter(m => props.model.mechanics.inclu
 const ICON_PX = 26
 function artStyle (name: string) {
   const a = props.model.mechanicArt.get(name)!
-  return { width: `${a.w}px`, height: `${a.h}px`, backgroundImage: `url(${a.url})`, backgroundPosition: `-${a.x}px -${a.y}px`, zoom: ICON_PX / Math.max(a.w, a.h) }
+  return { width: `${a.w}px`, height: `${a.h}px`, backgroundImage: `url(${sheets.value.get(a.url)?.src ?? a.url})`, backgroundPosition: `-${a.x}px -${a.y}px`, zoom: ICON_PX / Math.max(a.w, a.h) }
 }
 
 function toggleLit (name: string) {

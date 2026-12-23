@@ -41,13 +41,7 @@ runs:
     run: |
       if [ "$(cat dist/.woke-hash 2>/dev/null)" = "$HASH" ]; then echo "Overlay build kept"; exit 0; fi
       npx vite build && echo "$HASH" > dist/.woke-hash
-  - name: Cache OCR files
-    if: runner.environment == 'github-hosted'
-    uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-    with:
-      path: testing/.cache/cv-ocr
-      key: cv-ocr-v3.20.10007
-  - name: Get OCR files (opencv + tesseract, from APT's release)
+  - name: Unpack the OCR files (opencv + tesseract, main/ocr-files)
     run: npm run get:ocr
     shell: bash
     working-directory: ./testing
