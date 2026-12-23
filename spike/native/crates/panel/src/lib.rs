@@ -2,21 +2,37 @@
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
 pub mod bulk_table;
+mod cards;
 pub mod chart;
+mod chips;
 mod details;
+pub mod frame;
+mod odd;
+mod tour;
+mod unid;
 mod edits;
+mod files;
+mod gem_versions;
 mod header;
 pub mod item_tip;
 mod list;
 mod listings;
+mod map_strip;
+mod maps;
 mod menu;
+mod nightmare_strip;
 pub mod ninja;
 mod numbers;
 mod online;
+mod poe2_strip;
 mod prices;
 pub mod rate_chip;
+pub mod related;
 mod row;
 mod slider;
+mod valdo_strip;
+mod strips;
+mod swap;
 mod travel;
 mod window;
 
@@ -29,14 +45,16 @@ use woke_price::actions::{Edits, number};
 use woke_price::look::order::Layout;
 use woke_price::look::slider::End;
 use woke_price::*;
-use woke_ui::art::Set;
+
 use woke_ui::text_input::{Field, FieldEvent};
 
 pub use edits::Kit;
+pub use frame::{Banner, Edge, Frame, LeagueAct};
+pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
 pub use prices::{Sources, is_retired};
 pub use travel::{SignIn, Web};
-pub use window::WIDTH;
+pub use frame::WIDTH;
 
 actions!(overlay, [
     /// Esc: closes what is open on top first.
@@ -53,6 +71,15 @@ pub enum PanelEvent {
     Browse(String),
     /// Sign in to pathofexile.com, then call `signed_in`.
     SignIn,
+    /// The mouse went down on the title bar or an edge.
+    Grab { edge: Edge, at: Point<Pixels> },
+    /// "Back to the side of the screen".
+    Dock,
+    /// Price in this league from now on.
+    League(String),
+    Leagues(LeagueAct),
+    /// The tour was ended by hand.
+    TourOver,
 }
 
 /// What the mouse is doing while a button is held.
@@ -107,21 +134,31 @@ pub struct Panel {
     /// The site said so, though no listing came with a travel pass.
     signed_in_anyway: bool,
     door_clock: Option<Task<()>>,
+    pub frame: Frame,
+    unid: Option<unid::Picker>,
+    tour: tour::Guide,
+
+    maps: maps::Maps,
+    extras: chips::Extras,
+    swaps: swap::Swaps,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
+        let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
+            frame, unid: None, tour: Default::default(),
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
+        panel.reroll();
         panel
     }
 
@@ -130,9 +167,7 @@ impl Panel {
         self.pinned = on;
         cx.notify();
     }
-    fn set(&self) -> Set {
-        if self.data.is_poe2() { Set::Poe2 } else { Set::Poe1 }
-    }
+
     fn at(&self) -> usize {
         self.presets.presets.iter().position(|p| p.id == self.presets.active).unwrap_or(0)
     }

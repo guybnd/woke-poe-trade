@@ -29,7 +29,10 @@ static PUBLIC: OnceLock<PathBuf> = OnceLock::new();
 pub fn set_data_root(public: PathBuf) {
     let _ = PUBLIC.set(public);
 }
-fn data_file(path: &str) -> Option<String> {
+pub(crate) fn data_root() -> Option<&'static std::path::Path> {
+    PUBLIC.get().map(PathBuf::as_path)
+}
+pub(crate) fn data_file(path: &str) -> Option<String> {
     std::fs::read_to_string(PUBLIC.get()?.join("data").join(path)).ok()
 }
 

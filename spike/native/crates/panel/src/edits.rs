@@ -1,6 +1,7 @@
 //! What clicks do to the open check, by the price crate's rules, and what each
 //! row can do.
 use super::Panel;
+use super::chips::{DustLine, Folds, Reads};
 use super::menu::Menu;
 use gpui::{ClipboardItem, Context, Pixels, Point, SharedString};
 use std::collections::{BTreeMap, HashMap};
@@ -15,7 +16,8 @@ use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::runes::Pools;
 use woke_price::add::Index;
 use woke_price::actions::{self, Action, AllState, Keys, Tiers, number, scope, worth};
-use woke_price::look::order::{Line, layout};
+use woke_price::look::order::Line;
+use woke_price::maps::layout_without;
 use woke_price::look::slider::End;
 use woke_price::tables::Tables;
 use woke_price::*;
@@ -34,12 +36,24 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
     unit: (PathBuf, Mutex<PriceUnit>),
+    pub(crate) reads: Reads,
+    pub(crate) dust: DustLine,
+    pub(crate) folds: Folds,
+    /// Which swaps to show: today's own settings page isn't here, only its file.
+    pub(crate) swap: woke_price::swap::Config,
+    /// Map mods' settings and files.
+    pub(crate) maps: super::maps::Store,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
-        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(),
+        Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
+            reads: Reads::open(kept), dust: DustLine::read(kept), folds: Folds::open(kept),
+            swap: std::fs::read(kept.join("harvest-swap.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
+    /// The app's `data` folder, and this game's kept settings.
+    pub(crate) fn files(&self) -> &Path { &self.files }
+    pub(crate) fn kept(&self) -> &Path { self.unit.0.parent().unwrap_or(Path::new(".")) }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
     pub(crate) fn set_unit(&self, unit: PriceUnit) {
         if let Ok(mut u) = self.unit.1.lock() { *u = unit }
@@ -113,7 +127,8 @@ impl Panel {
 
     pub(crate) fn lay_out(&mut self) {
         let shown = self.edits.shown(self.hidden_too);
-        self.layout = layout(&self.data, &self.item, self.stats(), &shown);
+        self.map_facts();
+        self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
         let item = self.item.clone();
         self.facts = self.act(|p| {
             let quality = scope::catalyst_quality(p.stats).cloned();
@@ -134,6 +149,7 @@ impl Panel {
             }
             facts
         });
+        if !self.maps.owned.is_empty() { self.facts.all = Some(self.beside_strips(|p| p.act(|p| p.all_state()))) }
         // Each mod once, under the first line it feeds; faded lines get what's left.
         let mut listed: Vec<Arc<ParsedModifier>> = Vec::new();
         let mut sources = HashMap::new();
@@ -152,6 +168,7 @@ impl Panel {
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
+        self.reroll();
         self.prices_follow(cx);
         self.follow(cx);
         cx.notify();
@@ -182,7 +199,8 @@ impl Panel {
     pub(crate) fn split(&mut self, id: RowId, cx: &mut Context<Self>) { self.run(id, &Action::Split, cx) }
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let items = self.act(|p| p.menu(id));
+        let mut items = self.act(|p| p.menu(id));
+        if !items.is_empty() { self.price_as(id, &mut items) }
         if !items.is_empty() { self.menu = Some(Menu::new(id, at, items)); cx.notify() }
     }
     /// Does a menu line's work and closes the menu, or opens the tiers in its place.
@@ -200,6 +218,7 @@ impl Panel {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
             return self.say("Copied", cx);
         }
+        if let Action::PriceAs(mode) = action { return self.run_swap(id, *mode, vec![], cx) }
         match self.act(|p| p.run(id, action)) {
             Ok(false) => self.say("Its mods are already listed on their own.", cx),
             Err(e) => self.say(e.to_string(), cx),
@@ -225,6 +244,8 @@ impl Panel {
     }
 
     /// Another preset: its splits fold, and the mods added by hand go along.
+    /// Only the look with preset tabs calls this; the default one hides them.
+    #[allow(dead_code)]
     pub(crate) fn switch_preset(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.presets.active == id { return }
         self.act(|p| p.leave());
@@ -241,7 +262,7 @@ impl Panel {
 
     /// Any, Near or Top on every ticked mod. Runs the search.
     pub(crate) fn roll_all(&mut self, preset: RollPreset, cx: &mut Context<Self>) {
-        rolls::apply_all(&mut self.preset_mut().stats, preset);
+        self.beside_strips(|p| rolls::apply_all(&mut p.preset_mut().stats, preset));
         self.by_value = None;
         self.changed(cx);
         self.search(false, false, cx);
@@ -258,7 +279,7 @@ impl Panel {
     /// Tight on the mods that carry the price, loose on the rest.
     pub(crate) fn roll_by_value(&mut self, cx: &mut Context<Self>) {
         let worth = self.worth();
-        worth::apply(&mut self.preset_mut().stats, &worth);
+        self.beside_strips(|p| worth::apply(&mut p.preset_mut().stats, &worth));
         self.by_value = Some(ticks(self.stats()));
         self.changed(cx);
         self.search(false, false, cx);

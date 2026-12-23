@@ -39,6 +39,7 @@ pub(crate) struct Parts {
     waiting: bool,
     unit_menu: Option<Point<Pixels>>,
     _events: [Subscription; 2],
+    sources: Sources,
 }
 
 /// PoE 1's exchange items the trade site dropped. The permanent leagues still trade them.
@@ -53,8 +54,15 @@ fn is_priced_as_is(item: &ParsedItem, poe2: bool) -> bool {
 
 impl Panel {
     pub fn with_prices(mut self, sources: Sources, cx: &mut Context<Self>) -> Panel {
-        let Some(market) = self.market.clone() else { return self };
+        self.set_prices(sources, cx);
+        self
+    }
+    fn set_prices(&mut self, sources: Sources, cx: &mut Context<Self>) {
+        let Some(market) = self.market.clone() else { return };
+        let kept = sources.clone();
         self.leagues = sources.leagues.clone();
+        self.frame.leagues = sources.leagues.clone();
+
         let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
         let about = About {
             item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
@@ -66,13 +74,39 @@ impl Panel {
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
-            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { NinjaEvent::Search => this.search(false, false, cx) }),
+            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { NinjaEvent::Search => this.search(false, false, cx), NinjaEvent::Check(_) => {} }),
             cx.subscribe(&rate, |this: &mut Panel, _, e: &RateEvent, cx| match e {
                 RateEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
             }),
         ];
-        self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events });
-        self
+        self.weigh_nightmare(cx);
+        self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events, sources: kept });
+        self.reprice();
+        self.load_chips(cx);
+        self.unid_rows();
+        self.width_changed(cx);
+    }
+    /// Kept to start the check over as a picked unique.
+    pub(crate) fn sources(&self) -> Option<&Sources> { self.parts.as_ref().map(|p| &p.sources) }
+    /// The item in the window now.
+    pub fn item(&self) -> &Arc<ParsedItem> { &self.item }
+    /// The parts again, for another item in this window.
+    pub(crate) fn renew_prices(&mut self, cx: &mut Context<Self>) {
+        if let Some(p) = self.parts.take() { self.set_prices(p.sources, cx) }
+    }
+    /// The window got wider or narrower.
+    pub fn width_changed(&mut self, cx: &mut Context<Self>) {
+        let width = self.frame.width;
+        if let Some(p) = &self.parts {
+            p.mark.read(cx).chart().update(cx, |c, cx| c.set_width(width, cx));
+            if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.set_width(width, cx)) }
+        }
+        if self.listings.is_some() { self.recount(cx) }
+        cx.notify();
+    }
+    /// The rate shows as much as fits before the league's name.
+    pub(crate) fn fit_rate(&self, plaque: Pixels, cx: &mut Context<Self>) {
+        if let Some(p) = &self.parts { p.rate.update(cx, |r, cx| { let fit = r.fit_before(plaque); r.set_fit(fit, cx) }) }
     }
 
     /// Nothing is still on its way: no search was needed, or the exchange answered.
@@ -132,6 +166,8 @@ impl Panel {
     }
     /// The price book changed.
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+        self.unid_rows();
+        self.weigh_nightmare(cx);
         let Some(p) = &mut self.parts else { return };
         p.mark.update(cx, |m, cx| m.refresh(cx));
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.refresh(cx)) }
@@ -141,6 +177,8 @@ impl Panel {
             p.waiting = false;
             if p.about.found().is_none() && p.bulk.is_none() && self.listings.is_none() { self.search(false, false, cx) }
         }
+        self.reprice();
+        self.load_chips(cx);
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }
@@ -170,8 +208,8 @@ impl Panel {
         if p.bulk.as_ref().is_some_and(|(t, _)| t.read(cx).league() != league) { p.bulk = None }
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
-        let table = cx.new(|cx| BulkTable::new(about, ask, false, cx));
-        table.update(cx, |t, _| t.builtin = self.web.builtin);
+        let (width, builtin) = (self.frame.width, self.web.builtin);
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.set_width(width, cx); t.builtin = builtin; t });
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
@@ -282,12 +320,14 @@ impl Panel {
     }
     fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.kit.set_unit(unit);
+        self.unid_rows();
         let Some(p) = &mut self.parts else { return };
         p.about.unit = unit;
         p.rate.update(cx, |r, cx| r.set_unit(unit, cx));
         p.mark.update(cx, |m, cx| m.set_unit(unit, cx));
         p.verdict.update(cx, |v, cx| v.set_unit(unit, cx));
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.set_unit(unit, cx)) }
+        self.reprice();
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }

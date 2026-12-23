@@ -151,6 +151,9 @@ pub struct Input<'a> {
     /// League start mode: shows no less than this level (see `league_start`).
     pub start: Option<usize>,
     pub dust: Option<&'a dust::Table>,
+    /// Our own item lists' names stay in the rules with Loot off too. Today's app
+    /// hands the lists over only while it is on; the goldens always do.
+    pub keep_listed: bool,
 }
 
 /// A built filter: its rules, and what the editor's screens show of it.
@@ -345,7 +348,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
     let floor = p.bigger.on.then_some(p.bigger.size);
     label_look::apply(&mut d, &p.look, |b| floor.filter(|_| !b.hidden() && !b.is_ours()));
     gem_bases::rename(cx, &mut d);
-    names2::drop_unknown(cx, &mut d, c.on);
+    names2::drop_unknown(cx, &mut d, c.on || x.keep_listed);
     if poe2 {
         if let Some(n) = &cx.tables.names {
             n.keep(&mut d);

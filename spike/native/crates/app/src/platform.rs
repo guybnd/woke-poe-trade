@@ -221,7 +221,7 @@ fn run(titles: Vec<String>) {
 fn command(c: Cmd) {
     match c {
         // The game may have been found before the window was made: place it over the game now.
-        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); click_through(true); place(); }
+        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); bare(); click_through(true); place(); }
         Cmd::Friend(w) => {
             with(|s| s.friends.push(w));
             on_foreground();
@@ -244,7 +244,8 @@ fn command(c: Cmd) {
         }
         Cmd::Zone(zone) => {
             let on = zone.is_some();
-            with(|s| { s.zone = zone; s.in_zone = false });
+            // One that only changed its size keeps the mouse it has.
+            with(|s| { s.in_zone &= on && s.zone.is_some(); s.zone = zone });
             if on { hook_mouse() } else { unhook_mouse() }
         }
         Cmd::StopTrack => stop_track(),
@@ -370,6 +371,18 @@ fn place() {
         } else if !show && visible {
             let _ = ShowWindow(ov, SW_HIDE);
         }
+    }
+}
+
+/// The window comes with a caption's frame: a white line along the game's top
+/// edge, and 8 px lost at the other three.
+fn bare() {
+    let ov = with(|s| s.overlay);
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd(ov), GWL_STYLE);
+        let frame = (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
+        SetWindowLongPtrW(hwnd(ov), GWL_STYLE, (style & !frame) | WS_POPUP.0 as isize);
+        let _ = SetWindowPos(hwnd(ov), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 }
 

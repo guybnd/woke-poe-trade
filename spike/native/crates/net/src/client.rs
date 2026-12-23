@@ -4,6 +4,7 @@
 use crate::http::{Request, Response, Transport};
 use crate::job::{CANCELLED, Cancel, Job, lock};
 use crate::js;
+use crate::trade::allowance::{self, Allowance, Ledger};
 use crate::trade::bulk::{self, BulkQuery, BulkSearch};
 use crate::trade::cache::{Cache, key_of};
 use crate::trade::leagues::{self, League};
@@ -87,6 +88,7 @@ pub(crate) struct Inner {
     pub(crate) poeprices: Mutex<Cache<Value>>,
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
+    ledger: Mutex<Ledger>,
 }
 
 #[derive(Clone)]
@@ -156,6 +158,11 @@ impl Inner {
         let answer = self.transport.send(req)?;
         let margin = self.options().api_latency_seconds;
         let now = self.clock.now();
+        match policy {
+            Policy::Search => lock(&self.ledger).record(allowance::Kind::Search, answer.status, &answer.headers, now),
+            Policy::Fetch => lock(&self.ledger).record(allowance::Kind::Fetch, answer.status, &answer.headers, now),
+            Policy::Exchange => {}
+        }
         let mut limits = lock(self.limits(policy));
         limits.adjust(&answer.headers, margin, now);
         limits.check_answer(&answer, now)?;
@@ -269,6 +276,7 @@ impl Client {
             poeprices: Mutex::default(),
             last_search: Mutex::new(0.0),
             trips: Default::default(),
+            ledger: Mutex::default(),
         }))
     }
 
@@ -336,6 +344,27 @@ impl Client {
 
     pub fn now(&self) -> f64 {
         self.0.clock.wall()
+    }
+
+    /// How much of the trade site's allowance is used, by its last answers.
+    pub fn allowance(&self) -> Allowance {
+        lock(&self.0.ledger).snapshot(self.0.clock.now())
+    }
+    pub fn allowance_card(&self, kind: allowance::Kind) -> Option<allowance::Card> {
+        lock(&self.0.ledger).card(kind, self.0.clock.now())
+    }
+    /// What the calls from here on count under in the allowance's card.
+    pub fn count_as(&self, about: String) {
+        lock(&self.0.ledger).about = about;
+    }
+    /// Each policy's rules as the limiter has them: (used, max, seconds).
+    pub fn rules(&self) -> [(&'static str, Vec<(usize, f64, f64)>); 3] {
+        let now = self.0.clock.now();
+        [("Searches", Policy::Search), ("Exchange", Policy::Exchange), ("Item reads", Policy::Fetch)].map(|(label, p)| {
+            let mut l = lock(self.0.limits(p));
+            l.release(now);
+            (label, l.rules.iter().map(|r| (r.stack.len(), r.max, r.window)).collect())
+        })
     }
 }
 

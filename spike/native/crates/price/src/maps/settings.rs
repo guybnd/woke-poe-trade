@@ -1,0 +1,281 @@
+//! What the player set in Map mods: ratings by profile, the farming goal and
+//! templates, Valdo's Not list and PoE 2's ratings. Named in the file as in
+//! today's settings, so either can be read across.
+use serde::de::{MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::collections::BTreeMap;
+
+/// In order: the worst first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Rating {
+    Deadly,
+    Warn,
+    Good,
+    #[default]
+    Ok,
+}
+impl Rating {
+    pub const ALL: [Rating; 4] = [Rating::Deadly, Rating::Warn, Rating::Good, Rating::Ok];
+    pub fn word(self) -> &'static str {
+        match self { Self::Deadly => "Bad", Self::Warn => "Care", Self::Good => "Want", Self::Ok => "\u{2013}" }
+    }
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Deadly => "Bad: your build can't run it",
+            Self::Warn => "Care: runnable, but watch out",
+            Self::Good => "Want: adds to the juice score",
+            Self::Ok => "Not rated",
+        }
+    }
+    /// What a click makes it.
+    pub fn next(self) -> Rating {
+        match self { Self::Ok => Self::Deadly, Self::Deadly => Self::Warn, Self::Warn => Self::Good, Self::Good => Self::Ok }
+    }
+}
+
+/// Ratings by mod text, in the order they were made.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Ratings(pub Vec<(String, Rating)>);
+impl Ratings {
+    pub fn of<const N: usize>(all: [(&str, Rating); N]) -> Ratings {
+        Ratings(all.into_iter().map(|(m, r)| (m.to_owned(), r)).collect())
+    }
+    pub fn get(&self, key: &str) -> Option<Rating> {
+        self.0.iter().find(|(m, _)| m == key).map(|(_, r)| *r)
+    }
+    pub fn iter(&self) -> impl Iterator<Item = (&str, Rating)> {
+        self.0.iter().map(|(m, r)| (m.as_str(), *r))
+    }
+    /// Rates these mods; `Ok` takes them out.
+    pub fn rate(&mut self, mods: &[&str], rating: Rating) {
+        self.0.retain(|(m, _)| !mods.contains(&m.as_str()));
+        if rating != Rating::Ok { self.0.extend(mods.iter().map(|m| ((*m).to_owned(), rating))) }
+    }
+}
+impl Serialize for Ratings {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        let mut map = s.serialize_map(Some(self.0.len()))?;
+        for (m, r) in &self.0 { map.serialize_entry(m, r)? }
+        map.end()
+    }
+}
+impl<'de> Deserialize<'de> for Ratings {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = Ratings;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str("ratings by mod") }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Ratings, A::Error> {
+                let mut out = Vec::new();
+                while let Some(entry) = map.next_entry()? { out.push(entry) }
+                Ok(Ratings(out))
+            }
+        }
+        d.deserialize_map(V)
+    }
+}
+
+/// Which of the profile's lists rates an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode { Maps, Heist, Charts }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Profile {
+    pub id: u32,
+    pub name: String,
+    pub ratings: Ratings,
+    pub heist_ratings: Ratings,
+    pub chart_ratings: Ratings,
+    /// Valdo mods set Not by hand.
+    pub valdo_skip: Vec<String>,
+    /// Bad mods that aren't Not on a Valdo map after all.
+    pub valdo_keep: Vec<String>,
+}
+impl Default for Profile {
+    fn default() -> Profile {
+        use Rating::*;
+        Profile {
+            id: 1, name: "Default".into(), heist_ratings: Ratings::default(), chart_ratings: Ratings::default(), valdo_skip: vec![], valdo_keep: vec![],
+            ratings: Ratings::of([
+                ("Players cannot Regenerate Life, Mana or Energy Shield", Warn),
+                ("Players have #% to all maximum Resistances", Warn),
+                ("Rare Monsters have Physical Thorns reflecting # Physical Damage", Warn),
+                ("Rare Monsters have Elemental Thorns reflecting # Elemental Damage", Warn),
+                ("#% of Melee Physical Damage taken reflected to Attacker", Warn),
+                ("Area contains two Unique Bosses", Good),
+            ]),
+        }
+    }
+}
+impl Profile {
+    pub fn ratings(&self, mode: Mode) -> &Ratings {
+        match mode { Mode::Maps => &self.ratings, Mode::Heist => &self.heist_ratings, Mode::Charts => &self.chart_ratings }
+    }
+    pub fn ratings_mut(&mut self, mode: Mode) -> &mut Ratings {
+        match mode { Mode::Maps => &mut self.ratings, Mode::Heist => &mut self.heist_ratings, Mode::Charts => &mut self.chart_ratings }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Weights { pub quantity: f64, pub rarity: f64, pub pack_size: f64, pub currency: f64, pub scarabs: f64, pub maps: f64, pub div_cards: f64 }
+impl Default for Weights {
+    fn default() -> Weights {
+        Weights { quantity: 1., rarity: 0.4, pack_size: 0.8, currency: 1., scarabs: 1., maps: 0.6, div_cards: 0.6 }
+    }
+}
+
+/// What you farm: which map numbers start on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Goal { Currency, Atlas, #[default] Any }
+
+/// Your own Farming button: the strip's picks, saved.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Template {
+    pub id: String,
+    pub name: String,
+    /// The number tiles that start on.
+    pub on: Vec<String>,
+    /// Each min as a percent of the map's own number.
+    pub min_pct: BTreeMap<String, f64>,
+    /// The min of a number the map hasn't got.
+    pub extra_min: BTreeMap<String, f64>,
+    /// 2: every `extra_min` was added by hand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extra_v: Option<u8>,
+    /// "own", or a kind's key.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Map mods set to Not, by their stat.
+    pub not: Vec<String>,
+    /// "Exclude my bad mods" is on.
+    pub exclude_not: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tab { pub ratings: Ratings }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Poe2 { pub waystone: Tab, pub tablet: Tab, pub expedition: Tab }
+impl Default for Poe2 {
+    fn default() -> Poe2 {
+        let ratings = Ratings::of([
+            ("#% maximum Player Resistances", Rating::Warn),
+            ("Players have #% less Recovery Rate of Life and Energy Shield", Rating::Warn),
+        ]);
+        Poe2 { waystone: Tab { ratings }, tablet: Tab::default(), expedition: Tab::default() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MapMods {
+    /// Show the strips on the price check.
+    pub strip_on_price_check: bool,
+    pub active_profile: u32,
+    pub profiles: Vec<Profile>,
+    pub weights: Weights,
+    pub goal: Goal,
+    pub farm_templates: Vec<Template>,
+    /// The template in use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub farm_template: Option<String>,
+    /// Valdo mods met so far, for "Add a mod".
+    pub valdo_seen: Vec<String>,
+    pub poe2: Poe2,
+}
+impl Default for MapMods {
+    fn default() -> MapMods {
+        MapMods {
+            strip_on_price_check: true, active_profile: 1, profiles: vec![Profile::default()], weights: Weights::default(), goal: Goal::Any,
+            farm_templates: vec![], farm_template: None, valdo_seen: vec![], poe2: Poe2::default(),
+        }
+    }
+}
+impl MapMods {
+    /// A file as read: never without a profile.
+    pub fn mended(mut self) -> MapMods {
+        if self.profiles.is_empty() { self.profiles.push(Profile::default()) }
+        if !self.profiles.iter().any(|p| p.id == self.active_profile) { self.active_profile = self.profiles[0].id }
+        self
+    }
+    fn at(&self) -> usize { self.profiles.iter().position(|p| p.id == self.active_profile).unwrap_or(0) }
+    pub fn profile(&self) -> &Profile { &self.profiles[self.at()] }
+    pub fn profile_mut(&mut self) -> &mut Profile {
+        let at = self.at();
+        &mut self.profiles[at]
+    }
+    pub fn template(&self) -> Option<&Template> {
+        let id = self.farm_template.as_ref()?;
+        self.farm_templates.iter().find(|t| t.id == *id)
+    }
+    /// A name not used yet: "Farm 1", "Farm 2".
+    pub fn next_template_name(&self) -> String {
+        (1..).map(|n| format!("Farm {n}")).find(|n| self.farm_templates.iter().all(|t| t.name != *n)).unwrap_or_default()
+    }
+    /// Keeps a template and uses it. One of the same name is replaced.
+    pub fn save_template(&mut self, t: Template) {
+        self.farm_template = Some(t.id.clone());
+        self.farm_templates.retain(|o| o.name != t.name);
+        self.farm_templates.push(t);
+    }
+    /// Takes a template out; what it takes to put it back.
+    pub fn delete_template(&mut self, id: &str) -> Option<Deleted> {
+        let at = self.farm_templates.iter().position(|t| t.id == id)?;
+        let was_active = self.farm_template.as_deref() == Some(id);
+        if was_active { self.farm_template = None }
+        Some(Deleted { at, template: self.farm_templates.remove(at), was_active })
+    }
+    /// `picked`: another goal or template was picked since.
+    pub fn put_back(&mut self, d: Deleted, picked: bool) {
+        if self.farm_templates.iter().any(|t| t.id == d.template.id || t.name == d.template.name) { return }
+        if d.was_active && !picked && self.farm_template.is_none() { self.farm_template = Some(d.template.id.clone()) }
+        let at = d.at.min(self.farm_templates.len());
+        self.farm_templates.insert(at, d.template);
+    }
+}
+#[derive(Debug, Clone)]
+pub struct Deleted { at: usize, pub template: Template, was_active: bool }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_read_back_as_they_were_in_order() {
+        let mut m = MapMods::default();
+        m.profile_mut().ratings.rate(&["Z mod", "A mod"], Rating::Deadly);
+        let text = serde_json::to_string(&m).unwrap();
+        assert!(text.contains("\"stripOnPriceCheck\":true") && text.contains("\"Z mod\":\"deadly\",\"A mod\":\"deadly\""));
+        assert_eq!(serde_json::from_str::<MapMods>(&text).unwrap(), m);
+        assert_eq!(serde_json::from_str::<MapMods>("{\"profiles\":[],\"activeProfile\":9}").unwrap().mended(), MapMods::default());
+    }
+
+    #[test]
+    fn a_deleted_template_comes_back_to_its_place() {
+        let mut m = MapMods::default();
+        for n in ["a", "b", "c"] { m.save_template(Template { id: n.into(), name: n.into(), ..Default::default() }) }
+        m.farm_template = Some("b".into());
+        let gone = m.delete_template("b").unwrap();
+        assert_eq!(m.farm_template, None);
+        m.put_back(gone.clone(), false);
+        assert_eq!((m.farm_templates[1].name.as_str(), m.farm_template.as_deref()), ("b", Some("b")));
+        m.put_back(gone, false);
+        assert_eq!(m.farm_templates.len(), 3);
+        assert_eq!(m.next_template_name(), "Farm 1");
+    }
+
+    #[test]
+    fn a_click_goes_round_the_ratings() {
+        let mut r = Rating::Ok;
+        let round: Vec<_> = (0..4).map(|_| { r = r.next(); r.word() }).collect();
+        assert_eq!(round, ["Bad", "Care", "Want", "\u{2013}"]);
+    }
+}

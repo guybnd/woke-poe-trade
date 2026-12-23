@@ -1,5 +1,6 @@
 //! The trade site: search, listings, bulk exchange and leagues, both games.
 
+pub mod allowance;
 pub mod bulk;
 pub mod cache;
 pub mod leagues;

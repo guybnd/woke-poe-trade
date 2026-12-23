@@ -25,8 +25,6 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip, tip_frame};
 
-/// The table's own width inside the window.
-const TABLE: f32 = super::WIDTH - 2. * (11. + 16.);
 /// From here on the cheapest seller is named, not only counted.
 const WIDE: f32 = 420.;
 const EACH: f32 = 84.;
@@ -106,6 +104,8 @@ pub struct BulkTable {
     run: u32,
     /// "Trade" can open in the app too.
     pub(crate) builtin: bool,
+    /// How wide it stands.
+    table: f32,
 }
 impl EventEmitter<BulkEvent> for BulkTable {}
 
@@ -118,10 +118,14 @@ impl BulkTable {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
             retry_at: None, shown: Shown::default(), open: HashSet::new(), buy: None, want: want.max(1.), typed: HashMap::new(), boxes: HashMap::new(), next: 0, note: None,
-            verdict, run: 0, builtin: false,
+            verdict, run: 0, builtin: false, table: super::WIDTH - super::frame::SIDES,
         };
         table.search(cx);
         table
+    }
+    pub fn set_width(&mut self, window: f32, cx: &mut Context<Self>) {
+        self.table = window - super::frame::SIDES;
+        cx.notify();
     }
     /// The card for the top of the window, which reads this table's offers.
     pub fn verdict(&self) -> Entity<BulkVerdict> {
@@ -461,15 +465,15 @@ impl BulkTable {
             })))
     }
 
-    fn row(each: impl IntoElement, offer: impl IntoElement, sellers: impl IntoElement, newest: impl IntoElement) -> Div {
+    fn row(&self, each: impl IntoElement, offer: impl IntoElement, sellers: impl IntoElement, newest: impl IntoElement) -> Div {
         div().flex().w_full().items_center().child(div().w(px(EACH)).flex_none().px(px(8.)).child(each)).child(div().flex_1().min_w_0().px(px(8.)).child(offer))
-            .child(div().flex_none().when(TABLE < WIDE, |d| d.w(px(72.))).px(px(8.)).flex().justify_end().child(sellers))
+            .child(div().flex_none().when(self.table < WIDE, |d| d.w(px(72.))).px(px(8.)).flex().justify_end().child(sellers))
             .child(div().w(px(NEWEST)).flex_none().px(px(8.)).flex().justify_end().child(newest))
     }
-    fn head() -> Div {
-        let sellers = if TABLE >= WIDE { "SELLER" } else { "SELLERS" };
+    fn head(&self) -> Div {
+        let sellers = if self.table >= WIDE { "SELLER" } else { "SELLERS" };
         let newest = div().id("newest").child("NEWEST").tooltip(tip("When the newest offer at this price was listed. Green: under an hour. Yellow: over a day. Red: over a week."));
-        Self::row("EACH", "ON OFFER", sellers, newest).h(px(21.)).border_b_1().border_color(LINE_STRONG).num(XS).font_weight(gpui::FontWeight::MEDIUM).text_color(FAINT)
+        self.row("EACH", "ON OFFER", sellers, newest).h(px(21.)).border_b_1().border_color(LINE_STRONG).num(XS).font_weight(gpui::FontWeight::MEDIUM).text_color(FAINT)
     }
 
     fn age(&self, o: &Offer) -> Option<f64> {
@@ -493,11 +497,11 @@ impl BulkTable {
         let depth = div().flex().items_center().gap(px(6.)).child(div().min_w(px(32.5)).flex_none().flex().justify_end().child(number_text(step.stock)))
             .child(div().flex_1().min_w_0().max_w(px(128.)).child(div().h(px(5.)).w(relative(part)).rounded(px(1.)).bg(LINE_STRONG)));
         let first = &self.shown.offers[step.offers[0]];
-        let sellers = if TABLE >= WIDE {
+        let sellers = if self.table >= WIDE {
             div().flex().whitespace_nowrap().child(div().max_w(px(144.)).truncate().child(if first.is_mine { "You".into() } else { self.seller(first) }))
                 .when(step.sellers > 1, |d| d.child(div().text_color(FAINT).child(format!("\u{a0}+{}", step.sellers - 1))))
         } else { div().child(step.sellers.to_string()) };
-        let row = Self::row(each, depth, sellers, Self::age_cell(newest)).id(SharedString::from(format!("step-{key}"))).relative().h(px(25.)).border_b_1().border_color(LINE_SOFT).cursor_pointer()
+        let row = self.row(each, depth, sellers, Self::age_cell(newest)).id(SharedString::from(format!("step-{key}"))).relative().h(px(25.)).border_b_1().border_color(LINE_SOFT).cursor_pointer()
             .hover(|s| s.bg(CHIP_GROUND)).when(filled, |d| d.bg(ACCENT_SOFT).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
             .when(!open, |d| d.tooltip(tip("Click to see the sellers")))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_step(&key, cx)));
@@ -588,7 +592,7 @@ impl Render for BulkTable {
             .when(self.about.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child("This item is available on the Currency Exchange Market")))
             .child(self.toolbar(cx)).children(self.total(cx).filter(|_| !loading))
             .children(thin.map(|t| div().px(px(8.)).mb(px(4.)).num(MD).text_color(DIM).child(t)))
-            .child(Self::head()).children(rows)
+            .child(self.head()).children(rows)
     }
 }
 impl BulkTable {

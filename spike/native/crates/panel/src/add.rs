@@ -54,10 +54,14 @@ impl Panel {
     fn on_map(&self) -> bool { self.item.category == Some(woke_core::parser::meta::ItemCategory::Map) }
 
     /// Anything with a rarity has mods the trade site can search for.
-    fn can_add(&self) -> bool {
+    pub(crate) fn can_add(&self) -> bool {
         self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
     }
     pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // On a map the strip's mod list holds this.
+        if self.on_strip() { div().into_any_element() } else { self.add_part(window, cx) }
+    }
+    pub(crate) fn add_part(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.can_add() { return div().into_any_element() }
         let groups = add::groups_of(&self.preset().filters);
         let shown = add::is_shown(&self.preset().filters, self.adding.opened);
@@ -186,7 +190,7 @@ impl Panel {
 
     fn add_line(&mut self, group: u32, hint: &'static str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.search_line(group).is_none() {
-            let field = cx.new(|cx| Field::new(hint, window, cx));
+            let field = cx.new(|cx| Field::new(hint, window, cx).centred());
             let events = cx.subscribe_in(&field, window, move |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
                 FieldEvent::Changed => this.look_up(group, cx),
                 FieldEvent::Submit => if let Some(l) = this.search_line(group) { let sel = l.sel; this.pick_added(group, sel, w, cx) },
@@ -199,11 +203,12 @@ impl Panel {
         let kit = self.kit.clone();
         let l = self.search_line(group).unwrap();
         let field = l.field.clone();
+        let blank = field.read(cx).text().is_empty();
         let open = !field.read(cx).text().trim().is_empty() && field.read(cx).is_focused(window);
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(px(28.)).border_t_1().border_dashed().border_color(LINE).body(LG)
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
-            .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().child(field));
+            .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
         let mut out = div().id(("add", group as usize)).flex().flex_col()
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);

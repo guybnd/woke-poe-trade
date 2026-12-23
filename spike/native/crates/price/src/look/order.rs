@@ -160,7 +160,7 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
         FilterOrGroup::Group(g) => g.meta.hidden.is_some(),
     };
     let listed: Vec<usize> = (0..stats.len())
-        .filter(|&i| !matches!(&stats[i], FilterOrGroup::Row(f) if (is_empty_row(f) && f.disabled) || is_socket_box(f)))
+        .filter(|&i| !matches!(&stats[i], FilterOrGroup::Row(f) if (is_empty_row(f) && f.disabled) || is_socket_box(f) || f.room_strip))
         .collect();
     let counted: Vec<usize> = listed.iter().copied()
         .filter(|&i| (shown.hidden_too || is_ticked(&stats[i]) || !kept_away(i)) && (is_ticked(&stats[i]) || !at_top(i)))
