@@ -600,7 +600,7 @@ impl Panel {
         })), stats, div().px(px(8.)).child(word("Listed")).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
             .when(hidden > 0, |d| {
                 let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
-                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(66.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
+                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(58.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
                     .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label))))))
             }).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
