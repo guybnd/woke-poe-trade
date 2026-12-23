@@ -46,7 +46,16 @@ const focusCopyItem = (target: string): Action => ({ type: 'copy-item', target, 
 // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
 const hasLevels = (w: LootFilterWidget) => levelsOn(w) || isPoe2Data()
 
-export const TOOL_HOTKEYS: Record<string, ToolHotkeys> = {
+// Built on first use, never while modules load: map-mods/widget imports Config,
+// which leads back here, so when it loads first its type isn't set yet and its
+// keys would silently go missing.
+let table: Record<string, ToolHotkeys> | null = null
+export function toolHotkeysFor (wmType: string): ToolHotkeys | undefined {
+  table ??= buildTable()
+  return table[wmType]
+}
+
+const buildTable = (): Record<string, ToolHotkeys> => ({
   [SEARCH_TYPE]: toolHotkeys<SearchWidget>('search', [
     // Every key is released first: with Ctrl still down, the first letter typed
     // would be Ctrl + R (reload) or Ctrl + W (close).
@@ -123,4 +132,4 @@ export const TOOL_HOTKEYS: Record<string, ToolHotkeys> = {
     { prop: 'busyHotkey', label: 'Trade: busy reply', action: w => event(tradeHotkeyTarget(w.wmId, 'busy')) },
     { prop: 'skipHotkey', label: 'Trade: skip to the next offer', action: w => event(tradeHotkeyTarget(w.wmId, 'skip')) }
   ])
-}
+})

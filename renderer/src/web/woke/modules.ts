@@ -9,6 +9,7 @@
 import { reactive, shallowReactive } from 'vue'
 import type { HintsConfig } from './shared/hints'
 import { BOOKMARKS_TARGET } from './item-lookup/lookup'
+import { PRICE_PIN_TARGET } from '@/web/price-check/pin'
 import type { HarvestSwapConfig } from './harvest-swap/families'
 import type { DockConfig } from './dock/dock'
 import type { RateTime } from './shared/rate-time'
@@ -370,6 +371,7 @@ export function filterAptShortcuts (config: ConfigLike, actions: ShortcutAction[
   const ITEM_INFO_TARGETS = ['item-check', 'open-wiki', 'open-craft-of-exile', 'open-poedb', 'search-similar']
   return actions.filter(({ action }) => {
     if (action.type === 'copy-item' && action.target === 'price-check') return priceCheck
+    if (action.type === 'trigger-event' && action.target === PRICE_PIN_TARGET) return priceCheck
     if (action.type === 'copy-item' && ITEM_INFO_TARGETS.includes(action.target)) return itemInfo
     if (action.type === 'trigger-event' && action.target === BOOKMARKS_TARGET) return itemInfo
     return true

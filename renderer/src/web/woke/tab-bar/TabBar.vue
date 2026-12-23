@@ -222,6 +222,8 @@ import { markNewsSeen, newsFor, seenNewsIds } from './news'
 import { MainProcess } from '@/web/background/IPC'
 import { personalOn } from '../personal'
 import { openSettingsPage } from '../dock/dock'
+import { toolHotkeysFor } from '../hotkey-defs'
+import { hotkeyOf } from '../shared/hotkey-def'
 
 // First-run help, shown once per install: kept out of the startup JS (perf budget).
 const RailWelcome = defineAsyncComponent(() => import('./RailWelcome.vue'))
@@ -249,19 +251,12 @@ interface Tab {
   hotkey: string | null
 }
 
-// The key that opens a tool's window from the game, by the prop that holds it.
+// The key that opens a tool's window from the game (opensWindow in hotkey-defs.ts).
 // Only keys that open the window itself: Map mods' key checks a map, the Drop
 // counter's counts a drop, the scans scan, so their tips show no key.
-const OPEN_KEY_PROP: Record<string, string> = {
-  'woke-search': 'hotkey',
-  'woke-challenges': 'hotkey',
-  'woke-loot-filter': 'editorHotkey',
-  'woke-lab': 'hotkeyOverlay'
-}
 function openKeyOf (w: Widget): string | null {
-  const prop = OPEN_KEY_PROP[w.wmType]
-  const key = prop ? (w as unknown as Record<string, unknown>)[prop] : null
-  return typeof key === 'string' && key ? key : null
+  const def = toolHotkeysFor(w.wmType)?.keys.find(d => d.opensWindow)
+  return (def && hotkeyOf(def, w)) || null
 }
 
 function typeName (wmType: string): string {

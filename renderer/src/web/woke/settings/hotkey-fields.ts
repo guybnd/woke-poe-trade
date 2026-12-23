@@ -9,12 +9,11 @@ import { normalizeKey } from '../ui/hotkey-context'
 import { MAP_CHECK_DEFAULT_KEY } from '../shortcuts'
 import { MAP_MODS_TYPE, initMapModsWidget } from '../map-mods/widget'
 import type { MapModsWidget } from '../map-mods/widget'
-import { POB_BUILDS_TYPE, treeHotkeyOf } from '../pob-builds/widget'
+import { POB_BUILDS_TYPE, treeDrawnHere, treeHotkeyOf } from '../pob-builds/widget'
 import type { PobBuildsWidget } from '../pob-builds/widget'
 import { NET_WORTH_HOTKEYS, NET_WORTH_TYPE } from '../net-worth/widget'
-import { TOOL_HOTKEYS } from '../hotkey-defs'
+import { toolHotkeysFor } from '../hotkey-defs'
 import { hotkeyOf, hotkeysHere } from '../shared/hotkey-def'
-import type { ToolHotkeys } from '../shared/hotkey-def'
 import { activeGame } from '../game'
 import { placedHere } from './merge-live'
 import { gameListRead } from '../trade-searches/game-list'
@@ -49,9 +48,6 @@ function field (w: W, prop: string): Pick<HotkeyField, 'get' | 'set'> {
     set: (v) => { w[prop] = v }
   }
 }
-
-// Net worth's are registered by net-worth/enable.ts while the stash reader is on.
-const WOKE_KEYS: Record<string, ToolHotkeys> = { ...TOOL_HOTKEYS, [NET_WORTH_TYPE]: NET_WORTH_HOTKEYS }
 
 function moduleNameFor (wmType: string): string {
   return MODULES.find(m => m.widgetTypes.includes(wmType))?.name ?? 'Toolkit'
@@ -151,7 +147,8 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   // Every PoB builds copy registers the same tree key: listed once.
   const firstPob = find(POB_BUILDS_TYPE)
   for (const w of widgets) {
-    const spec = WOKE_KEYS[w.wmType]
+    // Net worth's are registered by net-worth/enable.ts while the stash reader is on.
+    const spec = w.wmType === NET_WORTH_TYPE ? NET_WORTH_HOTKEYS : toolHotkeysFor(w.wmType)
     const off = !isWidgetTypeOn(config, w.wmType)
     // Net worth's page and module exist only while the stash reader is on.
     if (w.wmType === 'woke-net-worth' && off) continue
@@ -174,7 +171,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
           get: () => hotkeyOf(d, w)
         })
       }
-    } else if (w.wmType === POB_BUILDS_TYPE && w === firstPob) {
+    } else if (w.wmType === POB_BUILDS_TYPE && w === firstPob && treeDrawnHere()) {
       // Unset means the default (Alt + T), which shortcuts.ts registers too.
       const pob = w as unknown as PobBuildsWidget
       out.push({

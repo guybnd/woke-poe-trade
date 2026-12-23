@@ -107,7 +107,6 @@ exports[`tool hotkeys in poe2 > lists these in Settings, in this order 1`] = `
   "17-busyHotkey | woke-trade.busyHotkey | Trade: busy reply | Trades | trade",
   "17-skipHotkey | woke-trade.skipHotkey | Trade: skip to the next offer | Trades | trade",
   "18-hotkey | woke-net-worth.hotkey | Net worth: show / hide | Net worth | net-worth",
-  "19-treeHotkey | woke-pob-builds.treeHotkey | Draw the build (or atlas strategy) on the game's tree | PoB builds | builds",
 ]
 `;
 

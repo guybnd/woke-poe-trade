@@ -12,7 +12,7 @@ import { MAP_MODS_TYPE, MAP_MODS_TARGET } from './map-mods/widget'
 import { isModuleOn, isWidgetTypeOn } from './modules'
 import { isPoe2Data } from '@/assets/data'
 import { treeHotkeyTarget, treeKeyOf } from './pob-builds/widget'
-import { TOOL_HOTKEYS } from './hotkey-defs'
+import { toolHotkeysFor } from './hotkey-defs'
 import { hotkeyShortcuts } from './shared/hotkey-def'
 
 export const HIDE_ALL_TARGET = 'woke-hide-all'
@@ -84,6 +84,6 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
   }
   const extra = extraShortcuts.get(widget.wmType)
   if (extra) return extra(widget)
-  const tool = TOOL_HOTKEYS[widget.wmType]
+  const tool = toolHotkeysFor(widget.wmType)
   return tool ? hotkeyShortcuts(tool.keys, widget, config.widgets, isPoe2Data() ? 'poe2' : 'poe1') : []
 }

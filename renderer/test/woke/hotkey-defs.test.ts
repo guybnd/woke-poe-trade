@@ -113,6 +113,15 @@ function everyKey (): Config {
   return { overlayKey: 'Shift + Space', commands: [], woke: { setupDone: true, off: [] }, widgets } as unknown as Config
 }
 
+// The upstream features' keys set too, with one feature's hotkeys switched off.
+function aptOff (id: string): Config {
+  const c = everyKey()
+  c.woke!.off = [id]
+  Object.assign(c.widgets[0], { wokePinKey: 'pin' })
+  Object.assign(c.widgets[1], { hotkey: 'info', wikiKey: 'wiki', poedbKey: 'poedb', craftOfExileKey: 'coe', stashSearchKey: 'similar', bookmarksKey: 'bookmarks' })
+  return c
+}
+
 type Started = Awaited<ReturnType<typeof start>>
 const isTool = (key: string) => key.startsWith('woke-')
 const registeredLines = (g: Started, c: Config) => g.registered(c).filter(s => isTool(s.shortcut)).map(({ shortcut, keepModKeys, action }) => {
@@ -182,15 +191,42 @@ for (const game of ['poe1', 'poe2'] as const) {
       }
     }
     // Last in each row: listed but not registered today, still open; a fix takes it off here.
-    // PoE 1's strictness keys wait for your own filter (levelsOn); PoE 2's
-    // tree key: neither tree is drawn there yet (treeKeyOf).
+    // PoE 1's strictness keys wait for your own filter (levelsOn).
     const strictness = ['Alt + BracketRight', 'Alt + BracketLeft']
     it.each([
       ['a new install', () => g.defaults(), game === 'poe1' ? strictness : []],
-      ['every tool on', () => g.allOn(), game === 'poe1' ? strictness : ['Alt + T']],
-      ['every key set', () => everyKey(), game === 'poe1' ? [] : ['woke-pob-builds.treeHotkey']]
+      ['every tool on', () => g.allOn(), game === 'poe1' ? strictness : []],
+      ['every key set', () => everyKey(), []],
+      ['price check hotkeys off', () => aptOff('apt-price-check'), []],
+      ['item info hotkeys off', () => aptOff('apt-item-info'), []]
     ] as Array<[string, () => Config | Promise<Config>, string[]]>)('Settings lists exactly the keys the game has: %s', async (_name, config, open) => {
       expect(mismatches(await config())).toEqual({ listedOnly: open, registeredOnly: [] })
     })
   })
 }
+
+// map-mods/widget imports Config, which imports the shortcuts, which read the
+// key table: whichever loads first, no tool may go missing from it.
+it.each([
+  ['map-mods/widget', () => import('@/web/woke/map-mods/widget')],
+  ['shortcuts', () => import('@/web/woke/shortcuts')],
+  ['Config', () => import('@/web/Config')]
+] as Array<[string, () => Promise<unknown>]>)('has every tool\'s keys when %s loads first', async (_name, first) => {
+  vi.resetModules()
+  await first()
+  const { wokeShortcutsFor } = await import('@/web/woke/shortcuts')
+  const c = everyKey()
+  const keys = c.widgets.flatMap(w => wokeShortcutsFor(w, c)).map(s => s.shortcut)
+  // PoE 1. Net worth's join with the stash reader; the tree key is a global one.
+  const expected = Object.entries(KEY_PROPS)
+    .filter(([type]) => !['woke-net-worth', 'woke-pob-builds', 'woke-runeshape-scan'].includes(type))
+    .flatMap(([type, props]) => props.map(p => `${type}.${p}`))
+  expect(keys).toEqual(expected)
+})
+
+// The tab bar shows these beside the tool's name.
+it('only keys that open the tool\'s own window count as its opening key', async () => {
+  const { toolHotkeysFor } = await import('@/web/woke/hotkey-defs')
+  const opens = Object.keys(KEY_PROPS).flatMap(type => (toolHotkeysFor(type)?.keys ?? []).filter(d => d.opensWindow).map(d => `${type}.${d.prop}`))
+  expect(opens).toEqual(['woke-search.hotkey', 'woke-lab.hotkeyOverlay', 'woke-challenges.hotkey', 'woke-loot-filter.editorHotkey'])
+})
