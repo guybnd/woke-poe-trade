@@ -6,7 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
-import type { Stat, StatOrGroup } from '@/assets/data'
+import type { ShippedStat, Stat, StatOrGroup } from '@/assets/data'
 import { FIXTURES, fixture, parseItem } from '../../helpers/game-data'
 
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
@@ -27,13 +27,16 @@ import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-se
 import { listingStatValue, pickAddedColumns } from '@/web/woke/price-insight/stat-columns'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
 import { BETTER, describe as describeStat, storedInverted } from '../../../scripts/poe2-stat-build.mjs'
+import { currentStat, forReleasedApps } from '../../../scripts/released-apps.mjs'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0, useEn: false }
 const ROOT = path.join(FIXTURES, '../..')
 const json = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'))
-const shipped = (p: string): Stat[] => fs.readFileSync(path.join(ROOT, 'renderer/public/data', p), 'utf8').split(/\r?\n/).filter(Boolean)
+// The lines as older apps read them, and with this app's values.
+const asShipped = (p: string): ShippedStat[] => fs.readFileSync(path.join(ROOT, 'renderer/public/data', p), 'utf8').split(/\r?\n/).filter(Boolean)
   .flatMap(l => { const s = JSON.parse(l) as StatOrGroup; return 'stats' in s ? s.stats : [s] })
+const shipped = (p: string): Stat[] => asShipped(p).map(s => currentStat(s))
 
 // Stats whose flag isn't what the site's wording says.
 function wrongFlags (stats: Stat[], trade: Map<string, string>): string[] {
@@ -94,6 +97,38 @@ function column (text: string, ref: string, listing: ListingItem) {
 const CATACLYSM_EYE = 'Item Class: Jewels\nRarity: Rare\nCataclysm Eye\nViridian Jewel\n--------\nItem Level: 72\n--------\n{ Prefix Modifier "Evasive" (Tier: 1) }\n14(14-18)% increased Evasion Rating\n{ Suffix Modifier "of Venom" (Tier: 1) }\n18(16-20)% increased Damage with Poison\n{ Suffix Modifier "of the Stormdweller" (Tier: 1) }\n30(30-35)% reduced Effect of Shock on you\n--------\nPlace into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.\n'
 const boots = (mod: string) => `Item Class: Boots\nRarity: Rare\nWoe Loop\nTwo-Toned Boots\n--------\nItem Level: 84\n--------\n{ Suffix Modifier "of Testing" (Tier: 1) }\n${mod}\n`
 
+// Apps up to 1.330.46 download these files too, and turn an added mod's number round
+// when its stat is flagged. A stat that wasn't flagged when they were released stays
+// as it was for them, with this app's values under `now`.
+describe('stats older apps read', () => {
+  it.each([
+    ['en/stats.ndjson', 54, () => new Map((json('scripts/trade-baseline/stats.json') as Array<{ id: string, text: string }>).map(e => [e.id, e.text] as const))],
+    ['poe2/en/stats.ndjson', 23, () => new Map(json('testing/fixtures/poe2-trade2/stats.json') as Array<[string, string]>)]
+  ])('%s keeps the flags they were released with', (file, count, trade) => {
+    const kept = asShipped(file).filter(s => s.now)
+    expect(kept).toHaveLength(count)
+    expect(kept.filter(s => s.trade.inverted || !s.now!.inverted).map(s => s.ref)).toEqual([])
+    expect(wrongFlags(asShipped(file), trade())).toEqual(kept.map(s => s.ref).sort())
+  })
+  it('a data build keeps them, and a stat that turns later too', () => {
+    const line = (ref: string, better: number, inverted?: true) => ({ ref, better, matchers: [{ string: ref }], trade: { ids: { explicit: ['explicit.stat_1'] }, ...(inverted && { inverted }) } })
+    const before = [line('#% reduced A', 1), { ...line('#% reduced B', 1), now: { better: -1, inverted: true } }, line('#% reduced C', -1, true), line('#% increased D', 1)]
+    const built = [line('#% reduced A', -1, true), line('#% reduced B', -1, true), line('#% reduced C', -1, true), line('#% increased D', -1), line('#% reduced E', -1, true)]
+    const out = forReleasedApps(built, before)
+    expect(out.slice(0, 2)).toEqual([{ ...before[0], now: { better: -1, inverted: true } }, before[1]])
+    expect(out.slice(2)).toEqual(built.slice(2))
+    expect(out.map((s: ShippedStat) => currentStat(s))).toEqual(built)
+  })
+  it('a wording a later build adds is found by both', () => {
+    const ids = { explicit: ['explicit.stat_1'] }
+    const was = { ref: 'x', better: 1, matchers: [{ string: '#% slower X', negate: true }, { string: '#% faster X', negate: true }], trade: { ids }, now: { better: -1, inverted: true } }
+    const built = { ref: 'x', better: -1, matchers: [{ string: '#% slower X' }, { string: '#% faster X', negate: true }, { string: 'X is instant' }], trade: { ids, inverted: true } }
+    const [line] = forReleasedApps([built], [was])
+    expect(line.matchers).toEqual([...was.matchers, { string: 'X is instant' }])
+    expect(currentStat(line)).toEqual(built)
+  })
+})
+
 describe('PoE 1: the number the trade site stores', () => {
   beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
 
@@ -101,10 +136,22 @@ describe('PoE 1: the number the trade site stores', () => {
     const trade = new Map((json('scripts/trade-baseline/stats.json') as Array<{ id: string, text: string }>).map(e => [e.id, e.text]))
     expect(wrongFlags(shipped('en/stats.ndjson'), trade)).toEqual([])
   })
+  it('a stat reads the same by name and by wording', () => {
+    const ref = 'Herald of Ash has #% reduced Reservation'
+    const stat = Data.STAT_BY_REF_V2(ref) as Stat
+    expect(stat).toEqual(Data.STAT_BY_MATCH_STR_V2(ref))
+    expect(stat).toMatchObject({ better: -1, trade: { inverted: true } })
+    expect(stat).not.toHaveProperty('now')
+  })
   it('"30% reduced Effect of Shock on you": item row and added mod ask for 30', () => {
     const { own, added } = both(CATACLYSM_EYE, '#% reduced Effect of Shock on you', 'explicit.stat_3801067695', 30)
     expect(own).toBe(30)
     expect(added).toEqual({ min: 30, max: undefined })
+  })
+  it('"Herald of Ash has 20% reduced Reservation", a stat older apps read another way: both ask for 20', () => {
+    const { own, added } = both(boots('Herald of Ash has 20% reduced Reservation'), 'Herald of Ash has #% reduced Reservation', 'explicit.stat_2328234364', 20)
+    expect(own).toBe(20)
+    expect(added).toEqual({ min: 20, max: undefined })
   })
   it('"10% increased Action Speed": both ask for 10', () => {
     const { own, added } = both(boots('10% increased Action Speed'), '#% increased Action Speed', 'explicit.stat_2878959938', 10)

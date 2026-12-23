@@ -57,7 +57,7 @@ export interface MenuItemHead {
 // anchor: the panel (widget) right-clicked in; the menu closes once it is gone
 // or hidden (the price check dismissed under the open menu). Its panel, not
 // the element itself: a hover tip under the menu may hide while it is open.
-export interface MenuState { items: MenuEntry[], x: number, y: number, item?: MenuItemHead, frame?: boolean, anchor?: Element | null }
+export interface MenuState { items: MenuEntry[], x: number, y: number, item?: MenuItemHead, frame?: boolean, anchor?: Element | null, choice?: boolean }
 
 // A right-click on an item (v-item-tip) offers that item to whichever menu the
 // same click opens, so screens with their own row menu get the item strip too.
@@ -102,7 +102,8 @@ export const menuState = shallowRef<MenuState | null>(null)
 
 // Open at the mouse (or a point). Destructive items go last, after a separator.
 // from: what a point-opened menu belongs to (a follow-up menu from a row's menu).
-export function openMenu (at: MouseEvent | { x: number, y: number, from?: Element | null }, items: MenuEntry[], item?: MenuItemHead) {
+// choice: a dropdown's list, so it opens on the picked line and Space picks too.
+export function openMenu (at: MouseEvent | { x: number, y: number, from?: Element | null, choice?: boolean }, items: MenuEntry[], item?: MenuItemHead) {
   lastMenuEvent = at
   items = offeredEntries(at, items)
   const head = item ?? offeredItem(at)
@@ -112,7 +113,7 @@ export function openMenu (at: MouseEvent | { x: number, y: number, from?: Elemen
   if ('preventDefault' in at) at.preventDefault()
   const target = 'target' in at && at.target instanceof Element ? at.target : ('from' in at ? at.from ?? null : null)
   const frame = Boolean(target?.closest('[data-w-settings], [data-woke-frame]'))
-  menuState.value = { items, x, y, item: head, frame, anchor: target?.closest('[id^="widget-"]') ?? null }
+  menuState.value = { items, x, y, item: head, frame, anchor: target?.closest('[id^="widget-"]') ?? null, choice: 'choice' in at && at.choice }
 }
 export function closeMenu () { menuState.value = null }
 // Redraws the open menu after a switch changed its options in place.

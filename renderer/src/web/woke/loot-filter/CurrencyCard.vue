@@ -135,6 +135,8 @@ import { NORMAL_MAP_CAT, NORMAL_MAP_MODES, normalMapTier } from './map-classes'
 import MapTierSlider from './MapTierSlider.vue'
 import { CSTEP_NAMES, ALL_CATEGORIES, kindOf, rarityTextOn, CURRENCY_TYPE, currencyFullLook, currencyItems, faintOn, fixedOf, forcedHidden, minStack, offSteps, pileWorth, rowForBase, scaled, sectionMode, startCapped, startShows, sizeCutNow, slotWeight, stacksFor, stepOfPile, stepStarts, stepStartsRaw, withEdit } from './currency-weights'
 import { withHold } from './step-hold'
+import * as write from './currency-edit'
+import { PAGE_LABEL, PAGE_LABEL_FULL } from './page-names'
 import { clusterPricesFor } from './cluster-ninja'
 import { openText, priceAfterEdit } from './price-edit'
 import { BIAS_MAX, BIAS_MIN, toggleBossIn, toggleNotAvg } from './currency-settings'
@@ -298,11 +300,7 @@ onBeforeUnmount(() => emit('place', null))
 const secMode = computed(() => it.value ? sectionMode(cfg.value, it.value.cat) : 'auto')
 function setSecMode (v: string) {
   const cat = it.value?.cat
-  if (!cat) return
-  const next = Object.fromEntries(Object.entries(cfg.value.catMode).filter(([k]) => k !== cat))
-  // Kept when it differs from the section's default, so By price sticks on an Always-by-default section.
-  if (v !== sectionMode({ catMode: {} }, cat)) next[cat] = v as SectionMode
-  cfg.value.catMode = next
+  if (cat) write.setSectionMode(cfg.value, cat, v)
 }
 // A jewel row's fixed step (no price) reads as Always, or Off for step 0.
 const fixed = computed(() => it.value ? fixedOf(it.value, edit.value, secMode.value as SectionMode) : undefined)
@@ -336,13 +334,11 @@ const starts = computed(() => stepStarts(eff.value, it.value?.cat ?? ''))
 const cut = computed(() => it.value && edit.value.step == null && fixed.value == null ? sizeCutNow(it.value, eff.value) : 1)
 const sizeLine = computed(() => cut.value < 1 ? `Size cut: a ${it.value?.size} base counts ${Math.round(cut.value * 100)}% of its price while the size cut is on (Loot › Size cut).` : '')
 // Who turns a step off for this item: its section, its page, or All loot.
-// The Loot pages' own names (CurrencyTab's KIND_NAME).
-const PAGE_NAMES: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Special maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Life and mana flasks' }
 const offWho = computed(() => {
   const c = it.value?.cat ?? ''
   if (cfg.value.offBy[c]) return catName.value
   const k = kindOf(c)
-  return cfg.value.offBy[k] ? PAGE_NAMES[k] ?? 'All loot' : 'All loot'
+  return cfg.value.offBy[k] ? PAGE_LABEL_FULL[k] : 'All loot'
 })
 
 // Rules the Loot tab writes that aren't an item's price step (Guy's picks
@@ -537,8 +533,7 @@ const ghostAt = computed(() => {
   return tl.value.x(pileWorth({ chaos: base.value * sizeCutNow(i, eff.value), full: i.full }, pile.value, eff.value.from[1]))
 })
 // The rule path's levels and which are Custom (a dot).
-const PAGE_NAME: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Flasks' }
-const pageName = computed(() => PAGE_NAME[kindOf(it.value?.cat ?? '')] ?? 'Loot')
+const pageName = computed(() => PAGE_LABEL[kindOf(it.value?.cat ?? '')])
 const pageCustom = computed(() => {
   const k = kindOf(it.value?.cat ?? '')
   return !!cfg.value.offBy[k]?.length || !!cfg.value.rulers?.[k]
@@ -554,10 +549,7 @@ const isFaint = computed(() => !!it.value && faintOn(startCapped(props.store.liv
 const secHides = computed(() => secMode.value === 'off' && stacks.value.every(k => k == null))
 // A normal map row (Guy's P1): it follows the Maps slider.
 const normalMap = computed(() => it.value?.cat === NORMAL_MAP_CAT)
-function setMapNormal (v: string) {
-  if (v === 'auto' || v === 'always' || v === 'off') cfg.value.mapNormal = v
-  else delete cfg.value.mapNormal
-}
+const setMapNormal = (v: string) => { write.setMapNormal(cfg.value, v) }
 const verdict = computed(() => {
   const s = shown.value
   if (normalMap.value) return s !== 0 ? 'Shows' : 'Hidden'
@@ -741,7 +733,7 @@ const secLook = computed(() => cfg.value.cats[it.value?.cat ?? ''] ?? null)
 const secBaseLook = computed(() => {
   const i = it.value
   if (!i) return {}
-  const cats = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== i.cat))
+  const cats = write.withKey(cfg.value.cats, i.cat, null)
   return currencyFullLook(secStep.value, i.cat, { ...cfg.value, cats }, { conds: i.conds, name: i.name })
 })
 // The step the section look is shown on: the item's, but never Tink (Tink
@@ -750,10 +742,7 @@ const secStep = computed<CStep>(() => Math.min(4, Math.max(1, now.value)) as CSt
 const secAfterLook = computed(() => it.value ? currencyFullLook(secStep.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 function setSecLook (p: StylePatch | null) {
   const cat = it.value?.cat
-  if (!cat) return
-  const next = Object.fromEntries(Object.entries(cfg.value.cats).filter(([k]) => k !== cat))
-  if (p) next[cat] = { ...cfg.value.cats[cat], ...p }
-  cfg.value.cats = next
+  if (cat) write.patchSectionLook(cfg.value, cat, p)
 }
 const stepLookNow = computed(() => it.value ? currencyFullLook(now.value === 0 ? 1 : now.value, it.value.cat, cfg.value, { conds: it.value.conds, name: it.value.name }) : {})
 // The stack floor: a stack this big or more always shows (1 is Always show).
@@ -777,16 +766,8 @@ const FLAGS_HELP = `Each icon is lit when it's set; hover one for what it does.
 - **Stack floor**: a stack this big or more always shows.
 - **Collecting** (cards): every stack shows as at least Normal.
 - **Custom look**: the item's own size, colours, sound, beam and map icon.`
-function toggleCollect () {
-  const { min, ...rest } = edit.value
-  setEdit(min ? rest : { ...rest, min: 2 })
-}
-function setEdit (e: ItemEdit | null) {
-  const name = itemName.value
-  const items = Object.fromEntries(Object.entries(cfg.value.items).filter(([n]) => n !== name))
-  if (e && Object.keys(e).length) items[name] = e
-  cfg.value.items = items
-}
+const toggleCollect = () => { write.toggleCollect(cfg.value, itemName.value) }
+const setEdit = (e: ItemEdit | null) => { write.setItemEdit(cfg.value, itemName.value, e) }
 function put (patch: Partial<ItemEdit>) {
   setEdit(Object.fromEntries(Object.entries({ ...edit.value, ...patch }).filter(([, v]) => v !== undefined)) as ItemEdit)
 }
@@ -811,10 +792,7 @@ function setItemPct (v: number) {
 function setSecPct (v: number) {
   dragSec.value = null
   const cat = it.value?.cat
-  if (!cat) return
-  const next = Object.fromEntries(Object.entries(cfg.value.bias).filter(([k]) => k !== cat))
-  if (v !== 100) next[cat] = v
-  cfg.value.bias = next
+  if (cat) write.setBias(cfg.value, cat, v)
 }
 
 const chaosText = lootPriceText
