@@ -2,8 +2,8 @@
 
 The toolkit's checks, so a change is tested before anyone opens the game.
 Five layers, all run by CI on every pull request (`.github/workflows/test.yml`),
-except that a pull request touching only the website skips them, and pushes to
-master always run everything:
+except that a pull request touching only the website skips them, and master runs
+everything every 2 hours, when something merged:
 
 | Layer | Where | What it covers |
 | --- | --- | --- |
