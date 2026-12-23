@@ -64,6 +64,22 @@ jobs:
           ls -la target/release/woke-app.exe
           ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile"
           ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile 2"
+          for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile" | grep launch: ; done
+      # The app players have today, on the same machine with the same stand-in
+      # game, items and clock. Its settings are a first start's defaults.
+      - name: The same with today's app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/today && cd out/today
+          gh release download v1.330.46 -R "$GITHUB_REPOSITORY" -p 'Woke-PoE-Trade-Setup-*.exe'
+          ls -la *.exe
+          7z x -y -osetup Woke-PoE-Trade-Setup-*.exe > /dev/null
+          7z x -y -oapp "$(find setup -name 'app-64.7z')" > /dev/null
+          du -sm app
+          cd ../..
+          APP="$(ls out/today/app/*.exe | head -1)"
+          node tools/today/run.mjs "$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
