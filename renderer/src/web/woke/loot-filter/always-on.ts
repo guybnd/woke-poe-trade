@@ -5,8 +5,10 @@
 // Shown by page with a reason icon per row (Guy's tidy-up C, 2026-11-30).
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
+import { setItemField, withKey } from './currency-edit'
 import { ALL_CATEGORIES, CSTEP_NAMES, kindOf, sectionMode } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, LootKind } from './currency-weights'
+import { PAGE_LABEL } from './page-names'
 
 // Why a row is on the page: a section Always (or Hide) by default, something
 // you set, a floor a row has of its own, or a page or section with its own
@@ -41,7 +43,6 @@ const catOf = (id: string) => ALL_CATEGORIES.find(x => x.id === id)
 const catName = (id: string) => catOf(id)?.name ?? id
 const artOf = (it: CurrencyItem | undefined, name: string) => it?.bt ?? it?.bts?.[0] ?? name
 
-export const PAGE_NAME: Record<string, string> = { currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', league: 'League items', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', flasks: 'Flasks', special: 'Special gear' }
 // The rail's art for a page, for its group header and a page's own steps.
 export const PAGE_ART: Record<string, string> = { currency: 'Chaos Orb', gold: 'Gold', fragments: 'Fragment of the Phoenix', cards: 'The Doctor', league: 'Expedition Logbook', uniques: 'Headhunter', gems: 'Enlighten Support', maps: 'Map', jewels: 'Large Cluster Jewel', flasks: 'Divine Life Flask' }
 const STEP_WORD = ['', 'Small', 'Normal', 'Decent', 'Big']
@@ -92,11 +93,11 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   })
   // Pages and sections that set their own steps or ruler, over All loot's.
   const ownSteps: AlwaysRow[] = []
-  const known = (k: string) => k in PAGE_NAME || ALL_CATEGORIES.some(x => x.id === k)
-  const page = (k: string) => k in PAGE_NAME && !ALL_CATEGORIES.some(x => x.id === k)
+  const known = (k: string) => k in PAGE_LABEL || ALL_CATEGORIES.some(x => x.id === k)
+  const page = (k: string) => k in PAGE_LABEL && !ALL_CATEGORIES.some(x => x.id === k)
   const stepRow = (k: string, key: string, why: string, reset: 'offBy' | 'rulers'): AlwaysRow => {
     const kind = page(k) ? k as LootKind : kindOf(k)
-    return { key, name: page(k) ? `${PAGE_NAME[k]} page` : catName(k), item: null, cat: page(k) ? '' : k, kind, why, step: null, mine: true, reset, open: kind !== 'special', reason: 'steps', art: page(k) ? PAGE_ART[k] ?? null : catOf(k)?.art ?? null, count: null }
+    return { key, name: page(k) ? `${PAGE_LABEL[k as LootKind]} page` : catName(k), item: null, cat: page(k) ? '' : k, kind, why, step: null, mine: true, reset, open: kind !== 'special', reason: 'steps', art: page(k) ? PAGE_ART[k] ?? null : catOf(k)?.art ?? null, count: null }
   }
   for (const [k, list] of Object.entries(c.offBy ?? {})) {
     if (k === 'all' || !known(k)) continue
@@ -140,29 +141,18 @@ export function byPage (lists: readonly AlwaysGroup[], opt: { only?: boolean, q?
   const steps = lists.filter(g => g.id === 'ownsteps').flatMap(g => g.rows).filter(r => !opt.only || r.mine)
   const rows = lists.filter(g => g.id !== 'ownsteps').flatMap(g => g.rows).filter(keep)
   const pages = PAGE_ORDER
-    .map(kind => ({ kind, name: PAGE_NAME[kind], art: PAGE_ART[kind] ?? null, rows: rows.filter(r => r.kind === kind) }))
+    .map(kind => ({ kind, name: PAGE_LABEL[kind], art: PAGE_ART[kind] ?? null, rows: rows.filter(r => r.kind === kind) }))
     .filter(p => p.rows.length)
   return { pages, steps }
 }
 
 // Takes one thing back to what Strictness and prices decide.
 export function resetAlways (c: Pick<CurrencySettings, 'catMode' | 'items'> & Partial<Pick<CurrencySettings, 'offBy' | 'rulers'>>, r: AlwaysRow) {
-  if (r.reset === 'offBy' || r.reset === 'rulers') {
-    const k = r.key.slice(r.key.indexOf(':') + 1)
-    if (r.reset === 'offBy') c.offBy = Object.fromEntries(Object.entries(c.offBy ?? {}).filter(([x]) => x !== k))
-    else c.rulers = Object.fromEntries(Object.entries(c.rulers ?? {}).filter(([x]) => x !== k))
-    return
-  }
-  if (r.reset === 'mode') {
-    c.catMode = Object.fromEntries(Object.entries(c.catMode ?? {}).filter(([k]) => k !== r.cat))
-    return
-  }
-  if (!r.item || !r.reset) return
-  const field = r.reset
-  const e = Object.fromEntries(Object.entries(c.items[r.item] ?? {}).filter(([k]) => k !== field))
-  const item = r.item
-  const rest = Object.fromEntries(Object.entries(c.items).filter(([n]) => n !== item))
-  c.items = Object.keys(e).length ? { ...rest, [item]: e } : rest
+  const key = r.key.slice(r.key.indexOf(':') + 1)
+  if (r.reset === 'offBy') c.offBy = withKey(c.offBy, key, null)
+  else if (r.reset === 'rulers') c.rulers = withKey(c.rulers, key, null)
+  else if (r.reset === 'mode') c.catMode = withKey(c.catMode, r.cat, null)
+  else if (r.item && r.reset) setItemField(c, r.item, r.reset, null)
 }
 
 export const alwaysCount = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => a + g.rows.length, 0)
@@ -173,16 +163,6 @@ export const mineIn = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => 
 
 // Inline changes (Guy's 2C, 2026-11-30): a section's mode, or an item's own
 // step, set from the Always on page. Back to the default drops the entry.
-export function setSectionMode (c: Pick<CurrencySettings, 'catMode'>, cat: string, mode: string) {
-  const next = Object.fromEntries(Object.entries(c.catMode ?? {}).filter(([k]) => k !== cat))
-  if (mode !== sectionMode({ catMode: {} }, cat)) next[cat] = mode as CurrencySettings['catMode'][string]
-  c.catMode = next
-}
-export function setItemStep (c: Pick<CurrencySettings, 'items'>, name: string, step: CStep | null) {
-  const rest = Object.fromEntries(Object.entries(c.items ?? {}).filter(([n]) => n !== name))
-  const e = Object.fromEntries(Object.entries(c.items?.[name] ?? {}).filter(([k]) => k !== 'step'))
-  if (step != null) e.step = step
-  c.items = Object.keys(e).length ? { ...rest, [name]: e as CurrencySettings['items'][string] } : rest
-}
+export { setItemStep, setSectionMode } from './currency-edit'
 export const isSection = (r: AlwaysRow) => r.key.startsWith('sec:')
 export const isStepRow = (r: AlwaysRow) => r.key.startsWith('step:') || r.key.startsWith('hid:')

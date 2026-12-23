@@ -7,6 +7,8 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { app, net } from 'electron'
 import { LEVELS, compareVersions, versionOf } from '../neversink'
+import { writeAtomic } from '../data-files'
+import { fetchText } from '../fetch-text'
 
 const REPO = 'NeverSinkDev/NeverSink-Filter-for-PoE2'
 const RAW = `https://raw.githubusercontent.com/${REPO}/`
@@ -46,12 +48,14 @@ export function remoteName2 (ref: string, level: number, style: string): string 
   return `${RAW}${encodeURIComponent(ref)}/${file.split('/').map(encodeURIComponent).join('/')}`
 }
 
+const fetchGitHub = (url: string, headers: Record<string, string>) => fetchText((u, init) => net.fetch(u, init), url, headers)
+
 // The latest release, not whatever master holds right now.
 async function releaseRef (): Promise<string> {
   try {
-    const res = await net.fetch(LATEST_RELEASE, { headers: { ...HEADERS, Accept: 'application/vnd.github+json' } })
+    const res = await fetchGitHub(LATEST_RELEASE, { ...HEADERS, Accept: 'application/vnd.github+json' })
     if (!res.ok) return 'main'
-    const tag = (await res.json() as { tag_name?: unknown }).tag_name
+    const tag = (JSON.parse(res.text) as { tag_name?: unknown }).tag_name
     return typeof tag === 'string' && tag ? tag : 'main'
   } catch {
     return 'main'
@@ -63,11 +67,10 @@ function localFile (version: string, style: string, level: number): string {
 }
 
 async function get (url: string, range?: string): Promise<string> {
-  const res = await net.fetch(url, { headers: range ? { ...HEADERS, Range: range } : HEADERS })
+  const res = await fetchGitHub(url, range ? { ...HEADERS, Range: range } : HEADERS)
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${decodeURIComponent(url.slice(RAW.length))}`)
-  const text = await res.text()
-  if (text.length > MAX_BYTES) throw new Error('Download too large')
-  return text
+  if (res.text.length > MAX_BYTES) throw new Error('Download too large')
+  return res.text
 }
 
 // The newest version on GitHub and the top of its changelog.
@@ -94,13 +97,7 @@ export async function downloadNeverSink2 (args: { style?: string }): Promise<{ v
   const version = versionOf(texts[1])
   if (!version) throw new Error('Downloaded filter has no version line')
   if (texts.some(t => versionOf(t) !== version)) throw new Error('GitHub changed while downloading, try again')
-  const dir = path.dirname(localFile(version, style, 0))
-  await fs.mkdir(dir, { recursive: true })
-  await Promise.all(texts.map(async (t, i) => {
-    const file = localFile(version, style, i)
-    await fs.writeFile(file + '.tmp', t, 'utf8')
-    await fs.rename(file + '.tmp', file)
-  }))
+  await Promise.all(texts.map((t, i) => writeAtomic(localFile(version, style, i), t)))
   return { version }
 }
 

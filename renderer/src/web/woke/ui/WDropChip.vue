@@ -11,8 +11,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { openMenu } from './layer'
+import { computed, ref, watch } from 'vue'
+import { menuState, openMenu } from './layer'
 
 // img: game art for the line (a tag's passive icon), drawn instead of icon.
 export interface DropOption { value: string, label: string, short?: string, icon?: string, img?: string, title?: string, labelStyle?: Record<string, string>, attrs?: Record<string, string> }
@@ -27,9 +27,16 @@ function open () {
   const r = el.getBoundingClientRect()
   // Focus back on the button after a pick, so the window's keys still work.
   const pick = (v: string) => { if (v !== props.modelValue) emit('update:modelValue', v); el.focus() }
-  openMenu({ x: r.left, y: r.bottom + 2, from: el }, [
+  openMenu({ x: r.left, y: r.bottom + 2, from: el, choice: true }, [
     ...(props.title ? [{ separator: true as const, heading: props.title }] : []),
     ...props.options.map(o => ({ label: o.label, icon: o.icon, gameIcon: o.img, labelStyle: o.labelStyle, checked: o.value === props.modelValue, action: () => { pick(o.value) } }))
   ])
+  // Closed without a pick (Esc, a click elsewhere): the button has the keys again.
+  const mine = menuState.value
+  const stop = watch(menuState, (m) => {
+    if (m === mine) return
+    stop()
+    if (!m && (!document.activeElement || document.activeElement === document.body)) el.focus()
+  }, { flush: 'post' })
 }
 </script>
