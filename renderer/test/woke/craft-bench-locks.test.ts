@@ -141,6 +141,8 @@ describe('PoE 1', () => {
     expect([names(three), three.rarity]).toEqual([['of the Rainbow', 'of the Volcano', 'of Tzteosh'], 'rare'])
     const one = { ...r, item: { ...r.item, mods: r.item.mods.filter(m => m.gen === 'prefix' || m.name === 'of Tzteosh') } }
     expect(use(one, 'scour', seeded(1))!.item.rarity).toBe('magic')
+    // Still Rare keeps its own name; down to Magic or Normal it goes.
+    expect([three.name === r.item.name, use(one, 'scour', seeded(1))!.item.name]).toEqual([true, r.item.base])
     const none = withMods(RING())
     expect([use(none, 'scour', seeded(1))!.item.mods, use(none, 'scour', seeded(1))!.item.rarity]).toEqual([[], 'normal'])
     // A fractured mod is left the same way.

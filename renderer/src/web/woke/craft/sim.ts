@@ -278,7 +278,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       const locked = keptNote(item)
       const rarity = clearedRarity(item.rarity, kept.length)
       // The rare's own name goes with its mods, as Back to white, unless it stays Rare.
-      return { item: { ...item, rarity, name: rarity === 'Rare' ? item.name : item.base, mods: kept }, note: locked ? `Removed ${check.removes.map(r => modText(r.mod)).join(', and ')}${locked}` : 'Removed every modifier', odds: 'Always' }
+      return { item: { ...item, rarity, name: rarity === 'rare' ? item.name : item.base, mods: kept }, note: locked ? `Removed ${check.removes.map(r => modText(r.mod)).join(', and ')}${locked}` : 'Removed every modifier', odds: 'Always' }
     }
     case 'values': {
       const rolls = divinableOn(item)
