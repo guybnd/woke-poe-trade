@@ -1,0 +1,1 @@
+- Nothing changes in the app: a loot filter test no longer depends on how fast prices load.
