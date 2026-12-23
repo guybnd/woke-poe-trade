@@ -80,6 +80,7 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 - Soft to Strict covers the campaign into yellow maps, Very strict red maps, Uber strict the high end. At Strict on T16, cards under 2c and uniques under 5c hide.
 - Strictness sets a min price per inventory slot (big items need more value to show) and the lowest step per category. Step prices themselves stay fixed so loudness keeps its meaning.
 - Unpriced or guessed items count as 1c.
+- From Uber strict no currency shows at Small, in both games: it shows at Normal or louder, or hides (2026-12-23). PoE 2 items with no price at all still show.
 - Gear ladder (Small / Normal / Big / Beam): Soft 22/38/54/80, Regular 30/44/58/80, Semi-strict 34/47/60/80, Strict 38/50/62/80, Very strict hidden/55/64/80, Uber hidden/60/68/80, Uber plus hidden/65/72/80.
 - Two tunings: **Standard** (the default for new players, close to the reference filter level by level) and **Woke tuned** (Guy's own adjustments), one switch beside Strictness.
 - **League start mode** (PoE 1): for the first 3 days of a league, all currency and fragments show and Strictness is capped, until prices settle.
