@@ -7,7 +7,7 @@ import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { mountSetup, settle, stubPage } from '../helpers/mount-setup'
 
-describe.each([['poe1', 'items/rare-body-armour-ar-ev.txt'], ['poe2', 'poe2/HighDamageRareItem.txt']] as const)('%s: switching preset', (game, file) => {
+describe.each([['poe1', 'items/rare-body-armour-ar-ev.txt', 'items/map-rare-t16.txt'], ['poe2', 'poe2/HighDamageRareItem.txt', 'poe2/RareWaystoneT15Corrupted.txt']] as const)('%s: switching preset', (game, file, mapFile) => {
   let CheckedItem: any
   let item: ReturnType<typeof parseItem>
   beforeAll(async () => {
@@ -46,6 +46,25 @@ describe.each([['poe1', 'items/rare-body-armour-ar-ev.txt'], ['poe2', 'poe2/High
     state.itemFilters.trade.listed = '3days'
     await settle()
     expect(state.doSearch).toBe(true)
+    unmount()
+  })
+
+  it('on a map\'s exchange view closes it, with no exchange search of its own', async () => {
+    const { state, unmount } = mountSetup(CheckedItem, { item: parseItem(fixture(mapFile)), advancedCheck: true })
+    await expect.poll(() => state.mapEx, { timeout: 10_000 }).toBeTruthy()
+    const presets: Array<{ id: string, active: boolean }> = state.presets
+    const other = presets.find(p => !p.active)!.id
+    state.searchExchange()
+    await settle()
+    expect(state.exchangeView).toBe(true)
+    // The online filter still searches the exchange again.
+    state.itemFilters.trade.listed = '1day'
+    await settle()
+    expect([state.exchangeView, state.doSearch]).toEqual([true, true])
+
+    state.selectPreset(other)
+    await settle()
+    expect([state.exchangeView, state.doSearch]).toEqual([false, false])
     unmount()
   })
 })
