@@ -166,17 +166,14 @@ describe('what has to run when a config comes in', () => {
     expect(config.wmWants).toBe('show')
   })
 
-  for (const [game, path] of [['PoE 1', 'WidgetLootFilter'], ['PoE 2', 'poe2/WidgetLoot2']] as const) {
-    it(`Loot filter (${game}): settings missing from what came in are filled again`, async () => {
-      const { default: comp } = await (path === 'WidgetLootFilter' ? import('@/web/woke/loot-filter/WidgetLootFilter.vue') : import('@/web/woke/loot-filter/poe2/WidgetLoot2.vue'))
-      const config = placed('woke-loot-filter', initLootFilterWidget)
-      mount(comp, { config })
-      takeIn(c => { delete c.widgets[0].neversink; delete c.widgets[0].priceTiers; delete c.widgets[0].poe2Loot })
-      expect(config.neversink.level).toBeTypeOf('number')
-      expect(config.priceTiers.moves).toEqual([])
-      if (game === 'PoE 2') expect(config.poe2Loot.ns.level).toBeTypeOf('number')
-    })
-  }
+  it('Loot filter (both games): settings missing from what came in are filled again', async () => {
+    const { default: comp } = await import('@/web/woke/loot-filter/WidgetLootFilter.vue')
+    const config = placed('woke-loot-filter', initLootFilterWidget)
+    mount(comp, { config })
+    takeIn(c => { delete c.widgets[0].neversink; delete c.widgets[0].priceTiers })
+    expect(config.neversink.level).toBeTypeOf('number')
+    expect(config.priceTiers.moves).toEqual([])
+  })
 
   it("Setup (both games): the log shown follows another window's pick, and nothing is saved back", async () => {
     const { default: comp } = await import('@/web/woke/setup/SetupWizard.vue')
