@@ -20,6 +20,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.boot({ overlayActive: true, game })
     const cog = overlay.widget('menu').locator('.fa-cog')
     await expect(cog).toBeVisible()
+    // A change to save: with none, losing focus sends nothing.
+    await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /^Pin .+ to the toolbar$/ }).first().click()
     overlay.app.clearReceived()
     // Losing focus saves; Settings opens before that save's echo is back.
     await cog.evaluate(async (el) => {

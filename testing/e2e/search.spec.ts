@@ -661,16 +661,26 @@ test('the palette resizes from its corner, adding room, and keeps its size', asy
   await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(Math.round(before.width))
 })
 
-// Keys that land before the first one has opened the box, as on a busy PC: each
-// used to take the one before it's place, so "mage" searched "e".
+// Keys that land before or while the first one opens the box, as on a busy PC:
+// each used to take the place of the one before, so "mage" searched "e".
 for (const game of ['poe1', 'poe2'] as const) {
-  test(`${game}: letters typed at once all reach search`, async ({ overlay }) => {
+  for (const when of ['at once', 'while it opens'] as const) test(`${game}: letters typed ${when} all reach search, in order`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
     await overlay.boot({ ...bootOptions(), ...(game === 'poe2' ? { game, patch: poe2League } : {}), overlayActive: true })
-    await overlay.page.evaluate(() => {
+    await overlay.page.evaluate((opening) => {
       (document.activeElement as HTMLElement | null)?.blur()
-      for (const key of 'mage') document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
-    })
+      // A made-up key doesn't type into a focused box by itself, as a real one does.
+      const press = (key: string) => {
+        const at = document.activeElement ?? document.body
+        const goes = at.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+        if (goes && at instanceof HTMLInputElement) document.execCommand('insertText', false, key)
+      }
+      press('m')
+      if (opening) setTimeout(() => press('g'))
+      press('a')
+      if (opening) setTimeout(() => press('e'))
+      else { press('g'); press('e') }
+    }, when === 'while it opens')
     await expect(overlay.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('mage')
   })
 }

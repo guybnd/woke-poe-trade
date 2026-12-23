@@ -20,12 +20,16 @@ const READ = 20_000
 // moment for the first note missed a later one, and the second.
 async function pressOutlines (overlay: Overlay, shows: Locator) {
   const early = overlay.page.getByText(/^No .+ yet, so nothing to outline$/)
+  const unread = overlay.page.getByText(/^Can't read this tab/).first()
+  let misread = 0
   for (let i = 0; ; i++) {
     await overlay.pressHotkey('Alt + J')
-    // A press while a read runs does nothing, so asking again is safe; a press
-    // before the screenshot is up says it can't read the tab.
-    await shows.or(early).first().waitFor({ timeout: 6000 }).catch(() => {})
+    // A read that began before the screenshot was up can't read the tab: asked
+    // again, twice at most.
+    await expect(shows.or(early).or(unread).first()).toBeVisible({ timeout: READ })
     if (i >= 8 || await shows.isVisible()) return
+    if (await unread.isVisible() && ++misread > 2) throw new Error("Can't read this tab, three times")
+    await unread.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
     // The note goes after 2.5 s: gone before the next press, so a note seen
     // then is that press's own, never this one.
     await early.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})

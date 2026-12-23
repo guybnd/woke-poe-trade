@@ -126,7 +126,7 @@ export class Overlay {
     })
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.errors.push(m.text()) })
     // poe.ninja downloads in flight (see copyItem).
-    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && url.includes('/dense/overviews')
+    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && /\/dense\/overviews|\/poe2\/.+\/overview/.test(url)
     page.on('request', (r) => { if (isNinja(r.url())) this.ninjaInFlight.add(r) })
     const done = (r: { url: () => string }) => {
       if (!isNinja(r.url())) return
@@ -289,6 +289,7 @@ export class Overlay {
     this.app.clearReceived()
     this.app.game.resetInputLog()
     this.firstCheck = true
+    this.ninjaDoneAt = 0
     // The fake app lives for the whole worker, so the mouse is wherever the
     // last test left it, over whatever item it hovered. A dock icon that
     // appears under it opens its card, which then covers what this test clicks
@@ -392,9 +393,14 @@ export class Overlay {
     // and waiting for it would spoil "the key again on the same item".
     if (this.firstCheck && /\bD$/.test(hotkey)) {
       this.firstCheck = false
+      // On a slow page it may not even have started. Bounded: some specs' boots
+      // never ask poe.ninja.
+      for (let waited = 0; waited < 3000 && !this.ninjaDoneAt && !this.ninjaInFlight.size; waited += 50) await this.page.waitForTimeout(50)
       for (let waited = 0; waited < 15_000 && this.ninjaInFlight.size > 0; waited += 50) await this.page.waitForTimeout(50)
       const sinceDone = Date.now() - this.ninjaDoneAt
       if (sinceDone < 300) await this.page.waitForTimeout(300 - sinceDone)
+      // And until the page has a moment free, so a slow one has read it.
+      await this.page.evaluate(() => new Promise<void>(resolve => { requestIdleCallback(() => resolve(), { timeout: 3000 }) }))
     }
     await this.pressHotkey(hotkey)
   }

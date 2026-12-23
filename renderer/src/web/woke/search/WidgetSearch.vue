@@ -2277,14 +2277,6 @@ onBeforeUnmount(() => {
 watch(searchRequest, (request) => {
   if (!request) return
   searchRequest.value = null
-  // Typed fast, on a busy PC: the next letter was already on its way here when
-  // the first one opened this. It goes on the end, not in the first one's place.
-  if (request.typed && open.value && openedByTyping.value) {
-    query.value += request.query
-    ownText = query.value
-    focusInput()
-    return
-  }
   openedByTyping.value = request.typed === true
   start(request.query)
 })
