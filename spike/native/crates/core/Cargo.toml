@@ -5,5 +5,11 @@ edition = "2024"
 publish = false
 
 [dependencies]
+memchr = "2"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# float_roundtrip: numbers must read as JavaScript reads them, to the last bit.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[dev-dependencies]
+flate2 = "1"

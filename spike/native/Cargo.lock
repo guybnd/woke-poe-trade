@@ -5636,6 +5636,9 @@ dependencies = [
 name = "woke-core"
 version = "0.0.0"
 dependencies = [
+ "flate2",
+ "memchr",
+ "regex",
  "serde",
  "serde_json",
 ]
