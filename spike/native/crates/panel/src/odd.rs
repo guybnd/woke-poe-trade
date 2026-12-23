@@ -56,7 +56,8 @@ impl Odd {
     /// `error`: why the item isn't priced; none when only the league is missing.
     pub fn new(kit: Arc<Kit>, text: &str, error: Option<&str>, league: String, market: Option<Market>, sources: Option<&Sources>, cx: &mut Context<Self>) -> Odd {
         let mut frame = Frame::new(kit.data.is_poe2(), kit.kept());
-        frame.client = market.as_ref().map(|m| m.client.clone());
+        // The trade allowance shows only under an item that was read.
+        if error.is_none() { frame.client = market.as_ref().map(|m| m.client.clone()) }
         if let Some(s) = sources { frame.leagues = s.leagues.clone() }
         let known = |n: &str| kit.data.items_by_ref(Namespace::Gem, n).is_some_and(|l| !l.is_empty());
         let unknown = matches!(error, Some("item.unknown" | UNSUPPORTED));
@@ -254,7 +255,7 @@ fn section(s: &Section) -> Div {
     div().mt(px(8.)).flex().flex_col()
         .children(s.label.map(|l| div().pb(px(2.)).border_b_1().border_color(LINE).num(XS).text_color(DIM).child(l.to_uppercase())))
         .children(s.rows.iter().map(|(label, value)| div().flex().items_center().justify_between().gap(px(12.)).min_h(px(26.)).py(px(2.)).border_b_1().border_color(LINE_SOFT).num(MD)
-            .child(div().flex_none().max_w(relative(0.6)).text_color(DIM).child(label.clone())).child(div().min_w_0().max_w(relative(0.72)).flex().justify_end().child(value.clone()))))
+            .child(div().flex_none().max_w(relative(0.6)).text_color(DIM).child(label.clone())).child(div().min_w_0().max_w(relative(0.72)).text_right().child(value.clone()))))
         .children(s.text.iter().map(|t| div().my(px(4.)).num(MD).child(t.clone())))
 }
 

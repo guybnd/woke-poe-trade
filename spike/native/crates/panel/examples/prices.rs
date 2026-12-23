@@ -29,6 +29,9 @@ const DAY: f64 = 86_400_000.;
 const POE1_NOW: f64 = 1_796_320_800_000.; // 2026-12-03 18:00 UTC
 const POE2_NOW: f64 = 1_796_666_400_000.; // 2026-12-07 18:00 UTC
 
+/// As testing/e2e/merc-warrant.spec.ts writes one: the parser's format, not a copy from the game.
+const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+
 #[derive(Clone)]
 struct StillClock(f64, Arc<AtomicU64>);
 impl Clock for StillClock {
@@ -441,7 +444,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
         ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
         ("unid-influence", false, format!("{shaped}--------\r\nShaper Item\r\nElder Item\r\n"), Site::Listed, "Covens", &[]),
-        ("warrant", false, String::new(), Site::Listed, "Covens", &[]),
+        ("warrant", false, WARRANT.into(), Site::Listed, "Covens", &[]),
     ];
     for (name, poe2, text, site, league, steps) in framed {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
@@ -454,7 +457,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([shop.league.into(), "Standard".into(), "Hardcore".into()]),
             };
-            let item = if name == "warrant" { Ok(woke_core::ParsedItem::from_info(shop.data.items_by_ref(woke_core::Namespace::Item, "Mercenary Warrant").expect("warrant")[0].clone())) } else { parse(&shop.data, &text) };
+            let item = parse(&shop.data, &text);
             println!("{name}: {:?}", item.as_ref().map(|i| i.info.name.clone()).map_err(|e| e.as_str()));
             let item = match item {
                 Ok(item) if !league.is_empty() => item,

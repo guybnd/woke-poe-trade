@@ -134,7 +134,7 @@ impl Panel {
         let mut rows = vec![];
         while let Some(a) = tiles.next() {
             let b = tiles.next();
-            rows.push(div().flex().gap(px(8.)).child(a).map(|d| match b { Some(b) => d.child(b), None => d.child(div().flex_1()) }));
+            rows.push(div().flex().gap(px(8.)).child(a).map(|d| match b { Some(b) => d.child(b), None => d.child(div().flex_1().min_w_0().p(px(8.)).border_1().border_color(ca(0, 0.))) }));
         }
         div().flex().flex_col().body(MD)
             .child(div().mx(px(16.)).mt(px(16.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(WELL).rounded(px(4.)).child(u.of.question()))
