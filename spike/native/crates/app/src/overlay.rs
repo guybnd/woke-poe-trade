@@ -15,6 +15,7 @@ use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_filter_ui::{Disk, Editor, EditorEvent};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
+use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
@@ -163,6 +164,8 @@ pub struct Overlay {
     game: Game,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
+    /// Cluster jewels' prices, only the filter's.
+    clusters: Option<Clusters>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     count: usize,
@@ -239,10 +242,11 @@ impl Overlay {
         self.market = None;
         if self.offline { return }
         let (tell, mut heard) = mpsc::unbounded();
-        let told = tell.clone();
+        let (told, clusters) = (tell.clone(), tell.clone());
         let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
+        self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         self.market = Some((market.clone(), sources));
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
@@ -271,6 +275,7 @@ impl Overlay {
     /// file it was last saved to, once they've settled.
     fn loot_prices(&mut self, cx: &mut Context<Self>) {
         let Some((market, sources)) = self.market.clone() else { return };
+        let clusters = self.clusters.clone();
         let (league, game, filter) = (self.league.clone(), self.game, self.loot.as_ref().map(|e| e.read(cx).filter().clone()));
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
@@ -280,7 +285,7 @@ impl Overlay {
                 let disk = Disk::new(&paths::kept(), loot::game_of(game));
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
-                let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), &league, sources.league_start);
+                let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
                 woke_filter_ui::keep_written(&paths::data(), &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
@@ -308,7 +313,7 @@ impl Overlay {
         };
         window.focus(&editor.focus_handle(cx), cx);
         let events = cx.subscribe(&editor, |this: &mut Overlay, _, e, cx| match e { EditorEvent::Close => this.shut(cx) });
-        self.show(Shown::Loot(editor), events, pressed, Duration::ZERO, window);
+        self.show(Shown::Loot(editor), vec![events], pressed, Duration::ZERO, window);
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
@@ -811,7 +816,7 @@ pub fn run(args: &[String]) {
             Overlay {
                 web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), pin_key,
-                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, pricing: None, count: 0, log,
+                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, pricing: None, count: 0, log,
             }
         }) });
         cx.spawn(async move |cx| {

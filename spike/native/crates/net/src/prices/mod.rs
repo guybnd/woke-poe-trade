@@ -3,6 +3,7 @@
 pub mod book;
 pub mod card;
 pub mod cards;
+pub mod clusters;
 pub mod gems;
 pub mod history;
 pub mod imbue;

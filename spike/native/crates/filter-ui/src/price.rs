@@ -57,6 +57,11 @@ impl Rates {
         let n = if v >= 100. { grouped(js::round(v)) } else if v >= 10. { js::num(js::round(v)).to_string() } else if v >= 1. { js::num(js::fixed(v, 1)).to_string() } else { js::num(js::precision(v, 2)).to_string() };
         format!("{n}{sep}{}", l.as_str())
     }
+    /// Divines from one up, as chancing counts: "12 div", "3.4 div" (lootPriceDiv).
+    pub fn divs(&self, v: f64) -> String {
+        let Some(d) = self.divine.filter(|d| *d > 0. && v >= *d).map(|d| v / d) else { return self.text(v, None) };
+        format!("{} div", if d >= 100. { grouped(js::round(d)) } else if d >= 10. { js::num(js::round(d)).to_string() } else { js::num(js::fixed(d, 1)).to_string() })
+    }
     /// The number under a ruler's handle, and its unit.
     pub fn ruler(&self, v: f64) -> (f64, Label) {
         let l = self.label(v, None);
@@ -84,6 +89,9 @@ mod tests {
         assert_eq!(one.text(1740., None), "10 div");
         assert_eq!(one.text(174., Some("Divine Orb")), "174c");
         assert_eq!(one.text(50_000. * 174., None), "50,000 div");
+        assert_eq!(one.divs(174. * 3.44), "3.4 div");
+        assert_eq!(one.divs(174. * 12.), "12 div");
+        assert_eq!(one.divs(50.), "50c");
         let two = Rates { poe2: true, divine: Some(20.), exalt: Some(0.1) };
         assert_eq!(two.text(0.5, None), "5 ex");
         assert_eq!(two.ruler_text(2.5), "2.5c");
