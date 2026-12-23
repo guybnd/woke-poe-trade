@@ -56,7 +56,7 @@ test('A fresh PoE 2 League mechanics panel opens clear of the tool rail at 1920x
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({ game: 'poe2', widgets: [{ wmType: 'woke-mechanics' }], overlayActive: true })
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /League mechanics/ }).first().click()
   await expectTabsClearOfRail(overlay)
 })
 

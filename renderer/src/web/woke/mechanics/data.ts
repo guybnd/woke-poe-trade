@@ -383,9 +383,10 @@ export function mechanicById (id: string): Mechanic | undefined {
   return gameMechanics.value.find(m => m.id === id)
 }
 
-// Mechanic for a Client.txt area id or zone name, if any.
+// Mechanic for a Client.txt area id or zone name, if any. Never a hideout's:
+// PoE 2 has them named after mechanics (HideoutRitualLeague, HideoutBlankAbyss).
 export function mechanicForZone (areaIdOrName: string): Mechanic | undefined {
-  if (!areaIdOrName) return undefined
+  if (!areaIdOrName || /Hideout/i.test(areaIdOrName)) return undefined
   return gameMechanics.value.find(m => m.zone?.test(areaIdOrName))
 }
 

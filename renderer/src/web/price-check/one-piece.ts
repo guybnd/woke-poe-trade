@@ -1,16 +1,22 @@
 // The price check shows in one piece (Guy's pick B, 22 Dec): the title bar,
 // the side cards and the body used to appear one after another over about a
 // third of a second, and a late chip row pushed the mods down. The window
-// waits, unseen, until its parts have loaded and drawn, then shows whole.
-// Guy, 23 Dec: finished within 150 ms of the key press, so it shows on the
-// first frame it's ready: no set wait and no fade-in (it had both, 180 ms).
-// A check that takes longer than MAX_MS shows as it is by then.
+// waits, unseen, until its parts have loaded and drawn, then fades in whole.
+// Guy, 23 Dec: everything drawn within 150 ms of the key press, fade included.
+// So there's no set wait (it had one of 60 ms), and the fade takes the time
+// that's left. A check that takes longer than MAX_MS shows as it is by then.
 import { nextTick, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { motionOff } from '@/web/woke/ui/motion'
 import { partsLoading } from './lazy-part'
 
 const MAX_MS = 420
+// The fade is over this long after the key press, unless the drawing took too long for that.
+const DUE_MS = 140
+const FRAME_MS = 16
+// Shorter than this it reads as a blink; the longest is the fade it had.
+const FADE_MIN_MS = 50
+const FADE_MAX_MS = 120
 // Once the window is laid out, pictures not read yet hold it this long at
 // most: art that comes from a website must not.
 const PICTURES_MS = 40
@@ -21,21 +27,10 @@ const BODY_PX = 80
 // Longer than the window's fade shut (--w-dur-out).
 const LEAVE_MS = 220
 
-function boxesOf (root: HTMLElement): { key: string, tall: boolean } {
-  let key = ''
-  const add = (el: Element) => {
-    const r = el.getBoundingClientRect()
-    if (!r.width || !r.height) return
-    key += `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)};`
-  }
-  for (const kid of root.children) {
-    add(kid)
-    for (const inner of kid.children) add(inner)
-  }
-  // The window's body (or the small card) has drawn, not just a title bar.
+// The window's body (or the small card) has drawn, not just a title bar.
+function bodyDrawn (root: HTMLElement): boolean {
   const main = root.querySelector('#price-window, [data-testid="instant-ninja-card"]')
-  const tall = !!main && main.getBoundingClientRect().height > BODY_PX
-  return { key, tall }
+  return !!main && main.getBoundingClientRect().height > BODY_PX
 }
 
 /** Every picture in view is in. The ones further down a list load as you scroll. */
@@ -63,30 +58,40 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
   const settling = shallowRef(false)
   let run = 0
 
-  function reveal (id: number) {
-    if (id === run) settling.value = false
+  function reveal (id: number, due: number) {
+    if (id !== run) return
+    settling.value = false
+    const el = root.value
+    if (!el) return
+    const left = due - performance.now() - FRAME_MS
+    // To whatever it shows at (a pinned window is see-through). After Vue
+    // drops the opacity 0 and before this frame paints, so it never blinks
+    // in at full strength first.
+    nextTick(() => {
+      if (id !== run) return
+      const to = getComputedStyle(el).opacity
+      el.animate([{ opacity: 0 }, { opacity: to }], { duration: Math.min(FADE_MAX_MS, Math.max(FADE_MIN_MS, left)), easing: 'ease-out' })
+    })
   }
 
-  function start () {
+  /** `pressedMs`: how long ago the key was pressed. */
+  function start (pressedMs = 0) {
     const id = ++run
     if (motionOff() || typeof requestAnimationFrame === 'undefined') { settling.value = false; return }
     settling.value = true
     const t0 = performance.now()
-    let last = ''
+    const due = t0 - pressedMs + DUE_MS
     let laidOut = 0
     nextTick(() => { if (id === run && root.value) readPicturesEarly(root.value) })
     const step = () => {
       if (id !== run) return
       const el = root.value
-      if (!el) { reveal(id); return }
+      if (!el) { reveal(id, due); return }
       readPicturesEarly(el)
-      const { key, tall } = boxesOf(el)
-      if (tall) laidOut ||= performance.now()
-      const still = key === last
-      last = key
-      const waited = performance.now() - t0
-      const ready = tall && still && !partsLoading() && (performance.now() - laidOut >= PICTURES_MS || picturesRead(el))
-      if (ready || waited >= MAX_MS) { reveal(id); return }
+      const now = performance.now()
+      if (bodyDrawn(el)) laidOut ||= now
+      const ready = laidOut && !partsLoading() && (now - laidOut >= PICTURES_MS || picturesRead(el))
+      if (ready || now - t0 >= MAX_MS) { reveal(id, due); return }
       requestAnimationFrame(step)
     }
     requestAnimationFrame(step)

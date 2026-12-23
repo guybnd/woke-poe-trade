@@ -253,7 +253,7 @@ export class Shortcuts {
               this.areaTracker.removeListeners()
               this.server.sendEventTo('last-active', {
                 name: 'MAIN->CLIENT::item-text',
-                payload: { target: action.target, clipboard, position: pressPosition, focusOverlay: Boolean(action.focusOverlay) }
+                payload: { target: action.target, clipboard, position: pressPosition, focusOverlay: Boolean(action.focusOverlay), pressedMs: performance.now() - pressTime }
               })
               if (action.focusOverlay && this.overlay.wasUsedRecently) {
                 this.overlay.assertOverlayActive()

@@ -3,7 +3,7 @@
 // under a "Trade site wait" strip that counts down and searches again by
 // itself at 0. The toolbar says the count once. PoE 1 and PoE 2.
 import type { Locator, Page, Route } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const SLOW = { timeout: 20_000 }
@@ -74,7 +74,7 @@ test('PoE 1: a refused search keeps the listings under a wait strip that searche
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(12, SLOW)
   const count = panel.locator('[data-listing-count]')
@@ -91,7 +91,7 @@ test('PoE 1: a refused search keeps the listings under a wait strip that searche
   const again = await refuseSearches(overlay.page, 'trade')
   await overlay.copyItem('items/rare-belt-catalysed.txt')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await search.isVisible()) await search.click()
+  if (await search.isVisible()) await pressButton(search)
   await expect(panel.locator('[data-trade-wait]')).toBeVisible(SLOW)
   await expect(panel.locator('.w-pc-table tbody .w-pc-amount')).toHaveCount(0)
   await again.stop()
@@ -104,7 +104,7 @@ test('PoE 2: a refused search keeps the listings under a wait strip that searche
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
   await expect(panel).toContainText('total maximum Life', SLOW)
-  if (await button.isVisible()) await button.click()
+  if (await button.isVisible()) await pressButton(button)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   await expect(rows).toHaveCount(5, SLOW)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '5')

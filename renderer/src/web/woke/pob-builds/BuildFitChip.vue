@@ -21,6 +21,7 @@ import { useActiveBuild } from './active'
 import { buildFacts, gemsOf, loadoutOf, realSets, skillSetsOf, slotLabel } from './build-model'
 import { pobItemText } from './item-text'
 import { slotsFor, swapCheck } from './swap-check'
+import { bothHandsTitle, fillsBothHands, pobCategory, twoHandersInOne, NEEDS_ONE_HANDED } from './two-handed'
 import type { SwapResult } from './swap-check'
 import { hideTip, showTipAt } from '../ui/tooltip/tooltip'
 import type { PobItem, PobStats } from './widget'
@@ -83,7 +84,7 @@ function slotName (slot: string) {
 
 // Your gear in the item's slots, against the checked item. Rings go against
 // whichever one you'd lose least by replacing; an empty slot wins outright.
-function compare (slots: string[], worn: Array<{ slot: string, item: PobItem }>, stats: PobStats | null, source: string, emptyText: string): Swap | null {
+function compare (slots: string[], worn: Array<{ slot: string, item: PobItem }>, stats: PobStats | null, source: string, emptyText: string, passives: number[] = []): Swap | null {
   let best: Swap | null = null
   for (const slot of slots) {
     const { label, number } = slotName(slot)
@@ -92,6 +93,10 @@ function compare (slots: string[], worn: Array<{ slot: string, item: PobItem }>,
     if (!item) {
       // A third ring slot only exists with a Kalandra's Touch.
       if (slot === 'Ring 3') continue
+      const main = slot === 'Weapon 2' ? worn.find(x => x.slot === 'Weapon 1')?.item : undefined
+      if (main && fillsBothHands(pobCategory(main), props.item.category, poe2.value && twoHandersInOne(worn, passives))) {
+        return { label, title: bothHandsTitle(main), source, result: { verdict: 'mixed', summary: NEEDS_ONE_HANDED, rows: [] } }
+      }
       return { label, title: `Your ${label}${number ? ` ${number}` : ''} slot`, source, result: { verdict: 'better', summary: emptyText, rows: [] } }
     }
     const yours = parseClipboard(pobItemText(item))
@@ -130,14 +135,15 @@ const swap = computed<Swap | null>(() => {
   }
   const d = build.details.value
   if (!d) return null
-  const picked = loadoutOf(d, build.level.value, build.act.value, build.loadout.value).itemSet
+  const loadout = loadoutOf(d, build.level.value, build.act.value, build.loadout.value)
+  const picked = loadout.itemSet
   const set = picked?.item
   if (!set) return null
   // What PoB saved only describes this gear if it's the set it saved on.
   const sets = realSets(d.itemSets ?? [])
   const stats = (sets.length < 2 || set.isActive) ? d.stats ?? null : null
   const setName = set.title ? `"${set.title}" set` : 'gear'
-  return compare(s, set.slots, stats, `Yours: your PoB build's ${setName}, not what you wear in game.${why}`, 'Your PoB set has nothing there.')
+  return compare(s, set.slots, stats, `Yours: your PoB build's ${setName}, not what you wear in game.${why}`, 'Your PoB set has nothing there.', loadout.tree?.nodes)
 })
 
 // An open tooltip follows the answer (the gear read lands while you hover).

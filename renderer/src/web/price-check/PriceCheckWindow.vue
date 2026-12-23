@@ -285,7 +285,7 @@ export default defineComponent({
         trackWindowArea(e.position)
       }
       // The key again on the card's item stays where it is: only a new check waits to show whole.
-      if (!again) settleThenShow()
+      if (!again) settleThenShow(e.pressedMs)
       wm.show(props.config.wmId)
       checkPosition.value = e.position
       advancedCheck.value = e.focusOverlay
@@ -324,7 +324,8 @@ export default defineComponent({
     const warmOver = () => props.config.wmWants === 'show' || (item.value != null && !warming.value)
     async function warmUp () {
       if (warmOver() || AppConfig().language !== 'en') return
-      const { warmItems, warmPause } = await import('./warm-check')
+      const { warmItems, warmParts, warmPause } = await import('./warm-check')
+      warmParts(questGame)
       for (const sample of warmItems(questGame)) {
         if (warmOver()) return
         warming.value = warmDraw.value = true

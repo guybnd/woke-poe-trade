@@ -428,7 +428,7 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
   // Gear has its own rules; waystones the tier rules; gems with skills in
   // them, quest items and Prospero's Coin aren't loot rows. Charms and
   // flasks stay with the filter's own rules (by quality and area).
-  const NOT_ROWS = new Set(['Map', 'QuestItem', 'Support Skill Gem', 'Active Skill Gem', 'MetaSkillGem', 'AssassinCoin', 'Incubator', 'Charm', 'Flask'])
+  const NOT_ROWS = new Set(['Map', 'QuestItem', 'Support Skill Gem', 'Active Skill Gem', 'MetaSkillGem', 'AssassinCoin', 'Charm', 'Flask'])
   const loot = () => items.filter(it => it.namespace === 'ITEM' && it.craftable?.category && !GEAR.has(it.craftable.category) && !NOT_ROWS.has(it.craftable.category) && !/^\[DNT\]/.test(it.name))
 
   it('gives every PoE 2 loot item class a section', () => {

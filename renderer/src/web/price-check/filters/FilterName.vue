@@ -110,10 +110,11 @@
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
         :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
-      <!-- woke (Guy, Dec 22, pick C): one level chip. With both sides, its label steps off, item level
-           (at least), level requirement (at most), off; with one side it switches on and off. -->
+      <!-- woke (Guy, Dec 22-23): one level chip. Its label switches on and off; with both sides, a small ⇄
+           swaps item level (at least) and level requirement (at most). -->
       <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
-        :title="levelTitle"><filter-btn-numeric :key="levelKind" :chip="poe" :label-cycles="levelSwaps" @label="levelCycle"
+        :title="levelTitle"><filter-btn-numeric :chip="poe" @swap="levelSwap"
+        :swap-to="levelSwaps ? (levelKind === 'req' ? 'Swap to item level' : 'Swap to level requirement') : undefined"
         :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
         :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
       <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
@@ -131,7 +132,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, computed, inject, nextTick, ref } from 'vue'
+import { defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
@@ -283,31 +284,25 @@ export default defineComponent({
       }
       return requiredLevel ? 'req' : 'ilvl'
     })
+    // The side that shows is the one kept when it's switched off, however it came on (Base item);
+    // another item starts on item level.
+    watch(levelKind, (kind) => { levelPick.value = kind }, { flush: 'sync' })
+    watch(() => props.item, () => { levelPick.value = 'ilvl' }, { flush: 'sync' })
     const levelFilter = computed(() => levelKind.value === 'req' ? props.filters.requiredLevel : props.filters.itemLevel)
     const levelSwaps = computed(() => Boolean(props.filters.itemLevel && props.filters.requiredLevel))
     const levelTitle = computed(() => {
-      const now = levelKind.value === 'req'
+      return levelKind.value === 'req'
         ? 'Level requirement: items that need this level or lower.'
         : 'Item level: items of this level or higher.'
-      return levelSwaps.value ? `${now}\nClick the label: off, item level, level requirement, off.` : now
     })
-    // A label click with both sides: off → item level → level requirement → off.
-    function levelCycle (wasDisabled: boolean) {
+    // ⇄: the other side, on if this one was. The label only switches on and off (Guy, 23 Dec).
+    function levelSwap (wasDisabled: boolean) {
       const { itemLevel, requiredLevel } = props.filters
       if (!itemLevel || !requiredLevel) return
-      if (wasDisabled) {
-        requiredLevel.disabled = true
-        itemLevel.disabled = false
-      } else if (levelKind.value === 'ilvl') {
-        itemLevel.disabled = true
-        requiredLevel.disabled = false
-      } else {
-        requiredLevel.disabled = true
-        itemLevel.disabled = true
-        levelPick.value = 'ilvl'
-        return
-      }
-      levelPick.value = itemLevel.disabled ? 'req' : 'ilvl'
+      const [from, to] = levelKind.value === 'ilvl' ? [itemLevel, requiredLevel] : [requiredLevel, itemLevel]
+      levelPick.value = levelKind.value === 'ilvl' ? 'req' : 'ilvl'
+      to.disabled = wasDisabled
+      from.disabled = true
     }
 
     function toggleColourTiles (e: MouseEvent) {
@@ -388,7 +383,7 @@ export default defineComponent({
       levelFilter,
       levelSwaps,
       levelTitle,
-      levelCycle,
+      levelSwap,
       clusterSize,
       NUMERIC_LIMITS,
       label,
@@ -666,6 +661,15 @@ export default defineComponent({
   font-size: calc(12px * var(--w-text-scale, 1));
   line-height: 1;
 }
+/* The level chip's ⇄: quiet until pointed at, like the one on the name. */
+#price-window .filter-name-level .w-num-swap {
+  flex: none;
+  padding: 0 3px;
+  color: var(--w-faint);
+}
+/* On the icon: three boxes set the size of everything in them. */
+#price-window .filter-name-level .w-num-swap i { font-size: calc(9px * var(--w-text-scale, 1)); }
+#price-window .filter-name-level .w-num-swap:hover { color: var(--w-gold-hi); }
 /* poe.ninja's mark in the title bar: the bar's button padding would squash it. */
 #price-window [data-pc-title-ninja] button {
   width: calc(20px * var(--w-text-scale, 1));

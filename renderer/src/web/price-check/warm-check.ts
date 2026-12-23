@@ -155,6 +155,11 @@ export function warmItems (game: 'poe1' | 'poe2'): Array<() => ParsedItem> {
 const LOOK_MS = 100
 const GIVE_UP_MS = 1500
 
+/** Parts the samples may not show (no price known yet, no such row): their code is loaded all the same. */
+export function warmParts (game: 'poe1' | 'poe2'): void {
+  if (game === 'poe2') Promise.all([import('@/web/woke/poe2/TierArt.vue'), import('@/web/woke/poe2/TierMark.vue')]).catch(() => {})
+}
+
 /** Until the sample has drawn: its code and pictures are in. A pause at least, so the samples don't run back to back. */
 export async function warmPause (root: ShallowRef<HTMLElement | null>): Promise<void> {
   const t0 = performance.now()

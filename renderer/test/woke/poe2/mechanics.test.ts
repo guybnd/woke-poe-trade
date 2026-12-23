@@ -95,6 +95,11 @@ describe('PoE 2 league mechanics', () => {
       expect(mechanicForZone('HideoutBlankAbyss')).toBeUndefined()
       expect(mechanicForZone('Infinite Abyss Hideout')).toBeUndefined()
       expect(mechanicForZone('Abyss_Depths1')?.id).toBe('abyss')
+      // The Ritualist's Hideout, and every other hideout in the area table.
+      expect(mechanicForZone("Ritualist's Hideout")).toBeUndefined()
+      const hideouts = [...new Set([...fs.readFileSync('public/data/poe2/areas.json', 'utf8').matchAll(/"(Hideout\w+)"/g)].map(m => m[1]))]
+      expect(hideouts).toContain('HideoutRitualLeague')
+      expect(hideouts.filter(id => mechanicForZone(id))).toEqual([])
     } finally {
       gameMechanics.value = MECHANICS
     }
