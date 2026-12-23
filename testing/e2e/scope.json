@@ -1149,7 +1149,6 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/background/poe2/"
   ],
@@ -1593,15 +1592,6 @@
   "poe2-map-mods-presets.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
-  ],
-  "drag-to-pin.spec.ts": [
-   "renderer/src/web/woke/pins/",
-   "renderer/src/web/woke/scarab-flip/",
-   "renderer/src/web/woke/ui/tooltip/item-tip.ts",
-   "renderer/src/web/woke/ui/WItemRow.vue",
-   "renderer/src/web/woke/ui/patterns.css",
-   "testing/e2e/ninja-exchange-route.ts",
-   "testing/fixtures/ninja-exchange/"
   ],
   "flips-sell-for.spec.ts": [
    "renderer/src/web/woke/scarab-flip/",

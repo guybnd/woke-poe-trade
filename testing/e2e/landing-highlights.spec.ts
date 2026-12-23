@@ -332,19 +332,6 @@ const showcaseInUse = () => [{
   loadouts: {}
 }]
 
-test('pob: a checked item against the one your build wears', async ({ overlay }) => {
-  await overlay.boot({ widgets: showcaseInUse() })
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  const chip = panel.locator('[data-swap-chip]')
-  await expect(chip).toHaveAttribute('aria-label', 'Compare to your body armour')
-  await chip.hover()
-  const tip = overlay.page.getByRole('tooltip')
-  await expect(tip).toContainText('Against your body armour')
-  await saveAround(overlay, 'hl-pob-swap', [panel.getByText('Body Armour'), panel.getByRole('button', { name: 'Search', exact: true }), tip])
-})
-
 test('pob: the build in use, on one small icon', async ({ overlay }) => {
   await overlay.boot({ patch: lowDock, widgets: [{ ...showcaseInUse()[0], activeBuild: 'Loadouts.xml' }] })
   await backdrop(overlay, 'frames/hideout.jpg')
@@ -372,35 +359,6 @@ test('pob: what each stage costs', async ({ overlay }) => {
     await expect(detail.getByText('Headhunter')).toBeVisible()
     await overlay.page.mouse.move(1800, 1000)
     await saveAround(overlay, 'hl-pob-costs', [detail])
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test('pob: two builds side by side', async ({ overlay }) => {
-  const dir = grownBuildsDir()
-  try {
-    // Two believable versions of one build, with the numbers PoB would save.
-    const stats = (o: Record<string, number>) => Object.entries(o).map(([stat, value]) => `<PlayerStat stat="${stat}" value="${value}"/>`).join('')
-    const withStats = (xml: string, o: Record<string, number>) => xml.replace(/<Build ([^>]*?)\/>/, (_, attrs: string) => `<Build ${attrs}>${stats(o)}</Build>`)
-    const showcase = fs.readFileSync(path.join(dir, 'Showcase.xml'), 'utf8')
-    fs.rmSync(path.join(dir, 'Showcase.xml'))
-    fs.rmSync(path.join(dir, 'Loadouts.xml'))
-    fs.writeFileSync(path.join(dir, 'Arc Elementalist.xml'), withStats(showcase, { CombinedDPS: 4820000, Life: 4210, EnergyShield: 1180, TotalEHP: 61200, FireResistOverCap: 34, ColdResistOverCap: 41, LightningResistOverCap: 52 }))
-    const safer = showcase.replace('Kaom&apos;s Binding', 'Headhunter').replace('Heavy Belt', 'Leather Belt').replace(/nodes="([^"]*)"/, (_, ids: string) => `nodes="${ids.split(',').slice(0, -6).join(',')}"`)
-    fs.writeFileSync(path.join(dir, 'Arc Elementalist safer.xml'), withStats(safer, { CombinedDPS: 3910000, Life: 5040, EnergyShield: 1180, TotalEHP: 88400, FireResistOverCap: 12, ColdResistOverCap: 18, LightningResistOverCap: 27 }))
-    await overlay.boot({ overlayActive: true, widgets: [{ ...showcaseInUse()[0], wmWants: 'show' as const, buildsDir: dir, activeBuild: 'Arc Elementalist.xml' }] })
-    await backdrop(overlay, 'frames/town.jpg')
-    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-    await detail.getByTitle('More').first().click()
-    await overlay.page.getByText('Compare with another build').click()
-    const panel = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Compare builds' })
-    await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Arc Elementalist safer.xml')
-    await expect(panel).toContainText("Gear that's different")
-    // Only the comparison in the picture, not the panel it opened beside.
-    await detail.evaluate(el => { el.style.visibility = 'hidden' })
-    await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-pob-compare', [panel])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -460,13 +418,9 @@ function grownBuildsDir () {
     .replace('nodes="94,127,223,33435"', `nodes="${[...next].join(',')}"`)
     .replace('nodes="94,127,223"', `nodes="${[...first].join(',')}"`)
     .replace(/<Items[\s\S]*<\/Items>/, () => gear)
-  // A second build for comparing, with a tree that shares only the first paths.
-  const other = new Set([...picks.slice(0, 3), notables[Math.floor(notables.length / 18)][0], notables[Math.floor(notables.length / 3)][0]].flatMap(pathTo))
-  const showcase = fs.readFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), 'utf8')
-    .replace('<Spec title="Endgame">', `<Spec title="Endgame" nodes="${[...other].join(',')}">`)
   const dir = tempDir('woke-landing-pob-')
   fs.writeFileSync(path.join(dir, 'Loadouts.xml'), xml)
-  fs.writeFileSync(path.join(dir, 'Showcase.xml'), showcase)
+  fs.copyFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), path.join(dir, 'Showcase.xml'))
   return dir
 }
 

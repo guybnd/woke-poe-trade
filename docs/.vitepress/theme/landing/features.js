@@ -54,7 +54,7 @@ export const HEADLINES = [
       ['After the map', ['map-history', 'death-recap']]
     ] },
   { id: 'tips', step: 'decent', name: 'Read and compare items',
-    line: 'Item tooltips with tiers, sources and the maths behind each number, and your build\'s gear to compare with.',
+    line: 'Item tooltips with tiers, sources and the maths behind each number.',
     subs: [
       ['Tooltips and search results', ['base-tooltip', 'breakdown', 'tooltip-keywords', 'quest-items']]
     ] },
@@ -89,7 +89,7 @@ export const HEADLINES = [
     line: 'Your Path of Building file info in-game: gear, gems and tree, stage by stage as you level.',
     subs: [
       ['While you play', ['pob-gear', 'pob-gems', 'tree', 'character']],
-      ['Plan ahead', ['pob-costs', 'pob-compare', 'pob-filter']]
+      ['Plan ahead', ['pob-costs', 'pob-next', 'pob-filter']]
     ] },
   { id: 'league', step: 'decent', name: 'League mechanics',
     line: 'Meet a mechanic and its prices and choices appear contextually on screen, if you need them.',
@@ -138,7 +138,7 @@ export const FOLDED = {
   'charts': 'map-regex',
   'betrayal-search': 'betrayal',
   'tattoos': 'flips',
-  'pob-next': 'pob-compare',
+  'pob-compare': 'pob-next',
   'timeline': 'run-timer',
   'message-shelf': 'icon-row',
   'health': 'setup',
@@ -520,9 +520,8 @@ export const FEATURES = [
     poe2: 'Your own character beside the build: resistances, attributes, skills you can\'t use yet and the gear still to buy.' },
   { id: 'pob-costs', name: 'What a build costs',
     both: 'The uniques of each stage of the build at today\'s prices, and how many rares it needs.' },
-  { id: 'pob-compare', name: 'Compare builds and stages',
-    poe1: 'Two builds side by side: damage, life, resistances, the gear that differs and the points only one has. Next lists what changes between this loadout and the one after it.',
-    poe2: 'Two builds side by side: damage, life, resistances, the gear that differs and the points only one has.' },
+  { id: 'pob-next', name: 'Next upgrades',
+    poe1: 'What changes between this loadout and the one after it: gear, gems and passives.' },
   { id: 'pob-filter', name: 'Build to loot filter',
     poe1: 'Puts the build\'s uniques, rare bases and gems into your loot filter.',
     poe2: 'Puts the build\'s uniques, rare bases and weapon types into your loot filter.' },

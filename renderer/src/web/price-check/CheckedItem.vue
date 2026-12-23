@@ -31,7 +31,6 @@
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
-      <template #build><woke-build-fit-chip :item="item" /></template>
       <woke-filter-verdict-chip :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
@@ -243,8 +242,6 @@ export default defineComponent({
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
-    // Loaded on the first check: out of startup (it brings the build model).
-    WokeBuildFitChip: lazyPart(() => import('@/web/woke/pob-builds/BuildFitChip.vue')),
     WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
     WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
