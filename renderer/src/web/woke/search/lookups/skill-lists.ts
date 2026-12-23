@@ -39,7 +39,9 @@ export function skillListLookup (skills: readonly SkillEntry[]): Lookup {
     const kind = m[2] ?? m[3]
     const supports = /^support/.test(kind)
     const extra = /^spell/.test(kind) ? 'Spell' : /^attack/.test(kind) ? 'Attack' : null
-    const { cls } = parseClass(word)
+    let { cls } = parseClass(word)
+    // No PoE 2 skill needs a staff: "staff skills" means the quarterstaff's.
+    if (cls?.label === 'Staves' && !skills.some(s => s.weapons.includes('Staff'))) cls = parseClass('quarterstaff').cls
     let hits: SkillEntry[]
     let label: string
     // Supports name no weapon, and PoE 1's Trap is only a tag: both go by tag.

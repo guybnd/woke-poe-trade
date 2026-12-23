@@ -26,6 +26,11 @@ describe('PoE 2 skill lists', () => {
     expect(p2('skills for quarterstaff', ctx)[0].name).toBe('Quarterstaff skills')
     expect(names('mace skills').length).toBeGreaterThan(0)
   })
+  it('"staff skills" means the quarterstaff\'s: no skill needs a staff', () => {
+    for (const q of ['staff skills', 'staff gems', 'skills for staves']) expect([q, p2(q, ctx)[0]?.name]).toEqual([q, 'Quarterstaff skills'])
+    expect(names('staff skills')).toEqual(names('quarterstaff skills'))
+    expect(p1('staff skills', ctx)).toEqual([])
+  })
   it('a tag: "grenade skills", "minion supports"', () => {
     expect(names('grenade skills')).toContain('Explosive Grenade')
     expect(p2('minion supports', ctx)[0].name).toBe('Minion supports')
