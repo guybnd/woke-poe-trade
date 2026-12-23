@@ -46,6 +46,23 @@ describe('compare', () => {
     const table = card.sections[1].table!
     expect(table.rows[1].cells.every(c => c !== '—')).toBe(true)
   })
+  it('a unique priced by version shows its range, in either game', () => {
+    const more: PriceItem[] = [...items.filter(i => i.name !== 'Mageblood'), { type: 'UniqueAccessory', name: 'Mageblood', variant: '4 Flasks', chaos: 9000 }, { type: 'UniqueAccessory', name: 'Mageblood', variant: '2 Flasks', chaos: 400000 }, { type: 'UniqueAccessory', name: 'Mageblood', variant: '5 Flasks', chaos: 900000, held: { chaos: null } as never }]
+    const d = compareData({ Mageblood: { b: 'Heavy Belt' }, Headhunter: { b: 'Leather Belt' } }, null)
+    const [card] = compareLookup(d.facts, d.name)('mageblood vs headhunter', { ...ctx, items: more })
+    expect(card.sections[0].rows!.map(r => [r.chaos, r.high])).toEqual([[9000, 400000], [11000, undefined]])
+  })
+  it('PoE 2: a runic copy of the base is no part of the range, and a held price never shows', () => {
+    const rows: PriceItem[] = [
+      { type: 'UniqueWeapon', name: "Hysseg's Claw", variant: 'Furtive Wraps', chaos: 2 },
+      { type: 'UniqueWeapon', name: "Hysseg's Claw", variant: 'Runemastered Furtive Wraps', chaos: 700 },
+      { type: 'UniqueWeapon', name: 'Matsya', variant: 'A', chaos: 5, held: { chaos: null } as never },
+      { type: 'UniqueWeapon', name: 'Matsya', variant: 'B', chaos: 900 }
+    ]
+    const d = compareData(null, { "Hysseg's Claw": { base: 'Furtive Wraps' }, Matsya: { base: 'Crescent Quarterstaff' } })
+    const [card] = compareLookup(d.facts, d.name)("hysseg's claw vs matsya", { ...ctx, items: rows, price: () => 5 })
+    expect(card.sections[0].rows!.map(r => [r.chaos, r.high])).toEqual([[2, undefined], [900, undefined]])
+  })
   it('PoE 2: a unique poe.ninja doesn\'t price still compares by its data', () => {
     const p2 = JSON.parse(readFileSync(join(DATA, 'poe2/uniques.json'), 'utf8')).uniques
     const d = compareData(null, p2)
