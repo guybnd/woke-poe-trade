@@ -110,6 +110,13 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-steady.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/ui/"
+  ],
   "craft-uniques.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",

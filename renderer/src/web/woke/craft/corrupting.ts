@@ -1,5 +1,5 @@
-// What a corrupting currency can do to the item, as the window lists it: under
-// the held currency, and in a unique's Corruption section. Pure, both games.
+// What a corrupting currency can do to the item, as the window lists it: in the
+// two boxes on the right, and in a unique's Corruption section. Pure, both games.
 import type { Op } from './actions'
 import type { CraftGame } from './pool'
 import { pct, secondEnchants, vaalOutcomes, type CorruptShape, type SimItem } from './sim'
@@ -54,7 +54,7 @@ export function uniqueBlocks (i: SimItem, x: CorruptWith): CorruptBlock[] {
 }
 
 /** The held currency's: its outcomes, the chance of each and where that's from. */
-export interface HeldCorrupting { outcomes: CorruptOutcome[], badge: string, each: number, why: string }
+export interface HeldCorrupting { outcomes: CorruptOutcome[], badge: string, each: number, why: string, what: string }
 const BADGE: Partial<Record<Op, string>> = { architect: 'Architect', cultivate: 'Cultivation', sacrifice: 'Sacrifice' }
 export function heldCorrupting (op: Op | undefined, i: SimItem | null, x: CorruptWith): HeldCorrupting {
   // Once corrupted, a PoE 2 item lists what the Architect's Orb does.
@@ -64,6 +64,8 @@ export function heldCorrupting (op: Op | undefined, i: SimItem | null, x: Corrup
   return {
     outcomes,
     badge: BADGE[its] ?? 'Vaal',
+    // Whose outcomes these are, when not the held currency's own.
+    what: architect && op !== 'architect' ? "an Architect's Orb" : 'it',
     each: its === 'architect' ? 0.5 : 1 / outcomes.length,
     why: its === 'architect' ? 'GGG publishes no odds: guides give half and half.' : outcomes.length === 1 ? 'The only thing it can do.' : "Vaal outcome odds aren't published: each counts as equally likely."
   }
