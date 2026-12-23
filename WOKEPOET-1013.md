@@ -69,29 +69,58 @@ history:
       type groups, jackpot line at 18, negative bias moves the line, steps
       −4..+4?
     id: a-2026-12-21t16-07-05-963z
+  - type: activity
+    user: User
+    date: '2026-12-23T08:39:05.436Z'
+    comment: >-
+      Answered "Build the rare-score build bias as mocked: class + armour type
+      groups, jackpot line at 18, negative bias moves the line, steps −4..+4?":
+      Let me look first
+    id: a-2026-12-23t08-39-05-436z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:39:21.411Z'
+    comment: >-
+      Asked the user: After looking at the mock, build the rare-score build bias
+      as it is shown?
+    id: a-2026-12-23t08-39-21-411z
 swimlane: require-input
 needsAction: null
 promptReraised: 'require-input:Grooming'
 prompt:
   kind: decision
-  ask: >-
-    Build the rare-score build bias as mocked: class + armour type groups,
-    jackpot line at 18, negative bias moves the line, steps −4..+4?
-  why: Four design choices have to be settled before this can move to Todo.
-  recommendation: Go with the mock as it is. Changing any of these later is cheap.
+  ask: 'After looking at the mock, build the rare-score build bias as it is shown?'
+  why: The four design choices need your OK before it moves to Todo.
+  recommendation: >-
+    Build as mocked. Even with Talismans at −4, the Alpha Talisman still shows
+    because its unbiased score (19) clears the 18 line, while the weaker Jade
+    Talisman (10 → 6) hides.
   tldr: >-
-    The mock adds a "Lean towards your build" card to the Weights page, so you
-    can lower the score for classes you don't care about (e.g. Talismans) while
-    top drops still show. "As mocked" readies it for Todo. "Let me look" opens a
-    review of the mock first.
+    The mock shows a "Lean towards your build" card on the Weights page, with 12
+    test drops that re-score live as you change the bias. Approve to build it as
+    shown, or say what to change.
   options:
-    - As mocked
-    - Let me look first
-    - Backlog
+    - Build as mocked
+    - Change something (I'll say)
     - Not now
   raisedBy: orchestrator
-  raisedAt: '2026-12-21T16:07:05.963Z'
+  raisedAt: '2026-12-23T08:39:21.411Z'
   raisedAtStatus: Grooming
+  detail: >-
+    **Mock:** https://claude.ai/artifact/5ZU84JEqXjWcNQ6F9gwwW2
+
+
+    What it shows:
+
+    1. Groups by class plus armour defence type (str / dex / int / hybrids).
+
+    2. Jackpot line at 18 out of 21 unbiased: a rare at or above it always
+    shows.
+
+    3. A negative bias moves an item's score against the line, so it can hide
+    (only below the jackpot line).
+
+    4. Bias steps −4 / −2 / 0 / +2 / +4.
 promptAnswer: null
 ---
 > **TL;DR:** Let the Weights rare score lean towards your build. Each item class or slot gets a bias (e.g. Talismans −4, your armour type +3), filled in from PoB and changeable by hand. A jackpot floor means a rare that would be a top drop for anyone still shows, whatever the bias.

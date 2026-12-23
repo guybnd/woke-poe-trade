@@ -51,29 +51,48 @@ history:
       Asked the user: When the PoE 1 Loot tab moves to divines, convert your own
       steps at the day's rate rather than resetting them?
     id: a-2026-12-21t16-07-06-497z
-swimlane: require-input
+  - type: activity
+    user: User
+    date: '2026-12-23T08:38:55.633Z'
+    comment: >-
+      Answered "When the PoE 1 Loot tab moves to divines, convert your own steps
+      at the day's rate rather than resetting them?": leave them at c value no?
+    id: a-2026-12-23t08-38-55-633z
+  - type: comment
+    user: Agent
+    comment: >-
+      Guy's answer (2026-12-23): "leave them at c value no?" Decision: don't
+      reset or convert the user's own PoE 1 Loot tab steps, Min price and own
+      prices. They stay at the chaos values the user set. PoE 1 chaos hasn't
+      inflated, so nothing the user sees changes. Builder: if moving the PoE 1
+      tab to divines makes keeping chaos values awkward, put that on the PR
+      rather than resetting.
+    date: '2026-12-23T08:39:13.867Z'
+    selfAttested: true
+    pin: true
+    id: c-2026-12-23t08-39-13-867z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:39:14.375Z'
+    comment: >-
+      No longer waiting on the user: Guy answered: keep own PoE 1 steps at their
+      chaos values.
+    id: a-2026-12-23t08-39-14-375z
+swimlane: null
 needsAction: null
 promptReraised: 'require-input:Todo'
-prompt:
-  kind: decision
+prompt: null
+promptAnswer:
   ask: >-
     When the PoE 1 Loot tab moves to divines, convert your own steps at the
     day's rate rather than resetting them?
-  why: It decides whether your PoE 1 filter settings survive the switch.
-  recommendation: >-
-    B: convert them. PoE 1 chaos hasn't inflated, so a reset would only lose
-    your settings.
-  tldr: >-
-    PoE 2 resets to fresh divine defaults (your pick C). For PoE 1, B converts
-    your steps, Min price and own prices so nothing you see changes. A resets
-    them like PoE 2.
-  options:
-    - 'B: convert'
-    - 'A: reset'
-    - Not now
-  raisedBy: orchestrator
-  raisedAt: '2026-12-21T16:07:06.497Z'
-  raisedAtStatus: Todo
-promptAnswer: null
+  choice: leave them at c value no?
+  at: '2026-12-23T08:38:55.633Z'
+  passive: false
+  route: orchestrator
+  message: >-
+    The user answered the prompt on WOKEPOET-1078 ("When the PoE 1 Loot tab
+    moves to divines, convert your own steps at the day's rate rather than
+    resetting them?"): leave them at c value no?. Act on it.
 ---
 > **TL;DR:** The PoE 2 Loot tab moves to divines with fresh defaults (your pick C). PoE 1's Loot tab steps are in chaos, which barely drifts. When PoE 1 moves to divines too (pick poe1 A), should your own PoE 1 steps reset to new divine defaults, or be converted at the day's rate so nothing you see changes?

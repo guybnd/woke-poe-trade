@@ -10,7 +10,7 @@ tags:
   - ui
   - design
 createdBy: Agent
-updatedBy: Engine
+updatedBy: Agent
 type: spike
 history:
   - type: activity
@@ -421,46 +421,48 @@ history:
       temporary capture spec and fetched icons were removed from the worktree.
       WOKEPOET-1136 (cut-off "Merchant only" label) stays in Backlog.
     id: a-2026-12-23t08-38-09-678z
-prompt: null
-promptAnswer:
-  ask: >-
-    The problem numbers are now on the screenshots. Which price check redesign
-    do you want?
-  choice: archive this it was a test
-  at: '2026-12-23T08:37:55.261Z'
-  passive: false
-  decision: changes
-  route: operator
-  delivery: delivered
-  message: >-
-    **Artifact review: changes requested on revision 4** of "Price check
-    redesign: pick a direction (numbered screenshots)" on WOKEPOET-1135.
-
-
-    The user's picks (1):
-
-    - **t4** 1. Which layout? None, see my comment (their comment: keep as is.)
-
-
-    New notes (1):
-
-    - **t3** ("e row you point at" at `div:nth-of-type(6) > h3`): only if it s
-    selected. i dont want the layoout to jitter when i mouse through it
-
-
-    Read them with `get_artifact_feedback`. Answer each with
-    `reply_artifact_thread` (say what you changed, or why not), and when you
-    publish the next revision pass the ids you fixed as `publish_artifact`'s
-    `addresses`.
-
-
-    The user also said: archive this it was a test
-
-
-    When you revise the page, change only what the notes ask. Keep every in-page
-    choice (data-eh-decision) with the same question and option names, picked or
-    not: their picks so far carry over to it by name. Do not settle one for
-    them. Publish with a note saying what changed.
+  - type: comment
+    user: Orchestrator
+    date: '2026-12-23T08:40:09.627Z'
+    comment: >-
+      Engine note (not from the user): your checks passed (milestone
+      "verified"), but you parked 2 min ago without shipping, so no PR is open.
+      Do the SHIP step now: record the "verified" milestone if you have not,
+      commit any uncommitted work, then change_status to the ready status with
+      your completion summary. That opens the PR. If something stops you from
+      shipping, raise_prompt with what you need instead of ending your turn.
+    id: c-2026-12-23t08-40-09-627z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:40:09.543Z'
+    comment: >-
+      The Worker's checks passed but it parked without opening its PR; nudged it
+      to ship.
+    id: a-2026-12-23t08-40-09-543z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:40:17.448Z'
+    comment: >-
+      Asked the user: Archive WOKEPOET-1135 (and WOKEPOET-1136)? There is
+      nothing to ship.
+    id: a-2026-12-23t08-40-17-448z
+prompt:
+  kind: stuck
+  ask: Archive WOKEPOET-1135 (and WOKEPOET-1136)? There is nothing to ship.
+  why: >-
+    It is a design-only spike with no code diff, and my archive tool is blocked,
+    so I can't do it myself.
+  recommendation: Archive both from the board.
+  tldr: >-
+    The branch has no commits and no changes, so no PR can open. You said this
+    ticket was a test; archiving it from the board closes it.
+  options:
+    - I archived it
+    - Keep it open
+  raisedBy: operator
+  raisedAt: '2026-12-23T08:40:17.448Z'
+  raisedAtStatus: Grooming
+promptAnswer: null
 operatorSpendBaseUSD: 0
 operator:
   sessionId: 9de577b5-df09-43a0-a364-7dcfa4818871
@@ -515,12 +517,12 @@ milestone:
   at: '2026-12-21T16:22:46.892Z'
 needsAction: null
 tokenMetadata:
-  inputTokens: 6407199
-  outputTokens: 38315
-  costUSD: 2.74695
+  inputTokens: 7016719
+  outputTokens: 39030
+  costUSD: 2.820648
   costIsEstimated: true
-  cacheReadTokens: 6008096
-  cacheCreationTokens: 399015
+  cacheReadTokens: 6616178
+  cacheCreationTokens: 400447
 proposalBrief:
   tldr: >-
     Numbers 1-5 now mark each problem on today's screenshots, on the same dark
