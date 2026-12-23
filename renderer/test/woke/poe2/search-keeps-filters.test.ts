@@ -31,6 +31,10 @@ afterAll(() => { usePoe2PriceRows(null); Data.useGameData('poe1') })
 
 const names = (req: any): string[] => Object.values<any>(req.query.filters ?? {}).flatMap(g => Object.keys(g.filters))
 
+// Hidden "not foulborn, not vestigial, not split" on PoE 1's searches: PoE 2 has
+// none of the three. "Chaos or Divine" searches any currency there.
+const NOT_IN_POE2 = new Set(['foulborn_item', 'vestigial', 'split', 'price'])
+
 it.each([['as it opens', false], ['with everything ticked', true]])('every PoE 2 item, %s, keeps all its filters', (_how, all) => {
   const lost: Record<string, string[]> = {}
   // An outdated tablet the reader doesn't know.
@@ -42,8 +46,7 @@ it.each([['as it opens', false], ['with everything ticked', true]])('every PoE 2
       }
       const req = createTradeRequest(preset.filters, preset.stats)
       const kept = names(toPoe2Request(req))
-      // "Chaos or Divine" has no PoE 2 match and searches any currency.
-      for (const n of names(req)) if (n !== 'price' && !kept.includes(n) && !lost[n]?.includes(file)) (lost[n] ??= []).push(file)
+      for (const n of names(req)) if (!NOT_IN_POE2.has(n) && !kept.includes(n) && !lost[n]?.includes(file)) (lost[n] ??= []).push(file)
     }
   }
   expect(lost).toEqual({})
