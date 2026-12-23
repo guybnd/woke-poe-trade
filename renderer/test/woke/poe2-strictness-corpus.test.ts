@@ -38,7 +38,7 @@ const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // Set 2026-12-23, when this file moved from the retired PoE 2 editor's filter (10,143)
 // to the one players get since PR 1485.
 // 21,818 to 21,821 on purpose: Guy's own weights (2026-12-23) hide a plain
-// white rank 1 crown at Soft, which the reference filter shows.
+// white Divine Crown at Soft, which the reference filter shows.
 const GAP_BUDGET = 21821
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
