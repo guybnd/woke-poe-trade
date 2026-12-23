@@ -25,12 +25,12 @@ IMAGE=woke-runner
 # the jobs that only decide or add up, so those never wait behind tests. One big
 # one: the machine's 30 GB are often nearly full of other projects' work.
 RUNNERS=(
-  "woke-devbox-1 woke-devbox 0-7 5g"
+  "woke-devbox-1 woke-devbox 0-7 6g"
   "woke-devbox-small woke-devbox-small 8-9 1g"
 )
 # All of them together, whatever each is allowed.
 SLICE=wokerunner.slice
-SLICE_MAX=6G
+SLICE_MAX=7G
 # Their own docker network, apart from the machine's other containers.
 NET=woke-runner
 
@@ -48,7 +48,7 @@ build () {
 }
 
 slice () {
-  printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=0\nCPUWeight=20\nIOWeight=20\n' $SLICE_MAX | sudo tee /etc/systemd/system/$SLICE > /dev/null
+  printf '[Slice]\nMemoryMax=%s\nMemorySwapMax=0\nCPUWeight=100\nIOWeight=50\n' $SLICE_MAX | sudo tee /etc/systemd/system/$SLICE > /dev/null
   sudo systemctl daemon-reload
 }
 

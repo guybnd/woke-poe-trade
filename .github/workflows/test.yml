@@ -351,6 +351,8 @@ jobs:
       working-directory: ./renderer
       env:
         SCOPE: ${{ needs.changes.outputs.unitFiles }}
+        # The devbox runner has 8 CPUs but 6 GB, shared with lint and the type checks.
+        VITEST_MAX_FORKS: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '5' || '' }}
         # The loot filter guard's pairs and random mixes: master, or a full run by hand.
         WOKE_FULL_GUARD: ${{ (github.event_name == 'push' || inputs.full || github.ref_name == 'master') && '1' || '' }}
     # Runs even when the unit tests failed, so one run shows every problem.
