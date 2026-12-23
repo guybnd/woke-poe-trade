@@ -169,14 +169,16 @@ export function clearDocs (fakeApp: FakeApp) {
   fs.rmSync(path.join(fakeApp.opts.userData, 'woke-docs'), { recursive: true, force: true })
 }
 
+// One time for the whole worker: its fake app keeps the sales it read in an
+// earlier test, so a new time per test would add each of them again.
+const SALES_NOW = Date.now()
 export async function showcaseSite (fakeApp: FakeApp) {
   const state = { after: false }
-  const now = Date.now()
   fakeApp.site.reply = (url) => {
     const u = new URL(url)
     if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
     if (u.pathname === '/character-window/get-stash-items') return { status: 200, body: u.searchParams.get('tabIndex') === '0' ? tabList(state.after) : tabDump(state.after) }
-    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales(now) }
+    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales(SALES_NOW) }
     return null
   }
   return state

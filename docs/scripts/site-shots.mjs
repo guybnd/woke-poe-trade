@@ -43,7 +43,10 @@ export function cropBox (def, boxes, W = 1920, H = 1080) {
     const y1 = Math.min(H, Math.max(...on.map(o => o.y + o.h)) - b)
     return [x0, y0, x1 - x0, Math.min(y1 - y0, def.maxHeight ?? Infinity)]
   }
-  if (CHECK[def.crop]) return [...CHECK[def.crop]]
+  if (CHECK[def.crop]) {
+    const [x, y, w, h] = CHECK[def.crop]
+    return [x, y, w, Math.min(h, def.maxHeight ?? h)]
+  }
   if (Array.isArray(def.crop)) return [...def.crop]
   const kinds = (def.crop ?? '').split(/[\s,]+/).filter(Boolean)
   const on = kinds.length

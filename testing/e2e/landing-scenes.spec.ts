@@ -572,6 +572,8 @@ test('poe2: the Genesis Tree\'s mods for a ring', async ({ overlay }) => {
     if (!await row.isVisible()) await pool.locator('[data-craft-fold]').first().click()
     await expect(row).toBeVisible()
   }
+  // The list scrolls on its own: its Genesis mods at the top.
+  await pools.first().evaluate(el => el.scrollIntoView({ block: 'start' }))
   await away(overlay)
   await overlay.page.waitForTimeout(600)
   await overlay.snap('poe2 genesis tree mods')
@@ -828,8 +830,12 @@ for (const game of GAMES) {
     await expect(win.locator('[data-craft]')).toBeVisible(SLOW)
     let steps = 1
     for (const orb of ['transmute', 'aug', 'regal', 'exalt', 'exalt']) {
-      await win.locator(`[data-craft-action="${orb}"]`).click()
       const use = win.locator('[data-craft-use]').first()
+      const pick = win.locator(`[data-craft-action="${orb}"]`)
+      await pick.click()
+      // A click on the orb already held lets it go.
+      await overlay.page.waitForTimeout(300)
+      if (!await use.isVisible()) await pick.click()
       // A Transmutation can give both mods: nothing left to augment.
       if (orb === 'aug' && await use.isDisabled()) continue
       await use.click()
