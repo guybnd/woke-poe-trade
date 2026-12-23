@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{Game, GameData};
-use woke_filter_ui::nav::{Loot, Tab};
+use woke_filter_ui::nav::{Gear, Loot, Tab};
 use woke_filter_ui::{Disk, Editor, Filter, Market, SIZE};
 use woke_loot::Str;
 use woke_loot::cats::Kind;
@@ -49,7 +49,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), Right(f32, f32), Set(fn(&mut Config)) }
+enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -102,6 +102,15 @@ fn some_edits(c: &mut Config) {
     for (name, e) in [("Orb of Chance", set(Some(4), None, None)), ("Scroll of Wisdom", set(Some(0), None, None)), ("Orb of Alchemy", set(None, Some(2), None)), ("Orb of Transmutation", set(None, None, Some(10.)))] { edits.items.insert(name.into(), e); }
     edits.off_by.insert("currency".into(), vec![1]);
 }
+/// The pages of gear, flasks and levelling, after ONE in both games.
+const GEAR: &[Shot] = &[
+    ("gear", &[OnGear(Gear::Rares), Hover(5., 400.)]),
+    ("ranks", &[OnGear(Gear::Ranks)]),
+    ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
+    ("levelling-more", &[Wheel(600., 500., 900.)]),
+];
+const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
+const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -123,7 +132,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | Find(_) | Set(_) => {}
+        Go(..) | OnGear(_) | Find(_) | Set(_) => {}
     }
 }
 
@@ -149,7 +158,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for poe2 in [false, true] {
+            for (poe2, own) in [(false, GEAR1), (true, GEAR2)] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
@@ -168,12 +177,13 @@ fn main() {
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
                 settled(cx).await;
-                for (name, steps) in ONE.iter().chain(RULES).filter(|s| s.0.contains(&only)) {
+                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(own).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
                             match *s {
                                 Go(tab, page) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.search("".into(), cx); if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) } }),
+                                OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
                                 Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
                                 s => mouse(w, cx, s),

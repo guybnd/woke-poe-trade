@@ -93,6 +93,19 @@ impl Weapons {
             Archetype::Minion => list(&["Wands", "Sceptres", "Rune Daggers", "Staves"], &["Wands", "Sceptres", "Staves"]),
         }
     }
+    /// One class flipped. A list that is a build type's goes back to that type;
+    /// your build's own goes back to following it.
+    pub fn toggle(&mut self, cx: &Ctx, build: &[Str], class: &str) {
+        let all = build_rules::weapon_classes(cx);
+        let start = self.classes_for(cx, build).unwrap_or_else(|| all.to_vec());
+        let picked: Vec<Str> = all.iter().filter(|c| start.contains(c) != (*c == class)).cloned().collect();
+        let same = |list: &[Str]| list.len() == picked.len() && list.iter().all(|c| picked.contains(c));
+        let builds: Vec<Str> = all.iter().filter(|c| build.contains(c)).cloned().collect();
+        let of = |a: Archetype| Weapons { archetype: a, ..self.clone() }.classes_for(cx, &[]).unwrap_or_default();
+        let like = if !build.is_empty() && same(&builds) { Some(Archetype::Auto) } else { [Archetype::Caster, Archetype::Melee, Archetype::Bow, Archetype::Minion].into_iter().find(|a| same(&of(*a))) };
+        self.classes = if like.is_some() { vec![] } else { picked };
+        self.archetype = like.unwrap_or(Archetype::Custom);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

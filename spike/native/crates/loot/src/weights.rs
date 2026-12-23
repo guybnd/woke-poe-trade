@@ -3,7 +3,7 @@
 
 use crate::doc::{Action, Block, Cond, Doc, Visibility};
 use crate::id_mods::{IdGroup, count_conds, minimal_counts};
-use crate::weight_settings::{BaseMode, Channel, Look, Mult, RANKS, TYPE, Weights, Wk, Wk::*, loud_default, pts};
+use crate::weight_settings::{BaseMode, Channel, Look, Mult, RANKS, TYPE, Weights, Looks, Wk, Wk::*, loud_default, pts};
 use crate::{Ctx, Str, act, cond, js, l, tables_gen as t};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -54,6 +54,8 @@ fn top_actions(step: Step) -> Vec<Action> {
     a.push(act!("MinimapIcon", "0", "Red", "Hexagon"));
     a
 }
+
+pub mod score;
 
 struct Ilvl {
     i68: i64,

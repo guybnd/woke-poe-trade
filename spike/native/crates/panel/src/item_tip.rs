@@ -370,6 +370,8 @@ pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Ve
             "currency" => (CURRENCY, 0xaa9e82),
             "unique" => (if poe2 { c(0xcf7745) } else { UNIQUE }, 0xaf6025),
             "gem" => (GEM, 0x1ba29b),
+            "rare" => (if poe2 { c(0xeedc99) } else { RARE }, 0xffff77),
+            "magic" => (MAGIC, 0x8888ff),
             _ => (NORMAL, 0xc8c8c8),
         };
         (look.frame, look.name, look.edge) = (frame, color, edge);
