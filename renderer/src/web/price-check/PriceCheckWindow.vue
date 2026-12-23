@@ -5,7 +5,8 @@
     :data-price-pinned="pinned ? '' : undefined"
     class="flex grow h-full pointer-events-none" :class="{
     'flex-row': clickPosition === 'stash',
-    'flex-row-reverse': clickPosition === 'inventory'
+    'flex-row-reverse': clickPosition === 'inventory',
+    [$style.warmDraw]: warmDraw && config.wmWants !== 'show'
   }">
     <instant-ninja-card v-if="instant && item?.isOk()" :key="instantKey" :item="item.value" :at="instant"
       :active="config.wmWants === 'show'" :again-keys="config.hotkey && !advancedCheck ? `${config.hotkeyHold} + ${config.hotkey}` : null"
@@ -290,7 +291,7 @@ export default defineComponent({
       advancedCheck.value = e.focusOverlay
       liveCheck.value = e.live === true || again
 
-      warming.value = false
+      warming.value = warmDraw.value = false
       item.value = parsed
         .andThen(item => (
           (item.category === ItemCategory.Sentinel && item.rarity !== ItemRarity.Unique))
@@ -311,21 +312,26 @@ export default defineComponent({
     })
 
     // woke: the first check of a session is as quick as the next ones: once the overlay has
-    // settled, the hidden window draws a sample item (warm-check.ts). It isn't a check:
+    // settled, the hidden window draws a few sample items (warm-check.ts). They aren't checks:
     // no search, no website asked, nothing to reopen.
     const warming = shallowRef(false)
+    // Laid out unseen while they draw: a window that isn't laid out leaves the styles, fonts
+    // and pictures for the first real check.
+    const warmDraw = shallowRef(false)
     let warmStop: (() => void) | null = null
     let warmTimer: ReturnType<typeof setTimeout> | undefined
-    function warmUp () {
-      whenIdle(() => {
-        if (item.value != null || props.config.wmWants === 'show' || AppConfig().language !== 'en') return
-        import('./warm-check').then(({ warmItem }) => {
-          const sample = warmItem(questGame)
-          if (!sample || item.value != null || props.config.wmWants === 'show') return
-          warming.value = true
-          item.value = ok(sample)
-        }).catch(() => {})
-      })
+    // A real check came first (or is up): nothing left to ready.
+    const warmOver = () => props.config.wmWants === 'show' || (item.value != null && !warming.value)
+    async function warmUp () {
+      if (warmOver() || AppConfig().language !== 'en') return
+      const { warmItems, warmPause } = await import('./warm-check')
+      for (const sample of warmItems(questGame)) {
+        if (warmOver()) return
+        warming.value = warmDraw.value = true
+        item.value = ok(sample())
+        await warmPause(pieceEl)
+      }
+      warmDraw.value = false
     }
 
     // woke: CheckedItem couldn't build the item's rows: the error box with the
@@ -450,7 +456,7 @@ export default defineComponent({
     warmStop = watch(() => leagues.selectedId.value, (id) => {
       if (!id) return
       nextTick(() => { warmStop?.(); warmStop = null })
-      warmTimer = setTimeout(warmUp, WARM_AFTER_MS)
+      warmTimer = setTimeout(() => { whenIdle(() => { warmUp().catch(() => { warmDraw.value = false }) }) }, WARM_AFTER_MS)
     }, { immediate: true })
     onUnmounted(() => { clearTimeout(warmTimer) })
     // woke: the league's short name ("Conquerors"), the full one on hover.
@@ -832,6 +838,7 @@ export default defineComponent({
       questName,
       questGame,
       warming,
+      warmDraw,
       leagues
     }
   }
@@ -842,6 +849,9 @@ export default defineComponent({
 .movable :global([data-price-title-text]) { cursor: move; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
+/* The warm-up (warmUp): laid out over the widget's display: none, never seen or clicked. */
+.warmDraw { display: flex !important; opacity: 0 !important; }
+.warmDraw, .warmDraw * { visibility: hidden !important; pointer-events: none !important; }
 /* Mid-drag shift of the side cards (startMove). */
 .dragSide { translate: var(--w-drag-side, none); }
 .pin { opacity: .6; }

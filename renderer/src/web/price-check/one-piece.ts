@@ -36,8 +36,13 @@ function boxesOf (root: HTMLElement): { key: string, tall: boolean } {
   return { key, tall }
 }
 
-function picturesRead (root: HTMLElement): boolean {
-  for (const img of root.getElementsByTagName('img')) if (!img.complete) return false
+/** Every picture in view is in. The ones further down a list load as you scroll. */
+export function picturesRead (root: HTMLElement): boolean {
+  for (const img of root.getElementsByTagName('img')) {
+    if (img.complete) continue
+    const r = img.getBoundingClientRect()
+    if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) return false
+  }
   return true
 }
 
