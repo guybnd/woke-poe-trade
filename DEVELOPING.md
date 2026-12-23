@@ -138,11 +138,10 @@ start it again (`woke-check -Rerun`), and the next run picks GitHub's runners.
 ## Runners on the devbox
 
 `scripts/devbox-runner/devbox-runner.sh` keeps GitHub Actions runners on the
-devbox (Linux): one that takes test jobs (label `woke-devbox`, 8 CPUs and 5 GB)
+devbox (Linux): one that takes test jobs (label `woke-devbox`, 8 CPUs and 6 GB)
 and a small one (`woke-devbox-small`) for the jobs that only decide or add
-up. Together they never get more than 6 GB, other work on the machine gets the
-CPU first, and a test job waits up to 10 minutes while less than 4 GB are free. They start with the
-machine.
+up. Together they never get more than 7 GB, and a test job waits up to 10
+minutes while the machine has less than 4 GB free. They start with the machine.
 
 The repo variable `WOKE_DEVBOX` says who gets the owner's runs of the Tests
 workflow. `devbox-runner.sh use <mode>` sets it, and `gh variable set
@@ -151,7 +150,7 @@ WOKE_DEVBOX` does the same from any machine:
 | `WOKE_DEVBOX` | |
 | --- | --- |
 | `off` | GitHub's machines |
-| `spill` | the devbox, or GitHub's machines while another run's tests are on it |
+| `spill` | the devbox takes the unit, website and small jobs, GitHub's machines the e2e and performance ones, and everything while another run's tests are on the devbox |
 | `always` | the devbox only; runs wait for each other |
 
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.
