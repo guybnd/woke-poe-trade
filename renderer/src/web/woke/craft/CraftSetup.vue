@@ -2,17 +2,20 @@
   <!-- The item's own controls in one strip (Guy, 17 Dec, polish picks): type and
        base, rarity as three words, item level on a ticked slider, quality, reset. -->
   <div :class="$style.strip" data-craft-setup data-layout-ok="the setup strip folds its groups (item, rarity, level, quality) onto a second line in a narrow window, by design">
-    <CraftItemPick :game="game" :bases="bases" :base="item.base" @pick="b => emit('base', b)" />
+    <CraftItemPick v-if="item.rarity !== 'unique'" :game="game" :bases="bases" :base="item.base" @pick="b => emit('base', b)" />
+    <span v-else :class="$style.lab">Make it</span>
     <!-- Rarity (pick B): three plain words, the item's own lit in its colour. -->
     <span :class="$style.rarity" role="group" aria-label="Rarity">
       <button
         v-for="r in RARITIES" :key="r"
         :class="[$style.rword, $style[r], { [$style.rOn]: item.rarity === r }]"
-        :disabled="item.rarity === 'unique' || item.corrupted"
+        :disabled="!canReset"
+        :title="resetTitle(r)"
         :aria-pressed="item.rarity === r"
         :data-craft-rarity="r"
         @click="emit('rarity', r)">{{ r[0].toUpperCase() + r.slice(1) }}</button>
     </span>
+    <template v-if="item.rarity !== 'unique'">
     <span :class="$style.dot">·</span>
     <span :class="$style.lab">ilvl</span>
     <input class="w-input" :class="$style.num" type="number" min="1" :max="MAX_LEVEL" :value="shown" title="Type a level, or scroll over it (Shift: 5 at a time)" data-craft-ilvl @change="level(($event.target as HTMLInputElement).value)" @wheel.prevent="wheel">
@@ -38,7 +41,9 @@
       </span>
       <button v-for="n in [0, 20]" :key="n" class="w-chip" :class="{ on: item.quality === n }" :data-craft-quality-set="n" @click="quality(n)">{{ n }}</button>
     </template>
-    <button class="w-icon-btn" :class="$style.reset" :disabled="item.corrupted || item.rarity === 'unique' || (item.rarity === 'normal' && !item.mods.some(m => !m.fractured))" title="Back to white: takes every mod off but fractured ones, as an Orb of Scouring" aria-label="Back to white" data-craft-white @click="emit('white')"><i class="fas fa-eraser" /></button>
+    </template>
+    <button class="w-btn" :class="$style.reset" :disabled="!item.corrupted" title="Takes the corruption off, with what it added" data-craft-uncorrupt @click="emit('uncorrupt')">Uncorrupt</button>
+    <button class="w-icon-btn" :disabled="!canReset || (item.rarity === 'normal' && !item.corrupted && !item.mods.some(m => !m.fractured))" title="Back to white: takes every mod off but fractured ones, and any corruption" aria-label="Back to white" data-craft-white @click="emit('white')"><i class="fas fa-eraser" /></button>
   </div>
 </template>
 
@@ -56,14 +61,25 @@ const props = defineProps<{
   // Weapons and armour: quality changes the card's numbers, so it shows.
   hasQuality?: boolean
   // The tiers that open above one item level up to another, for a tick's tooltip.
+  // Its white base is known: any rarity can be set, from a unique too.
+  canReset: boolean
   opens?: (lo: number, hi: number) => Array<{ tier: number, text: string }>
 }>()
-const emit = defineEmits<{ base: [CraftBase], level: [number], rarity: [Rarity], white: [], quality: [number] }>()
+const emit = defineEmits<{ base: [CraftBase], level: [number], rarity: [Rarity], white: [], uncorrupt: [], quality: [number] }>()
 
 const MAX_LEVEL = 100
 const MAX_Q = 30
 const QUICK = [68, 75, 82, 84, 86]
 const RARITIES: Rarity[] = ['normal', 'magic', 'rare']
+
+// From anything (Guy, 24 Dec): what a click changes besides the rarity, on hover.
+function resetTitle (r: Rarity) {
+  const i = props.item
+  if (r === i.rarity) return undefined
+  const name = r[0].toUpperCase() + r.slice(1)
+  if (i.rarity === 'unique') return `Its base as a ${name} item, with no mods`
+  return i.corrupted ? `Make it ${name}, uncorrupted` : undefined
+}
 
 function level (v: string | number) {
   clearTimeout(rest)

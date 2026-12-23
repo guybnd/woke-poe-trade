@@ -8,6 +8,7 @@ import type { CraftItem, ItemMod } from './item'
 import { keptMods, metamodsOf, sidesText } from './metamods'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { essenceAsMod, familyParts, itemLineWording, sidesOf, template } from './pool'
+import type { ImplicitRoll } from './implicits'
 import { cultivate, sacrifice, type SpecialData } from './special'
 
 export type Random = () => number
@@ -21,6 +22,9 @@ export interface SimItem extends CraftItem {
   // Runes the copy already had: their lines (sockets with them count as full).
   runeLines: string[]
   sockets: number
+  // Its implicits where Craft changed them (a PoE 1 Vaal Orb's, or the base's own
+  // once uncorrupted); left out, the copy's.
+  implicits?: string[]
   // Corrupted enchantment added by a Vaal Orb here.
   enchant: string | null
   // A second one, from an Architect's Orb (PoE 2).
@@ -196,6 +200,8 @@ export interface PressResult { item: SimItem, note: string, odds: string }
 /** One press of `action` on the item: a real result, drawn at random. null when it can't be used. */
 export interface PressExtra {
   corruptions?: string[]
+  // The implicits it can give (PoE 1), with their chances.
+  implicits?: ImplicitRoll[]
   game: 'poe1' | 'poe2'
   socketable?: boolean
   // The Vaal Orb's outcomes for this item (corruptShape).
@@ -447,7 +453,7 @@ export function corruptShape (itemClass: string, rarity: string, hasRunes: boole
 }
 
 /** The Vaal Orb's outcomes, as the window lists them. Their odds aren't published. */
-export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape | boolean = true): Array<{ id: string, label: string, list?: string[] }> {
+export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape | boolean = true, implicits: ImplicitRoll[] = []): Array<{ id: string, label: string, list?: string[], chances?: number[] }> {
   if (game === 'poe2') {
     const sh: CorruptShape = typeof shape === 'boolean' ? { socketable: shape, qualityUp: false, unique: false } : shape
     return [
@@ -464,15 +470,15 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
   }
   return [
     { id: 'none', label: 'No change: only Corrupted' },
-    { id: 'implicit', label: 'Gains a corrupted implicit (the list is not in our data)' },
+    { id: 'implicit', label: 'Gains a corrupted implicit, in place of its own', ...(implicits.length ? { list: implicits.map(x => x.text), chances: implicits.map(x => x.chance) } : {}) },
     ...(typeof shape === 'object' && shape.socketless ? [] : [{ id: 'sockets', label: 'Sockets and links reroll' }]),
     { id: 'brick', label: 'Rerolled as a rare with new modifiers' }
   ]
 }
 
 /** Those it can really give: no enchantment where the class has none in the data. */
-export const vaalOutcomes = (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape) =>
-  corruptOutcomes(game, enchants, shape).filter(o => o.id !== 'enchant' || o.list?.length)
+export const vaalOutcomes = (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape, implicits: ImplicitRoll[] = []) =>
+  corruptOutcomes(game, enchants, shape, implicits).filter(o => o.id !== 'enchant' || o.list?.length)
 
 /** The corruption enchantments an Architect's Orb can still give: not the one
  *  the item has, whatever it rolled ("45% increased X" is "(40-50)% increased X"). */
@@ -508,7 +514,7 @@ export function multiplied (m: ItemMod, k: number): ItemMod {
 function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra): PressResult {
   const odds = 'Which outcome: not published, each taken as equally likely'
   const shape = extra.shape ?? { socketable: extra.socketable ?? true, qualityUp: false, unique: item.rarity === 'unique' }
-  const o = one(vaalOutcomes(extra.game, extra.corruptions ?? [], shape), rnd)
+  const o = one(vaalOutcomes(extra.game, extra.corruptions ?? [], shape, extra.implicits), rnd)
   const done: SimItem = { ...item, corrupted: true }
   switch (o.id) {
     case 'enchant':
@@ -553,8 +559,12 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
       }
       return { item: { ...next, corrupted: true }, note: `Corrupted: rerolled as a rare${keptNote(item)}`, odds }
     }
-    case 'implicit':
-      return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }
+    case 'implicit': {
+      const got = weighted((extra.implicits ?? []).map(x => ({ x, w: x.chance })), rnd)
+      if (!got) return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }
+      const lines = got.text.split('\n').map(l => rollText(l, rnd))
+      return { item: { ...done, implicits: lines }, note: `Corrupted: its implicit became ${lines.join(' / ')}`, odds: `${odds} · this implicit: ${pct(got.chance)}` }
+    }
     case 'sockets':
       return { item: done, note: 'Corrupted: sockets and links rerolled', odds }
   }
@@ -686,6 +696,9 @@ export function socket (item: SimItem, rune: { name: string, effect: { extra?: P
   const extraSlots = x ? { prefix: (item.extraSlots?.prefix ?? 0) + (x.prefix ?? 0), suffix: (item.extraSlots?.suffix ?? 0) + (x.suffix ?? 0) } : item.extraSlots
   return { ...item, runes: [...item.runes, rune.name], extraSlots }
 }
+
+/** Whether this class of PoE 2 gear has augment sockets at all. */
+export const canSocket = (itemClass: string) => !NO_SOCKET.test(itemClass) && !/^(?:Life Flasks|Mana Flasks|Flasks|Charms)$/.test(itemClass)
 
 /** Free rune sockets. A copy with rune lines has its sockets full: it doesn't say which runes, or how many. */
 export const freeSockets = (item: SimItem) => item.runeLines.length ? 0 : Math.max(0, item.sockets - item.runes.length)

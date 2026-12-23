@@ -117,7 +117,8 @@ for (const [game, fixture, mods] of [
       await win.locator('[data-craft-mod-search]').fill('')
     } else {
       await expect(right).toContainText('Corrupted implicits')
-      await expect(right.locator('[data-craft-list-none]')).toContainText("isn't in our data")
+      // Every one the item can get, each with its chance (Guy, 24 Dec).
+      await expect(right.locator('[data-craft-enchant-chance]').first()).toHaveText(/%$/, SLOW)
     }
     await expect(win.locator('[data-craft-left] [data-craft-corrupt]')).toHaveCount(0)
     await overlay.snap(`craft-steady-vaal-${game}`)

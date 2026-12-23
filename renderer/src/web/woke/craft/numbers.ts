@@ -29,11 +29,15 @@ export const statLines = (i: SimItem, runes: readonly Rune[], more: { transform?
   ]
 }
 
-/** Damage or defences with these lines, at the item's quality now (a Vaal Orb can raise it). */
-export const numbersOf = (i: SimItem, b: BaseNumbers, lines: string[]) => ({
-  weapon: b.weapon && weaponWith({ ...b.weapon, quality: i.quality }, lines),
-  defence: b.defence && defenceWith({ ...b.defence, quality: i.quality }, lines)
-})
+/** Damage or defences with these lines, at the item's quality now (a Vaal Orb can
+ *  raise it), and with its own implicits where Craft changed them. */
+export const numbersOf = (i: SimItem, b: BaseNumbers, lines: string[]) => {
+  const now = { quality: i.quality, ...(i.implicits ? { fixed: i.implicits.map(cleanLine) } : {}) }
+  return {
+    weapon: b.weapon && weaponWith({ ...b.weapon, ...now }, lines),
+    defence: b.defence && defenceWith({ ...b.defence, ...now }, lines)
+  }
+}
 
 /** The base item's own numbers, no mods and no quality: shown before the total (Guy, 17 Dec). */
 export const bareNumbers = (b: BaseNumbers) => ({

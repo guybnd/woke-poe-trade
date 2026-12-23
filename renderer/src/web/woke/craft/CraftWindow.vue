@@ -17,7 +17,7 @@
 
     <div v-if="item" :class="$style.page" @contextmenu.prevent="letGo">
       <!-- The item's own controls: type, base, item level, rarity, back to white -->
-      <CraftSetup v-if="bases.length && item.rarity !== 'unique'" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :opens="opensAt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
+      <CraftSetup v-if="bases.length" :game="game" :item="item" :bases="bases" :has-quality="hasQuality" :can-reset="!!cleanItem" :opens="opensAt" @uncorrupt="uncorrupt" @base="setBase" @level="setLevel" @rarity="setRarity" @white="toWhite" @quality="setQuality" />
       <div :class="$style.layout" :style="config.leftW ? { '--left-w': `max(${LEFT_MIN}px, min(${config.leftW}px, 100% - ${MAIN_MIN}px - 6rem))` } : undefined">
         <CraftRail
           :orbs="rail" :essences="essenceList.length ? { icon: essenceIcon, on: !!essence, open: essencesOpen } : null"
@@ -261,10 +261,10 @@
                     <CraftGroupHead fold="x|suffix|blood" tone="#d0605a" title="Bloodforged" :count="bloodRows.length"><span :class="css.headNote">{{ heldVial ? `from ${heldVial}, each as likely` : 'from a Bloodmark at the Reforging Bench' }}</span></CraftGroupHead>
                     <div
                       v-for="b in bloodRows" :key="b.text"
-                      :class="[css.row, { [css.dimRow]: heldVial && !b.vials.includes(heldVial), [css.pickRow]: free.suffix > 0 && !item.corrupted }]"
-                      :title="free.suffix > 0 && !item.corrupted ? 'Click to add it to the item (fractured, as the bench makes it)' : undefined"
+                      :class="[css.row, { [css.dimRow]: heldVial && !b.vials.includes(heldVial), [css.pickRow]: roomFor('suffix') }]"
+                      :title="roomFor('suffix') ? 'Click to add it to the item (fractured, as the bench makes it)' : undefined"
                       data-craft-blood
-                      @click="free.suffix > 0 && !item.corrupted && addBlood(b.text)">
+                      @click="roomFor('suffix') && addBlood(b.text)">
                       <span :class="$style.vials"><span v-for="v in b.vials" :key="v" v-item-tip="{ name: v }" :class="$style.vial" :data-craft-vial="v"><WIcon :item="v" size="sm" fallback="fas fa-tint" title="" /></span></span>
                       <span :class="css.rowText"><span v-for="(t, j) in b.text.split('\n')" :key="j" class="block"><CraftText :text="t" /></span></span>
                       <span class="w-num" :class="[css.chance, heldVial && b.vials.includes(heldVial) && $style.pill]">{{ heldVial && b.vials.includes(heldVial) ? pct(1 / bloodRows.filter(x => x.vials.includes(heldVial!)).length) : '' }}</span>
@@ -276,7 +276,7 @@
             </template>
           </div>
           <CraftRolls v-if="stacked" :stats="divineStats" :rolls="rolls" />
-          <CraftSockets v-if="game === 'poe2' && item.sockets" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" />
+          <CraftSockets v-if="game === 'poe2' && (item.sockets || (runes.length && canSocket(item.itemClass)))" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" @sockets="by => push(socketStep(item!, by))" @unsocket="takeRune" @empty="push(emptySocketsStep(item!))" />
           <!-- A unique in one view (Guy, 20 Dec, pick A): Implicits, Rolls, Socketed, then what corrupting it can do;
                a corrupting orb in hand lights its own part. -->
           <div v-if="stacked && corruptBlocks.length" :class="[css.side, isShut('vaal') && css.shut]" data-craft-unique-vaal>
@@ -330,10 +330,10 @@ import type { CraftPress } from './early'
 import { loadCraftModFile, template, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen, type ModPool } from './pool'
 import { poe1KindOf, gameClassOf, type ItemMod, type KindOf, type Rarity } from './item'
 import type { SpecialData } from './special'
-import { addsOf, essenceOutcome, outcomeOf, slotUse, type Outcome } from './engine'
+import { addsOf, essenceOutcome, outcomeOf, rarityFor, slotUse, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
 import { keptMods } from './metamods'
-import { anointStep, press as pressOrb, reforge, markLabel, pct, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, lordOf, corruptShape, transformLine, type ForgeData, type SimItem, type Step } from './sim'
+import { anointStep, press as pressOrb, reforge, markLabel, pct, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, lordOf, corruptShape, canSocket, transformLine, type ForgeData, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, essenceRowOpen, tierLabel, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { lockText, lockMark, clashesOf, sideChanceOf, barWidth } from './row-marks'
 import { cleanLine, implicitLines } from './weapon'
@@ -358,11 +358,12 @@ import CraftTiers from './CraftTiers.vue'
 import CraftSockets from './CraftSockets.vue'
 import { ANOINT_CLASS, anointRefusal, type AnointRecipe } from './anoint'
 import type { EmotionFile, EmotionRow } from './poe2/emotions'
-import { loadBaseStats, loadCorruption, loadEmotions, loadForgemarks, loadSpecial } from './data-files'
+import { implicitsFor, type ImplicitFile } from './implicits'
+import { loadBaseStats, loadCorruption, loadEmotions, loadForgemarks, loadImplicits, loadSpecial } from './data-files'
 import { craftBases, baseCopy, type CraftBase, type StatsOf } from './setup'
 import { readCopy, type BaseCtx } from './read'
 import { useSteps } from './history'
-import { CRAFT_QUALITY, addStep, baseStep, isLevelStep, isQualityStep, isRollStep, levelStep, modStep, qualityStep, rarityStep, removeStep, rollStep, whiteStep, type ModEdit } from './edits'
+import { CRAFT_QUALITY, addStep, baseStep, emptySocketsStep, isLevelStep, isQualityStep, isRollStep, levelStep, modStep, qualityStep, removeStep, resetStep, rollStep, runeStep, socketStep, uncorrupted, uncorruptStep, unsocketStep, whiteStep, type ModEdit } from './edits'
 import { corrupts, heldCorrupting, uniqueBlocks, worksOnCorrupted, type CorruptBlock, type CorruptWith } from './corrupting'
 import { railFor, gradesFor, gradeMark, shortName, toggledOmens, type RailOrb } from './rail'
 import { SIDES, focusOf, foldsOver, isLitBy, litBy, ownList } from './focus'
@@ -433,6 +434,8 @@ onMounted(() => { if (!props.press) load() })
 
 // What each base brings, by base, so undo across a base change gets it back.
 const ctxs = new Map<string, BaseCtx>()
+// A unique has no mod list and numbers of its own: kept apart from its white base's.
+const ctxKey = (i: SimItem) => i.rarity === 'unique' ? `${i.base}|unique` : i.base
 let extrasClass = ''
 // The copy last pressed: Alt + C on it again carries on, even after a base change.
 let lastPress = ''
@@ -457,14 +460,14 @@ async function read (p: CraftPress) {
   if (!got.item) return refuse(`No mod list for ${got.itemClass || 'that item'} yet.`)
   ctxs.clear()
   extrasClass = ''
-  ctxs.set(got.item.base, got.ctx)
+  ctxs.set(ctxKey(got.item), got.ctx)
   begin(got.item, 'Your item', 'The item as you copied it')
   lastPress = p.clipboard
 }
 
 // A new first step: the hovered item, or a base started from scratch.
 function begin (first: SimItem, label: string, note: string) {
-  applyCtx(ctxs.get(first.base)!)
+  applyCtx(ctxs.get(ctxKey(first))!)
   start({ item: first, label, note, odds: '' })
   essence.value = null
   well.value = null
@@ -529,10 +532,31 @@ function setLevel (level: number) {
 }
 function setRarity (r: Rarity) {
   const i = item.value
-  if (i && r !== i.rarity) push(rarityStep(i, r))
+  if (i && cleanItem.value && r !== i.rarity) push(resetStep(i, cleanItem.value, r))
 }
 function toWhite () {
-  if (item.value) push(whiteStep(item.value, hasQuality.value))
+  const i = item.value
+  const clean = cleanItem.value
+  if (!i || !clean) return
+  const s = whiteStep(clean, hasQuality.value)
+  push({ ...s, note: `${s.note}${i.rarity === 'unique' ? `, from ${i.name}` : ''}${i.corrupted ? ', uncorrupted' : ''}` })
+}
+// A PoE 1 copy corrupted already may show the Vaal Orb's implicit, so its base's own come back; a unique's stay as copied.
+const ownImplicits = (i: SimItem) => game === 'poe1' && i.rarity !== 'unique' && /^Corrupted$/m.test(copy.value)
+  ? statsOf.value?.(i.base)?.implicits?.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$2'))
+  : undefined
+// The item to set a rarity on: uncorrupted, or a unique's white base (Guy, 24 Dec).
+const cleanItem = computed<SimItem | null>(() => {
+  const i = item.value
+  if (!i) return null
+  if (i.rarity !== 'unique') return i.corrupted ? uncorrupted(i, ownImplicits(i)) : i
+  const b = bases.value.find(x => x.name === i.base)
+  const white = b && readBase(b, i.itemLevel)
+  return white ? { ...white, quality: i.quality, sockets: i.sockets } : null
+})
+function uncorrupt () {
+  const i = item.value
+  if (i?.corrupted) push(uncorruptStep(i, ownImplicits(i)))
 }
 // Quality (Guy, 17 Dec): weapons and armour, where it changes the numbers.
 // A scratch item and Back to white start at 20%; a hovered item keeps its own.
@@ -549,6 +573,13 @@ function opensAt (lo: number, hi: number) {
   if (!p) return []
   return p.mods.filter(m => m.level > lo && m.level <= hi && m.weight > 0).sort((a, b) => a.tier - b.tier || b.level - a.level)
 }
+
+// PoE 1: the implicits a Vaal Orb can give, loaded with the first item.
+const implicitFile = shallowRef<ImplicitFile | null>(null)
+watch(item, (i) => {
+  if (game === 'poe1' && i && !implicitFile.value) loadImplicits().then(f => { implicitFile.value = f }).catch(e => { console.warn('[craft] corrupted implicits', e) })
+}, { immediate: true })
+const vaalImplicits = computed(() => implicitFile.value && item.value ? implicitsFor(implicitFile.value, item.value.itemClass, item.value.itemLevel) : [])
 
 async function loadPoe2Extras (itemClass: string) {
   // A quick undo and redo across classes: only the latest class's lists land.
@@ -592,7 +623,7 @@ function applyAnoint (r: AnointRecipe) {
   push(anointStep(i, r, game))
 }
 // Undo and redo across a base change: the lists follow the item's base.
-watch(() => item.value?.base, (b) => { const c = b ? ctxs.get(b) : null; if (c && c.pool !== pool.value) applyCtx(c) })
+watch(() => item.value && ctxKey(item.value), (b) => { const c = b ? ctxs.get(b) : null; if (c && c.pool !== pool.value) applyCtx(c) })
 
 // History
 function push (step: Step) {
@@ -876,7 +907,7 @@ function use (target?: ItemMod) {
   if (!i || !p || !a) return
   const r = essence.value
     ? pressEssence(i, p, essence.value, a, activeOmens.value, Math.random)
-    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, shape: shape.value, special: special.value, target })
+    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, implicits: vaalImplicits.value, shape: shape.value, special: special.value, target })
   if (!r) return
   push({ item: r.item, label: shortName(a), note: r.note, odds: r.odds, used: a.name })
 }
@@ -935,8 +966,11 @@ const transform = computed(() => transformOf(item.value?.runes ?? [], runes.valu
 const runeText = (name: string) => runes.value.find(r => r.name === name)?.lines ?? []
 function putRune (r: Rune) {
   const i = item.value
-  if (!i || !freeSockets(i)) return
-  push({ item: socket(i, r), label: 'Rune', note: `Socketed ${r.name}: ${r.lines.join(' / ')}`, odds: 'A rune always gives this', used: r.name })
+  if (i && !i.corrupted) push(runeStep(i, r))
+}
+function takeRune (at: number) {
+  const i = item.value
+  if (i) push(unsocketStep(i, at, runes.value.find(r => r.name === i.runes[at])))
 }
 
 // The card's numbers: the item's now, before the last step, and the base's own.
@@ -949,7 +983,7 @@ const numbersBare = computed(() => bareNumbers(baseNumbers.value))
 const rolls = computed(() => item.value ? rollRows(item.value) : [])
 // Only the totals a Divine can move.
 const divineStats = computed(() => showRolls.value && item.value ? divineOutcome(item.value, i => totalsOf(i, baseNumbers.value, runes.value), Math.random).filter(s => s.best - s.worst > 0.05) : [])
-const implicits = computed(() => copy.value ? implicitLines(copy.value) : [])
+const implicits = computed(() => item.value?.implicits ?? (copy.value ? implicitLines(copy.value) : []))
 
 // Hovering an outcome (Guy, 17 Dec, pick A): the card lights the lines it can
 // hit, and a dashed line shows where an added one lands. Nothing moves.
@@ -1072,7 +1106,7 @@ const bones = computed(() => bySide(side => view.value === 'mods' && item.value 
 const heldLord = computed(() => boneHeld.value ? activeOmens.value.find(o => o.lord)?.lord ?? null : null)
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
-const corruptWith = computed<CorruptWith>(() => ({ game, enchants: enchants.value, shape: shape.value, special: special.value }))
+const corruptWith = computed<CorruptWith>(() => ({ game, enchants: enchants.value, shape: shape.value, special: special.value, implicits: vaalImplicits.value }))
 const corrupting = computed(() => heldCorrupting(action.value?.op, item.value, corruptWith.value))
 const corruptList = computed(() => corrupting.value.outcomes)
 const corruptBlocks = computed(() => item.value && stacked.value ? uniqueBlocks(item.value, corruptWith.value) : [])
@@ -1157,10 +1191,11 @@ const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.valu
   [...essenceList.value].filter(e => !e.alloy).sort((a, b) => b.level - a.level).find(takesEssence)?.essence ??
   essenceList.value.find(e => !e.alloy)?.essence ?? 'Essence of Greed')
 
-// Click a line to put it on the item, while its side has room.
-const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && item.value.rarity !== 'unique' && free.value[g] > 0
-const addable = (r: ModRow) => r.state === 'can' && roomFor(r.gen) && (!!r.mod || r.tiers.filter(t => !t.tooHigh).length === 1)
-const tierAddable = (r: ModRow, t: TierRow) => r.state === 'can' && roomFor(r.gen) && !t.tooHigh && !t.onItem
+// Click a line to put it on the item, while its side has room, or would on a Magic or Rare one (Guy, 24 Dec).
+const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && !!rarityFor(item.value, g)
+const fits = (r: ModRow) => r.state === 'can' || (r.state === 'blocked' && r.lock === 'full')
+const addable = (r: ModRow) => fits(r) && roomFor(r.gen) && (!!r.mod || r.tiers.filter(t => !t.tooHigh).length === 1)
+const tierAddable = (r: ModRow, t: TierRow) => fits(r) && roomFor(r.gen) && !t.tooHigh && !t.onItem
 function rowClick (r: ModRow) {
   if (r.state === 'special') essenceFromRow(r)
   else if (r.tiers.length > 1) toggle(r.key)

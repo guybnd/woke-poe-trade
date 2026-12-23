@@ -47,6 +47,14 @@ export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
   return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
 }
 
+/** The least rarity with room for one more mod on that side: its own, else the one
+ *  adding it by hand makes it (Normal to Magic to Rare); null: no room even on a Rare. */
+export function rarityFor (item: CraftItem, side: Gen): Rarity | null {
+  if (item.rarity === 'unique') return null
+  const up: Rarity[] = magicOnly(item.kind) ? ['normal', 'magic'] : ['normal', 'magic', 'rare']
+  return up.slice(up.indexOf(item.rarity)).find(r => slotsOf(item, r).free[side] > 0) ?? null
+}
+
 /** One side's slots, for the pips. */
 export interface SlotUse { used: number, limit: number, full: boolean, text: string }
 export function slotUse (item: CraftItem): Record<Gen, SlotUse> {
