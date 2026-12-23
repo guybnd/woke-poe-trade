@@ -25,7 +25,8 @@ const { default: BaseRanks } = await import('@/web/woke/loot-filter/BaseRanks.vu
 
 const mouse = (type: string, x: number, y: number) => Object.assign(new Event(type), { clientX: x, clientY: y, button: 0 })
 const press = (x: number, y: number) => ({ button: 0, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, target: { closest: () => null } })
-const move = (x: number, y: number) => { doc.dispatchEvent(mouse('mousemove', x, y)) }
+// A real mouse sends both.
+const move = (x: number, y: number) => { win.dispatchEvent(Object.assign(mouse('pointermove', x, y), { buttons: 1 })); doc.dispatchEvent(mouse('mousemove', x, y)) }
 const blur = () => { win.dispatchEvent(new Event('blur')) }
 
 // The component's own code, with nothing drawn.
