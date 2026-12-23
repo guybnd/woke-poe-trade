@@ -276,7 +276,7 @@
             </template>
           </div>
           <CraftRolls v-if="stacked" :stats="divineStats" :rolls="rolls" />
-          <CraftSockets v-if="game === 'poe2' && (item.sockets || (runes.length && canSocket(item.itemClass)))" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" @sockets="by => push(socketStep(item!, by))" @unsocket="takeRune" @empty="push(emptySocketsStep(item!))" />
+          <CraftSockets v-if="game === 'poe2' && (item.sockets || (runes.length && canSocket(item.itemClass)))" :class="!stacked && [css.box, $style.sockets]" :fold="stacked ? 'sock' : 'sockbox'" :item="item" :max="Math.max(MAX_SOCKETS, steps[0].item.sockets)" :runes="runes" @hover="r => hoverRune = r" @socket="putRune" @sockets="by => push(socketStep(item!, by))" @unsocket="takeRune" @empty="push(emptySocketsStep(item!))" />
           <!-- A unique in one view (Guy, 20 Dec, pick A): Implicits, Rolls, Socketed, then what corrupting it can do;
                a corrupting orb in hand lights its own part. -->
           <div v-if="stacked && corruptBlocks.length" :class="[css.side, isShut('vaal') && css.shut]" data-craft-unique-vaal>
@@ -363,7 +363,7 @@ import { loadBaseStats, loadCorruption, loadEmotions, loadForgemarks, loadImplic
 import { craftBases, baseCopy, type CraftBase, type StatsOf } from './setup'
 import { readCopy, type BaseCtx } from './read'
 import { useSteps } from './history'
-import { CRAFT_QUALITY, addStep, baseStep, emptySocketsStep, isLevelStep, isQualityStep, isRollStep, levelStep, modStep, qualityStep, removeStep, resetStep, rollStep, runeStep, socketStep, uncorrupted, uncorruptStep, unsocketStep, whiteStep, type ModEdit } from './edits'
+import { CRAFT_QUALITY, MAX_SOCKETS, addStep, baseStep, emptySocketsStep, isLevelStep, isQualityStep, isRollStep, levelStep, modStep, qualityStep, removeStep, resetStep, rareOnly, rollStep, runeStep, socketStep, uncorrupted, uncorruptStep, unsocketStep, whiteStep, type ModEdit } from './edits'
 import { corrupts, heldCorrupting, uniqueBlocks, worksOnCorrupted, type CorruptBlock, type CorruptWith } from './corrupting'
 import { railFor, gradesFor, gradeMark, shortName, toggledOmens, type RailOrb } from './rail'
 import { SIDES, focusOf, foldsOver, isLitBy, litBy, ownList } from './focus'
@@ -519,7 +519,8 @@ function setBase (b: CraftBase) {
   const white = readBase(b, i.itemLevel)
   if (!white) return
   remember(b.name, i.itemLevel)
-  push(baseStep(i, white, ctxs.get(b.name)!.pool))
+  const ctx = ctxs.get(b.name)!
+  push(baseStep(i, white, ctx.pool, ownImplicits(b.name, ctx.copy)))
 }
 function setLevel (level: number) {
   const i = item.value
@@ -541,22 +542,27 @@ function toWhite () {
   const s = whiteStep(clean, hasQuality.value)
   push({ ...s, note: `${s.note}${i.rarity === 'unique' ? `, from ${i.name}` : ''}${i.corrupted ? ', uncorrupted' : ''}` })
 }
-// A PoE 1 copy corrupted already may show the Vaal Orb's implicit, so its base's own come back; a unique's stay as copied.
-const ownImplicits = (i: SimItem) => game === 'poe1' && i.rarity !== 'unique' && /^Corrupted$/m.test(copy.value)
-  ? statsOf.value?.(i.base)?.implicits?.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$2'))
-  : undefined
+// A copy that shows a Vaal Orb's implicits (PoE 1): its own, still on it, else its base's at their best roll.
+function ownImplicits (base: string, text = copy.value) {
+  if (!implicitLines(text, true).length) return undefined
+  const own = implicitLines(text)
+  return own.length ? own : statsOf.value?.(base)?.implicits?.map(l => l.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$2')) ?? []
+}
 // The item to set a rarity on: uncorrupted, or a unique's white base (Guy, 24 Dec).
 const cleanItem = computed<SimItem | null>(() => {
-  const i = item.value
-  if (!i) return null
-  if (i.rarity !== 'unique') return i.corrupted ? uncorrupted(i, ownImplicits(i)) : i
-  const b = bases.value.find(x => x.name === i.base)
+  const now = item.value
+  if (!now) return null
+  const i = now.corrupted ? uncorrupted(now, ownImplicits(now.base)) : now
+  if (i.rarity !== 'unique') return i
+  // A PoE 2 unique on a Runeforged or Runemastered base: the plain one, those have no Normal item.
+  const plain = i.base.replace(/^Rune(?:forged|mastered) /, '')
+  const b = bases.value.find(x => x.name === i.base) ?? bases.value.find(x => x.name === plain)
   const white = b && readBase(b, i.itemLevel)
   return white ? { ...white, quality: i.quality, sockets: i.sockets } : null
 })
 function uncorrupt () {
   const i = item.value
-  if (i?.corrupted) push(uncorruptStep(i, ownImplicits(i)))
+  if (i?.corrupted) push(uncorruptStep(i, ownImplicits(i.base)))
 }
 // Quality (Guy, 17 Dec): weapons and armour, where it changes the numbers.
 // A scratch item and Back to white start at 20%; a hovered item keeps its own.
@@ -907,7 +913,7 @@ function use (target?: ItemMod) {
   if (!i || !p || !a) return
   const r = essence.value
     ? pressEssence(i, p, essence.value, a, activeOmens.value, Math.random)
-    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, implicits: vaalImplicits.value, shape: shape.value, special: special.value, target })
+    : pressOrb(i, p, a, activeOmens.value, Math.random, { game, corruptions: enchants.value, implicits: vaalImplicits.value, shape: shape.value, special: special.value, target, white: i.rarity === 'unique' && cleanItem.value ? { item: cleanItem.value, pool: ctxs.get(cleanItem.value.base)!.pool } : null })
   if (!r) return
   push({ item: r.item, label: shortName(a), note: r.note, odds: r.odds, used: a.name })
 }
@@ -1192,7 +1198,7 @@ const essenceIcon = computed(() => (essence.value?.emotion ? null : essence.valu
   essenceList.value.find(e => !e.alloy)?.essence ?? 'Essence of Greed')
 
 // Click a line to put it on the item, while its side has room, or would on a Magic or Rare one (Guy, 24 Dec).
-const roomFor = (g: Gen) => !!item.value && !item.value.corrupted && !!rarityFor(item.value, g)
+const roomFor = (g: Gen, rare = false) => !!item.value && !item.value.corrupted && !!rarityFor(item.value, g, rare)
 const fits = (r: ModRow) => r.state === 'can' || (r.state === 'blocked' && r.lock === 'full')
 const addable = (r: ModRow) => fits(r) && roomFor(r.gen) && (!!r.mod || r.tiers.filter(t => !t.tooHigh).length === 1)
 const tierAddable = (r: ModRow, t: TierRow) => fits(r) && roomFor(r.gen) && !t.tooHigh && !t.onItem
@@ -1209,7 +1215,7 @@ function removeRowMod (r: ModRow, e: MouseEvent) {
   if (item.value && r.onMod && removable(r)) push(removeStep(item.value, r.onMod))
 }
 function addMod (mod: CraftMod, extra: Partial<ItemMod> = {}) {
-  if (item.value && roomFor(mod.gen)) push(addStep(item.value, mod, Math.random, extra))
+  if (item.value && roomFor(mod.gen, rareOnly(extra))) push(addStep(item.value, mod, Math.random, extra))
 }
 
 function toggle (key: string) { open.value = { ...open.value, [key]: !open.value[key] } }

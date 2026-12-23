@@ -24,6 +24,8 @@ export const statLines = (i: SimItem, runes: readonly Rune[], more: { transform?
   return [
     ...modLines(i).map(l => transformLine(l, t)),
     ...i.runeLines,
+    // A corruption's enchantments (PoE 2).
+    ...[i.enchant, i.enchant2].filter((l): l is string => !!l).flatMap(l => l.split('\n').map(cleanLine)),
     ...i.runes.flatMap(name => runes.find(r => r.name === name)?.lines ?? []),
     ...more.lines ?? []
   ]

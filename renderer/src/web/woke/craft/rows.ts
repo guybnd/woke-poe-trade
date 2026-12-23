@@ -123,7 +123,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       if (!fit.length) { row.lock = 'level'; row.needLevel = l.tiers[l.tiers.length - 1].mod.level; row.badge = `Level ${row.needLevel}`; row.why = `Needs item level ${row.needLevel} (this one is ${item.itemLevel})` } else if (by) { row.lock = 'group'; row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (l.tiers.every(t => blockedBy(t.mod, blocks))) { row.lock = 'other'; row.badge = 'Blocked'; row.why = `The item can't roll ${typesText([blockedBy(best, blocks)!])}` } else if (free[side] <= 0) {
         row.lock = 'full'
         row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'
-        row.why = rarityFor(item, side) ? 'Adding it by hand makes the item Rare' : `Room opens if a ${side} is removed`
+        row.why = !item.corrupted && rarityFor(item, side) ? 'Adding it by hand makes the item Rare' : `Room opens if a ${side} is removed`
         if (!hasChances(outcome)) {
           row.open = l.tiers.reduce<number | null>((n, t) => opened.has(t.mod) ? (n ?? 0) + opened.get(t.mod)! : n, null)
           if (row.open == null && !row.weight) row.unknown = true

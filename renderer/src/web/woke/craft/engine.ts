@@ -48,11 +48,18 @@ export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
 }
 
 /** The least rarity with room for one more mod on that side: its own, else the one
- *  adding it by hand makes it (Normal to Magic to Rare); null: no room even on a Rare. */
-export function rarityFor (item: CraftItem, side: Gen): Rarity | null {
-  if (item.rarity === 'unique') return null
+ *  adding it by hand makes it (Normal to Magic to Rare); null: no room even on a Rare.
+ *  `rare`: a mod only a Rare can have (a bone's, a Bloodmark's). */
+export function rarityFor (item: CraftItem, side: Gen, rare = false): Rarity | null {
   const up: Rarity[] = magicOnly(item.kind) ? ['normal', 'magic'] : ['normal', 'magic', 'rare']
-  return up.slice(up.indexOf(item.rarity)).find(r => slotsOf(item, r).free[side] > 0) ?? null
+  const at = up.indexOf(item.rarity)
+  if (at < 0) return null
+  return up.slice(at).find((r) => {
+    const { free, used, limits } = slotsOf(item, r)
+    // The other side's mods must fit it too (fractured ones stay on a Normal item).
+    const other = side === 'prefix' ? 'suffix' : 'prefix'
+    return free[side] > 0 && (r === item.rarity || used[other] <= limits[other]) && (!rare || r === 'rare')
+  }) ?? null
 }
 
 /** One side's slots, for the pips. */

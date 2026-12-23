@@ -4,11 +4,12 @@
     <div :class="css.sideHead" data-craft-fold @click="flip(fold)"><span><span :class="css.fold"><WFoldCaret :open="!isShut(fold)" /></span>Socketed</span><span :class="$style.count" @click.stop>
       <button class="w-icon-btn" :disabled="item.corrupted || !free" title="Take a free socket off" aria-label="Take a socket off" data-craft-socket-less @click="emit('sockets', -1)"><i class="fas fa-minus" /></button>
       <span :class="css.use" title="Sockets in use, of all" data-craft-socket-count>{{ item.sockets - free }}/{{ item.sockets }}</span>
-      <button class="w-icon-btn" :disabled="item.corrupted || item.sockets >= MAX_SOCKETS" :title="`Add a socket (up to ${MAX_SOCKETS}; most gear has 1 or 2, a Vaal Orb can add one)`" aria-label="Add a socket" data-craft-socket-more @click="emit('sockets', 1)"><i class="fas fa-plus" /></button>
+      <button class="w-icon-btn" :disabled="item.corrupted || item.sockets >= max" :title="`Add a socket (up to ${max}; most gear has 1 or 2, a Vaal Orb can add one)`" aria-label="Add a socket" data-craft-socket-more @click="emit('sockets', 1)"><i class="fas fa-plus" /></button>
     </span></div>
     <div class="w-dim" :class="css.small">{{ head }}</div>
     <!-- What it holds now, each with a way out. -->
-    <div v-if="item.runes.length || item.runeLines.length" :class="$style.held" data-craft-runes-held>
+    <div :class="$style.held" :data-craft-runes-held="item.runes.length || item.runeLines.length ? '' : undefined">
+      <span v-if="!item.runes.length && !item.runeLines.length" class="w-dim">No rune in it</span>
       <span v-for="(n, i) in item.runes" :key="i" :class="$style.heldRune"><WIcon :item="n" size="sm" fallback="fas fa-gem" title="" /><span v-item-tip="{ name: n }">{{ n }}</span><button class="w-icon-btn" :disabled="item.corrupted" title="Take it out" :aria-label="`Take out ${n}`" data-craft-unsocket @click="emit('unsocket', i)"><i class="fas fa-times" /></button></span>
       <button v-if="item.runeLines.length" class="w-btn" :disabled="item.corrupted" title="The copy doesn't say which runes it holds, so they come out together" data-craft-runes-out @click="emit('empty')">Take out its runes</button>
     </div>
@@ -27,7 +28,7 @@
             <span v-for="(l, j) in r.lines" :key="j" class="block"><CraftText :text="l" /></span>
             <span v-if="noteOf(r)" class="block w-accent" :class="css.small">{{ noteOf(r) }}</span>
           </span>
-          <button class="w-btn" :disabled="item.corrupted || !!item.runeLines.length || (!free && item.sockets >= MAX_SOCKETS)" data-craft-socket @click="emit('socket', r)">Socket it</button>
+          <button class="w-btn" :disabled="item.corrupted || (!free && item.sockets >= max)" data-craft-socket @click="emit('socket', r)">Socket it</button>
         </div>
       </div>
     </section>
@@ -42,12 +43,11 @@ import CraftGroupHead from './CraftGroupHead.vue'
 import CraftText from './CraftText.vue'
 import { flip, isShut } from './folds'
 import { craftOnly } from './rune-craft-only'
-import { MAX_SOCKETS } from './edits'
 import { freeSockets, type SimItem } from './sim'
 import type { Rune, RuneGroup } from './poe2/runes'
 import css from './craft-lists.module.css'
 
-const props = defineProps<{ item: SimItem, runes: Rune[], fold: string }>()
+const props = defineProps<{ item: SimItem, runes: Rune[], fold: string, max: number }>()
 const emit = defineEmits<{ hover: [Rune | null], socket: [Rune], sockets: [1 | -1], unsocket: [number], empty: [] }>()
 
 const free = computed(() => freeSockets(props.item))
@@ -71,7 +71,7 @@ const groups = computed(() => {
 const head = computed(() => {
   const i = props.item
   if (i.corrupted) return 'Corrupted: no rune can be added now. Uncorrupt it above to try some.'
-  if (i.runeLines.length) return 'Its sockets already hold runes (the copy shows their lines, not which runes). Hover one to compare, or take them out to socket your own.'
+  if (i.runeLines.length) return 'Its sockets already hold runes (the copy shows their lines, not which runes). Hover one to compare. Add a socket for another, or take these out.'
   return `${free.value} of ${i.sockets} sockets free. Hover a rune to see it on the item and the DPS change.`
 })
 function noteOf (r: Rune) {
@@ -86,7 +86,7 @@ function noteOf (r: Rune) {
 
 <style module>
 .count { display: inline-flex; align-items: center; gap: var(--w-s1); }
-.held { display: flex; flex-wrap: wrap; gap: var(--w-s1) var(--w-s3); font-size: var(--w-fs-md); }
+.held { min-height: 24px; align-items: center; display: flex; flex-wrap: wrap; gap: var(--w-s1) var(--w-s3); font-size: var(--w-fs-md); }
 .heldRune { display: inline-flex; align-items: center; gap: var(--w-s1); }
 .runeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); column-gap: 1px; background: var(--w-border); }
 .runeGrid > .runeRow { background: var(--w-surface, #15120d); border-top: none; }

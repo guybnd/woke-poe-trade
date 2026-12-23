@@ -27,10 +27,12 @@ export function buildCorruptedImplicits (src) {
   const classes = {}
   for (const [cls, domain] of domains) {
     const bases = Object.values(src.base_items).filter(b => b.item_class === cls && b.release_state === 'released' && b.domain === domain)
+    // The class's own tag too ("rune_dagger"), as build-mod-tiers.mjs.
+    const own = cls.toLowerCase().replace(/ /g, '_')
     const rows = new Map()
     for (const m of mods) {
       if (m.domain !== domain) continue
-      const weight = Math.max(0, ...bases.map(b => spawn(m, b.tags)))
+      const weight = Math.max(0, ...bases.map(b => spawn(m, [...b.tags, own])))
       if (!weight) continue
       const text = modText(src, m.stats ?? [], m.grants_effects)
       if (!text) throw new Error(`a ${cls} corrupted implicit has no text`)

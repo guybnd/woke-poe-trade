@@ -9,7 +9,7 @@
       <button
         v-for="r in RARITIES" :key="r"
         :class="[$style.rword, $style[r], { [$style.rOn]: item.rarity === r }]"
-        :disabled="!canReset"
+        :disabled="!canReset || (r === 'rare' && magicOnly(item.kind))"
         :title="resetTitle(r)"
         :aria-pressed="item.rarity === r"
         :data-craft-rarity="r"
@@ -42,7 +42,7 @@
       <button v-for="n in [0, 20]" :key="n" class="w-chip" :class="{ on: item.quality === n }" :data-craft-quality-set="n" @click="quality(n)">{{ n }}</button>
     </template>
     </template>
-    <button class="w-btn" :class="$style.reset" :disabled="!item.corrupted" title="Takes the corruption off, with what it added" data-craft-uncorrupt @click="emit('uncorrupt')">Uncorrupt</button>
+    <button class="w-btn" :class="$style.reset" :disabled="!item.corrupted" title="As it was before it was corrupted. A copied item: its corruption's own lines come off" data-craft-uncorrupt @click="emit('uncorrupt')">Uncorrupt</button>
     <button class="w-icon-btn" :disabled="!canReset || (item.rarity === 'normal' && !item.corrupted && !item.mods.some(m => !m.fractured))" title="Back to white: takes every mod off but fractured ones, and any corruption" aria-label="Back to white" data-craft-white @click="emit('white')"><i class="fas fa-eraser" /></button>
   </div>
 </template>
@@ -50,6 +50,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import CraftItemPick from './CraftItemPick.vue'
+import { magicOnly } from './engine'
 import type { CraftBase } from './setup'
 import type { CraftItem, Rarity } from './item'
 import type { CraftGame } from './pool'
@@ -76,6 +77,8 @@ const RARITIES: Rarity[] = ['normal', 'magic', 'rare']
 function resetTitle (r: Rarity) {
   const i = props.item
   if (r === i.rarity) return undefined
+  if (!props.canReset) return `Craft has no mod list for ${i.base}`
+  if (r === 'rare' && magicOnly(i.kind)) return 'It can only be Normal or Magic'
   const name = r[0].toUpperCase() + r.slice(1)
   if (i.rarity === 'unique') return `Its base as a ${name} item, with no mods`
   return i.corrupted ? `Make it ${name}, uncorrupted` : undefined
