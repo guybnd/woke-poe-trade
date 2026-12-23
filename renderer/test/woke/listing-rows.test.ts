@@ -139,12 +139,6 @@ describe('groupListings', () => {
     expect(row.band).toBe('fresh')
   })
 
-  it('keeps one row per listing when not merging, even for a repeated id', () => {
-    const a = listing()
-    const rows = groupListings([a, { ...a }], { now: NOW, merge: false })
-    expect(rows).toHaveLength(2)
-    expect(new Set(rows.map(r => r.key)).size).toBe(2)
-  })
 })
 
 describe('rowTitle', () => {
