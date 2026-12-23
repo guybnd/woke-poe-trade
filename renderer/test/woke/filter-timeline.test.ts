@@ -1,6 +1,6 @@
 // The list of changes you can step back and forward through.
 import { describe, it, expect } from 'vitest'
-import { TIMELINE_MAX_CHARS, TIMELINE_SIZE, canRedo, canUndo, changedParts, describePatch, describeStep, emptyTimeline, normalizeTimeline, observe, settingsAt } from '@/web/woke/loot-filter/timeline'
+import { TIMELINE_MAX_CHARS, TIMELINE_SIZE, changedParts, describePatch, describeStep, emptyTimeline, normalizeTimeline, observe, settingsAt } from '@/web/woke/loot-filter/timeline'
 import type { Settings, Timeline } from '@/web/woke/loot-filter/timeline'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
@@ -39,7 +39,6 @@ describe('steps', () => {
     const t = observe(walk([a, b, c]), c, b, 'undo')
     expect(t.steps).toHaveLength(2)
     expect(t.at).toBe(1)
-    expect(canRedo(t)).toBe(true)
   })
 
   it('doing the undone change again counts as a redo', () => {
@@ -55,7 +54,6 @@ describe('steps', () => {
     const t = observe(undone, b, d, 'new')
     expect(t.steps.map(s => s.label)).toEqual(['step 1', 'new'])
     expect(t.at).toBe(2)
-    expect(canRedo(t)).toBe(false)
   })
 
   it('keeps the newest steps only', () => {
@@ -103,12 +101,6 @@ describe('going to a point', () => {
 
   it('here is no change', () => {
     expect(settingsAt(t, t.at)).toEqual({})
-  })
-
-  it('knows when there is nowhere to go', () => {
-    expect(canUndo(emptyTimeline())).toBe(false)
-    expect(canUndo(t)).toBe(true)
-    expect(canRedo(t)).toBe(false)
   })
 
   it('walking every step back and forward gives the same settings', () => {

@@ -1,9 +1,11 @@
-// What our own PoE 2 filter knows about items, read from the app's PoE 2 item
-// data (never from NeverSink's file): each list the filter writes rules for,
-// with the game's item class. Pure, so the tests and the sweep read the same
-// lists the app does.
-
-import { gearClassOf } from '../../gear-classes2'
+// What the loot filter knows about PoE 2 items, read from the app's PoE 2 item
+// data: every item by kind, with the game's item class, and a sample drop of
+// each. The safety net (poe2/safety2.ts) and Ctrl+Space (poe2/search.ts) judge
+// the samples. Loaded on demand, so PoE 1 never loads it.
+import { onSharedDataChange } from '@/web/woke/app/live-data'
+import { ITEMS_ITERATOR } from '@/assets/data'
+import { gearClassOf } from './gear-classes2'
+import type { ItemFacts } from './item-facts'
 
 export interface Poe2DataItem {
   name: string
@@ -41,8 +43,6 @@ export interface Lists2 {
   gear: Map<string, string[]>
   waystoneTiers: number[]
 }
-
-export { JEWELLERY, gearClassOf } from '../../gear-classes2'
 
 // Lineage supports go by a person's name: "Ailith's Chimes", "Brutus' Brain".
 const LINEAGE = /^[A-Z][\w-]*'s? /
@@ -122,5 +122,73 @@ export function readLists2 (items: Iterable<Poe2DataItem>): Lists2 {
   }
   out.waystoneTiers.sort((a, b) => a - b)
   for (const k of ['currency', 'essences', 'catalysts', 'emotions', 'splinters', 'omens', 'augments', 'fragments', 'vaultKeys', 'wombgifts', 'lineage', 'uncut', 'relics', 'jewels'] as const) out[k].sort()
+  return out
+}
+
+let read: Lists2 | null = null
+onSharedDataChange(() => { read = null })
+// The PoE 2 item data's lists, read once.
+export function readLists (): Lists2 | null {
+  if (!read) {
+    const got = readLists2(ITEMS_ITERATOR('"namespace":"') as Iterable<Poe2DataItem>)
+    // The data isn't in yet: try again next time.
+    if (got.currency.length) read = got
+  }
+  return read
+}
+
+export interface Sample2 {
+  // item|<name>, or unique|<base>.
+  key: string
+  label: string
+  // Name poe.ninja prices it by, when it has one.
+  priceName?: string
+  facts: ItemFacts
+}
+
+// The facts a copy always has, for made-up items. A socket
+// count (rune sockets) is what tells the matcher it's a PoE 2 item.
+export const facts2 = (f: Omit<ItemFacts, 'influences' | 'explicitModNames'>): ItemFacts => ({ influences: [], explicitModNames: [], socketCount: 0, ...f })
+
+const stack = (name: string, itemClass: string | undefined): Sample2 => ({
+  key: `item|${name}`,
+  label: name,
+  priceName: name,
+  facts: facts2({ name, baseType: name, itemClass, rarity: 'Normal', stackSize: 1, identified: true, corrupted: false })
+})
+
+// One of every item with a name of its own (no gear, uncut gems or gold):
+// uniques by base, which is all a filter sees. Once per item list.
+const samples = new WeakMap<Lists2, Sample2[]>()
+export function itemSamples (lists: Lists2): Sample2[] {
+  const had = samples.get(lists)
+  if (had) return had
+  const out: Sample2[] = []
+  for (const n of lists.currency) out.push(stack(n, 'Stackable Currency'))
+  for (const n of lists.essences) out.push(stack(n, 'Stackable Currency'))
+  for (const n of lists.catalysts) out.push(stack(n, 'Stackable Currency'))
+  for (const n of lists.emotions) out.push(stack(n, 'Stackable Currency'))
+  for (const n of lists.splinters) out.push(stack(n, 'Stackable Currency'))
+  for (const n of lists.omens) out.push(stack(n, 'Omen'))
+  for (const n of lists.augments) out.push(stack(n, 'Augment'))
+  for (const n of lists.fragments) out.push(stack(n, undefined))
+  for (const n of lists.vaultKeys) out.push(stack(n, 'Vault Keys'))
+  for (const n of lists.wombgifts) out.push(stack(n, 'Wombgifts'))
+  for (const n of lists.lineage) {
+    out.push({ key: `item|${n}`, label: n, priceName: n, facts: facts2({ name: n, baseType: n, itemClass: 'Support Gems', rarity: 'Normal', gemLevel: 1, identified: true, corrupted: false }) })
+  }
+  for (const n of lists.relics) out.push({ ...stack(n, 'Relics'), facts: facts2({ name: n, baseType: n, itemClass: 'Relics', rarity: 'Magic', identified: true, corrupted: false }) })
+  for (const base of [...lists.uniquesOn.keys()].sort()) {
+    out.push({
+      key: `unique|${base}`,
+      label: base,
+      facts: facts2({ name: base, baseType: base, rarity: 'Unique', identified: false, corrupted: false, itemLevel: 82 })
+    })
+  }
+  for (const t of lists.waystoneTiers) {
+    const n = `Waystone (Tier ${t})`
+    out.push({ key: `item|${n}`, label: n, priceName: n, facts: facts2({ name: n, baseType: n, itemClass: 'Waystones', rarity: 'Normal', waystoneTier: t, itemLevel: 65 + t, identified: true, corrupted: false }) })
+  }
+  samples.set(lists, out)
   return out
 }

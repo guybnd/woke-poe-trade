@@ -1,29 +1,23 @@
-// PoE 2 1.0's gear classes in the loot filter pages (Gear, Weights, Preview,
-// shadow mode): shields split into Tower Shields, Targes and Crest Shields,
-// and swords, daggers and axes drop. The pages read their classes from the
-// item data (readLists2); every class they write or give a sample must be one
-// the 1.0 game has (filter-names.json, read from its files).
+// PoE 2 1.0's gear classes and item lists in the loot filter: shields split
+// into Tower Shields, Targes and Crest Shields, and swords, daggers and axes
+// drop. The lists come from the item data (item-lists2.ts); every class and
+// ranked base in them must be one the 1.0 game has (filter-names.json, read
+// from its files).
 import fs from 'fs'
 import path from 'path'
-import zlib from 'zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { applyEdits2, defaultPoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
-import { filterNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import { matchItem2 } from '@/web/woke/loot-filter/poe2/match'
-import { gearClassOf, readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import { sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
-import { weightBlocks, defaultWeights2 } from '@/web/woke/loot-filter/poe2/weights2'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
+import { gearClassOf } from '@/web/woke/loot-filter/gear-classes2'
+import ranks from '@/web/woke/loot-filter/poe2/shadow/base-ranks2.json'
+import { NAMES as names, poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 
 const DATA = path.join(__dirname, '../../../public/data/poe2')
-const names = readFilterNames(JSON.parse(fs.readFileSync(path.join(DATA, 'filter-names.json'), 'utf8')))!
 const items = fs.readFileSync(path.join(DATA, 'en/items.ndjson'), 'utf8').trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
 const lists = readLists2(items)
-const ns = (file: string) => parseFilter(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../../../../testing/fixtures/filters/neversink2', file))).toString('utf8'))
 
-beforeAll(() => { filterNames.value = names })
-afterAll(() => { filterNames.value = null })
+beforeAll(setupPoe2Filter, 60_000)
+afterAll(teardownPoe2Filter)
 
 describe('PoE 2 1.0 gear classes', () => {
   it('shields go by their 1.0 class, from the base tags', () => {
@@ -50,22 +44,32 @@ describe('PoE 2 1.0 gear classes', () => {
     expect(unknown).toEqual([])
   })
 
-  it('a rare Tower Shield sample is taken by NeverSink\'s class rule, as the game would', () => {
-    // NeverSink 0.10.4a says "Shields"; the written filter says the 1.0 classes.
-    const doc = applyEdits2(ns('3-STRICT.filter.gz'), defaultPoe2Loot())
-    const sample = sweepSamples(lists).find(s => s.key === 'gear|Aged Tower Shield|Rare|82')!
-    expect(sample.facts.itemClass).toBe('Tower Shields')
-    const m = matchItem2(doc, { ...sample.facts, areaLevel: 79 })
-    const cls = m.final!.block.conditions.find(c => c.key === 'Class')
-    expect(cls?.values).toContain('Tower Shields')
+  it('a rare Tower Shield is taken by the rares rule', () => {
+    const tower = ['Item Class: Tower Shields', 'Rarity: Rare', 'Doom Ward', 'Aged Tower Shield', '--------', 'Item Level: 82']
+    expect(verdict(poe2Filter('3-STRICT'), tower, 79)).toMatchObject({ visibility: 'Show', type: 'woke->rest', tier: 'rares' })
   })
 
-  it("the Weights page's hide rule covers shields and swords by their 1.0 classes", () => {
-    const classes = [...lists.gear.keys()].filter(c => !['Charms', 'Life Flasks', 'Mana Flasks'].includes(c)).sort()
-    const blocks = weightBlocks({ ...defaultWeights2(), on: true, hideBelow: true }, { basesByRank: new Map(), classes, looks: [] })
-    const hide = blocks.find(b => b.visibility === 'Hide')!
-    const cls = hide.conditions.find(c => c.key === 'Class')!.values
-    expect(cls).toEqual(expect.arrayContaining(['Tower Shields', 'Targes', 'Crest Shields', 'One Hand Swords', 'Daggers']))
-    expect(cls).not.toContain('Shields')
+  it("ranks only bases the PoE 2 data or the game's own base list knows", () => {
+    // The game refuses a filter naming a base it doesn't have.
+    const known = new Set([...items.map(i => i.name), ...names.bases])
+    for (const [k, list] of Object.entries(ranks)) {
+      if (Array.isArray(list)) expect((list as string[]).filter(n => !known.has(n)), k).toEqual([])
+    }
+  })
+})
+
+describe('PoE 2 item lists', () => {
+  it('reads PoE 2 items into groups', () => {
+    expect(lists.currency).toContain('Divine Orb')
+    expect(lists.currency).not.toContain('Breach Splinter')
+    expect(lists.splinters).toContain('Breach Splinter')
+    expect(lists.omens.length).toBeGreaterThan(20)
+    expect(lists.lineage).toContain("Ailith's Chimes")
+    expect(lists.wombgifts).toEqual(expect.arrayContaining(['Banded Wombgift', 'Revelatory Wombgift']))
+    expect(lists.uncut).toContain('Uncut Skill Gem')
+    expect(lists.uncut.some(n => /Level/.test(n))).toBe(false)
+    expect(lists.waystoneTiers).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
+    expect(lists.gear.get('Body Armours')?.length).toBeGreaterThan(50)
+    expect(lists.uniquesOn.get('Grand Cuisses')).toContain('Ab Aeterno')
   })
 })

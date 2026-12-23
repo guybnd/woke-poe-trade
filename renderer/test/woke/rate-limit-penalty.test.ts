@@ -16,7 +16,6 @@ vi.mock('@/web/Config', () => ({
 import { RATE_LIMIT_RULES, adjustRateLimits, preventQueueCreation, restrictedMs } from '@/web/price-check/trade/common'
 import { requestResults, requestTradeResultList } from '@/web/price-check/trade/pathofexile-trade'
 import { RateLimiter } from '@/web/price-check/trade/RateLimiter'
-import { CANCELLED, pricedSearch, searchBudget } from '@/web/woke/price-insight/drivers'
 /* eslint-enable import/first */
 
 const RESTRICTED = {
@@ -83,7 +82,7 @@ describe('rate limit penalties', () => {
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(90_000)
   })
 
-  it('turns a 429 into the wait, in the form Measure knows how to wait out', async () => {
+  it('turns a 429 into the wait, saying how long to wait', async () => {
     nextResponse = () => tooMany()
     await expect(requestTradeResultList(body(1), 'Mirage')).rejects.toThrow('Retry after 60 seconds')
   })
@@ -122,17 +121,6 @@ describe('rate limit penalties', () => {
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, new Headers({ 'retry-after': '30' }))
     await expect(queued).rejects.toThrow('Retry after 30 seconds')
     expect(proxyCalls).toHaveLength(0)
-  })
-
-  it('stops a waiting Measure once its panel is gone', async () => {
-    nextResponse = () => tooMany()
-    await expect(pricedSearch({ trade: {}, searchExact: {} } as never, [], { divine: 180 }, undefined, () => true)).rejects.toThrow(CANCELLED)
-    expect(proxyCalls).toHaveLength(0)
-  })
-
-  it('shows no free searches during a penalty', () => {
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '30' }))
-    expect(searchBudget(1)).toMatchObject({ left: 0, waitMs: 30_000 })
   })
 })
 

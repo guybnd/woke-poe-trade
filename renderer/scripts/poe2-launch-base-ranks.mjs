@@ -9,7 +9,7 @@
 //   to the worse rank. One with no such base stays unranked (rank 5).
 // - New ones are listed under "estimated", so NeverSink's ranks can replace them,
 //   with the base each took its rank from under "estimatedFrom" (the Gear page
-//   says so). The written PoE 2 filter uses them too (loot-filter/poe2/launch-ranks2.ts).
+//   says so).
 // - "New" is against 0.5's item data (testing/fixtures/poe2/gear-bases-0.5.json),
 //   not 0.5's game files: those already held most 1.0 bases (Archon Crown,
 //   Abyssal Cuirass), which never dropped in 0.5 and NeverSink never ranked.

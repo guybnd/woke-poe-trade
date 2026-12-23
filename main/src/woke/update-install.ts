@@ -204,7 +204,7 @@ export { AFTER_PID_ARG }
 // The arguments for starting the app again: never the flags above, so they
 // last one run only.
 export function relaunchArgs (argv: string[], noAutoInstall: boolean): string[] {
-  // --setup (setup's Game step) is one run only too.
+  // --setup (opens the setup window) is one run only too.
   const args = argv.slice(1).filter(a => a !== NO_AUTO_INSTALL_ARG && a !== '--setup' && !a.startsWith(AFTER_PID_ARG))
   return noAutoInstall ? [...args, NO_AUTO_INSTALL_ARG] : args
 }

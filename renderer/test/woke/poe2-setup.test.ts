@@ -23,6 +23,32 @@ describe('PoE 2 setup lists', () => {
     expect(on.sort()).toEqual(['campaign', 'megalo', 'pob-builds', 'regex-library', 'run-timer'])
   })
 
+  it('marks the preset that is on, in either game', async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      vi.resetModules()
+      const { PRESETS, activePreset, applyPreset, ensureWokeConfig } = await import('@/web/woke/modules')
+      const { hideForGame } = await import('@/web/woke/game')
+      hideForGame(game)
+      const config = ensureWokeConfig({ widgets: [] as Array<{ wmType: string }> })
+      expect(activePreset(config.woke.off, PRESETS)?.id).toBe('everything')
+      for (const p of PRESETS) {
+        applyPreset(config, p)
+        expect(activePreset(config.woke.off, PRESETS)?.id, `${game} ${p.id}`).toBe(p.id)
+      }
+      config.woke.off = ['market']
+      expect(activePreset(config.woke.off, PRESETS)).toBeUndefined()
+    }
+  })
+
+  it("sets up the game picked, not the one the app runs for", async () => {
+    const { setupGame } = await import('@/web/woke/game')
+    expect(setupGame('poe1', 'poe2', '')).toBe('poe2')
+    expect(setupGame('poe2', 'poe1', '?setup-game=poe2')).toBe('poe1')
+    expect(setupGame('poe1', 'auto', '')).toBe('poe1')
+    expect(setupGame('poe1', 'auto', '?setup-game=poe2&setup-step=tools')).toBe('poe2')
+    expect(setupGame('poe2', 'auto', '?setup-game=x')).toBe('poe2')
+  })
+
   it('follows a character per game', async () => {
     const { followChar, setFollowChar } = await import('@/web/woke/campaign/follow-char')
     const w = { charName: 'PoeOneGuy' }

@@ -109,6 +109,14 @@ export function pickGame (choice: GameChoice, running: Game[], last: Game | null
   return last ?? 'poe1'
 }
 
+// Setup is done or closed: the game to start again for, if the app isn't on it.
+// "finished" is the game Finish was pressed on; closed before that, a fixed
+// choice counts and Automatic stays put.
+export function gameAfterSetup (finished: Game | null, choice: GameChoice, now: Game = active): Game | null {
+  const game = finished ?? (choice === 'auto' ? now : choice)
+  return game === now ? null : game
+}
+
 // While the overlay's game isn't running, check now and then whether the
 // other one is, and call onOther once if so (auto restarts the app for it).
 // Never runs while attached: a game in front costs nothing. wanted() is read

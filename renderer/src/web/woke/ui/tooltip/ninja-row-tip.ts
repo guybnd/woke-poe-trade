@@ -217,10 +217,3 @@ export function ninjaRowTip (ref: NinjaRowRef, kind?: TipKind): RowTip {
   if (special) return special(ref)
   return { kind: kind ?? (ref.type ? kindOfNinjaType(ref.type) : 'item') }
 }
-
-// The model a row gets from the data alone (no prices, no extras): what
-// tipFor starts from, and what the tests check every category against.
-export function rowTipModel (pack: TipPack, ref: NinjaRowRef, kind?: TipKind, base?: string): TipModel | null {
-  const row = ninjaRowTip(ref, kind)
-  return row.build ? row.build(pack) : buildTip(pack, { name: ref.name, kind: row.kind, variant: ref.variant, base })
-}

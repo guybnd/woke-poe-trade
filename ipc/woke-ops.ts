@@ -196,14 +196,6 @@ export interface WokeOps {
   'filter-sound-gain': Op<NoArgs, { gain: number }>
   'game-filter': Op<NoArgs, { name: string | null, loaded: boolean | null }>
 
-  // NeverSink filter downloads
-  // NeverSink's PoE 2 filter (its own repo and cache)
-  'ns2-latest': Op<NoArgs, { version: string, changes: string }>
-  // spare: a failed download may answer with an older copy, and says so.
-  'ns2-download': Op<{ style?: string, spare?: boolean }, { version: string, spare?: true }>
-  'ns2-read': Op<{ version: string, style?: string, level: number }, { text: string }>
-  'ns2-prune': Op<{ keep?: number }, void>
-
   // App and settings
   'perf-stats': Op<NoArgs, Json>
   'ocr-check': Op<NoArgs, { ok: boolean, message: string | null }>
@@ -239,14 +231,13 @@ export interface WokeOps {
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
-  // Restart with the setup window open again (its Game step).
-  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>
   'rollback-cancel': Op<NoArgs, WokeRollbackState>
   'rollback-undo-skip': Op<NoArgs, WokeRollbackState>
-  'setup-finish': Op<NoArgs, Ok>
+  // game: the one setup was for; the app restarts when it runs for the other.
+  'setup-finish': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, Ok>
   // The settings file once the overlay has saved what it holds (setup window).
   'config-fresh': Op<{ waitMs?: number } | NoArgs, string | null>
   'crash-pending': Op<NoArgs, WokePendingCrash | null>

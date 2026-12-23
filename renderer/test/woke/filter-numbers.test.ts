@@ -1,6 +1,6 @@
 // The numbers a rule checks (cluster passives, item level...), read and set.
 import { describe, it, expect } from 'vitest'
-import { boundOf, numberChecks, numberWords, setNumber } from '@/web/woke/loot-filter/numbers'
+import { boundOf, numberChecks, setNumber } from '@/web/woke/loot-filter/numbers'
 import { addEdit, applyEdits, describeEdit, isValidEdit, blocksOf } from '@/web/woke/loot-filter/edits'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { buildLadder } from '@/web/woke/loot-filter/ladder'
@@ -24,11 +24,6 @@ describe('reading numbers', () => {
     expect(boundOf(block(['MapTier == 1 16']).conditions[0])).toBeNull()
     expect(boundOf(block(['ItemLevel != 84']).conditions[0])).toBeNull()
     expect(boundOf(block(['StackSize >= 5']).conditions[0])).toBeNull()
-  })
-
-  it('says a range as one span', () => {
-    const b = block(['ItemLevel >= 75', 'ItemLevel <= 83', 'EnchantmentPassiveNum 12'])
-    expect(numberWords(b.conditions).map(w => w.text)).toEqual(['Passives 12', 'Item level 75–83'])
   })
 })
 

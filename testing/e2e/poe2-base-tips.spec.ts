@@ -18,6 +18,7 @@ async function palette (overlay: Overlay) {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  await overlay.searchReady('poe2')
   return { panel, box }
 }
 

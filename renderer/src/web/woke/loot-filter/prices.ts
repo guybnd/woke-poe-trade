@@ -22,7 +22,7 @@ import { ownTables } from './own-lists'
 import type { Prices2 } from './poe2/safety2'
 import type { FilterDoc } from './parse'
 import type { NetList } from './safety'
-import type { Lists2 } from './poe2/shadow/lists2'
+import type { Lists2 } from './item-lists2'
 import { itemDoubt } from './price-review'
 import { lootNinjaFind } from './ninja-find'
 import { chanceBases } from './chancing'
@@ -147,7 +147,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const lists = shallowRef<Lists2 | null>(null)
   const net = shallowRef<typeof import('./poe2/safety2') | null>(null)
   function loadLists () {
-    Promise.all([import('./poe2/shadow/store'), import('./poe2/safety2')])
+    Promise.all([import('./item-lists2'), import('./poe2/safety2')])
       .then(([m, s]) => { net.value = s; lists.value = m.readLists() })
       .catch(() => {})
   }

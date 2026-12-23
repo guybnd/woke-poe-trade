@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { poe2Passives } from '@/web/woke/search/lookups/tree'
-import { anointCost, instillLookup, readAnoints, shortEmotion } from '@/web/woke/search/poe2/instill'
+import { recipeCost } from '@/web/woke/search/lookups/anoint-list'
+import { instillLookup, readAnoints, shortEmotion } from '@/web/woke/search/poe2/instill'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 const tree = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/passive-tree.json'), 'utf8'))
@@ -24,8 +25,8 @@ describe('PoE 2 instilling', () => {
     expect(shortEmotion('Ancient Potent Liquid Contempt')).toBe('Contempt (Ancient Potent)')
     expect(shortEmotion('Liquid Envy')).toBe('Envy')
     const k = anoints.find(a => a.name === "Kaom's Blessing")!
-    expect(anointCost(k, ctx.price)).toBe(30 + 10 + 10)
-    expect(anointCost(k, () => null)).toBeNull()
+    expect(recipeCost(k.emotions, ctx.price)).toBe(30 + 10 + 10)
+    expect(recipeCost(k.emotions, () => null)).toBeNull()
   })
   it('"instill" lists the cheapest anoints and every emotion, each emotion row the item', () => {
     const [card] = look('instill', ctx)

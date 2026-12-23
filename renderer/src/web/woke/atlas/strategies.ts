@@ -4,8 +4,7 @@ import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { importList, matchesQuery, nextId, str, strList } from '../shared/library'
 import { strategyRegexFolder } from '../regex-library/folder-names'
 import { decodeTree } from './tree'
-import { allPaths, movedPath, treeOf } from '../shared/saved-tree'
-import type { TreeNode } from '../shared/saved-tree'
+import { allPaths } from '../shared/saved-tree'
 
 export const ATLAS_TYPE = 'woke-atlas-strategies'
 
@@ -111,29 +110,9 @@ export function strategyMatches (s: AtlasStrategy, query: string): boolean {
   return matchesQuery([s.name, s.folder ?? '', s.league, s.notes, s.scarabs, s.device, ...s.tags, ...(s.threads ?? []).map(t => t.type)], query)
 }
 
-export interface FolderNode {
-  path: string
-  name: string
-  depth: number
-  strategies: AtlasStrategy[]
-  // Strategies in it and every folder below.
-  total: number
-  children: FolderNode[]
-}
-
-// The list as nested folders (shared/saved-tree): strategies in list order,
-// and folders in `order` (ones it doesn't list after, A to Z).
-export function folderTree (strategies: AtlasStrategy[], extra: string[] = [], order: string[] = []): FolderNode {
-  const asNode = (n: TreeNode<AtlasStrategy>): FolderNode => ({ path: n.path, name: n.name, depth: n.depth, strategies: n.items, total: n.total, children: n.children.map(asNode) })
-  return asNode(treeOf(strategies, s => s.folder ?? '', extra, order))
-}
-
 export function allFolders (strategies: AtlasStrategy[], extra: string[] = []): string[] {
   return allPaths([...extra, ...strategies.map(s => s.folder ?? '')])
 }
-
-// A folder moved or renamed: `from` and everything under it now sit at `to`.
-export const movedFolder = movedPath
 
 // Strategy codes (Import and Export) are in strategy-code.ts, loaded when used.
 export const CODE_PREFIX = 'woke-atlas:'

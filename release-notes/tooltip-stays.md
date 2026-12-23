@@ -1,0 +1,1 @@
+- Letting go of Alt closes a held tooltip when its row has moved away, instead of leaving it over another item.

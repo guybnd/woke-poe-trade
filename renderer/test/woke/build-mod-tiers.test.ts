@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import * as script from '../../scripts/build-mod-tiers.mjs'
-import { tierOfLine } from '@/web/woke/ui/tooltip/mod-tiers'
+import { tiersOfMods } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
 
 // The build script is plain JS: its inferred types are too narrow for fixtures.
@@ -141,8 +141,8 @@ describe('the shipped mod-tiers.json', () => {
   })
 
   it('gives real rolls the game\'s wording and tiers', () => {
-    expect(tierOfLine(data, 'Quivers', 'Bow Attacks fire an additional Arrow')?.gen).toBe('suffix')
-    expect(tierOfLine(data, 'Helmets_str', '+12% to Item Rarity')?.gen).toBe('suffix')
-    expect(tierOfLine(data, 'Belts', '+80 to maximum Life')?.gen).toBe('prefix')
+    expect(tiersOfMods(data, 'Quivers', ['Bow Attacks fire an additional Arrow'])[0]?.gen).toBe('suffix')
+    expect(tiersOfMods(data, 'Helmets_str', ['+25% to Item Rarity'])[0]?.gen).toBe('suffix')
+    expect(tiersOfMods(data, 'Belts', ['+80 to maximum Life'])[0]?.gen).toBe('prefix')
   })
 })

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { gameOfPath, gameOfTitle, gamesInProcessList, PROCESS_LIST_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
+import { gameAfterSetup, gameOfPath, gameOfTitle, gamesInProcessList, PROCESS_LIST_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
 
 describe('game of a window title or path', () => {
   it('tells the two windows apart by their exact titles', () => {
@@ -60,6 +60,23 @@ describe('picking the game for a start', () => {
     expect(pickGame('auto', [], 'poe2')).toBe('poe2')
     expect(pickGame('auto', ['poe1', 'poe2'], 'poe2')).toBe('poe2')
     expect(pickGame('auto', [], null)).toBe('poe1')
+  })
+})
+
+describe('the game after setup', () => {
+  it('Finish on the other game starts again for it, whichever was picked', () => {
+    expect(gameAfterSetup('poe2', 'poe2', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup('poe1', 'poe1', 'poe2')).toBe('poe1')
+    expect(gameAfterSetup('poe2', 'auto', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup('poe1', 'poe1', 'poe1')).toBeNull()
+    expect(gameAfterSetup('poe2', 'auto', 'poe2')).toBeNull()
+  })
+
+  it('closed without Finish: a fixed pick still counts, Automatic stays put', () => {
+    expect(gameAfterSetup(null, 'poe2', 'poe1')).toBe('poe2')
+    expect(gameAfterSetup(null, 'poe1', 'poe2')).toBe('poe1')
+    expect(gameAfterSetup(null, 'auto', 'poe1')).toBeNull()
+    expect(gameAfterSetup(null, 'auto', 'poe2')).toBeNull()
   })
 })
 

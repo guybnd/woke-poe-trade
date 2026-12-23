@@ -15,7 +15,7 @@ import { runDrops } from '@/web/woke/loot-filter/shower'
 import { NAMES, drop, poe2, poe2Composed, poe2Filter, type Presets, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 

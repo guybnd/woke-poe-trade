@@ -20,7 +20,7 @@ import { GameConfig } from '../../main/src/host-files/GameConfig'
 import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
-import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
+import { activeGame, setActiveGame, type Game, type GameChoice } from '../../main/src/woke/game'
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
@@ -80,7 +80,15 @@ export class FakeApp {
   private logCount = 0
 
   // Which game the app runs for (main/src/woke/game.ts), set per boot.
-  setGame (g: Game) { setActiveGame(g) }
+  setGame (g: Game) {
+    setActiveGame(g)
+    this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
+  }
+
+  // The setup window's ops (main/src/woke/setup.ts needs Electron windows): the
+  // game picked, each game's Client.txt found on this PC, and what Finish sent.
+  setup: { game: GameChoice, logs: Record<Game, string[]>, canRestart: boolean, finished: { game?: Game } | null } =
+    { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
 
   constructor (readonly opts: FakeAppOptions, readonly logger: Logger) {
     this.clientLogPath = ''
@@ -344,7 +352,13 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   initWoke(eventPipe, logger, poeWindow, gameLogWatcher)
   // The real app registers this in initSetup (setup.ts), which needs Electron windows.
   registerWokeHandler('update-check', async () => await fakeUpdater.checkNow())
-  registerWokeHandler('game', async () => ({ game: activeGame(), choice: 'auto' }))
+  registerWokeHandler('game', async () => ({ game: activeGame(), choice: app.setup.game }))
+  const setupPrefs = () => ({ wizardShown: true, autoUpdate: true, crashPrompt: true, openAtLogin: false, canOpenAtLogin: true, canAutoUpdate: true, version: '0.0.0-test', platform: 'win32', migration: 'none', game: app.setup.game, gameNow: activeGame(), canRestart: app.setup.canRestart })
+  registerWokeHandler('setup-prefs', async () => setupPrefs())
+  registerWokeHandler('setup-prefs-set', async (patch: { game?: GameChoice }) => { if (patch.game) app.setup.game = patch.game; return setupPrefs() })
+  registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
+    app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
+  registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
   // Drawn with the graphics card unless a test says otherwise (app.gpuDrawing),
   // so the motion tests see every motion.
   registerWokeHandler('draw-mode', async () => ({ gpu: app.gpuDrawing }))

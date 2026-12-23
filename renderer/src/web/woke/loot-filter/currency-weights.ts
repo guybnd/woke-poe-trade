@@ -993,7 +993,6 @@ export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings,
 // from 0.2 exalted each in PoE 2, currencyKeptMin).
 const SOFT_KINDS = new Set<LootKind>(['currency', 'fragments', 'cards'])
 const KEPT_KINDS = new Set<LootKind>(['currency', 'fragments'])
-export const CURRENCY_KEPT_UNTIL = 3
 // PoE 2 keeps every currency item through Semi-strict only: from Strict its
 // price decides (Guy 2026-12-15: wisdom scrolls in maps on Strict).
 export const currencyKeptUntil = () => isPoe2Loot() ? Math.min(2, tuning().currencyKeptUntil) : tuning().currencyKeptUntil
@@ -1032,8 +1031,6 @@ export const startShows = (it: Pick<CurrencyItem, 'cat' | 'type'>, c: Pick<Curre
 // What a guessed price counts as at least (Guy 2026-11-30: unpriced = 1c).
 export const EST_MIN = 1
 const estMin = (): number => isPoe2Loot() ? POE2_LOOT.estMin : EST_MIN
-// The level small gold piles hide from: Very strict.
-export const GOLD_SMALL_OFF_FROM = 4
 export const SLOT_FLOOR = [0.05, 0.1, 0.2, 0.42, 0.9, 1.9, 4] as const
 // Fixed: saved lines are relative to it, whatever the tuning.
 const SLOT_REF = SLOT_FLOOR[2]
@@ -1141,9 +1138,6 @@ export function scaled (c: CurrencySettings, strictness: string | null): Currenc
 // The line for a category, after its Price bias: items counting at 125% is
 // the same as every step's price at 1/1.25, on top of Strictness.
 export const catMult = (c: Pick<CurrencySettings, 'bias'>, cat: string): number => 100 / (c.bias?.[cat] ?? 100)
-export function catLine (c: Pick<CurrencySettings, 'line' | 'bias'>, cat: string): number {
-  return c.line * catMult(c, cat)
-}
 
 // Where each step 1..5 starts, in chaos, with the category's strictness:
 // Small at the line, the louder ones at their own price, never under it.
@@ -1917,11 +1911,6 @@ function faintBlock (conds: FilterCondition[], cat: string, rgb: readonly number
   b.actions = [a('SetFontSize', 20), a('DisableDropSound', 'True')]
   applyStyle(b, faintLook(rgb))
   return b
-}
-
-export function divineChaos (items: CurrencyItem[]): number {
-  const d = items.find(i => i.name === 'Divine Orb')
-  return d && !d.est ? d.chaos : 150
 }
 
 // The piles of one item that reach each step, loudest first: [step, stack,

@@ -19,9 +19,6 @@ export function rollsOf (line: string): LineRoll[] {
 /** The line as the game shows it without Alt: the ranges taken off. */
 export const noRange = (line: string) => line.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1')
 
-/** The line with its ranges spaced out for a tooltip: "106 (85–109)%". */
-export const spacedRange = (line: string) => line.replace(/(\d)\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1 ($2–$3)')
-
 /**
  * The line with its `k`-th ranged number (counting only ranges that span more
  * than one value, as rollsOf does) set to `value`, kept inside its range.

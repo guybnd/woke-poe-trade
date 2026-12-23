@@ -137,5 +137,4 @@ const active = shallowRef<TuningId>(DEFAULT_TUNING)
 export function setTuning (id: TuningId | null | undefined): void {
   active.value = id && TUNINGS[id] ? id : DEFAULT_TUNING
 }
-export const tuningId = (): TuningId => active.value
 export const tuning = (): Tuning => TUNINGS[active.value]

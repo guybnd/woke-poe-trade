@@ -22,7 +22,7 @@ vi.mock('@/web/Config', () => ({
 /* eslint-disable import-x/first */
 import { exactDetailsId, getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { fixedPriceItem, instantCardKind } from '@/web/woke/price-insight/ninja-first'
-import { gemNinjaName, imbuedSupport, vaalTransfiguredName } from '@/web/woke/shared/gem-ninja-name'
+import { gemNinjaName, imbuedSupport } from '@/web/woke/shared/gem-ninja-name'
 import { shrineBeltQuery, shrineBuffsVariant } from '@/web/woke/shared/unique-mod-variant'
 import { overviewKind } from '@/web/woke/market/types'
 import { ITEM_BY_REF } from '@/assets/data'
@@ -92,11 +92,9 @@ describe('name and mod readers', () => {
   it('Vaal transfigured names, either way round', () => {
     const tf = ITEM_BY_REF('GEM', 'Absolution of Inspiring')![0]
     const vaal = ITEM_BY_REF('GEM', 'Vaal Absolution')![0]
-    expect(vaalTransfiguredName(tf)).toBe('Vaal Absolution (Absolution of Inspiring)')
     expect(gemNinjaName(tf, vaal)).toBe('Vaal Absolution (Absolution of Inspiring)')
     expect(gemNinjaName(vaal, tf)).toBe('Vaal Absolution (Absolution of Inspiring)')
     expect(gemNinjaName(vaal, ITEM_BY_REF('GEM', 'Absolution')![0])).toBe('Vaal Absolution')
-    expect(vaalTransfiguredName(ITEM_BY_REF('GEM', 'Ice Nova')![0])).toBeNull()
   })
 
   it('shrine buffs as poe.ninja\'s variant: A to Z, both wordings; an unknown buff leaves the plain row', () => {

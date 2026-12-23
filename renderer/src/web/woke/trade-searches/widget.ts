@@ -2,8 +2,6 @@ import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { importList, matchesQuery, nextId, str, strList } from '../shared/library'
 import { allPaths, cleanPath, itemsUnder } from '../shared/saved-tree'
 
-export { groupByCategory } from '../shared/library'
-
 export const TRADE_SEARCHES_TYPE = 'woke-trade-searches'
 
 export interface TradeSearchEntry {
@@ -139,37 +137,6 @@ export function pinnedFirst (entries: TradeSearchEntry[]): TradeSearchEntry[] {
   return [...entries.filter(e => e.pinned), ...entries.filter(e => !e.pinned)]
 }
 
-// Renames a folder (merging into one of that name if it exists). Returns the new name.
-export function renameFolder (widget: TradeSearchList, from: string, to: string): string {
-  const name = to.trim()
-  if (!name || name === from) return from
-  for (const e of widget.entries) {
-    if (folderOf(e) === from) e.category = name === UNCATEGORIZED ? '' : name
-  }
-  const folders = widget.folders ?? []
-  const old = folders.find(f => f.name === from)
-  const target = folders.find(f => f.name === name)
-  if (old && target) {
-    target.icon ??= old.icon
-    widget.folders = folders.filter(f => f !== old)
-  } else if (old) {
-    old.name = name
-  }
-  if (widget.view === `folder:${from}`) widget.view = `folder:${name}`
-  if (widget.lastFolder === from) widget.lastFolder = name
-  return name
-}
-
-// Removes a folder; its searches go to Uncategorized.
-export function deleteFolder (widget: TradeSearchList, name: string): void {
-  for (const e of widget.entries) {
-    if (folderOf(e) === name) e.category = ''
-  }
-  widget.folders = (widget.folders ?? []).filter(f => f.name !== name)
-  if (widget.view === `folder:${name}`) widget.view = 'all'
-  if (widget.lastFolder === name) widget.lastFolder = undefined
-}
-
 // Lists the folder in the rail order (adding it if it's only a category so far) and returns its record.
 // Uncategorized is never stored: it shows only while it holds searches.
 export function ensureFolder (widget: TradeSearchList, name: string): TradeSearchFolder {
@@ -178,16 +145,6 @@ export function ensureFolder (widget: TradeSearchList, name: string): TradeSearc
   const byName = new Map((widget.folders ?? []).map(f => [f.name, f]))
   widget.folders = order.map(n => byName.get(n) ?? { name: n })
   return widget.folders.find(f => f.name === name)!
-}
-
-export function moveFolder (widget: TradeSearchList, name: string, by: -1 | 1): void {
-  ensureFolder(widget, name)
-  const list = widget.folders!
-  const i = list.findIndex(f => f.name === name)
-  const j = i + by
-  if (j < 0 || j >= list.length) return
-  ;[list[i], list[j]] = [list[j], list[i]]
-  widget.folders = [...list]
 }
 
 export type OpenTarget = 'overlay' | 'external'

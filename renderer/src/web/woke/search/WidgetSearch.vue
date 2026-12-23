@@ -163,7 +163,7 @@
             </template>
           </div>
         </div>
-        <div :class="$style.foot">
+        <div :class="$style.foot" :data-poe2-answers="poe2Search?.poe2ItemsListed() || undefined">
           <span><WKbd keys="Up" /> <WKbd keys="Down" /> move</span>
           <span><WKbd keys="Enter" /> {{ enterHint }}</span>
           <span v-if="(itemEntry() && canPriceCheck(itemEntry()!)) || cardItem()"><WKbd keys="Alt + Enter" /> trade site</span>
