@@ -39,7 +39,7 @@ async function top (locator: Locator) {
   return Math.round((await locator.boundingBox())!.y)
 }
 
-test('ticking and unticking mods leaves everything where it is', async ({ overlay }) => {
+test('searching, and unticking mods over old results, leaves the filters where they are', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -58,35 +58,33 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   const window = overlay.page.locator('#price-window')
   const before = {
     stun: await top(stun),
-    life: await top(life),
-    firstRow: await top(panel.locator('.w-pc-table tbody tr').nth(1)),
     windowTop: await top(window),
     windowHeight: Math.round((await window.boundingBox())!.height)
   }
 
-  // Tick, untick, tick, untick: a row that moves puts the next click on the wrong mod.
+  // Picked, a mod opens its slider under it; unpicked, everything is back where it was.
   // (A ticked mod filters the loaded listings here; see price-check-local-filter.spec.ts.)
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 2; i += 1) {
+    await stun.click()
+    await overlay.page.waitForTimeout(50)
+    expect(await top(window)).toBe(before.windowTop)
     await stun.click()
     await overlay.page.waitForTimeout(50)
     expect(await top(stun)).toBe(before.stun)
-    expect(await top(life)).toBe(before.life)
-    expect(await top(window)).toBe(before.windowTop)
     expect(Math.round((await window.boundingBox())!.height)).toBe(before.windowHeight)
   }
   // Unticking a mod can match listings that were never loaded: a new search is needed.
   await life.click()
   await overlay.page.waitForTimeout(50)
-  expect(await top(stun)).toBe(before.stun)
   expect(await top(window)).toBe(before.windowTop)
-  expect(Math.round((await window.boundingBox())!.height)).toBe(before.windowHeight)
+  // Life is a plain line now, its slider gone: what the next search must keep.
+  const after = { stun: await top(stun), windowHeight: Math.round((await window.boundingBox())!.height) }
   await overlay.snap('after changing filters')
 
   // Old results stay on screen, marked as out of date, until you search again.
   const firstRow = panel.locator('.w-pc-table tbody tr').nth(1)
   await expect(firstRow).toBeVisible()
   await expect(panel.locator('.w-pc-results-stale').filter({ visible: true }).first()).toBeVisible()
-  expect(await top(firstRow)).toBe(before.firstRow)
 
   // Dimmed results still scroll and show their tooltips.
   await firstRow.hover()
@@ -105,11 +103,11 @@ test('ticking and unticking mods leaves everything where it is', async ({ overla
   await overlay.page.mouse.move(search.x + search.width / 2, search.y + search.height / 2)
   await expect(panel.locator('.w-pc-results-stale')).toHaveCount(0)
   // Nothing above the filters collapses while the new results load.
-  expect(await top(stun)).toBe(before.stun)
+  expect(await top(stun)).toBe(after.stun)
   // Loading rows take the space the last results did.
-  expect(Math.round((await window.boundingBox())!.height)).toBe(before.windowHeight)
+  expect(Math.round((await window.boundingBox())!.height)).toBe(after.windowHeight)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '12')
   await overlay.page.waitForTimeout(1200)
-  expect(await top(stun)).toBe(before.stun)
+  expect(await top(stun)).toBe(after.stun)
   await overlay.snap('after searching again')
 })

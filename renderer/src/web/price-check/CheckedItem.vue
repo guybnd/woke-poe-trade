@@ -1,7 +1,14 @@
 <template>
-  <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard.
-       If that code fails to load, Rows (poeKitFailed) rather than an empty window. -->
-  <div v-if="show && (!poeMode || poeOn || poeKitFailed)" class="p-4 layout-column min-h-0">
+  <!-- woke: the rows' code is one chunk (window-style.ts): the window's body waits for it.
+       If it fails to load, the window says so rather than staying empty. -->
+  <div v-if="show && !poeKit && poeKitFailed" class="p-4">
+    <div :class="$style.retired" data-price-load-failed>
+      <span :class="$style.retiredHead">The price check didn't load</span>
+      If this keeps happening, restart the app.
+      <button type="button" class="btn mt-2 block" @click="retryKit">Try again</button>
+    </div>
+  </div>
+  <div v-else-if="show && poeKit" class="p-4 layout-column min-h-0">
     <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card.
          No price row for single items: people price check anyway
          (WOKEPOET-933, Guy, Dec 5). -->
@@ -201,7 +208,7 @@ import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, isPoe2UnidUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from './trends/getDetailsId'
 import { usePoeninja } from '@/web/background/Prices'
-import { poeMode, poeOn, poeKitFailed, loadPoeKit } from '@/web/woke/price-insight/window-style'
+import { poeKit, poeKitFailed, loadPoeKit } from '@/web/woke/price-insight/window-style'
 
 const SEARCH_HOVER_MS = 150
 
@@ -335,11 +342,11 @@ export default defineComponent({
     }
     onUnmounted(cancelSearchHover)
 
-    // woke: PoE mode searches on Enter, wherever focus is in the window (or nowhere,
+    // woke: Enter searches, wherever focus is in the window (or nowhere,
     // as when the overlay has just opened or a clicked line turned into a row).
     // A button reached with Tab keeps its own Enter; one the mouse clicked doesn't.
     function searchOnEnter (e: KeyboardEvent) {
-      if (e.key !== 'Enter' || !poeOn.value || e.repeat || e.isComposing || e.defaultPrevented) return
+      if (e.key !== 'Enter' || !poeKit.value || e.repeat || e.isComposing || e.defaultPrevented) return
       const win = document.getElementById('price-window')
       // Hidden, the window keeps its last item: Enter must never search for it.
       if (!win || win.offsetParent == null) return
@@ -351,13 +358,10 @@ export default defineComponent({
       e.preventDefault()
       doSearch.value = true
     }
-    // Listening only while PoE mode is on.
-    watch(poeOn, (on) => {
-      if (on) document.addEventListener('keydown', searchOnEnter)
-      else document.removeEventListener('keydown', searchOnEnter)
-    }, { immediate: true })
-    watch(poeMode, (on) => { if (on) loadPoeKit().catch(() => {}) }, { immediate: true })
+    document.addEventListener('keydown', searchOnEnter)
     onUnmounted(() => document.removeEventListener('keydown', searchOnEnter))
+    function retryKit () { loadPoeKit().catch(() => {}) }
+    retryKit()
     // woke: what the listings on screen were searched with. A copy, so ticking a mod
     // can't reach them before the next search. Trade options are shared: the listing's
     // own controls change them, and that searches again (see the watcher below).
@@ -607,7 +611,7 @@ export default defineComponent({
     }, { deep: false, immediate: true })
 
     // woke: the window's body (and so the trade listing) can mount after the search
-    // started: PoE mode holds it back until its code loads. The first check after
+    // started: it waits for the rows' code to load. The first check after
     // the overlay starts then searched into nothing and sat at "Matched: ..." for good.
     watch(tradeService, (service) => {
       if (!service) return
@@ -743,9 +747,9 @@ export default defineComponent({
       poe2MapItem,
       poe2ExpeditionItem,
       proposeSearchName,
-      poeMode,
-      poeOn,
+      poeKit,
       poeKitFailed,
+      retryKit,
       swap,
       showFlipTab,
       verdictSlot,
@@ -825,7 +829,7 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
-/* Plain text: what a retired item is, no search controls under it. */
+/* Plain text: what a retired item is (or that the window didn't load), no search controls under it. */
 .retired {
   margin: 0 0 theme('spacing.2');
   padding: theme('spacing.2') theme('spacing.3');

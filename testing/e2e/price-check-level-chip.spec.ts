@@ -4,10 +4,6 @@ import type { Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
-const poeLook = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
 async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => any[]> {
   const searches: any[] = []
   page.on('request', (req) => {
@@ -35,7 +31,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
   test(`${game}: a rare's one level chip: its label only switches on and off, ⇄ swaps iLvl and Req ≤`, async ({ overlay }) => {
     const searches = await fakeTrade(overlay.page, game === 'poe2' ? 'trade2' : 'trade')
-    await overlay.boot({ game, patch: poeLook })
+    await overlay.boot({ game })
     await overlay.copyItem(fixture)
     const win = overlay.page.locator('#price-window')
     const chip = win.locator('[data-level-chip]')

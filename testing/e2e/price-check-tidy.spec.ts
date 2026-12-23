@@ -1,4 +1,4 @@
-// Guy's picks (2026-12-16/17): a shorter mod list in Tooltip lines, so the listings
+// Guy's picks (2026-12-16/17): a shorter mod list, so the listings
 // get the room. The item's numbers sit on one header line, sockets, runes and a
 // granted skill are chips beside them, a picked number or chip is a one-line row,
 // every picked row's slider and Any / Near / Top open on hover, only the
@@ -6,10 +6,6 @@
 // Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
 import { test, expect, pressButton } from './harness'
-
-const lines = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -36,7 +32,7 @@ async function search (page: Page) {
 
 test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows one line', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   const top = win.locator('[data-pc-top]')
@@ -92,7 +88,7 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
 
 test('PoE 1 rare armour: a picked number is lit in the header and a one-line row in the list', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
-  await overlay.boot({ patch: lines })
+  await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const win = overlay.page.locator('#price-window')
   const es = win.locator('[data-stat-header] [data-cell="es"]')
@@ -130,7 +126,7 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
 for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text: /maximum Life/i }, { game: 'poe2', item: 'poe2/ArmourHighValueRareItem.txt', text: /Strength/i }] as const) {
   test(`${c.game}: a row's tier ladder opens from its tier, not its text`, async ({ overlay }) => {
     await fakeTrade(overlay.page, c.game === 'poe2' ? 'trade2' : 'trade')
-    await overlay.boot(c.game === 'poe2' ? { game: 'poe2', patch: lines } : { patch: lines })
+    await overlay.boot(c.game === 'poe2' ? { game: 'poe2' } : {})
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     const row = win.locator('form > :is(.w-poe-row, .w-poe-line)', { hasText: c.text }).first()

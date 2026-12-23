@@ -6,7 +6,7 @@ import type { Locator, Page } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir, pressSearch } from './harness'
+import { test, expect, FIXTURES, tempDir, pressSearch, pickedMod } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -51,8 +51,7 @@ test('price check: the wheel steps a mod row min and max boxes without a click',
   await overlay.copyItem('items/unique-belt-catalysed.txt')
   const win = overlay.page.locator('#price-window')
   await expect(win).toContainText('Elemental Damage with Attack Skills')
-  const row = win.locator('div', { has: overlay.page.locator('[data-catalyst-band]') })
-    .filter({ hasText: 'Elemental Damage with Attack Skills' }).last()
+  const row = await pickedMod(win, 'Elemental Damage with Attack Skills')
   const min = row.locator('input.w-roll-input').first()
   const max = row.locator('input.w-roll-input').nth(1)
   await min.fill('25')

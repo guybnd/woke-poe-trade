@@ -57,8 +57,6 @@ export interface PriceCheckWidget extends Widget {
   defaultCurrency: string | null
   showCursor: boolean
   builtinBrowser: boolean
-  // woke: 'standard' is the window as it was; 'poe' (and unset) draws the filters like the game's tooltip (price-insight/window-style.ts).
-  wokeWindowStyle?: 'standard' | 'poe'
   // woke: the right-click menu's Always tick / Never tick, by row kind and stat (price-insight/tick-prefs.ts).
   wokeTickPrefs?: Record<string, 'on' | 'off'>
   // woke: what a rare's price check ticks from the start: its gear's wanted mods (unset), or nothing (filters/wanted-mods.ts).

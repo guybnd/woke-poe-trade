@@ -1,5 +1,5 @@
 <template>
-  <!-- woke: PoE mode (window-style.ts). An unpicked stat row drawn as a tooltip line;
+  <!-- woke: an unpicked stat row drawn as a tooltip line;
        clicking anywhere on it, empty space too, picks it, and FiltersBlock then draws it as a FilterModifier row. -->
   <div class="w-poe-line" @click="onClick">
     <span v-if="eldritch" class="w-poe-tier" @mouseenter="modTip.enterNow" @mouseleave="modTip.leave"><EldritchMark v-bind="eldritch" /></span>

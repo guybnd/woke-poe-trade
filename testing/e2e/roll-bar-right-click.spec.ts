@@ -3,13 +3,14 @@
 // row's menu instead. Now the whole strip takes it. Both ends also get a grab
 // handle you drag with the left button (pick B). PoE 1 and PoE 2.
 import type { Locator } from '@playwright/test'
-import { test, expect, type Overlay } from './harness'
+import { test, expect, pickedMod, type Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const SLOW = { timeout: 20_000 }
 
 async function firstBar (overlay: Overlay): Promise<{ row: Locator, bar: Locator }> {
   const panel = overlay.widget('price-check')
+  await pickedMod(panel, 'maximum Life')
   const bar = panel.locator('[data-roll-slider]:visible').first()
   await expect(bar).toBeVisible(SLOW)
   // The mod row around it (a `has:` locator from the panel would match no row).
@@ -56,7 +57,7 @@ async function rollBar (overlay: Overlay, shot: string) {
   await overlay.snap(shot)
 
   // The row's text still opens the menu.
-  await row.locator('.w-pc-modtext, .search-text').first().click({ button: 'right' })
+  await row.locator('.w-pc-modtext').first().click({ button: 'right' })
   await expect(menu).toBeVisible()
 }
 

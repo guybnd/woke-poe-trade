@@ -5,16 +5,13 @@ import { poe2League, poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
-for (const style of ['rows', 'poe'] as const) {
-test(`a cluster jewel title picks a size and type, typed or clicked, and only Search searches (${style})`, async ({ overlay }) => {
+test('a cluster jewel title picks a size and type, typed or clicked, and only Search searches', async ({ overlay }) => {
   const searches: string[] = []
   await overlay.page.route('**/api/trade/search/**', (route) => {
     searches.push(route.request().postData() ?? '')
     return route.fulfill({ contentType: 'application/json', headers: LIMITS, body: JSON.stringify({ id: 'q', total: 0, result: [] }) })
   })
-  await overlay.boot({
-    patch: (config: any) => { config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = style }
-  })
+  await overlay.boot()
   await overlay.copyItem(fixtureText('items/rare-cluster-large.txt'))
   const panel = overlay.widget('price-check')
   const title = panel.locator('[data-cluster-type] > button')
@@ -45,7 +42,7 @@ test(`a cluster jewel title picks a size and type, typed or clicked, and only Se
   // The key help is key caps, then a short word each.
   await expect(drop.locator('[data-cluster-keys] kbd')).toHaveText(['Tab', '↑', '↓', 'Enter'])
   await expect(drop.locator('[data-cluster-keys]')).toHaveText(/Tab\s*size\s*↑\s*↓\s*pick\s*Enter\s*choose/)
-  await overlay.snap(`cluster-type-open-${style}`)
+  await overlay.snap('cluster-type-open-poe')
 
   // Typing filters; a word only another size has moves to that size.
   await overlay.page.keyboard.type('crit')
@@ -71,7 +68,7 @@ test(`a cluster jewel title picks a size and type, typed or clicked, and only Se
   const counts = body.query.stats.flatMap((g: { filters: Array<{ value?: { min?: number, max?: number } }> }) => g.filters.map(f => f.value))
   expect(counts).toContainEqual(expect.objectContaining({ min: 4, max: 6 }))
   expect(ids.some((id: string) => id.includes('|') && id !== 'enchant.stat_3948993189|29')).toBe(false)
-  await overlay.snap(`cluster-type-picked-${style}`)
+  await overlay.snap('cluster-type-picked-poe')
 
   // A click on a Large type goes back to that size.
   await title.click()
@@ -86,7 +83,6 @@ test(`a cluster jewel title picks a size and type, typed or clicked, and only Se
   await overlay.page.waitForTimeout(300)
   expect(searches.length).toBe(before + 1)
 })
-}
 
 const DUAL = `Item Class: Jewels
 Rarity: Rare
@@ -111,29 +107,25 @@ Added Small Passive Skills grant: 12% increased Attack Damage while Dual Wieldin
 --------
 Place into an allocated Large Jewel Socket on the Passive Skill Tree. Added passives do not interact with jewel radiuses. Right click to remove from the Socket.`
 
-for (const style of ['rows', 'poe'] as const) {
-  test(`each notable says where it sits on the jewel, front first (${style})`, async ({ overlay }) => {
-    await overlay.boot({
-      patch: (config: any) => { config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = style }
-    })
-    await overlay.copyItem(DUAL)
-    const panel = overlay.widget('price-check')
-    const tags = panel.locator('[data-cluster-spot]')
-    // A ring of the jewel's places stands for the side; the colour and the points stay.
-    await expect(tags).toHaveText(['2 pts', '2 pts', '5 pts'])
-    expect(await tags.evaluateAll(els => els.map(e => e.getAttribute('data-side')))).toEqual(['front', 'front', 'back'])
-    const rings = tags.locator('svg[data-cluster-ring]')
-    await expect(rings).toHaveCount(3)
-    await expect(rings.first().locator('circle')).toHaveCount(12)
-    // Sockets at 4 and 8, the notables at 2, 10 and 6 (front first); 0 is the jewel's entry.
-    expect(await rings.evaluateAll(els => els.map(e => e.getAttribute('data-lit')))).toEqual(['2', '10', '6'])
-    await expect(rings.first().locator('circle.lit')).toHaveCount(1)
-    await expect(rings.first().locator('circle.entry')).toHaveCount(1)
-    await expect(tags.last()).toHaveAttribute('title', /^Back: the farthest notable\. 5 passives/)
-    await expect(panel.getByText('Insatiable Killer').last()).toBeVisible()
-    await overlay.snap(`cluster-spots-${style}`)
-  })
-}
+test('each notable says where it sits on the jewel, front first', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem(DUAL)
+  const panel = overlay.widget('price-check')
+  const tags = panel.locator('[data-cluster-spot]')
+  // A ring of the jewel's places stands for the side; the colour and the points stay.
+  await expect(tags).toHaveText(['2 pts', '2 pts', '5 pts'])
+  expect(await tags.evaluateAll(els => els.map(e => e.getAttribute('data-side')))).toEqual(['front', 'front', 'back'])
+  const rings = tags.locator('svg[data-cluster-ring]')
+  await expect(rings).toHaveCount(3)
+  await expect(rings.first().locator('circle')).toHaveCount(12)
+  // Sockets at 4 and 8, the notables at 2, 10 and 6 (front first); 0 is the jewel's entry.
+  expect(await rings.evaluateAll(els => els.map(e => e.getAttribute('data-lit')))).toEqual(['2', '10', '6'])
+  await expect(rings.first().locator('circle.lit')).toHaveCount(1)
+  await expect(rings.first().locator('circle.entry')).toHaveCount(1)
+  await expect(tags.last()).toHaveAttribute('title', /^Back: the farthest notable\. 5 passives/)
+  await expect(panel.getByText('Insatiable Killer').last()).toBeVisible()
+  await overlay.snap('cluster-spots-poe')
+})
 
 // Cluster jewels are PoE 1 only: a PoE 2 jewel's title stays plain, with no picker or spot ring.
 test('PoE 2: a jewel gets no cluster type picker or spot tags', async ({ overlay }) => {

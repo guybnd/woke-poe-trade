@@ -131,7 +131,7 @@ function stepKind (by: 1 | -1) {
 function onKey (e: KeyboardEvent) {
   if (e.isComposing) return
   if (e.key === 'Enter') {
-    // Never the form's search, nor PoE mode's Enter-to-search.
+    // Never the form's search, nor the window's Enter-to-search.
     e.preventDefault()
     const hit = rows.value[sel.value]
     if (open.value && hit) pick(hit)

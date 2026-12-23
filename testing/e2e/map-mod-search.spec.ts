@@ -296,12 +296,6 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
   // And the kinds it isn't (WOKEPOET-523): Elder or Shaper by 2 options, a conqueror's Citadel by 4.
   const CONQ = 'implicit.stat_2563183002'
   expect(onIds(searches[0]).sort()).toEqual([ORIGINATOR, 'implicit.stat_1792283443', 'implicit.stat_1792283443', CONQ, CONQ, CONQ, CONQ].sort())
-
-  await panel.locator('[data-trade-presets]').getByText('Bulk', { exact: true }).click()
-  const before = searches.length
-  await pressButton(search)
-  await expect.poll(() => searches.length).toBeGreaterThan(before)
-  expect(onIds(searches[searches.length - 1])).toContain(ORIGINATOR)
   expect(overlay.errors).toEqual([])
 })
 

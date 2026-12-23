@@ -253,7 +253,7 @@ export interface StatFilter {
     value: number // NOTE: mutable in UI
   }
   hidden?: string
-  /** woke: a local mod already counted in a property total; PoE mode lists it, Standard hides it. */
+  /** woke: a local mod already counted in a property total: listed, never ticked by the box that ticks all. */
   inTotal?: true
   // woke: a fractured item's fractured mod row, leading the list.
   fracLead?: true
@@ -269,7 +269,7 @@ export interface StatFilter {
   }
   /** woke (PoE 2): a desecrated, crafted or rune row: its own look and a hover saying so. */
   origin?: 'desecrated' | 'crafted' | 'rune'
-  /** woke: the folding section the row sits in (FiltersBlock.vue): item numbers, a
+  /** woke: not one of the item's mods (FiltersBlock.vue): its numbers, a
    *  granted skill, socketed runes. Unset: a property row is 'item', the rest are mods. */
   fold?: 'item' | 'skill' | 'rune'
   /** woke: the row's hover, in place of its kind's. */

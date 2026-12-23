@@ -1,6 +1,6 @@
 <template>
   <!-- woke: the weapon's or armour's numbers, granted skills and runes as one family of tiles at
-       the top of PoE mode's well (Guy's picks D and B, 23 Dec). A tile's bottom edge is its roll
+       the top of the filter well (Guy's picks D and B, 23 Dec). A tile's bottom edge is its roll
        bar; DPS and its damage types are one joined strip. A click picks a number's filter (gold
        outline) and opens its full row in the list under the tiles, like any mod; again unpicks it.
        A rune's words are on hover (header-pop.ts).

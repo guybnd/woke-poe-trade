@@ -278,7 +278,7 @@ const isFracturedCalc = (calc: StatCalculated) => allFractured(calc.sources)
 
 // woke: Guy's pick (2026-11-14): on a fractured item the fractured mod leads.
 // Its rows (one per stat line, a local one too) move to the top under the
-// properties, ticked, searching the fractured copy; PoE mode's "Fractured only"
+// properties, ticked, searching the fractured copy; the row's "Fractured only"
 // switches a row back to any copy.
 function promoteFractured (ctx: FiltersCreationContext) {
   const { item } = ctx
@@ -308,7 +308,7 @@ function promoteFractured (ctx: FiltersCreationContext) {
 
 // woke: the local mods a property total is made of (+57 to maximum Energy Shield,
 // 110% increased Energy Shield...) come back as unticked rows, placed by where
-// their mod sits on the item, so PoE mode reads like the game's tooltip. Added
+// their mod sits on the item, so the list reads like the game's tooltip. Added
 // after the auto-ticking so nothing picks them; Standard keeps them with the
 // hidden rows (FiltersBlock).
 function addInTotalMods (ctx: FiltersCreationContext) {

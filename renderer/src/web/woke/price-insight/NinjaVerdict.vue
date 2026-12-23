@@ -29,7 +29,7 @@
     </div>
     <template v-else>
       <div :class="$style.eyebrow">
-        <span :class="$style.badge" :title="poeOn ? 'This is used to provide instant pricing without any delay. For live data, press:' : 'This is used to provide instant pricing without any delay. For live data, click Check live offers.'" :data-tip-keys="poeOn ? 'Enter' : null">POE.NINJA</span>
+        <span :class="$style.badge" title="This is used to provide instant pricing without any delay. For live data, press:" data-tip-keys="Enter">POE.NINJA</span>
         <span>Cached price<template v-if="age">, updated {{ age }}</template></span>
         <span class="flex-1" />
         <template v-if="weekChange != null">
@@ -48,7 +48,7 @@
     <div v-if="isChaos" :class="$style.row" data-testid="ninja-verdict-exchange"><span class="w-dim">Chaos for divines trades in the game's Currency Exchange</span></div>
     <div v-else :class="$style.row">
       <button type="button" class="btn w-pc-primary" :class="[$style.live, { 'w-pc-glow': doubt && doubt.kind !== 'thin' }]" data-testid="ninja-verdict-live" @click="search">
-        Check live offers<w-kbd v-if="poeOn" keys="Enter" class="ml-2" />
+        Check live offers<w-kbd keys="Enter" class="ml-2" />
       </button>
       <span class="w-dim">uses one {{ api === 'bulk' ? 'exchange' : 'trade' }} search</span>
     </div>
@@ -67,7 +67,6 @@ import { offerPriceMenu } from '../ui/layer'
 import { WSpark, WKbd, WPriceText, agoPhrase } from '../ui'
 import { nowMinute } from '../ui/format'
 import { exactDetailsId } from '@/web/price-check/trends/getDetailsId'
-import { poeOn } from './window-style'
 import { useNinjaDoubt } from './use-ninja-doubt'
 import { isUnidVariableUnique } from './ninja-first'
 import { identifiedSpread, unidRead, rangeText, UNID_READ_TEXT } from './unid-compare'

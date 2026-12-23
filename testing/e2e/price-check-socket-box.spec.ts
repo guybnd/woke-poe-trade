@@ -6,10 +6,6 @@ import type { Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
-const poeLook = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
 async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => any[]> {
   const searches: any[] = []
   page.on('request', (req) => {
@@ -32,7 +28,7 @@ async function search (page: Page) {
 
 test('PoE 2: a unique focus with no sockets asks for 2, Corrupted untouched', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: poeLook })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/UniqueItem.txt')
   const win = overlay.page.locator('#price-window')
   const box = win.locator('[data-socket-box]')
@@ -60,7 +56,7 @@ test('PoE 2: a unique focus with no sockets asks for 2, Corrupted untouched', as
 
 test('PoE 1: a 3-link Carcass Jack shows Links 3, off, and asks for 6; a 4-link helmet has none', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
-  await overlay.boot({ patch: poeLook })
+  await overlay.boot()
   await overlay.copyItem('items/unique-carcass-jack-foulborn.txt')
   const win = overlay.page.locator('#price-window')
   const links = win.locator('[data-links-tile]')

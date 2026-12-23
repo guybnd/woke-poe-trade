@@ -12,7 +12,6 @@ vi.mock('@/web/Config', () => ({
   pushHostConfig: () => {}
 }))
 vi.mock('@/web/woke/ui', () => ({ openMenu: vi.fn(), copyText: vi.fn(), toast: vi.fn() }))
-vi.mock('@/web/woke/price-insight/window-style', () => ({ poeOn: { value: true } }))
 vi.mock('@/web/woke/shared/hints', () => ({ retireHint: vi.fn(), MOD_KEYS_HINT: 'x' }))
 
 /* eslint-disable import-x/first */

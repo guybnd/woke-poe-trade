@@ -10,10 +10,9 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
-// The Tooltip lines layout (PoE mode), where mods are lines and picked rows.
+// The window for every item, where mods are lines and picked rows.
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
 }
 const poe2 = (config: any) => { poe2League(config); poe(config) }

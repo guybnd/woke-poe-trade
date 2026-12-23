@@ -1,4 +1,4 @@
-// woke: a shorter mod list in Tooltip lines (Guy's picks 2026-12-16). Sockets,
+// woke: a shorter mod list (Guy's picks 2026-12-16). Sockets,
 // socketed runes and a granted skill are small chips beside the item's numbers
 // instead of rows under headings: one click searches it (lit when on). They are
 // icons with their number (Guy's pick B, 23 Dec): the whole line opens on hover

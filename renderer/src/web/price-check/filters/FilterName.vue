@@ -1,7 +1,7 @@
 <template>
   <!-- woke: two lines (WOKEPOET-933 pick A, then the compact pick A of Dec 12): the name, then the search's
        switches and quiet facts about the item. Its numbers stack at the right, beside both. -->
-  <div class="filter-name" :class="{ 'w-poe-head': poe }">
+  <div class="filter-name w-poe-head">
     <div class="filter-name-line1">
       <div class="filter-name-title" data-no-item-tip="the price check's own item, which the player is already hovering in game">
         <!-- woke: with a Generic/Base choice, clicking the name switches it: the category, or this base type. -->
@@ -20,7 +20,7 @@
            on the name's line, so the switches under it keep their words (Guy, 23 Dec). -->
       <div v-if="filters.socketColours" class="filter-name-colours">
         <span v-for="c of SOCKET_COLOURS" :key="c" class="filter-name-scol" :class="c" :data-socket-colour="c">
-          <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+          <filter-btn-numeric :limit="NUMERIC_LIMITS.sockets"
             :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
         </span>
       </div>
@@ -97,37 +97,37 @@
         @contextmenu="toggleColourTiles">
         <!-- woke: three small socket dots say the colours are a right-click away (hidden-features audit F10). -->
         <span v-if="item.sockets?.colours && !filters.socketColours" class="filter-name-dots" aria-hidden="true"><i class="r" /><i class="g" /><i class="b" /></span>
-        <filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.links"
+        <filter-btn-numeric :limit="NUMERIC_LIMITS.links"
           :filter="filters.linkedSockets" :name="t('item.linked_sockets')" />
       </span>
-      <filter-btn-numeric :chip="poe" v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
+      <filter-btn-numeric v-if="filters.mapTier" :limit="NUMERIC_LIMITS.mapTier"
         :filter="filters.mapTier" :name="poe2 ? 'Waystone Tier' : t('item.map_tier')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
+      <filter-btn-numeric v-if="filters.areaLevel" :limit="NUMERIC_LIMITS.areaLevel"
         :filter="filters.areaLevel" :name="t('item.area_level')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.sentinelCharge"
+      <filter-btn-numeric v-if="filters.sentinelCharge"
         :filter="filters.sentinelCharge" :name="t('item.sentinel_charge')" />
       <!-- woke (PoE 2): augmentable sockets, on all gear, 0 and off when it has none (socket-box.ts). -->
       <span v-if="socketBox" data-socket-box data-goto-spot="socket-box"
-        :title="socketBoxTitle"><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.sockets"
+        :title="socketBoxTitle"><filter-btn-numeric :limit="NUMERIC_LIMITS.sockets"
         :filter="socketBox" name="Sockets" icon="Artificer's Orb" :icon-title="socketBoxTitle" /></span>
       <!-- woke (PoE 2): a tablet's uses left, on at its own number (uses-box.ts). -->
       <span v-if="usesBox" data-uses-box data-goto-spot="uses-box"
-        title="Uses left: tablets with this many uses or more."><filter-btn-numeric :chip="poe" :limit="NUMERIC_LIMITS.uses"
+        title="Uses left: tablets with this many uses or more."><filter-btn-numeric :limit="NUMERIC_LIMITS.uses"
         :filter="usesBox" name="Uses ≥" /></span>
       <!-- woke (Guy, Dec 22-23): one level chip. Its label switches on and off; with both sides, a small ⇄
            swaps item level (at least) and level requirement (at most). -->
       <span v-if="levelFilter" class="filter-name-level" data-level-chip :data-level-kind="levelKind" data-goto-spot="req-level"
-        :title="levelTitle"><filter-btn-numeric :chip="poe" @swap="levelSwap"
+        :title="levelTitle"><filter-btn-numeric @swap="levelSwap"
         :swap-to="levelSwaps ? (levelKind === 'req' ? 'Swap to item level' : 'Swap to level requirement') : undefined"
         :limit="levelKind === 'req' ? NUMERIC_LIMITS.requiredLevel : NUMERIC_LIMITS.itemLevel"
         :filter="levelFilter" :name="levelKind === 'req' ? 'Req ≤' : (levelSwaps ? `${t('trade_result.item_level')} ≥` : t('trade_result.item_level'))" /></span>
-      <filter-btn-numeric :chip="poe" v-if="filters.stackSize"
+      <filter-btn-numeric v-if="filters.stackSize"
         :filter="filters.stackSize" :name="t('item.stock')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
+      <filter-btn-numeric v-if="filters.whiteSockets" :limit="NUMERIC_LIMITS.sockets"
         :filter="filters.whiteSockets" :name="t('item.white_sockets')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
+      <filter-btn-numeric v-if="filters.gemLevel" :limit="NUMERIC_LIMITS.gemLevel"
         :filter="filters.gemLevel" :name="t('item.gem_level')" />
-      <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
+      <filter-btn-numeric v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
   </div>
@@ -146,7 +146,6 @@ import FilterBtnNumeric from './FilterBtnNumeric.vue'
 import { NUMERIC_LIMITS } from './numeric-limits'
 import { socketColourFilters, hasRarityChip } from './create-item-filters'
 import FilterBtnLogical from './FilterBtnLogical.vue'
-import { poeOn } from '@/web/woke/price-insight/window-style'
 import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 import { clusterSizeOf } from '@/web/woke/cluster-type/apply'
 import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-base'
@@ -382,7 +381,6 @@ export default defineComponent({
       // PoE 2's maps are waystones: its tier box says so (English only, as PoE 2's data).
       poe2: isPoe2Data(),
       t,
-      poe: poeOn,
       rarityChip,
       titleRarity,
       SOCKET_COLOURS,
@@ -636,9 +634,6 @@ export default defineComponent({
 .filter-name-dots .g { background: #7fc94f; }
 .filter-name-dots .b { background: #6f9cf0; }
 /* The colour tiles' letters in their socket colour. */
-.filter-name-scol.r :is(.w-poe-nlab, [class*="label"]) { color: #e0645c; }
-.filter-name-scol.g :is(.w-poe-nlab, [class*="label"]) { color: #7fc94f; }
-.filter-name-scol.b :is(.w-poe-nlab, [class*="label"]) { color: #6f9cf0; }
 #price-window.w-poe .filter-name-scol.r .w-poe-nlab { color: #e0645c; }
 #price-window.w-poe .filter-name-scol.g .w-poe-nlab { color: #7fc94f; }
 #price-window.w-poe .filter-name-scol.b .w-poe-nlab { color: #6f9cf0; }

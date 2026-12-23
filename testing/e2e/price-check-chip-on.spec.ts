@@ -98,7 +98,6 @@ for (const theme of ['hybrid', 'modern']) {
 // hugs its filters until there are results.
 const firstLook = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
   pc.wokeWindow = { x: 600, y: 20, h: 1000 }
 }

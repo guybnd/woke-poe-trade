@@ -1,12 +1,11 @@
-/* The price check's "Tooltip lines" filter layout (Settings > Price check >
- * Filter layout): the filters drawn as the game's item tooltip, a 2x2 header
+/* The price check's filters drawn as the game's item tooltip, a 2x2 header
  * and number chips. Layout rules are under #price-window.w-poe. The look
  * (bronze, bevels, Fontin) comes from the theme's tokens (ui/theme.css), so
  * Hybrid and Native draw it in the game look and Modern and Classic in their
  * own. Buttons, segments, tabs, chips and fields are ui/controls.css's.
  * Numbers stay in Inter (tabular), and ≈, which Fontin SC lacks, too. */
 
-/* The window's frame follows the theme, in either filter layout. */
+/* The window's frame follows the theme. */
 :root[data-woke-look="game"] #price-window {
   border: 1px solid var(--w-frame);
   border-radius: var(--w-r-sm);
@@ -344,10 +343,6 @@
   color: #1a1209;
 }
 
-/* Pseudo / Base item: clicking the item's name already switches between the
- * category and this base type, so PoE mode doesn't show the extra buttons. */
-#price-window.w-poe [data-trade-presets] { display: none; }
-
 /* Element words in stat lines: full colour, from ui/item-words.css (Guy's
  * tooltip colour picks, 2026-12-19). */
 
@@ -376,7 +371,7 @@
 #price-window.w-poe .w-pc-toolbar .w-pc-online-btn:not(.w-warn) { color: var(--w-dim); }
 #price-window.w-poe .w-pc-toolbar .w-pc-matched b { font-family: var(--w-num, inherit); }
 
-/* woke: Tooltip lines centres its mod lines, so the "Add a mod to search for"
+/* woke: the mod lines are centred, so the "Add a mod to search for"
    line is centred with them (Guy, 2026-12-16). The + stays at the left edge. */
 #price-window.w-poe .w-add-main-search .w-add-input { text-align: center; padding-right: 20px; }
 

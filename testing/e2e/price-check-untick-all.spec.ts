@@ -9,7 +9,8 @@ test('the stats header box unticks all mods and brings them back, without search
   await expect(box).toBeVisible()
   const searches = () => fakeApp.requests.filter(r => r.url.includes('/api/trade/search')).length
   const before = searches()
-  const ticked = panel.locator('.w-pc-check .fa-check-square')
+  // A picked mod is a row with its boxes, an unpicked one a plain tooltip line.
+  const ticked = panel.locator('form .w-poe-row')
   const count = await ticked.count()
   expect(count).toBeGreaterThan(0)
   await overlay.snap('untick all box before')

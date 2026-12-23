@@ -10,11 +10,6 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
-const poe = (config: any) => {
-  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
-}
-
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
 // PoE 1 trade: three swords at 1 chaos, 2 chaos and 1 divine.
@@ -50,8 +45,8 @@ for (const c of CASES) {
     if (c.game === 'poe2') await routePoe2(overlay)
     else await fakePoe1Trade(overlay.page)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     const head = win.locator('[data-stat-header]')

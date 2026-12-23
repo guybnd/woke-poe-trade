@@ -154,7 +154,7 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     description: 'Prices for the item under your cursor.',
     modules: ['apt-price-check'],
     parts: [SettingsPricecheck, DisenchantVerdictSetting, defineAsyncComponent(() => import('../harvest-swap/SwapSetting.vue'))],
-    find: ['Window style', 'PoE mode', 'Disenchant or sell', 'Dust per chaos', 'Show seller', 'Fill rolls', 'Stock filter', 'Built-in browser', 'Auto search', 'poe.ninja price first', 'Instant price card', 'Collapse listings'],
+    find: ['Disenchant or sell', 'Dust per chaos', 'Show seller', 'Fill rolls', 'Stock filter', 'Built-in browser', 'Auto search', 'poe.ninja price first', 'Instant price card', 'Collapse listings'],
     aliases: ['price_check.name']
   },
   {

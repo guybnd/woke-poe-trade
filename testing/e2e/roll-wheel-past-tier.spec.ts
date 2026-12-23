@@ -5,10 +5,9 @@ import { test, expect, fixtureText } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
-// The Tooltip lines layout (PoE mode), and the window for every item.
+// The window for every item.
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
 }
 

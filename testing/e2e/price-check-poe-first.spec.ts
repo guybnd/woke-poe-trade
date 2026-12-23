@@ -1,15 +1,11 @@
-// The first price check after the overlay starts, in the Tooltip lines (PoE) layout.
+// The first price check after the overlay starts, before the window's code has loaded.
 // That layout holds the window back until its code loads, so the search started
 // before the trade listing was there and used to sit at "Matched: ..." for good.
 import { test, expect } from './harness'
 
-const poe = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
-test('a unique priced from search searches on the first check in PoE mode', async ({ overlay }) => {
+test('a unique priced from search searches on the first check', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
-  await overlay.boot({ patch: poe, widgets: [{ wmType: 'woke-market-tracker', wmTitle: 'Market', anchor: { pos: 'tl', x: 40, y: 30 } }] })
+  await overlay.boot({ widgets: [{ wmType: 'woke-market-tracker', wmTitle: 'Market', anchor: { pos: 'tl', x: 40, y: 30 } }] })
   await overlay.showScreen('screens/map-real-01.png')
   await overlay.pressHotkey('Ctrl + Space')
   const panel = overlay.widget('woke-search')

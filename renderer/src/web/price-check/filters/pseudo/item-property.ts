@@ -261,7 +261,7 @@ function weaponProps (ctx: FiltersCreationContext) {
 }
 
 function removeUsedStats (ctx: FiltersCreationContext, stats: Set<string>) {
-  // woke: the local mods behind a property total are kept aside, so PoE mode can
+  // woke: the local mods behind a property total are kept aside, so the list can
   // still list them as the game's tooltip does (initUiModFilters adds them back).
   // PoE 2's refs drop PoE 1's leading "+" ("# to Armour").
   const poe2 = isPoe2Data()

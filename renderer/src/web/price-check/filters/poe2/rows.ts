@@ -8,7 +8,7 @@
 //   gets an item level chip too (its skill level comes from item level).
 // - Augmentable sockets: ticked when the item has more than its base can have
 //   without corruption (two on two-handed weapons and body armour, else one).
-// - Each row says which folding section it sits in (StatFilter.fold).
+// - Each row says what it is: an item number, a granted skill or a rune (StatFilter.fold).
 // - Spirit, augmentable (rune) sockets, a skill gem's support sockets, and the
 //   socketed runes' and soul cores' lines (trade2's rune.* ids).
 // - Desecrated and crafted mods marked, for their look and hover. They keep
