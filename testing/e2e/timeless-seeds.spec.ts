@@ -147,6 +147,10 @@ test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, an
   await expect(tab.locator('[data-qa="timeless-mine"]')).toContainText('15191')
   await expect(tab.locator('[data-qa="timeless-standing"]')).toContainText(/Your 15191 is [\d,]+(st|nd|rd|th) of [\d,]+ seeds/)
   await overlay.snap('timeless seeds')
+  // Six or more hits: five dots and the number, never fewer dots than five hits have.
+  const cells = await seeds.locator('td [aria-label]').evaluateAll(els => els.map(e => ({ n: Number(e.getAttribute('aria-label')), dots: e.querySelectorAll('i').length, text: e.textContent!.trim() })).filter(c => c.n > 0))
+  expect(cells.some(c => c.n > 5)).toBe(true)
+  for (const c of cells) expect(c).toEqual({ n: c.n, dots: Math.min(c.n, 5), text: c.n > 5 ? String(c.n) : '' })
 
   // The ring and its list show the seed under the mouse, and the window keeps its size.
   const before = (await win.boundingBox())!.height
