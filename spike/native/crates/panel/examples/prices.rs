@@ -554,8 +554,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("value-rare", false, armour.clone(), Site::Listed, &["details"][..]), ("value-pressed", false, armour.clone(), Site::Listed, &["value"]),
         ("value-guess", false, one.item("rare-ring"), Site::Offers, &[]), ("value-oils", false, one.item("rare-onyx-amulet-anointed"), Site::Offers, &["hidden", "click=Allocates"]),
         ("value-unread-unique", false, unread("unique-kaoms-heart", "+500 to maximum Life"), Site::Empty, &[]), ("value-unread-rare", false, unread("rare-body-armour-tiers", "to Fire Resistance"), Site::Empty, &[]),
-        ("value-warrant", false, WARRANT.into(), Site::Empty, &["click=Shield Crush"]), ("value-poe2", true, poe2("ArmourHighValueRareItem"), Site::Offers, &["click=Armour"]),
-        ("value-catalyst", false, one.item("rare-belt-catalysed"), Site::Offers, &[]),
+        ("value-warrant", false, WARRANT.into(), Site::Empty, &["click=Shield Crush", "click=Pulverise", "click=Brutality"]), ("value-poe2", true, poe2("ArmourHighValueRareItem"), Site::Offers, &["click=Armour"]),
+        ("value-catalyst", false, one.item("rare-belt-catalysed"), Site::Offers, &["details"]),
     ]).chain([
         ("map-bad", false, map("map-rare-t16-deadly"), Site::Offers, &["map=bad=Hexproof", "map=want=two Unique"][..]),
         ("map-picked", false, map("map-originator-elder"), Site::Offers, &["map=has=Accuracy", "map=not=Poison", "map=tile=Drops"]),
