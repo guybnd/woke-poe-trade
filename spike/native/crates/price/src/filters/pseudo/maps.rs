@@ -236,7 +236,7 @@ pub fn is_influence_line(ref_: &str) -> bool {
 }
 
 /// The option of a family the map has; 0 for one without options.
-fn own_option(item: &ParsedItem, family: &KindFamily) -> Option<u32> {
+pub(crate) fn own_option(item: &ParsedItem, family: &KindFamily) -> Option<u32> {
     let mut own = None;
     for id in item.stats_by_type.iter().filter_map(|c| c.stat.trade.ids.get("implicit")).flatten() {
         let (base, option) = id.split_once('|').unwrap_or((id, ""));
