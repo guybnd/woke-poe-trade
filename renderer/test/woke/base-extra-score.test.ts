@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
-import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, idRareParts, normalizeWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
+import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases, gearClasses, idRareParts, normalizeWeights, stepFor, weightOf, withLine } from '@/web/woke/loot-filter/weights'
 import type { BaseRow, WeightItem, WeightSettings } from '@/web/woke/loot-filter/weights'
 import { factsOf, itemOf, points, samplePile } from '@/web/woke/loot-filter/weight-samples'
 import { setExtra, setWeightRank } from '@/web/woke/loot-filter/weight-rank'
@@ -80,6 +80,26 @@ for (const game of ['poe1', 'poe2'] as const) {
       const doc = parseFilter(SEMI)
       applyWeights(doc, on({ [B.strong]: 10 }))
       expect(validateFilter(parseFilter(serializeFilter(doc))).filter(p => /woke/.test(p.message))).toEqual([])
+    })
+
+    it('a whole class: every base in it, on top of a base\'s own', () => {
+      const cls = 'One Hand Maces'
+      const names = filterBases(parseFilter(SEMI)).filter(b => b.cls === cls).map(b => b.name)
+      expect(names.length).toBeGreaterThan(5)
+      const w = on({ [cls]: 5, [names[0]]: 10, [names[1]]: -5 })
+      const rows = new Map(filterBases(parseFilter(SEMI), {}, w.extra).map(b => [b.name, b]))
+      expect(rows.get(names[0])).toMatchObject({ extra: 15, extraCls: 5 })
+      expect(rows.get(names[1])).toMatchObject({ extra: 0, extraCls: 5 })
+      expect(names.slice(2).every(n => rows.get(n)!.extra === 5)).toBe(true)
+      expect(rows.get(B.strong)!.extra).toBeUndefined()
+      const plain = check(on({}), 3)
+      for (const level of [0, 3, 6]) {
+        const got = check(w, level, b => b.cls === cls)
+        check(w, level)
+        if (level === 3) expect(got.blocks.length).toBeLessThan(plain.blocks.length * 1.85)
+      }
+      // One record holds both, so no class may be called what a base is.
+      expect(gearClasses().filter(c => rows.has(c))).toEqual([])
     })
 
     it('goes with the rank: a new rank keeps it, and the cards count it', () => {

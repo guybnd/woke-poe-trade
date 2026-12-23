@@ -95,8 +95,10 @@ export interface WeightItem {
   // Rare when left out.
   rarity?: WeightRarity
   rank: RankKey
-  // The base's own extra score, in points (settings.extra).
+  // The base's extra score, in points, its class's included (settings.extra);
+  // extraCls is the class's share.
   extra?: number
+  extraCls?: number
   // 0: no drop tier, counted as tier 1.
   tier: number
   itemLevel: number
@@ -207,8 +209,9 @@ export function baseRanks (): BaseRanks {
 
 // One gear base, with what the weights read off it.
 // was: the filter's rank, when you gave the base your own.
-// extra: your extra score for this base, in points (0 when left out).
-export interface BaseRow { name: string, cls: string | null, rank: Rank, width: number, height: number, old: boolean, was?: Rank, extra?: number }
+// extra: your extra score for this base and its class together, in points;
+// extraCls: the class's share (none when left out).
+export interface BaseRow { name: string, cls: string | null, rank: Rank, width: number, height: number, old: boolean, was?: Rank, extra?: number, extraCls?: number }
 // What the cards call it.
 export const EXTRA_LABEL = 'Extra score'
 // Points as a multiplier: +10 is twice the score.
@@ -1171,7 +1174,13 @@ export function filterBases (doc: FilterDoc, own: Record<string, Rank> = {}, ext
   // Before the item data loads nothing is known (and baseInfo would remember
   // that): every base counts as a plain one until then.
   if (!allGearBases().length) return []
-  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: baseFacts(n) })), own).map(b => extra[b.name] ? { ...b, extra: extra[b.name] } : b)
+  return withRanks(baseTable(baseRanks(), allGearBases(), n => ({ cls: baseInfo(n).cls, facts: baseFacts(n) })), own).map(b => withExtra(b, extra))
+}
+
+function withExtra (b: BaseRow, extra: Record<string, number>): BaseRow {
+  const cls = (b.cls && extra[b.cls]) || 0
+  const all = cls + (extra[b.name] ?? 0)
+  return all || cls ? { ...b, extra: all, ...(cls ? { extraCls: cls } : {}) } : b
 }
 
 // Your own ranks over the filter's.

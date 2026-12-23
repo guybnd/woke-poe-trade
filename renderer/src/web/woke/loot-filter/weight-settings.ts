@@ -227,8 +227,9 @@ export interface WeightSettings {
   // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
   // always shows (at least Small) or always hides, whatever its score.
   bases: Record<string, BaseMode>
-  // A base's own extra score, in points by name (Guy 2026-12-23), on top of
-  // its rank's. Missing: none.
+  // Extra score in points (Guy 2026-12-23), on top of the rank's: by base name,
+  // or by filter class ("One Hand Maces") for every base in it. A base adds its
+  // own to its class's. Missing: none.
   extra?: Record<string, number>
   // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
   // rules, any other row counts as nothing (×1). The typed value stays.

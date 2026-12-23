@@ -185,7 +185,7 @@
           <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? WEIGHT_LABEL[t.key] : `${WEIGHT_LABEL[t.key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
             <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
           </span>
-          <span v-if="shown.it.extra" :class="$style.chip" title="Your extra score for this base, on top of its rank" data-weights-extra>
+          <span v-if="shown.it.extra" :class="$style.chip" title="Your extra score for this base and its class, on top of its rank" data-weights-extra>
             <i class="fas fa-plus-minus" /> {{ EXTRA_LABEL }} <b :class="shown.it.extra < 0 ? $style.negText : ''">{{ pointsText(shownFit.extra ?? shown.it.extra) }}</b>
           </span>
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>

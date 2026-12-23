@@ -5,11 +5,11 @@
     </p>
     <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks (Guy 2026-11-30). -->
     <div v-if="ownRanks.length || ownExtra.length" :class="$style.ownRanks" data-gear-own-ranks>
-      <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear"><i class="fas fa-user" /> Your ranks</span>
+      <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear, and your extra scores"><i class="fas fa-user" /> Your ranks</span>
       <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">{{ r.name }} <b>{{ OWN_RANK_TEXT[r.to] ?? r.to }}</b>
         <button type="button" :aria-label="`Back to the filter's rank for ${r.name}`" :title="`Back to the filter's rank for ${r.name}`" @click="dropOwnRank(r.name)"><i class="fas fa-xmark" /></button>
       </span>
-      <span v-for="r in ownExtra" :key="`x:${r.name}`" v-item-tip="{ name: r.name }" :class="$style.ownRank" data-own-extra>{{ r.name }} <b :class="r.pts > 0 ? $style.up : $style.down">{{ signed(r.pts) }}</b>
+      <span v-for="r in ownExtra" :key="`x:${r.name}`" v-item-tip="r.cls ? null : { name: r.name }" :class="$style.ownRank" data-own-extra>{{ r.cls ? `All ${r.name}` : r.name }} <b :class="r.pts > 0 ? $style.up : $style.down">{{ signed(r.pts) }}</b>
         <button type="button" :aria-label="`No extra score for ${r.name}`" :title="`No extra score for ${r.name}`" @click="setExtra(config, [r.name], 0)"><i class="fas fa-xmark" /></button>
       </span>
       <button type="button" :class="$style.ownReset" title="Back to the filter's ranks, no extra scores" @click="resetOwn"><i class="fas fa-rotate-left" /> All</button>
@@ -81,6 +81,10 @@
           <span :class="$style.title">{{ title }}</span>
           <span class="w-faint text-xs">{{ viewBases.length }}</span>
           <span style="flex: 1;" />
+          <span v-if="scored && scopeCls.length" :class="$style.clsExtra" data-class-extra>
+            <span class="w-dim text-xs">Extra score for all</span>
+            <ExtraScore :value="clsExtra ?? 0" :mixed="clsExtra == null" :label="`Extra score for all ${title}`" :title="clsExtra == null ? 'These classes have different extra scores' : `Extra score for every base in ${scopeCls.join(', ')}. A base's own adds to it.`" @set="n => setExtra(config, scopeCls, n)" @step="n => stepExtra(config, scopeCls, n)" />
+          </span>
           <button type="button" :class="$style.ib" title="Pick every base shown · Ctrl+A" aria-label="Pick every base shown" @click="pickAll"><i class="fas fa-layer-group" /></button>
           <span class="w-seg">
             <button v-for="v in LEVELS" :key="v" type="button" :aria-pressed="lvl === v" title="Drop level" @click="lvl = v">{{ v ? `${v}+` : 'All' }}</button>
@@ -153,6 +157,7 @@ import { familyOf, foldFamilies } from './base-families'
 import type { Family } from './base-families'
 import { tierLabel } from './names'
 import type { GearMove } from './gear-drop'
+import { gearClasses } from './weights'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import RankGlyph from './RankGlyph.vue'
 import ClickNum from './ClickNum.vue'
@@ -340,6 +345,8 @@ function baseNote (b: string): string {
   const lane = LANE_BY_KEY[laneOfB(b)]
   const parts = [lane.label]
   if (scored.value && extraOf(b)) parts.push(`extra score ${signed(extraOf(b))}`)
+  const cls = baseInfo(b).cls
+  if (scored.value && cls && extraOf(cls)) parts.push(`all ${cls} ${signed(extraOf(cls))}`)
   // Ring, Ruby Amulet: only ever their unique (poewiki), so a rank changes nothing.
   if (UNIQUE_ONLY[b]) parts.push(`only exists as ${UNIQUE_ONLY[b]}, never drops as a base`)
   if (inBuild.value.has(b)) parts.push('in Build')
@@ -364,7 +371,10 @@ const extraOf = (b: string) => props.config.presets.weights.extra?.[b] ?? 0
 const signed = (p: number) => p > 0 ? `+${p}` : String(p)
 // The picked bases' extra score, null when they differ.
 const pickedExtra = computed(() => { const all = new Set(picked.value.map(extraOf)); return all.size === 1 ? [...all][0] : null })
-const ownExtra = computed(() => scored.value ? Object.entries(props.config.presets.weights.extra ?? {}).map(([name, pts]) => ({ name, pts })).sort((x, y) => x.name.localeCompare(y.name)) : [])
+const ownExtra = computed(() => scored.value ? Object.entries(props.config.presets.weights.extra ?? {}).map(([name, pts]) => ({ name, pts, cls: gearClasses().includes(name) })).sort((x, y) => Number(y.cls) - Number(x.cls) || x.name.localeCompare(y.name)) : [])
+// The classes the list is on (a slot or a kind), and their extra score: null when they differ.
+const scopeCls = computed(() => slot.value || kind.value ? [...new Set(scope.value.map(b => baseInfo(b).cls).filter((c): c is string => !!c && gearClasses().includes(c)))] : [])
+const clsExtra = computed(() => { const all = new Set(scopeCls.value.map(extraOf)); return all.size === 1 ? [...all][0] : null })
 const bulkChoices = computed(() => choicesFor(picked.value.length > 0 && picked.value.every(b => exotics.value.has(b))))
 function onRow (b: string, e: MouseEvent) {
   if (brush.value) { moveBases([b], brush.value, true); return }
@@ -578,6 +588,7 @@ function dropOwnRank (name: string) {
 .up, .ownRank b.up { color: #8fd18a; }
 .down, .ownRank b.down { color: #e08a8a; }
 /* None yet: there when you're on the row. */
+.clsExtra { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .noExtra { opacity: 0; }
 .row:hover .noExtra, .picked .noExtra, .noExtra:focus-within { opacity: 1; }
 .fam, .group { grid-template-columns: 30px minmax(0, 1fr) auto; }

@@ -41,7 +41,7 @@ export function setWeightRank (config: LootFilterWidget, row: BaseRow, to: RankK
   w.ranks = to === orig ? rest : { ...rest, [row.name]: to }
 }
 
-// These bases' extra score, in points (0 takes it off). A whole new object, so
+// The extra score of these bases or whole classes, in points (0 takes it off). A whole new object, so
 // it's one undo step however many bases it covers.
 export function setExtra (config: LootFilterWidget, bases: readonly string[], points: number) {
   const w = config.presets.weights

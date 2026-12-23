@@ -64,7 +64,7 @@
 
       <div v-if="level === 'base' && view.rankLabel && !flask && rankRow" :class="$style.line" data-score-extra>
         <span class="w-dim">{{ EXTRA_LABEL }}</span>
-        <ExtraScore :value="rankRow.extra ?? 0" :label="`Extra score for ${rankRow.name}`" title="Extra score, on top of the rank" @set="n => setExtra(config, [rankRow!.name], n)" @step="n => stepExtra(config, [rankRow!.name], n)" />
+        <ExtraScore :value="ownExtra(rankRow)" :label="`Extra score for ${rankRow.name}`" title="Extra score, on top of the rank" @set="n => setExtra(config, [rankRow!.name], n)" @step="n => stepExtra(config, [rankRow!.name], n)" />
       </div>
 
       <div :class="$style.terms" data-no-item-tip="the parts of the item's score; the item itself is named in the card title">
@@ -207,8 +207,16 @@ const idItem = computed(() => {
   return f.rarity === 'Magic' && /: identified magic/.test(props.match.final?.block.comment ?? '') ? 'Magic' as const : null
 })
 onMounted(() => { loadAffixTable() })
-// The base's own extra score, a part like the rest.
-const extraRow = (it: { extra?: number } | null): Row[] => it?.extra ? [{ key: 'extra', icon: 'fas fa-plus-minus', label: EXTRA_LABEL, group: 'This base', pts: it.extra, counts: true, tunable: false, title: 'Your extra score for this base, on top of its rank' }] : []
+// The base's own extra score and its class's, parts like the rest.
+const ownExtra = (x: { extra?: number, extraCls?: number }) => (x.extra ?? 0) - (x.extraCls ?? 0)
+function extraRow (it: { extra?: number, extraCls?: number } | null): Row[] {
+  if (!it) return []
+  const row = { icon: 'fas fa-plus-minus', label: EXTRA_LABEL, counts: true, tunable: false }
+  return [
+    ...(ownExtra(it) ? [{ ...row, key: 'extra', group: 'This base', pts: ownExtra(it), title: 'Your extra score for this base, on top of its rank' }] : []),
+    ...(it.extraCls ? [{ ...row, key: 'extraCls', group: `All ${rankRow.value?.cls ?? 'of its class'}`, pts: it.extraCls, title: 'Your extra score for the whole class (Gear › Base ranks)' }] : [])
+  ]
+}
 const ID_ICON = WEIGHT_GROUPS.find(g => g.key === 'idmods')?.icon ?? ''
 
 const view = computed<View | null>(() => {
