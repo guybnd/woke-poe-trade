@@ -23,6 +23,9 @@ const gunzip = (...parts: string[]) => zlib.gunzipSync(fs.readFileSync(path.join
 const userData = () => process.env.WOKE_FAKE_USER_DATA!
 const LIVE_NOTE = 'Woke PoE Trade writes this file again on each read'
 
+// Antivirus or a sync tool holding the file for a moment.
+const busy = () => Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' })
+
 const REAL: Record<Game, { filter: string[], build: string[] }> = {
   poe1: { filter: ['filters', 'neversink', '1-REGULAR.filter.gz'], build: ['pob', 'Showcase.xml'] },
   poe2: { filter: ['filters', 'neversink2-1.0', '1-REGULAR.filter.gz'], build: ['pob-poe2', 'Flameblast Gemling.xml'] }
@@ -76,6 +79,15 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(fs.readdirSync(path.join(dir, LIVE_FOLDER))).toEqual(['SlayMe.xml'])
     })
 
+    it('waits while another program holds the file', async () => {
+      const dir = path.join(userData(), 'Builds')
+      const xml = live()
+      vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(busy()).mockRejectedValueOnce(busy())
+      await saveLiveBuild({ dir, name: 'SlayMe', xml })
+      expect(fs.readFileSync(path.join(dir, LIVE_FOLDER, 'SlayMe.xml'), 'utf8')).toBe(xml)
+      expect(fs.readdirSync(path.join(dir, LIVE_FOLDER))).toEqual(['SlayMe.xml'])
+    })
+
     it("leaves the player's own file of that name alone", async () => {
       const dir = path.join(userData(), 'Builds')
       const file = path.join(dir, LIVE_FOLDER, 'SlayMe.xml')
@@ -105,6 +117,13 @@ describe("poe2: the filter author's levels", () => {
     }
     const dir = path.join(userData(), 'woke', 'neversink-poe2', version, 'DEFAULT')
     expect(fs.readdirSync(dir).sort()).toEqual(LEVELS.map(l => `${l}.filter`).sort())
+  })
+
+  it('wait while another program holds one', async () => {
+    site.reply = filterSite
+    vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(busy())
+    const { version } = await downloadNeverSink2({})
+    expect((await readNeverSink2({ version, level: 0 })).text).toBe(levelTexts[0])
   })
 })
 

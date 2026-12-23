@@ -1,6 +1,6 @@
 // App preferences (main/src/woke/app-prefs.ts): graphics-card drawing is on by
 // default from 1.330.10, unless the player chose otherwise.
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -39,6 +39,75 @@ describe('graphics-card drawing default', () => {
     again.setAppPrefs({ gpuDrawing: true })
     expect((await load()).appPrefs().gpuDrawing).toBe(true)
   })
+})
+
+// The player's choices, in each game: a file that can't be read is never
+// replaced with the defaults.
+describe('a preferences file that cannot be read', () => {
+  const MINE = {
+    poe1: { wizardShown: true, autoUpdate: false, stashReader: true, game: 'poe1', gameChosen: true, lastGame: 'poe1' },
+    poe2: { wizardShown: true, autoUpdate: false, poe2StashExclude: ['weapon'], poe2StashExcludeChosen: true, game: 'poe2', gameChosen: true, lastGame: 'poe2' }
+  }
+  const onDisk = () => JSON.parse(fs.readFileSync(prefsFile(), 'utf8'))
+  const files = () => fs.readdirSync(path.dirname(prefsFile()))
+  // Held open by antivirus or a sync tool, for this many reads.
+  const holdFor = (reads: number) => {
+    const real = fs.readFileSync
+    let left = reads
+    vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+      if (file === prefsFile() && left-- > 0) throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' })
+      return (real as (...a: unknown[]) => unknown)(file, ...rest)
+    }) as typeof fs.readFileSync)
+  }
+
+  beforeEach(() => {
+    process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-prefs-'))
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+
+  for (const game of ['poe1', 'poe2'] as const) {
+    it(`${game}: reads it when it is held only for a moment`, async () => {
+      write(MINE[game])
+      holdFor(2)
+      expect((await load()).appPrefs()).toMatchObject(MINE[game])
+    })
+
+    it(`${game}: a change while it is held leaves the file as it was`, async () => {
+      write(MINE[game])
+      holdFor(Infinity)
+      const p = await load()
+      expect(p.appPrefs().game).toBe('auto')
+      expect(p.setAppPrefs({ crashPrompt: false }).crashPrompt).toBe(false)
+      expect(p.appPrefs().crashPrompt).toBe(false)
+      vi.restoreAllMocks()
+      expect(onDisk()).toEqual(MINE[game])
+      expect(files()).toEqual(['woke-app.json'])
+    })
+
+    it(`${game}: changes go on top of the file once it reads`, async () => {
+      write(MINE[game])
+      holdFor(Infinity)
+      const p = await load()
+      p.setAppPrefs({ crashPrompt: false })
+      vi.restoreAllMocks()
+      const next = p.setAppPrefs({ claudeLink: true })
+      expect(next).toMatchObject({ ...MINE[game], crashPrompt: false, claudeLink: true })
+      expect(p.appPrefs()).toEqual(next)
+      expect(onDisk()).toEqual(next)
+    })
+
+    it(`${game}: keeps a damaged file aside before starting over`, async () => {
+      const damaged = JSON.stringify(MINE[game]).slice(0, -10)
+      fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
+      fs.writeFileSync(prefsFile(), damaged)
+      const p = await load()
+      p.setAppPrefs({ lastGame: game })
+      const aside = files().filter(f => f.startsWith('woke-app.json.broken-'))
+      expect(aside).toHaveLength(1)
+      expect(fs.readFileSync(path.join(path.dirname(prefsFile()), aside[0]), 'utf8')).toBe(damaged)
+      expect(onDisk()).toMatchObject({ autoUpdate: true, lastGame: game })
+    })
+  }
 })
 
 describe('PoE 2 stash sync left-out list default', () => {

@@ -1,7 +1,7 @@
 // Shared file helpers for the toolkit's data in the app's user data folder
 // (market history, sessions, the sales log, and small keyed documents), so
 // every store writes the same safe way.
-import { promises as fs } from 'fs'
+import fsSync, { promises as fs } from 'fs'
 import path from 'path'
 import { app } from 'electron'
 import type { WokeHandlers } from '../../../ipc/woke-ops'
@@ -29,6 +29,8 @@ export function leagueName (league: unknown): string {
   return safeName(typeof league === 'string' && league ? league : 'Unknown league')
 }
 
+const heldOpen = (e: unknown) => ['EPERM', 'EBUSY', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')
+
 // Windows refuses to replace a file another program (antivirus, a sync tool,
 // the game reading its filter) has open for a moment: try again a few times.
 export async function renameRetrying (from: string, to: string, waits = [50, 150, 400, 1000]): Promise<void> {
@@ -37,8 +39,7 @@ export async function renameRetrying (from: string, to: string, waits = [50, 150
       await fs.rename(from, to)
       return
     } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code
-      if (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES') throw e
+      if (!heldOpen(e)) throw e
       await new Promise(resolve => setTimeout(resolve, wait))
     }
   }
@@ -48,9 +49,15 @@ export async function renameRetrying (from: string, to: string, waits = [50, 150
 // Write to a temp file, flush it to disk, and rename, so neither a crash nor
 // a power cut leaves half a file (or an empty one) behind. A rename that
 // antivirus blocks for a moment is retried instead of losing the save.
-export async function writeAtomic (file: string, data: string) {
-  await fs.mkdir(path.dirname(file), { recursive: true })
-  const tmp = `${file}.tmp`
+export async function writeAtomic (file: string, data: string, opts: {
+  // false: a missing folder fails the write (it's the player's to make).
+  makeDir?: boolean
+  // For a file another running copy of the app may write too (a dev build
+  // beside the installed one): this copy's temp file is its own.
+  ownTmp?: boolean
+} = {}) {
+  if (opts.makeDir !== false) await fs.mkdir(path.dirname(file), { recursive: true })
+  const tmp = opts.ownTmp ? `${file}.${process.pid}.tmp` : `${file}.tmp`
   const handle = await fs.open(tmp, 'w')
   try {
     await handle.writeFile(data, 'utf8')
@@ -62,6 +69,40 @@ export async function writeAtomic (file: string, data: string) {
     await renameRetrying(tmp, file)
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => {})
+    throw e
+  }
+}
+
+// Nothing else runs in the main process meanwhile: short waits only.
+const SYNC_WAITS = [20, 60, 120]
+function retryingSync<T> (fn: () => T, waits: number[]): T {
+  for (const wait of waits) {
+    try {
+      return fn()
+    } catch (e) {
+      if (!heldOpen(e)) throw e
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait)
+    }
+  }
+  return fn()
+}
+
+// writeAtomic for the small files read and written before anything can wait
+// (app preferences, the update note written on the way out).
+export function writeAtomicSync (file: string, data: string) {
+  fsSync.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = `${file}.tmp`
+  const fd = fsSync.openSync(tmp, 'w')
+  try {
+    fsSync.writeFileSync(fd, data, 'utf8')
+    fsSync.fsyncSync(fd)
+  } finally {
+    fsSync.closeSync(fd)
+  }
+  try {
+    retryingSync(() => { fsSync.renameSync(tmp, file) }, SYNC_WAITS)
+  } catch (e) {
+    try { fsSync.rmSync(tmp, { force: true }) } catch {}
     throw e
   }
 }
@@ -91,6 +132,24 @@ export async function readJsonStrict<T> (file: string, empty: T): Promise<T> {
     return JSON.parse(text) as T
   } catch {
     await fs.rename(file, `${file}.broken-${Date.now()}`)
+    return empty
+  }
+}
+
+// readJsonStrict for a file read before anything can wait. A file held open
+// for a moment is tried again (`waits`) before it throws.
+export function readJsonStrictSync<T> (file: string, empty: T, waits = SYNC_WAITS): T {
+  let text: string
+  try {
+    text = retryingSync(() => fsSync.readFileSync(file, 'utf8'), waits)
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return empty
+    throw e
+  }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    retryingSync(() => { fsSync.renameSync(file, `${file}.broken-${Date.now()}`) }, waits)
     return empty
   }
 }

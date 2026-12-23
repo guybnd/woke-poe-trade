@@ -7,6 +7,7 @@ import { app, shell } from 'electron'
 import { parseBuild, summarize } from './pob-parse'
 import { findPobExe, pobSettingsPath, pointPobAtBuild } from './pob-launch'
 import { activeGame } from './game'
+import { writeAtomic } from './data-files'
 import { pobFlavour, rootTagRe } from './pob-game'
 import type { PobDetails, PobSummary } from './pob-parse'
 
@@ -451,11 +452,8 @@ export async function saveLiveBuild (args: { dir?: string, name: string, xml: st
   const was = await fs.readFile(full, 'utf8').catch(() => null)
   if (was != null && !was.includes(LIVE_MARK)) throw new Error(`${relPath} isn't a file this app wrote, so it was left as it is.`)
   const xml = args.xml.replace(/treeVersion="latest"/g, `treeVersion="${await latestTreeVersion()}"`)
-  await fs.mkdir(path.dirname(full), { recursive: true })
   // Whole or not at all, for PoB reading it meanwhile.
-  const tmp = `${full}.${process.pid}.tmp`
-  await fs.writeFile(tmp, xml, 'utf8')
-  await fs.rename(tmp, full).catch(async (e: Error) => { await fs.rm(tmp, { force: true }).catch(() => {}); throw e })
+  await writeAtomic(full, xml, { ownTmp: true })
   summaryCache.delete(full)
   return { relPath }
 }

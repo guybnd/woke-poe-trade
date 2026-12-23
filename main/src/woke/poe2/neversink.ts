@@ -7,6 +7,7 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import { app, net } from 'electron'
 import { LEVELS, compareVersions, versionOf } from '../neversink'
+import { writeAtomic } from '../data-files'
 
 const REPO = 'NeverSinkDev/NeverSink-Filter-for-PoE2'
 const RAW = `https://raw.githubusercontent.com/${REPO}/`
@@ -94,13 +95,7 @@ export async function downloadNeverSink2 (args: { style?: string }): Promise<{ v
   const version = versionOf(texts[1])
   if (!version) throw new Error('Downloaded filter has no version line')
   if (texts.some(t => versionOf(t) !== version)) throw new Error('GitHub changed while downloading, try again')
-  const dir = path.dirname(localFile(version, style, 0))
-  await fs.mkdir(dir, { recursive: true })
-  await Promise.all(texts.map(async (t, i) => {
-    const file = localFile(version, style, i)
-    await fs.writeFile(file + '.tmp', t, 'utf8')
-    await fs.rename(file + '.tmp', file)
-  }))
+  await Promise.all(texts.map((t, i) => writeAtomic(localFile(version, style, i), t)))
   return { version }
 }
 
