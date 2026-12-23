@@ -145,7 +145,10 @@ export class ModPool {
    *  the essence's row leaves out "Bears the".) */
   essenceMod (gen: Gen, lines: readonly string[]): CraftMod | undefined {
     const want = lines.map(l => itemLineWording(l).replace(/^Bears the (?=Mark )/, '')).join('\n')
-    const e = want && this.essences.find(e => sidesOf(e).includes(gen) && template(e.text) === want)
+    const same = want ? this.essences.filter(e => sidesOf(e).includes(gen) && template(e.text) === want) : []
+    // Several grades share a wording: the one whose range holds the item's numbers.
+    const values = lines.map(rolled)
+    const e = same.find(e => e.text.split('\n').every((l, i) => fits(l, values[i]))) ?? same[0]
     return e ? essenceAsMod(e, gen) : undefined
   }
 

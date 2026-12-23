@@ -82,6 +82,9 @@ export function rerolled (m: ItemMod, rnd: Random): string[] {
       return line.replace(COPY_RANGE, (_, r: string) => `${rollText(r, rnd).replace(/^\(|\)$/g, '')}${r}`)
     }
     COPY_RANGE.lastIndex = 0
+    // Nothing to roll in this line: it stays as the item has it ("+3 to Level
+    // of all Attack Skills", from an older patch than the data's "+2").
+    if (line && data[j] != null && !/\(-?[\d.]+--?[\d.]+\)/.test(data[j])) return line
     return data[j] != null ? rollKeep(data[j], rnd) : line ?? ''
   })
 }

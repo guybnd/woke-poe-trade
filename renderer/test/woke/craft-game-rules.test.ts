@@ -85,6 +85,11 @@ describe('PoE 1', () => {
     expect(fam.length).toBe(new Set(fam).size)
   })
 
+  it('a copied mod only an essence gives is matched to the grade its number falls in', () => {
+    const { item } = read('poe1', 'items/rare-belt-catalysed.txt')
+    expect(item.mods.find(m => /to Dexterity$/.test(m.lines[0]))).toMatchObject({ lines: ['+47(30-50) to Dexterity'], mod: { name: 'Shrieking Essence of Sorrow', text: '+(43-50) to Dexterity' } })
+  })
+
   it('Orb of Alchemy still takes a Normal item only', () => {
     expect(outcomeOf(magic1.item, magic1.pool, a1('alch')).ok).toBe(false)
   })
@@ -218,6 +223,16 @@ describe('PoE 2', () => {
       const r = press(item, helmet.pool, a2('architect'), [], seeded(s), { game: 'poe2', corruptions: [same.text] })
       expect(r?.item.enchant2 ?? null, `seed ${s}`).toBeNull()
     }
+  })
+
+  it('a Divine Orb leaves a copied essence mod with a fixed number as it is', () => {
+    const { item, pool } = read('poe2', 'poe2/FracturedItem.txt')
+    const fixed = item.mods.findIndex(m => m.lines[0] === '+3 to Level of all Attack Skills')
+    // The data's own row now says +2.
+    expect(item.mods[fixed].mod!.text).toBe('+2 to Level of all Attack Skills')
+    const loose: SimItem = { ...item, corrupted: false, fractured: false, mods: item.mods.map(m => ({ ...m, fractured: false })) }
+    const r = press(loose, pool, a2('divine'), [], seeded(1), { game: 'poe2' })!
+    expect(r.item.mods[fixed].lines).toEqual(['+3 to Level of all Attack Skills'])
   })
 
   it('a copied crafted mod blocks its family', () => {
