@@ -9,6 +9,7 @@ pub mod job;
 pub mod js;
 pub mod nightmare;
 pub mod prices;
+pub mod related;
 pub mod table;
 pub mod trade;
 

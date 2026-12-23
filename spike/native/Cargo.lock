@@ -6224,6 +6224,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "image",
+ "serde",
  "serde_json",
  "woke-core",
  "woke-net",

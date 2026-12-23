@@ -2,10 +2,14 @@
 
 pub mod book;
 pub mod card;
+pub mod cards;
+pub mod gems;
 pub mod history;
+pub mod imbue;
 pub mod lookup;
 pub mod poe2;
 pub mod poeprices;
+pub mod special;
 pub mod store;
 pub mod trust;
 pub mod unid;

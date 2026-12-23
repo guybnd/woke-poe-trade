@@ -287,7 +287,7 @@ impl<'a> Panel<'a> {
                 if let Some(roll) = self.row_mut(id).and_then(|r| r.roll.as_mut()) { (roll.min, roll.max) = (None, None) }
             }
             // The window's own: another menu, the clipboard.
-            Action::AllTiers | Action::Copy(_) => {}
+            Action::AllTiers | Action::Copy(_) | Action::PriceAs(_) => {}
         }
         Ok(true)
     }

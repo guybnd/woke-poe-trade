@@ -3,7 +3,9 @@
 //!
 //! `press <title> <items folder> <shots folder> <log word> <ready ms> -- <app> [args]`
 //! The app is started with its output read here; it's ready once a line has the
-//! log word (or after `ready ms` for one that prints nothing).
+//! log word (or after `ready ms` for one that prints nothing). The log word
+//! `launch` measures only the start instead: the check key is pressed every
+//! 200 ms until something shows, which asks the same of any app.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -143,6 +145,29 @@ fn main() {
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    if word == "launch" {
+        *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();
+        unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+        std::thread::sleep(Duration::from_millis(50));
+        let strip = || grab(0, 60, sw * 2 / 3, 2);
+        let before = strip();
+        press(&[(VK_CONTROL, true)]);
+        let mut next = Instant::now();
+        let shown = loop {
+            if strip() != before { break Some(start.elapsed()) }
+            if start.elapsed() > Duration::from_millis(wait) { break None }
+            if next <= Instant::now() {
+                press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+                next = Instant::now() + Duration::from_millis(200);
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        };
+        press(&[(VK_CONTROL, false)]);
+        std::thread::sleep(Duration::from_millis(1500));
+        save(&format!("{shots}/launch.png"), 0, 0, sw, sh);
+        match shown { Some(t) => println!("launch: first check on screen {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("launch: nothing on screen in {wait} ms") }
+        return;
+    }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
         match lines.recv_timeout(left) { Ok((t, l)) if l.contains(&word) => break Some(t - start), Ok(_) => {} Err(_) => break None }

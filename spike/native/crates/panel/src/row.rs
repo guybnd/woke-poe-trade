@@ -183,7 +183,7 @@ impl Panel {
         }
         let bar = (!f.not).then(|| self.roll_bar(f, cx)).flatten();
         let pick = (!f.not).then(|| self.roll_pick(f, cx)).flatten();
-        let fractured = fact.fractured.map(|on| chip(("frac", id.0 as usize), on).h(px(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
+        let fractured = fact.fractured.filter(|_| f.swap_pick.is_none()).map(|on| chip(("frac", id.0 as usize), on).h(px(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
             .tooltip(tip(if on { "Only items where this mod is fractured. Click for any item with the mod." } else { "Any item with this mod. Click for only items where it's fractured." }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
         let past = slider_note(f);
@@ -200,7 +200,7 @@ impl Panel {
                     .when(f.not, |d| d.child(not_tag()))
                     .child(div().min_w_0().child(self.mod_text(f)))
                     .children(ring_spot(f)))
-                .child(div().flex_1().flex().justify_end().items_center().gap(px(4.)).children(self.quality_tag(f, fact, cx)).child(ends)))
+                .child(div().flex_1().flex().justify_end().items_center().gap(px(4.)).children(self.swap_controls(f, cx)).children(self.quality_tag(f, fact, cx)).child(ends)))
             .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured)
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
             .children(f.reminder_text.as_ref().map(|t| div().ml(px(20.)).body(MD).italic().text_color(DIM).truncate().child(t.clone())))
@@ -217,10 +217,10 @@ impl Panel {
             (RollPreset::Near, "Near", "Near this roll: a tight window around it"),
             (RollPreset::Top, "Top", "Top rolls: the best quarter of this range"),
         ];
-        Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().body(XS).line_height(px(16.)).text_color(DIM)
+        Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(FRAME).rounded(px(2.)).overflow_hidden().label(MD).line_height(px(16.)).text_color(GOLD)
             .children(options.into_iter().enumerate().map(|(i, (p, word, help))| div().id(word).flex_1().px(px(2.)).text_center().cursor_pointer()
-                .when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT)).hover(|s| s.text_color(FG))
-                .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(ACCENT)).tooltip(tip(help)).child(word)
+                .when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT)).hover(|s| s.text_color(GOLD_HI))
+                .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI)).tooltip(tip(help)).child(word)
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.roll_one(id, p, cx) })))).into_any_element())
     }
 }

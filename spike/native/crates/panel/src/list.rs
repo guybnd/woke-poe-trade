@@ -29,8 +29,7 @@ impl Panel {
         let layout = self.layout.clone();
         // A map whose numbers and mods all sit on the strip has no rows here: just the presets.
         let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id));
-        if self.stats().is_empty() || (bare && self.presets.presets.len() < 2) { return div().into_any_element() }
-        if bare { return div().flex().pb(px(4.)).children(self.preset_strip(cx)).into_any_element() }
+        if (self.stats().is_empty() && (self.on_strip() || !self.can_add())) || bare { return div().into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
@@ -48,10 +47,11 @@ impl Panel {
                 }
             }
         }
+        let added = self.added(window, cx);
         div().flex().flex_col()
             .child(head)
-            .child(div().mx(px(-6.)).pt(px(8.)).pb(px(6.)).flex().flex_col().bg(ca(0, 0.28)).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(well_shadow())
-                .children(self.tiles(cx)).children(list))
+            .child(div().mx(px(-6.)).pt(px(8.)).pb(px(6.)).flex().flex_col().bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(vec![shadow(0., 0., 0., 1., c(0), true)])
+                .children(self.tiles(cx)).children(list).child(added))
             .into_any_element()
     }
 
@@ -63,7 +63,6 @@ impl Panel {
         let hidden = l.hidden;
         let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
-            .children(self.preset_strip(cx))
             .child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
                 .when(!none, |d| d.text_color(FG))
                 .child(icon(glyph, px(12.)).when(none, |d| d.opacity(0.6))).child("All")
@@ -157,17 +156,6 @@ impl Panel {
             }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { this.open_menu(id, e.position, cx); w.focus(&this.menu_focus, cx) }))
             .into_any_element()
-    }
-
-    /// Pseudo, Base item, Bulk: with more than one way to price the item.
-    fn preset_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.presets.presets.len() < 2 { return None }
-        let options = self.presets.presets.iter().map(|p| {
-            let id = p.id;
-            let word = match id { "filters.preset_pseudo" => "Pseudo", "filters.preset_base_item" => "Base item", "filters.preset_bulk" => "Bulk", "filters.preset_exact" => "Exact", other => other };
-            segment(word, id == self.presets.active).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))
-        });
-        Some(strip(options.collect()))
     }
 
     /// Base, Any, Near, Top and By value for every ticked mod (PoE 1).

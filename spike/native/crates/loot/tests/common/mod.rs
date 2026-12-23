@@ -67,7 +67,10 @@ pub fn diff(got: &str, want: &str) -> Option<String> {
         let from = start(v).max(at.saturating_sub(24));
         v[from.min(v.len())..(at + 12).min(v.len())].iter().enumerate().map(|(i, l)| format!("{} {:.260}\n", if from + i == at { ">>" } else { "  " }, l)).collect::<String>()
     };
-    Some(format!("first difference at line {} (got {} lines, want {})\n--- got\n{}--- want\n{}", at + 1, g.len(), w.len(), show(&g), show(&w)))
+    // The rest in short, when the files are the same length.
+    let more: Vec<usize> = if g.len() == w.len() { (at + 1..g.len()).filter(|i| g[*i] != w[*i]).collect() } else { vec![] };
+    let rest: String = more.iter().take(12).map(|i| format!("line {}\n  got {:.200}\n want {:.200}\n", i + 1, g[*i], w[*i])).collect();
+    Some(format!("first difference at line {} (got {} lines, want {})\n--- got\n{}--- want\n{}{} more lines differ\n{rest}", at + 1, g.len(), w.len(), show(&g), show(&w), more.len()))
 }
 
 /// Compares every case; fails after listing how many differ and the first of them.

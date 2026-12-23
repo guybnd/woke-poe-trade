@@ -36,7 +36,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -64,6 +64,32 @@ jobs:
           ls -la target/release/woke-app.exe
           ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile"
           ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile 2"
+          for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile" | grep launch: ; done
+      # The app players have today, on the same machine with the same stand-in
+      # game, items and clock. Its settings are a first start's defaults.
+      - name: Download size of today's app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out/today && cd out/today
+          gh release download v1.330.46 -R "$GITHUB_REPOSITORY" -p 'Woke-PoE-Trade-Setup-*.exe'
+          ls -la *.exe
+          7z x -y -osetup Woke-PoE-Trade-Setup-*.exe > /dev/null
+          7z x -y -oapp "$(find setup -name 'app-64.7z')" > /dev/null
+          du -sm app
+          cd ../..
+      # The release is older than the code the native app was ported from, so the
+      # app is also built from that same code (this branch leaves it untouched).
+      - name: Build today's app from this branch's code
+        run: |
+          (cd ../../renderer && npx vite build > /dev/null)
+          cd ../../main && npm ci --no-audit --no-fund
+          node build/script.mjs --prod
+          node build/unpack-ocr.mjs && node build/notices.mjs
+          npx electron-builder build --win dir -p never
+          du -sm dist/win-unpacked
+      - name: Today's app, same key presses
+        run: node tools/today/run.mjs "$(ls ../../main/dist/win-unpacked/*.exe | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,7 +102,7 @@ jobs:
       cancel-in-progress: false
     needs: check
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -113,7 +139,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -127,7 +153,26 @@ jobs:
             spike/native/target
           key: native-test-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-test-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      # Goldens too new to be saved in the repository yet: today's TypeScript
+      # writes them here, and the artifact is what gets committed.
+      - name: Write the goldens that are missing
+        run: |
+          for g in poe1 poe2; do
+            [ -f goldens/net/net-related-$g.ndjson.gz ] || sh goldens/net/run.sh related-$g || true
+            for p in chips maps; do
+              [ -f goldens/price/$p-$g.ndjson.gz ] || sh goldens/price/run.sh $p-$g || true
+            done
+          done
+          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz out/goldens/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens
+          path: spike/native/out/goldens
       - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel
+      - run: cargo test --no-fail-fast -p woke-price --test chips --test maps -- --ignored
   loot:
     concurrency:
       group: native-loot-${{ github.ref }}
@@ -135,7 +180,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -149,4 +194,17 @@ jobs:
             spike/native/target
           key: native-loot-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
           restore-keys: native-loot-
-      - run: cargo test --no-fail-fast -p woke-loot
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - name: Write the goldens that are missing
+        run: |
+          sh goldens/loot/run.sh fresh-poe1 || true
+          sh goldens/loot/run.sh drops-poe2 || true
+          mkdir -p out/goldens && git status --porcelain --untracked-files=all goldens | cut -c4- | sed 's#^spike/native/##' | xargs -I{} cp {} out/goldens/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens-loot
+          path: spike/native/out/goldens
+      - run: cargo test --no-fail-fast -p woke-loot -- --include-ignored
+      - run: cargo run --release -p woke-loot --example measure

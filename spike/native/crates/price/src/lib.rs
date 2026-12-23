@@ -4,10 +4,14 @@
 pub mod actions;
 pub mod add;
 pub mod filters;
+pub mod gem;
 pub mod look;
 pub mod maps;
+pub mod swap;
 pub mod tables;
+pub mod temple;
 pub mod trade;
+pub mod unique;
 
 pub use filters::types::*;
 pub use filters::{Options, create_presets};

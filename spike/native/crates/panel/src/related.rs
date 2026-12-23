@@ -1,0 +1,561 @@
+//! What stands beside the price check window and the instant card: the item's
+//! family, recipes, drops and kinds, and under them a beast's Blood Altar.
+use super::Panel;
+use super::item_tip::{data_root, item_tip};
+use super::ninja::{About, coin_file, price_text as with_coins};
+use gpui::{AnyElement, Context, Div, EventEmitter, Pixels, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use serde_json::{Value, json};
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, OnceLock};
+use woke_core::{BaseType, GameData, Namespace, ParsedItem};
+use woke_net::prices::book::Query;
+use woke_net::prices::units::CurrencyValue;
+use woke_net::related::made::{ModLines, make, make_version, mod_lines, unique_mods};
+use woke_net::related::unique::{Foul, Version};
+use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
+use woke_price::{FilterOrGroup, GroupKind};
+use woke_ui::theme::{SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::widgets::{button, item_picture, picture, tip};
+
+// theme.css, .w-pc-side: warmer and stronger than the shared panels.
+const FG: Rgba = c(0xf2ebde);
+const DIM: Rgba = c(0xbdb3a3);
+const FAINT: Rgba = c(0x958a7a);
+const ACCENT: Rgba = c(0xe3b75f);
+const ACCENT_SOFT: Rgba = ca(0xe3b75f, 0.14);
+const LINE: Rgba = c(0x40372a);
+const LINE_SOFT: Rgba = c(0x2b251c);
+const LINE_STRONG: Rgba = c(0x5a4c39);
+const PANEL_2: Rgba = c(0x1a1713);
+const SOLID: Rgba = c(0x0f0d0a);
+const PANEL_3: Rgba = c(0x27221b);
+const UP: Rgba = c(0x7fcf90);
+const DOWN: Rgba = c(0xef8474);
+const NAME: Rgba = c(0xd98a4a);
+const KEYSTONE: Rgba = c(0xb8a3ff);
+
+/// The list's own width.
+pub const SIDE_WIDTH: f32 = 280.;
+/// The column beside the window it stands in, with a margin.
+pub const SIDE_COLUMN: f32 = 296.;
+/// Beside the instant card everything is this much bigger, as the card is.
+const BIG: f32 = 1.4;
+/// Between the card and the lists.
+pub const CARD_GAP: f32 = 6. * BIG;
+/// Room kept under the list when groups fold to fit.
+const FIT_MARGIN: f32 = 8.;
+const TIER_FOLD: &str = "tier";
+
+pub enum SideEvent {
+    /// Price check this in the window.
+    Check(Box<ParsedItem>),
+    /// Search this conqueror's keystone, any number.
+    Keystone(&'static str),
+    /// Its size may have changed.
+    Laid,
+}
+
+/// The groups the player keeps open or folded.
+pub struct Folds { file: PathBuf, kept: Mutex<BTreeMap<String, bool>> }
+impl Folds {
+    /// `kept`: the app's own folder.
+    pub fn open(kept: &Path) -> Folds {
+        let file = kept.join("side-folds.json");
+        let kept = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        Folds { file, kept: Mutex::new(kept) }
+    }
+    fn get(&self, key: &str) -> Option<bool> { self.kept.lock().ok()?.get(key).copied() }
+    fn set(&self, key: &str, open: bool) {
+        let Ok(mut kept) = self.kept.lock() else { return };
+        kept.insert(key.into(), open);
+        if let Some(dir) = self.file.parent() { let _ = std::fs::create_dir_all(dir); }
+        let _ = serde_json::to_vec(&*kept).map(|b| std::fs::write(&self.file, b));
+    }
+}
+
+/// One game's files behind the list, read by the first check that shows one.
+fn tips_of(data: &GameData) -> Option<&'static Tips> {
+    static BOTH: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
+    let root = data_root()?;
+    Some(BOTH[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
+}
+
+#[derive(Clone)]
+enum Hover { Item(Arc<Value>), Text(SharedString) }
+
+/// A recipe of the Blood Altar as shown: each other beast with its price.
+struct AltarRow { title: String, words: String, others: Vec<(String, Option<String>)>, red: Option<u32>, cost: Option<String> }
+#[derive(Default)]
+struct Altar { rows: Vec<AltarRow>, keep: Option<u32> }
+
+/// All worked out off the main thread, once per check, price update or unit.
+struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: &'static Tips }
+
+fn unique_hover(name: &str, base: &str, m: &ModLines) -> Hover {
+    Hover::Item(Arc::new(json!({ "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })))
+}
+/// A unique with its mods; else the name and what the data says of it.
+fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
+    if info.namespace == Namespace::Unique && let Some(m) = unique_mods(data, tips, info, None) {
+        return unique_hover(&info.name, info.unique.as_ref().map_or("", |u| &u.base), &m);
+    }
+    let words = tips.items.get(&info.ref_name).and_then(|t| t.d.as_deref()).map(woke_net::related::plain_words);
+    Hover::Text(words.map_or(info.name.clone(), |w| format!("{}\n{w}", info.name)).into())
+}
+
+impl Loaded {
+    fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
+        let (data, tips) = (&*about.data, tips_of(&about.data)?);
+        let (book, rates) = (about.market.prices.book(), about.rates());
+        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack }.list();
+        let mut hovers = HashMap::new();
+        let own = &about.item.info;
+        let foul_name = format!("Foulborn {}", own.ref_name);
+        for s in &list.sections {
+            for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, tips, &r.info)); }
+            for (i, k) in s.foul.iter().enumerate() {
+                let m = tips.uniques.get(&foul_name).and_then(|t| mod_lines(t, k.name.as_deref()));
+                if let Some(m) = m { hovers.insert(format!("{}/{i}", s.key), unique_hover(&foul_name, &m.base, &m)); }
+            }
+            for (i, v) in s.versions.iter().enumerate() {
+                if let Some(m) = unique_mods(data, tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m)); }
+            }
+        }
+        let mut altar = Altar::default();
+        if own.namespace == Namespace::CapturedBeast {
+            let price = |n: &str| book.find(&Query::new("CAPTURED_BEAST", n, None)).map(|f| f.row.chaos).filter(|c| *c > 0.);
+            altar.keep = beasts::keep_chance(&about.item.raw_text);
+            altar.rows = tips.bestiary.with(&own.ref_name).map(|r| AltarRow {
+                title: r.title(), words: r.words(), red: r.red,
+                others: r.others(&own.ref_name).map(|b| (b.to_string(), price(b).map(|c| rates.unit_price(c)))).collect(),
+                cost: r.cost(price).map(|c| rates.price(c)),
+            }).collect();
+        }
+        Some(Loaded { list, altar, hovers, tips })
+    }
+    fn empty(&self) -> bool {
+        self.no_list() && self.altar.rows.is_empty() && self.altar.keep.is_none()
+    }
+    fn no_list(&self) -> bool {
+        self.list.sections.is_empty() && self.list.keystones.is_empty() && self.list.tier.is_none() && self.list.error.is_none()
+    }
+}
+
+pub struct Side {
+    about: About,
+    folds: Arc<Folds>,
+    /// Beside the instant card, not the window.
+    card: bool,
+    /// The card's height, to reach down to when the lists nearly do.
+    reach: Option<Pixels>,
+    loaded: Option<Loaded>,
+    open: HashSet<String>,
+    /// Groups showing all their rows.
+    all: HashSet<String>,
+    /// A click on a heading: the player's own choice stands until the next item.
+    touched: bool,
+    fitted: bool,
+    /// Seen once: a later fit moves in sight.
+    shown: bool,
+    /// Each open group's height under its heading, as last laid out.
+    heights: Rc<RefCell<HashMap<String, f32>>>,
+    /// The lists' height before they reach down.
+    own: Rc<Cell<Pixels>>,
+    work: Option<Task<()>>,
+}
+impl EventEmitter<SideEvent> for Side {}
+
+impl Side {
+    /// `card`: beside the instant card, whose own lines say what a full set gives.
+    pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
+        let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None };
+        side.refresh(cx);
+        side
+    }
+    /// The prices or their unit changed.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let (about, card) = (self.about.clone(), self.card);
+        let read = cx.background_spawn(async move { Loaded::read(&about, card) });
+        self.work = Some(cx.spawn(async move |this, cx| {
+            let Some(loaded) = read.await else { return };
+            let _ = this.update(cx, |this, cx| this.take(loaded, cx));
+        }));
+    }
+    pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
+        if self.about.unit == unit { return }
+        self.about.unit = unit;
+        self.refresh(cx);
+    }
+    pub fn set_reach(&mut self, height: Pixels, cx: &mut Context<Self>) {
+        if self.reach != Some(height) { self.reach = Some(height); cx.notify() }
+    }
+    /// Nothing to show, or not known yet.
+    pub fn is_empty(&self) -> bool {
+        self.loaded.as_ref().is_none_or(Loaded::empty)
+    }
+    /// The whole list as text, for a check without a picture.
+    pub fn dump(&self) -> String {
+        let Some(l) = &self.loaded else { return "not loaded".into() };
+        format!("{:#?}\n", l.list)
+    }
+
+    fn take(&mut self, loaded: Loaded, cx: &mut Context<Self>) {
+        let keys = |l: &Loaded| l.list.sections.iter().map(|s| s.key.clone()).collect::<Vec<_>>();
+        let same = self.loaded.as_ref().is_some_and(|was| keys(was) == keys(&loaded));
+        if !same && !self.touched {
+            self.fitted = false;
+            self.open = keys(&loaded).into_iter().filter(|k| self.folds.get(k) != Some(false)).collect();
+        }
+        self.loaded = Some(loaded);
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
+    /// Every group is open and laid out: folds from the last until the list ends above the screen's bottom.
+    fn fit(&mut self, over: f32, cx: &mut Context<Self>) {
+        if self.fitted { return }
+        let mut over = over;
+        if let Some(l) = self.loaded.as_ref().filter(|_| !self.touched) {
+            let heights = self.heights.borrow();
+            for s in l.list.sections.iter().skip(1).rev() {
+                if over <= 0. { break }
+                if self.folds.get(&s.key).is_none() && self.open.remove(&s.key) { over -= heights.get(&s.key).copied().unwrap_or(0.) }
+            }
+        }
+        (self.fitted, self.shown) = (true, true);
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
+    /// Opens or folds a group.
+    pub fn toggle(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.touched = true;
+        let open = !self.open.remove(key);
+        if open { self.open.insert(key.into()); }
+        if KEPT_FOLDS.contains(&key) { self.folds.set(key, open) }
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
+    /// "N more".
+    pub fn show_all(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.all.insert(key.into());
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
+
+    // ---- clicks ----
+
+    fn check(&self, item: Option<ParsedItem>, cx: &mut Context<Self>) {
+        if let Some(item) = item { cx.emit(SideEvent::Check(Box::new(item))) }
+    }
+    fn check_row(&self, info: &Arc<BaseType>, white: bool, cx: &mut Context<Self>) {
+        let Some(l) = &self.loaded else { return };
+        let data = &*self.about.data;
+        self.check(make(data, info, white, unique_mods(data, l.tips, info, None).as_ref()), cx);
+    }
+    fn check_version(&self, variant: &str, tip: Option<&str>, cx: &mut Context<Self>) {
+        let Some(l) = &self.loaded else { return };
+        self.check(make_version(&self.about.data, l.tips, &self.about.item.info, variant, tip), cx);
+    }
+    fn check_beast(&self, name: &str, cx: &mut Context<Self>) {
+        let data = &*self.about.data;
+        let info = data.items_by_ref(Namespace::CapturedBeast, name).and_then(|l| l.into_iter().next());
+        self.check(info.and_then(|i| make(data, &i, false, None)), cx);
+    }
+
+    // ---- drawing ----
+
+    fn k(&self) -> f32 { if self.card { BIG } else { 1. } }
+    fn z(&self, v: f32) -> Pixels { px(v * self.k()) }
+    fn coins(&self, p: &CurrencyValue) -> Div {
+        self.coin_text(price_text(p), Some(p.currency))
+    }
+    fn coin_text(&self, text: String, coin: Option<&'static str>) -> Div {
+        div().flex().flex_none().items_center().gap(self.z(3.)).whitespace_nowrap().child(text)
+            .children(coin.map(|u| picture(coin_file(u, self.about.poe2()), 16. * self.k())))
+    }
+    fn small(&self) -> Div { div().text_size(SM * self.k()) }
+
+    fn boxed(&self) -> Div {
+        div().flex().flex_col().flex_none().w(self.z(SIDE_WIDTH)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).overflow_hidden()
+            .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.55), false)]).num(MD * self.k()).line_height(relative(1.5)).text_color(FG)
+    }
+    fn head(&self) -> Div {
+        div().flex().flex_none().items_center().gap(self.z(8.)).px(self.z(12.)).py(self.z(6.)).bg(SOLID).border_b_1().border_color(LINE).label(LG * self.k()).text_color(ACCENT)
+    }
+    fn count(&self, text: impl Into<SharedString>) -> Div {
+        div().flex_none().num(SM * self.k()).text_color(FAINT).whitespace_nowrap().child(text.into())
+    }
+    fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
+        self.head().when(!first, |d| d.border_t_1()).id(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
+            .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
+            .child(div().min_w_0().truncate().child(title))
+    }
+    fn list(&self, id: String, window: &Window) -> Stateful<Div> {
+        let most = (f32::from(window.viewport_size().height) * 0.6).min(416.);
+        div().id(SharedString::from(id)).flex().flex_col().max_h(px(most)).overflow_y_scroll()
+    }
+    fn hovered(&self, d: Stateful<Div>, hover: Option<&Hover>) -> Stateful<Div> {
+        match hover {
+            Some(Hover::Item(v)) => d.tooltip(item_tip(self.about.data.clone(), v.clone())),
+            Some(Hover::Text(t)) => d.tooltip(tip(t.clone())),
+            None => d,
+        }
+    }
+    fn no_price(&self, id: String, why: &'static str) -> AnyElement {
+        div().id(SharedString::from(id)).text_color(FAINT).child("?").tooltip(tip(why)).into_any_element()
+    }
+    fn more(&self, key: &str, n: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let key = key.to_string();
+        (n > 0).then(|| self.small().id(SharedString::from(format!("more/{key}"))).flex_none().pt(self.z(3.)).pb(self.z(4.)).pl(self.z(48.)).pr(self.z(12.)).text_color(FAINT).cursor_pointer()
+            .hover(|s| s.text_color(FG)).child(format!("{n} more")).on_click(cx.listener(move |this, _, _, cx| this.show_all(&key, cx))).into_any_element())
+    }
+
+    fn row(&self, sec: &Section, r: &Row, last: bool, hover: Option<&Hover>, cx: &mut Context<Self>) -> AnyElement {
+        let id = format!("{}/{}", sec.key, r.key);
+        let click = r.clickable && !r.own;
+        let faint = |text: String| div().flex_none().text_color(FAINT).child(text);
+        let tag = r.tag.clone().map(|t| {
+            let d = self.small().flex_none().ml(self.z(6.)).text_color(if r.plain_tag { FAINT } else { c(0xd20000) }).id(SharedString::from(format!("tag/{id}"))).child(t);
+            match r.tag_tip.clone() { Some(t) => d.tooltip(tip(t)), None => d }
+        });
+        let sub = r.sub.as_ref().map(|s| {
+            let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().id(SharedString::from(format!("sub/{id}"))).child(s.text);
+            match &s.tip { Some((lines, note)) => d.tooltip(tip(format!("{}\n{}\n\n{note}", s.text, lines.join("\n")))), None => d }
+        });
+        let name = div().flex().flex_col().flex_1().min_w_0().child(
+            div().flex().items_baseline().whitespace_nowrap().overflow_hidden()
+                .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
+                .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()))
+                .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub);
+        let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
+        let info = r.info.clone();
+        let white = r.white;
+        let row = div().id(SharedString::from(id)).flex().flex_none().items_center().gap(self.z(8.)).min_h(self.z(if sec.family { 30. } else { 36. })).px(self.z(12.)).py(self.z(2.))
+            .when(!last, |d| d.border_b_1().border_color(LINE_SOFT)).when(r.own, |d| d.bg(ACCENT_SOFT))
+            .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price)
+            .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
+        self.hovered(row, hover).into_any_element()
+    }
+    /// Text lines on the left, what they cost on the right.
+    fn lines_row(&self, id: String, own: bool, last: bool, lines: Vec<AnyElement>, price: AnyElement) -> Stateful<Div> {
+        div().id(SharedString::from(id)).flex().flex_none().items_start().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(5.))
+            .when(!last, |d| d.border_b_1().border_color(LINE_SOFT)).when(own, |d| d.bg(ACCENT_SOFT))
+            .child(self.small().line_height(relative(1.3)).flex().flex_col().flex_1().min_w_0().gap(self.z(1.)).children(lines))
+            .child(div().flex_none().semibold().child(price))
+    }
+    fn foul_row(&self, id: String, k: &Foul, last: bool, all: bool, hover: Option<&Hover>, cx: &mut Context<Self>) -> AnyElement {
+        let line = |l: &String, gone: bool| div().text_color(if gone { FAINT } else { MOD_FOULBORN }).when(gone, |d| d.line_through()).when(!all, |d| d.truncate()).child(l.clone()).into_any_element();
+        let lines = k.adds.iter().map(|l| line(l, false)).chain(k.replaces.iter().map(|l| line(l, true))).collect();
+        let price = match k.chaos {
+            Some(chaos) => div().flex().flex_col().items_end().child(self.coins(&self.about.rates().auto_currency(&[chaos])))
+                .children(k.ratio.map(|r| div().id(SharedString::from(format!("ratio/{id}"))).font_weight(gpui::FontWeight::NORMAL).text_size(XS * self.k()).text_color(FAINT)
+                    .child(format!("×{}", ratio_text(r))).tooltip(tip("Against a plain copy's price")))).into_any_element(),
+            None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this kind"),
+        };
+        let adds = k.adds.clone();
+        let row = self.lines_row(id, k.own, last, lines, price).cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| {
+            let a = &this.about;
+            cx.open_url(&foul_url(&a.market.client, &a.data, &a.league, &a.item.info, &adds));
+        }));
+        self.hovered(row, hover).into_any_element()
+    }
+    fn version_row(&self, id: String, v: &Version, last: bool, hover: Option<&Hover>, cx: &mut Context<Self>) -> AnyElement {
+        let this_one = v.own.then(|| div().ml(self.z(6.)).text_color(FAINT).child("this one"));
+        let lines = [div().flex().text_color(FG).child(v.label.clone()).children(this_one).into_any_element()].into_iter()
+            .chain(v.lines.iter().map(|l| div().text_color(MAGIC).child(l.clone()).into_any_element())).collect();
+        let price = self.coins(&self.about.rates().auto_currency(&[v.chaos])).into_any_element();
+        let (variant, tip) = (v.variant.clone(), v.tip_variant.clone());
+        let row = self.lines_row(id, v.own, last, lines, price).when(!v.own, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3))
+            .on_click(cx.listener(move |this, _, _, cx| this.check_version(&variant, tip.as_deref(), cx))));
+        self.hovered(row, hover).into_any_element()
+    }
+
+    /// A group under its heading.
+    fn body(&self, l: &Loaded, s: &Section, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let all = self.all.contains(&s.key);
+        let list = self.list(format!("list/{}", s.key), window);
+        let hover = |i: String| l.hovers.get(&format!("{}/{i}", s.key));
+        let mut under = div().flex().flex_col();
+        if !s.foul.is_empty() {
+            let kinds = s.shown_foul(all);
+            let at = |k: &Foul| s.foul.iter().position(|f| std::ptr::eq(f, k)).unwrap_or(0);
+            let rows: Vec<_> = kinds.iter().enumerate().map(|(i, k)| self.foul_row(format!("foul/{}", at(k)), k, i + 1 == kinds.len(), all, hover(at(k).to_string()), cx)).collect();
+            under = under.child(list.children(rows)).children(self.more(&s.key, s.foul.len() - kinds.len(), cx));
+        } else if !s.versions.is_empty() {
+            let rows: Vec<_> = s.versions.iter().enumerate().map(|(i, v)| self.version_row(format!("version/{i}"), v, i + 1 == s.versions.len(), hover(i.to_string()), cx)).collect();
+            under = under.child(list.children(rows));
+        } else if !s.vest.is_empty() {
+            under = under.child(list.children(s.vest.iter().enumerate().map(|(i, lines)| {
+                self.small().line_height(relative(1.3)).flex().flex_col().flex_none().gap(self.z(1.)).px(self.z(12.)).py(self.z(5.))
+                    .when(s.vest.len() > 1, |d| d.child(div().text_color(FAINT).child(if i == 0 { "One of" } else { "or" })))
+                    .children(lines.iter().map(|l| div().text_color(MOD_VESTIGIAL).child(l.clone())))
+            })));
+        } else {
+            let rows = s.shown_rows(all);
+            let mut out = vec![];
+            for (i, r) in rows.iter().enumerate() {
+                out.extend(r.lead.clone().map(|t| self.small().flex_none().px(self.z(12.)).pt(self.z(3.)).pb(self.z(2.)).bg(SOLID).border_b_1().border_color(LINE_SOFT).text_color(FAINT).child(t).into_any_element()));
+                out.push(self.row(s, r, i + 1 == rows.len(), hover(r.key.clone()), cx));
+            }
+            out.extend(self.more(&s.key, s.rows.len() - rows.len(), cx));
+            under = under.child(list.children(out));
+        }
+        let bold = |t: &String| div().bold().text_color(FG).child(t.clone());
+        let pair = |label: &'static str, v: &String| div().flex().gap(self.z(3.)).child(label).child(bold(v));
+        under.children(s.sum.as_ref().map(|sum| {
+            self.small().flex().flex_wrap().justify_between().gap_x(self.z(8.)).gap_y(self.z(2.)).px(self.z(12.)).py(self.z(5.)).border_t_1().border_color(LINE).text_color(DIM)
+                .child(pair(sum.label, &sum.value).when(sum.missing > 0, |d| d.child(div().text_color(FAINT).child(format!("+ {} unpriced", sum.missing)))))
+                .children(sum.makes.as_ref().map(|m| pair("Makes", m))).children(sum.gain.as_ref().map(|g| pair("Gain", g)))
+        })).children(s.note.clone().map(|n| self.small().px(self.z(12.)).pb(self.z(5.)).text_color(FAINT).child(n))).into_any_element()
+    }
+
+    fn section(&self, l: &Loaded, s: &Section, first: bool, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let open = self.open.contains(&s.key);
+        let key = s.key.clone();
+        let top = s.summary(&self.about.rates()).map(|(text, coin)| self.coin_text(text, coin).ml_auto().num(SM * self.k()).text_color(DIM));
+        let head = self.fold(format!("head/{key}"), open, first, s.title.clone())
+            .children(Some(s.count()).filter(|n| *n > 0).map(|n| self.count(n.to_string()))).children(top)
+            .on_click({ let key = key.clone(); cx.listener(move |this, _, _, cx| this.toggle(&key, cx)) });
+        let mut out = vec![head.into_any_element()];
+        if open {
+            let heights = self.heights.clone();
+            out.push(div().relative().flex_none().child(self.body(l, s, window, cx))
+                .child(canvas(move |b, _, _| { heights.borrow_mut().insert(key, b.size.height.into()); }, |_, _, _, _| ()).absolute().size_full()).into_any_element());
+        }
+        out
+    }
+
+    /// How rare a drop the unique is. Today's line also has the loot filter's tier.
+    fn tier(&self, t: &DropTier, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let open = self.folds.get(TIER_FOLD) == Some(true);
+        let pips = div().flex().gap(self.z(2.)).children((1..=6u8).map(|n| div().w(self.z(5.)).h(self.z(10.)).bg(if n <= 6 - t.tier.min(6) { c(0xe0a050) } else { LINE_STRONG })));
+        let head = self.fold("head/tier".into(), open, true, "Tier".into())
+            .child(div().id("drop-tier").ml_auto().flex().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word))))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let open = this.folds.get(TIER_FOLD) == Some(true);
+                this.folds.set(TIER_FOLD, !open);
+                cx.emit(SideEvent::Laid);
+                cx.notify();
+            }));
+        let mut help = "How rare it drops.\nDrop tier: a PoE Wiki estimate. T0 is the rarest, T5 the most common.".to_string();
+        if t.foulborn { help += "\nA Foulborn copy drops as rarely as the plain unique." }
+        let word = t.word[..1].to_uppercase() + &t.word[1..];
+        let line = open.then(|| self.small().id("drop-tier-note").flex().flex_wrap().gap(self.z(4.)).px(self.z(12.)).pt(self.z(6.)).pb(self.z(7.)).text_color(DIM)
+            .child(div().semibold().text_color(FG).child(word)).child("drop").children(t.on_base.clone().map(|b| format!("· {b}"))).tooltip(tip(help)).into_any_element());
+        [head.into_any_element()].into_iter().chain(line).collect()
+    }
+
+    /// A Timeless jewel's conquerors: a click ticks that line alone with no number and searches once.
+    fn keystones(&self, list: &[Keystone], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let head = self.head().justify_between().child("Keystones").child(self.count("any number"));
+        let rows = list.iter().enumerate().map(|(i, k)| {
+            let id = k.id;
+            let words = format!("{}\n{}\n\n{} turns keystones in the ring into this, whatever the number.", k.name, k.lines.join("\n"), k.by);
+            // The tree's round frame: no keystone art is bundled.
+            let mark = div().flex_none().size(self.z(20.)).mx(self.z(4.)).rounded_full().border_2().border_color(c(0x9a8355))
+                .bg(linear_gradient(180., linear_color_stop(c(0x3b2f6b), 0.), linear_color_stop(c(0x14102a), 1.)));
+            div().id(k.id).flex().items_center().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(2.)).cursor_pointer().hover(|s| s.bg(PANEL_3))
+                .when(i + 1 < list.len(), |d| d.border_b_1().border_color(LINE_SOFT)).when(k.own, |d| d.bg(ACCENT_SOFT)).child(mark)
+                .child(div().flex().items_baseline().flex_1().min_w_0().child(div().truncate().text_color(KEYSTONE).child(k.name)).child(self.small().flex_none().ml(self.z(6.)).text_color(FAINT).child(k.by)))
+                .tooltip(tip(words)).on_click(cx.listener(move |_, _, _, cx| cx.emit(SideEvent::Keystone(id)))).into_any_element()
+        }).collect::<Vec<_>>();
+        [head.into_any_element()].into_iter().chain(rows).chain([self.foot("Click: search that keystone, any number").into_any_element()]).collect()
+    }
+    fn foot(&self, text: &'static str) -> Div {
+        self.small().flex_none().px(self.z(12.)).py(self.z(4.)).border_t_1().border_color(LINE).text_color(FAINT).child(text)
+    }
+
+    fn altar(&self, a: &Altar, window: &Window, cx: &mut Context<Self>) -> Div {
+        let n = a.rows.len();
+        let plus = || div().text_color(FAINT).child("+").into_any_element();
+        let price = |p: &Option<String>| match p {
+            Some(p) => with_coins(p, 11.5 * self.k(), false).into_any_element(),
+            None => div().text_color(FAINT).child("—").into_any_element(),
+        };
+        let rows: Vec<_> = a.rows.iter().enumerate().map(|(i, r)| {
+            let mut needs = vec![];
+            for (j, (beast, cost)) in r.others.iter().enumerate() {
+                let name = beast.clone();
+                needs.push(plus());
+                needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
+                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx))).into_any_element());
+                needs.push(price(cost));
+            }
+            if let Some(red) = r.red { needs.push(plus()); needs.push(div().child(format!("{red} red beast of any kind")).into_any_element()) }
+            if needs.is_empty() { needs.push(div().child("This beast alone").into_any_element()) }
+            div().flex().flex_col().flex_none().gap(self.z(1.)).px(self.z(12.)).py(self.z(5.)).when(i + 1 < n, |d| d.border_b_1().border_color(LINE_SOFT))
+                .child(div().id(SharedString::from(format!("recipe/{i}"))).font_weight(gpui::FontWeight::MEDIUM).child(r.title.clone()).tooltip(tip(r.words.clone())))
+                .child(self.small().flex().flex_wrap().items_baseline().gap_x(self.z(5.)).gap_y(self.z(2.)).text_color(DIM).children(needs))
+                .when(!r.others.is_empty(), |d| d.child(self.small().flex().items_baseline().gap(self.z(5.)).child(div().text_color(FAINT).child("All")).child(price(&r.cost))))
+        }).collect();
+        let keep = a.keep.map(|k| self.small().id("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
+            .child(icon('\u{f1b8}', SM * self.k())).child(format!("{k}% chance this beast isn't used up"))
+            .tooltip(tip(format!("{k}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a {k}% keep tag."))));
+        self.boxed().child(self.head().justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
+            .children(keep).when(n > 0, |d| d.child(self.list("altar".into(), window).children(rows)).child(self.foot("Since 3.30 a recipe needs only these beasts. Click one to price check it.")))
+    }
+
+    fn failed(&self, why: &str, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().items_center().justify_between().gap(self.z(8.)).px(self.z(12.)).py(self.z(6.)).bg(ca(0xe0675a, 0.14)).text_color(DOWN)
+            .child(div().min_w_0().child(why.to_string())).child(button("related-retry").child("Try again").on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))).into_any_element()
+    }
+}
+
+impl Render for Side {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(l) = self.loaded.as_ref().filter(|l| !l.empty()) else { return div() };
+        let mut boxes: Vec<Div> = vec![];
+        if !l.no_list() {
+            let mut parts = vec![];
+            if let Some(e) = &l.list.error { parts.push(self.failed(e, cx)) }
+            if let Some(t) = &l.list.tier { parts.extend(self.tier(t, cx)) }
+            if !l.list.keystones.is_empty() { parts.extend(self.keystones(&l.list.keystones, cx)) }
+            for s in &l.list.sections { let first = parts.is_empty(); parts.extend(self.section(l, s, first, window, cx)) }
+            boxes.push(self.boxed().children(parts));
+        }
+        if !l.altar.rows.is_empty() || l.altar.keep.is_some() { boxes.push(self.altar(&l.altar, window, cx)) }
+
+        let (screen, this) = (window.viewport_size().height, cx.entity().downgrade());
+        let fitted = self.fitted;
+        let gap = if self.card { CARD_GAP } else { 24. };
+        let reach = self.reach.filter(|_| fitted);
+        // The lists reach down to the card's bottom only when they nearly do on their own.
+        let long = reach.filter(|r| self.own.get() >= *r * (2. / 3.));
+        let (end, own) = (Rc::new(Cell::new(px(0.))), self.own.clone());
+        if let Some(last) = boxes.pop() {
+            let end = end.clone();
+            boxes.push(last.when(long.is_some(), |d| d.flex_grow(1.)).child(canvas(move |b, _, _| end.set(b.top()), |_, _, _, _| ()).h(px(0.)).flex_none()));
+        }
+        div().relative().flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
+            .when_some(long, |d, h| d.min_h(h)).children(boxes)
+            .child(canvas(move |b, w, cx| {
+                let was = own.replace(end.get() - b.top());
+                // One more frame, for the reach.
+                if was != own.get() { let this = this.clone(); w.defer(cx, move |_, cx| { let _ = this.update(cx, |_, cx| cx.notify()); }) }
+                if fitted { return }
+                let over = f32::from(b.bottom()) - (f32::from(screen) - FIT_MARGIN);
+                w.defer(cx, move |_, cx| { let _ = this.update(cx, |this, cx| this.fit(over, cx)); });
+            }, |_, _, _, _| ()).absolute().size_full())
+    }
+}
+
+impl Panel {
+    /// A Timeless jewel's conqueror alone with no number, then one search.
+    pub fn pick_keystone(&mut self, id: &str, cx: &mut Context<Self>) {
+        let trade_id = format!("explicit.pseudo_timeless_jewel_{id}");
+        let group = self.preset_mut().stats.iter_mut().find_map(|s| match s {
+            FilterOrGroup::Group(g) if g.kind == GroupKind::One && g.stats.iter().any(|r| r.trade_id.contains(&trade_id)) => Some(g),
+            _ => None,
+        });
+        let Some(g) = group else { return };
+        (g.meta.disabled, g.expanded) = (false, true);
+        for r in &mut g.stats {
+            r.disabled = !r.trade_id.contains(&trade_id);
+            if !r.disabled && let Some(roll) = &mut r.roll { (roll.min, roll.max) = (None, None) }
+        }
+        self.changed(cx);
+        self.search(false, false, cx);
+    }
+}
