@@ -9,5 +9,5 @@ export const PAGE_LABEL_FULL: Record<LootKind, string> = { ...PAGE_LABEL, maps: 
 // The same inside a sentence.
 export const pageInText = (kind: LootKind): string => PAGE_LABEL_FULL[kind].toLowerCase()
 
-// The Changes tab's History; Special gear and Flasks go by their ids there.
-export const PAGE_LABEL_HISTORY: Record<string, string> = { ...PAGE_LABEL, all: 'Every page', cards: 'Cards', special: 'special', flasks: 'flasks' }
+// The Changes tab's History.
+export const PAGE_LABEL_HISTORY: Record<string, string> = { ...PAGE_LABEL, all: 'Every page', cards: 'Cards' }

@@ -333,6 +333,6 @@ describe('page names, as each screen words them today', () => {
       return { edits: [], rules: [], presets, moves: [], locks: [] }
     }
     const says = ['all', ...KINDS].map(k => changeText(stepChanges(settings({}), settings({ [k]: [1] }))[0]).split(' steps')[0])
-    expect(says).toEqual(['Every page', 'Currency', 'Gold', 'Fragments', 'Cards', 'Uniques', 'Gems', 'Maps', 'Jewels', 'League items', 'special', 'flasks'])
+    expect(says).toEqual(['Every page', 'Currency', 'Gold', 'Fragments', 'Cards', 'Uniques', 'Gems', 'Maps', 'Jewels', 'League items', 'Special gear', 'Flasks'])
   })
 })
