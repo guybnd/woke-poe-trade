@@ -109,6 +109,8 @@ impl Priced {
         cx.notify();
     }
     fn show_panel(&mut self, cat: Cat, which: Panel, cx: &mut Context<Self>) {
+        // Its section stays open once the panel shuts.
+        self.open.insert((cat, ""));
         self.panel = if self.panel == Some((cat, which)) { None } else { Some((cat, which)) };
         cx.notify();
     }
