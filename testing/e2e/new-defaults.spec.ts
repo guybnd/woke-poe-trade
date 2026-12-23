@@ -34,6 +34,9 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     await overlay.copyItem(ITEM[game])
     await expect(overlay.widget('price-check')).toBeVisible()
+    // Ctrl stays held, so a second D isn't a plain D in the game.
+    expect(fakeApp.game.heldAfterHotkey).toEqual(['Ctrl'])
+    expect(fakeApp.game.keyTaps).toEqual([{ key: 'C', mods: ['Ctrl'] }])
     // The overlay has the mouse, and nothing watches for it leaving.
     await expect.poll(() => fakeApp.overlayTakesClicks()).toBe(true)
     await overlay.moveMouse(40, 700)
