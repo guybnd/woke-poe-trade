@@ -22,12 +22,12 @@ import { itemTipRefOf } from '../ui/tooltip/item-tip'
 import type { Pin } from './pins'
 import PinFrame from './PinFrame.vue'
 import DockPin from './DockPin.vue'
-import PobPin from './PobPin.vue'
-import ItemPricePin from './ItemPricePin.vue'
 import { pinGame } from '../pob-builds/build-pins'
 import { activeGame } from '../game'
 
-// Its code (and the atlas tree data) loads only when an atlas tree is pinned.
+// Loaded once something of the kind is pinned (for an atlas tree, its data too).
+const PobPin = defineAsyncComponent(() => import('./PobPin.vue'))
+const ItemPricePin = defineAsyncComponent(() => import('./ItemPricePin.vue'))
 const AtlasPin = defineAsyncComponent(() => import('../atlas/AtlasPin.vue'))
 
 const wm = inject<WidgetManager>('wm')!

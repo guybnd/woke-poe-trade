@@ -187,14 +187,21 @@ export function usePanelHold (opts: {
       }
     })
     sizes.observe(root)
-    if (opts.body.value) sizes.observe(opts.body.value)
-    for (const kid of opts.body.value?.children ?? []) sizes.observe(kid)
     // Content swapped inside the body (a tab's page) is watched too.
     const kids = new MutationObserver(() => {
       for (const kid of opts.body.value?.children ?? []) sizes?.observe(kid)
       if (heldKey) track()
     })
-    if (opts.body.value) kids.observe(opts.body.value, { childList: true })
+    // The body comes with the window's first opening (WPanel).
+    const watchBody = (body: HTMLElement | null) => {
+      if (!body) return
+      sizes?.observe(body)
+      for (const kid of body.children) sizes?.observe(kid)
+      kids.observe(body, { childList: true })
+    }
+    watchBody(opts.body.value)
+    const stopBody = watch(opts.body, watchBody, { flush: 'post' })
+    onBeforeUnmount(() => stopBody())
     onBeforeUnmount(() => kids.disconnect())
     if (root.offsetHeight) { shown = true; hold() }
   })

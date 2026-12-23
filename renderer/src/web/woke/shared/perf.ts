@@ -56,15 +56,7 @@ export async function perfTimeAsync<T> (name: string, work: Promise<T>): Promise
   }
 }
 
-// Runs `fn` when the overlay is idle (or after `timeout` ms at the latest),
-// so background work doesn't land in the middle of a price check.
-export function whenIdle (fn: () => void, timeout = 5000): void {
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(() => fn(), { timeout })
-  } else {
-    setTimeout(fn, 50)
-  }
-}
+export { whenIdle } from './when-idle'
 
 export function rendererPerf () {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined

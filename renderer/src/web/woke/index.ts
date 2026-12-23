@@ -105,7 +105,7 @@ export { wokeSettingsFor } from './editors'
 export { wokeShortcutsFor } from './shortcuts'
 
 // The settings window (sidebar, search, every page). APT's SettingsWindow renders it.
-export { default as WokeSettings } from './settings/SettingsShell.vue'
+export { WokeSettings } from './settings/lazy'
 
 // Mounted once inside APT's overlay window: first-run module setup, the icon
 // dock, the toolkit health icon, the shared menu / undo notes layer, and
