@@ -51,6 +51,15 @@ build () {
 
 network () { sudo docker network inspect $NET > /dev/null 2>&1 || sudo docker network create $NET > /dev/null; }
 
+# A runner that fails the check is stopped, so nothing runs on it.
+checked () {
+  sleep 5
+  net_test "$1" && return
+  sudo docker stop "$1" > /dev/null
+  say "$1 failed the network check and is stopped. Once that's fixed: devbox-runner.sh update, then devbox-runner.sh use $2"
+  exit 1
+}
+
 # The router, this machine on the home network, and this machine as docker's gateway.
 net_test () {
   local router lan
@@ -92,7 +101,7 @@ install () {
     gh api -X POST "repos/$SLUG/actions/runners/registration-token" --jq .token |
       sudo docker run --rm -i --init --network $NET $CAPS -v "$name:/runner" $IMAGE register $SLUG "$name" "$label"
     up "$name" "$label" "$cpus" "$mem"
-    sleep 5; net_test "$name"
+    checked "$name" spill
   done
 }
 
@@ -115,7 +124,7 @@ update () {
   stop
   for r in "${RUNNERS[@]}"; do
     read -r name label cpus mem <<< "$r"
-    if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; sleep 5; net_test "$name"; fi
+    if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; checked "$name" "$mode"; fi
   done
   gh variable set WOKE_DEVBOX -R $SLUG --body "$mode"
 }
