@@ -1,9 +1,7 @@
 // Market's answers in PoE 2's Ctrl+Space (registry.ts): "market", "movers" or
 // "watchlist" shows your PoE 2 watchlist with prices in exalts and the day's
 // biggest moves, with a button that opens the Market window.
-import { AppConfig } from '@/web/Config'
 import { usePoeninja } from '@/web/background/Prices'
-import { isWidgetTypeOn } from '../../modules'
 import { MARKET_TRACKER_TYPE, marketState } from '../../market/widget'
 import type { MarketTrackerWidget } from '../../market/widget'
 import { lastWokePrices } from '../../market/hook'
@@ -13,6 +11,7 @@ import { itemKey, namespaceForType } from '../../market/types'
 import type { PriceItem } from '../../market/types'
 import { asksForMarket, dayMovers, exaltText, pct } from './market-answers'
 import type { Lookup, LookupCard, LookupRow } from '../lookups/types'
+import { toolOn } from '../tool-on'
 import type { Poe2SearchProvider } from './registry'
 
 // One read of the loaded prices per load.
@@ -24,19 +23,13 @@ function loadedItems (): PriceItem[] {
   return parsed.items
 }
 
-function tracker (): MarketTrackerWidget | undefined {
-  const config = AppConfig()
-  if (!isWidgetTypeOn(config, MARKET_TRACKER_TYPE)) return undefined
-  return config.widgets.find(w => w.wmType === MARKET_TRACKER_TYPE) as MarketTrackerWidget | undefined
-}
-
 function makeLookup (): Lookup {
   const ninja = usePoeninja()
   // Read here, so the card follows new prices.
   const loaded = ninja.updatedAt.value != null
   return (query) => {
     if (!asksForMarket(query)) return []
-    const win = tracker()
+    const win = toolOn<MarketTrackerWidget>(MARKET_TRACKER_TYPE)
     if (!win) return []
     const items = loaded ? loadedItems() : []
     const byKey = new Map(items.map(i => [itemKey(i), i]))

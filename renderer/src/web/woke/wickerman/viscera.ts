@@ -3,7 +3,7 @@
 // Wickerman Ledger), fetched on first use and never bundled.
 //
 // League module: remove this folder, its entry in modules.ts, the strip in
-// CheckedItem.vue and the lookup in WidgetSearch.vue when the league ends.
+// CheckedItem.vue and search/poe1/league.ts when the league ends.
 import { liveJson } from '../app/live-json'
 import { STAT_BY_MATCH_STR } from '@/assets/data'
 
