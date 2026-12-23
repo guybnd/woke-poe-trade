@@ -4,6 +4,7 @@
 //! plain Rust with tests of its own.
 pub mod edit;
 pub mod facts;
+pub mod altf;
 pub mod base_ranks;
 pub mod build_art;
 pub mod gear;
@@ -18,6 +19,7 @@ pub mod parts;
 pub mod pile;
 pub mod price;
 pub mod scale;
+pub mod score_card;
 pub mod store;
 pub mod texts;
 mod all_loot;
