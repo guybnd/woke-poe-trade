@@ -357,6 +357,22 @@ describe('a sync', () => {
     expect(r2.nextSyncAt).toBeGreaterThan(again.now())
   })
 
+  it("its own pacing isn't called the trade site asking to slow down", async () => {
+    const s = setup(makeSite(400))
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    // Every reply was a 200: the sync kept to its share and stopped there.
+    expect(s.gets.length).toBeLessThan(MAX_FETCHES)
+    expect(r.waiting).toBeGreaterThan(0)
+    expect(r.error).toEqual({ kind: 'busy', message: 'Paused to leave room for price checks. The rest is read on the next sync.' })
+    // Only the usual cooldown, no slow-down time of the site's.
+    expect(r.nextSyncAt).toBe(r.readAt! + MANUAL_GAP_MS)
+    // Until everything was read once, the file says so; an older file doesn't.
+    expect(r.readOnce).toBeNull()
+    s.advance(AUTO_EVERY_MS)
+    const next = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(next).toMatchObject({ waiting: 0, error: null, readOnce: [] })
+  })
+
   it('stops when signed out', async () => {
     const out = setup(makeSite(5), { failAt: 1, status: 401 })
     const r = await out.sync.read(LEAGUE, ACCOUNT, 'manual')
@@ -518,6 +534,19 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
     const r = await s2.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(s2.posts).toHaveLength(0)
     expect(r.nextSyncAt).not.toBeNull()
+  })
+
+  it('the hourly quiet sync waits its hour over a restart too', async () => {
+    const s = setup(makeSite(30))
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const s2 = setup(makeSite(30))
+    fs.cpSync(s.dir, s2.dir, { recursive: true })
+    s2.advance(s.now() - s2.now() + 60_000)
+    await s2.sync.read(LEAGUE, ACCOUNT, 'auto')
+    expect(s2.posts).toHaveLength(0)
+    s2.advance(AUTO_EVERY_MS)
+    await s2.sync.read(LEAGUE, ACCOUNT, 'auto')
+    expect(s2.posts.length).toBeGreaterThan(0)
   })
 
   it('holds across leagues: the site counts per account, not per league', async () => {
