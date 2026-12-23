@@ -294,7 +294,7 @@ impl Panel {
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
-        let marks = marks.min((TABLE - width as f32 - 6.).max(MARKS));
+        let marks = marks.min((self.frame.inner() - width as f32 - 6.).max(MARKS));
         width += marks as f64;
         if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
         let fit = cols::columns_that_fit(self.frame.inner() as f64, width, 1., columns.len()).min(columns.len());
