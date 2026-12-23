@@ -283,6 +283,12 @@ export class Overlay {
       await this.page.goto('about:blank')
       await this.app.settled(300, 5000)
     }
+    // The fake app's files last for the whole worker: poe.ninja prices an earlier
+    // test routed would be this one's until its own are in (the essence outlines flake).
+    if (!this.config) {
+      const data = path.dirname(path.dirname(this.app.configPath()))
+      for (const dir of ['woke-market', 'woke-market-poe2']) fs.rmSync(path.join(data, dir), { recursive: true, force: true, maxRetries: 3 })
+    }
     await this.app.writeConfig(config)
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
