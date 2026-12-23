@@ -18,9 +18,14 @@ describe('a point from the overlay', () => {
     expect(cleanPoint(POINT)).toEqual(POINT)
   })
   it('keeps what the gain is worked out from', () => {
-    const p = { ...POINT, units: { '5||Divine Orb': 300 }, own: ['id|a'], out: ['id|b'], scope: '', gain: 12 }
+    const p = { ...POINT, units: { '5||Divine Orb': 300 }, own: ['id|a'], out: ['id|b'], scope: '', gain: 12, exalt: 1.4, held: { was: 1200, now: 1240 } }
     expect(cleanPoint(p)).toEqual(p)
-    expect(cleanPoint({ ...POINT, scope: null, gain: null })).toEqual({ ...POINT, scope: null, gain: null })
+    expect(cleanPoint({ ...POINT, scope: null, gain: null, held: null })).toEqual({ ...POINT, scope: null, gain: null, held: null })
+    expect(cleanPoint({ ...POINT, exalt: 0, held: { was: 'x', now: 1 } })).toEqual(POINT)
+  })
+  it("keeps every line of a big stash: one cut off would read as gained by the next sync", () => {
+    const counts = Object.fromEntries(Array.from({ length: 8000 }, (_, i) => [`id|${i}`, 1]))
+    expect(Object.keys(cleanPoint({ ...POINT, counts, units: counts })!.counts!)).toHaveLength(8000)
   })
   it('turns down what isn\'t a point, and drops bad fields', () => {
     expect(cleanPoint(null)).toBeNull()

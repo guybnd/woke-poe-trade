@@ -3,8 +3,9 @@
 // undo, and go on. Pure: the item, the data and a random source in, the next
 // item out. Both games; PoE 2's bones, the Well of Souls and runes included.
 import type { CraftAction, CraftOmen } from './actions'
-import { boneReplaces, emotionPairs, essenceOutcome, essenceSides, limitsFor, markable, outcomeOf, rollsOf } from './engine'
+import { boneReplaces, clearedRarity, emotionPairs, essenceOutcome, essenceSides, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
+import { keptMods, metamodsOf, sidesText } from './metamods'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { essenceAsMod, familyParts, itemLineWording, sidesOf, template } from './pool'
 import { cultivate, sacrifice, type SpecialData } from './special'
@@ -149,6 +150,18 @@ const one = <T>(list: readonly T[], rnd: Random): T => list[Math.floor(rnd() * l
 /** A mod a Divine Orb rerolls: a rolled or unique mod, not a fractured one (locked, roll and all). */
 export const divinable = (m: ItemMod) => Boolean((m.mod || m.unique) && !m.unrevealed && !m.fractured)
 
+/** The mods a Divine Orb rerolls on this item: not a side its bench mod locks (PoE 1). */
+export function divinableOn (item: Pick<CraftItem, 'game' | 'mods'>): ItemMod[] {
+  const { keeps } = metamodsOf(item.game, item.mods)
+  return item.mods.filter(m => divinable(m) && !keeps.includes(m.gen))
+}
+
+/** ", kept the suffixes", when a bench mod locks a side. */
+function keptNote (item: CraftItem) {
+  const { keeps } = metamodsOf(item.game, item.mods)
+  return keeps.length ? `, kept the ${sidesText(keeps)}` : ''
+}
+
 /** Adds one mod the way `action` does (its minimum level, an omen's side). */
 function addOne (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random): { item: SimItem, mod: ItemMod, chance: number, line: number } | null {
   const single = omens.filter(o => !o.count)
@@ -166,7 +179,7 @@ function addOne (item: SimItem, pool: ModPool, action: CraftAction, omens: Craft
   return { item: { ...item, mods: [...item.mods, mod] }, mod, chance: got.t.chance ?? 0, line: got.l.chance ?? 0 }
 }
 
-/** Mods a removal can take (fractured ones never; an omen narrows it). */
+/** Mods a removal can take (fractured ones and a locked side's never; an omen narrows it). */
 function removable (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[]): ItemMod[] {
   const out = outcomeOf(item, pool, { ...action, op: 'remove', count: 1 }, omens)
   return out.ok ? out.removes.map(r => r.mod) : []
@@ -245,8 +258,8 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return { item: next, note: `Removed ${gone.map(modText).join(', and ')}`, odds: `Each of ${pool1} could go` }
     }
     case 'reroll': {
-      // Fractured mods stay; the rest roll anew, lo to hi mods.
-      let next: SimItem = { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }
+      // Fractured mods and a locked side's stay; the rest roll anew, lo to hi mods.
+      let next: SimItem = { ...item, rarity: becomes, mods: keptMods(item) }
       const [lo, hi] = rollsOf(action, item.kind)
       const n = lo + Math.floor(rnd() * (hi - lo + 1))
       const most = omens.find(o => o.most)?.most
@@ -258,16 +271,23 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
         next = r.item
         added.push(modText(r.mod))
       }
-      return { item: next, note: `Rolled ${added.length} new modifier${added.length === 1 ? '' : 's'}`, odds: `${lo === hi ? lo : `${lo} to ${hi}`} modifiers, each by its weight` }
+      return { item: next, note: `Rolled ${added.length} new modifier${added.length === 1 ? '' : 's'}${keptNote(item)}`, odds: `${lo === hi ? lo : `${lo} to ${hi}`} modifiers, each by its weight` }
     }
-    case 'clear':
-      return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
-    case 'values':
+    case 'clear': {
+      const kept = keptMods(item)
+      const locked = keptNote(item)
+      const rarity = clearedRarity(item.rarity, kept.length)
+      // The rare's own name goes with its mods, as Back to white, unless it stays Rare.
+      return { item: { ...item, rarity, name: rarity === 'rare' ? item.name : item.base, mods: kept }, note: locked ? `Removed ${check.removes.map(r => modText(r.mod)).join(', and ')}${locked}` : 'Removed every modifier', odds: 'Always' }
+    }
+    case 'values': {
+      const rolls = divinableOn(item)
       return {
-        item: { ...item, mods: item.mods.map(m => divinable(m) ? { ...m, lines: rerolled(m, rnd) } : m) },
-        note: 'Rerolled every number within its tier',
+        item: { ...item, mods: item.mods.map(m => rolls.includes(m) ? { ...m, lines: rerolled(m, rnd) } : m) },
+        note: `Rerolled every number within its tier${keptNote(item)}`,
         odds: 'Each number anywhere in its tier'
       }
+    }
     case 'fracture': {
       const out = check.removes.map(r => r.mod)
       const f = one(out, rnd)
@@ -519,13 +539,13 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
       return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained an augment socket', odds }
     case 'brick': {
       // Any rarity (white, magic, unique) comes out a rare.
-      let next: SimItem = { ...done, corrupted: false, rarity: 'rare', mods: item.mods.filter(m => m.fractured) }
+      let next: SimItem = { ...done, corrupted: false, rarity: 'rare', mods: keptMods(item) }
       for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
         const r = addOne(next, pool, { id: 'chaos', name: 'Chaos Orb', game: 'poe1', group: 'basic', takes: ['rare'], op: 'add', text: '' }, [], rnd)
         if (!r) break
         next = r.item
       }
-      return { item: { ...next, corrupted: true }, note: 'Corrupted: rerolled as a rare', odds }
+      return { item: { ...next, corrupted: true }, note: `Corrupted: rerolled as a rare${keptNote(item)}`, odds }
     }
     case 'implicit':
       return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }

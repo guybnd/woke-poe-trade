@@ -17,6 +17,7 @@ import { poe2Passives } from '../lookups/tree'
 import type { Passive } from '../lookups/tree'
 import type { Lookup } from '../lookups/types'
 import { uniqueLines } from './cards'
+import { withVaries } from '../../ui/tooltip/poe2/varies'
 import type { Poe2SearchProvider } from './registry'
 
 interface Loaded { uniques: KeywordThing[], gems: KeywordThing[], items: KeywordThing[] }
@@ -32,7 +33,7 @@ export function poe2KeywordThings (uniques: Poe2UniqueFile, text: Poe2ItemTextFi
     gems: Object.entries(text.gems).filter(([, g]) => g.text).map(([name, g]) => ({ name, lines: [g.text!], item: true })),
     items: Object.entries(text.stackables).map(([name, s]) => ({
       name,
-      lines: [...s.text ? [s.text] : [], ...s.stats ?? [], ...s.augment?.stats ?? [], ...s.augment?.bonded ?? []],
+      lines: [...s.text ? [s.text] : [], ...s.stats ?? [], ...s.augment?.stats ?? [], ...s.augment?.bonded ?? []].map(withVaries),
       item: true
     }))
   }

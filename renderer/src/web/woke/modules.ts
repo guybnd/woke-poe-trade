@@ -33,6 +33,8 @@ export interface ModuleDef {
   id: string
   name: string
   description: string
+  // Where PoE 2's version does less: shown there instead (game.ts).
+  poe2Description?: string
   group: ModuleGroup
   widgetTypes: string[]
   // One icon everywhere (rail, dock, settings): Font Awesome, plus game
@@ -82,7 +84,7 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'scrying', name: 'Scrying', description: 'Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs', group: 'economy', widgetTypes: ['woke-scrying'], icon: { fa: 'fas fa-eye', item: 'Scrying Orb' }, needs: ['prices'] },
   { id: 'boss-runs', name: 'Boss runs', description: 'Profit per boss kill', group: 'economy', widgetTypes: ['woke-boss-runs'], icon: { fa: 'fas fa-skull', mechanic: 'maven' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
 
-  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
+  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', poe2Description: 'Danger strip on price check, and map regex', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
   { id: 'session-story', name: 'Session story', description: 'A summary card when you log off, a per map run toast, and your map history', group: 'mapping', widgetTypes: ['woke-session-story'], icon: { fa: 'fas fa-moon', item: NIGHT_ART }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'death-recap', name: 'Death recap', description: 'Where you died, and the mods of maps you checked', group: 'mapping', widgetTypes: ['woke-death-recap'], icon: { fa: 'fas fa-skull', item: 'Portal Scroll' }, needs: ['log'], games: ['poe1', 'poe2'] },
   { id: 'runeshape-scan', name: 'Expedition Solver', description: 'PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours', group: 'mapping', widgetTypes: ['woke-runeshape-scan'], icon: { fa: 'fas fa-gem', mechanic: 'runeshape' }, needs: ['ocr', 'hotkeys', 'prices'], games: ['poe2'] },
