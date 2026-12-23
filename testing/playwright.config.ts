@@ -23,6 +23,8 @@ export default defineConfig({
     viewport: /^\d+x\d+$/i.test(process.env.WOKE_VIEWPORT ?? '')
       ? { width: Number(process.env.WOKE_VIEWPORT!.split(/x/i)[0]), height: Number(process.env.WOKE_VIEWPORT!.split(/x/i)[1]) }
       : { width: 1920, height: 1080 },
+    // The website's pictures are taken at double resolution (e2e/site-snap.ts).
+    ...process.env.WOKE_SITE_SHOTS ? { deviceScaleFactor: 2 } : {},
     // Overlay mode: APT checks for Electron in the user agent.
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) awakened-poe-trade/0.0.0-test Chrome/140.0.0.0 Electron/40.0.0 Safari/537.36',
     screenshot: 'only-on-failure',

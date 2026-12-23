@@ -9,6 +9,7 @@ import fs from 'fs'
 import path from 'path'
 import { test, expect, FIXTURES } from './harness'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
+import { siteDir } from './site-snap'
 
 const fetchFile = (name: string) => JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2', name), 'utf8')) as { result: Array<{ id: string }> }
 type Listing = { id: string, item: { baseType: string } }
@@ -125,6 +126,8 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   // stash has a poe.ninja price (rare rings, uncut gems): listed once Show
   // is clicked.
   const rows = panel.locator('[data-nw-row]')
+  // The website's picture has live prices, so some rows are priced.
+  if (siteDir) return await overlay.snap('poe2 stash after a sync')
   await expect(rows).toHaveCount(0)
   await expect(panel.locator('[data-poe2-unpriced]')).toContainText('18 no price')
   await panel.locator('[data-poe2-unpriced]').click()

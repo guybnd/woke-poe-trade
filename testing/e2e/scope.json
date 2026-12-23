@@ -365,6 +365,7 @@
   ],
   "landing-highlights.spec.ts": [],
   "landing-shots.spec.ts": [],
+  "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],
   "levelling-polish.spec.ts": [
    "renderer/src/web/woke/campaign/",

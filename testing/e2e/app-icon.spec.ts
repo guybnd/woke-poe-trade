@@ -11,6 +11,7 @@ test('Eternal Orb by default; a picked icon reaches the tab bar and the host', a
   await overlay.widget('settings').getByText('Look & icon row').first().click()
   const picker = overlay.widget('settings').getByRole('radio', { name: 'Goldrim' })
   await expect(overlay.widget('settings').getByRole('radio', { name: 'Eternal Orb' })).toBeChecked()
+  await overlay.widget('settings').getByText('Eternal Orb', { exact: true }).last().scrollIntoViewIfNeeded()
   await overlay.snap('app icon picker')
 
   // The label: the radio itself is visually hidden, so it can't scroll into view.

@@ -21,6 +21,7 @@ import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
+import { saveSiteSnap, siteDir, siteWorld } from './site-snap'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -110,7 +111,7 @@ export class Overlay {
   config: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
   // The website's shots set this: the price check keeps the app's default layout
   // (Tooltip lines) instead of the Rows layout the other specs check.
-  appDefaults = false
+  appDefaults = !!process.env.WOKE_APP_DEFAULTS
   // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
   // can end with no requestfailed, and would hold every later price check for 15 s.
   private ninjaInFlight = new Set<unknown>()
@@ -272,6 +273,8 @@ export class Overlay {
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
     if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
     opts.patch?.(config)
+    // The website's pictures: real PoE 2 prices, a search window that fits a card.
+    await siteWorld(this.page, opts.game ?? 'poe1', config)
     // Leave the page that's open (the default config capture, or an earlier
     // boot) first: it can still save its own settings on the way out, which
     // would land over the config written here.
@@ -440,6 +443,12 @@ export class Overlay {
 
   // Full-window screenshot, attached to the test report.
   async snap (name: string) {
+    // WOKE_SITE_SHOTS=some/folder: the website's pictures (site-snap.ts).
+    if (siteDir) {
+      // Its prices first: many specs don't wait for them.
+      for (let waited = 0; waited < 25_000 && (this.ninjaInFlight.size > 0 || Date.now() - this.ninjaDoneAt < 1500); waited += 100) await this.page.waitForTimeout(100)
+      await saveSiteSnap(this.page, path.basename(this.testInfo.file, '.spec.ts'), name)
+    }
     const body = await this.page.screenshot()
     await this.testInfo.attach(name, { body, contentType: 'image/png' })
     // WOKE_SNAP_DIR=some/folder keeps every snapshot as a file, to look over.

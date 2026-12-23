@@ -1,32 +1,27 @@
-// Screenshots for the landing page's highlights: the real overlay over real
-// game screens, cropped close enough to read. Not part of the normal run:
+// Pictures for the website that the feature specs' own snapshots don't cover:
+// the real overlay over real game screens. Not part of the normal run:
 //
-//   WOKE_LANDING_SHOTS=1 npx playwright test landing-highlights
+//   WOKE_SITE_SHOTS=.cache/site npx playwright test landing-highlights
 //
-// Each shot is written to docs/public/shots/<name>.webp at double resolution, so the page
-// can show it at 1280x720 and stay sharp.
+// Each is saved like overlay.snap() (site-snap.ts), with a `shot` box around
+// what the picture is of; docs/scripts/site-shots.mjs crops them for the page.
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir } from './harness'
-import { Clip, around } from './clip'
-import type { Rect } from './clip'
+import { saveSiteSnap, siteDir } from './site-snap'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
 import { openEditor } from './loot-filter-kit'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 import { clearDocs, showcaseSite, firstRead, seedWeek, reload, mapLog, lastLeave, localIcons } from './profit-showcase'
 
-const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/public/shots')
+interface Rect { x: number, y: number, width: number, height: number }
+
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
-// WOKE_LANDING_CLIPS=1 records the clips instead (the `clip:` tests at the end).
-test.skip(!process.env.WOKE_LANDING_SHOTS && !process.env.WOKE_LANDING_CLIPS, 'Set WOKE_LANDING_SHOTS=1 to take the landing page screenshots')
-// A clips run leaves the stills alone.
-test.beforeEach(({}, info) => { // eslint-disable-line no-empty-pattern
-  test.skip(!process.env.WOKE_LANDING_SHOTS && !info.title.startsWith('clip:'), 'Set WOKE_LANDING_SHOTS=1 to take the landing page screenshots')
-})
+test.skip(!siteDir, 'Set WOKE_SITE_SHOTS=<folder> to take the website\'s pictures')
 test.use({ deviceScaleFactor: 2 })
 // Item art from testing/fixtures/icons, so the shots look the same wherever
 // they are taken (web.poecdn.com isn't reachable everywhere).
@@ -43,51 +38,11 @@ async function backdrop (overlay: Overlay, file: string, place = 'center / cover
   }, [`data:${type};base64,${data}`, place])
 }
 
-// A 16:9 window of the 1920x1080 page around these elements, as large as they
-// need and no smaller than `min`, kept on the page.
-async function saveAround (overlay: Overlay, name: string, around: Locator[], min = 1120) {
-  const { page } = overlay
-  await page.waitForTimeout(500)
-  await page.evaluate(() => {
-    for (const img of document.images) if (img.complete && !img.naturalWidth) img.style.visibility = 'hidden'
-    // The test app's league, named as the prices it shows (Allflame's).
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
-    }
-  })
+// Saves the page with a `shot` box around these elements.
+async function saveAround (overlay: Overlay, name: string, around: Locator[]) {
   const boxes = (await Promise.all(around.map(l => l.first().boundingBox()))).filter(b => b != null)
   if (!boxes.length) throw new Error(`Nothing to crop around for ${name}`)
-  const left = Math.min(...boxes.map(b => b.x))
-  const top = Math.min(...boxes.map(b => b.y))
-  const right = Math.max(...boxes.map(b => b.x + b.width))
-  const bottom = Math.max(...boxes.map(b => b.y + b.height))
-  const pad = 36
-  const width = Math.min(1920, Math.max(min, right - left + pad * 2, (bottom - top + pad * 2) * 16 / 9))
-  const height = width * 9 / 16
-  const x = Math.max(0, Math.min(1920 - width, (left + right) / 2 - width / 2))
-  const y = Math.max(0, Math.min(1080 - height, (top + bottom) / 2 - height / 2))
-  await writeWebp(page, name, await page.screenshot({ clip: { x, y, width, height } }))
-}
-
-async function writeWebp (from: Page, name: string, png: Buffer) {
-  const page = await from.context().newPage()
-  const webp = await page.evaluate(async (src) => {
-    const img = new Image()
-    img.src = src
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    const scale = Math.min(1, 2560 / img.naturalWidth)
-    canvas.width = img.naturalWidth * scale
-    canvas.height = img.naturalHeight * scale
-    const ctx = canvas.getContext('2d')!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/webp', 0.88)
-  }, `data:image/png;base64,${png.toString('base64')}`)
-  await page.close()
-  fs.mkdirSync(OUT, { recursive: true })
-  fs.writeFileSync(path.join(OUT, `${name}.webp`), Buffer.from(webp.split(',')[1], 'base64'))
+  await saveSiteSnap(overlay.page, 'landing', name, boxes.map(b => ({ kind: 'shot', x: b.x, y: b.y, w: b.width, h: b.height })))
 }
 
 const area = (id: string, level = 83) => `2026/11/05 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level ${level} area "${id}" with seed 1`
@@ -214,7 +169,7 @@ test('price check: competing listings, each stat against yours', async ({ overla
   await expect(panel.locator('tr.w-pc-yours')).toContainText('Yours')
   await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
   await overlay.page.mouse.move(100, 1000)
-  await saveAround(overlay, 'hl-price-columns', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')], 1240)
+  await saveAround(overlay, 'hl-price-columns', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')])
 })
 
 test('price check: a listing\'s tooltip, tiers and rolls', async ({ overlay }) => {
@@ -228,7 +183,7 @@ test('price check: a listing\'s tooltip, tiers and rolls', async ({ overlay }) =
   await panel.locator('.w-pc-table tbody tr').nth(2).hover()
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toContainText('Rage Guardian')
-  await saveAround(overlay, 'hl-price-tooltip', [panel.locator('.w-pc-table'), tip], 1240)
+  await saveAround(overlay, 'hl-price-tooltip', [panel.locator('.w-pc-table'), tip])
 })
 
 // Today's poe.ninja prices in place of the recording, for real numbers and a
@@ -276,7 +231,7 @@ test('search: any price, now and a week ago', async ({ overlay }) => {
   if (!process.env.WOKE_SHOTS_OFFLINE) await expect.poll(() => palette.locator('img').evaluateAll(imgs => imgs.length > 0 && imgs.every(i => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0)), { timeout: 20_000 }).toBe(true)
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-price', [palette], 1240)
+  await saveAround(overlay, 'hl-search-price', [palette])
 })
 
 test('search: pin prices to compare them', async ({ overlay }) => {
@@ -294,7 +249,7 @@ test('search: pin prices to compare them', async ({ overlay }) => {
   await expect(panel.getByTitle('Remove from the comparison')).toHaveCount(3)
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-compare', [palette], 1240)
+  await saveAround(overlay, 'hl-search-compare', [palette])
 })
 
 test('search: tools and settings by name', async ({ overlay }) => {
@@ -304,7 +259,7 @@ test('search: tools and settings by name', async ({ overlay }) => {
   const { palette } = await searchFor(overlay, 'filter', /Loot filter editor/)
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-tools', [palette], 1240)
+  await saveAround(overlay, 'hl-search-tools', [palette])
 })
 
 test('search: hover a result to see the item', async ({ overlay }) => {
@@ -316,7 +271,7 @@ test('search: hover a result to see the item', async ({ overlay }) => {
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toContainText('Leather Belt')
   await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-hover', [palette, tip], 1240)
+  await saveAround(overlay, 'hl-search-hover', [palette, tip])
 })
 
 // ---- 2. Loot filter ----
@@ -336,7 +291,7 @@ test('filter: Alt+F from the item to its rule', async ({ overlay, fakeApp }) => 
     await overlay.copyItem(BOOTS, 'Alt + F')
     const card = overlay.page.getByText('Filter rule for this item')
     await expect(card).toBeVisible()
-    await saveAround(overlay, 'hl-filter-item', [overlay.page.locator('[data-w-panel]').filter({ has: card })], 1120)
+    await saveAround(overlay, 'hl-filter-item', [overlay.page.locator('[data-w-panel]').filter({ has: card })])
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
@@ -373,13 +328,13 @@ test('pob: gear with an item tooltip, and the build\'s links', async ({ overlay 
   await row.hover()
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toBeVisible()
-  await saveAround(overlay, 'hl-pob-gear', [detail, tip], 1280)
+  await saveAround(overlay, 'hl-pob-gear', [detail, tip])
 })
 
 test('pob: gems by level', async ({ overlay }) => {
   const detail = await openBuild(overlay)
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-pob-levelling', [detail], 1280)
+  await saveAround(overlay, 'hl-pob-levelling', [detail])
 })
 
 const showcaseInUse = () => [{
@@ -405,7 +360,7 @@ test('pob: a checked item against the one your build wears', async ({ overlay })
   await chip.hover()
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toContainText('Against your body armour')
-  await saveAround(overlay, 'hl-pob-swap', [panel.getByText('Body Armour'), panel.getByRole('button', { name: 'Search', exact: true }), tip], 1000)
+  await saveAround(overlay, 'hl-pob-swap', [panel.getByText('Body Armour'), panel.getByRole('button', { name: 'Search', exact: true }), tip])
 })
 
 test('pob: the build in use, on one small icon', async ({ overlay }) => {
@@ -434,7 +389,7 @@ test('pob: what each stage costs', async ({ overlay }) => {
     await stage.click()
     await expect(detail.getByText('Headhunter')).toBeVisible()
     await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-pob-costs', [detail], 1280)
+    await saveAround(overlay, 'hl-pob-costs', [detail])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -463,7 +418,7 @@ test('pob: two builds side by side', async ({ overlay }) => {
     // Only the comparison in the picture, not the panel it opened beside.
     await detail.evaluate(el => { el.style.visibility = 'hidden' })
     await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-pob-compare', [panel], 1120)
+    await saveAround(overlay, 'hl-pob-compare', [panel])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -561,7 +516,7 @@ test('pob: what changes at the next step', async ({ overlay }) => {
   const detail = await openLevellingBuild(overlay)
   await expect(detail.getByTitle('Show Day 1.5 Clusters on the tree').locator('..')).toContainText('Holy Dominion')
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-pob-next', [detail], 1280)
+  await saveAround(overlay, 'hl-pob-next', [detail])
 })
 
 test('pob: the passive tree in the overlay', async ({ overlay }) => {
@@ -575,7 +530,7 @@ test('pob: the passive tree in the overlay', async ({ overlay }) => {
     // Only the tree in the picture, not the panels it opened over.
     await detail.evaluate(el => { el.style.visibility = 'hidden' })
     await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-pob-tree', [tree], 1280)
+    await saveAround(overlay, 'hl-pob-tree', [tree])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -590,7 +545,7 @@ test('market: the flips window', async ({ overlay }) => {
   const panel = overlay.widget('woke-scarab-flip')
   await expect(panel.locator('[data-flip-recipe]')).toHaveAttribute('title', / worth (vendoring|rerolling|upgrading)\./)
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-flips', [panel.locator('[data-w-panel]')], 1280)
+  await saveAround(overlay, 'hl-flips', [panel.locator('[data-w-panel]')])
 })
 
 test('market: uniques worth disenchanting', async ({ overlay }) => {
@@ -600,7 +555,7 @@ test('market: uniques worth disenchanting', async ({ overlay }) => {
   const panel = overlay.widget('woke-disenchant')
   await expect(panel.locator('.w-row:not(.w-row--head)').first()).toBeVisible({ timeout: 15_000 })
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-disenchant', [panel.locator('[data-w-panel]')], 1280)
+  await saveAround(overlay, 'hl-disenchant', [panel.locator('[data-w-panel]')])
 })
 
 test('market: flips to buy, outlined in your stash', async ({ overlay }) => {
@@ -612,7 +567,7 @@ test('market: flips to buy, outlined in your stash', async ({ overlay }) => {
   await expect(layer).toBeVisible()
   await overlay.page.mouse.move(1800, 1000)
   await overlay.page.waitForTimeout(500)
-  await writeWebp(overlay.page, 'hl-stash-outlines', await overlay.page.screenshot({ clip: { x: 0, y: 0, width: 1440, height: 810 } }))
+  await saveSiteSnap(overlay.page, 'landing', 'hl-stash-outlines', [{ kind: 'shot', x: 0, y: 0, w: 1440, h: 810 }])
 })
 
 // ---- 5. On screen ----
@@ -624,7 +579,7 @@ const lowDock = (config: { woke?: Record<string, unknown> }) => {
 
 async function saveLow (overlay: Overlay, name: string) {
   await overlay.page.waitForTimeout(500)
-  await writeWebp(overlay.page, name, await overlay.page.screenshot({ clip: { x: 0, y: 315, width: 1360, height: 765 } }))
+  await saveSiteSnap(overlay.page, 'landing', name, [{ kind: 'shot', x: 0, y: 315, w: 1360, h: 765 }])
 }
 
 test('on screen: trade offers waiting', async ({ overlay }) => {
@@ -751,7 +706,7 @@ test('on screen: League mechanics folder, Ritual omens', async ({ overlay }) => 
   await expect(w.getByText('Omen of Fortune').first()).toBeVisible()
   await expect(w.getByText('Perfect Astral Lich').first()).toBeVisible()
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-mech-ritual', [w.locator('[data-w-panel]').first()], 1280)
+  await saveAround(overlay, 'hl-mech-ritual', [w.locator('[data-w-panel]').first()])
 })
 
 test('on screen: the campaign chip and its card', async ({ overlay }) => {
@@ -879,14 +834,14 @@ test('market: Divine Font gem values', async ({ overlay }) => {
   await expect(ev).toBeVisible({ timeout: 15_000 })
   await expect(ev).not.toHaveText(/^EV\s*0\s*$/, { timeout: 15_000 })
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-lab-gems', [w.locator('[data-w-panel]')], 1120)
+  await saveAround(overlay, 'hl-lab-gems', [w.locator('[data-w-panel]')])
 })
 
 test('regex: the maker writes the stash search', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show', anchor: { pos: 'tl', x: 4, y: 12 } }] })
   await backdrop(overlay, 'frames/stash-maps.jpg')
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-regex-maker', [overlay.widget('woke-map-mods').locator('[data-w-panel]')], 1280)
+  await saveAround(overlay, 'hl-regex-maker', [overlay.widget('woke-map-mods').locator('[data-w-panel]')])
 })
 
 test('regex: the clipboard of saved searches', async ({ overlay }) => {
@@ -895,7 +850,7 @@ test('regex: the clipboard of saved searches', async ({ overlay }) => {
   const panel = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Regex library' }).last()
   await expect(panel).toBeVisible()
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-regex-clipboard', [panel], 1120)
+  await saveAround(overlay, 'hl-regex-clipboard', [panel])
 })
 
 // ---- More slides: price moves, maps, Betrayal, investments, setup ----
@@ -920,7 +875,7 @@ test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) 
     // The test app only knows its own league, but these prices are Allflame's.
     await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Allflame') })
     await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-filter-moves', [overlay.page.locator('[data-w-panel]').filter({ hasText: 'would move' }).first()], 1280)
+    await saveAround(overlay, 'hl-filter-moves', [overlay.page.locator('[data-w-panel]').filter({ hasText: 'would move' }).first()])
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
@@ -937,7 +892,7 @@ test('maps: map scan marks what your build can\'t run', async ({ overlay }) => {
   const badge = overlay.page.locator('[data-testid="map-scan-badge"]')
   await expect(badge).toContainText('Risky', { timeout: 20_000 })
   await overlay.page.waitForTimeout(500)
-  await writeWebp(overlay.page, 'hl-map-scan', await overlay.page.screenshot({ clip: { x: 0, y: 165, width: 960, height: 540 } }))
+  await saveSiteSnap(overlay.page, 'landing', 'hl-map-scan', [{ kind: 'shot', x: 0, y: 165, w: 960, h: 540 }])
 })
 
 test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
@@ -951,7 +906,7 @@ test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
   await overlay.pressHotkey('Alt + V')
   const card = overlay.page.getByText('Corrupt', { exact: true }).filter({ visible: true })
   await expect(card).toBeVisible({ timeout: 20_000 })
-  await saveAround(overlay, 'hl-essence-scan', [card], 1280)
+  await saveAround(overlay, 'hl-essence-scan', [card])
 })
 
 // An atlas tree link taking the real notables for these mechanics.
@@ -1012,7 +967,7 @@ test('on screen: Betrayal, the slots worth having', async ({ overlay }) => {
   await w.getByRole('tab', { name: 'Intervention', exact: true }).click()
   for (const i of [0, 3, 7]) await w.locator('[title="Star this slot"]').nth(i).click()
   await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-betrayal', [w.locator('[data-w-panel]').first()], 1280)
+  await saveAround(overlay, 'hl-betrayal', [w.locator('[data-w-panel]').first()])
 })
 
 test('setup: pick how you play', async ({ overlay, fakeApp }) => {
@@ -1027,7 +982,7 @@ test('setup: pick how you play', async ({ overlay, fakeApp }) => {
   // The test build's version number isn't a real one.
   await page.getByText('v0.0.0-test').evaluate(el => { el.style.visibility = 'hidden' })
   await page.waitForTimeout(500)
-  await writeWebp(page, 'hl-setup', await page.screenshot())
+  await saveSiteSnap(page, 'landing', 'hl-setup', [{ kind: 'shot', x: 0, y: 0, w: page.viewportSize()!.width, h: page.viewportSize()!.height }])
 })
 
 // ---- 2026-11-20 refresh: 1.330.x features ----
@@ -1045,7 +1000,7 @@ test('price check: right-click a mod for its menu', async ({ overlay }) => {
   const menu = overlay.page.getByRole('menu')
   await expect(menu.locator('[data-menu-switch]')).toContainText('Always')
   await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-mod-menu', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), menu], 1240)
+  await saveAround(overlay, 'hl-pc-mod-menu', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), menu])
 })
 
 const SKIN_COLOURS = [['R', 'R', 'R', 'G', 'G', 'B'], ['R', 'R', 'R', 'G', 'G', 'B'], ['R', 'R', 'G', 'G', 'G', 'B'], ['B', 'B', 'B', 'B', 'G', 'G'], ['R', 'R', 'R', 'G', 'B', 'B']]
@@ -1090,7 +1045,7 @@ test('price check: socket colour tiles', async ({ overlay }) => {
   await expect(panel.locator('.w-pc-sdots').nth(1).locator('.w-pc-sdot')).toHaveCount(6)
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-sockets', [panel.locator('.w-pc-table'), panel.locator('[data-socket-colour]')], 1240)
+  await saveAround(overlay, 'hl-pc-sockets', [panel.locator('.w-pc-table'), panel.locator('[data-socket-colour]')])
 })
 
 const TRANSIENCE = `Item Class: Skill Gems
@@ -1158,7 +1113,7 @@ test('price check: a gem\'s other versions, priced', async ({ overlay }) => {
   await expect(panel.locator('tbody').last()).toContainText('34', { timeout: 15_000 })
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-versions', [panel.locator('[data-gem-versions]'), panel.getByText('Eye of Winter of Transience').first()], 1240)
+  await saveAround(overlay, 'hl-pc-versions', [panel.locator('[data-gem-versions]'), panel.getByText('Eye of Winter of Transience').first()])
 })
 
 test('price check: open affixes and any mod', async ({ overlay }) => {
@@ -1178,7 +1133,7 @@ test('price check: open affixes and any mod', async ({ overlay }) => {
   await box.fill('movement speed')
   await expect(panel.getByRole('option').first()).toBeVisible()
   await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-affixes', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), panel.getByRole('option').first()], 1240)
+  await saveAround(overlay, 'hl-pc-affixes', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), panel.getByRole('option').first()])
 })
 
 test('search: anoints, crafts and recipes', async ({ overlay }) => {
@@ -1190,7 +1145,7 @@ test('search: anoints, crafts and recipes', async ({ overlay }) => {
   await expect(panel.getByText(/Amber/).first()).toBeVisible()
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-lookups', [palette], 1240)
+  await saveAround(overlay, 'hl-search-lookups', [palette])
 })
 
 test('market: a poe.ninja-style price list', async ({ overlay }) => {
@@ -1206,7 +1161,7 @@ test('market: a poe.ninja-style price list', async ({ overlay }) => {
   await expect(panel.locator('.w-row:not(.w-row--head)').first()).toBeVisible()
   await overlay.page.waitForTimeout(1500)
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-market-prices', [panel.locator('[data-w-panel]').first()], 1280)
+  await saveAround(overlay, 'hl-market-prices', [panel.locator('[data-w-panel]').first()])
 })
 
 test('on screen: the Wickerman window', async ({ overlay }) => {
@@ -1220,7 +1175,7 @@ test('on screen: the Wickerman window', async ({ overlay }) => {
   await expect(panel.locator('[data-woke-wickerman-row]', { hasText: "Warden's Arm" })).toContainText('to maximum Life', { timeout: 20_000 })
   await overlay.page.waitForTimeout(1500)
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-wickerman', [panel.locator('[data-w-panel]').first()], 1280)
+  await saveAround(overlay, 'hl-wickerman', [panel.locator('[data-w-panel]').first()])
 })
 
 test('on screen: the run timer and its timeline', async ({ overlay }) => {
@@ -1252,7 +1207,7 @@ test('on screen: the run timer and its timeline', async ({ overlay }) => {
   await panel.getByText('Timeline', { exact: true }).click()
   await expect(panel).toContainText('The Coast')
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-run-timer', [panel.locator('[data-w-panel]').first()], 1120)
+  await saveAround(overlay, 'hl-run-timer', [panel.locator('[data-w-panel]').first()])
 })
 
 test('price check: saved trade searches', async ({ overlay }) => {
@@ -1286,7 +1241,7 @@ test('price check: saved trade searches', async ({ overlay }) => {
   await expect(w.getByRole('navigation', { name: 'Folders' })).toBeVisible({ timeout: 15_000 })
   await overlay.page.waitForTimeout(800)
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-trade-searches', [w.locator('[data-w-panel]').first()], 1120)
+  await saveAround(overlay, 'hl-trade-searches', [w.locator('[data-w-panel]').first()])
 })
 
 test('market: stacked decks, counted from the log', async ({ overlay }) => {
@@ -1355,7 +1310,7 @@ test('profit: buys and sales from the trade history', async ({ overlay, fakeApp 
     await panel.getByRole('tab', { name: 'Sales' }).click()
     await panel.getByRole('button', { name: 'Refresh' }).click()
     await expect(panel.locator('tbody tr')).toHaveCount(8, { timeout: 10_000 })
-    await saveAround(overlay, 'hl-profit-sales', [panel.locator('[data-w-panel]').first()], 1240)
+    await saveAround(overlay, 'hl-profit-sales', [panel.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
 })
 
@@ -1368,7 +1323,7 @@ test('profit: a strategy run, from its start to now', async ({ overlay, fakeApp 
     // A read the tab starts finishes first.
     await expect(panel.getByRole('button', { name: 'Refresh' })).toBeEnabled({ timeout: 20_000 })
     await overlay.page.waitForTimeout(800)
-    await saveAround(overlay, 'hl-profit-run', [panel.locator('[data-w-panel]').first()], 1240)
+    await saveAround(overlay, 'hl-profit-run', [panel.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
 })
 
@@ -1380,7 +1335,7 @@ test('profit: every map timed, with stash reads between', async ({ overlay, fake
     await expect(maps.locator('[data-map-row]').first()).toBeVisible({ timeout: 10_000 })
     const toast = overlay.page.locator('[data-map-toast]')
     await expect(toast).toBeVisible({ timeout: 10_000 })
-    await saveAround(overlay, 'hl-profit-maps', [maps.locator('[data-w-panel]').first(), toast], 1240)
+    await saveAround(overlay, 'hl-profit-maps', [maps.locator('[data-w-panel]').first(), toast])
   } finally { fakeApp.site.reply = null }
 })
 
@@ -1486,7 +1441,7 @@ test('filter: Alt+F on an unidentified unique, every unique it can be', async ({
     await expect(card).toContainText('Ryslatha')
     await labelOnGround(overlay, { x: 150, y: 448, width: 385, height: 88 })
     await overlay.page.mouse.move(340, 492)
-    await saveAround(overlay, 'hl-filter-altf', [overlay.page.locator('[data-w-panel]').filter({ has: card }), overlay.page.locator('body > div').first()], 1240)
+    await saveAround(overlay, 'hl-filter-altf', [overlay.page.locator('[data-w-panel]').filter({ has: card }), overlay.page.locator('body > div').first()])
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
@@ -1508,7 +1463,7 @@ test('filter: the Loot tab, one Strictness for every drop', async ({ overlay, fa
   try {
     const win = await ownEditor(overlay, fakeApp, folder)
     await overlay.page.mouse.move(1900, 1060)
-    await saveAround(overlay, 'hl-filter-loot', [win], 1280)
+    await saveAround(overlay, 'hl-filter-loot', [win])
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 })
 
@@ -1519,7 +1474,7 @@ test('filter: currency by today\'s price', async ({ overlay, fakeApp }) => {
     await overlay.page.locator('[data-loot-class="currency"]').click()
     await expect(win.getByText('Orbs', { exact: true })).toBeVisible({ timeout: 15_000 })
     await overlay.page.mouse.move(1900, 1060)
-    await saveAround(overlay, 'hl-filter-currency', [win], 1280)
+    await saveAround(overlay, 'hl-filter-currency', [win])
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 })
 
@@ -1530,7 +1485,7 @@ test('filter: the Gear page, bases ranked by slot', async ({ overlay, fakeApp })
     await overlay.page.getByRole('tab', { name: /^Gear/ }).click()
     await overlay.page.waitForTimeout(1500)
     await overlay.page.mouse.move(1900, 1060)
-    await saveAround(overlay, 'hl-filter-gear', [win], 1280)
+    await saveAround(overlay, 'hl-filter-gear', [win])
   } finally { fs.rmSync(folder, { recursive: true, force: true }) }
 })
 
@@ -1542,7 +1497,7 @@ test('price check: poe.ninja\'s price first, on a card', async ({ overlay }) => 
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card.getByTestId('instant-ninja-price')).toBeVisible({ timeout: 15_000 })
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-pc-instant', [card], 1120)
+  await saveAround(overlay, 'hl-pc-instant', [card])
 })
 
 test('price check: point at a listing\'s time to see who sells it', async ({ overlay }) => {
@@ -1556,7 +1511,7 @@ test('price check: point at a listing\'s time to see who sells it', async ({ ove
   await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
   await panel.locator('[data-seller-hover]').nth(1).hover()
   await expect(panel.locator('.w-pc-seller-over').first()).toBeVisible()
-  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')], 1240)
+  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')])
 })
 
 test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) => {
@@ -1570,7 +1525,7 @@ test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) =
   await chip.hover()
   const vaal = overlay.page.locator('[data-vaal-card]')
   await expect(vaal).toBeVisible()
-  await saveAround(overlay, 'hl-ans-vaal', [panel.getByText('Haste', { exact: true }).first(), vaal], 1000)
+  await saveAround(overlay, 'hl-ans-vaal', [panel.getByText('Haste', { exact: true }).first(), vaal])
 })
 
 test('answers: a div card stack against what it turns into', async ({ overlay }) => {
@@ -1582,7 +1537,7 @@ test('answers: a div card stack against what it turns into', async ({ overlay })
   await expect(side).toBeVisible({ timeout: 20_000 })
   await expect(side).toContainText('The Doctor')
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-ans-divstack', [overlay.page.getByTestId('instant-ninja-card'), side], 1120)
+  await saveAround(overlay, 'hl-ans-divstack', [overlay.page.getByTestId('instant-ninja-card'), side])
 })
 
 test('answers: a captured beast\'s Blood Altar recipes', async ({ overlay }) => {
@@ -1593,7 +1548,7 @@ test('answers: a captured beast\'s Blood Altar recipes', async ({ overlay }) => 
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card.getByTestId('beast-altar')).toContainText('2 recipes', { timeout: 15_000 })
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-ans-beast', [card], 1120)
+  await saveAround(overlay, 'hl-ans-beast', [card])
 })
 
 test('answers: today\'s price against the same day last league', async ({ overlay, fakeApp }) => {
@@ -1626,7 +1581,7 @@ test('answers: today\'s price against the same day last league', async ({ overla
   // The listings agree with poe.ninja's 50 div: the mark's hover says they sit close to it.
   await expect(panel.getByTestId('price-ninja-chip')).toHaveAttribute('title', /Listings ask (about the same|\d% (under|over) it|[12]\d% (under|over) it)/)
   await page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()], 1000)
+  await saveAround(overlay, 'hl-ans-league', [panel.getByText('League', { exact: true }).first(), panel.getByText('Headhunter').first()])
 })
 
 test('net worth: total, per hour, what changed and where it is', async ({ overlay, fakeApp }) => {
@@ -1637,7 +1592,7 @@ test('net worth: total, per hour, what changed and where it is', async ({ overla
     await expect(panel.getByRole('button', { name: 'Refresh' })).toBeEnabled({ timeout: 20_000 })
     await overlay.page.waitForTimeout(1000)
     await overlay.page.mouse.move(1900, 1060)
-    await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()], 1280)
+    await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
 })
 
@@ -1655,19 +1610,79 @@ test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }
   if (await search.isVisible()) await search.click()
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, { timeout: 20_000 })
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-pc', [panel], 1240)
+  await saveAround(overlay, 'hl-poe2-pc', [panel])
 })
 
-test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
-  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
-  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-map-mods' }] })
-  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
-  const card = overlay.page.locator('[data-w-panel]').filter({ hasText: 'more Monster Life' }).first()
-  await expect(card).toBeVisible({ timeout: 20_000 })
+// Listed Gold Rings as the PoE 2 trade site sends them: each roll with its tier and range.
+// price (exalted), rarity, life, mana, fire, lightning, cold
+const POE2_RINGS: Array<[string, number, number, number, number, number, number, number]> = [
+  ['Corruption Turn', 90, 11, 89, 171, 36, 31, 33],
+  ['Doom Loop', 95, 14, 97, 168, 38, 34, 31],
+  ['Gale Knot', 100, 9, 92, 179, 40, 32, 35],
+  ['Rune Grip', 110, 15, 99, 174, 37, 35, 34],
+  ['Dread Coil', 120, 13, 96, 166, 39, 33, 32],
+  ['Soul Band', 140, 15, 98, 177, 40, 35, 35]
+]
+
+const poe2Ring = ([name, amount, rarity, life, mana, fire, lightning, cold]: typeof POE2_RINGS[number], i: number) => {
+  const mod = (description: string, stat: string, name: string, tier: string, level: number, min: number, max: number, domain = 'explicit') => ({
+    description,
+    domain,
+    hash: `stat.${domain}.stat_${stat}`,
+    mods: [{ ...(tier ? { name, tier, level } : {}), magnitudes: [{ min: String(min), max: String(max) }] }]
+  })
+  return {
+    amount,
+    currency: 'exalted',
+    seller: ['Verdigris', 'Maelle', 'Ashwick', 'Torrin', 'Quillon', 'Brannoch'][i],
+    ageDays: [0.05, 0.4, 0.8, 1.3, 2.1, 3.4][i],
+    fee: 400,
+    item: {
+      name,
+      typeLine: 'Gold Ring',
+      baseType: 'Gold Ring',
+      rarity: 'Rare',
+      frameType: 2,
+      identified: true,
+      requirements: [{ name: 'Level', values: [['60', 0]], displayMode: 0, type: 62 }],
+      implicitMods: [mod(`${rarity}% increased Rarity of Items found`, '3917489142', '', '', 0, 6, 15, 'implicit')],
+      explicitMods: [
+        mod(`+${life} to maximum Life`, '3299347043', 'Bountiful', 'P2', 54, 85, 99),
+        mod(`+${mana} to maximum Mana`, '1050105434', 'Blue', 'P1', 75, 165, 179),
+        mod(`+${fire}% to Fire Resistance`, '3372524247', 'of the Volcano', 'S1', 71, 36, 40),
+        mod(`+${lightning}% to Lightning Resistance`, '1671376347', 'of the Lightning', 'S2', 60, 31, 35),
+        mod(`+${cold}% to Cold Resistance`, '4220027924', 'of the Ice', 'S2', 60, 31, 35)
+      ]
+    }
+  }
+}
+
+test('poe2: a ring against its listings, a listing\'s tooltip and the mod menu', async ({ overlay }) => {
+  await routePoe2(overlay, { listings: POE2_RINGS.map(poe2Ring) })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('maximum Life', { timeout: 20_000 })
+  if (await search.isVisible()) await search.click()
+  await expect(rows).toHaveCount(6, { timeout: 20_000 })
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-waystone', [card], 1120)
+  await overlay.snap('hl-poe2-columns')
+  await rows.nth(3).hover()
+  await expect(overlay.page.getByRole('tooltip').last()).toContainText('Rune Grip')
+  await overlay.snap('hl-poe2-listing-tooltip')
+  await overlay.page.mouse.move(1900, 1060)
+  // A higher life minimum narrows the listings already loaded.
+  const lifeMin = panel.locator('[data-stat-row]').filter({ hasText: 'total maximum Life' }).first().locator('input.w-roll-input').first()
+  await lifeMin.fill('97')
+  await expect(rows).not.toHaveCount(6)
+  await overlay.snap('hl-poe2-narrowed')
+  await lifeMin.fill('85')
+  await expect(rows).toHaveCount(6)
+  await panel.getByRole('button', { name: /maximum Life$/ }).first().click({ button: 'right' })
+  await expect(overlay.page.getByRole('menu').first()).toBeVisible()
+  await overlay.snap('hl-poe2-mod-menu')
 })
 
 test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay }) => {
@@ -1683,7 +1698,7 @@ test('poe2: Ctrl+Space, every omen by the craft it changes', async ({ overlay })
     await expect(panel.getByText('What each does').first()).toBeVisible({ timeout: 1000 })
   }).toPass({ timeout: 20_000 })
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-search', [panel.locator('[data-search-palette]')], 1240)
+  await saveAround(overlay, 'hl-poe2-search', [panel.locator('[data-search-palette]')])
 })
 
 test('poe2: the loot filter editor on our own PoE 2 filter', async ({ overlay, fakeApp }) => {
@@ -1694,488 +1709,5 @@ test('poe2: the loot filter editor on our own PoE 2 filter', async ({ overlay, f
   const editor = page.locator('[data-w-panel]').filter({ has: page.locator('[data-loot-tab]') }).first()
   await overlay.page.waitForTimeout(1500)
   await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-filter', [editor], 1280)
-})
-
-// ---- Clips: the same setups, recorded while the overlay is used ----
-//
-//   WOKE_LANDING_CLIPS=1 npx playwright test landing-highlights -g "clip:"
-//
-// Each writes docs/public/clips/<name>.mp4, .webm and a .webp poster (see clip.ts).
-
-// The stat listings again, now with each mod's tier and roll range, so
-// hovering a row shows the full listing tooltip.
-const NAMES = ['Doom Shell', 'Rapture Wrap', 'Corpse Pelt', 'Gale Cloak', 'Mind Mantle', 'Sol Coat', 'Dusk Veil', 'Storm Shroud']
-function tiered (value: number, ladder: Array<[string, string, number, number]>) {
-  const hit = ladder.find(([, , min, max]) => value >= min && value <= max) ?? ladder[ladder.length - 1]
-  return [{ name: hit[0], tier: hit[1], level: 1, magnitudes: [{ min: String(hit[2]), max: String(hit[3]) }] }]
-}
-const LIFE: Array<[string, string, number, number]> = [['Rapturous', 'P1', 130, 139], ['Prime', 'P2', 120, 129], ['Fecund', 'P3', 110, 119], ['Vigorous', 'P4', 100, 109]]
-const RES: Array<[string, string, number, number]> = [['of Tzteosh', 'S1', 46, 48], ['of Haast', 'S2', 42, 45], ['of the Furnace', 'S3', 36, 41], ['of the Volcano', 'S4', 30, 35]]
-const COLD: Array<[string, string, number, number]> = [['of Ephij', 'S1', 46, 48], ['of the Polar Bear', 'S2', 42, 45], ['of the Ice', 'S3', 36, 41], ['of the Tundra', 'S4', 30, 35]]
-const CHAOS: Array<[string, string, number, number]> = [['of Bameth', 'S1', 31, 35], ['of Exile', 'S2', 26, 30], ['of Expulsion', 'S3', 21, 25]]
-
-async function richListings (page: Page, seller = (n: number) => `sellerr${n}`) {
-  await page.route('**/api/trade/search/**', (route) => route.fulfill({
-    contentType: 'application/json',
-    headers: LIMITS,
-    body: JSON.stringify({ id: 'q', total: 42, result: LISTINGS.map((_, i) => `r${i}`) })
-  }))
-  await page.route('**/api/trade/fetch/**', (route) => route.fulfill({
-    contentType: 'application/json',
-    headers: LIMITS,
-    body: JSON.stringify({
-      result: route.request().url().split('/fetch/')[1].split('?')[0].split(',').map(id => {
-        const n = Number(id.slice(1))
-        const [amount, es, life, fire, cold, chaos] = LISTINGS[n]
-        return {
-          id,
-          item: {
-            ilvl: 86,
-            frameType: 2,
-            rarity: 'Rare',
-            identified: true,
-            name: NAMES[n],
-            typeLine: 'Twilight Regalia',
-            baseType: 'Twilight Regalia',
-            properties: [{ name: 'Energy Shield', values: [[String(es), 1]], displayMode: 0, type: 18 }],
-            requirements: [{ name: 'Level', values: [['68', 0]], displayMode: 0, type: 62 }],
-            extended: { es, es_aug: true },
-            explicitMods: [
-              { description: `+${life} to maximum Life`, domain: 'explicit', hash: 'stat.explicit.stat_3299347043', mods: tiered(life, LIFE) },
-              { description: `+${fire}% to Fire Resistance`, domain: 'explicit', hash: 'stat.explicit.stat_3372524247', mods: tiered(fire, RES) },
-              { description: `+${cold}% to Cold Resistance`, domain: 'explicit', hash: 'stat.explicit.stat_4220027924', mods: tiered(cold, COLD) },
-              { description: `+${chaos}% to Chaos Resistance`, domain: 'explicit', hash: 'stat.explicit.stat_2923486259', mods: tiered(chaos, CHAOS) }
-            ]
-          },
-          listing: {
-            indexed: new Date(Date.now() - n * 7 * 60_000).toISOString(),
-            fee: 1,
-            price: { amount, currency: 'chaos' },
-            account: { name: seller(n), lastCharacterName: `char${id}` }
-          }
-        }
-      })
-    })
-  }))
-}
-
-// Delirium orb prices for the stash outlines (Allflame, 5 Nov 2026: chaos, and
-// chaos traded in a day), as scarab-flip.spec.ts routes them.
-const DELI_ORBS: Array<[string, number, number]> = [
-  ["Armoursmith's Delirium Orb", 12.3, 812],
-  ["Jeweller's Delirium Orb", 16.89, 1866],
-  ["Blacksmith's Delirium Orb", 17.1, 1607],
-  ['Whispering Delirium Orb', 7, 70],
-  ['Fine Delirium Orb', 37.55, 5701],
-  ["Diviner's Delirium Orb", 34.6, 496]
-]
-async function deliriumPrices (page: Page) {
-  const dense = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
-  dense.itemOverviews.push({ type: 'DeliriumOrb', lines: DELI_ORBS.map(([name, chaos]) => ({ name, chaos, graph: [] })) })
-  dense.currencyOverviews[0].lines.push({ name: 'Primal Crystallised Lifeforce', chaos: 0.033, graph: [] })
-  await page.route('**/poe.ninja/poe1/api/economy/current/dense/overviews*', route => route.fulfill({ json: dense }))
-  await page.route('**/poe.ninja/poe1/api/economy/exchange/current/overview*', route => {
-    const rows = new URL(route.request().url()).searchParams.get('type') === 'DeliriumOrb' ? DELI_ORBS : []
-    return route.fulfill({ json: { core: { primary: 'chaos', items: [], rates: {} }, items: rows.map(([name]) => ({ id: name, name })), lines: rows.map(([name, primaryValue, volumePrimaryValue]) => ({ id: name, primaryValue, volumePrimaryValue })) } })
-  })
-}
-
-test.describe('clips', () => {
-  test.skip(!process.env.WOKE_LANDING_CLIPS, 'Set WOKE_LANDING_CLIPS=1 to record the landing page clips')
-  test.setTimeout(120_000)
-
-
-  test('clip: market, outline the Delirium tab', async ({ overlay }) => {
-    await deliriumPrices(overlay.page)
-    await overlay.boot({ patch: lowDock, widgets: [{ wmType: 'woke-scarab-flip' } as never] })
-    await overlay.log(logFixture('client-logs/mapping-session.txt').slice(0, 3)) // The hideout.
-    // The app reads the recorded Delirium tab. It only has the stash panel, so
-    // the page shows that panel over a whole stash frame (whose folder list is
-    // already blurred, as the recording's is not).
-    await overlay.showScreen('screens/stash-delirium-real.png')
-    await backdrop(overlay, 'frames/stash-scarabs.jpg')
-    const deli = fs.readFileSync(path.join(FIXTURES, 'screens/stash-delirium-real.png')).toString('base64')
-    await overlay.page.evaluate((url) => {
-      const d = document.createElement('div')
-      Object.assign(d.style, { position: 'fixed', left: '0', top: '0', width: '688px', height: '1080px', background: `url(${url}) 0 0 / 1920px 1080px no-repeat`, pointerEvents: 'none' })
-      document.body.prepend(d)
-    }, `data:image/png;base64,${deli}`)
-    const icon = (await overlay.dockIcon('scarab-flip').boundingBox())!
-    // The tab and its slots, close up; and the icon, down by the stash's search box.
-    const view = around([{ x: 20, y: 100, width: 650, height: 460 }], 700, 10)
-    const down = around([{ x: 30, y: 560, width: 630, height: 1 }, icon], 700, 30)
-    const rest: [number, number] = [745, 330]
-    const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
-    const clip = await Clip.start(overlay.page, 'clip-market', rest, view)
-    await clip.hold(700)
-    clip.look(down)
-    await clip.moveTo(icon.x + icon.width / 2, icon.y + icon.height / 2, 900, 'game', game)
-    await clip.hold(1100)
-    overlay.app.pressMouse(Math.round(icon.x + icon.width / 2), Math.round(icon.y + icon.height / 2))
-    overlay.app.releaseMouse()
-    await clip.click()
-    // Off the tab, so no tooltip hides what is under it.
-    clip.look(view)
-    await clip.moveTo(...rest, 700, 'game', game)
-    await expect(overlay.page.locator('[data-stash-outlines]')).toBeVisible({ timeout: 15_000 })
-    await clip.hold(1200)
-    await clip.poster()
-    await clip.hold(2000)
-    // A click in game clears them, as the clip began.
-    overlay.app.pressMouse(...rest)
-    overlay.app.releaseMouse()
-    await clip.click()
-    await expect(overlay.page.locator('[data-stash-outlines]')).toBeHidden()
-    await clip.hold(700)
-    await clip.save()
-  })
-
-  test('clip: on screen, through the League mechanics tabs', async ({ overlay }) => {
-    await mechanicPrices(overlay)
-    await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-mechanics' }] })
-    await backdrop(overlay, 'frames/town.jpg')
-    const page = overlay.page
-    const w = overlay.widget('woke-mechanics')
-    await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-    await page.getByRole('button', { name: /League mechanics/ }).first().click()
-    const tabs = w.getByRole('tab')
-    await expect(tabs.first()).toBeVisible()
-    console.log('tabs', await tabs.allTextContents())
-    const names = [/harvest/i, /delve/i, /blight/i, /delirium/i, /ritual/i]
-    // A first pass so the camera holds still on the widest tab.
-    const seen: Array<Rect | null> = []
-    for (const name of names) {
-      await w.getByRole('tab', { name }).click()
-      await page.waitForTimeout(300)
-      seen.push(await w.locator('[data-w-panel]').first().boundingBox())
-    }
-    await w.getByRole('tab', { name: names[0] }).click()
-    const tb = (await w.getByRole('tab', { name: names[0] }).boundingBox())!
-    const rest: [number, number] = [tb.x + 40, tb.y + 140]
-    await page.mouse.move(...rest)
-    await page.waitForTimeout(500)
-    const clip = await Clip.start(page, 'clip-on-screen', rest, around(seen, 760, 24))
-    await clip.hold(1400)
-    for (const name of [...names.slice(1), names[0]]) {
-      const b = (await w.getByRole('tab', { name }).boundingBox())!
-      await clip.moveTo(b.x + b.width / 2, b.y + b.height / 2, 500)
-      await clip.click()
-      await clip.hold(name === names[0] ? 600 : 1700)
-    }
-    await clip.moveTo(...rest, 500)
-    await clip.hold(500)
-    await clip.save()
-  })
-
-  test('clip: quick search, type and pick', async ({ overlay }) => {
-    await liveNinja(overlay.page)
-    await overlay.boot()
-    await backdrop(overlay, 'frames/hideout.jpg')
-    const page = overlay.page
-    // Open it once to learn its size with results, then start empty.
-    const { panel, box, palette } = await searchFor(overlay, 'craicic vassal', /Craicic Vassal/)
-    const view = around([await palette.boundingBox()], 1000, 30)
-    await box.fill('')
-    const pb = (await box.boundingBox())!
-    const rest: [number, number] = [pb.x + pb.width * 0.6, pb.y + pb.height / 2]
-    await page.mouse.move(...rest)
-    await page.waitForTimeout(400)
-    await allflameLabel(palette)
-    const clip = await Clip.start(page, 'clip-search', rest, view)
-    await clip.hold(700)
-    // Three kinds of answer: a beast's Blood Altar recipes, a unique's
-    // price and mods, and every unique with a mod word.
-    const show = async (query: string, expected: RegExp, pause = 2200) => {
-      await box.focus()
-      await clip.type(query, 95)
-      await expect(panel.getByRole('button', { name: expected }).first()).toBeVisible({ timeout: 10_000 })
-      await page.waitForTimeout(300)
-      await allflameLabel(palette)
-      await clip.hold(pause)
-    }
-    await show('craicic', /Craicic Vassal/)
-    await box.fill('')
-    await clip.hold(250)
-    await show('headhunter', /Headhunter/)
-    await box.fill('')
-    await clip.hold(250)
-    await show('rarity', /Kingmaker/, 1500)
-    // Then only the Vestigial uniques with it.
-    await box.focus()
-    await clip.type(' vestigial', 95)
-    await expect(panel.locator('[data-search-mod-hit]').filter({ hasText: 'Vestigial' }).first()).toBeVisible({ timeout: 10_000 })
-    await page.waitForTimeout(300)
-    await allflameLabel(palette)
-    await clip.poster()
-    await clip.hold(2400)
-    await box.fill('')
-    await clip.hold(600)
-    await clip.save()
-  })
-
-  // A cheap unique on the ground: Alt+F shows every unique its base can be is
-  // worth next to nothing, so it goes to Always hide; Save, and the label pops
-  // off the ground.
-  test('clip: filter, hide a cheap unique from the ground', async ({ overlay, fakeApp }) => {
-    const folder = tempDir('woke-filters-')
-    try {
-      await liveNinja(overlay.page)
-      await overlay.boot({ widgets: [ownFilter(folder)] })
-      // Open floor, with no label of its own to cover.
-      await backdrop(overlay, 'frames/submerged-passage.jpg')
-      await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
-      const page = overlay.page
-      const label = { x: 250, y: 650, width: 300, height: 64 }
-      const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
-      // Put the label on the ground before recording: open the card once,
-      // copy its label, close it.
-      await overlay.copyItem(IRON_RING, 'Alt + F')
-      const card = page.locator('[data-currency-card="Iron Ring"]')
-      await expect(card).toContainText('Blackheart', { timeout: 15_000 })
-      await groundLabel(overlay, label)
-      const panel = page.locator('[data-w-panel]').filter({ has: card })
-      const cardBox = (await panel.boundingBox())!
-      await panel.locator('button:has(i.fa-times)').last().click()
-      await expect(panel).toBeHidden()
-      overlay.app.focusGame(true)
-      await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 10_000 }).toContain('Alt+F')
-      const top = around([label, cardBox], 1040, 30)
-      const rest: [number, number] = [label.x + 120, label.y + 190]
-      const clip = await Clip.start(page, 'clip-filter', rest, top)
-      await clip.hold(600)
-      await clip.moveTo(label.x + label.width / 2, label.y + label.height / 2, 650, 'game', game)
-      await clip.keys(['Alt', 'F'], label.x + 60, label.y + 90, () => overlay.copyItem(IRON_RING, 'Alt + F'))
-      await expect(panel).toBeVisible()
-      await clip.hold(900)
-      // Every unique an Iron Ring can be, and none worth more than a few chaos.
-      const best = (await panel.getByText('Blackheart').first().boundingBox())!
-      await clip.moveTo(best.x + best.width / 2, best.y + best.height / 2, 800)
-      await expect(page.getByRole('tooltip').first()).toBeVisible()
-      await clip.hold(1300)
-      // Show it: Always hide.
-      const chip = card.locator('[data-currency-card-mode] button')
-      const cb = (await chip.boundingBox())!
-      await clip.moveTo(cb.x + cb.width / 2, cb.y + cb.height / 2, 700)
-      await clip.click()
-      const hide = page.getByRole('menuitemradio', { name: /^Always hide/ })
-      await expect(hide).toBeVisible()
-      await clip.hold(500)
-      const hb = (await hide.boundingBox())!
-      await clip.moveTo(hb.x + Math.min(hb.width / 2, 70), hb.y + hb.height / 2, 500)
-      await clip.click()
-      await expect(page.locator('[data-currency-card-now]')).toContainText('Hidden')
-      await clip.poster()
-      await clip.hold(1100)
-      // Save, and it is gone from the ground.
-      const save = page.locator('[data-filter-card-save]')
-      const sb = (await save.boundingBox())!
-      await clip.moveTo(sb.x + sb.width / 2, sb.y + sb.height / 2, 700)
-      const file = path.join(folder, 'Loot filter (woke).filter')
-      const before = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0
-      await clip.click()
-      // Save + reload writes the file, reloads it in game and gives the game back.
-      await expect.poll(() => fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0, { timeout: 15_000 }).toBeGreaterThan(before)
-      await expect(panel).toBeHidden()
-      await clip.moveTo(label.x + label.width / 2 + 40, label.y + label.height + 70, 500, 'none')
-      await clip.hold(200)
-      for (let f = 1; f <= 9; f++) {
-        await page.evaluate((f) => {
-          const g = document.querySelector('[data-ground-label]') as HTMLElement
-          // Up a little, then down to nothing, with a flash ring.
-          const s = f <= 3 ? 1 + f * 0.05 : Math.max(0, 1.15 * (1 - (f - 3) / 6))
-          g.style.transform = `scale(${s})`
-          g.style.opacity = String(f <= 3 ? 1 : Math.max(0, 1 - (f - 3) / 6))
-          const ring = g.nextElementSibling as HTMLElement
-          ring.style.opacity = String(f <= 2 ? f / 2 : Math.max(0, 1 - (f - 2) / 7))
-          ring.style.transform = `scale(${0.6 + f * 0.12})`
-        }, f)
-        await clip.tick()
-      }
-      await clip.hold(1100)
-      await clip.moveTo(...rest, 800, 'none')
-      await clip.hold(900)
-      await clip.save()
-    } finally {
-      fs.rmSync(folder, { recursive: true, force: true })
-    }
-  })
-
-  test('clip: pob, tabs, tree and loadouts', async ({ overlay }) => {
-    const dir = grownBuildsDir()
-    try {
-      const detail = await openLevellingBuild(overlay, dir)
-      await expect(detail.getByRole('tab', { name: 'Gear' })).toBeVisible()
-      const page = overlay.page
-      const list = page.locator('[data-w-panel]').filter({ hasText: 'PoB builds' }).first()
-      const panels = around([await detail.boundingBox(), await list.boundingBox()], 880)
-      const rest: [number, number] = [900, 420]
-      await page.mouse.move(...rest)
-      const clip = await Clip.start(page, 'clip-pob', rest, panels)
-      const to = async (target: Locator, ms = 550) => {
-        const b = (await target.boundingBox())!
-        await clip.moveTo(b.x + Math.min(b.width / 2, 60), b.y + b.height / 2, ms)
-        await clip.click()
-      }
-      await clip.hold(600)
-      // Change loadout: the next stage's gems, links and gear.
-      await to(detail.getByRole('button', { name: /^Day 1\.5 Clusters$/ }))
-      await clip.hold(1500)
-      // Through the tabs.
-      await to(detail.getByRole('tab', { name: 'Gear' }))
-      await clip.hold(1300)
-      const row = detail.locator('[class*="gearRow"]').first()
-      if (await row.count()) {
-        const rb = (await row.boundingBox())!
-        await clip.moveTo(rb.x + 60, rb.y + rb.height / 2, 450)
-        await clip.hold(1400)
-      }
-      await to(detail.getByRole('tab', { name: 'Filter' }))
-      await clip.hold(1100)
-      await to(detail.getByRole('tab', { name: 'Leveling' }))
-      await clip.hold(600)
-      // The passive tree, with what the next tree changes.
-      await to(detail.getByRole('button', { name: 'Passive tree' }))
-      const tree = page.locator('[data-w-panel]').filter({ hasText: 'Passive tree' }).filter({ has: page.locator('canvas') }).last()
-      await expect(tree).toBeVisible()
-      clip.look(around([await detail.boundingBox(), await tree.boundingBox()], 1280))
-      await clip.hold(1200)
-      await to(tree.getByRole('switch'), 500)
-      await clip.hold(1200)
-      await clip.poster()
-      await clip.hold(1000)
-      await to(tree.getByTitle('Close').first(), 500)
-      clip.look(panels)
-      await clip.hold(700)
-      // Back to the first loadout, as the clip began.
-      await to(detail.getByRole('button', { name: /^Day 1 No Cluster/ }))
-      await clip.moveTo(...rest, 500)
-      await clip.hold(600)
-      await clip.save()
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true })
-    }
-  })
-
-  test('clip: price check, hover the listings', async ({ overlay }) => {
-    await richListings(overlay.page)
-    await overlay.boot()
-    await backdrop(overlay, 'frames/town-inventory.jpg')
-    const page = overlay.page
-    const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
-    // The whole screen, so the checker looks as Awakened PoE Trade users know it.
-    const rest: [number, number] = [1420, 470]
-    const clip = await Clip.start(page, 'clip-price-check', rest, { x: 0, y: 0, width: 1920, height: 1080 })
-    await clip.hold(700)
-    // The body armour the character wears.
-    await clip.moveTo(1582, 300, 700, 'game', game)
-    await clip.keys(['Ctrl', 'D'], 1500, 390, () => overlay.copyItem('items/rare-body-armour-es.txt'))
-    const panel = overlay.widget('price-check')
-    const search = panel.getByRole('button', { name: 'Search', exact: true })
-    await expect(search).toBeVisible()
-    await allflameLabel(panel)
-    const sb = (await search.boundingBox())!
-    await clip.moveTo(sb.x + sb.width / 2, sb.y + sb.height / 2, 700)
-    await clip.click()
-    await clip.hold(900)
-    await expect(panel.locator('.w-pc-foot')).toBeVisible()
-    await allflameLabel(panel)
-    await clip.hold(500)
-    const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
-    for (const [n, i] of [0, 2, 5, 3].entries()) {
-      const rb = (await rows.nth(i).boundingBox())!
-      await clip.moveTo(rb.x + rb.width * 0.32, rb.y + rb.height / 2, 420)
-      await expect(page.getByRole('tooltip')).toBeVisible()
-      if (n === 0) await clip.poster()
-      await clip.hold(1500)
-    }
-    await clip.moveTo(...rest, 700)
-    await clip.hold(700)
-    await clip.save()
-  })
-
-  // Contextual info: a gem's Vaal it? card, opened from its price check.
-  test('clip: contextual info, Vaal it? on a gem', async ({ overlay }) => {
-    await liveNinja(overlay.page)
-    // The gem's own price check, not the instant poe.ninja card.
-    await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
-    await backdrop(overlay, 'frames/town-inventory.jpg')
-    const page = overlay.page
-    // The Shield Charge already in the frame's bag (column 5, row 4: cells are
-    // 52.6px from 1273, 587).
-    const gem = { x: 1483, y: 745, width: 53, height: 52 }
-    const game = (x: number, y: number) => overlay.app.moveMouse(x, y)
-    const rest: [number, number] = [1420, 470]
-    const clip = await Clip.start(page, 'clip-context', rest, { x: 0, y: 0, width: 1920, height: 1080 })
-    await clip.hold(700)
-    await clip.moveTo(gem.x + 30, gem.y + 30, 700, 'game', game)
-    await clip.keys(['Ctrl', 'D'], gem.x - 60, gem.y + 110, () => overlay.copyItem(SHIELD_CHARGE))
-    const panel = overlay.widget('price-check')
-    const chip = panel.locator('[data-vaal-chip]')
-    await expect(chip).toBeVisible({ timeout: 15_000 })
-    await allflameLabel(panel)
-    await clip.hold(900)
-    const cb = (await chip.boundingBox())!
-    await clip.moveTo(cb.x + cb.width / 2, cb.y + cb.height / 2, 800)
-    await expect(page.locator('[data-vaal-card]')).toBeVisible()
-    await allflameLabel(panel)
-    await clip.hold(400)
-    await clip.poster()
-    await clip.hold(4200)
-    await clip.moveTo(...rest, 700)
-    await clip.hold(700)
-    await clip.save()
-  })
-
-  // Profit, slide 1: a stash read, the run it adds to, and the sales behind it.
-  test('clip: profit, a read and the run it counts toward', async ({ overlay, fakeApp }) => {
-    try {
-      const { site, panel } = await profitSetup(overlay, fakeApp)
-      const page = overlay.page
-      const win = panel.locator('[data-w-panel]').first()
-      const tab = (name: string) => panel.getByRole('tab', { name })
-      // Learn the window's widest box over its three views, then start on Holdings.
-      const seen: Array<Rect | null> = []
-      for (const name of ['Runs', 'Sales', 'Holdings']) {
-        await tab(name).click()
-        if (name === 'Sales') {
-          // Sales read now, so the clip only switches to them.
-          await panel.getByRole('button', { name: 'Refresh' }).click()
-          await expect(panel.locator('tbody tr')).toHaveCount(8, { timeout: 10_000 })
-        }
-        await page.waitForTimeout(400)
-        seen.push(await win.boundingBox())
-      }
-      const view = around(seen, 1240, 24)
-      const refresh = (await panel.getByRole('button', { name: 'Refresh' }).boundingBox())!
-      const rest: [number, number] = [refresh.x - 160, refresh.y + 260]
-      await page.mouse.move(...rest)
-      const clip = await Clip.start(page, 'clip-profit', rest, view)
-      await clip.hold(1200)
-      // The second read: the drops come in.
-      site.after = true
-      await clip.moveTo(refresh.x + refresh.width / 2, refresh.y + refresh.height / 2, 700)
-      await clip.click()
-      await expect(panel.locator('[data-nw-foot] [data-read-age]').filter({ hasText: 'just now' })).toBeVisible({ timeout: 15_000 })
-      await clip.hold(2200)
-      for (const [name, ms] of [['Runs', 3600], ['Sales', 3000]] as const) {
-        const b = (await tab(name).boundingBox())!
-        await clip.moveTo(b.x + b.width / 2, b.y + b.height / 2, 600)
-        await clip.click()
-        if (name === 'Runs') {
-          await expect(panel.locator('[data-run-card]')).toContainText('Strand farm')
-          await clip.hold(900)
-          await clip.poster()
-          await clip.hold(ms - 900)
-        } else {
-          await clip.hold(ms)
-        }
-      }
-      const h = (await tab('Holdings').boundingBox())!
-      await clip.moveTo(h.x + h.width / 2, h.y + h.height / 2, 600)
-      await clip.click()
-      await clip.hold(900)
-      await clip.save()
-    } finally { fakeApp.site.reply = null }
-  })
+  await saveAround(overlay, 'hl-poe2-filter', [editor])
 })
