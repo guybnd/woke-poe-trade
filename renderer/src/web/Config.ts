@@ -33,6 +33,7 @@ import { carryRewordedRatings } from './woke/map-mods/rules'
 import type { ModRating } from './woke/map-mods/rules'
 import { movePopupsToNewSpot } from './woke/ui/window-anchor'
 import { foldMarketWindow } from './woke/market/widget'
+import { dropSellFor } from './woke/scarab-flip/widget'
 import type { WokeModulesConfig } from './woke/modules'
 import type { ItemCheckWidget } from './item-check/widget'
 import { registry as widgetRegistry } from './overlay/widget-registry.js'
@@ -434,6 +435,7 @@ function upgradeConfig (_config: Config): Config {
   moveStashSearchToLibrary(config.widgets as Array<Record<string, any> & { wmId: number, wmType: string }>)
   // woke: the map quantity starter string reads 3.30's Atlas Drops line.
   renameQuantityStarter(config.widgets as Array<{ wmType: string, entries?: RegexEntry[] }>)
+  dropSellFor(config.widgets as Array<{ wmType: string }>)
   // woke: Market is one window with Prices, Movers and Watchlist tabs, opening on Prices.
   if ((modules.woke?.version ?? 0) < 3) {
     foldMarketWindow(config.widgets as unknown as Array<Record<string, unknown> & { wmId: number, wmType: string }>)

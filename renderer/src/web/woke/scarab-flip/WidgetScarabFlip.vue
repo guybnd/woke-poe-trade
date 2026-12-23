@@ -7,17 +7,15 @@
           <span class="w-num">Best supply: <span v-item-tip="{ name: best.item, type: best.family.ninjaType }">{{ shortName(best.name) }}</span></span>
           <span class="w-dim w-num">{{ best.family.label }}, {{ best.method.label.toLowerCase() }}, +{{ fmt(best.profitEach) }} each<template v-if="best.profitPerDay != null">, up to {{ fmt(best.profitPerDay) }} a day</template></span>
         </div>
-        <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or {{ unitWord(sellSmall) }}, per currency</div>
         <div v-else class="w-dim" style="padding: 2px var(--w-pad) 6px;">Nothing worth flipping right now</div>
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Flips'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="34rem">
-      <!-- PoE 2 has one tab only (Sell for): no lone tab strip there (fl-poe2). -->
-      <template v-if="!poe2" #tabs>
-        <WTabs :model-value="tab" :options="tabOptions"
+      <template #tabs>
+        <WTabs :model-value="family.id" :options="families.map(f => ({ value: f.id, label: f.label }))"
           @update:model-value="config.family = $event" />
       </template>
-      <template v-if="tab !== SELL_FOR" #toolbar>
+      <template #toolbar>
         <WSegmented v-if="family.methods.length > 1" :model-value="method.id"
           :options="family.methods.map(m => ({ value: m.id, label: m.label }))"
           @update:model-value="pickMethod($event)" />
@@ -25,10 +23,6 @@
           @update:model-value="pickView($event)" />
       </template>
 
-      <SellForList v-if="tab === SELL_FOR" :game="game" :league="league" :small="sellSmall" :sort="config.sellSort"
-        :active="onScreen" :league-start="leagues.startedAt.value"
-        @update:sort="config.sellSort = $event" @menu="rowMenu" @pick-league="openSettingsPage(wm, 'Game & league')" />
-      <template v-else>
       <!-- The verdict as a recipe strip (fl-verdict): what goes in -> what comes
            out, and how many are worth it; the sentence is the strip's hover.
            The notes fold into chips at its end (fl-notes). -->
@@ -216,15 +210,10 @@
           </div>
         </template>
       </template>
-      </template>
 
       <!-- fl-foot: a source chip (the sentence in its hover), Weights as a
            button and the freshness dot. -->
-      <template v-if="tab === SELL_FOR" #footer>
-        <span class="w-chip" :class="$style.source" :title="SELL_FOR_SOURCE" data-flip-source><i class="fas fa-exchange-alt" aria-hidden="true" /> Currency Exchange</span>
-        <WAgeDot :at="sellAt" :loading="sellLoading" source="poe.ninja" :class="$style.age" />
-      </template>
-      <template v-else #footer>
+      <template #footer>
         <span class="w-chip w-num" :class="$style.source" :title="footerTitle" data-flip-source><i class="fas fa-balance-scale" aria-hidden="true" /> <span class="w-trunc">{{ sourceChip }}</span></span>
         <WButton v-if="pool || flip?.kind === 'range' || flip?.kind === 'tribes'" size="sm" icon="fas fa-sliders-h" @click="openWeights">Weights</WButton>
         <WAgeDot :at="snapshot?.ts ?? null" :loading="!snapshot && !!league" :fresh-min="40" :stale-min="180" source="poe.ninja" :class="$style.age" />
@@ -253,7 +242,6 @@ import WAgeDot from '../ui/WAgeDot.vue'
 import NoteChips from './NoteChips.vue'
 import type { FlipNote } from './NoteChips.vue'
 import SupplyBars from './SupplyBars.vue'
-import { sellGapKey, sellGapState } from './sell-for-read'
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import WSortHead from '../ui/WSortHead.vue'
 import { copyText } from '../ui/copy'
@@ -276,13 +264,7 @@ import type { ScarabFlipWidget } from './widget'
 import { ninjaGet, overviewUrl } from '../shared/ninja-overview'
 import { tattooProfitEach, tribeIconItem } from './tattoos'
 import { useGoto } from '../tab-bar/goto'
-import { GOTO_TARGETS } from '../tab-bar/goto-targets'
-import { activeGame } from '../game'
-import { divineChaos, exaltChaos, exaltRateRaw, inDivines } from '../ui/small-unit'
-import SellForList from './SellForList.vue'
-import { unitWord } from './sell-for'
-import type { SmallId } from './sell-for'
-import { useWidgetVisible } from '../shared/visible-clock'
+import { divineChaos, inDivines } from '../ui/small-unit'
 import type { TattooTribe } from './tattoos'
 
 const props = defineProps<{
@@ -311,10 +293,6 @@ const zone = useZone()
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 
-// Flips' recipes are PoE 1's; PoE 2 has only the Sell for tab.
-const game = activeGame.value
-const poe2 = game === 'poe2'
-
 const snapshot = shallowRef<Snapshot | null>(null)
 const exchanges = shallowRef<Exchanges>(new Map())
 
@@ -330,7 +308,7 @@ async function load () {
   } catch {
     if (seq === loadSeq) snapshot.value = null
   }
-  if (!poe2) loadExchanges(id)
+  loadExchanges(id)
 }
 
 // The dense prices have no volume, so each family's exchange feed is fetched
@@ -376,30 +354,11 @@ const dockShow = computed(() => Boolean(snapshot.value) && (zone.kind === 'town'
 // A tab Show me asked for stays even before poe.ninja prices it, so Show me lands on it.
 const pinnedFamily = shallowRef<string | null>(null)
 const families = computed(() => {
-  if (poe2) return []
   const priced = pricedFamilies(snapshot.value?.items)
   const pinned = pinnedFamily.value ? knownFamily(pinnedFamily.value) : null
   return pinned && !priced.includes(pinned) ? [...priced, pinned] : priced
 })
 const family = computed(() => shownFamily(props.config.family, families.value))
-// The Sell for tab sits after the families; it's the only one in PoE 2.
-const SELL_FOR = 'sell-for'
-const tab = computed(() => poe2 || props.config.family === SELL_FOR ? SELL_FOR : family.value.id)
-const tabOptions = computed(() => [...families.value.map(f => ({ value: f.id, label: f.label })), { value: SELL_FOR, label: GOTO_TARGETS['woke-scarab-flip']['sell-for'] }])
-// Divines against the small unit: chaos in PoE 1; exalts in PoE 2 unless the
-// player shows prices in chaos (Settings > Price check).
-const sellSmall = computed<SmallId>(() => poe2 && !(exaltRateRaw.value && !exaltChaos.value) ? 'exalted' : 'chaos')
-// Shown and not minimized: Sell for asks poe.ninja only then.
-const shown = useWidgetVisible(() => props.config)
-const onScreen = computed(() => shown.value && !(props.config as { wokeMinimized?: unknown }).wokeMinimized)
-const SELL_FOR_SOURCE = 'Rates: poe.ninja, from the in-game Currency Exchange.'
-// Sell for's own read, for the footer's freshness dot.
-const sellMine = computed(() => {
-  const s = sellGapState.value
-  return league.value && s?.key === sellGapKey(game, league.value, sellSmall.value) ? s : null
-})
-const sellAt = computed(() => sellMine.value && !sellMine.value.loading ? sellMine.value.at : null)
-const sellLoading = computed(() => !!league.value && (!sellMine.value || sellMine.value.loading))
 
 const method = computed(() => {
   const picked = props.config.methods?.[family.value.id]
@@ -423,16 +382,15 @@ const rows = computed<Array<FlipRow | UpgradeRow>>(() => {
   return flip.value?.kind === 'upgrade' ? flip.value.rows : []
 })
 // Only for the icon, which is off in maps, so maps don't pay for the ranking.
-const best = computed(() => !poe2 && snapshot.value && dockShow.value
+const best = computed(() => snapshot.value && dockShow.value
   ? bestFlip(snapshot.value.items, exchanges.value, options.value, lifeforcePerItem.value, props.config.weights)
   : null)
 
 useGoto(props.config, 'woke-scarab-flip', {
-  'tattoos': () => {
+  tattoos: () => {
     pinnedFamily.value = 'tattoos'
     props.config.family = 'tattoos'
-  },
-  'sell-for': () => { props.config.family = SELL_FOR }
+  }
 })
 
 // Tattoos: the tribe whose list is open, and the best tribe to vendor.

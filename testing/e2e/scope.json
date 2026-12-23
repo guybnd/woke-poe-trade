@@ -1559,11 +1559,6 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "flips-sell-for.spec.ts": [
-   "renderer/src/web/woke/scarab-flip/",
-   "testing/fixtures/ninja-exchange/",
-   "testing/e2e/ninja-exchange-route.ts"
-  ],
   "quest-items.spec.ts": [
    "renderer/public/data/quest-items.json",
    "renderer/public/data/poe2/quest-items.json",

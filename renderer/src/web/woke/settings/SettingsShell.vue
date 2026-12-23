@@ -26,14 +26,14 @@
           <div class="w-category" :class="$style.group">{{ g.label }}</div>
           <template v-for="item in g.items" :key="item.page.id">
             <div v-if="item.sub" :class="$style.sub">{{ item.sub }}</div>
-            <div :class="[$style.item, { [$style.active]: item.page.id === pageId, [$style.dim]: item.off }]" :title="item.off ? `${item.page.name} is off` : undefined"
+            <div :class="[$style.item, { [$style.active]: item.page.id === pageId, [$style.dim]: item.off }]" :title="item.off ? `${pageName(item.page)} is off` : undefined"
               role="button" tabindex="0" @click="open(item.page.id)" @keydown.enter="open(item.page.id)">
               <span :class="$style.icon"><w-icon :src="item.page.icon.art ?? undefined" :item="item.page.icon.item" :fallback="item.page.icon.fa" size="md" /></span>
-              <span :class="$style.name">{{ item.page.name }}</span>
+              <span :class="$style.name">{{ pageName(item.page) }}</span>
               <span v-if="item.page.id === 'hotkeys' && hotkeyProblems" :class="$style.badge" :title="`${hotkeyProblems} hotkey problem${hotkeyProblems > 1 ? 's' : ''}`">{{ hotkeyProblems }}</span>
               <!-- Switch the module here without opening its page (settings polish pick A). -->
               <button v-if="item.navSwitch.length" type="button" :class="[$style.navSw, { [$style.navSwOn]: !item.off }]" :aria-pressed="!item.off"
-                :title="`${item.off ? 'Turn on' : 'Turn off'} ${item.page.name}`" data-nav-switch
+                :title="`${item.off ? 'Turn on' : 'Turn off'} ${pageName(item.page)}`" data-nav-switch
                 @click.stop="switchPage(item)" @keydown.enter.stop>{{ item.off ? 'Off' : 'On' }}</button>
             </div>
           </template>
@@ -52,7 +52,7 @@
             <template v-for="g in resultGroups" :key="g.page.id">
               <div :class="$style.rHead" data-search-group>
                 <span :class="$style.icon"><w-icon :src="g.page.icon.art ?? undefined" :item="g.page.icon.item" :fallback="g.page.icon.fa" size="sm" /></span>
-                {{ g.page.name }}<span class="w-faint" :class="$style.small">{{ groupLabel(g.page) }}</span>
+                {{ pageName(g.page) }}<span class="w-faint" :class="$style.small">{{ groupLabel(g.page) }}</span>
               </div>
               <button v-for="r in g.rows" :key="r.i" type="button" :class="[$style.result, { [$style.lit]: r.i === lit }]" :data-lit="r.i === lit ? '' : undefined"
                 @click="go(r.r)" @mousemove="hoverLit($event, r.i)">
@@ -67,7 +67,7 @@
           <div class="w-rule-b" :class="$style.head" data-page-head>
             <span class="w-socket" :class="$style.headIcon"><w-icon :src="current.icon.art ?? undefined" :item="current.icon.item" :fallback="current.icon.fa" size="lg" /></span>
             <div>
-              <div :class="$style.pageTitle">{{ current.name }}</div>
+              <div :class="$style.pageTitle">{{ pageName(current) }}</div>
               <div class="w-dim" :class="$style.small">{{ descriptionOf(current, gameProfile().id) }}</div>
             </div>
           </div>
@@ -101,7 +101,7 @@ import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
 import { keepAdopted, onBasePatch } from './live-list'
-import { PAGES, PAGE_BY_ID, descriptionOf, labelsOf, pageByName, pageForWidgetType, pageInGame } from './pages'
+import { PAGES, PAGE_BY_ID, descriptionOf, labelsOf, nameOf, pageByName, pageForWidgetType, pageInGame } from './pages'
 import type { SettingsPage } from './pages'
 import ModulePage from './ModulePage.vue'
 import { followPointer } from '../ui/pointer-drag'
@@ -320,6 +320,8 @@ const allPages = computed(() => [...PAGES.filter(pageInGame), ...dynamicPages.va
 const current = computed(() => allPages.value.find(p => p.id === pageId.value) ?? PAGES[0])
 const currentWidgetId = computed(() => pageId.value.startsWith('widget:') ? Number(pageId.value.slice(7)) : undefined)
 
+const pageName = (page: SettingsPage) => nameOf(page, gameProfile().id)
+
 const GROUPS = [{ id: 'general', label: 'General' }, { id: 'modules', label: 'Modules' }, { id: 'app', label: 'App' }] as const
 const nav = computed(() => GROUPS.map(g => {
   let lastSub: string | undefined
@@ -341,7 +343,7 @@ const nav = computed(() => GROUPS.map(g => {
 function switchPage (item: { page: SettingsPage, navSwitch: string[], off: boolean }) {
   if (!clone.value) return
   touched = null
-  nextLabel = `${item.page.name} ${item.off ? 'on' : 'off'}`
+  nextLabel = `${pageName(item.page)} ${item.off ? 'on' : 'off'}`
   const woke = ensureWokeConfig(clone.value)
   for (const id of item.navSwitch) setModuleOn(woke, id, item.off)
 }
@@ -439,7 +441,7 @@ const results = computed<Result[]>(() => {
   if (!q) return []
   const out: Result[] = []
   for (const page of allPages.value) {
-    if (page.name.toLowerCase().includes(q) || descriptionOf(page, gameProfile().id).toLowerCase().includes(q)) out.push({ page, label: page.name, highlight: null, value: pageValue(page) })
+    if (pageName(page).toLowerCase().includes(q) || descriptionOf(page, gameProfile().id).toLowerCase().includes(q)) out.push({ page, label: pageName(page), highlight: null, value: pageValue(page) })
     for (const label of labelsOf(page, gameProfile().id)) if (label.toLowerCase().includes(q)) out.push({ page, label, highlight: label, value: clone.value ? searchValue(clone.value, label, gameProfile().id) : null })
   }
   const hk = PAGE_BY_ID.get('hotkeys')!
