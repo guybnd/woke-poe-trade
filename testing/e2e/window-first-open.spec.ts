@@ -9,6 +9,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: a window is empty until opened, then keeps what you typed`, async ({ overlay }) => {
     // A tool just placed shows itself; this is a later start, with both closed.
     await overlay.boot({ game, widgets: TOOLS.map(wmType => ({ wmType })) })
+    await overlay.page.evaluate(() => { window.dispatchEvent(new Event('blur')) })
     await expect.poll(() => TOOLS.map(t => overlay.savedWidget(t)?.wmFlags.includes('uninitialized'))).toEqual([false, false])
     const placed = TOOLS.map(t => ({ ...overlay.savedWidget(t), wmWants: 'hide' as const }))
     await overlay.boot({ game, widgets: placed, overlayActive: true })
@@ -46,12 +47,12 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 
   test(`${game}: Settings opens on the page asked for the first time`, async ({ overlay }) => {
-    // Net worth, off: its row in All tools goes straight to its switch in Settings.
-    await overlay.boot({ game, overlayActive: true })
+    // A tool shown only in the icon row: its row in All tools goes to its Settings page.
+    await overlay.boot({ game, widgets: [{ wmType: 'woke-session-story' }], overlayActive: true })
     await expect(overlay.widget('settings').locator('[data-page-head]')).toHaveCount(0)
     await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: 'Net worth', exact: true }).first().click()
-    await expect(overlay.page.locator('[data-stash-reader]')).toBeVisible()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: 'Session story', exact: true }).first().click()
+    await expect(overlay.widget('settings').locator('[data-page-head]')).toContainText('Session story')
     // The page was asked for once: nothing left over to jump back to.
     await expect.poll(() => overlay.savedWidget('settings')?.wmFlags.filter((f: string) => f.startsWith('settings::'))).toEqual([])
     expect(overlay.errors).toEqual([])
