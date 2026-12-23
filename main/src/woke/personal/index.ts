@@ -567,8 +567,8 @@ export function initPersonal (ctx: PersonalContext): PersonalControl {
       if (on) turnOn()
       else await turnOff()
     }),
-    // The experimental rows (the AI link). The stash reader's row is shown to
-    // everyone, so hiding them leaves the reader as it is.
+    // The experimental row. The stash reader's row is shown to
+    // everyone, so hiding it leaves the reader as it is.
     setUnlocked: async (unlocked) => await serial(async () => {
       if (forced) return
       prefs.set({ experimental: unlocked })
