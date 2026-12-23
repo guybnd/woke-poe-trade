@@ -125,10 +125,21 @@ describe("PoE 2 Net worth: what counts as a sync's gain", () => {
     expect(splitFrom(at(1, [div(1)], 300), at(2, [div(1)], 310))).toEqual({ gain: 0, held: { was: 3000, now: 3100 } })
     // Both at once: what came in counts at the new price.
     expect(splitFrom(at(1, [div(1)], 300), at(2, [div(1), div(2)], 310))).toEqual({ gain: 3100, held: { was: 3000, now: 3100 } })
-    // Spent, over a price that fell: a loss at the new price only.
-    expect(splitFrom(at(1, [div(1), div(2)], 300), at(2, [div(1)], 290))).toEqual({ gain: -2900, held: { was: 3000, now: 2900 } })
+    // Spent, over a price that fell: gone at the new price, and the fall on all 20 (3,100 less in all).
+    expect(splitFrom(at(1, [div(1), div(2)], 300), at(2, [div(1)], 290))).toEqual({ gain: -2900, held: { was: 6000, now: 5800 } })
     // All gone: at the last price it had.
     expect(splitFrom(at(1, [div(1)], 300), at(2, [rare], 290))).toMatchObject({ gain: -3000 })
+  })
+  it('loot and price moves add up to the change in worth', () => {
+    const lot = (name: string, stack: number) => ({ ...div(1), id: name, typeLine: name, baseType: name, stack })
+    const sync = (t: number, items: unknown[], prices: Record<string, number>) => pointOf(t, poe2Ledger(items as never, i => i.typeLine in prices ? { chaos: prices[i.typeLine] } : null), 300, '')
+    // Kept, partly spent, more of, all gone, new.
+    const a = sync(1, [lot('Kept', 7), lot('Spent', 40), lot('More', 3), lot('Gone', 5)], { Kept: 10, Spent: 300, More: 20, Gone: 50 })
+    for (const up of [0.5, 1, 1.4]) {
+      const b = sync(2, [lot('Kept', 7), lot('Spent', 12), lot('More', 9), lot('New', 2)], { Kept: 10 * up, Spent: 300 * up, More: 20 * up, New: 80 })
+      const s = splitFrom(a, b)!
+      expect(s.gain + s.held.now - s.held.was).toBeCloseTo(b.chaos - a.chaos)
+    }
   })
   it('a price that came or went with poe.ninja is neither', () => {
     const none = (t: number, items: unknown[]) => pointOf(t, poe2Ledger(items as never, () => null), 300, '')

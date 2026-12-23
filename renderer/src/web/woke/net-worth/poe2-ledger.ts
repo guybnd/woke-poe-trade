@@ -174,7 +174,7 @@ export interface Poe2HistoryPoint {
   // What the total covers (poe2-stash.ts scopeOf).
   scope?: string | null
   // Since the sync before (splitFrom): what came in less what went out, and
-  // what was held through it, at its prices then and now. null: can't be told.
+  // what the sync before had, at its prices then and now. null: can't be told.
   // Points from before the two were apart lack `held`.
   gain?: number | null
   held?: Poe2Held | null
@@ -216,8 +216,9 @@ function comparable (before: Poe2HistoryPoint, now: Poe2HistoryPoint): boolean {
 // What happened between two syncs, loot and price moves apart (as PoE 1's
 // valuation.ts diffStash and inflation.ts): `gain` is what came in less what
 // went out, at the second one's prices (or its last one, for what is gone or
-// lost its price), `held` what was there both times, at the first one's prices
-// and the second's. A line you priced yourself moves with you, not the market,
+// lost its price), `held` all the first one had, at the first one's prices and
+// the second's. The two add up to the change in worth: what left by then went
+// out at the new price, so its price move is in `held` too. A line you priced yourself moves with you, not the market,
 // and one with no price in either sync has no move. Lines you left out are in
 // neither. null: the two can't be compared, or one was saved before prices
 // were kept, so its loot and price moves can't be told apart.
@@ -236,8 +237,8 @@ export function splitFrom (before: Poe2HistoryPoint, now: Poe2HistoryPoint): Poe
     const is = now.units[key]
     gain += (has - had) * (is ?? was ?? 0)
     if (was == null || is == null || own.has(key)) continue
-    held.was += Math.min(had, has) * was
-    held.now += Math.min(had, has) * is
+    held.was += had * was
+    held.now += had * is
   }
   return { gain, held }
 }
