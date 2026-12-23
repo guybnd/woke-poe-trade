@@ -204,6 +204,7 @@ import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { usePoeninja } from '@/web/background/Prices'
+import { saveConfigQuietly } from '@/web/Config'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { PriceReview, ReviewAnswer, StepMove } from './step-hold'
@@ -233,6 +234,8 @@ const mode = computed(() => props.config.presets.currency.review === 'drops' ? '
 function setMode (v: string) {
   if (v === mode.value) return
   props.store.setPriceMode(v === 'all' ? true : v === 'drops' ? 'drops' : false)
+  // On disk now, not when the overlay closes: "Saved" is true whatever happens next.
+  saveConfigQuietly()
   modeSaved.value = true
 }
 // Said once you've changed it, while the tab is open.
