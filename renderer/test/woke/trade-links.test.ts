@@ -22,6 +22,7 @@ import { newItemTradeUrl } from '@/web/woke/new-item/query'
 import { orbTradeUrl } from '@/web/woke/scrying/scry'
 import { tradeUrl } from '@/web/woke/search/search'
 import { identifiedTradeUrl, unidentifiedTradeUrl } from '@/web/woke/shared/unid-prices'
+import { tradeResultUrl, tradeSearchUrl } from '@/web/woke/shared/trade-url'
 import type { ClaudeSuggestion } from '@ipc/claude-link'
 /* eslint-enable import-x/first */
 
@@ -83,6 +84,18 @@ describe('trade links, PoE 2', () => {
       .toBe(`${SITE}/trade2/search/poe2/${L}?q=${q({ query: { status: { option: 'online' }, name: 'Mageblood', type: 'Utility Belt', filters: { type_filters: { filters: { ilvl: { min: 80 } } } }, stats: [] }, sort: { price: 'asc' } })}`)
   })
 
+  // The price check's "identified on trade" for an unidentified rolled unique opened PoE 1's site in PoE 2.
+  it('unidentified and identified copies of a rolled unique', () => {
+    const body = (identified: string) => ({
+      query: { status: { option: 'securable' }, name: 'Morior Invictus', stats: [], filters: { misc_filters: { filters: { identified: { option: identified } } } } },
+      sort: { price: 'asc' }
+    })
+    expect(identifiedTradeUrl(LEAGUE, 'Morior Invictus')).toBe(`${SITE}/trade2/search/poe2/${L}?q=${q(body('true'))}`)
+    expect(unidentifiedTradeUrl(LEAGUE, 'Morior Invictus')).toBe(`${SITE}/trade2/search/poe2/${L}?q=${q(body('false'))}`)
+    // On one base, the base goes with the name.
+    expect(new URL(identifiedTradeUrl(LEAGUE, 'Megalomaniac')).searchParams.get('q')).toContain('"name":"Megalomaniac","type":"Diamond"')
+  })
+
   it('a Megalomaniac or Pale Sovereign search', () => {
     expect(poe2TradeUrl(LEAGUE, { type: 'Diamond', name: 'Megalomaniac' }))
       .toBe(`${SITE}/trade2/search/poe2/${L}?q=${q({ query: { status: { option: 'online' }, type: 'Diamond', name: 'Megalomaniac' }, sort: { price: 'asc' } })}`)
@@ -91,5 +104,25 @@ describe('trade links, PoE 2', () => {
   it('a search Claude suggests, sent as written', () => {
     expect(claudeUrl(suggestion({ query: { type: 'Gold Ring' } }), LEAGUE, 'www.pathofexile.com'))
       .toBe(`${SITE}/trade2/search/poe2/${L}?q=${q({ query: { type: 'Gold Ring' } })}`)
+  })
+})
+
+describe('the shared builder', () => {
+  const body = { query: { term: '50% #1 & more' } }
+  it.each([
+    ['PoE 1', false, `${SITE}/trade/search/${L}`],
+    ['PoE 2', true, `${SITE}/trade2/search/poe2/${L}`]
+  ])('%s: a search by its body, and one by its id', (_, poe2, page) => {
+    expect(tradeSearchUrl(LEAGUE, body, { poe2 })).toBe(`${page}?q=${q(body)}`)
+    expect(tradeResultUrl(LEAGUE, 'AbC123', { poe2 })).toBe(`${page}/AbC123`)
+  })
+  it('follows the game on screen and the host given', () => {
+    expect(tradeResultUrl('Standard', 'x', { host: 'ru.pathofexile.com' })).toBe('https://ru.pathofexile.com/trade/search/Standard/x')
+    Data.useGameData('poe2')
+    try {
+      expect(tradeResultUrl('Standard', 'x')).toBe(`${SITE}/trade2/search/poe2/Standard/x`)
+    } finally {
+      Data.useGameData('poe1')
+    }
   })
 })

@@ -43,8 +43,9 @@ import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { forActiveGame } from '@/web/price-check/trade/poe2-trade'
 import { TEMPLE_ROOMS } from '../loot-filter/league-classes'
+import { tradeSearchUrl } from '../shared/trade-url'
 import WPrice from '../ui/WPrice.vue'
 import WButton from '../ui/WButton.vue'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -123,7 +124,7 @@ watch(() => rooms.value.filter(r => r.important && r.filter).map(r => r.ref).joi
 // This Chronicle's search (league, online, area level) by these rooms.
 function roomsLink (rs: TempleRoom[]): string {
   const query = forActiveGame(createTradeRequest(props.filters, rs.map(roomStat)))
-  return `https://${getTradeEndpoint()}${tradeSitePath('search', props.filters.trade.league)}?q=${JSON.stringify(query)}`
+  return tradeSearchUrl(props.filters.trade.league, query, { host: getTradeEndpoint() })
 }
 
 function openTrade (rs: TempleRoom[]) {

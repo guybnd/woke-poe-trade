@@ -5,10 +5,10 @@ import { shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, saveConfig } from '@/web/Config'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { settingAllowed } from '@ipc/claude-link'
 import type { ClaudeLinkState, ClaudeSuggestion } from '@ipc/claude-link'
 import { hostRequest } from '../shared/host'
+import { tradeResultUrl, tradeSearchUrl as searchUrl } from '../shared/trade-url'
 import { isPoe2Data } from '@/assets/data'
 export { cleanEdit } from './clean-edit'
 
@@ -49,7 +49,7 @@ const appLeague = (): string | undefined => isPoe2Data() ? AppConfig().woke?.poe
 
 export function tradeSearchUrl (s: ClaudeSuggestion, league: string, host: string): string {
   // PoE 2: its own site, /trade2/search/poe2/<league>.
-  return `https://${host}${tradeSitePath('search', encodeURIComponent(league))}?q=${encodeURIComponent(JSON.stringify(s.query ?? {}))}`
+  return searchUrl(league, s.query ?? {}, { host })
 }
 
 // The loot filter editor registers this while it's mounted.
@@ -163,7 +163,7 @@ async function tradeSearch (args: { query?: unknown, league?: unknown, count?: u
   return {
     league,
     total: found.total,
-    url: `https://${getTradeEndpoint()}${tradeSitePath('search', encodeURIComponent(league))}/${found.id}`,
+    url: tradeResultUrl(league, found.id, { host: getTradeEndpoint() }),
     listings: listings.map(l => ({
       price: l.priceAmount,
       currency: l.priceCurrency,

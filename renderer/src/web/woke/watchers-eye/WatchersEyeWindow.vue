@@ -94,6 +94,7 @@ import type { ModLine } from '../ui/tooltip/mod-line-tip'
 import { openPriceCheck } from '../ui/tooltip/item-price-check'
 import { loadTipUniques } from '../ui/tooltip/item-tip'
 import { priceCheckTradeStatus } from '../shared/trade-status'
+import { tradeSearchUrl } from '../shared/trade-url'
 import { useActiveBuild } from '../pob-builds/active'
 import { loadoutOf } from '../pob-builds/build-model'
 import JewelFoot from '../megalo/JewelFoot.vue'
@@ -361,7 +362,7 @@ function tradeUrl (): string {
     q.query.name = ITEM_BY_REF('UNIQUE', WATCHERS_EYE)?.[0]?.name ?? WATCHERS_EYE
     q.query.type = ITEM_BY_REF('ITEM', WATCHERS_EYE_BASE)?.[0]?.name ?? WATCHERS_EYE_BASE
   }
-  return `https://${host}/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(q))}`
+  return tradeSearchUrl(league, q, { host })
 }
 function tradeName (): string { return `${WATCHERS_EYE}: ${defaultName()}` }
 

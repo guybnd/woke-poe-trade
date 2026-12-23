@@ -1,5 +1,6 @@
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import type { RankMode } from './calc'
+import { tradeSearchUrl } from '../shared/trade-url'
 
 export const DISENCHANT_TYPE = 'woke-disenchant'
 
@@ -39,5 +40,5 @@ export function tradeLink (league: string, row: { name: string, base: string }, 
     },
     sort: { price: 'asc' }
   }
-  return `https://${host}/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(query))}`
+  return tradeSearchUrl(league, query, { host })
 }
