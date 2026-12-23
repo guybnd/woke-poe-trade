@@ -373,7 +373,7 @@ impl Overlay {
         let at = match self.open.as_ref().map(|o| &o.shown) {
             Some(Shown::Window(c)) => c.at,
             Some(Shown::Card { mouse, card, .. }) => { let at = *mouse; self.span = card.read(cx).span(); at }
-            None => return,
+            Some(Shown::Loot(_)) | None => return,
         };
         let Some(books) = self.books.clone() else { return };
         match books.check_item(item.clone(), &self.league) {
@@ -560,6 +560,7 @@ impl Overlay {
                 self.pinned = true;
                 self.open_window(made, at, false, false, Instant::now(), Duration::ZERO, window, cx);
             }
+            Some(Shown::Loot(_)) => {}
             None => {
                 let Some(checked) = self.last.clone() else { return };
                 let events = self.hear(&checked, window, cx);
