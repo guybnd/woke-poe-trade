@@ -324,6 +324,8 @@ function list (label, keys) {
 }
 
 async function main () {
+  const unknown = process.argv.slice(2).filter(a => a === '--repoe' || a.startsWith('--repoe='))
+  if (unknown.length) throw new Error('--repoe is gone: this reads the game\'s own files')
   const check = process.argv.includes('--check')
   if (process.argv.includes('--finish-only')) {
     const file = path.join(OUT, 'items.ndjson')

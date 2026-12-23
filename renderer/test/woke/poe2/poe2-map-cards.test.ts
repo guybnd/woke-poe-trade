@@ -53,6 +53,17 @@ describe('PoE 2 map cards', () => {
     const runs = runsByMap([{ key: 'MapPrecursorTowerSwamp:1', name: 'Precursor Tower', areaLevel: 70, enteredAt: now, league: 'Rise' }, { key: 'MapPrecursorTowerDesert:1', name: 'Precursor Tower', areaLevel: 72, enteredAt: now - H, league: 'Rise' }], 'Rise')
     expect(runsOf(tower, runs)).toEqual({ runs: 2, topTier: 8, last: now })
   })
+  it('goes by the names the maps have now, each under its own boss', () => {
+    // 1.0.0.5.3 renamed 18 areas: these had no card, their runs counted on another map's.
+    const look = mapLookup(file.maps, null)
+    for (const [name, boss] of [['Domicile', 'Netor'], ['Plaza', 'The Heinous Violation'], ['Wharf', 'Raynor'], ['Septic', 'The Rabid King']]) {
+      expect(look(name, ctx)[0].name).toBe(name)
+      expect(look(boss, ctx).map(c => c.name)).toContain(name)
+    }
+    expect(file.maps.map(m => m.name)).not.toContain('Suburb')
+    // Every card and its copies go by the area list's names.
+    for (const m of file.maps) for (const id of [m.id, ...m.alt ?? []]) expect(areas[id].name).toBe(m.name)
+  })
   it('a unique map shows its rules', () => {
     const [card] = mapLookup(file.maps, null)('castaway', ctx)
     expect(card.sub).toMatch(/^Unique map/)
@@ -76,8 +87,8 @@ describe('PoE 2 map cards', () => {
 
 describe('build-poe2-maps', () => {
   const kinds = {
-    MapBastille: { kind: 'map', name: 'Bastille' },
-    MapDomicile: { kind: 'map', name: 'Bastille' },
+    MapNecropolis: { kind: 'map', name: 'Necropolis' },
+    MapSuburb: { kind: 'map', name: 'Necropolis' },
     MapTower: { kind: 'map', name: 'Tower', tower: true },
     MapUniqueFirstTower: { kind: 'unique-map', name: 'Tower' },
     MapUniqueFreight: { kind: 'unique-map', name: 'Freight' },
@@ -87,7 +98,7 @@ describe('build-poe2-maps', () => {
   }
   const area = (id: string, bosses: string[] = [], rules: string[] = []) => ({ id, bosses, rules })
   const maps = mapList(kinds, [
-    area('MapDomicile', ['Netor, the Gem-Crusted']), area('MapBastille', ['Veynar, the Frostbane ']),
+    area('MapSuburb', ['Old Boss']), area('MapNecropolis', ['New Boss ']),
     area('MapTower', ['Displacer']), area('MapUniqueFirstTower', ['Karash']),
     area('MapUniqueFreight'), area('MapUniqueIsle', ['[DNT-UNUSED] Dog Trader'], ['Area allows unlimited [LimitedRespawn|Revivals]', '[DNT] note']),
     area('MapHideout'), area('Conquerors_Castle', ['Eldra']), area('NotInAreasJson', ['Nobody'])
@@ -98,12 +109,12 @@ describe('build-poe2-maps', () => {
   ]))
 
   it('one card a name: the area named after the map leads, a one-off version adds its boss', () => {
-    expect(maps.map(m => m.name)).toEqual(['Bastille', 'Isle', 'Tower'])
-    expect(maps[0]).toEqual({ id: 'MapBastille', name: 'Bastille', bosses: ['Veynar, the Frostbane'], alt: ['MapDomicile'] })
+    expect(maps.map(m => m.name)).toEqual(['Isle', 'Necropolis', 'Tower'])
+    expect(maps[1]).toEqual({ id: 'MapNecropolis', name: 'Necropolis', bosses: ['New Boss'], alt: ['MapSuburb'] })
     expect(maps[2]).toEqual({ id: 'MapTower', name: 'Tower', bosses: ['Displacer', 'Karash'], tower: true, alt: ['MapUniqueFirstTower'] })
   })
   it('plain words, and no placeholder bosses, rules or flavour', () => {
-    expect(maps[1]).toEqual({
+    expect(maps[0]).toEqual({
       id: 'MapUniqueIsle',
       name: 'Isle',
       unique: true,

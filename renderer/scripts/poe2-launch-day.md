@@ -48,7 +48,7 @@ the report's Sources part shows each one's version.
 
 | Step | Source | Ready when | The report shows |
 |---|---|---|---|
-| `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and our column layouts read its tables (`node scripts/game-data/check-layouts.mjs poe2` from the repo root says so, and proposes the fix for a table that grew); trade2 at launch. | the game version and the date |
+| `data` | the game's own files (base items, stat descriptions, runes, mods; `scripts/game-data`) and the trade2 lists | at launch: the patch is live, or the Steam install has updated (`GAME_DATA_SOURCE=steam`), and our column layouts read its tables (`node scripts/game-data/check-layouts.mjs poe2` from the repo root says so, and proposes the fix for a table that grew); trade2 has the patch too | the game version and the date |
 | `trade` | pathofexile.com trade2 lists | at launch | ids, stats and items new since the last snapshot |
 | `art` | poe.ninja's PoE 2 replies for the league and the trade2 exchange list | whenever: an item gets its picture once it's listed, so rerun it (`--only art`) as the league fills | items given art, and how many still have none |
 | `areas` | the game's `WorldAreas` table (`scripts/game-data`) | at launch, as `data` | the game version |

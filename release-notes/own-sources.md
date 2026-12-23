@@ -1,1 +1,1 @@
-- Maps (PoE 2): map cards are built from the game's own files. 22 maps now say which boss they have, and the bosses of Precipice, The Swarm and Chasm are right.
+- Maps (PoE 2): map cards and map names follow the latest patch. Cabaret, Cloister, Domicile, Ghetto, Mausoleum, Mezzanine, Plaza, Septic and Wharf are found under their own names and bosses, 11 more maps say which boss they have, and Swarm's boss is right.
