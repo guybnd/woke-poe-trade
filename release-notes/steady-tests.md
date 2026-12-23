@@ -1,0 +1,1 @@
+- Settings no longer closes itself when you open it just as the overlay saves, and the icon row table in Settings fits the window at Text size 150%.

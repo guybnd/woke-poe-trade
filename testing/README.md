@@ -81,6 +81,17 @@ what a run finds to `e2e/layout-baseline.new` instead of failing. A fault in
 a widget is keyed by the widget's type (`data-wm-type` on its root), so a
 widget opened mid-test keys the same each run.
 
+A test that fails now and then on GitHub usually fails on a slow page:
+`WOKE_TEST_CPU=3 npx playwright test e2e/<file> --repeat-each 5` runs the page
+at a third of the CPU's speed. Wait for the state you mean (a saved file's
+text, an enabled button), not for a time or for "something changed".
+
+On GitHub the specs are split into four parts of about equal length by
+`tools/shard-specs.mjs`, from the seconds in `e2e/times.json`. A spec that
+isn't listed still runs; refresh the list now and then from a full run's
+report (the command is at the top of the script). A trace is only recorded on
+a test's second try; locally, add `--trace on`.
+
 ## Fixtures
 
 - `client-logs/`: Client.txt excerpts. Real ones are best: copy the lines
