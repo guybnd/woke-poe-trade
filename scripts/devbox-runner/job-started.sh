@@ -50,6 +50,16 @@ check () {
 
 if reason=$(check); then
   echo "Guard: $OWNER's own job, allowed."
+  [ -n "$1" ] && exit 0
+  # The machine is shared: a test job waits (10 minutes at most) until 4 GB are
+  # free, so it isn't the one that fills it up.
+  case "$HOSTNAME" in *-small) exit 0 ;; esac
+  for i in {1..40}; do
+    free=$(/usr/bin/awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+    [ "${free:-9999}" -ge 4096 ] && break
+    echo "The devbox has ${free} MB free, waiting for 4096."
+    /usr/bin/sleep 15
+  done
   exit 0
 fi
 reason=$(printf '%s' "$reason" | /usr/bin/tr -cd '[:alnum:] ._/-' | /usr/bin/cut -c1-200)

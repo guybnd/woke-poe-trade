@@ -21,16 +21,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SLUG=guybnd/woke-poe-trade
 IMAGE=woke-runner
-# name, label, CPUs, memory. The two big ones take the tests; the small one takes
-# the jobs that only decide or add up, so those never wait behind tests.
+# name, label, CPUs, memory. The big one takes the tests; the small one takes
+# the jobs that only decide or add up, so those never wait behind tests. One big
+# one: the machine's 30 GB are often nearly full of other projects' work.
 RUNNERS=(
-  "woke-devbox-1 woke-devbox 0-5 5g"
-  "woke-devbox-2 woke-devbox 6-11 5g"
-  "woke-devbox-small woke-devbox-small 12-13 1g"
+  "woke-devbox-1 woke-devbox 0-7 5g"
+  "woke-devbox-small woke-devbox-small 8-9 1g"
 )
 # All of them together, whatever each is allowed.
 SLICE=wokerunner.slice
-SLICE_MAX=11G
+SLICE_MAX=6G
 # Their own docker network, apart from the machine's other containers.
 NET=woke-runner
 
@@ -77,6 +77,7 @@ install () {
   done
 }
 
+mode () { gh api "repos/$SLUG/actions/variables/WOKE_DEVBOX" --jq .value 2>/dev/null || echo off; }
 has () { sudo docker ps -a --format '{{.Names}}' | grep -qx "$1"; }
 
 busy () { gh api "repos/$SLUG/actions/runners" --jq '[.runners[] | select(.name | startswith("woke-devbox")) | select(.busy)] | length'; }
@@ -84,7 +85,7 @@ busy () { gh api "repos/$SLUG/actions/runners" --jq '[.runners[] | select(.name 
 update () {
   build
   local mode r name label cpus mem
-  mode=$(gh variable get WOKE_DEVBOX -R $SLUG 2>/dev/null || echo off)
+  mode=$(mode)
   stop
   for r in "${RUNNERS[@]}"; do
     read -r name label cpus mem <<< "$r"
@@ -109,7 +110,7 @@ case "${1:-status}" in
   use)
     case "${2:-}" in off|spill|always) gh variable set WOKE_DEVBOX -R $SLUG --body "$2" ;; *) say 'use off, spill or always'; exit 1 ;; esac ;;
   status)
-    say "runs go to: $(gh variable get WOKE_DEVBOX -R $SLUG 2>/dev/null || echo off)"
+    say "runs go to: $(mode)"
     gh api "repos/$SLUG/actions/runners" --jq '.runners[] | "  \(.name): \(.status)\(if .busy then ", busy" else "" end)"'
     for r in "${RUNNERS[@]}"; do sudo docker exec "${r%% *}" sh -c 'tail -n 5 /runner/guard.log 2>/dev/null' || true; done ;;
   uninstall)
