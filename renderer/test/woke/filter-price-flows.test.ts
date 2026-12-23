@@ -8,7 +8,7 @@ import { dayOf } from '@/web/woke/loot-filter/move-log'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
-import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
+import { ECONOMY_GROUPS, applyPriceMoves, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
 import type { PriceLookup, PriceMove } from '@/web/woke/loot-filter/economy'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
@@ -472,11 +472,11 @@ describe('planning moves', () => {
   })
 
   it('reads a jump from the week and the day', () => {
-    expect(isVolatile({ chaos: 300, d7: 100 })).toBe(true)
-    expect(isVolatile({ chaos: 30, d7: 100 })).toBe(true)
-    expect(isVolatile({ chaos: 200, d1: 100 })).toBe(true)
-    expect(isVolatile({ chaos: 150, d1: 100, d7: 100 })).toBe(false)
-    expect(isVolatile({ chaos: 150 })).toBe(false)
+    expect(priceSwing({ chaos: 300, d7: 100 })).not.toBeNull()
+    expect(priceSwing({ chaos: 30, d7: 100 })).not.toBeNull()
+    expect(priceSwing({ chaos: 200, d1: 100 })).not.toBeNull()
+    expect(priceSwing({ chaos: 150, d1: 100, d7: 100 })).toBeNull()
+    expect(priceSwing({ chaos: 150 })).toBeNull()
   })
 
   it('says how far a held price moved, and over what span', () => {

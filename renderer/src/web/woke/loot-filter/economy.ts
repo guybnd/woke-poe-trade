@@ -236,10 +236,6 @@ export function priceSwing (i: { chaos: number, d1?: number, d7?: number }): Pri
   return week >= day ? { was: i.d7!, days: 7 } : { was: i.d1!, days: 1 }
 }
 
-export function isVolatile (i: { chaos: number, d1?: number, d7?: number }): boolean {
-  return priceSwing(i) != null
-}
-
 // Badge for a volatile price: "spiked +240% in a week", "crashed −70% in a day",
 // in poe.ninja's terms. The title says what it was and what it is.
 export function swingText (chaos: number, swing: PriceSwing): { label: string, title: string } {

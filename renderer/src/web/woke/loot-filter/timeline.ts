@@ -154,14 +154,6 @@ export function observe (t: Timeline, before: Settings, after: Settings, label: 
   return { steps, at: steps.length }
 }
 
-export function canUndo (t: Timeline): boolean {
-  return t.at > 0
-}
-
-export function canRedo (t: Timeline): boolean {
-  return t.at < t.steps.length
-}
-
 // The settings to apply to go to `at` steps in, from where the timeline is now.
 export function settingsAt (t: Timeline, at: number): SettingsPart {
   const out: SettingsPart = {}

@@ -1,5 +1,5 @@
 // Base ranks: What's new's Show me asks the editor to open it. The drag and
-// drop itself is gear-drop.ts.
+// drop itself is BaseRanks.vue's.
 import { ref } from 'vue'
 
 // What's new's Show me: opens the editor on its Base ranks tab. The reader
