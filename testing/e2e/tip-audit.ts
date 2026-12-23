@@ -80,7 +80,7 @@ export function installTipAudit (list: string[]) {
   const visible = (el: Element) => {
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) return false
-    // The mouse can't reach it (a glance bar, a popup that never takes the mouse).
+    // The mouse can't reach it (a popup that never takes the mouse).
     if (getComputedStyle(el).pointerEvents === 'none') return false
     return !('checkVisibility' in el) || (el as HTMLElement).checkVisibility({ opacityProperty: true, visibilityProperty: true })
   }

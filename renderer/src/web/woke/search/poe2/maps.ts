@@ -1,13 +1,13 @@
 // Endgame map cards' provider (registry.ts): reads data/poe2/maps.json (built
 // by scripts/build-poe2-maps.mjs from the game's files) on the first search, and the
-// maps Session story saved (once per 5 minutes) for your runs of each. The
+// maps Sessions saved (once per 5 minutes) for your runs of each. The
 // answers are map-cards.ts.
 import { liveJson } from '@/web/woke/app/live-json'
 import { shallowRef } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig } from '@/web/Config'
 import { readAllMaps } from '../../shared/map-history'
-import { SESSION_STORY_TYPE } from '../../session-story/widget'
+import { ANALYTICS_TYPE } from '../../analytics/types'
 import { isWidgetTypeOn } from '../../modules'
 import { mapLookup, runsByMap } from './map-cards'
 import type { MapRuns, MapsFile } from './map-cards'
@@ -51,8 +51,8 @@ export const provider: Poe2SearchProvider = {
     const f = file.value
     if (!f) return (query) => { if (query.trim().length >= 3) loadFile(); return [] }
     const league = useLeagues().selectedId.value ?? null
-    // Your runs come from Session story: with it off, the cards leave them out.
-    const storyOn = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE)
+    // Your runs come from Sessions: with it off, the cards leave them out.
+    const storyOn = isWidgetTypeOn(AppConfig(), ANALYTICS_TYPE)
     const r = storyOn && runs.value && runs.value.league === league ? runs.value : null
     if (cached?.f !== f || cached.r !== r) cached = { f, r, lookup: mapLookup(f.maps, r?.byMap ?? null) }
     const inner = cached.lookup

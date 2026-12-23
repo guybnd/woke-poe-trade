@@ -1,6 +1,6 @@
 // Two real nights from Guy's PoE 2 Client.txt (testing/fixtures/client-logs/poe2-real-nights.txt)
 // through every tool that reads the log in PoE 2: the Drop counter's map count,
-// Session story, Death recap, Boss runs' arena look-up and the shared zone kind.
+// Sessions, its deaths, Boss runs' arena look-up and the shared zone kind.
 // Night 1: waystone maps, Expedition logbooks (with a death in one) and a unique
 // map. Night 2: pinnacle bosses between maps. PoE 1 runs on its own rules
 // (game-log.test.ts, session-story.test.ts, death-recap.test.ts).
@@ -118,7 +118,7 @@ describe('two real PoE 2 nights', () => {
     ])
   })
 
-  it("Death recap: maps by their scene names; the death in a logbook is no map's", () => {
+  it("Deaths: maps by their scene names; the death in a logbook is no map's", () => {
     const one = deaths(night(1))
     expect(one.maps.map(m => m.name)).toEqual(NIGHT1_MAPS)
     expect(one.died).toHaveLength(1)
@@ -131,8 +131,8 @@ describe('two real PoE 2 nights', () => {
     expect(two.died).toEqual([])
   })
 
-  // Session story counts logbook runs as maps (Guy's pick B, session-story/logbook-runs.ts).
-  it('Session story: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
+  // Sessions counts logbook runs as maps (Guy's pick B, session-story/logbook-runs.ts).
+  it('Sessions: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
     const { done, open } = story(night(1))
     expect(done).toEqual([])
     const s = summarize(open!)
@@ -151,7 +151,7 @@ describe('two real PoE 2 nights', () => {
     expect(Math.round(s.mapMs / 60_000)).toBe(314)
   })
 
-  it('Session story: the boss evening is two nights, Grimhaven once, the fights outside maps', () => {
+  it('Sessions: the boss evening is two nights, Grimhaven once, the fights outside maps', () => {
     const { done, open } = story(night(2))
     expect(done).toHaveLength(1)
     const first = summarize(done[0])
@@ -181,9 +181,9 @@ describe('two real PoE 2 nights', () => {
     expect(usualMapMs([rec('ExpeditionLogBook_Tundra:9', 30), ...maps])).toBe(7 * 60_000)
   })
 
-  it("Session story's map toast: waystone tiers from the area level", () => {
+  it("Map history: waystone tiers from the area level", () => {
     const finished: MapRecord[] = []
-    const log = new MapLog({ onLeave: () => {}, onDone: r => finished.push({ ...r }) })
+    const log = new MapLog(r => finished.push({ ...r }))
     for (const line of night(2)) log.feed(line, 0)
     expect(finished.slice(0, 5).map(m => [m.name, tierText(m.areaLevel)])).toEqual([
       ['Vaal City', 'T11'], ['Necropolis', 'T11'], ['Ornate Chambers', 'T11'], ['Steppe', 'T11'], ['Grimhaven', 'T12']

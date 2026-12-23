@@ -36,9 +36,9 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     expect(found('Gilded runes').includes('runeshape-scan')).toBe(game === 'poe2')
   })
 
-  it('finds the death recap on the Map mods page', async () => {
+  it('finds the death recap on the Sessions page', async () => {
     shell.query = 'death recap'
-    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(true)
+    expect(shell.results.map((r: any) => r.page.id)).toEqual(['farming'])
   })
 
   it('Ctrl+Space offers none of them', async () => {

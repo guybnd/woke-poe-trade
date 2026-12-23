@@ -53,7 +53,6 @@ Small icons that open when they matter: trades, league mechanics, campaign, chal
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#campaign"><img src="docs/public/f/campaign-1.webp" width="49%" alt="Campaign card with the zone and next steps"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab"><img src="docs/public/f/lab-1.webp" width="49%" alt="Today's labyrinth layout in a card"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#drop-counter"><img src="docs/public/f/drop-counter-1.webp" width="49%" alt="Drop counter card with drop counts and maps run"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#death-recap"><img src="docs/public/f/death-recap-1.webp" width="49%" alt="Death recap card with the map's mods"></a>
 </p>
 
 ### Regex
@@ -77,13 +76,11 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Economy | Soul cores | Which skill gems pay most with each Soul Core |
 | Economy | Drop counter | A tally of the drops you choose, and maps run |
 | Economy | Stacked decks | Cards from the Stacked Decks you open: profit, big hits and luck |
-| Economy | Session analytics | Profit per map, strategy and hour over time |
+| Economy | Sessions | Your play sessions and every map you ran: profit, time, deaths and what killed you |
 | Economy | Wickerman (3.30) | Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one |
 | Economy | Scrying | Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs |
 | Economy | Boss runs | Profit per boss kill |
 | Mapping | Map mods | Danger strip on price check, and map regex |
-| Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
-| Mapping | Death recap | Where you died, and the mods of maps you checked |
 | Mapping | Expedition Solver | PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
 | Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |

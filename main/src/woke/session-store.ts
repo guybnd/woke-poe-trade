@@ -1,5 +1,5 @@
 // Farming sessions (with every map run) as files in the app's user data
-// folder, for Session analytics. Kept out of config.json so a league of maps
+// folder, for Sessions. Kept out of config.json so a league of maps
 // doesn't slow down every settings save.
 //
 // Layout: <userData>/woke-sessions/<league>/<session id>.json

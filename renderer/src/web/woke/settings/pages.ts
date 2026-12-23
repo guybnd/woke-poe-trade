@@ -241,10 +241,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
-    description: 'Danger strip for map mods, profiles and weights, and the death recap.',
-    modules: ['map-mods', 'death-recap'],
+    description: 'Danger strip for map mods, profiles and weights.',
+    modules: ['map-mods'],
     widgets: ['woke-map-mods'],
-    find: ['Death recap', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
+    find: ['Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
     aliases: ['map_check.name']
   },
   {
@@ -297,10 +297,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('session-analytics'),
-    description: 'Profit per map and strategy over time, and a card of each play session.',
-    modules: ['session-analytics', 'session-story'],
-    widgets: ['woke-session-analytics', 'woke-session-story'],
-    find: ['Session analytics', 'Session story', 'Map chip', 'Middle of the screen', 'Glance bar', 'Bar shows', 'On the bar']
+    description: 'Your play sessions and every map you ran: profit, time, deaths and what killed you.',
+    modules: ['session-analytics'],
+    widgets: ['woke-session-analytics'],
+    find: ['Session analytics', 'Session story', 'Death recap', 'Map history', 'Not counted as maps']
   },
   {
     id: 'drop-counter',

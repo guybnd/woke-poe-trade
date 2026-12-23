@@ -2,6 +2,7 @@
 import { AppConfig } from '@/web/Config'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { registry } from '@/web/overlay/widget-registry'
+import { ANALYTICS_TYPE } from '../../analytics/types'
 import { MAP_MODS_TYPE } from '../../map-mods/widget'
 import { MODULES, isWidgetTypeOn } from '../../modules'
 import { ICON_TOOL_NAMES, iconFor, parseWidgetTitle } from '../../tab-bar/tools'
@@ -11,7 +12,8 @@ import { bestName, searchNamed } from '../search'
 
 // Old names of tools folded into another: searching one finds the tool now.
 const TOOL_ALIASES: Record<string, string[]> = {
-  [MAP_MODS_TYPE]: ['Map check', 'Map planner']
+  [MAP_MODS_TYPE]: ['Map check', 'Map planner'],
+  [ANALYTICS_TYPE]: ['Session analytics', 'Session story', 'Death recap']
 }
 
 /** Rows found by their name or an alias. */

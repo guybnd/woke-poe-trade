@@ -7,13 +7,13 @@ import type { RateTime, TimeSplit } from './rate-time'
 export const HOUR_MS = 3_600_000
 
 // Less time than this gives no rate (too noisy).
-// Net worth's windows and runs, and the glance bar.
+// Net worth's windows and runs.
 export const MIN_RATE_MS = 10 * 60_000
 // The session card's tiles and the session answers in Ctrl+Space.
 export const MIN_NIGHT_RATE_MS = 15 * 60_000
 // One stash read in Map history.
 export const MIN_READ_RATE_MS = 5 * 60_000
-// Session analytics: more than a minute.
+// Sessions: more than a minute.
 export const MIN_ANALYTICS_RATE_MS = 60_001
 
 // `amount` (chaos, or maps) per hour over `ms`; null under `minMs`.

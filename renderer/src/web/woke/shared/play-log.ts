@@ -1,5 +1,5 @@
 // Where your time went, read from Client.txt line by line: in a map, playing
-// elsewhere, in a hideout or town, or away. Session story's card (story.ts),
+// elsewhere, in a hideout or town, or away. Sessions' card (story.ts),
 // Map history (map-log.ts) and Net worth (net-worth/play-time.ts) all add up
 // these stretches, so a map takes the same minutes in each. Pure: no Vue or IO.
 import { isTownLike, parseLogLine } from '../campaign/log-parse'
@@ -47,7 +47,7 @@ export class PlayLog {
   entered: MapStep | null = null
   private readonly runs: MapRuns
 
-  // `rules`: what counts as a map (Session story counts logbooks too).
+  // `rules`: what counts as a map (Sessions counts logbooks too).
   constructor (rules: MapRunRules = GAME_RULES, resume?: PlayLogResume) {
     const runKey = resume?.current?.runKey ?? null
     this.runs = new MapRuns(resume?.recent, rules, resume?.runs ?? { run: runKey, inRun: runKey != null, sides: [] })

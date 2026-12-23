@@ -1,5 +1,5 @@
 // The one map tracker (shared/map-runs.ts): every tool that counts maps run
-// from Client.txt (Session story, Net worth, Drop counter, Death recap) counts
+// from Client.txt (Sessions, its deaths, Net worth, Drop counter) counts
 // the same maps, on real PoE 1 and PoE 2 logs. Map A, map B, back to A is one
 // run of A (WOKEPOET-658).
 import { afterEach, describe, expect, it } from 'vitest'
@@ -48,7 +48,7 @@ const A_B_A = [
 // Each tool's map count over the same lines.
 function counts (log: string[], poe2 = false) {
   const keys = new Set<string>()
-  const ml = new MapLog({ onLeave: () => {}, onDone: (r) => { if (!isSkippedArea(r.name)) keys.add(r.key) } })
+  const ml = new MapLog((r) => { if (!isSkippedArea(r.name)) keys.add(r.key) })
   for (const l of log) ml.feed(l, 0)
   ml.finish(ml.lastAt)
   const s: { recentMaps?: string[] } = {}
@@ -107,13 +107,13 @@ describe('map runs', () => {
 
   it('map A, map B, back to A counts A once in every tool', () => {
     // Before, only the Drop counter differed: it counted 4 (it kept only the
-    // last map). Session story saves A's second visit into A's record.
+    // last map). Sessions saves A's second visit into A's record.
     expect(counts(A_B_A)).toEqual({ sessionStory: 3, netWorth: 3, dropCounter: 3, deathRecap: 3 })
   })
 
-  // Session story also counts Expedition logbook runs (Guy's pick B, 2026-12-02,
+  // Sessions also counts Expedition logbook runs (Guy's pick B, 2026-12-02,
   // session-story/logbook-runs.ts): 11 logbook runs that first night, 2 the second.
-  it('every tool counts the same maps in two real PoE 2 nights, Session story its logbook runs too', () => {
+  it('every tool counts the same maps in two real PoE 2 nights, Sessions its logbook runs too', () => {
     Data.useGameData('poe2')
     useAreaRules(poe2AreaRules(AREAS))
     useLogReader(poe2LogEvent)

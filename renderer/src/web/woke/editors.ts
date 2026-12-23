@@ -10,7 +10,7 @@ import { RUN_TIMER_TYPE } from './campaign/run-timer'
 import { ATLAS_TYPE } from './atlas/widget'
 import { LAB_TYPE } from './lab/lab'
 import { CHALLENGES_TYPE } from './challenges/widget'
-import { SESSION_STORY_TYPE } from './session-story/widget'
+import { ANALYTICS_TYPE } from './analytics/types'
 import { DROP_COUNTER_TYPE } from './drop-counter/drop-counter'
 import { STACKED_DECKS_TYPE } from './stacked-decks/deck'
 import { MECHANICS_TYPE } from './mechanics/widget'
@@ -33,7 +33,7 @@ const RunTimerEditor = defineAsyncComponent(() => import('./campaign/run-timer-e
 const AtlasEditor = defineAsyncComponent(() => import('./atlas/atlas-editor.vue'))
 const LabEditor = defineAsyncComponent(() => import('./lab/lab-editor.vue'))
 const ChallengesEditor = defineAsyncComponent(() => import('./challenges/challenges-editor.vue'))
-const SessionStoryEditor = defineAsyncComponent(() => import('./session-story/session-story-editor.vue'))
+const SessionsEditor = defineAsyncComponent(() => import('./analytics/sessions-editor.vue'))
 const DropCounterEditor = defineAsyncComponent(() => import('./drop-counter/drop-counter-editor.vue'))
 const StackedDecksEditor = defineAsyncComponent(() => import('./stacked-decks/stacked-decks-editor.vue'))
 const MechanicsEditor = defineAsyncComponent(() => import('./mechanics/mechanics-editor.vue'))
@@ -63,7 +63,7 @@ const editors: Record<string, Component> = {
   [RUNESHAPE_SCAN_TYPE]: RuneshapeScanEditor,
   [MECHANICS_TYPE]: MechanicsEditor,
   [LOOT_FILTER_TYPE]: LootFilterEditor,
-  [SESSION_STORY_TYPE]: SessionStoryEditor,
+  [ANALYTICS_TYPE]: SessionsEditor,
   [DROP_COUNTER_TYPE]: DropCounterEditor,
   [STACKED_DECKS_TYPE]: StackedDecksEditor,
   [TRADE_TYPE]: TradeEditor,

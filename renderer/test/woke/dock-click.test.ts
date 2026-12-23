@@ -42,10 +42,10 @@ describe('the loot filter card button', () => {
 })
 
 describe("a dock-only tool's Settings page", () => {
-  const name = (wmType: string) => ({ 'woke-session-story': 'Session story', 'woke-campaign': 'Campaign' } as Record<string, string>)[wmType] ?? wmType
+  const name = (wmType: string) => ({ 'woke-session-analytics': 'Sessions', 'woke-campaign': 'Campaign' } as Record<string, string>)[wmType] ?? wmType
 
   it("is the tool's own page, as the rail and What's new open it", () => {
-    expect(moduleSettingsPage('woke-session-story', name)).toBe('Session story')
+    expect(moduleSettingsPage('woke-session-analytics', name)).toBe('Sessions')
     expect(moduleSettingsPage('woke-campaign', name)).toBe('Campaign & run timer')
   })
 })

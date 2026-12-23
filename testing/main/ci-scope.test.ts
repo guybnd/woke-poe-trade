@@ -97,7 +97,7 @@ describe('a pull request', () => {
 
   it('a parser change runs the specs that copy items', () => {
     const r = scope(['renderer/src/parser/Parser.ts'])
-    for (const s of ['loot-filter-weights.spec.ts', 'death-recap.spec.ts', 'map-mods-tabs.spec.ts', 'text-size.spec.ts']) expect(r.e2e).toContain(s)
+    for (const s of ['loot-filter-weights.spec.ts', 'sessions-deaths.spec.ts', 'map-mods-tabs.spec.ts', 'text-size.spec.ts']) expect(r.e2e).toContain(s)
   })
 
   it('PoE 2-only files the map does not list run the PoE 2 specs, not everything', () => {

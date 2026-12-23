@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { compareRows, emptyRun, runPerHour, runTotals } from '@/web/woke/net-worth/runs'
 import { emptyMarks, feedMarks, playRate } from '@/web/woke/net-worth/play-time'
-import { perHourOf } from '@/web/woke/session-story/glance-fields'
 import { nightTiles } from '@/web/woke/session-story/night-tiles'
 import { perHour } from '@/web/woke/analytics/stats'
 import { incomeRows } from '@/web/woke/session-story/income'
@@ -27,12 +26,6 @@ describe('per hour needs enough time', () => {
     expect(rate(10 * MIN - 1000)).toBeNull()
   })
 
-  it('the glance bar: 10 min, and none without a profit', () => {
-    expect(perHourOf(100, 10 * MIN)).toBe(600)
-    expect(perHourOf(100, 10 * MIN - 1)).toBeNull()
-    expect(perHourOf(null, 60 * MIN)).toBeNull()
-  })
-
   it('the session card: 15 min, per hour and maps per hour', () => {
     const s = { maps: [{ name: 'Strand', level: 83, enteredAt: 0, mapMs: 9 * MIN, otherMs: 0, deaths: 0 }], mapMs: 9 * MIN, otherMs: 0, hubMs: 0, afkMs: 0, longestBreakMs: 0, deathsAt: [] }
     const tile = (hours: number, key: string) => nightTiles(s, 100, hours).find(t => t.key === key)!.value
@@ -42,7 +35,7 @@ describe('per hour needs enough time', () => {
     expect(tile(0.249, 'mapsPerHour')).toBeNull()
   })
 
-  it('Session analytics: over a minute', () => {
+  it('Strategies: over a minute', () => {
     expect(perHour([{ profit: 1, ms: MIN, ts: 0, name: 'Strand' }])).toBeNull()
     expect(perHour([{ profit: 1, ms: MIN + 1, ts: 0, name: 'Strand' }])).toBeCloseTo(60, 1)
   })

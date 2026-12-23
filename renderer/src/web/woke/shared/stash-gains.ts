@@ -1,7 +1,7 @@
-// Stash gains for other modules (farming, session analytics, boss runs):
+// Stash gains for other modules (farming, sessions, boss runs):
 // session profit from what actually landed in the stash, not typed-in loot.
 // Empty unless the personal stash reader is on and has read twice.
-// Shared, not Net worth's own: Session story reads them for a night's profit.
+// Shared, not Net worth's own: Sessions reads them for a night's profit.
 import { hostRequest } from './host'
 import { netWorthDocs } from './net-worth-docs'
 import { gainsBetween } from './stash-gain'

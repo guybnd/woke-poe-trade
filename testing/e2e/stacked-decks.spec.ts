@@ -1,8 +1,8 @@
 // Stacked decks: cards from Client.txt counted into a session on the dock
-// card, a big-hit popup, the session saved to Session analytics once it goes
+// card, a big-hit popup, the session saved to Sessions once it goes
 // quiet, and the price check's open-or-sell chip.
 import type { Page } from '@playwright/test'
-import { test, expect, fixtureText } from './harness'
+import { test, expect, fixtureText, openWindow } from './harness'
 
 const TYPE = 'woke-stacked-decks'
 const DENSE = '**/poe.ninja/poe1/api/economy/current/dense/overviews*'
@@ -151,20 +151,20 @@ test("a card poe.ninja priced on one day only doesn't count, or pop up as a big 
   await expect(page.locator('[data-deck="big-hit"]')).toHaveCount(0)
 })
 
-test('a quiet session is saved and shows in Session analytics', async ({ overlay, page }) => {
+test('a quiet session is saved and shows in Sessions', async ({ overlay, page }) => {
   await routePrices(page)
   const longAgo = Date.now() - 20 * 60_000
   await overlay.boot({
     overlayActive: true,
-    // Session analytics reads in the app's unit (its own orb toggle went): Divines here.
+    // Sessions reads in the app's unit (its own orb toggle went): Divines here.
     patch: (config: any) => {
       config.woke = { ...(config.woke ?? {}), priceUnit: { poe1: 'div' } }
+      openWindow('woke-session-analytics')(config)
       return tracker({
         seenUntil: longAgo,
         session: { id: 'deck-e2e', league: 'Testleague', startedAt: longAgo - 60_000, lastAt: longAgo, draws: ['The Apothecary', 'Rain of Chaos', 'Rain of Chaos'], deckChaos: 3, divine: 180 }
       })(config)
-    },
-    widgets: [{ wmType: 'woke-session-analytics', wmWants: 'show' }]
+    }
   })
   // Over 15 minutes since its last card: saved, and the session is cleared.
   await expect.poll(() => overlay.savedWidget(TYPE)?.session, { timeout: 15_000 }).toBeNull()

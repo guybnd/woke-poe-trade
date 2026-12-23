@@ -1,6 +1,6 @@
-// Session analytics' Map history: maps under a day header with their time,
+// Sessions' Map history: maps under a day header with their time,
 // the range named in the summary, and each row's map tooltip on hover.
-import { test, expect } from './harness'
+import { test, expect, openWindow } from './harness'
 import { enter as poe2Enter, poe2League } from './poe2-world'
 
 // It counts the league's maps, so none another file's tests ran on the same fake app.
@@ -20,7 +20,7 @@ test('map history groups maps by day, names its range and shows the map on hover
   // Only minutes apart; a test started just after midnight would split them over two days.
   test.skip(new Date().getHours() === 0 && new Date().getMinutes() < 20, 'too close to midnight')
   await overlay.boot({
-    widgets: [{ wmType: 'woke-session-analytics', wmWants: 'show' as const }],
+    patch: openWindow('woke-session-analytics'),
     overlayActive: true
   })
   await overlay.log([
@@ -73,8 +73,7 @@ test('PoE 2: map history lists waystone maps under the four summary cells', asyn
   test.skip(new Date().getHours() === 0 && new Date().getMinutes() < 20, 'too close to midnight')
   await overlay.boot({
     game: 'poe2',
-    patch: poe2League,
-    widgets: [{ wmType: 'woke-session-analytics', wmWants: 'show' as const }],
+    patch: c => { poe2League(c); openWindow('woke-session-analytics')(c) },
     overlayActive: true
   })
   const ago = (min: number) => new Date(Date.now() - min * 60_000)

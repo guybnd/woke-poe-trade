@@ -30,7 +30,7 @@ describe('Ctrl+Space maps card', () => {
     ])
   })
 
-  it('offers no Map history buttons while Session analytics is off', () => {
+  it('offers no Map history buttons while Sessions is off', () => {
     const [card] = mapsLookup([map('Fortress', 2000)])('maps', ctx)
     expect(card.actions).toEqual([])
     expect(card.sections[0].rows!.every(r => r.action == null)).toBe(true)
@@ -42,6 +42,6 @@ describe('Ctrl+Space maps card', () => {
     // A night of bosses only: no average map, no maps per hour.
     expect(rows({ otherMs: 3_600_000, hubMs: 600_000 })).not.toContain('Average map')
     expect(rows({ otherMs: 3_600_000, hubMs: 600_000 })).not.toContain('Maps per hour')
-    expect(sessionStoryLookup(null, night)('tonight', { ...ctx, tools: new Set(['woke-session-analytics']) })[0].actions).toEqual([{ label: 'Open Session analytics', open: { tool: 'woke-session-analytics', id: 'history' } }])
+    expect(sessionStoryLookup(null, night)('tonight', { ...ctx, tools: new Set(['woke-session-analytics']) })[0].actions).toEqual([{ label: 'Open Sessions', open: { tool: 'woke-session-analytics', id: 'history' } }])
   })
 })

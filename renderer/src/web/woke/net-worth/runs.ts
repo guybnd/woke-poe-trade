@@ -539,9 +539,9 @@ export function mapsIn (run: Run, maps: ReadonlyArray<{ enteredAt: number, leftA
   return maps.filter(m => m.leftAt > run.startAt && m.enteredAt <= end).length
 }
 
-// A run's maps from both places that know them: Session story's map history
+// A run's maps from both places that know them: Sessions' map history
 // (`history`, null: not read) and Client.txt itself (`log`, null: not read).
-// The larger: history is empty with Session story off, and Client.txt may no
+// The larger: history is empty with Sessions off, and Client.txt may no
 // longer cover an old run.
 export function runMapCount (history: number | null, log: number | null | undefined): number | null {
   if (history == null && log == null) return null
@@ -604,9 +604,6 @@ export interface RunGlance {
   faustusChaos?: number
   // The biggest single drop, for "without top drop" and the small-sample note.
   top?: TopDrop
-  // When the newest map in `maps` was entered (the glance bar counts the
-  // maps logged after it; a map is logged only once the next one starts).
-  lastMapAt?: number
 }
 
 // Past runs by strategy (compareRows grouped), saved small for Ctrl+Space.

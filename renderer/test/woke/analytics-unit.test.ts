@@ -1,10 +1,10 @@
-// Session analytics follows the app's one price unit (pick a1 B): a fresh
+// Sessions follows the app's one price unit (pick a1 B): a fresh
 // profile reads in each game's default unit, and Divines when picked.
 import { describe, expect, it } from 'vitest'
 import { analyticsUnit } from '@/web/woke/analytics/analytics-unit'
 import { priceUnitFor, setPriceUnitFor } from '@/web/woke/ui/price-unit'
 
-describe('Session analytics unit', () => {
+describe('Sessions unit', () => {
   it('PoE 1 fresh profile reads in chaos, the shared default', () => {
     expect(analyticsUnit(priceUnitFor({}, 'poe1'))).toBe('chaos')
   })
