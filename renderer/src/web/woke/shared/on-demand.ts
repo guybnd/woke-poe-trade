@@ -1,4 +1,4 @@
-// Trade searches you ask for with a click (a gem version, a Harvest swap), and
+// Trade searches you ask for with a click (Forbidden jewels, timeless jewels), and
 // the Boss runs / Search quotes (trade-quotes.ts): one lane, so only one runs
 // at a time and they never pile onto the rate limit together, and answers kept
 // by request for a while, so asking again, or the same item again, costs

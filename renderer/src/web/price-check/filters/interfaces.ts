@@ -257,16 +257,6 @@ export interface StatFilter {
   inTotal?: true
   // woke: a fractured item's fractured mod row, leading the list.
   fracLead?: true
-  // woke: a Harvest swap pick (harvest-swap/useSwap.ts): the row searches the mod
-  // as these keys' mods too. `tradeId` and `roll` are the row's own, to put back.
-  swapPick?: {
-    mode: string
-    /** The item's own key's word ("Lightning"), replaced in the row's text. */
-    own: string
-    keys: Array<{ label: string, ref: string }>
-    tradeId: string[]
-    roll?: { min: number | '' | undefined, max: number | '' | undefined }
-  }
   /** woke (PoE 2): a desecrated, crafted or rune row: its own look and a hover saying so. */
   origin?: 'desecrated' | 'crafted' | 'rune'
   /** woke: not one of the item's mods (FiltersBlock.vue): its numbers, a

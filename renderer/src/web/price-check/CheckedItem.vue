@@ -108,17 +108,9 @@
       <trade-links v-if="tradeAPI === 'trade'"
         :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats)" />
     </div>
-    <!-- woke: the Flip tab, only for items with a mod a swap can change. It searches only on a click. -->
-    <!-- woke: the picked tab sits a few px higher by design, which the layout gate's row check can read as a wrap. -->
-    <w-tabs v-if="showFlipTab" class="mt-2" data-layout-ok="two tabs; the picked one is raised by design, never wrapped"
-      :model-value="swap.view.value"
-      :options="[{ value: 'results', label: 'Results' }, { value: 'flip', label: 'Flip', count: swap.candidates.value.length }]"
-      @update:model-value="v => { swap.view.value = v as 'results' | 'flip' }" />
-    <woke-swap-flip v-if="showFlipTab && swap.view.value === 'flip'" :swap="swap" />
     <!-- woke: shows the last search until the next one, however the filters change meanwhile. -->
     <trade-listing
       v-if="tradeAPI === 'trade' && searched && !exchangeView"
-      v-show="!(showFlipTab && swap.view.value === 'flip')"
       ref="tradeService"
       :filters="searched.filters"
       :stats="searched.stats"
@@ -177,7 +169,6 @@ import StackValue from './expected-value/StackValue.vue'
 import WokeRollPresets from '@/web/woke/price-insight/RollPresets.vue'
 import WokeFilterVerdictChip from '@/web/woke/loot-filter/FilterVerdictChip.vue'
 import FilterName from './filters/FilterName.vue'
-import { provideSwap } from '@/web/woke/harvest-swap/useSwap'
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 import { applyConquestPick, conquestPick } from '@/web/woke/related-family/conquest-pick'
 import { applyTickPrefs } from '@/web/woke/price-insight/tick-prefs'
@@ -185,7 +176,6 @@ import { applyMagicBase } from '@/web/woke/price-insight/magic-base'
 import { implicitTable } from '@/web/woke/price-insight/eldritch-listing'
 import { refillEldritchRows } from '@/web/woke/price-insight/eldritch-refill'
 import { provideCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
-import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
 import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
 import { isPoe2Data } from '@/assets/data'
@@ -220,8 +210,6 @@ export default defineComponent({
     WokePoe2ExpeditionStrip: lazyPart(() => import('@/web/woke/map-mods/poe2/Poe2ExpeditionStrip.vue')),
     WokeListedPriceBar: lazyPart(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
     WokeValdoStrip: lazyPart(() => import('@/web/woke/valdo/ValdoStrip.vue')),
-    // Loads when the Flip tab is first opened.
-    WokeSwapFlip: lazyPart(() => import('@/web/woke/harvest-swap/SwapFlip.vue')),
     WokeGemVersions: lazyPart(() => import('@/web/woke/gem-versions/GemVersions.vue')),
     WokeVaalChip: lazyPart(() => import('@/web/woke/gem-versions/VaalChip.vue')),
     WokeImbueChip: lazyPart(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
@@ -232,7 +220,6 @@ export default defineComponent({
     WokeNightmareStrip: lazyPart(() => import('@/web/woke/boss-runs/NightmareStrip.vue')),
     // The poe.ninja verdict before an exchange search (WOKEPOET-479).
     WokeNinjaVerdict: lazyPart(() => import('@/web/woke/price-insight/NinjaVerdict.vue')),
-    WTabs,
     // woke: chips for a few kinds of item load with their first check (the startup JS budget).
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
@@ -564,9 +551,6 @@ export default defineComponent({
       if (ninjaChaos.value == null) doSearch.value = true
     })
 
-    // woke: swappable mods (harvest-swap/). Made after the presets exist.
-    const swap = provideSwap(computed(() => props.item), itemFilters, itemStats, computed(() => tradeAPI.value === 'trade'))
-    const showFlipTab = computed(() => swap.candidates.value.length > 0)
     // woke: the Q tag on rows a catalyst raised.
     provideCatalystFilter(itemStats)
     // woke: the stat rows' right-click menu.
@@ -751,8 +735,6 @@ export default defineComponent({
       poeKit,
       poeKitFailed,
       reloadPage,
-      swap,
-      showFlipTab,
       verdictSlot,
       ninjaSlot,
       chartSlot,

@@ -1,5 +1,5 @@
-// A mod row's hover tooltip outside the price check (map mods, Valdo, deaths,
-// Harvest swaps): the mod's whole text in the game tooltip's card, with a dim
+// A mod row's hover tooltip outside the price check (map mods, Valdo,
+// deaths): the mod's whole text in the game tooltip's card, with a dim
 // line or two under it (its rating, what a click does). The price check's own
 // rows have their tier ladder instead (price-insight/mod-tip-hover.ts).
 //

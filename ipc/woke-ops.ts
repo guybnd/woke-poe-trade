@@ -153,7 +153,7 @@ export interface WokeTradeUsage {
   // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
   // By tool: price checks, the stash sync, anything else (Net worth's
-  // Faustus read, Forbidden jewels, harvest swaps...).
+  // Faustus read, Forbidden jewels...).
   byTool: Record<'price-check' | 'stash-sync' | 'other', WokeTradeCalls>
   // By item type, most calls first: the stash sync's category key
   // ('gem', 'currency'...) or the price check's item type ("Rare belts").

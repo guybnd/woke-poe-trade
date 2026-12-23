@@ -10,7 +10,7 @@ import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { ItemCategory } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
-import { listingExplicitStats, listingStatValue, pickStatColumns } from '@/web/woke/price-insight/stat-columns'
+import { listingStatValue, pickStatColumns } from '@/web/woke/price-insight/stat-columns'
 
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ leagueId: 'Mercenaries', woke: { poe2: { leagueId: 'Conquerors of Wraeclast' } } }) }))
 afterAll(() => { useGameReader(null); Data.useGameData('poe1') })
@@ -60,6 +60,5 @@ Your other Modifiers to Rarity of Items found do not apply
       explicitMods: ['66% increased Rarity of Items found\nYour other Modifiers to Rarity of Items found do not apply', '-22% to all Elemental Resistances']
     }
     expect(listingStatValue(listing, column, item.category)).toBe(66)
-    expect(listingExplicitStats(listing, item.category).map(s => s.ref)).toContain(rarity.statRef)
   })
 })

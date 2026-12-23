@@ -74,7 +74,7 @@ export function compareToSearched (
     changed.push(i)
     return reverted(row, old)
   })
-  // Anything else that differs (another filter, a group, a swap pick) needs a search.
+  // Anything else that differs (another filter, a group) needs a search.
   if (!changed.length || query(filters, hybrid) !== searchedQuery) return STALE
 
   const checks: LocalCheck[] = []
@@ -102,7 +102,7 @@ export function compareToSearched (
     // Read only from the trade site's pseudo line, which a listing may not carry: search again.
     if (column.source.kind === 'mod' && column.source.pseudoId) return STALE
     // Several ids are searched as "any one of them" at the range; a column adds them up.
-    if (column.source.kind === 'mod' && !column.source.labels && row.tradeId.length > 1) return STALE
+    if (column.source.kind === 'mod' && row.tradeId.length > 1) return STALE
     // Newly ticked: if the search ignores its number ({empty} ids), only having the stat counts.
     const numberSent = !old.disabled ||
       query(filters, stats.map((r, j) => j === i ? { ...row, roll: { ...row.roll!, min: undefined, max: undefined } } : r)) !== live

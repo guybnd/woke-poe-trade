@@ -10,7 +10,7 @@ export const HEADLINES = [
     line: 'One key searches the trade site for the item under your cursor and shows today\'s listings beside it.',
     subs: [
       ['Enhanced Price check', ['price-check', 'instant-price', 'stat-header', 'pseudo', 'pin-check']],
-      ['Shape the search', ['add-mod', 'open-affixes', 'mod-menu', 'level-chip', 'sockets', 'rarity-chip', 'catalyst', 'harvest-swap', 'eldritch', 'rune-chips']],
+      ['Shape the search', ['add-mod', 'open-affixes', 'mod-menu', 'level-chip', 'sockets', 'rarity-chip', 'catalyst', 'eldritch', 'rune-chips']],
       ['Read the listings', ['listing-tooltip', 'sellers', 'local-filter', 'price-history']]
     ] },
   { id: 'lookup', step: 'tink', name: 'Look anything up',
@@ -185,8 +185,6 @@ export const FEATURES = [
   { id: 'catalyst', name: 'Catalyst quality included',
     poe1: 'On a ring, amulet or belt with a catalyst, the slider marks the part of a roll only catalysed items reach, and says so when your minimum is in it.',
     poe2: 'On a ring or amulet with a catalyst, the slider marks the part of a roll only catalysed items reach, and says so when your minimum is in it.' },
-  { id: 'harvest-swap', name: 'Harvest resistance swaps',
-    poe1: 'Search a resistance as another element that Harvest can change it to, with the Lifeforce the swap costs.' },
   { id: 'eldritch', name: 'Eldritch implicits',
     poe1: 'Searing Exarch and Eater of Worlds implicits keep their tier names, and can be searched at that tier or better.' },
   { id: 'rune-chips', name: 'Socketed runes',

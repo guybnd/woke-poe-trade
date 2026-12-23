@@ -36,7 +36,6 @@
  "catalyst-1": {"from": "defaults/catalyst-slider--poe-catalyst-slider", "crop": "check"},
  "catalyst-2": {"from": "defaults/landing-scenes--poe2-catalyst-slider", "crop": "check", "maxHeight": 676},
  "cluster-1": {"from": "defaults/cluster-type--cluster-type-open-poe", "crop": "check"},
- "harvest-swap-1": {"from": "defaults/harvest-swap--harvest-swap-pick-results", "crop": "check"},
  "imbue-1": {"from": "defaults/imbue-chip--imbue-card", "crop": "check+"},
  "vaal-it-1": {"from": "defaults/landing--hl-ans-vaal", "crop": [660, 0, 600, 500], "css": "no results"},
  "gem-versions-1": {"from": "defaults/landing--hl-pc-versions", "crop": "check", "maxHeight": 594},

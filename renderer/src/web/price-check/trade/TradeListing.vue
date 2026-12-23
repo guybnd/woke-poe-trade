@@ -221,7 +221,7 @@
               <td v-if="showSockets && showColours" class="px-2 whitespace-nowrap w-pc-sockets" :title="socketSummary(row.lead.listedItem?.sockets).text"><span class="w-pc-sdots"><i v-for="(d, i) of socketDots(row.lead.listedItem?.sockets)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
               <td v-else-if="showSockets" class="px-2 whitespace-nowrap w-pc-sockets" :class="socketSummary(row.lead.listedItem?.sockets).tone">{{ socketSummary(row.lead.listedItem?.sockets).text }}</td>
               <td v-if="showRunes" class="px-2 whitespace-nowrap w-pc-sockets"><span class="w-pc-runes"><template v-for="(r, i) of runeSlots(row.lead.listedItem)" :key="i"><img v-if="r.name && r.icon" :src="r.icon" alt="" :title="r.name" class="w-pc-rune"><i v-else-if="r.name" :title="r.name" class="w-pc-rune-full" /><i v-else class="w-pc-rune-empty" title="Empty socket" /></template></span></td>
-              <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="toneClass(row.lead, col)" :style="toneStyle(row.lead, col)">{{ formatStatValue(statValue(row.lead, col), col) }}<span v-if="statLabel(row.lead, col)" class="w-pc-stat-key">{{ statLabel(row.lead, col) }}</span></td>
+              <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="toneClass(row.lead, col)" :style="toneStyle(row.lead, col)">{{ formatStatValue(statValue(row.lead, col), col) }}</td>
               <td v-if="hiddenColumns.length" />
               <td v-if="showSeller" class="px-2 whitespace-nowrap">
                 <span v-if="row.lead.isMine" class="w-pc-you">{{ t('You') }}</span>
@@ -368,10 +368,9 @@ import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-i
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
 import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
-import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
+import { pickAllColumns, listingStatValue, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
 import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, currencyCoins, currencySteps, currencyWhat, type CurrencyView } from '@/web/woke/price-insight/price-currency'
-import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
@@ -752,10 +751,6 @@ export default defineComponent({
     // A tooltip must not outlive the listings it came from.
     onUnmounted(hideTip)
     watch(searchResult, () => { hideTip() })
-
-    // woke: a swap pick's search prices the Flip tab from these same listings.
-    const swap = useSwap()
-    if (swap) watch(groupedResults, (list) => { swap.resultsChanged(list, props.stats) })
 
     // woke: the insight reads the same listings, nothing extra is requested
     // woke: tighter ranges hide what no longer fits; the verdict reads what's left.
@@ -1403,7 +1398,6 @@ export default defineComponent({
       hiddenColumns,
       statValue,
       formatStatValue,
-      statLabel: (listing: PricingResult, col: StatColumn) => listingStatLabel(listing.listedItem, col, props.item.category),
       toneClass (listing: PricingResult, col: StatColumn) {
         const tone = statTone(statValue(listing, col), col)
         return tone ? `w-pc-stat-${tone.dir}` : undefined
