@@ -21,7 +21,7 @@ import { POE2_READER } from '@/parser/poe2/steps'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { compareToSearched } from '@/web/woke/price-insight/local-filter'
-import { pickStatColumns, listingStatValue } from '@/web/woke/price-insight/stat-columns'
+import { formatStatValue, pickStatColumns, listingStatValue } from '@/web/woke/price-insight/stat-columns'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
@@ -84,5 +84,39 @@ describe('PoE 2 property columns on real listings', () => {
   it('a waystone shows the Pack column on a default search', () => {
     const { preset } = presetOf('poe2/RareMap.txt')
     expect(pickStatColumns(preset.stats).find(c => c.label === 'Pack')?.yours).toBe(34)
+  })
+
+  // Guy's pick, 23 Dec 2026: a column for each waystone number that is ticked.
+  const row = (name: string, preset: ReturnType<typeof presetOf>['preset'], item: ReturnType<typeof presetOf>['item']) => {
+    const l = LISTINGS.find(x => x.name === name)!
+    return pickStatColumns(preset.stats).map(c => `${c.label} ${formatStatValue(listingStatValue(l, c, item.category), c)}`)
+  }
+  it('a waystone shows Rarity, Pack and Drop Chance by default', () => {
+    const { item, preset } = presetOf('poe2/RareWaystoneT15Corrupted.txt')
+    expect(pickStatColumns(preset.stats).map(c => [c.label, c.yours])).toEqual([['Rarity', 56], ['Pack', 15], ['Drop', 125]])
+    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95'])
+  })
+  it('Monster Rarity, Monster Effectiveness and Revives get theirs when ticked', () => {
+    const { item, preset } = presetOf('poe2/RareWaystoneT15Corrupted.txt')
+    for (const f of preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false
+    expect(row('Secluded Choice', preset, item)).toEqual(['Rarity 27', 'Pack 17', 'Drop 95', 'Rares 19', 'Effect 16'])
+    // A listing without Monster Rarity: the usual empty mark.
+    expect(row('Mystic Control', preset, item)).toEqual(['Rarity 39', 'Pack 7', 'Drop 85', 'Rares –', 'Effect 26'])
+    // This copy has Revives, and the older "Rare Monsters" wording.
+    const old = presetOf('poe2/RareMap.txt')
+    for (const f of old.preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false
+    expect(pickStatColumns(old.preset.stats).find(c => c.label === 'Revive')?.yours).toBe(2)
+    expect(row('Secluded Choice', old.preset, old.item)).toEqual(expect.arrayContaining(['Drop 95', 'Rares 19', 'Revive 0']))
+  })
+})
+
+describe('a PoE 1 map keeps its own columns', () => {
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  it('shows its numbers, none of the waystone ones', () => {
+    const { preset } = presetOf('items/map-nightmare-330.txt')
+    for (const f of preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false
+    const labels = pickStatColumns(preset.stats).map(c => c.label)
+    expect(labels).toEqual(expect.arrayContaining(['Rarity', 'Pack', 'Atlas']))
+    for (const l of ['Drop', 'Rares', 'Effect', 'Revive']) expect(labels).not.toContain(l)
   })
 })

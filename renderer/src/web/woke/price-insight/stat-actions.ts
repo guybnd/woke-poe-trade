@@ -247,7 +247,10 @@ export function provideStatActions (
       else s.meta.disabled = true
     }
     f.disabled = false
-    if (filters) for (const l of lookupsOf(filters.value)) l.disabled = true
+    if (!filters) return
+    for (const l of lookupsOf(filters.value)) l.disabled = true
+    // Mods added with Add a mod stay in the list, unticked (Guy's pick 2026-12-23).
+    for (const m of filters.value.addedMods ?? []) m.disabled = true
   }
 
   // PoE 2's rune and soul core lines too (Guy's pick 2026-12-19): "Not" on the trade site's Augment line.

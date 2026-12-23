@@ -77,7 +77,14 @@ export function searchBase (ticked: readonly RareMod[], pool: RarePool): string 
   return pool.alsoRolls ? undefined : onlyJewel(ticked, pool)?.base
 }
 
-/** Ticked mods that no single jewel can carry together. */
+/** The ticked mods every result has: the Musts, and the Wants too when Count
+ *  needs them all. */
+export function mustMatch<T extends { must?: boolean }> (ticked: readonly T[], mode: RareMode, need: number): T[] {
+  const wants = ticked.filter(m => !m.must).length
+  return mode === 'count' && need >= wants ? [...ticked] : ticked.filter(m => m.must)
+}
+
+/** Mods that no single jewel can carry together. */
 export function noJewelFits (ticked: readonly RareMod[], pool: RarePool): boolean {
   // Diamond rolls every column.
   if (pool.alsoRolls) return false

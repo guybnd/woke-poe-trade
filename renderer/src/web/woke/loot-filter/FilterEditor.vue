@@ -372,7 +372,7 @@
         </Teleport>
         <span class="text-xs grow w-trunc" :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
           <template v-if="store.error.value">{{ store.error.value }}</template>
-          <template v-else-if="noAppDone"><span data-filter-noapp-saved>Saved <span class="w-num">{{ noAppDone.name }}</span>{{ noAppDone.level != null ? `, ${LEVEL_NAMES[noAppDone.level]}` : '' }}</span></template>
+          <template v-else-if="noAppDone"><span data-filter-noapp-saved>Saved <span class="w-num">{{ noAppDone.name }}</span>{{ noAppDone.level != null ? `, ${LEVEL_NAMES[noAppDone.level]}` : '' }}{{ noAppDone.leagueStart ? ' · League start: not included' : '' }}</span></template>
           <template v-else>
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
@@ -1664,10 +1664,10 @@ function openFolder () {
 // The "i" beside No-app copy (Guy 2026-12-01: "what does it actually mean").
 const NO_APP_HELP = `A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.
 - Keeps your changes, build rules and the safety net at today's prices.
-- Pick its Strictness as you save it: yours, or looser for weeks off as prices drift.
+- Pick its Strictness as you save it: yours, or looser for weeks off as prices drift. League start's looser rules aren't in it.
 - Leaves out price moves that hid or lowered an item: those go stale first.
 - Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.`
-const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean } | null>(null)
+const noAppDone = shallowRef<{ name: string, level: number | null, created: boolean, leagueStart: boolean } | null>(null)
 let noAppTimer: ReturnType<typeof setTimeout> | undefined
 // Our own filter: pick the copy's Strictness first (Guy's pick C).
 function pickNoApp (e: MouseEvent) {
