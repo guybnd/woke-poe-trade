@@ -86,7 +86,7 @@ describe('Vestigial unique', () => {
     expect(vest?.info.tags).toContain('Speed')
   })
 
-  it('draws the implicit row in the Vestigial look in PoE mode', () => {
+  it('draws the implicit row in the Vestigial look', () => {
     const item = parseItem(GEOFRI)
     const stats = initUiModFilters(item, { searchStatRange: 10 }).flatMap(f => 'stats' in f ? f.stats : [f])
     const row = stats.find(f => f.tag === FilterTag.Vestigial)!

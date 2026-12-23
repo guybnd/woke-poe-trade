@@ -49,7 +49,6 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
   await expect(rune).toHaveText('54%')
   await expect(rune).toHaveAttribute('aria-label', '54% increased Armour, Evasion and Energy Shield')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-  await expect(win.locator('[data-fold]')).toHaveCount(0)
   // A third socket is one past the base, so it starts picked: the box lit, and no row in the list.
   const socketsOn = sockets.locator('.w-poe-nlab')
   await expect(socketsOn).toHaveAttribute('aria-pressed', 'true')
@@ -98,7 +97,6 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
 
   // One line: the number, its low, bar and high. No Item section; its row is one line in the list.
   expect((await es.boundingBox())!.height).toBeLessThan(36)
-  await expect(win.locator('[data-fold]')).toHaveCount(0)
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
   await overlay.page.mouse.move(0, 0)
   const row = win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })

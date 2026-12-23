@@ -1,5 +1,5 @@
 // The first price check after the overlay starts, before the window's code has loaded.
-// That layout holds the window back until its code loads, so the search started
+// The window is held back until then, so the search started
 // before the trade listing was there and used to sit at "Matched: ..." for good.
 import { test, expect } from './harness'
 

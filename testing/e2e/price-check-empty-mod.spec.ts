@@ -3,8 +3,7 @@
 // chip at the right end of its heading; clicking it adds that side's
 // open-affix row, ticked, and clicking again takes it off. The old row at the
 // bottom of the list is gone. The row's count is its min box, in its text and
-// in the search. Checked in PoE 1 and PoE 2 (the look in
-// Guy's screenshot) and in Rows.
+// in the search. Checked in PoE 1 and PoE 2.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
 

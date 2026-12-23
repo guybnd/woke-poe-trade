@@ -35,7 +35,7 @@ describe('fractured mod first', () => {
     expect(frac[0].hidden).toBeFalsy()
     expect(frac[0].disabled).toBe(false)
     expect(frac[0].tradeId).toEqual(['fractured.stat_3393628375'])
-    // PoE mode's chip is there, on, so it can switch back to any copy.
+    // Its "fractured" chip is there, on, so it can switch back to any copy.
     expect(fracturedIds(frac[0])).toEqual(['fractured.stat_3393628375'])
     const firstMod = list.findIndex(f => f.tag !== 'property')
     expect(list[firstMod]).toBe(frac[0])

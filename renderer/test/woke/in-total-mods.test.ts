@@ -1,5 +1,5 @@
 // The local mods behind a property total (Energy Shield, weapon DPS) come back
-// as unticked rows, so PoE mode can list them as the game's tooltip does.
+// as unticked rows, so the price check can list them as the game's tooltip does.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'

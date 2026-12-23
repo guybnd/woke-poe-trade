@@ -10,7 +10,7 @@ import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir } from './harness'
+import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, pickedMod } from './harness'
 import { saveSiteSnap, siteDir } from './site-snap'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
 import { openEditor } from './loot-filter-kit'
@@ -1674,7 +1674,7 @@ test('poe2: a ring against its listings, a listing\'s tooltip and the mod menu',
   await overlay.snap('hl-poe2-listing-tooltip')
   await overlay.page.mouse.move(1900, 1060)
   // A higher life minimum narrows the listings already loaded.
-  const lifeMin = panel.locator('[data-stat-row]').filter({ hasText: 'total maximum Life' }).first().locator('input.w-roll-input').first()
+  const lifeMin = (await pickedMod(panel, 'total maximum Life')).locator('input.w-roll-input').first()
   await lifeMin.fill('97')
   await expect(rows).not.toHaveCount(6)
   await overlay.snap('hl-poe2-narrowed')
