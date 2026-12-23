@@ -50,6 +50,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(num(bow)).toHaveValue('10')
     await expect(num(other)).toHaveValue('0')
     await page.keyboard.press('Escape')
+    fakeApp.focusGame(true)
     await overlay.copyItem([`Item Class: Bows`, 'Rarity: Rare', bow, '--------', mods, '--------', 'Item Level: 80', '--------', 'Unidentified'].join('\n'), 'Alt + F')
     const card = page.locator('[data-score-card]')
     await expect(card).toBeVisible({ timeout: 30_000 })

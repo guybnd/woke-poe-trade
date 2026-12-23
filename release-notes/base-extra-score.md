@@ -1,0 +1,1 @@
+- Loot filter: any base can have its own extra score, plus or minus, on top of its rank. Type it on the base's row in Gear › Base ranks, set it for several picked bases at once, or change it from the Alt + F card, which lists it as its own part of the score. No base has one by default. Works in PoE 1 and PoE 2.

@@ -29,7 +29,7 @@
         <span class="w-seg">
           <button v-for="k in bulkChoices" :key="k" type="button" :title="`${LANE_BY_KEY[k].label} · ${LANE_BY_KEY[k].key1}`" :aria-label="`Picked to ${LANE_BY_KEY[k].label}`" @click="moveBases([...picked], k)"><RankGlyph :glyph="LANE_BY_KEY[k].glyph" :colour="LANE_BY_KEY[k].colour" /></button>
         </span>
-        <ExtraScore v-if="scored" :value="pickedExtra ?? 0" label="Extra score for the picked" :title="pickedExtra == null ? 'Extra score: the picked have different ones' : 'Extra score, on top of the rank'" data-bulk-extra @set="n => setExtra(config, picked, n)" @step="n => stepExtra(config, picked, n)" />
+        <ExtraScore v-if="scored" :value="pickedExtra ?? 0" :mixed="pickedExtra == null" label="Extra score for the picked" :title="pickedExtra == null ? 'Extra score: the picked have different ones' : 'Extra score, on top of the rank'" data-bulk-extra @set="n => setExtra(config, picked, n)" @step="n => stepExtra(config, picked, n)" />
         <button type="button" :class="$style.ib" title="Add the picked to Build" aria-label="Add the picked to Build" @click="buildMove([...picked], true)"><RankGlyph glyph="pob" colour="#7fd6a4" /></button>
         <button type="button" :class="$style.ib" title="Clear the picks · Esc" aria-label="Clear the picks" @click="clearPicks"><i class="fas fa-xmark" /></button>
       </span>
@@ -86,7 +86,7 @@
             <button v-for="v in LEVELS" :key="v" type="button" :aria-pressed="lvl === v" title="Drop level" @click="lvl = v">{{ v ? `${v}+` : 'All' }}</button>
           </span>
         </div>
-        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows
+        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows data-goto-spot="base-extra"
           @mousedown="onBoxStart">
           <template v-for="r in shownRows" :key="r.id">
             <div v-if="r.kind === 'group'" role="button" tabindex="0" :class="[$style.row, $style.group]" :aria-expanded="openGroups.has(r.key)" :data-group="r.key"

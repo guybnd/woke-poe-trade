@@ -72,9 +72,11 @@ for (const game of ['poe1', 'poe2'] as const) {
       const same = check(on(Object.fromEntries(all.slice(0, 60).map(b => [b.name, 10]))), 3)
       const ranked = all.filter(b => ['r1', 'r2', 'r3'].includes(b.rank))
       const ten = check(on(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [ranked[i * 7 % ranked.length].name, [10, 5, 20, -10, 15, 10, 5, -5, 10, 20][i]]))), 3)
-      const spread = check(on(Object.fromEntries(all.slice(0, 60).map((b, i) => [b.name, (i % 20) - 9 || 11]))), 3)
-      // eslint-disable-next-line no-console
-      console.log(game, 'rules / KB', [plain, one, same, ten, spread].map(c => `${c.blocks.length} / ${Math.round(c.chars / 1024)}`).join('  '))
+      // One base's score, or one score on many, stays cheap; ten mixed ones stay well under double.
+      expect(one.blocks.length).toBeLessThan(plain.blocks.length * 1.15)
+      expect(same.blocks.length).toBeLessThan(plain.blocks.length * 1.8)
+      expect(ten.blocks.length).toBeLessThan(plain.blocks.length * 1.85)
+      expect(ten.chars).toBeLessThan(plain.chars * 1.25)
       const doc = parseFilter(SEMI)
       applyWeights(doc, on({ [B.strong]: 10 }))
       expect(validateFilter(parseFilter(serializeFilter(doc))).filter(p => /woke/.test(p.message))).toEqual([])
