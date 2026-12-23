@@ -5,6 +5,7 @@ import type { FilterBlock, FilterCondition, FilterDoc, Visibility } from './pars
 import { applyStyle } from './edits'
 import { baseFacts } from './base-facts'
 import { WEAPON_CLASSES } from './build-rules'
+import { isPoe2Loot } from './loot-game'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { StylePatch } from './edits'
 
@@ -86,6 +87,10 @@ export const POE2_CONDITION_KINDS: ConditionKind[] = [
   // A mod's name as the advanced copy shows it ("Merciless").
   { key: 'HasExplicitMod', label: 'Explicit mod', input: 'list' }
 ]
+
+// The conditions this game takes: what the builder offers, the list warns
+// about and the written filter keeps.
+export const gameKinds = (poe2 = isPoe2Loot()): ConditionKind[] => poe2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
 
 export const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']
 export const INFLUENCES = ['Shaper', 'Elder', 'Crusader', 'Hunter', 'Redeemer', 'Warlord']
@@ -249,11 +254,16 @@ export function ruleTier (r: OwnRule): string {
   return `r${r.id}`
 }
 
+// A mod goes by its bare name, the form the reference filter and our own mod
+// rules use: `HasExplicitMod == "..."` was never tried in game, and one line
+// the game can't read stops the whole filter.
+const asWritten = (c: FilterCondition): FilterCondition => c.key === 'HasExplicitMod' && c.op === '==' && c.count == null ? { ...c, op: '' } : c
+
 export function ruleBlocks (rules: OwnRule[], knownNames?: NameCheck, kinds: ConditionKind[] = CONDITION_KINDS): FilterBlock[] {
   const out: FilterBlock[] = []
   for (const r of rules) {
     if (!r.on || ruleProblem(r, knownNames, kinds)) continue
-    const b = addedBlock(RULE_TYPE, ruleTier(r), r.name.replace(/[\r\n]/g, ' ').slice(0, 60), r.conditions, r.visibility, 'Your rules')
+    const b = addedBlock(RULE_TYPE, ruleTier(r), r.name.replace(/[\r\n]/g, ' ').slice(0, 60), r.conditions.map(asWritten), r.visibility, 'Your rules')
     if (r.visibility !== 'Hide') applyStyle(b, r.patch)
     out.push(b)
   }
