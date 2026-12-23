@@ -28,15 +28,14 @@ describe('tier marks on item rows', () => {
     expect(await render(TierMark, { name: 'Chaos Orb' })).not.toContain('poe2-tier-mark')
   })
 
-  it('WItemRow, the related rows and the bulk verdict draw it (PoE 2 only)', () => {
+  it('WItemRow and the related rows draw it (PoE 2 only)', () => {
     // WItemRow needs a DOM to render here; its source says where the mark goes.
     const src = (f: string) => readFileSync(path.resolve(__dirname, '../../src/web', f), 'utf8')
     expect(src('woke/ui/WItemRow.vue')).toMatch(/v-if="art !== false && poe2"[^\n]*<TierMark :name="item\?\.name" \/>/)
     expect(src('price-check/related-items/RelatedItems.vue')).toMatch(/<PriceArt v-if="poe2"[^>]*:name="row\.info\.refName"/)
-    expect(src('woke/price-insight/BulkVerdict.vue')).toMatch(/<PriceArt v-if="itemIcon && poe2"/)
   })
 
-  it('the price art the related rows and bulk verdict use marks it too', async () => {
+  it('the price art the related rows use marks it too', async () => {
     const { default: PriceArt } = await import('@/web/woke/price-insight/PriceArt.vue')
     expect(await render(PriceArt, { src: '/x.png', name: 'Perfect Exalted Orb' })).toContain('>III<')
   })

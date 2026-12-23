@@ -2,8 +2,8 @@
   <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard.
        If that code fails to load, Rows (poeKitFailed) rather than an empty window. -->
   <div v-if="show && (!poeMode || poeOn || poeKitFailed)" class="p-4 layout-column min-h-0">
-    <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card, or the bulk
-         card (TradeBulk puts it here). No price row for single items: people price check anyway
+    <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card.
+         No price row for single items: people price check anyway
          (WOKEPOET-933, Guy, Dec 5). -->
     <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
