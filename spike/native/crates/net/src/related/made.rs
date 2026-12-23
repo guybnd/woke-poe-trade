@@ -158,6 +158,21 @@ fn read_mods(data: &GameData, info: &BaseType, base: &BaseType, mods: &ModLines)
     Some(item)
 }
 
+/// One of a unique's versions, on its own base. `variant`: poe.ninja's; `tip`: the data's name for it.
+pub fn make_version(data: &GameData, tips: &Tips, own: &Arc<BaseType>, variant: &str, tip: Option<&str>) -> Option<ParsedItem> {
+    let on = |b: &Arc<BaseType>| b.unique.as_ref().is_some_and(|u| variant.split(", ").any(|v| v == u.base));
+    let info = data.items_by_ref(Namespace::Unique, &own.ref_name).unwrap_or_default().into_iter().find(on).unwrap_or_else(|| own.clone());
+    let mods = unique_mods(data, tips, &info, tip);
+    // A rolled unique is checked by name as an unidentified copy, its version as that version's mods.
+    if tip.is_some() && is_variable(&info.ref_name, data.is_poe2())
+        && let (Some(m), Some(base)) = (&mods, base_of(data, &info))
+    {
+        let text = unique_text(&info.ref_name, &base.ref_name, base.craftable.as_ref().map(|c| &c.category), m);
+        return woke_core::parse(data, &text).ok();
+    }
+    make(data, &info, false, mods.as_ref())
+}
+
 /// Priced by what the copy says, which a name can't stand for.
 const NOT_BY_NAME: [&str; 5] = ["Scrying Orb", "Mercenary Warrant", "Viscera", "Inscribed Ultimatum", "Message in a Bottle"];
 const NO_BASE: [&str; 4] = ["Timeless Jewel", "Map", "Blighted Map", "Blight-ravaged Map"];

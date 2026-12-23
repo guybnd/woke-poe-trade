@@ -14,6 +14,7 @@ pub mod ninja;
 mod numbers;
 mod prices;
 pub mod rate_chip;
+pub mod related;
 mod row;
 mod slider;
 mod window;
