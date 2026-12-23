@@ -1,0 +1,1 @@
+- PoE 2: Settings › Market no longer lists the settings of Flips and other PoE 1 tools.
