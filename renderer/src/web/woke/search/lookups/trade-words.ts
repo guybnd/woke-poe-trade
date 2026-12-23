@@ -9,6 +9,7 @@
 import { parseClass } from './unique-lists'
 import { ITEMS_ITERATOR, STAT_BY_REF_V2, isPoe2Data } from '@/assets/data'
 import { WEAPON } from '@/parser/meta'
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import type { ItemCategory } from '@/parser/meta'
 import { buildAddIndex, idsForItem } from '../../price-insight/add-mod-search'
 import { tradeUrl } from '../search'
@@ -274,6 +275,7 @@ export function namedItem (text: string): NamedItem | null {
   return names.get(norm(text)) ?? null
 }
 export function forgetNames () { names = null }
+onSharedDataChange(forgetNames)
 /** A stat's trade ids as "Add a mod" picks them: the item class's own version
  *  (a helmet's local Energy Shield, a ring's global one). With no class to go
  *  by, every version. */
