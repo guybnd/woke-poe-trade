@@ -1,0 +1,1 @@
+- Loot filter Price updates: Apply all now moves every Moving soon item, second-look prices too, and Recent moves rows keep their 7-day line after the item has moved.
