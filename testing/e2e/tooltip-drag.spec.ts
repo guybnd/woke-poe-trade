@@ -108,7 +108,8 @@ test('PoE 2: a pinned tooltip drags by its name and stays; Esc closes it', async
 // Each gear-group row: the tags' centres line up, and so do the texts' left edges.
 async function tableRows (tip: Locator) {
   const rows = tip.locator('[data-tip-slot-row]')
-  expect(await rows.count()).toBeGreaterThan(2)
+  // The table's data comes in a moment after the tooltip opens.
+  await expect.poll(() => rows.count()).toBeGreaterThan(2)
   return rows.evaluateAll(els => els.map(r => {
     const tags = r.querySelector('[data-tip-tags]')!.getBoundingClientRect()
     const text = (r.lastElementChild as HTMLElement).getBoundingClientRect()
