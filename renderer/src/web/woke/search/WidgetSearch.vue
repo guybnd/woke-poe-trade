@@ -280,6 +280,7 @@ import { cardLookup } from './lookups/cards'
 import { mapCardsLookup } from './lookups/card-drops'
 import { recipeLookup } from './lookups/recipes'
 import { craftLookup } from './lookups/craft'
+import { loadCraftTable, loadPantheonTable } from './lookups/table-files'
 import type { CraftData } from './lookups/craft'
 import { bestiaryData, loadBestiary } from './lookups/bestiary-load'
 import { BLOOD_ALTAR, bestiaryLookup, denOf, recipeTitle, recipesMaking, recipesWith } from './lookups/bestiary'
@@ -911,15 +912,8 @@ function loadGems () {
 // Crafting bench and Harvest crafts, from the game's data files, fetched on first open: a
 // data file, not a JS chunk.
 const craftData = shallowRef<CraftData | null>(null)
-let craftLoading = false
 function loadCrafts () {
-  if (craftData.value || craftLoading) return
-  craftLoading = true
-  fetch(`${import.meta.env.BASE_URL}data/craft-data.json`)
-    .then(r => r.json())
-    .then(d => { craftData.value = d as CraftData })
-    .catch(() => {})
-    .finally(() => { craftLoading = false })
+  if (!craftData.value) loadCraftTable().then(d => { craftData.value = d }).catch(() => {})
 }
 // What map mods give (map-mods/bonuses.ts, from poedb): the data file and the
 // lookup, both fetched on first open.
@@ -1067,15 +1061,8 @@ function loadZones () {
 const gemRewards = computed(() => rewardCounts(gemTable.value))
 // Pantheon gods and souls, a data file fetched on first open like the crafts.
 const pantheonData = shallowRef<PantheonData | null>(null)
-let pantheonLoading = false
 function loadPantheon () {
-  if (pantheonData.value || pantheonLoading) return
-  pantheonLoading = true
-  fetch(`${import.meta.env.BASE_URL}data/pantheon-data.json`)
-    .then(r => r.json())
-    .then(d => { pantheonData.value = d as PantheonData })
-    .catch(() => {})
-    .finally(() => { pantheonLoading = false })
+  if (!pantheonData.value) loadPantheonTable().then(d => { pantheonData.value = d }).catch(() => {})
 }
 // Your saved items, from the tools that are on. PoB builds are files: the
 // list the PoB window last read, or read here at most every 5 minutes.

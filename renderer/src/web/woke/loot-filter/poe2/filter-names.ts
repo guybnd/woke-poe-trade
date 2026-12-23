@@ -8,7 +8,7 @@
 // nothing changes.
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import type { FilterBlock, FilterCondition, FilterDoc } from '../parse'
 import { setRenamedAway } from '../step-pile'
 
@@ -49,24 +49,16 @@ export function readFilterNames (raw: unknown): FilterNames | null {
   return { bases: new Set(bases), classes: new Set(classes), renamed }
 }
 
-let loading: Promise<void> | null = null
-// Never rejects: without the list the filter is written as it always was.
-export function loadFilterNames (): Promise<void> {
-  if (!isPoe2Data()) return Promise.resolve()
-  loading ??= fetch(dataFileUrl('poe2/filter-names.json'))
-    .then(async r => {
-      if (!r.ok) throw new Error(`filter-names.json: HTTP ${r.status}`)
-      filterNames.value = readFilterNames(await r.json())
-    })
-    .catch(e => { loading = null; console.warn('[loot filter] PoE 2 names', e) })
-  return loading
-}
-
-onSharedDataChange(() => {
-  const was = loading != null
-  loading = null
-  if (was) loadFilterNames().catch(() => {})
+const file = liveJson('poe2/filter-names.json', undefined, {
+  orNull: true,
+  use: raw => { filterNames.value = readFilterNames(raw) },
+  failed: e => { console.warn('[loot filter] PoE 2 names', e) },
+  changed: was => { if (was) loadFilterNames().catch(() => {}) }
 })
+// Never rejects: without the list the filter is written as it always was.
+export async function loadFilterNames (): Promise<void> {
+  if (isPoe2Data()) await file.load()
+}
 
 // Names the filter reads its own way, whatever the base table calls them:
 // "Waystone (Tier 15)", "Thaumaturgic Flux (Level 3)", gold.

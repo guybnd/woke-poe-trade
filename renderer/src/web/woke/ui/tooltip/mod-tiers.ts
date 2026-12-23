@@ -3,7 +3,7 @@
 // (scripts/build-mod-tiers.mjs: poedb's item class pages). Lines that match no
 // rollable mod (uniques, implicits, influence mods it doesn't list) get none.
 import type { ParsedItem } from '@/parser'
-import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
+import { liveJson } from '../../app/live-json'
 import type { TipBase } from './tip-content'
 
 export interface TierData {
@@ -30,19 +30,7 @@ export interface ModTier {
   gen?: 'prefix' | 'suffix'
 }
 
-let job: Promise<TierData | null> | null = null
-// A newer download is read the next time it's asked for.
-onSharedDataChange(() => { job = null })
-export function loadModTiers (): Promise<TierData | null> {
-  if (!job) {
-    const mine = fetch(dataFileUrl('mod-tiers.json'))
-      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<TierData> })
-      // A failed read is tried again on the next ask.
-      .catch(() => { if (job === mine) job = null; return null })
-    job = mine
-  }
-  return job
-}
+export const loadModTiers = liveJson<TierData>('mod-tiers.json', undefined, { orNull: true }).load
 
 // The app's item category (items.ndjson's craftable.category) and the base's
 // defences -> the data's class key.

@@ -6,7 +6,7 @@
 // the game files, with the wikis' drop line ("from").
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import { matchRank } from '../search/search'
 import type { Lookup, LookupCard, LookupRow, LookupSection } from '../search/lookups/types'
 import type { TipModel } from '../ui/tooltip/tip-content'
@@ -46,23 +46,17 @@ export function questTable (file: QuestItemsFile): QuestTable {
 // ---- loading: one file per game, read on first use ----
 
 export const questTables = { poe1: shallowRef<QuestTable | null>(null), poe2: shallowRef<QuestTable | null>(null) }
-const jobs: Partial<Record<'poe1' | 'poe2', Promise<QuestTable>>> = {}
-onSharedDataChange(() => { delete jobs.poe1; delete jobs.poe2; questTables.poe1.value = null; questTables.poe2.value = null })
+const reader = (game: 'poe1' | 'poe2', file: string) => liveJson(file, questTable, {
+  use: t => { questTables[game].value = t },
+  changed: () => { questTables[game].value = null }
+})
+const files = { poe1: reader('poe1', 'quest-items.json'), poe2: reader('poe2', 'poe2/quest-items.json') }
 
 const gameNow = () => isPoe2Data() ? 'poe2' : 'poe1'
 
 /** The current game's quest items; one read for every caller, a failed one tried again next time. */
 export function loadQuestItems (game: 'poe1' | 'poe2' = gameNow()): Promise<QuestTable> {
-  let job = jobs[game]
-  if (!job) {
-    const mine: Promise<QuestTable> = fetch(dataFileUrl(game === 'poe2' ? 'poe2/quest-items.json' : 'quest-items.json'))
-      .then(r => { if (!r.ok) throw new Error(`quest-items.json: HTTP ${r.status}`); return r.json() as Promise<QuestItemsFile> })
-      .then(f => { const t = questTable(f); if (jobs[game] === mine) questTables[game].value = t; return t })
-      .catch((e: unknown) => { if (jobs[game] === mine) jobs[game] = undefined; throw e })
-    jobs[game] = mine
-    job = mine
-  }
-  return job
+  return files[game].load()
 }
 
 export function findQuestItem (table: QuestTable | null, name: string): QuestItem | null {

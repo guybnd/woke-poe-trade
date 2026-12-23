@@ -7,7 +7,7 @@
 // roll Ring Modifiers" adds the Ring pool.
 // PoE 1 has no file: the list is unchanged there.
 import type { ItemCategory } from '@/parser'
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import { augmentClass, baseTags, type AugmentItem } from './augment-runes'
 
 export interface ExplicitPoolsFile {
@@ -15,12 +15,7 @@ export interface ExplicitPoolsFile {
   kinds: Record<string, { cls: string, tag: string, ids: number[] }>
 }
 
-let loading: Promise<ExplicitPoolsFile> | null = null
-export const loadExplicitPools = () => (loading ??= fetch(dataFileUrl('poe2/explicit-pools.json'))
-  .then(r => { if (!r.ok) throw new Error(`explicit-pools.json: ${r.status}`); return r.json() as Promise<ExplicitPoolsFile> })
-  .catch(e => { loading = null; throw e }))
-// New data downloaded: read the file again next time.
-onSharedDataChange(() => { loading = null })
+export const loadExplicitPools = liveJson<ExplicitPoolsFile>('poe2/explicit-pools.json').load
 
 /**
  * The trade stat numbers this item's prefixes and suffixes can carry, or
