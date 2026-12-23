@@ -45,7 +45,7 @@ export function teardownPoe2Filter () {
   filterNames.value = null
 }
 
-function prices () {
+export function poe2Prices () {
   const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
   const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
   return lookups2({ exalt: 1, item: chaos, unique: chaos, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
@@ -60,7 +60,7 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
   p.currency.on = true
   p.weights.on = true
   tweak?.(p)
-  const l = prices()
+  const l = poe2Prices()
   return composeFilter(`#TYPE: ${level}`, {
     presets: p,
     rules: [],
