@@ -5,6 +5,7 @@
 pub mod beasts;
 mod family;
 pub mod made;
+mod page;
 pub mod recipe;
 mod sections;
 pub mod tables;
@@ -12,6 +13,7 @@ pub mod tips;
 pub mod unique;
 
 pub use sections::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Sub, SumLine, foul_url, price_text, ratio_text};
+pub use page::{item_url, wiki_url};
 pub use tips::Tips;
 
 use std::cmp::Ordering;

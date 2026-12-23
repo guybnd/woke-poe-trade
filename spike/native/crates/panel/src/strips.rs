@@ -1,6 +1,7 @@
 //! PoE 1's special items in the window: a Viscera's versions, an Inscribed
 //! Ultimatum's deal and a Chronicle of Atzoatl's rooms.
 use super::Panel;
+use super::by_name::{name_tip, room_tip};
 use super::chips::coined;
 use super::files::VISCERA;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, Task, div, prelude::*, px};
@@ -152,7 +153,6 @@ impl Panel {
         let rates = self.rates();
         let money = |c: f64| coined(&rates, c, 11.5, 16., false);
         let row = || div().flex().items_center().gap(px(8.)).py(px(1.)).border_b_1().border_color(LINE);
-        // ITEM TIP: both names need a tooltip by name.
         let part = |label: &'static str, p: &Part, chaos: Option<f64>| {
             let price = match (p.unpriced, value, chaos) {
                 (true, ..) => None,
@@ -161,7 +161,7 @@ impl Panel {
                 (_, _, Some(c)) => Some(div().id(label).child(money(c))),
             };
             row().child(div().flex_none().min_w(px(63.)).label(SM).text_color(DIM).child(label))
-                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(p.name.clone())).children(price)
+                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(div().id(SharedString::from(format!("{label}-name"))).min_w_0().tooltip(name_tip(&self.data, p.name.clone())).child(p.name.clone()))).children(price)
         };
         let net = value.as_ref().and_then(|v| Some((v.profit?, v.runs()?, v.own))).map(|(profit, runs, own)| {
             let against = if own.is_some() { "selling this Ultimatum" } else { "nothing (poe.ninja has no price for the Ultimatum itself)" };
@@ -233,8 +233,7 @@ impl Panel {
                 None => div().id(("room-tick", i)).w(px(13.)).flex_none().text_center().text_color(FAINT).child("–")
                     .tooltip(tip("Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.")),
             };
-            // ITEM TIP: the room's name has a tooltip of its own.
-            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).child(r.short().to_string())).child(price)
+            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(div().id(("room-name", i)).min_w_0().tooltip(room_tip(&r.name)).child(r.short().to_string()))).child(price)
                 .when(!r.trade_ids.is_empty(), |d| d.child(div().id(("room-trade", i)).flex_none().w(px(22.)).h(px(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
                     .hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f002}', px(10.))).tooltip(tip(format!("Trade search: a Chronicle with {} open", r.short())))
                     .on_click(cx.listener(move |this, _, _, cx| if let Some(r) = this.extras.strips.rooms.get(i) { this.open_rooms(&[r], cx) })))).into_any_element()

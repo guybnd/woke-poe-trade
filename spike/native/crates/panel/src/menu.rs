@@ -143,6 +143,9 @@ impl Panel {
             ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
+            ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
+            ("keep", _) => self.toggle_keep(cx),
+            ("colours", _) => self.toggle_colour_tiles(cx),
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("look" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }

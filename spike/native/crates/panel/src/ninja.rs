@@ -464,6 +464,10 @@ fn ninja_span(chaos: f64, graph: &[Option<f64>], days: usize) -> (Vec<f64>, Opti
 }
 
 impl InstantCard {
+    pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        cx.notify();
+    }
     /// Whether poe.ninja's price alone answers a check of this item.
     pub fn answers(about: &About) -> bool {
         let found = about.found();
@@ -548,8 +552,7 @@ impl InstantCard {
                 .child(div().h_full().flex_1().bg(soft(0.26)))
                 .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.26), 0.), linear_color_stop(soft(0.08), 1.))))),
         };
-        // ITEM TIP: this name needs item_tip for `about.item`.
-        head.child(div().id("instant-name").relative().flex().items_center().min_w_0().whitespace_nowrap()
+        head.child(div().id("instant-name").tooltip(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone())).relative().flex().items_center().min_w_0().whitespace_nowrap()
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }
 

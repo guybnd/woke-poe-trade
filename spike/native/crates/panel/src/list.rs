@@ -158,11 +158,11 @@ impl Panel {
         let (id, on, not) = (row.id, !row.disabled, row.not && !row.disabled);
         let chip = tiles::chip(row);
         div().id(("chip", id.0 as usize)).flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
-            .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { DIM })
+            .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
             .tooltip(tip(chip.full.clone()))
             .when(not, |d| d.child("Not"))
-            .when(!chip.kind.is_empty(), |d| d.child(icon('\u{f3a5}', px(12.)).text_color(MOD_ENCHANT)))
+            .children(self.chip_art(id, &chip))
             .when(!chip.num.is_empty(), |d| d.child(div().when(not, |d| d.line_through()).child(chip.num.clone())))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                 let keys = Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt };

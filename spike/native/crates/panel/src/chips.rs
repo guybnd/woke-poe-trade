@@ -70,6 +70,8 @@ pub(crate) struct Extras {
     last_read: Option<(f64, usize)>,
     pub gem: Option<Gem>,
     pub special: Special,
+    /// The art of each rune line's chip.
+    pub rune_art: HashMap<woke_price::RowId, String>,
     pub strips: super::strips::Strips,
     /// The chip whose card is open, and where each chip was drawn.
     pub hover: Option<&'static str>,
@@ -164,6 +166,7 @@ impl Panel {
     pub(crate) fn load_chips(&mut self, cx: &mut Context<Self>) {
         if let Some(p) = &self.parts { Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special()) }
         self.load_strips(cx);
+        self.load_rune_art(cx);
     }
     /// poe.ninja's row for the item, when the book is of the league searched.
     fn own_query(&self) -> Option<Query> {

@@ -117,6 +117,15 @@ pub fn lines_on(data: &GameData, item: &ParsedItem) -> (Vec<RuneLine>, HashSet<S
     (lines, off)
 }
 
+/// The art for a socketed line: a rune that gives this much, or this much from a
+/// few of it (54% from three 18% runes), else any that gives the line.
+pub fn icon_for<'a>(lines: &'a [RuneLine], stat_ref: &str, value: Option<f64>) -> Option<&'a str> {
+    let times = |l: &RuneLine| match (value, l.value) { (Some(v), Some(one)) if one != 0. => v / one, _ => 0. };
+    let gives = || lines.iter().filter(|l| l.stat_ref == stat_ref && !l.icon.is_empty());
+    gives().filter(|l| { let n = times(l); (1. ..=6.).contains(&n) && n.fract() == 0. }).min_by(|a, b| times(a).total_cmp(&times(b)))
+        .or_else(|| gives().next()).map(|l| l.icon.as_str())
+}
+
 /// The explicit stats each kind of gear can carry (poe2/explicit-pools.json).
 #[derive(Debug, Deserialize)]
 pub struct Pools { pub(crate) kinds: HashMap<String, Pool> }

@@ -111,7 +111,7 @@ pub fn rarity_words(one_in: f64) -> String {
 
 /// A card in tips/items.json: what the set gives in the game's markup, and its size.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-pub struct CardText { #[serde(default)] pub d: Option<String>, #[serde(default)] pub n: Option<f64> }
+pub struct CardText { #[serde(default)] pub d: Option<String>, #[serde(default)] pub n: Option<f64>, /** How it's used. */ #[serde(default)] pub u: Option<String> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reward { pub name: String, pub ns: &'static str, pub count: f64, pub corrupted: bool }
