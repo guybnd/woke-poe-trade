@@ -1038,7 +1038,7 @@ onUnmounted(() => {
 .vestigial { color: var(--w-mod-vestigial); }
 .corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .note { color: var(--w-dim); font-family: var(--w-body); font-size: var(--w-fs-sm); white-space: pre-line; }
-.sockets { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sockets { display: flex; align-items: center; justify-content: center; }
 /* Unlinked groups stand further apart. */
 :global(:root[data-woke-art]) .sockets { gap: 14px; }
 .links { padding: 0 6px; color: #e8dcc0; font-weight: 600; font-size: var(--w-fs-sm); line-height: 1.5; border: 1px solid #3a2c18; background: #0f0b07; }

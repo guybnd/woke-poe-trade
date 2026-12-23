@@ -672,7 +672,7 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
   text-transform: var(--w-caps-case);
   letter-spacing: 0.08em;
   color: var(--w-faint);
-  /* No face of its own: the HUD strip is small caps in every theme. */
+  /* No face of its own: the HUD strip is always small caps. */
 }
 .time { font-size: var(--w-fs-lg); }
 .hero {

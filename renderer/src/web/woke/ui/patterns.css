@@ -16,7 +16,7 @@
 
 /* The game look's panels are grained, like the game's, never flat. The colour
  * stays the panel's own (theme, app colours, see-through). */
-:root[data-woke-look="game"] :is(.w-surface, [data-w-settings]) {
+:root[data-woke-art] :is(.w-surface, [data-w-settings]) {
   background-image: var(--w-pattern-texture);
   background-position: var(--w-pattern-texture-pos);
 }

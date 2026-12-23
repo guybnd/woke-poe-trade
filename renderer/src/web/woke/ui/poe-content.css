@@ -169,7 +169,7 @@
   border-width: 4px !important;
   border-image-width: 4px !important;
 }
-/* Cards bring their own header marks from the plain game look; the frame replaces them. */
+/* Cards bring their own header marks; the frame replaces them. */
 :root[data-woke-art] [data-w-popup] > :first-child:not(button) {
   background: none !important;
 }

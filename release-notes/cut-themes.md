@@ -1,0 +1,1 @@
+- Looks: the app now has two, PoE 1 and PoE 2, each the default in its own game. Hybrid, PoE-native, Modern and Classic APT are gone; if you used one, you get the look of the game you play. Your own app colours stay.

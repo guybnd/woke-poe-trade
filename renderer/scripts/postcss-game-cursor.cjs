@@ -2,8 +2,7 @@
 //
 // Every `cursor: pointer` / `default` in our CSS (Tailwind's preflight and
 // `cursor-pointer` included) becomes `var(--w-cur…, <the same keyword>)`, and the
-// resize ones get the game's arrows. theme.css sets the variables only outside
-// the classic theme, so classic keeps the plain keywords.
+// resize ones get the game's arrows. theme.css sets the variables.
 //
 // A selector list can't do this: a clickable <div> with its own `cursor: pointer`
 // isn't a button, so it showed Windows' hand next to our arrow on its text.

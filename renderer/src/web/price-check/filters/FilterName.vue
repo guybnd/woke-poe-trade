@@ -699,9 +699,9 @@ export default defineComponent({
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */
-:root:not([data-woke-theme="classic"]) .filter-name-label { color: var(--w-fg); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Normal"] { color: var(--w-r-normal); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Magic"] { color: var(--w-r-magic); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Rare"] { color: var(--w-r-rare); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Unique"] { color: #d98a4a; }
+:root[data-woke-art] .filter-name-label { color: var(--w-fg); }
+:root[data-woke-art] .filter-name-label[data-rarity="Normal"] { color: var(--w-r-normal); }
+:root[data-woke-art] .filter-name-label[data-rarity="Magic"] { color: var(--w-r-magic); }
+:root[data-woke-art] .filter-name-label[data-rarity="Rare"] { color: var(--w-r-rare); }
+:root[data-woke-art] .filter-name-label[data-rarity="Unique"] { color: #d98a4a; }
 </style>

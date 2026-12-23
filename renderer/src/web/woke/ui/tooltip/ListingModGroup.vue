@@ -151,8 +151,8 @@ function rollColour (quality: number) {
 /* The roll before catalyst quality, small and in the quality's blue. */
 .raw { color: #8888ff; font-family: var(--w-num); font-size: var(--w-fs-xs); vertical-align: super; line-height: 0; margin-left: 1px; }
 .range { color: var(--tip-range); font-family: var(--w-num); font-size: var(--w-fs-md); }
-.track { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); border-radius: 1px; }
-.track > i { display: block; height: 100%; background: var(--roll); }
+.track { position: absolute; left: 0; right: 0; border-radius: 1px; }
+.track > i { display: block; height: 100%; }
 /* Hangs off the line's end, so the % doesn't push the text off centre. */
 .quality { position: absolute; left: 100%; bottom: 1px; margin-left: 5px; font-family: var(--w-num); font-size: var(--w-fs-xs); font-weight: 600; line-height: 1; white-space: nowrap; color: var(--roll); }
 /* A cluster notable's place hangs off the end too. */
