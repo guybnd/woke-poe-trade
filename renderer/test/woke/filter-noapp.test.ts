@@ -78,6 +78,8 @@ describe('no-app copy', () => {
     expect(out).toContain('for Keepers')
     expect(out).toContain('Semi-strict: one looser than your Strict')
     expect(out).toContain('1 Dec 2026')
+    expect(out).not.toContain('League start')
+    expect(noAppHeader({ at: 0, league: null, level: LEVEL_NAMES[3], from: null, pricesAt: null, leagueStart: true })).toContain('# League start: not included.')
     // Still the same rules for the game.
     expect(parseFilter(out).blocks.length).toBe(doc.blocks.length)
   })

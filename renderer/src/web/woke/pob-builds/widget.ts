@@ -207,6 +207,8 @@ export interface PobItem {
   evasion?: number
   energyShield?: number
   ward?: number
+  // PoE 2: a sceptre's or body armour's Spirit.
+  spirit?: number
   itemLevel?: number
   // PoE 2: "Level 17 Unleash", from "Grants Skill:" (trade listings only).
   grantedSkills?: string[]

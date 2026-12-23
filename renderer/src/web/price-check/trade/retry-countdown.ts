@@ -31,10 +31,11 @@ export function useRetryCountdown (error: Ref<string | null>) {
     left.value = match ? Number(match[1]) : 0
     from.value = left.value
     if (left.value <= 0) return
-    // From a deadline, because a hidden window's timers run late.
-    const deadline = Date.now() + left.value * 1000
+    // From a deadline, because a hidden window's timers run late. Not by the PC's
+    // clock, which can be put back or forward.
+    const deadline = performance.now() + left.value * 1000
     timer = setInterval(() => {
-      left.value = Math.max(Math.ceil((deadline - Date.now()) / 1000), 0)
+      left.value = Math.max(Math.ceil((deadline - performance.now()) / 1000), 0)
       if (left.value <= 0) stop()
     }, 1000)
   }, { immediate: true })

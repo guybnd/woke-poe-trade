@@ -78,9 +78,13 @@ export function qualityLookup (list: readonly QualityItem[]): Lookup {
         hits = list.filter(q => q.on.some(c => on.includes(c)))
         title = `Quality for ${gem ? 'gems' : cls!.label.toLowerCase()}`
       } else {
-        // A kind of mod: "life", "fire", "attack".
-        hits = list.filter(q => q.does.toLowerCase().split(/[^a-z]+/).includes(word.replace(/s$/, '')) || q.does.toLowerCase().includes(word))
-        title = `Catalysts for ${word}`
+        // A kind of mod, typed in part or in full: "life", "attributes", "ele".
+        // One letter is still being typed.
+        const kind = word.replace(/ (?:modifiers?|mods?)$/, '')
+        if (kind.length < 2) return []
+        const has = (does: string) => [kind, kind.replace(/s$/, '')].some(k => ` ${does.toLowerCase().replace(/ modifiers$/, '')}`.includes(` ${k}`))
+        hits = list.filter(q => has(q.does))
+        title = `${hits.every(q => q.name.endsWith(' Catalyst')) ? 'Catalysts' : 'Quality'} for ${kind}`
       }
     }
     if (!hits.length) return []

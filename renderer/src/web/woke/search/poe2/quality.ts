@@ -10,7 +10,8 @@ import type { Poe2SearchProvider } from './registry'
 
 const list = shallowRef<QualityItem[] | null>(null)
 let asked = false
-onSharedDataChange(() => { list.value = null; asked = false })
+let generation = 0
+onSharedDataChange(() => { generation++; list.value = null; asked = false })
 
 export const provider: Poe2SearchProvider = {
   id: 'quality',
@@ -18,7 +19,8 @@ export const provider: Poe2SearchProvider = {
   lookup: () => {
     if (!asked) {
       asked = true
-      loadPoe2ItemText().then(t => { list.value = poe2Quality(t.file.stackables) }, e => { asked = false; console.warn('[search] PoE 2 quality', e) })
+      const mine = generation
+      loadPoe2ItemText().then(t => { if (mine === generation) list.value = poe2Quality(t.file.stackables) }, e => { if (mine === generation) asked = false; console.warn('[search] PoE 2 quality', e) })
     }
     return list.value ? qualityLookup(list.value) : () => []
   }

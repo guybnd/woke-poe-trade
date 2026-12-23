@@ -56,6 +56,34 @@ function pick (s: Settings, keys: Array<keyof Settings>): SettingsPart {
   return out as SettingsPart
 }
 
+// The same presets without how prices update (the Prices tab's choice): it
+// saves by itself, so it's never part of what "unsaved" compares.
+export function withoutPriceMode (p: Presets): Presets {
+  return p.currency?.review === undefined ? p : { ...p, currency: modeless(p.currency) }
+}
+function modeless (c: Presets['currency']): Presets['currency'] {
+  const out = { ...c }
+  delete out.review
+  return out
+}
+
+// A step that changed how prices update, and nothing else.
+export function onlyPriceMode (s: TimelineStep): boolean {
+  const { before: b, after: a } = s
+  return Object.keys(b).join() === 'presets' && Boolean(b.presets && a.presets) &&
+    !same(b.presets, a.presets) && same(withoutPriceMode(b.presets!), withoutPriceMode(a.presets!))
+}
+
+// The same settings with their keys in another copy's order (its own last), at
+// every depth: JSON text then compares what they say, not how they were made.
+export function inOrderOf<T> (order: unknown, v: T): T {
+  if (!plain(v) || !plain(order)) return v
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(order).filter(k => k in v), ...Object.keys(v)])) out[k] = inOrderOf(order[k], v[k])
+  return out as T
+}
+const plain = (x: unknown): x is Record<string, unknown> => x != null && typeof x === 'object' && !Array.isArray(x)
+
 export function emptyTimeline (): Timeline {
   return { steps: [], at: 0 }
 }
@@ -286,6 +314,9 @@ type CurrencyPart = Presets['currency']
 function currencyItemStep (before: CurrencyPart, after: CurrencyPart): string | null {
   const { items: a, ...restA } = before
   const { items: b, ...restB } = after
+  if (!same(before.review, after.review) && same(modeless(before), modeless(after))) {
+    return `Price moves: ${after.review === 'drops' ? 'Ask about drops' : after.review ? 'Ask about every move' : 'Automatic'}`
+  }
   if (!same(restA, restB)) return null
   const names = [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(n => !same(a?.[n], b?.[n]))
   if (names.length !== 1) return null

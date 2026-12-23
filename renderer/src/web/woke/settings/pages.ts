@@ -3,8 +3,9 @@
 // it holds so search can find them without rendering every page.
 import { defineAsyncComponent, shallowReactive, type Component } from 'vue'
 import { CURRENCY_ICONS, MECHANIC_ICONS } from '../ui/game-icons'
-import { MODULES } from '../modules'
+import { MODULES, isModuleAllowed } from '../modules'
 import { CREDIT_NAMES } from './credits'
+import type { Game } from '../game-profile'
 
 // Page parts load when their page opens, not at startup (startup JS budget).
 const SettingsItemcheck = defineAsyncComponent(() => import('@/web/item-check/settings-item-check.vue'))
@@ -34,6 +35,8 @@ export interface SettingsPage {
   id: string
   name: string
   description: string
+  // Shown in PoE 2 instead, where the page has less.
+  poe2Description?: string
   group: PageGroup
   // Sub-heading inside Modules.
   sub?: string
@@ -46,6 +49,8 @@ export interface SettingsPage {
   parts?: Component[]
   // Setting labels for search.
   find: string[]
+  // Of those, the ones the page shows in PoE 1 only.
+  poe1Only?: string[]
   // Old page names that other code opens by (settings::page=…).
   aliases?: string[]
 }
@@ -115,7 +120,8 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     icon: { fa: 'fas fa-eye' },
     description: 'Text recognition (OCR) for the scans that read the game screen.',
     parts: [ScreenPage],
-    find: ['OCR', 'Text recognition', 'Map scan', 'Essence scan']
+    find: ['OCR', 'Text recognition', 'Map scan', 'Essence scan'],
+    poe1Only: ['Map scan', 'Essence scan']
   },
   {
     id: 'builds',
@@ -236,9 +242,11 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
     description: 'Danger strip for map mods, profiles and weights, map scan (reads hovered maps on screen), and the death recap.',
+    poe2Description: 'Danger strip for map mods, profiles and weights, and the death recap.',
     modules: ['map-mods', 'death-recap'],
     widgets: ['woke-map-mods'],
     find: ['Death recap', 'Map scan', 'Scan mode', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Rolling mode', 'Alert when a map passes', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
+    poe1Only: ['Map scan', 'Scan mode', 'Rolling mode', 'Alert when a map passes'],
     aliases: ['map_check.name']
   },
   {
@@ -416,6 +424,17 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
 ])
 
 export const PAGE_BY_ID = shallowReactive(new Map(PAGES.map(p => [p.id, p])))
+
+/** False for a page whose tools the current game doesn't have (Essence scan in PoE 2). */
+export const pageInGame = (page: SettingsPage): boolean => !page.modules?.length || page.modules.some(isModuleAllowed)
+
+/** What the page holds, in this game. */
+export const descriptionOf = (page: SettingsPage, game: Game): string =>
+  (game === 'poe2' ? page.poe2Description : undefined) ?? page.description
+
+/** The setting labels search offers on a page, in this game. */
+export const labelsOf = (page: SettingsPage, game: Game): string[] =>
+  game === 'poe2' && page.poe1Only ? page.find.filter(l => !page.poe1Only!.includes(l)) : page.find
 
 // Opt-in pages (the stash reader, personal.ts) join when turned on, after `after`.
 export function addPage (page: SettingsPage, after?: string) {

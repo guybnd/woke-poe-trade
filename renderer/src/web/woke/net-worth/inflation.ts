@@ -22,7 +22,7 @@ export function inflationByRead (points: readonly LedgerPoint[]): Map<number, nu
   for (let i = 1; i < clean.length; i++) {
     const p = clean[i]
     if (p.netChaos == null) continue
-    const r = divineRatio(clean[i - 1].divine, p.divine)
+    const r = priceRatio(clean[i - 1].divine, p.divine)
     const move = p.chaos - clean[i - 1].chaos * r - p.netChaos
     // Without a usable ratio the move stays plain chaos.
     out.set(p.at, r !== 1 && ref != null ? move * ref / p.divine! : move)
@@ -32,7 +32,7 @@ export function inflationByRead (points: readonly LedgerPoint[]): Map<number, nu
 
 // The divine's price now over before; 1 without both or for a jump past 2x
 // (a bad price read, not a market move).
-function divineRatio (before: number | null | undefined, now: number | null | undefined): number {
+export function priceRatio (before: number | null | undefined, now: number | null | undefined): number {
   if (!before || !now || before <= 0 || now <= 0) return 1
   const r = now / before
   return r > 0.5 && r < 2 ? r : 1
@@ -80,7 +80,7 @@ export const todayDiv = (wholeDiv: number | null, points: readonly LedgerPoint[]
 // Per hour with inflation: a read's price moves count only for the share of
 // its stretch whose time counts (`countedShare`, 0..1), so prices that moved
 // overnight or while AFK don't land on the first minutes of play.
-export function inflationShared (moves: ReadonlyMap<number, number>, points: readonly LedgerPoint[], countedShare: (from: number, to: number) => number): Map<number, number> {
+export function inflationShared (moves: ReadonlyMap<number, number>, points: ReadonlyArray<{ at: number }>, countedShare: (from: number, to: number) => number): Map<number, number> {
   const out = new Map<number, number>()
   for (let i = 1; i < points.length; i++) {
     const m = moves.get(points[i].at)
