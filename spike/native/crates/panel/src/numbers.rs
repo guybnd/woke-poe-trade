@@ -1,6 +1,6 @@
 //! Number boxes: the header's chips and a row's min and max. Type, scroll or
 //! drag sideways.
-use super::{Drag, Panel, PanelEvent};
+use super::{Drag, Panel};
 use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use woke_price::look::order::is_socket_box;
@@ -313,7 +313,7 @@ impl Panel {
     }
 
     pub(crate) fn submit(&mut self, cx: &mut Context<Self>) {
-        cx.emit(PanelEvent::Search);
+        self.search(false, false, cx);
     }
 }
 

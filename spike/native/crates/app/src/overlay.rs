@@ -8,7 +8,9 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
-use woke_panel::{Panel, PanelEvent};
+use woke_net::prices::store::Prices;
+use woke_net::{Client, ClientOptions};
+use woke_panel::{Market, Panel, PanelEvent};
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 
@@ -37,11 +39,19 @@ impl Books {
     }
 }
 
+/// The trade client and price book of one game.
+pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+    let client = Client::new(ClientOptions { poe2, ..Default::default() })?;
+    let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
+    Ok(Market { client, prices: Arc::new(prices) })
+}
+
 /// `fade` is none for the unseen check that readies fonts and pictures.
 struct Open { panel: Entity<Panel>, right: bool, fade: Option<Duration>, _events: Subscription }
 
 pub struct Overlay {
     books: Option<Arc<Books>>,
+    market: Option<Market>,
     league: String,
     rect: Rect,
     scale: f32,
@@ -50,6 +60,8 @@ pub struct Overlay {
     open: Option<Open>,
     count: usize,
     log: bool,
+    /// Never calls the trade site or poe.ninja, for tests.
+    offline: bool,
 }
 
 impl Overlay {
@@ -60,7 +72,7 @@ impl Overlay {
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.close(cx); self.books = None }
+            Event::GameGone => { self.close(cx); self.books = None; self.market = None }
             Event::Focus { game, overlay } => {
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) { self.close(cx) }
             }
@@ -77,6 +89,7 @@ impl Overlay {
 
     fn load(&mut self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
         let window = Window::window_handle(window);
+        self.connect(game == Game::Poe2, cx);
         let books = cx.background_spawn(async move { Books::read(game).map(Arc::new) });
         cx.spawn(async move |this, cx| {
             let books = books.await;
@@ -91,6 +104,30 @@ impl Overlay {
                 if this.open.as_ref().is_some_and(|o| o.fade.is_none()) { this.open = None }
                 this.say("ready".into());
                 cx.notify();
+            });
+        }).detach();
+    }
+
+    /// The league list, then prices in the league a new player starts in.
+    fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
+        self.market = None;
+        if self.offline { return }
+        let market = match market(poe2, || ()) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
+        self.market = Some(market.clone());
+        let client = market.client.clone();
+        let list = cx.background_spawn(async move { client.leagues().wait() });
+        cx.spawn(async move |this, cx| {
+            let list = list.await;
+            let _ = this.update(cx, |this, _| match list {
+                Ok(l) => {
+                    let ids: Vec<String> = l.into_iter().map(|l| l.id).collect();
+                    let Some(league) = woke_net::trade::leagues::fallback(&ids, None) else { return };
+                    market.prices.set_league(Some(&league), poe2);
+                    market.prices.want();
+                    this.say(format!("league: {league}"));
+                    this.league = league;
+                }
+                Err(e) => this.say(format!("leagues: {e}")),
             });
         }).detach();
     }
@@ -115,8 +152,14 @@ impl Overlay {
             Err(e) => return self.say(format!("not priced: {e}")),
         };
         let league = self.league.clone();
-        let panel = cx.new(|cx| Panel::new(books.data.clone(), check, league, cx));
-        let events = cx.subscribe(&panel, |this: &mut Overlay, _, e, cx| if let PanelEvent::Close = e { this.shut(cx) });
+        let market = self.market.clone();
+        let panel = cx.new(|cx| {
+            let mut panel = Panel::new(books.data.clone(), check, league, cx);
+            if let Some(m) = market { panel = panel.with_market(m) }
+            if panel.searches_itself() { panel.search(false, false, cx) }
+            panel
+        });
+        let events = cx.subscribe(&panel, |this: &mut Overlay, _, e, cx| match e { PanelEvent::Close => this.shut(cx) });
         let fade = DUE.saturating_sub(pressed.elapsed()).clamp(FADE.0, FADE.1);
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
@@ -175,6 +218,7 @@ impl Render for Overlay {
 pub fn run(args: &[String]) {
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let log = args.iter().any(|a| a == "--log");
+    let offline = args.iter().any(|a| a == "--offline");
     // A stand-in window's title, for tests.
     let titles = after("--title").map_or_else(|| vec!["Path of Exile".into(), "Path of Exile 2".into()], |t| vec![t]);
     gpui_platform::application().run(move |cx| {
@@ -186,7 +230,7 @@ pub fn run(args: &[String]) {
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
         }, move |_, cx| cx.new(|_| Overlay {
-            books: None, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
+            books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, count: 0, log,
         }));
         cx.spawn(async move |cx| {
             let win = opening.await.expect("overlay window");

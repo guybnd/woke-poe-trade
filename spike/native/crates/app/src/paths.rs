@@ -9,5 +9,9 @@ fn beside(var: &str, dir: &str) -> PathBuf {
 }
 /// The folder that holds `data/en` and `data/poe2/en`.
 pub fn data() -> PathBuf { beside("WOKE_NATIVE_DATA", "public") }
+/// What this app keeps, in a folder of its own.
+pub fn kept() -> PathBuf {
+    std::env::var_os("WOKE_NATIVE_KEPT").or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("woke-native-spike").into())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+}
 /// Pictures and fonts.
 pub fn assets() -> PathBuf { beside("WOKE_NATIVE_ASSETS", "assets") }

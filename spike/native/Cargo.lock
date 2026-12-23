@@ -6193,11 +6193,13 @@ name = "woke-panel"
 version = "0.0.0"
 dependencies = [
  "flate2",
+ "futures",
  "gpui",
  "gpui_platform",
  "image",
  "serde_json",
  "woke-core",
+ "woke-net",
  "woke-price",
  "woke-ui",
 ]

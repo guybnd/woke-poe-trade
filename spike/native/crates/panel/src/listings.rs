@@ -1,0 +1,635 @@
+//! What the trade site found: the bar over the table, your own numbers, and a row for each price.
+use super::Panel;
+use futures::StreamExt;
+use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use woke_core::parser::meta::ItemCategory;
+use woke_net::Client;
+use woke_net::client::Search;
+use woke_net::prices::store::Prices;
+use woke_net::prices::units::{PriceUnit, Rates};
+use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
+use woke_net::table::currency::{self, View as Coins};
+use woke_net::table::insight::{self, Insight, Worth};
+use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
+use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
+use woke_net::trade::listing::{AccountStatus, Grouped};
+use woke_net::trade::ratelimit::wait_named;
+use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
+use woke_price::filters::pseudo::totals::rule_parts;
+use woke_price::*;
+use woke_ui::theme::*;
+use woke_ui::widgets::{picture, tip};
+
+/// The trade site and today's prices, shared by every check.
+#[derive(Clone)]
+pub struct Market {
+    pub client: Client,
+    pub prices: Arc<Prices>,
+}
+
+const WAITING_ROWS: usize = 10;
+/// The table's own width inside the window.
+const TABLE: f32 = super::WIDTH - 2. * (11. + 16.);
+const STAT: f32 = 50.;
+const NUMBER: f32 = 44.;
+/// A seller with several rows gets one of these.
+const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
+}
+
+struct Cell { text: SharedString, key: Option<SharedString>, tone: Option<Tone> }
+struct Line {
+    row: Row,
+    cells: Vec<Cell>,
+    in_range: bool,
+    /// The price in the player's own unit, when the seller asked in another.
+    yours: Option<SharedString>,
+    seller: Option<(Rgba, usize)>,
+    dots: Vec<SocketDot>,
+    runes: Vec<RuneSlot>,
+}
+
+/// Everything the table draws, worked out once per change.
+#[derive(Default)]
+struct Table {
+    view: View,
+    listings: Vec<Grouped>,
+    lines: Vec<Line>,
+    columns: Vec<Column>,
+    /// How many of them fit.
+    fit: usize,
+    runes: usize,
+    warnings: Vec<String>,
+    any_yours: bool,
+    counts: bool,
+    tags: bool,
+    twice: bool,
+    all_stale: bool,
+}
+
+pub(crate) struct Listings {
+    search: ListingSearch,
+    query: ListingQuery,
+    /// The numbers' columns, as the last search was made.
+    columns: Vec<Column>,
+    /// The rows as searched, to know when the table is of an older search.
+    pub(crate) asked: serde_json::Value,
+    bulk: bool,
+    coins: Coins,
+    past: Option<f64>,
+    note: Option<SharedString>,
+    loading_more: bool,
+    wait: Option<(Instant, Duration)>,
+    table: Table,
+    lit: Option<String>,
+}
+
+fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
+    stats.iter().map(|s| {
+        let r = s.head();
+        StatRow {
+            trade_id: r.trade_id.clone(), stat_ref: r.stat_ref.clone(), text: r.text.clone(), disabled: r.disabled,
+            is_group: matches!(s, FilterOrGroup::Group(_)), not: r.not, has_option: r.option.is_some(), map_extra: r.map_extra,
+            roll: r.roll.as_ref().map(|r| ColumnRoll { value: r.value, min: r.min, max: r.max, dp: r.dp, is_negated: r.is_negated, better: r.better }),
+            swap: r.swap_pick.as_ref().map(|p| p.keys.iter().map(|(label, ref_)| SwapKey { label: label.clone(), ref_: ref_.clone() }).collect()).unwrap_or_default(),
+            total: parts(&r.stat_ref, poe2),
+        }
+    }).collect()
+}
+fn parts(stat: &str, poe2: bool) -> Option<Vec<(String, f64)>> {
+    rule_parts(stat, poe2).map(|p| p.into_iter().map(|(r, n)| (r.to_string(), n)).collect())
+}
+
+/// Copies that sell differently never share a row.
+fn corrupt(g: &Grouped) -> u8 { g.listing.corrupt_kind() }
+fn values(data: &woke_core::GameData, item: &serde_json::Value, category: Option<&ItemCategory>, columns: &[Column]) -> Vec<Cell> {
+    let stats = ListedStats::read(data, item, category);
+    columns.iter().map(|c| {
+        let v = c.value(item, &stats, data.is_poe2());
+        Cell { text: c.text(v).into(), key: c.picked_label(&stats).map(|s| s.to_string().into()), tone: c.tone(v) }
+    }).collect()
+}
+fn joined(cells: &[Cell]) -> String {
+    cells.iter().map(|c| c.text.as_ref()).collect::<Vec<_>>().join("|")
+}
+
+fn coin(currency: &str) -> Option<(&'static str, &'static str)> {
+    match currency {
+        "chaos" => Some(("chaos.png", "c")),
+        "divine" => Some(("divine.png", "div")),
+        "exalted" => Some(("exa.png", "ex")),
+        _ => None,
+    }
+}
+fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
+    let m = |x: f32, y: f32| x * k + y * (1. - k);
+    Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: 1. }
+}
+
+impl Panel {
+    pub fn with_market(mut self, market: Market) -> Panel {
+        self.market = Some(market);
+        self
+    }
+    pub(crate) fn rates(&self) -> Rates {
+        self.market.as_ref().map(|m| m.prices.book().rates(PriceUnit::default())).unwrap_or_default()
+    }
+
+    /// The trade site's request for the check as it stands.
+    pub(crate) fn body(&self) -> Option<serde_json::Value> {
+        let p = self.preset();
+        woke_price::trade::search_body(&self.data, &p.filters, &p.stats).ok()
+    }
+
+    /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
+    pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) {
+        let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
+        let p = self.preset();
+        let rows = stat_rows(&p.stats, self.data.is_poe2());
+        let mut columns = cols::stat_columns(&rows);
+        let added: Vec<AddedRow> = p.filters.added_mods.iter().map(|m| AddedRow {
+            stat_ref: m.stat_ref.clone(), trade_id: m.trade_id.clone(), kind: format!("{:?}", m.kind).to_lowercase(), min: m.min, max: m.max, disabled: m.disabled, group: m.group,
+            not_group: p.filters.added_groups.iter().any(|g| g.id == m.group && g.kind == AddedGroupType::Not), total: parts(&m.stat_ref, self.data.is_poe2()),
+        }).collect();
+        columns.extend(cols::added_columns(&self.data, &added, &rows, Some(&self.item)));
+        let trade = p.filters.trade.clone();
+        let (data, category, shown) = (self.data.clone(), self.item.category.clone(), columns.clone());
+        let query = ListingQuery {
+            search: Search { body: body.clone(), league: trade.league.clone(), fresh, as_is: true },
+            item: Arc::as_ptr(&self.item) as usize as u64,
+            currency: trade.currency.clone(),
+            collapse_merchant: trade.collapse_merchant,
+            same: Arc::new(move |a, b| {
+                let of = |l: &woke_net::trade::listing::Listing| joined(&values(&data, &l.listed_item, category.as_ref(), &shown));
+                of(a) == of(b)
+            }),
+        };
+        market.prices.want();
+        let search = match self.listings.take() {
+            Some(l) => l.search,
+            None => {
+                let (tell, mut heard) = futures::channel::mpsc::unbounded();
+                cx.spawn(async move |this, cx| {
+                    while heard.next().await.is_some() {
+                        while heard.try_recv().is_ok() {}
+                        if this.update(cx, |this: &mut Panel, cx| this.recount(cx)).is_err() { break }
+                    }
+                }).detach();
+                ListingSearch::new(&market.client, move || { let _ = tell.unbounded_send(()); })
+            }
+        };
+        search.search(query.clone());
+        self.listings = Some(Listings {
+            search, query, columns, asked: body, bulk, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None,
+        });
+        self.recount(cx);
+        if bulk { self.load_enough(cx) }
+    }
+
+    fn kind(&self, g: &Grouped, columns: &[Column]) -> String {
+        format!("{}|{}", corrupt(g), joined(&values(&self.data, &g.listing.listed_item, self.item.category.as_ref(), columns)))
+    }
+    fn six_sockets(&self) -> bool {
+        use ItemCategory::*;
+        !self.data.is_poe2() && matches!(self.item.category, Some(BodyArmour | Bow | Staff | Warstaff | TwoHandedAxe | TwoHandedMace | TwoHandedSword))
+    }
+    fn is_gem(&self) -> bool { self.item.category == Some(ItemCategory::Gem) }
+    fn shows_level(&self) -> bool { self.preset().filters.item_level.as_ref().is_some_and(|f| !f.disabled) }
+    fn shows_quality(&self) -> bool { self.is_gem() || self.preset().filters.quality.as_ref().is_some_and(|f| !f.disabled) }
+
+    /// Works the table out again from what the search has loaded.
+    pub(crate) fn recount(&mut self, cx: &mut Context<Self>) {
+        let Some(market) = self.market.clone() else { return };
+        let Some(l) = self.listings.as_ref() else { return };
+        let poe2 = self.data.is_poe2();
+        let view = l.search.view();
+        let grouped = l.search.grouped();
+        let worth = Worth::from_book(&market.prices.book(), PriceUnit::default(), &l.query.search.league);
+        let now = now_ms();
+        let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
+        let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
+        let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
+        let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
+        let mut listings: Vec<Grouped> = grouped.into_iter().filter(|g| coins.holds(&g.listing.price_currency)).collect();
+        if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, &l.columns)).into_iter().cloned().collect() }
+
+        let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
+        let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
+        let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
+        let twice = listings.iter().any(|g| g.listing.corrupted == Some(true) && g.listing.twice_corrupted);
+        let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
+        let mut width = 200.;
+        for on in [stack, level, gem, quality, self.six_sockets()] { if on { width += NUMBER as f64 } }
+        if runes > 0 { width += 16. + 18. * runes as f64 }
+        if tags { width += 60. }
+        if twice { width += 40. }
+        if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
+        let fit = cols::columns_that_fit(TABLE as f64, width, 1., l.columns.len()).min(l.columns.len());
+
+        let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
+            let x = &g.listing;
+            let mut key = corrupt(g).to_string();
+            if stack { key += &format!("|{:?}", x.stack_size) }
+            if level { key += &format!("|{:?}", x.item_level) }
+            if gem { key += &format!("|{:?}|{:?}", x.level, x.corrupt_level) }
+            if quality { key += &format!("|{:?}", x.quality) }
+            key + "|" + &joined(&values(&self.data, &x.listed_item, self.item.category.as_ref(), &l.columns[..fit]))
+        });
+        if worth.rates.divine.is_some() { rows::sort_by_value(&mut made, |r| worth.listing(&listings[r.members[0]].listing)) }
+
+        let mut per_seller: HashMap<&str, usize> = HashMap::new();
+        for r in &made {
+            let x = &listings[r.members[0]].listing;
+            if !x.account_name.is_empty() && !x.is_mine { *per_seller.entry(&x.account_name).or_default() += 1 }
+        }
+        let mut tones: HashMap<&str, Rgba> = HashMap::new();
+        let mut lines = vec![];
+        for row in made.iter() {
+            let x = &listings[row.members[0]].listing;
+            let several = per_seller.get(x.account_name.as_str()).copied().unwrap_or(0);
+            let seller = (several > 1).then(|| {
+                let next = SELLERS[tones.len() % SELLERS.len()];
+                (*tones.entry(&x.account_name).or_insert(next), several)
+            });
+            let in_range = found.range.as_ref().zip(found.prices.get(&x.id)).is_some_and(|(r, c)| row.dropped.is_none() && *c >= r.low && *c <= r.high);
+            lines.push(Line {
+                cells: values(&self.data, &x.listed_item, self.item.category.as_ref(), &l.columns[..fit]),
+                in_range, seller,
+                yours: worth.your_unit(x.price_amount, &x.price_currency).map(Into::into),
+                dots: if self.preset().filters.socket_colours.is_some() { socket_dots(&x.listed_item) } else { vec![] },
+                runes: if runes > 0 { rune_slots(&x.listed_item) } else { vec![] },
+                row: row.clone(),
+            });
+        }
+        let warnings = found.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect();
+        let table = Table {
+            any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
+            all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
+            columns: l.columns.clone(), view, listings, lines, fit, runes, warnings, tags, twice,
+        };
+        let wait = table.view.limit_wait.as_deref().and_then(wait_named);
+        let Some(l) = self.listings.as_mut() else { return };
+        l.table = table;
+        match wait {
+            Some(s) if l.wait.is_none() => {
+                l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64)));
+                self.count_down(cx);
+            }
+            None => l.wait = None,
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// The trade site's wait: a tick a second, then one search by itself.
+    fn count_down(&self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| {
+                cx.notify();
+                let Some((from, all)) = this.listings.as_ref().and_then(|l| l.wait) else { return false };
+                if from.elapsed() < all { return true }
+                let bulk = this.listings.as_ref().is_some_and(|l| l.bulk);
+                this.search(bulk, false, cx);
+                false
+            });
+            if !more.unwrap_or(false) { break }
+        }).detach();
+    }
+
+    /// Says a word by the button, then takes it back.
+    fn say(&mut self, note: String, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut() else { return };
+        let note: SharedString = note.into();
+        l.note = Some(note.clone());
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            let _ = this.update(cx, |this, cx| if let Some(l) = this.listings.as_mut().filter(|l| l.note.as_ref() == Some(&note)) { l.note = None; cx.notify() });
+        }).detach();
+    }
+    fn after(&mut self, job: woke_net::Job<Option<String>>, then: impl FnOnce(&mut Panel, Option<String>, &mut Context<Self>) + 'static, cx: &mut Context<Self>) {
+        let done = cx.background_spawn(async move { job.wait().unwrap_or_else(Some) });
+        cx.spawn(async move |this, cx| {
+            let note = done.await;
+            let _ = this.update(cx, |this, cx| { then(this, note, cx); this.recount(cx) });
+        }).detach();
+    }
+
+    /// Bulk and the currency chip filter what's loaded, so they load on until enough show.
+    fn load_enough(&mut self, cx: &mut Context<Self>) {
+        let (data, category, poe2) = (self.data.clone(), self.item.category.clone(), self.data.is_poe2());
+        let Some(l) = self.listings.as_ref() else { return };
+        let (bulk, coins, columns, collapse, same) = (l.bulk, l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
+        let _ = poe2;
+        let job = l.search.load_more(usize::MAX, move |v| {
+            let all: Vec<Grouped> = woke_net::trade::listing::group_by_account(&v.listings, collapse, &*same).into_iter().filter(|g| coins.holds(&g.listing.price_currency)).collect();
+            if !bulk { return all.len() >= currency::ENOUGH }
+            rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
+        });
+        self.after(job, |this, note, cx| if let Some(n) = note { this.say(n, cx) }, cx);
+    }
+    fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut() else { return };
+        l.bulk = !l.bulk;
+        let on = l.bulk;
+        self.recount(cx);
+        if on { self.load_enough(cx) }
+    }
+    fn step_coins(&mut self, cx: &mut Context<Self>) {
+        let poe2 = self.data.is_poe2();
+        let Some(l) = self.listings.as_mut() else { return };
+        l.coins = currency::next(l.coins, poe2, l.query.currency.as_deref());
+        let on = l.coins != Coins::All;
+        self.recount(cx);
+        if on { self.load_enough(cx) }
+    }
+    fn load_more(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut().filter(|l| !l.loading_more && !l.table.view.fetching) else { return };
+        l.loading_more = true;
+        let job = l.search.load_more(MORE_PAGES, |_| false);
+        self.after(job, |this, note, cx| {
+            if let Some(l) = this.listings.as_mut() { l.loading_more = false }
+            if let Some(n) = note { this.say(n, cx) }
+        }, cx);
+        cx.notify();
+    }
+    fn floor(&self) -> Option<currency::Floor> {
+        let l = self.listings.as_ref()?;
+        if !l.table.view.source_capped || self.is_old() { return None }
+        currency::pricier_floor(&l.table.view.listings, l.query.currency.as_deref(), self.data.is_poe2(), l.past)
+    }
+    fn pricier(&mut self, cx: &mut Context<Self>) {
+        let (Some(floor), Some(l)) = (self.floor(), self.listings.as_ref()) else { return };
+        let job = l.search.load_pricier(l.query.clone(), floor.min);
+        self.after(job, move |this, note, cx| match note.as_deref() {
+            Some("none") => {
+                if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
+                this.say(floor.none_new(), cx);
+            }
+            Some(n) => this.say(n.into(), cx),
+            None => {}
+        }, cx);
+    }
+    pub(crate) fn trade_link(&self) -> Option<String> {
+        let (market, l) = (self.market.as_ref()?, self.listings.as_ref()?);
+        let id = l.table.view.result.as_ref().map(|r| r.id.as_str());
+        Some(woke_net::client::trade_link(&market.client.options(), &l.query.search.league, &l.query.search.body, id))
+    }
+    /// The check changed since its search.
+    pub(crate) fn is_old(&self) -> bool {
+        self.listings.as_ref().is_some_and(|l| self.body().is_some_and(|b| b != l.asked))
+    }
+
+    fn small(&self, id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
+        div().id(id).flex().flex_none().items_center().h(px(19.)).px(px(6.)).border_1().rounded(px(3.)).label(XS).cursor_pointer()
+            .border_color(if on { GOLD } else { CHIP_LINE }).text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+    }
+    fn icon(text: &'static str, size: f32) -> gpui::Div {
+        div().font_family(ICONS).font_weight(FontWeight(900.)).text_size(px(size)).child(text)
+    }
+
+    fn bar(&self, l: &Listings, cx: &mut Context<Self>) -> AnyElement {
+        let v = &l.table.view;
+        let shown = v.listings.len() as f64;
+        let plus = |r: &woke_net::trade::listing::SearchResult| if r.inexact { "+" } else { "" };
+        let count = div().flex().items_baseline().gap(px(3.)).min_w(px(56.)).num(px(12.)).map(|d| match &v.result {
+            None => d.text_color(FAINT).child("…"),
+            Some(r) if r.total > shown => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{shown}")))
+                .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
+            Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
+        });
+        let trade = &self.preset().filters.trade;
+        let who = if trade.merchant_only { "Merchant Only" } else if trade.offline { "Offline" } else if trade.online_in_league { "Online in League" } else { "Online" };
+        let bar = div().flex().items_center().gap(px(5.)).h(px(24.)).mb(px(8.)).label(SM).whitespace_nowrap()
+            .child(count).child(div().px(px(4.)).text_color(DIM).child(who));
+        if v.result.is_none() { return bar.into_any_element() }
+        let poe2 = self.data.is_poe2();
+        let cur = l.query.currency.as_deref();
+        bar.child(self.small("bulk-only", l.bulk).tooltip(tip("Show only sellers with 2 or more copies at one price")).child("Bulk")
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_bulk(cx))))
+            .when(currency::has_choice(cur, poe2), |d| {
+                let coins: Vec<&str> = ["chaos", "divine", "exalted"].into_iter().filter(|c| (poe2 || *c != "exalted") && l.coins.holds(c)).collect();
+                d.child(self.small("coins", l.coins != Coins::All).px(px(3.)).tooltip(tip(currency::title(l.coins, cur, poe2)))
+                    .child(div().flex().justify_center().w(px(if poe2 { 29. } else { 21. })).children(coins.into_iter().enumerate().filter_map(|(i, c)| {
+                        Some(div().when(i > 0, |d| d.ml(px(-5.))).child(picture(coin(c)?.0, 13.)))
+                    })))
+                    .on_click(cx.listener(|this, _, _, cx| this.step_coins(cx))))
+            })
+            .when_some(self.floor(), |d, _| d.child(self.small("pricier", false).tooltip(tip("Search again from the top price loaded, and add those listings")).child("Pricier")
+                .on_click(cx.listener(|this, _, _, cx| this.pricier(cx)))))
+            .children(l.note.clone().map(|n| div().num(XS).text_color(DIM).child(n)))
+            .child(div().flex_1())
+            .child(div().id("again").size(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.))
+                .on_click(cx.listener(|this, _, _, cx| { let bulk = this.listings.as_ref().is_some_and(|l| l.bulk); this.search(bulk, true, cx) })))
+            .child(div().id("trade").flex().items_center().gap(px(5.)).h(px(24.)).px(px(6.)).rounded(px(2.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
+                .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).tooltip(tip("Open this search on the trade site")).child(Self::icon("\u{f35d}", 10.).text_color(DIM)).child("Trade")
+                .on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) })))
+            .into_any_element()
+    }
+
+    /// The table's other columns, in order: a cell of each for one line.
+    fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
+        let price = 98. + if t.any_yours { 79. } else { 0. };
+        let mut count = 16. + 20. + 5.;
+        if t.counts { count += 28. }
+        if t.tags { count += 62. }
+        if t.twice { count += 40. }
+        let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
+        let mut d = div().flex().items_center().w_full().h(px(24.))
+            .child(slot(price, first)).child(slot(count, second));
+        for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
+            if on { d = d.child(slot(NUMBER, number(what))) }
+        }
+        if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
+        d.children(stats.into_iter().map(|s| slot(STAT, s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
+            .child(div().flex_1().h_full().flex().items_center().justify_end().child(last))
+    }
+
+    fn head(&self, t: &Table) -> AnyElement {
+        let word = |s: &str| div().num(XS).font_weight(FontWeight::MEDIUM).text_color(FAINT).whitespace_nowrap().child(s.to_uppercase()).into_any_element();
+        let right = |s: AnyElement| div().w_full().flex().justify_end().px(px(4.)).child(s).into_any_element();
+        let stats = t.columns[..t.fit].iter().enumerate().map(|(i, c)| {
+            div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).into_any_element()
+        }).collect();
+        let hidden = t.columns.len() - t.fit;
+        div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| right(word(match w {
+            "stack" => "Stock", "level" => "iLvl", "gem" => "Level", "quality" => "Q", "runes" => "Runes", _ => "Sockets",
+        })), stats, div().px(px(8.)).child(word("Listed")).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
+            .when(hidden > 0, |d| {
+                let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
+                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(66.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).child(format!("+{hidden}")))
+            }).into_any_element()
+    }
+
+    fn dots(dots: &[SocketDot]) -> AnyElement {
+        div().flex().items_center().px(px(6.)).children(dots.iter().enumerate().map(|(i, d)| div().size(px(7.)).rounded_full()
+            .ml(px(if i == 0 { 0. } else if d.link { 2. } else { 5. }))
+            .bg(match d.colour.as_str() { "r" => c(0xc8413a), "g" => c(0x6cb33f), "b" => c(0x4f7fd8), "w" => c(0xe8e4da), _ => DIM }))).into_any_element()
+    }
+
+    fn own(&self, t: &Table) -> AnyElement {
+        let num = |s: String| div().w_full().flex().justify_end().px(px(4.)).num(MD).font_weight(FontWeight::SEMIBOLD).child(s).into_any_element();
+        let stats = t.columns[..t.fit].iter().map(|c| match c.yours {
+            Some(v) => num(woke_net::client::number_text(v)),
+            None => div().w_full().flex().justify_end().px(px(4.)).num(MD).text_color(DIM).child("–").into_any_element(),
+        }).collect();
+        let linked = self.item.sockets.as_ref().and_then(|s| s.linked).filter(|n| *n > 0);
+        self.cells(t, div().px(px(8.)).num(SM).font_weight(FontWeight::SEMIBOLD).text_color(ACCENT).child("Yours").into_any_element(), div().into_any_element(), |w| match w {
+            "level" => num(self.item.item_level.map(|n| n.to_string()).unwrap_or_default()),
+            "sockets" if self.preset().filters.socket_colours.is_some() => Self::dots(&own_socket_dots(self.item.sockets.as_ref().map_or("", |s| s.layout.as_str()))),
+            "sockets" => div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(if linked == Some(6) { GOLD_HI } else { DIM }).child(linked.map(|n| format!("{n}L")).unwrap_or_default()).into_any_element(),
+            "runes" => div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(DIM).child(self.item.rune_sockets.filter(|n| *n > 0).map(|n| format!("{n}S")).unwrap_or_default()).into_any_element(),
+            _ => div().into_any_element(),
+        }, stats, div().into_any_element()).bg(ACCENT_SOFT).border_b_1().border_color(LINE_SOFT).into_any_element()
+    }
+
+    fn listing_line(&self, l: &Listings, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let t = &l.table;
+        let line = &t.lines[i];
+        let x = &t.listings[line.row.members[0]].listing;
+        let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(px(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
+        let found = coin(&x.price_currency);
+        let amount = woke_net::client::number_text(x.price_amount);
+        let price = div().w_full().flex().items_center().justify_end().gap(px(3.)).px(px(8.)).num(MD).whitespace_nowrap()
+            .child(div().min_w(px(36.)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
+                .when(currency::strikes_ask(&x.price_currency, self.data.is_poe2()), |d| d.line_through()).child(amount))
+            .map(|d| match found {
+                Some((file, word)) => d.child(picture(file, 16.)).child(div().min_w(px(18.)).label(SM).text_color(DIM).child(word)),
+                None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
+            })
+            .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
+        let second = div().flex().items_center().gap(px(5.)).px(px(8.))
+            .child(div().id(("from", i)).size(px(20.)).flex().items_center().justify_center().map(|d| if !x.has_fee {
+                d.tooltip(tip(if x.has_note { "Stash listing" } else { "Stash listing without a price note" })).child(picture("stash.png", 16.))
+            } else if !x.is_mine { d.opacity(0.45).text_color(DIM).tooltip(tip("Sold through a Merchant's shop")).child(Self::icon("\u{f52a}", 11.)) } else { d }))
+            .when(t.counts, |d| d.child(div().w(px(24.)).num(SM).text_color(DIM).when(line.row.count > 1, |d| d.child(format!("×{}", line.row.count)))))
+            .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.)))
+            .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })));
+        let stats = line.cells.iter().map(|cell| {
+            let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
+            div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()
+                .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone())
+                .children(cell.key.clone().map(|k| div().text_size(XS).text_color(DIM).child(k))).into_any_element()
+        }).collect();
+        let right = |s: Option<String>| div().w_full().flex().justify_end().px(px(8.)).num(MD).children(s).into_any_element();
+        let age = match line.row.tone { Some(AgeTone::New) => UP, Some(AgeTone::Week) => WARN, Some(AgeTone::Old) => DOWN, _ => DIM };
+        let status = match line.row.status { AccountStatus::Online => c(0x4ade80), AccountStatus::Afk => c(0xfb923c), _ => c(0xf87171) };
+        let lit = l.lit.as_ref().is_some_and(|s| *s == x.account_name);
+        let last = div().h_full().flex().items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
+            .when(lit && line.seller.is_some(), |d| d.child(div().text_color(line.seller.map_or(LOWER, |s| s.0)).child(x.account_name.split('#').next().unwrap_or("").to_string())))
+            .when(x.is_mine, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
+            .child(div().size(px(6.)).rounded_full().bg(status))
+            .children(line.seller.map(|(tone, n)| div().text_color(tone).child(format!("×{n}"))))
+            .child(if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() });
+        let name = x.account_name.clone();
+        let fade = if line.row.dropped.is_some() { 0.4 } else if line.row.band == AgeBand::Stale && !t.all_stale { 0.5 } else { 1. };
+        self.cells(t, price.into_any_element(), second.into_any_element(), |w| match w {
+            "stack" => right(x.stack_size.map(woke_net::client::number_text)),
+            "level" => right(x.item_level.clone()),
+            "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().text_color(DOWN).child(format!("+{n}")))).into_any_element(),
+            "quality" => div().w_full().flex().justify_end().px(px(8.)).num(MD).text_color(c(0x60a5fa)).children(x.quality.clone()).into_any_element(),
+            "sockets" if !line.dots.is_empty() => Self::dots(&line.dots),
+            "sockets" => {
+                let s = socket_summary(&x.listed_item);
+                div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).child(s).into_any_element()
+            }
+            _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().map(|r| div().size(px(9.)).mx(px(3.)).rounded_full().map(|d| if r.name.is_some() { d.bg(DIM) } else { d.border_1().border_color(DIM) }))).into_any_element(),
+        }, stats, last.into_any_element())
+            .id(("listing", i)).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
+            .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
+            .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
+            .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
+            .on_hover(cx.listener(move |this, on: &bool, _, cx| if let Some(l) = this.listings.as_mut() {
+                if *on { l.lit = Some(name.clone()) } else if l.lit.as_ref() == Some(&name) { l.lit = None }
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    fn notice(&self) -> gpui::Div {
+        div().flex().flex_wrap().items_center().gap(px(8.)).px(px(8.)).py(px(6.)).num(SM).bg(Rgba { a: 0.07, ..LOWER }).border_t_1().border_dashed().border_color(LINE)
+    }
+    fn everyone(&mut self, cx: &mut Context<Self>) {
+        self.preset_mut().filters.trade.merchant_only = false;
+        self.search(false, false, cx);
+    }
+
+    pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let l = self.listings.as_ref()?;
+        let t = &l.table;
+        let v = &t.view;
+        let link = |cx: &mut Context<Self>| self.small("browser", false).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }));
+        if let Some(e) = &v.error {
+            return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
+                .child(div().label(LG).text_color(BAD_FG).child("Trade request failed")).child(format!("Error: {e}"))
+                .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, true, cx)))).child(link(cx)))
+                .into_any_element());
+        }
+        let loading = v.fetching && t.lines.is_empty();
+        let settled = !v.fetching && v.result.is_some();
+        let merchant = self.preset().filters.trade.merchant_only;
+        let wait = l.wait.map(|(from, all)| {
+            let left = all.saturating_sub(from.elapsed());
+            let secs = left.as_secs_f32().ceil() as u32;
+            div().mb(px(8.)).px(px(8.)).py(px(4.)).flex().flex_col().gap(px(3.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
+                .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site wait"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}:{:02}", secs / 60, secs % 60)))
+                    .when(v.limit_old, |d| d.child(div().text_size(XS).text_color(FAINT).child("last search"))).child(div().flex_1()).child(link(cx)))
+                .child(div().h(px(3.)).bg(BEVEL).child(div().h_full().bg(WARN).w(gpui::relative((left.as_secs_f32() / all.as_secs_f32().max(1.)).min(1.)))))
+        });
+        let more = settled && !t.lines.is_empty() && (v.more_pages || v.source_capped);
+        Some(div().mt(px(8.)).when(self.is_old(), |d| d.opacity(0.45))
+            .child(self.bar(l, cx)).children(wait)
+            .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
+            .map(|d| if loading {
+                d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
+                    .child(div().h(px(9.)).rounded(px(2.)).w(gpui::relative((30. + ((i + 1) * 17 % 45) as f32) / 100.)).bg(linear_gradient(90., linear_color_stop(BEVEL, 0.), linear_color_stop(PRESSED, 1.))))))
+            } else {
+                d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
+            })
+            .when(settled && v.result.as_ref().is_some_and(|r| r.total == 0.), |d| d.child(self.notice()
+                .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
+                .when(merchant, |d| d.child(div().id("everyone").text_color(ACCENT).underline().cursor_pointer().child("Search every online seller").on_click(cx.listener(|this, _, _, cx| this.everyone(cx)))))))
+            .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).map(|d| if v.more_pages {
+                d.child(self.small("load-more", false).child(if l.loading_more { "Loading" } else { "Load more" }).on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
+            } else if self.floor().is_some() {
+                d.child(self.small("load-pricier", false).child("Pricier").on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
+            } else { d.child(link(cx)) })))
+            .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).num(SM).line_height(px(17.)).text_color(DIM)
+                .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().text_color(WARN).child("⚑")).child(w.clone())))))
+            .when(t.all_stale, |d| d.child(div().pt(px(5.)).flex().justify_end().num(XS).text_color(WARN).child("All over a week old, so they may be gone")))
+            .into_any_element())
+    }
+}
+
+impl Panel {
+    /// Whether opening this check searches by itself: what's sold by name does,
+    /// a rare waits for its mods to be picked, and a map is checked by habit.
+    pub fn searches_itself(&self) -> bool {
+        use ItemCategory::*;
+        let item = &self.item;
+        if item.category == Some(Map) { return false }
+        let bulk = self.presets.active == "filters.preset_bulk";
+        let by_name = item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) || bulk || item.map_completion_reward.is_some()
+            || matches!(item.category, Some(HeistContract | HeistBlueprint | SanctumRelic | Charm | Idol | Viscera))
+            || (item.category.as_ref().and_then(woke_price::trade::category::trade_id).is_none() && item.info.ref_name != "Mercenary Warrant")
+            || item.is_unidentified || item.is_veiled;
+        if !by_name { return false }
+        let poe2 = self.data.is_poe2();
+        use woke_net::prices::lookup::*;
+        let fixed = is_fixed_price(item, poe2) || is_unid_unique_jewel(item) || is_unid_variable_unique(item, poe2) || is_poe2_unid_unique(item, poe2);
+        let chaos = self.market.as_ref().and_then(|m| m.prices.book().for_item(item)).map(|f| f.row.chaos);
+        !hold_search(true, false, bulk, fixed, chaos)
+    }
+    /// The listings are in, or the search ended another way.
+    pub fn settled(&self) -> bool {
+        self.listings.as_ref().is_some_and(|l| { let v = l.search.view(); !v.fetching && (v.result.is_some() || v.error.is_some() || v.limit_wait.is_some()) })
+    }
+}

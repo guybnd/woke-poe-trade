@@ -1,6 +1,6 @@
 //! The item's name and what it is: chips that switch parts of the search, and its numbers.
 use super::numbers::Num;
-use super::{Panel, PanelEvent};
+use super::Panel;
 use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
 use woke_core::parser::item::ItemRarity;
 use woke_price::*;
@@ -212,7 +212,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
             .child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price."))
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::SearchBulk))))
+                .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx))))
             .into_any_element()
     }
 }

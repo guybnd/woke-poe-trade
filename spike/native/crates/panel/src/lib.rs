@@ -2,6 +2,7 @@
 //! search by, and the listings. Holds the open check and changes it in place.
 mod header;
 mod list;
+mod listings;
 mod numbers;
 mod row;
 mod slider;
@@ -18,11 +19,10 @@ use woke_price::*;
 use woke_ui::art::Set;
 use woke_ui::text_input::{Field, FieldEvent};
 
+pub use listings::Market;
 pub use window::WIDTH;
 
 pub enum PanelEvent {
-    Search,
-    SearchBulk,
     Close,
 }
 
@@ -53,6 +53,8 @@ pub struct Panel {
     boxes: HashMap<NumberBox, (Entity<Field>, Subscription)>,
     drag: Option<Drag>,
     scroll: ScrollHandle,
+    market: Option<Market>,
+    listings: Option<listings::Listings>,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -62,7 +64,7 @@ impl Panel {
         let mut panel = Panel {
             data, item: check.item, presets: check.presets, title, shown: Shown::default(), layout: Layout::default(),
             list_open: true, unticked: Vec::new(), level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None,
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
@@ -177,7 +179,7 @@ impl Panel {
                 let v = field.read(cx).value();
                 this.set_number(id, v, cx);
             }
-            FieldEvent::Submit => cx.emit(PanelEvent::Search),
+            FieldEvent::Submit => this.search(false, false, cx),
             FieldEvent::Focus => {}
             FieldEvent::Blur => this.left_box(id, cx),
         });

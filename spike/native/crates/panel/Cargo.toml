@@ -7,12 +7,14 @@ publish = false
 [dependencies]
 woke-core = { path = "../core" }
 woke-price = { path = "../price" }
+woke-net = { path = "../net" }
+futures = "0.3"
+serde_json = { workspace = true }
 woke-ui = { path = "../ui" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 
 [dev-dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
-serde_json = { workspace = true }
 flate2 = "1"
 image = "0.25"
