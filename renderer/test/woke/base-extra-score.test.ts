@@ -52,7 +52,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     it('adds its points to the score, and only on that base', () => {
       const w = on({ [B.strong]: 10 })
       const pts = (extra: Record<string, number>, name: string) => points(weightOf(itemOf(rowOf(extra, name), {}), w.mult))
-      expect(pts(w.extra!, B.strong) - pts({}, B.strong)).toBeCloseTo(10)
+      expect(pts(w.extra!, B.strong) - pts({}, B.strong)).toBeCloseTo(10, 1)
       expect(pts(w.extra!, B.plain)).toBeCloseTo(pts({}, B.plain))
     })
 
@@ -93,7 +93,7 @@ for (const game of ['poe1', 'poe2'] as const) {
           const mine = on({ [B.strong]: add })
           const it = itemOf(rowOf(mine.extra!, B.strong), { itemLevel: 83, tier: 1 })
           // Only when the parts are whole points is the score exactly on it.
-          if (Math.abs(points(weightOf(it, mine.mult)) - line) > 0.01) continue
+          if (Math.abs(points(weightOf(it, mine.mult)) - line) > 0.03) continue
           expect(stepFor(it, ws), `level ${level} line ${line}`).toBeGreaterThan(stepFor({ ...it, extra: add - 1 }, ws))
           check(mine, level, b => b.name === B.strong)
         }
@@ -129,8 +129,8 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect(w.extra![B.strong]).toBe(10)
       const it0 = itemOf(rowOf(w.extra!, B.strong), {})
       const bare: WeightItem = { ...it0, extra: undefined }
-      expect(tryDrop(w, 3, it0).pts - tryDrop(w, 3, bare).pts).toBeCloseTo(10)
-      expect(points(idRareParts(it0, 2, w.mult).weight) - points(idRareParts(bare, 2, w.mult).weight)).toBeCloseTo(10)
+      expect(tryDrop(w, 3, it0).pts - tryDrop(w, 3, bare).pts).toBeCloseTo(10, 1)
+      expect(points(idRareParts(it0, 2, w.mult).weight) - points(idRareParts(bare, 2, w.mult).weight)).toBeCloseTo(10, 1)
       setExtra(config, [B.plain], 0)
       expect(w.extra).toEqual({ [B.strong]: 10 })
       setExtra(config, [B.strong], 500)

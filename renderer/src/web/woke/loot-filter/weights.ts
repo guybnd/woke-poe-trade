@@ -58,15 +58,12 @@ export function loudAt (need: number, loud: readonly number[] = GEAR_LOUD_DEFAUL
   const b = Math.max(loud[1], n)
   return [n, b, Math.max(loud[2], b)]
 }
-// Lines are kept to 4 digits, so a score that's exactly on one can read a hair
-// under it: a line is reached from 0.015 points below.
-const reached = (at: number) => at * (1 - 1e-3)
 export function stepOf (weight: number, need: number, loud: readonly number[] = GEAR_LOUD_DEFAULT): Step {
-  if (!(weight >= reached(need))) return 0
+  if (!(weight >= need)) return 0
   const l = loudAt(need, loud)
-  if (weight >= reached(l[2])) return 4
-  if (weight >= reached(l[1])) return 3
-  if (weight >= reached(l[0])) return 2
+  if (weight >= l[2]) return 4
+  if (weight >= l[1]) return 3
+  if (weight >= l[0]) return 2
   return 1
 }
 
@@ -217,8 +214,10 @@ export function baseRanks (): BaseRanks {
 export interface BaseRow { name: string, cls: string | null, rank: Rank, width: number, height: number, old: boolean, was?: Rank, extra?: number, extraCls?: number }
 // What the cards call it.
 export const EXTRA_LABEL = 'Extra score'
-// Points as a multiplier: +10 is twice the score.
-export const extraMult = (x: { extra?: number }): number => x.extra ? Math.pow(2, x.extra / 10) : 1
+// Points as a multiplier: +10 is twice the score. Lines are kept to 4 digits,
+// so a score raised exactly onto one could read a hair under it: an extra score
+// counts 0.015 points more. Bases without one score as they always did.
+export const extraMult = (x: { extra?: number }): number => x.extra ? Math.pow(2, x.extra / 10) * 1.001 : 1
 
 // Every rare gear base: the filter's ranked lists plus every other gear base
 // the game has (rank "none"), with its size and age. `known` gives a base's
@@ -852,10 +851,10 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   // Where each step starts: Small at the line, the louder ones at their own
   // weight (never under the line).
   const louds = loudAt(w.need, w.loud)
-  const atOf = (step: Step) => reached(step === 1 ? w.need : louds[step - 2])
+  const atOf = (step: Step) => step === 1 ? w.need : louds[step - 2]
   // The rules for one part.
   const part = (prefix: FilterCondition[], start: number, note: string, { opts, full, lo, hi }: Dims) => {
-    if (start * hi[0] < atOf(1)) return
+    if (start * hi[0] < w.need) return
     for (const step of [4, 3, 2, 1] as Step[]) {
       const at = atOf(step)
       if (step < 4 && at === atOf((step + 1) as Step)) continue
