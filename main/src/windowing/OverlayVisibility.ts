@@ -1,67 +1,67 @@
+// Holding Alt alone hides the overlay, so the game's own Alt view (item names on
+// the ground) can be read. Letting go, or pressing anything else, shows it.
 import { uIOhook, UiohookKey } from '../../native/uiohook'
+import type { UiohookKeyboardEvent } from '../../native/uiohook'
 import type { ServerEvents } from '../server'
-import type { GameConfig } from '../host-files/GameConfig'
 import type { OverlayWindow } from './OverlayWindow'
 import { isOwnAltEvent } from '../shortcuts/synthetic-keys'
 import { isSnipKey } from './snip-hold'
 
+// Long enough that Alt on its way to a hotkey (Alt + D) doesn't flash the overlay.
+const HOLD_MS = 275
+
 export class OverlayVisibility {
-  private timerId: NodeJS.Timeout | undefined
-  private isOverlayVisible = true
+  // Runs while Alt is down but the overlay still shows.
+  private holdTimer?: NodeJS.Timeout
+  private hidden = false
 
   constructor (
-    private server: ServerEvents,
-    private overlay: OverlayWindow,
-    private gameConfig: GameConfig
+    private readonly server: ServerEvents,
+    private readonly overlay: Pick<OverlayWindow, 'isInteractable' | 'armSnipHold'>,
+    // Not used: main.ts still passes its GameConfig here.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    _gameConfig?: unknown
   ) {
-    uIOhook.on('keydown', (e) => {
-      // woke: the Alt an item copy presses again is one the player already
-      // held, not a fresh "hide the overlay" press.
-      if (isOwnAltEvent()) return
-      if (isSnipKey(e)) this.overlay.armSnipHold()
-      // Not while the overlay has the focus (Ctrl+Space's search, a pinned
-      // tooltip): there Alt pins tooltips and Alt+click keeps a keyword's.
-      if (e.altKey && !e.shiftKey && !e.ctrlKey && e.keycode === UiohookKey.Alt && !this.overlay.isInteractable) {
-        this.makeInvisible()
-      } else {
-        this.makeVisible()
-      }
-    })
-
-    uIOhook.on('keyup', (e) => {
-      if (!e.altKey) { this.makeVisible() }
-    })
-
-    uIOhook.on('mousemove', (e) => {
-      if (!e.altKey) { this.makeVisible() }
-    })
+    uIOhook.on('keydown', this.onKeyDown)
+    uIOhook.on('keyup', this.showWithoutAlt)
+    // Alt can come up unseen (another window took the key): the next mouse
+    // move tells.
+    uIOhook.on('mousemove', this.showWithoutAlt)
   }
 
-  private makeVisible () {
-    if (this.isOverlayVisible && this.timerId === undefined) return
-
-    if (this.timerId !== undefined) {
-      clearTimeout(this.timerId)
-      this.timerId = undefined
-    } else {
-      this.isOverlayVisible = true
-      this.server.sendEventTo('broadcast', {
-        name: 'MAIN->OVERLAY::visibility',
-        payload: { isVisible: this.isOverlayVisible }
-      })
-    }
+  private readonly onKeyDown = (e: UiohookKeyboardEvent) => {
+    // The Alt an item copy presses again is one the player already
+    // held, not a fresh "hide the overlay" press.
+    if (isOwnAltEvent()) return
+    if (isSnipKey(e)) this.overlay.armSnipHold()
+    const altAlone = e.keycode === UiohookKey.Alt && e.altKey && !e.shiftKey && !e.ctrlKey
+    // Not while the overlay has the focus (Ctrl+Space's search, a pinned
+    // tooltip): there Alt pins tooltips and Alt+click keeps a keyword's.
+    if (altAlone && !this.overlay.isInteractable) this.hideSoon()
+    else this.show()
   }
 
-  private makeInvisible () {
-    if (!this.isOverlayVisible || this.timerId !== undefined) return
+  private readonly showWithoutAlt = (e: { altKey: boolean }) => {
+    if (!e.altKey) this.show()
+  }
 
-    this.timerId = setTimeout(() => {
-      this.timerId = undefined
-      this.isOverlayVisible = false
-      this.server.sendEventTo('broadcast', {
-        name: 'MAIN->OVERLAY::visibility',
-        payload: { isVisible: this.isOverlayVisible }
-      })
-    }, this.overlay.isInteractable ? 85 : 275)
+  private hideSoon () {
+    // A held key repeats: the first press counts.
+    if (this.hidden || this.holdTimer) return
+    this.holdTimer = setTimeout(() => {
+      this.holdTimer = undefined
+      this.tell(false)
+    }, HOLD_MS)
+  }
+
+  private show () {
+    clearTimeout(this.holdTimer)
+    this.holdTimer = undefined
+    if (this.hidden) this.tell(true)
+  }
+
+  private tell (isVisible: boolean) {
+    this.hidden = !isVisible
+    this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::visibility', payload: { isVisible } })
   }
 }

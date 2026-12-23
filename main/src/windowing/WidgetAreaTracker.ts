@@ -1,41 +1,39 @@
-import { Rectangle, Point, screen } from 'electron'
-import { uIOhook, UiohookMouseEvent } from '../../native/uiohook'
-import type { OverlayWindow } from './OverlayWindow'
+// A price check stays while the mouse is near the item. Moving away closes it;
+// moving onto it with the hotkey's modifier held, or clicking it, opens the
+// overlay so it can be used. The game has the mouse all along, so this follows
+// the global hook.
+import { screen } from 'electron'
+import type { Point, Rectangle } from 'electron'
+import { uIOhook } from '../../native/uiohook'
+import type { UiohookMouseEvent } from '../../native/uiohook'
+import type { IpcEventPayload } from '../../../ipc/types'
 import type { ServerEvents } from '../server'
+import type { OverlayWindow } from './OverlayWindow'
+
+type TrackRequest = IpcEventPayload<'OVERLAY->MAIN::track-area'>
+
+// In the hook's pixels.
+interface Tracked {
+  holdKey: string
+  from: Point
+  maxDistance: number
+  area: Rectangle
+}
 
 export class WidgetAreaTracker {
-  private holdKey!: string
-  private from!: Point
-  private area!: Rectangle
-  private closeThreshold!: number
+  private tracked?: Tracked
 
   constructor (
-    private server: ServerEvents,
-    private overlay: OverlayWindow
+    private readonly server: ServerEvents,
+    private readonly overlay: Pick<OverlayWindow, 'isInteractable' | 'assertOverlayActive' | 'assertGameActive'>
   ) {
-    this.server.onEventAnyClient('OVERLAY->MAIN::track-area', (opts) => {
-      this.holdKey = opts.holdKey
-      if (process.platform === 'win32') {
-        this.closeThreshold = opts.closeThreshold * opts.dpr
-        this.from = screen.dipToScreenPoint(opts.from)
-        // NOTE: bug in electron accepting only integers
-        this.area = screen.dipToScreenRect(null, {
-          x: Math.round(opts.area.x),
-          y: Math.round(opts.area.y),
-          width: Math.round(opts.area.width),
-          height: Math.round(opts.area.height)
-        })
-      } else {
-        this.closeThreshold = opts.closeThreshold
-        this.from = opts.from
-        this.area = opts.area
-      }
-
+    this.server.onEventAnyClient('OVERLAY->MAIN::track-area', (request) => {
       this.removeListeners()
-      uIOhook.addListener('mousemove', this.handleMouseMove)
-      uIOhook.addListener('mousedown', this.handleMouseDown)
+      this.tracked = inHookPixels(request)
+      uIOhook.on('mousemove', this.onMove)
+      uIOhook.on('mousedown', this.onPress)
     })
-    // woke: a check reopened to be used (the price check key on empty space):
+    // A check reopened to be used (the price check key on empty space):
     // an earlier check's tracking mustn't close it on the next mouse move.
     this.server.onEventAnyClient('OVERLAY->MAIN::stop-track-area', () => {
       this.removeListeners()
@@ -43,42 +41,63 @@ export class WidgetAreaTracker {
   }
 
   removeListeners () {
-    uIOhook.removeListener('mousemove', this.handleMouseMove)
-    uIOhook.removeListener('mousedown', this.handleMouseDown)
+    uIOhook.off('mousemove', this.onMove)
+    uIOhook.off('mousedown', this.onPress)
+    this.tracked = undefined
   }
 
-  private readonly handleMouseMove = (e: UiohookMouseEvent) => {
-    const modifier = e.ctrlKey ? 'Ctrl' : (e.altKey ? 'Alt' : undefined)
-    if (!this.overlay.isInteractable && modifier !== this.holdKey) {
-      const distance = Math.hypot(e.x - this.from.x, e.y - this.from.y)
-      if (distance > this.closeThreshold) {
-        this.server.sendEventTo('broadcast', {
-          name: 'MAIN->OVERLAY::hide-exclusive-widget',
-          payload: undefined
-        })
-        this.removeListeners()
-      }
-    } else if (isPointInsideRect(e, this.area)) {
+  private readonly onMove = (e: UiohookMouseEvent) => {
+    if (!this.tracked) return
+    const { holdKey, from, maxDistance, area } = this.tracked
+    const { isInteractable } = this.overlay
+
+    if (!isInteractable && heldModifier(e) !== holdKey) {
+      // Playing on. Being over the check isn't enough to open the overlay: that
+      // takes the modifier or a click.
+      if (Math.hypot(e.x - from.x, e.y - from.y) <= maxDistance) return
+      this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::hide-exclusive-widget', payload: undefined })
+      this.removeListeners()
+    } else if (isInside(area, e)) {
       this.overlay.assertOverlayActive()
-    } else if (this.overlay.isInteractable) {
+    } else if (isInteractable) {
       this.removeListeners()
       this.overlay.assertGameActive()
     }
   }
 
-  private readonly handleMouseDown = (e: UiohookMouseEvent) => {
-    if (isPointInsideRect(e, this.area)) {
-      this.removeListeners()
-      this.overlay.assertOverlayActive()
-    }
+  // Clicked, so it's in use: it stays open wherever the mouse goes next.
+  private readonly onPress = (e: UiohookMouseEvent) => {
+    if (!this.tracked || !isInside(this.tracked.area, e)) return
+    this.removeListeners()
+    this.overlay.assertOverlayActive()
   }
 }
 
-function isPointInsideRect (point: Point, rect: Rectangle) {
-  return (
-    point.x > rect.x &&
-    point.x < rect.x + rect.width &&
-    point.y > rect.y &&
-    point.y < rect.y + rect.height
-  )
+// The hotkey is held with one modifier; with both down Ctrl counts.
+function heldModifier (e: UiohookMouseEvent): string | undefined {
+  if (e.ctrlKey) return 'Ctrl'
+  return e.altKey ? 'Alt' : undefined
+}
+
+function isInside (area: Rectangle, { x, y }: Point): boolean {
+  return x > area.x && x < area.x + area.width &&
+    y > area.y && y < area.y + area.height
+}
+
+// The page measures in DIP; on Windows the hook reports physical pixels.
+function inHookPixels ({ holdKey, closeThreshold, from, area, dpr }: TrackRequest): Tracked {
+  if (process.platform !== 'win32') return { holdKey, from, maxDistance: closeThreshold, area }
+  // Electron takes only whole numbers for a rectangle.
+  const whole = {
+    x: Math.round(area.x),
+    y: Math.round(area.y),
+    width: Math.round(area.width),
+    height: Math.round(area.height)
+  }
+  return {
+    holdKey,
+    from: screen.dipToScreenPoint(from),
+    maxDistance: closeThreshold * dpr,
+    area: screen.dipToScreenRect(null, whole)
+  }
 }
