@@ -223,6 +223,14 @@ npm run build
 CSC_NAME="Certificate name in Keychain" npm run package
 ```
 
+# The website editor
+
+Guy edits the landing page's texts and features on a private artifact page, built from `docs/scripts/editor`. The page holds the site's content as it was when the page was published, and stores only what Guy changed, so an older page never brings an old text back.
+
+- **After any website change is merged**, publish the page again from the newest master: `node docs/scripts/editor/build.mjs <folder>`, then publish that folder over the same artifact. Saved edits stay.
+- **When Guy sends edits** (a `sent` document in the page's store, `state: "sent"`): save its `edits` to a file, run `node docs/scripts/editor/apply.mjs <file>` on a branch from the newest master, read the printed list, and open a website PR. A `CLASH` line means the site changed that text after Guy did: ask Guy.
+- **Once it is live**, set that document's `state` to `live`, delete the `edits` documents that went out, and publish the page again.
+
 # Releasing Woke PoE Trade (woke)
 
 The app ships as "Woke PoE Trade": its own app id, data folder
