@@ -1,0 +1,34 @@
+name: Stress (temporary)
+on:
+  push:
+    branches: [scratch-steady-stress]
+permissions:
+  contents: read
+jobs:
+  stress:
+    name: ${{ matrix.code }} ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [old, new]
+        part: [a, b]
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      with:
+        ref: ${{ matrix.code == 'old' && '6379432f31a9d0f16d4094e7261544ee3bfa56b7' || 'ed2e1e31da613e392bd47e0da669a74ad6cea631' }}
+        persist-credentials: false
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      with:
+        node-version: 22
+    - uses: ./.github/actions/fake-game-setup
+    - working-directory: ./testing
+      env:
+        WOKE_LAYOUT_GATE: '1'
+        A: expedition-runeshape-hint tooltip-drag trade-allowance map-mods-save
+        B: poe2-tools mechanics-poe2 mechanics-settings
+      run: |
+        L="${{ matrix.part == 'a' && '$A' || '$B' }}"
+        for s in $L; do F="$F e2e/$s.spec.ts"; done
+        npx playwright test --repeat-each 6 --retries 0 --trace off --reporter=list $F
