@@ -42,8 +42,7 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   const out = path.join(folder, 'Loot filter (woke).filter')
   fs.writeFileSync(out, '# WOKE-LOOT-FILTER-EDITOR\nShow\n')
   await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', presets: { currency: { on: true } } }] })
-  // An earlier save: the app writes the file by itself, then five days pass
-  // with prices that move nothing in it, so nothing writes it again.
+  // An earlier save: the app writes the file by itself, then five days pass.
   const saved = () => fakeApp.readConfig().widgets.find((w: { wmType: string }) => w.wmType === 'woke-loot-filter')
   await expect.poll(() => fs.readFileSync(out, 'utf8').length, { timeout: 60_000 }).toBeGreaterThan(100)
   await expect.poll(async () => {
@@ -53,7 +52,10 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   }, { timeout: 30_000 }).toBeGreaterThan(0)
   await fakeApp.settled(2000)
   const later = fakeApp.readConfig()
-  later.widgets.find((w: { wmType: string }) => w.wmType === 'woke-loot-filter').savedPricesAt = Date.now() - 5 * 86400000
+  const then = later.widgets.find((w: { wmType: string }) => w.wmType === 'woke-loot-filter')
+  then.savedPricesAt = Date.now() - 5 * 86400000
+  // Without this the app may write the file again before the note can show.
+  delete then.savedExtraSig
   await fakeApp.writeConfig(later)
   fakeApp.clearReceived()
   await overlay.page.reload()
