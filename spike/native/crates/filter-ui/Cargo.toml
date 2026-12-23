@@ -7,9 +7,11 @@ publish = false
 [dependencies]
 woke-core = { path = "../core" }
 woke-loot = { path = "../loot" }
+woke-net = { path = "../net" }
 woke-panel = { path = "../panel" }
 woke-ui = { path = "../ui" }
 indexmap = "2"
+rodio = { version = "0.20", default-features = false, features = ["vorbis", "wav", "mp3"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }

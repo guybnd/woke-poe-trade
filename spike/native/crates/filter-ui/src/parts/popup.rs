@@ -25,6 +25,11 @@ impl Popups {
         self.open = (!same).then(|| (id, at, Rc::new(draw) as Draw));
         cx.notify();
     }
+    /// Opens it, in place of what is open.
+    pub fn show(&mut self, id: impl Into<SharedString>, at: Point<Pixels>, cx: &mut Context<Self>, draw: impl Fn(&mut Window, &mut App) -> AnyElement + 'static) {
+        self.open = Some((id.into(), at, Rc::new(draw) as Draw));
+        cx.notify();
+    }
     pub fn is_open(&self, id: &str) -> bool { self.open.as_ref().is_some_and(|o| o.0 == id) }
     pub fn any(&self) -> bool { self.open.is_some() }
     pub fn close(&mut self, cx: &mut Context<Self>) {

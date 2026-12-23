@@ -56,18 +56,17 @@ pub fn footer(p: &PageCx, reload: &Entity<Option<woke_reload::Reload>>, cx: &App
     };
     // The game reads a filter only when told to.
     let can = reload.read(cx).clone();
-    let again = can.clone().map(|r| {
-        let copied = f.copied.is_some();
-        ghost("reload").child(if copied { "Use it now" } else { "Reload now" }).tooltip(tip(if copied { "Type /itemfilter in chat now to play on the offline copy" } else { "Type /itemfilter in chat now to reload the saved filter" })).on_click(move |_, w, cx| r(w, cx))
-    });
+    let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Type /itemfilter in chat now to play on the offline copy")).on_click(move |_, _, cx| r(&c.name, cx)));
+    let again = can.clone().filter(|_| saved && !dirty).map(|r| { let file = f.file(); ghost("reload").child("Reload now").tooltip(tip("Type /itemfilter in chat now to reload the saved filter")).on_click(move |_, _, cx| r(&file, cx)) });
+    let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();
         button("save").border_color(ACCENT).text_color(GOLD_HI).when(f.saving || !f.ready(), |d| d.opacity(0.5)).child(if can.is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
-            .tooltip(tip("Ctrl + S")).on_click(move |_, w, cx| { filter.update(cx, |f, cx| f.save(cx)); if let Some(r) = &can { r(w, cx) } })
+            .tooltip(tip("Ctrl + S")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.save(cx)))
     };
     div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12)))
         .child(left).child(file).children(copied.map(|t| div().text_color(UP).child(t))).child(div().flex_1())
-        .children(undo).children(discard).child(folder).child(offline).child(info("no-app", NO_APP)).children(again).child(save).into_any_element()
+        .children(undo).children(discard).child(folder).children(copy).when(offered, |d| d.child(offline).child(info("no-app", NO_APP))).children(again).child(save).into_any_element()
 }
-/// How the app reloads the filter in the game; none until it can.
-pub mod woke_reload { pub type Reload = std::rc::Rc<dyn Fn(&mut gpui::Window, &mut gpui::App)>; }
+/// How the app has the game read a filter file, by name; none until it can.
+pub mod woke_reload { pub type Reload = std::rc::Rc<dyn Fn(&str, &mut gpui::App)>; }

@@ -47,6 +47,8 @@ pub struct Item {
     pub gem: Option<Gem>,
     /// No longer in the game: found by name, left out of lists.
     pub gone: bool,
+    /// Sold on the Currency Exchange.
+    pub exchanged: bool,
     /// PoE 2: a Lineage support.
     pub lineage: bool,
 }
@@ -82,6 +84,7 @@ struct Raw<'a> {
     gem: Option<RawGem<'a>>,
     #[serde(default)]
     gone: bool,
+    exchangeable: Option<bool>,
     #[serde(borrow)]
     icon: Option<Cow<'a, str>>,
 }
@@ -174,6 +177,7 @@ impl Items {
                 base: r.unique.and_then(|u| u.base).map(|b| words.entry(b.to_string()).or_insert_with(|| Str::from(&*b)).clone()),
                 gem: r.gem.map(|g| Gem { transfigured: g.transfigured, normal: g.normal_variant.map(|n| words.entry(n.to_string()).or_insert_with(|| Str::from(&*n)).clone()) }),
                 gone: r.gone,
+                exchanged: r.exchangeable == Some(true),
                 lineage,
             });
         }

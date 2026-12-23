@@ -4,7 +4,7 @@ use crate::edit::{State, pinned, state};
 use crate::names::{Section as Named, group_of, groups};
 use crate::price::{Rates, grouped};
 use std::collections::HashMap;
-use woke_loot::cats::{Cat, Mode};
+use woke_loot::cats::{Cat, Kind, Mode};
 use woke_loot::currency::{Eff, ItemEdit, STEP_NAMES};
 use woke_loot::rows::{Held, Row, mode_of};
 use woke_loot::steps::{Stacks, fixed_of};
@@ -65,6 +65,8 @@ pub struct Section {
     pub cat: Cat,
     pub name: &'static str,
     pub art: &'static str,
+    /// The picture it wears: an item, a file or one icon.
+    pub icon: &'static str,
     pub all: usize,
     pub shown: usize,
     pub edited: usize,
@@ -197,7 +199,7 @@ fn cuts(list: &[usize], rows: &[RowFacts], all: &[Row], eff: &Eff, cat: Cat) -> 
         if s != by_price || r.est { continue }
         if let Some(p) = prev.filter(|p| s < *p && !seen[*p as usize]) {
             seen[p as usize] = true;
-            if !off.contains(&p) { out.insert(*i, Cut { step: p, price: Some(starts[p as usize - 1]) }); }
+            if !off.contains(&p) { out.insert(*i, Cut { step: p, price: (cat.kind() != Kind::Uniques).then_some(starts[p as usize - 1]) }); }
         }
         prev = Some(s);
     }
@@ -241,7 +243,7 @@ pub fn page(eff: &Eff, all: &[Row], sections: &[Named], query: &str, only: Only)
         }).collect();
         if groups.is_empty() { return None }
         Some(Section {
-            cat: s.cat, name: s.name, art: s.art, all: here.len(), shown: shown(&here),
+            cat: s.cat, name: s.name, art: s.art, icon: s.icon, all: here.len(), shown: shown(&here),
             edited: here.iter().filter(|i| rows[**i].edited).count(),
             steps: count(&here),
             sample: middle(here.iter().copied().filter(|i| rows[*i].one == 2 && rows[*i].note.is_empty()).collect()),

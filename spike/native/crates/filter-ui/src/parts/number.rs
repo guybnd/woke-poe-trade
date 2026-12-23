@@ -1,6 +1,6 @@
 //! A number you click to type over (ClickNum.vue).
-use super::On;
-use gpui::{AnyElement, App, Focusable, Entity, SharedString, Subscription, Window, div, prelude::*, px};
+use super::{On, on};
+use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollWheelEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use woke_ui::text_input::{Field, FieldEvent, show_number};
 
 #[derive(Default)]
@@ -10,10 +10,25 @@ struct Typing { field: Option<Entity<Field>>, _heard: Option<Subscription> }
 pub fn number(id: impl Into<SharedString>, v: f64, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement { shown(id, show_number(v), v, set, window, cx) }
 /// The same with words of its own ("1.2k").
 pub fn shown(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, set: On<f64>, window: &mut Window, cx: &mut App) -> AnyElement {
+    typed(id, text, v, 48., on(move |n: Option<f64>, w, cx| if let Some(n) = n { set(n, w, cx) }), window, cx)
+}
+/// Points: a sign in front, the wheel steps them, and an emptied box sends None.
+pub fn points(id: impl Into<SharedString>, v: f64, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    let v = v.round() + 0.;
+    typed(id, if v > 0. { format!("+{v}") } else { format!("{v}") }, v, 30., set, window, cx)
+}
+fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     let id = id.into();
     let state = window.use_keyed_state(SharedString::from(format!("{id}-typing")), cx, |_, _| Typing::default());
     if let Some(f) = state.read(cx).field.clone() {
-        return div().w(px(48.)).child(f).into_any_element();
+        let (esc, wheel) = (state.clone(), f.clone());
+        return div().w(px(width)).child(f)
+            .on_key_down(move |e: &KeyDownEvent, _, cx| if e.keystroke.key == "escape" { esc.update(cx, |s, cx| { s.field = None; cx.notify() }); cx.stop_propagation() })
+            .on_scroll_wheel(move |e: &ScrollWheelEvent, _, cx| {
+                let by = f64::from(e.delta.pixel_delta(px(20.)).y);
+                if by != 0. { wheel.update(cx, |f, cx| { let n = f.value().unwrap_or(v) + by.signum(); f.set_value(Some(n), cx) }) }
+                cx.stop_propagation();
+            }).into_any_element();
     }
     div().id(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
@@ -23,10 +38,10 @@ pub fn shown(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64,
             window.focus(&focus, cx);
             s._heard = Some(cx.subscribe_in(&field, window, move |s, field, e: &FieldEvent, w, cx| {
                 if !matches!(e, FieldEvent::Submit | FieldEvent::Blur) || s.field.is_none() { return }
-                let typed = field.read(cx).value();
+                let (typed, empty) = (field.read(cx).value(), field.read(cx).text().trim().is_empty());
                 s.field = None;
                 cx.notify();
-                if let Some(n) = typed.filter(|n| *n != v) { let set = set.clone(); w.defer(cx, move |w, cx| set(n, w, cx)) }
+                if empty || typed.is_some_and(|n| n != v) { let set = set.clone(); w.defer(cx, move |w, cx| set(typed, w, cx)) }
             }));
             s.field = Some(field);
             cx.notify();

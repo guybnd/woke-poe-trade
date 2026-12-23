@@ -19,6 +19,10 @@ pub const MODES: [Choice<Mode>; 3] = [
 
 /// `now` None: its items differ. `moved`: not on its own default.
 pub fn state_chip<T: Copy + PartialEq + 'static>(id: impl Into<SharedString>, title: impl Into<SharedString>, now: Option<T>, choices: &'static [Choice<T>], moved: bool, popups: &Entity<Popups>, set: On<T>) -> AnyElement {
+    state_chip_says(id, title, now, choices, vec![], moved, popups, set)
+}
+/// Its choices say `says`, in order, where their words follow your settings.
+pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString>, title: impl Into<SharedString>, now: Option<T>, choices: &'static [Choice<T>], says: Vec<SharedString>, moved: bool, popups: &Entity<Popups>, set: On<T>) -> AnyElement {
     let (id, title): (SharedString, SharedString) = (id.into(), title.into());
     let cur = choices.iter().find(|o| Some(o.value) == now);
     let (word, ink, sign) = cur.map_or(("Mixed", DIM, '\u{f0ec}'), |o| (o.label, o.ink, o.sign));
@@ -30,13 +34,13 @@ pub fn state_chip<T: Copy + PartialEq + 'static>(id: impl Into<SharedString>, ti
         .child(div().label(MD).text_color(GOLD).whitespace_nowrap().child(word)).child(icon('\u{f0d7}', XS).opacity(0.6))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
-            let (title, set, inner) = (title.clone(), set.clone(), popups.clone());
+            let (title, set, inner, says) = (title.clone(), set.clone(), popups.clone(), says.clone());
             popups.update(cx, |p, cx| p.toggle(key.clone(), at.under(), cx, move |_, _| {
                 let lines = choices.iter().enumerate().map(|(i, o)| {
                     let (set, inner, v, lit) = (set.clone(), inner.clone(), o.value, Some(o.value) == now);
                     div().id(i).flex().items_start().gap(px(8.)).px(px(10.)).py(px(5.)).cursor_pointer().line_height(relative(1.35)).hover(|s| s.bg(PANEL_2)).when(lit, |d| d.bg(PANEL_2))
                         .child(div().w(px(12.)).pt(px(3.)).flex().justify_center().text_color(o.ink).child(icon(o.sign, XS)))
-                        .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).child(div().text_color(DIM).child(o.says)))
+                        .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).children(says.get(i).cloned().or((!o.says.is_empty()).then(|| o.says.into())).map(|t: SharedString| div().text_color(DIM).child(t))))
                         .on_click(move |_, w, cx| { inner.update(cx, |p, cx| p.close(cx)); if !lit { set(v, w, cx) } })
                 });
                 div().w(px(270.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)

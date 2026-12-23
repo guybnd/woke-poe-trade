@@ -426,7 +426,7 @@ fn item_step(before: &Value, after: &Value) -> Option<String> {
     let now = mode(b.get(n));
     Some(if now != mode(a.get(n)) { format!("{n}: {}", now.unwrap_or("Show it back to its default")) } else { format!("{n}: changed its own settings") })
 }
-fn preset_name(k: &str) -> &str {
+pub fn preset_name(k: &str) -> &str {
     match k {
         "cheapCurrency" => "hide cheap currency",
         "chaosRecipe" => "chaos recipe",

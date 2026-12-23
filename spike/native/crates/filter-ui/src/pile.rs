@@ -1,6 +1,7 @@
 //! The Drops preview's pile (CurrencyPile.vue, shower.ts): which items fall,
 //! and where their labels lie.
 use crate::names::crafted;
+use woke_loot::cats::Cat;
 use woke_loot::currency::Eff;
 use woke_loot::js;
 use woke_loot::rows::Row;
@@ -30,6 +31,11 @@ pub fn drops(all: &[Row], rows: &[usize], eff: &Eff, seed: u32) -> Vec<Drop> {
         let it = &all[pool[j]];
         let stack = if it.full > 1. && it.chaos < 20. { js::round(js::pow(r(), 2.2) * it.full.min(40.)).max(1.) } else { 1. };
         out.push(Drop { at: pool[j], stack });
+    }
+    // A chase base always lies in the pile, so its look shows.
+    let chase: Vec<usize> = pool.iter().copied().filter(|i| all[*i].cat == Cat::Uniqchase).collect();
+    if !chase.is_empty() && !out.iter().any(|d| all[d.at].cat == Cat::Uniqchase) {
+        if let Some(last) = out.last_mut() { *last = Drop { at: chase[((r() * chase.len() as f64) as usize).min(chase.len() - 1)], stack: 1. } }
     }
     let mut r = rng(seed as f64 * 7. + 3.);
     let mut order: Vec<(f64, usize)> = pool.iter().map(|i| (r(), *i)).collect();
@@ -66,17 +72,20 @@ pub fn fit(w: f32, width: f32) -> f32 {
     if w <= room || room <= 0. { 1. } else { ((room - 18.) / (w - 18.)).max(0.5) }
 }
 /// Labels scattered over the ground, none on another; the ground grows to fit.
-pub fn lay(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -> (Vec<Rect>, f32) {
+pub fn lay(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -> (Vec<Rect>, f32) { lay_past(sizes, width, height, seed, top, (0., 0.)) }
+/// The same with the top right corner kept free, this wide and tall.
+pub fn lay_past(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32, corner: (f32, f32)) -> (Vec<Rect>, f32) {
     let mut h = height;
     while h <= height * 2. {
-        if let Some(r) = scatter(sizes, width, h, seed, top) { return (r, h) }
+        if let Some(r) = scatter(sizes, width, h, seed, top, corner) { return (r, h) }
         h += 60.;
     }
-    in_rows(sizes, width, height, seed, top)
+    in_rows(sizes, width, height, seed, top, corner)
 }
-fn scatter(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -> Option<Vec<Rect>> {
+fn scatter(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32, corner: (f32, f32)) -> Option<Vec<Rect>> {
     let mut r = xorshift(seed);
-    let mut placed: Vec<Rect> = vec![];
+    let kept = usize::from(corner.0 > 0.);
+    let mut placed: Vec<Rect> = [Rect { x: width - corner.0, y: 0., w: corner.0, h: corner.1 }][..kept].to_vec();
     for (w, h) in sizes {
         let w = w.min(width);
         let (max_x, max_y) = ((width - w).max(0.), (height - h).max(top));
@@ -97,14 +106,15 @@ fn scatter(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -
         if spot.y + h > height { return None }
         placed.push(spot);
     }
-    Some(placed)
+    Some(placed.split_off(kept))
 }
 /// The sure fallback: rows, their spare width shared out at random.
-fn in_rows(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -> (Vec<Rect>, f32) {
+fn in_rows(sizes: &[(f32, f32)], full: f32, height: f32, seed: u32, top: f32, corner: (f32, f32)) -> (Vec<Rect>, f32) {
     let mut r = xorshift(seed.wrapping_add(7919));
     let mut out = vec![];
     let (mut y, mut i) = (top, 0);
     while i < sizes.len() {
+        let width = if y < corner.1 + GAP { full - corner.0 - GAP } else { full };
         let (mut x, mut tall, from) = (0f32, 0f32, i);
         while i < sizes.len() && (i == from || x + sizes[i].0.min(width) <= width) {
             x += sizes[i].0.min(width) + GAP;
@@ -129,6 +139,15 @@ fn in_rows(sizes: &[(f32, f32)], width: f32, height: f32, seed: u32, top: f32) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_corner_stays_free() {
+        for n in [12, 40, 90] {
+            let sizes: Vec<(f32, f32)> = (0..n).map(|i| (60. + (i * 37 % 130) as f32, 18. + (i % 3) as f32 * 4.)).collect();
+            let (rects, _) = lay_past(&sizes, 700., 250., 3, 40., (104., 82.));
+            assert_eq!(rects.len(), n as usize);
+            assert!(rects.iter().all(|r| r.x + r.w <= 596. || r.y >= 82.));
+        }
+    }
     #[test]
     fn no_label_on_another() {
         for (n, width) in [(10, 340.), (29, 340.), (60, 260.)] {

@@ -1,5 +1,6 @@
 //! An item by name: its picture, and the game's tooltip on hover.
 use crate::model::Filter;
+use crate::price::Rates;
 use crate::texts::plain;
 use gpui::{AnyElement, AnyView, App, Entity, SharedString, Window, div, prelude::*, px};
 use woke_loot::cats::Kind;
@@ -30,13 +31,23 @@ pub fn frame_of(r: &Row) -> &'static str {
     match r.cat.kind() { Kind::Uniques => "unique", Kind::Gems => "gem", Kind::Cards | Kind::Maps | Kind::Jewels | Kind::Flasks => "normal", _ => "currency" }
 }
 /// Its price with where that comes from, as the tooltip's last line.
-pub fn price_note(f: &Filter, r: &Row) -> Option<String> {
+pub fn price_note(f: &Filter, r: &Row) -> Option<String> { price_note_in(&f.rates(), r) }
+pub fn price_note_in(rates: &Rates, r: &Row) -> Option<String> {
     if r.kind == "gold" || r.none || r.chaos <= 0. { return None }
     let from = if r.own { "Your price" } else if r.est { "A guess" } else { "poe.ninja" };
-    Some(format!("{from}: {}", f.rates().text(r.chaos, Some(&r.name))))
+    Some(format!("{from}: {}", rates.text(r.chaos, Some(&r.name))))
 }
 pub fn picture(filter: &Filter, name: &str, size: f32) -> AnyElement {
     match filter.icon(name) { Some(i) => item_picture(&i, size), None => div().flex_none().size(px(size)).into_any_element() }
+}
+/// A section's picture: an item's, a file's or one icon.
+pub fn section_picture(filter: &Filter, icon_: &'static str, size: f32) -> AnyElement {
+    let mut chars = icon_.chars();
+    match (chars.next(), chars.next()) {
+        (Some('/'), _) => item_picture(icon_, size),
+        (Some(sign), None) => div().flex_none().w(px(size)).flex().justify_center().text_color(GOLD).child(icon(sign, px(size * 0.75))).into_any_element(),
+        _ => picture(filter, icon_, size),
+    }
 }
 /// A chip that names an item: picture, name and tooltip.
 pub fn chip(id: impl Into<SharedString>, filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, cx: &App) -> gpui::Stateful<gpui::Div> {

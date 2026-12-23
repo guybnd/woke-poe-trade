@@ -257,7 +257,7 @@ impl Looks {
             Channel::Text => &self.text,
         }
     }
-    fn get_mut(&mut self, c: Channel) -> &mut Vec<Look> {
+    pub fn get_mut(&mut self, c: Channel) -> &mut Vec<Look> {
         match c {
             Channel::Border => &mut self.border,
             Channel::Bg => &mut self.bg,
@@ -330,6 +330,14 @@ impl FlaskSets {
             FlaskSet::LifeMana => &self.lifemana,
         }
     }
+    pub fn get_mut(&mut self, set: FlaskSet) -> &mut FlaskSettings {
+        match set {
+            FlaskSet::Flasks => &mut self.flasks,
+            FlaskSet::Tinctures => &mut self.tinctures,
+            FlaskSet::Charms => &mut self.charms,
+            FlaskSet::LifeMana => &mut self.lifemana,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -383,15 +391,15 @@ const POE2_LADDER: [Rung; 7] = [
 const POE2_MULT: [(Wk, f64); 9] = [(Wn, 0.5), (Mt2, 2.0), (Mt3, 3.0), (Mt4, 6.0), (Mt5, 8.0), (I68, 1.0), (I75, 1.0), (R1, 12.0), (R3, 1.2)];
 
 pub const RANKS: [Wk; 7] = [X1, X2, R1, R2, R3, R0, Rj];
-const PINS: &[Wk] = &[
+pub(crate) const PINS: &[Wk] = &[
     W86, X1, X2, R1, R2, R3, L6, L5, L4, Rgb, Infl, Eld, Q21, Q22, Q23, Q24, Q25, Q26, Q27, Q28, Q29, Q30, Fract, Synth, Fated, Mirr, Abyss,
     Strand, Ench, Xsock, Cruc, Cp, Ci, Dc, Ig1,
 ];
-const MARK_ROWS: &[Wk] = &[
+pub(crate) const MARK_ROWS: &[Wk] = &[
     W86, L6, L5, L4, Infl, Eld, Q21, Q22, Q23, Q24, Q25, Q26, Q27, Q28, Q29, Q30, Fract, Synth, Fated, Ench, Xsock, Strand, Cruc, Abyss, Rgb,
 ];
-const ID_ROWS: &[Wk] = &[Ig1, Ig2, Ig3, Idr, Idm];
-const ORDERED: &[&[Wk]] = &[
+pub(crate) const ID_ROWS: &[Wk] = &[Ig1, Ig2, Ig3, Idr, Idm];
+pub(crate) const ORDERED: &[&[Wk]] = &[
     &[T1, T2, T3, T4, T5],
     &[Mt1, Mt2, Mt3, Mt4, Mt5],
     &[I68, I75, I83, I86],
@@ -420,6 +428,10 @@ pub fn loud_default() -> Vec<f64> {
 /// Flasks' line by level, from the plain stages.
 pub fn line_at(need: f64, level: usize) -> f64 {
     clamp_line(need * STAGE_NEED[level.min(6)] / STAGE_NEED[REF_LEVEL])
+}
+/// The saved need that puts a flask line there at this level.
+pub fn flask_need_at(line: f64, level: usize) -> f64 {
+    clamp_saved(line * STAGE_NEED[REF_LEVEL] / STAGE_NEED[level.min(6)])
 }
 pub fn rung(cx: &Ctx, level: usize) -> &'static Rung {
     if cx.poe2() { &POE2_LADDER[level.min(6)] } else { &cx.tuning.gear_ladder[level.min(6)] }
@@ -463,6 +475,22 @@ pub fn set_line(cx: &Ctx, w: &mut Weights, line: f64, level: usize) {
     w.need = need_at(cx, line, &w.loud, level, (w.line_v == 1).then_some(w.need));
     w.line_v = 1;
 }
+/// Moves one step (0 Normal, 1 Big, 2 Beam) at one level. Only that one is
+/// written, and the saved steps stay in order.
+pub fn set_loud(cx: &Ctx, w: &mut Weights, i: usize, to: f64, level: usize) {
+    let r = rung(cx, level);
+    // Where Small is hidden a raised line lifts Normal with it; the drag takes that off.
+    let to = if i == 0 && r.0.is_none() { to / from_pts((pts(w.need) - 38.0).max(0.0)) } else { to };
+    let mut out = w.loud.clone();
+    out[i] = js::precision(to * from_pts(three(&REF)[i] - three(r)[i]), 4);
+    for j in i + 1..out.len() {
+        out[j] = out[j].max(out[j - 1]);
+    }
+    for j in (0..i).rev() {
+        out[j] = out[j].min(out[j + 1]);
+    }
+    w.loud = out;
+}
 /// Older saves kept the line of the level they were on.
 pub fn line_follows(cx: &Ctx, w: &mut Weights, level: usize) {
     if w.line_v == 1 {
@@ -482,6 +510,13 @@ pub fn default_mult(game: Game) -> Mult {
     m
 }
 impl Weights {
+    /// Your rank for a base; back to ours when it's the same.
+    pub fn set_rank(&mut self, base: &str, ours: Wk, to: Wk) {
+        self.ranks.retain(|r| r.0 != base);
+        if to != ours {
+            self.ranks.push((Str::from(base), to));
+        }
+    }
     pub fn defaults(game: Game) -> Weights {
         Weights {
             on: false,

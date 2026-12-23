@@ -95,6 +95,13 @@ fn local_offset() -> f64 {
 }
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/// "14:05" on this PC's clock.
+pub fn clock(ts: f64) -> String { Local(local_offset()).time(ts) }
+/// A time moved to this PC's clock, so UTC sums give local days and hours.
+pub fn local(ts: f64) -> f64 { ts + local_offset() * 60_000. }
+/// "Dec 24, 2026, 14:05" on this PC's clock.
+pub fn moment(ts: f64) -> String { let l = Local(local_offset()); format!("{}, {}", l.date(ts), l.time(ts)) }
+
 #[derive(Clone, Copy)]
 struct Local(f64);
 impl Local {

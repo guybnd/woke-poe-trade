@@ -6,15 +6,17 @@ mod leagues;
 mod place;
 use futures::StreamExt;
 use futures::channel::mpsc;
+use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
-use woke_filter_ui::{Disk, Editor, EditorEvent};
+use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, ItemCard};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
+use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
@@ -28,6 +30,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::{Hints, Position};
+use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
 
 use std::cell::Cell;
@@ -39,6 +42,7 @@ use woke_price::tables::Tables;
 const CHECK: &str = "price-check";
 const PIN: &str = "price-check-pin";
 const LOOT: &str = "loot-filter";
+const RULE: &str = "loot-filter-item";
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
 const FADE: Duration = Duration::from_millis(50);
@@ -135,12 +139,16 @@ enum Shown {
     /// poe.ninja's price beside the mouse, for what it prices exactly.
     Card { card: Entity<InstantCard>, mouse: (i32, i32), size: Rc<Cell<Size<Pixels>>>, side: Entity<Side>, side_size: Rc<Cell<Size<Pixels>>>, tracked: Option<Rect>, text: String, focus: bool, since: Instant },
     Loot(Entity<Editor>),
+    /// What the loot filter does with the item under the mouse; right of the screen's middle or left.
+    Rule { card: Entity<ItemCard>, right: bool },
+    /// A line at the foot of the screen, for a few seconds.
+    Note(SharedString),
 }
 /// `fade` is none for the unseen check that readies fonts and pictures.
 struct Open { shown: Shown, fade: Option<Duration>, _events: Vec<Subscription> }
 
 pub struct Overlay {
-    books: Option<Arc<Books>>,
+    pub(crate) books: Option<Arc<Books>>,
     market: Option<(Market, Sources)>,
     league: String,
     /// The instant card's range, as last left.
@@ -181,6 +189,12 @@ pub struct Overlay {
     game: Game,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
+    /// Cluster jewels' prices, only the filter's.
+    clusters: Option<Clusters>,
+    /// The filter that window, the item card and the price check's chip read.
+    pub(crate) filter: Option<Entity<Filter>>,
+    rule: Option<Entity<ItemCard>>,
+    pub(crate) judged: Option<crate::verdict::Judge>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     count: usize,
@@ -201,7 +215,7 @@ impl Overlay {
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.close(cx); self.last = None; self.books = None; self.market = None; self.loot = None; self.pricing = None }
+            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx) }
@@ -210,7 +224,9 @@ impl Overlay {
                 cx.notify();
             }
             Event::ItemText { target: CHECK, focus_overlay, text, at, pressed } => self.check(&text, at, focus_overlay, pressed, window, cx),
-            Event::Trigger { target: LOOT } => self.open_loot(window, cx),
+            Event::ItemText { target: RULE, text, at, pressed, .. } => self.open_rule(text, at, pressed, window, cx),
+            Event::ItemFailed { target: RULE, .. } => self.note("The game gave no item text for what is under the mouse.", window, cx),
+            Event::Trigger { target: LOOT } => self.open_loot_at(None, window, cx),
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
             Event::Trigger { target: PIN } => self.pin_pressed(window, cx),
@@ -228,6 +244,7 @@ impl Overlay {
     fn load(&mut self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
         let window = Window::window_handle(window);
         self.win = Some(window);
+        if self.game != game { self.forget_filter() }
         self.game = game;
         self.connect(game == Game::Poe2, cx);
         let books = cx.background_spawn(async move { Books::read(game).map(Arc::new) });
@@ -257,10 +274,11 @@ impl Overlay {
         self.market = None;
         if self.offline { return }
         let (tell, mut heard) = mpsc::unbounded();
-        let told = tell.clone();
+        let (told, clusters) = (tell.clone(), tell.clone());
         let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
+        self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         self.market = Some((market.clone(), sources));
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
@@ -276,7 +294,7 @@ impl Overlay {
                         card.clone().update(cx, |c, cx| c.prices_changed(cx));
                         side.update(cx, |s, cx| s.refresh(cx));
                     }
-                    Some(Shown::Loot(_)) | None => {}
+                    Some(Shown::Loot(_) | Shown::Rule { .. } | Shown::Note(_)) | None => {}
                 }
                 this.loot_prices(cx);
             });
@@ -289,7 +307,8 @@ impl Overlay {
     /// file it was last saved to, once they've settled.
     fn loot_prices(&mut self, cx: &mut Context<Self>) {
         let Some((market, sources)) = self.market.clone() else { return };
-        let (league, game, filter) = (self.league.clone(), self.game, self.loot.as_ref().map(|e| e.read(cx).filter().clone()));
+        let clusters = self.clusters.clone();
+        let (league, game, filter) = (self.league.clone(), self.game, self.filter.clone());
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -298,7 +317,7 @@ impl Overlay {
                 let disk = Disk::new(&paths::kept(), loot::game_of(game));
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
-                let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), &league, sources.league_start);
+                let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
                 woke_filter_ui::keep_written(&paths::data(), &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
@@ -309,21 +328,61 @@ impl Overlay {
             }
         }));
     }
-    /// The loot filter's hotkey: its window, as it was left.
-    fn open_loot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn forget_filter(&mut self) { (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None) }
+    pub(crate) fn disk(&self) -> Disk { Disk::new(&paths::kept(), loot::game_of(self.game)) }
+    /// The loot filter, read when something first asks for it.
+    pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
+        if let Some(f) = &self.filter { return f.clone() }
+        let f = loot::filter(self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
+        self.filter = Some(f.clone());
+        self.loot_prices(cx);
+        f
+    }
+    /// The item card's hotkey: what the filter does with the item under the mouse.
+    fn open_rule(&mut self, text: String, at: (i32, i32), pressed: Instant, window: &mut Window, cx: &mut Context<Self>) {
+        let copied = pressed.elapsed();
+        self.close(cx);
+        let parsed = self.books.as_ref().and_then(|b| woke_core::parse(&b.kit.data, &text).ok()).map(Arc::new);
+        let filter = self.filter(cx);
+        let card = self.rule.get_or_insert_with(|| cx.new(|cx| ItemCard::new(filter, None, cx))).clone();
+        card.update(cx, |c, cx| c.show(text, parsed, cx));
+        window.focus(&card.focus_handle(cx), cx);
+        let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &CardEvent, w, cx| match e {
+            CardEvent::Close => this.shut(cx),
+            CardEvent::Open(to) => this.open_loot_at(to.clone(), w, cx),
+        });
+        let right = at.0 > self.rect.x + self.rect.w / 2;
+        self.show(Shown::Rule { card, right }, vec![events], pressed, copied, window);
+        platform::send(Cmd::OpenOverlay);
+        cx.notify();
+    }
+    fn note(&mut self, text: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open.is_some() { return }
+        self.show(Shown::Note(text.into()), vec![], Instant::now(), Duration::ZERO, window);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            let _ = this.update(cx, |this, cx| if matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
+        }).detach();
+        cx.notify();
+    }
+    /// The loot filter's window: as it was left, or on a rule's own page.
+    pub(crate) fn open_loot_at(&mut self, to: Option<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(&self.open, Some(Open { shown: Shown::Loot(_), .. })) { return }
         let pressed = Instant::now();
         self.close(cx);
         let editor = match self.loot.clone() {
             Some(e) => e,
             None => {
-                let data = self.books.as_ref().map(|b| b.kit.data.clone());
-                let e = loot::open(self.game, data, Default::default(), window, cx);
+                let filter = self.filter(cx);
+                let e = loot::editor(filter, window, cx);
+                // The help page's sample: the item card on a Chaos Orb.
+                let this = cx.weak_entity();
+                e.update(cx, |e, cx| e.show_samples(Rc::new(move |text, w, cx| { let _ = this.update(cx, |this, cx| { let at = (this.rect.x, this.rect.y); this.open_rule(text.to_string(), at, Instant::now(), w, cx) }); }), cx));
                 self.loot = Some(e.clone());
-                self.loot_prices(cx);
                 e
             }
         };
+        if let Some((rule, row)) = &to { editor.update(cx, |e, cx| e.go_to(rule, row.as_ref(), cx)) }
         window.focus(&editor.focus_handle(cx), cx);
         let events = cx.subscribe(&editor, |this: &mut Overlay, _, e, cx| match e { EditorEvent::Close => this.shut(cx) });
         self.show(Shown::Loot(editor), vec![events], pressed, Duration::ZERO, window);
@@ -333,6 +392,7 @@ impl Overlay {
     /// Escape: a menu in the loot filter first, then what is open.
     fn escape(&mut self, cx: &mut Context<Self>) {
         if let Some(Open { shown: Shown::Loot(e), .. }) = &self.open && e.clone().update(cx, |e, cx| e.back_out(cx)) { return }
+        if let Some(Open { shown: Shown::Rule { card, .. }, .. }) = &self.open && card.clone().update(cx, |c, cx| c.back_out(cx)) { return }
         if self.shut_side_menu(cx) { return }
         self.shut(cx);
     }
@@ -364,7 +424,7 @@ impl Overlay {
         self.open_window(made, at, focus, again, pressed, copied, window, cx);
     }
 
-    fn about(&self, books: &Books, item: &Arc<ParsedItem>) -> Option<About> {
+    pub(crate) fn about(&self, books: &Books, item: &Arc<ParsedItem>) -> Option<About> {
         let (market, sources) = self.market.clone()?;
         Some(About {
             item: item.clone(), data: books.kit.data.clone(), market, league: self.league.clone(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances,
@@ -407,7 +467,7 @@ impl Overlay {
         let at = match self.open.as_ref().map(|o| &o.shown) {
             Some(Shown::Window(c)) => c.at,
             Some(Shown::Card { mouse, card, .. }) => { let at = *mouse; self.span = card.read(cx).span(); at }
-            Some(Shown::Loot(_)) | None => return,
+            Some(Shown::Loot(_) | Shown::Rule { .. } | Shown::Note(_)) | None => return,
         };
         let Some(books) = self.books.clone() else { return };
         match books.check_item(item.clone(), &self.league) {
@@ -498,6 +558,7 @@ impl Overlay {
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
         let Some(checked) = self.make(made, Some(live), right, at, cx) else { return };
+        if let View::Check(p) = &checked.view { let p = p.clone(); self.judge(&p, window, cx) }
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
@@ -597,7 +658,7 @@ impl Overlay {
                 self.pinned = true;
                 self.open_window(made, at, false, false, Instant::now(), Duration::ZERO, window, cx);
             }
-            Some(Shown::Loot(_)) => {}
+            Some(Shown::Loot(_) | Shown::Rule { .. } | Shown::Note(_)) => {}
             None => {
                 let Some(checked) = self.last.clone() else { return };
                 let events = self.hear(&checked, window, cx);
@@ -796,6 +857,12 @@ impl Render for Overlay {
                         let (w, h) = (px(woke_filter_ui::SIZE.0).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1)));
                         div().absolute().left((screen.width - w) / 2.).top((screen.height - h) / 2.).w(w).h(h).child(editor.clone())
                     }
+                    Shown::Rule { card, right } => {
+                        // Beside the game's side panel, half way down.
+                        let gap = px(self.gap());
+                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(card.clone())
+                    }
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
                         let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
@@ -856,7 +923,7 @@ pub fn run(args: &[String]) {
             Overlay {
                 web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), pin_key,
-                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, pricing: None, count: 0, log,
+                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
         }) });
         cx.spawn(async move |cx| {
@@ -869,6 +936,7 @@ pub fn run(args: &[String]) {
             platform::send(Cmd::Overlay(handle));
             let copy = |keys: &str, focus_overlay, keep_mods| Hotkey { keys: keys.into(), action: Action::CopyItem { target: CHECK, focus_overlay }, keep_mods };
             let mut keys = vec![copy("Ctrl + D", false, true), copy("Ctrl + Alt + D", true, false),
+                Hotkey { keys: "Alt + F".into(), action: Action::CopyItem { target: RULE, focus_overlay: true }, keep_mods: true },
                 Hotkey { keys: "Shift + Alt + F".into(), action: Action::Trigger { target: LOOT, focus_overlay: true }, keep_mods: false }];
             keys.extend(pin_key.map(|keys| Hotkey { keys, action: Action::Trigger { target: PIN, focus_overlay: false }, keep_mods: false }));
             platform::send(Cmd::Hotkeys(keys));

@@ -10,34 +10,42 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
 use woke_filter_ui as ui;
 use woke_filter_ui::{Disk, Editor, EditorEvent, Filter};
 use woke_loot::Str;
+use woke_loot::clusters::ClusterPrice;
 use woke_loot::compose::{LeagueStart, league_start};
 use woke_loot::economy::Price;
 use woke_loot::tuning::Game as LootGame;
 use woke_net::prices::book::PriceBook;
+use woke_net::prices::clusters::Clusters;
 use woke_net::prices::trust::CardChances;
 
 pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else { LootGame::Poe1 } }
 
-/// What a filter needs of the price book. Reads a table, so off the window's thread.
-pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, league: &str, started: Option<f64>) -> ui::Market {
+/// What a filter needs of the price book. Reads a table, so off the window's
+/// thread. Asks for PoE 1's cluster jewel prices when they're due: they come later.
+pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Option<&Clusters>, league: &str, started: Option<f64>) -> ui::Market {
     let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
     if book.is_empty() { return out }
     let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
         let none = CardChances::default();
-        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), vec![], &day1(&paths::data()))
+        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1(&paths::data()))
     };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
     out.start = league_start(game, &LeagueStart { league, started_at: started, now, off_in: None, settled_in: None }, &snap.items)
         .map(|cap| (cap, ((started.unwrap_or(now) + 3. * 86_400_000. - now) / 86_400_000.).ceil().max(1.) as u32));
     out.prices = Some(Arc::new(snap));
+    out.book = Some(Arc::new(book.clone()));
     out
+}
+fn priced(clusters: Option<&Clusters>, league: &str) -> Vec<ClusterPrice> {
+    clusters.and_then(|c| c.page(league)).and_then(|page| woke_loot::ninja::cluster_page(&page).ok()).unwrap_or_default()
 }
 /// Last league's first days, for what has no price yet.
 fn day1(public: &Path) -> Vec<Price> {
@@ -47,10 +55,18 @@ fn day1(public: &Path) -> Vec<Price> {
     woke_loot::ranks::json::<Table>(&file).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
-pub fn open(game: Game, data: Option<Arc<GameData>>, market: ui::Market, window: &mut Window, cx: &mut App) -> Entity<Editor> {
-    let filter = Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, market, cx);
-    cx.new(|cx| Editor::new(filter, None, window, cx))
+pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
+    cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
 }
+pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
+    Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
+}
+/// Our filters lie in the app's own folder, where the game never looks: it has
+/// nothing to load, so its buttons stay hidden. True once they're in PoE's.
+const IN_GAME: bool = false;
+fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
+/// Types it in the game's chat, once a click.
+fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat(reload_line(file))) }
 
 /// Memory this program uses now, in MB.
 fn memory() -> f64 {
@@ -85,7 +101,8 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
-            let editor = open(game, books, Default::default(), w, cx);
+            let filter = filter(game, books, cx);
+            let editor = editor(filter, w, cx);
             let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
             Alone { editor, _events: events }
         }));
@@ -106,9 +123,11 @@ pub fn run(args: &[String]) {
             if offline { return }
             // Prices in the league a new player starts in, as over the game.
             let (tell, mut heard) = mpsc::unbounded();
+            let told = tell.clone();
             let Ok(market) = crate::overlay::market(game == Game::Poe2, move || { let _ = tell.unbounded_send(()); }) else { return };
             let sources = crate::overlay::sources(&market, || ());
             let client = market.client.clone();
+            let clusters = Clusters::new(&client, move || { let _ = told.unbounded_send(()); });
             let Ok(list) = cx.background_spawn(async move { client.leagues().wait() }).await else { return };
             let ids: Vec<String> = list.iter().map(|l| l.id.clone()).collect();
             let Some(league) = woke_net::trade::leagues::fallback(&ids, None) else { return };
@@ -117,8 +136,8 @@ pub fn run(args: &[String]) {
             market.prices.want();
             while heard.next().await.is_some() {
                 while heard.try_recv().is_ok() {}
-                let (book, chances, league) = (market.prices.book(), sources.chances.clone(), league.clone());
-                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), &league, started) }).await;
+                let (book, chances, clusters, league) = (market.prices.book(), sources.chances.clone(), clusters.clone(), league.clone());
+                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), Some(&clusters), &league, started) }).await;
                 filter.update(cx, |f, cx| f.set_market(m, cx));
             }
         }).detach();

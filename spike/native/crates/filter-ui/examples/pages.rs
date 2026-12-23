@@ -7,13 +7,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{Game, GameData};
-use woke_filter_ui::nav::{Loot, Tab};
-use woke_filter_ui::{Disk, Editor, Filter, Market, SIZE};
+use woke_filter_ui::nav::{Focus, Gear, Loot, Tab};
+use woke_filter_ui::{Disk, Editor, Filter, ItemCard, Market, SIZE};
 use woke_loot::Str;
-use woke_loot::cats::Kind;
+use woke_loot::cats::{Cat, Kind};
 use woke_loot::clusters::NinjaLine;
-use woke_loot::compose::Snapshot;
+use woke_loot::compose::{Config, Snapshot};
+use woke_loot::cond;
+use woke_loot::currency::ItemEdit;
+use woke_loot::doc::Visibility;
 use woke_loot::economy::{Price, Prices2};
+use woke_loot::label_look::LabelLook;
+use woke_loot::own_rules::OwnRule;
+use woke_loot::style::{Colour, Effect, Icon, Patch, Sound};
 use woke_loot::tuning::Game as LootGame;
 
 #[derive(Deserialize)]
@@ -35,7 +41,29 @@ fn prices(public: &Path, poe2: bool) -> Snapshot {
     Snapshot { divine: Some(174.), items, clusters: woke_loot::clusters::read(&c.clusters), ..Default::default() }
 }
 
-struct Stage(Option<Entity<Editor>>);
+/// Prices have moved: every fifth item up, every seventh down, some a lot.
+fn shaken(m: &Market, poe2: bool) -> Market {
+    let mut s = (**m.prices.as_ref().unwrap()).clone();
+    let by = |i: usize| if i % 35 == 1 { 14. } else if i % 5 == 0 { 2.2 } else if i % 7 == 0 { 0.3 } else { 1. };
+    let mut rows: Vec<(String, String, f64)> = vec![];
+    if poe2 {
+        let mut names: Vec<Str> = s.two.item.keys().cloned().collect();
+        names.sort();
+        for (i, n) in names.iter().enumerate() { let v = s.two.item.get_mut(n).unwrap(); *v *= by(i); rows.push(("Currency".into(), n.to_string(), *v)) }
+    } else {
+        for (i, p) in s.items.iter_mut().enumerate() { p.chaos *= by(i); rows.push((p.kind.to_string(), p.name.to_string(), p.chaos)) }
+    }
+    let mut kinds: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+    kinds.sort();
+    kinds.dedup();
+    let line = |(i, r): (usize, &(String, String, f64))| { let g: Vec<i32> = (0..7).map(|d| ((d * d + i as i32 * 7) % 23) * if i % 2 == 0 { 1 } else { -1 }).collect(); format!(r#"{{"name":{},"chaos":{},"graph":{g:?}}}"#, serde_json::Value::from(r.1.as_str()), r.2) };
+    let blocks: Vec<String> = kinds.iter().map(|k| format!(r#"{{"type":"{k}","lines":[{}]}}"#, rows.iter().enumerate().filter(|r| r.1.0 == *k).map(line).collect::<Vec<_>>().join(","))).collect();
+    let book = woke_net::prices::book::PriceBook::read(format!("[{}]", blocks.join(",")), "Standard", poe2, 1.7e12).ok().map(Arc::new);
+    if book.is_none() { println!("no price book") }
+    Market { prices: Some(Arc::new(s)), book, ..m.clone() }
+}
+
+struct Stage(Option<AnyView>);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone()) }
 }
@@ -43,7 +71,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str) }
+enum Do { Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Type(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -64,9 +92,145 @@ const ONE: &[Shot] = &[
     ("unsaved", &[Click(906., 20.), Click(347., 132.)]),
     ("offline", &[Click(838., 742.)]),
     ("search", &[Click(838., 742.), Find("essence of h")]),
-    ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
+    ("found", &[Go(Tab::Loot, CURRENCY), Type("grace")]),
+    ("found-none", &[Type("zzzz")]),
+    ("found-jump", &[Type("exalted orb"), Key("enter")]),
+    ("empty-page", &[Type(""), Go(Tab::Loot, Loot::AlwaysOn)]),
 ];
-const TWO: &[Shot] = ONE;
+/// Rules, what's always on, looks and the other tabs, after ONE in both games.
+const RULES: &[Shot] = &[
+    ("rules-none", &[Go(Tab::Loot, Loot::OwnRules)]),
+    ("rules-new", &[Click(630., 118.), Hover(5., 400.)]),
+    ("rules", &[Set(some_rules), Go(Tab::Loot, Loot::AlwaysOn), Go(Tab::Loot, Loot::OwnRules)]),
+    ("rules-menu", &[Right(400., 180.)]),
+    ("always", &[Key("escape"), Click(5., 400.), Set(some_edits), Go(Tab::Loot, Loot::AlwaysOn)]),
+    ("always-menu", &[Right(400., 200.)]),
+    ("style", &[Click(5., 400.), Go(Tab::Style, Loot::AlwaysOn)]),
+    ("style-moved", &[Set(some_look)]),
+    ("legend", &[Go(Tab::Legend, Loot::AlwaysOn)]),
+    ("legend-uniques", &[Click(150., 72.)]),
+    ("legend-rares", &[Click(650., 72.)]),
+    ("preview", &[Go(Tab::Preview, Loot::AlwaysOn)]),
+    ("preview-real", &[Click(500., 108.)]),
+    ("preview-menu", &[Right(300., 300.)]),
+    ("preview-pick", &[Key("escape"), Click(5., 400.), Type("grace"), Key("enter")]),
+    ("history", &[Go(Tab::History, Loot::AlwaysOn)]),
+    ("history-open", &[Click(400., 190.)]),
+];
+/// What opens over the window.
+const OVER: &[Shot] = &[
+    ("tour", &[Go(Tab::Loot, CURRENCY), Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| t.replay(cx)))]),
+    ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
+    ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
+    ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
+        s.start(true, w, cx);
+        s.paste(&friends_code(), cx);
+    }))]),
+];
+/// A code with one page and an item no filter has; it says no game.
+fn friends_code() -> String {
+    base64_url(r#"{"v":2,"name":"Bossing","parts":["loot","currency"],"presets":{"currency":{"on":true,"items":{"Chaos Orb":{"step":5},"Old Relic":{"step":4}}}}}"#)
+}
+fn base64_url(text: &str) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = "WOKEF0.".to_string();
+    for c in text.as_bytes().chunks(3) {
+        let n = c.iter().fold(0u32, |n, b| (n << 8) | u32::from(*b)) << (8 * (3 - c.len()));
+        out.extend((0..=c.len()).map(|i| char::from(A[(n >> (18 - 6 * i)) as usize & 63])));
+    }
+    out
+}
+/// Last: they move the prices.
+const PRICES: &[Shot] = &[
+    ("prices", &[Go(Tab::Prices, Loot::AlwaysOn), Shake]),
+    ("prices-ask", &[Set(|c| c.presets.currency.review = Some(true.into())), Shake]),
+    ("prices-menu", &[Right(400., 300.)]),
+];
+/// One of every kind of condition, one off, one that can't be read.
+fn some_rules(c: &mut Config) {
+    let rule = |id: f64, name: &str, conditions| OwnRule { id, name: name.into(), on: true, conditions, visibility: Visibility::Show, patch: Patch { font_size: Some(42.), text: Some(Colour::new([255., 119., 0.], 255.)), border: Some(Some(Colour::new([255., 119., 0.], 255.))), sound: Some(Some(Sound { id: "2".into(), volume: 200. })), effect: Some(Some(Effect { color: "Orange".into(), temp: false })), icon: Some(Some(Icon { size: 0., color: "Orange".into(), shape: "Star".into() })), ..Patch::default() } };
+    c.rules = vec![
+        rule(1., "Good rings", vec![cond!("Class", "==", "Rings", "Amulets"), cond!("BaseType", "==", "Sapphire Ring", "Saphire Ring"), cond!("ItemLevel", ">=", "80"), cond!("Rarity", "<=", "Rare"), cond!("Corrupted", "", "False")]),
+        OwnRule { on: false, visibility: Visibility::Hide, ..rule(2., "No scrolls", vec![cond!("BaseType", "==", "Scroll of Wisdom")]) },
+        rule(3., "Not finished", vec![cond!("Class", "==", ..Vec::<&str>::new())]),
+    ];
+}
+fn some_look(c: &mut Config) {
+    let p = &mut c.presets;
+    p.look = LabelLook { on: true, size: 120., background: 50., colour: 60. };
+    (p.bigger.on, p.colour_blind.on, p.volume.on) = (true, true, true);
+}
+fn some_edits(c: &mut Config) {
+    let set = |step, min, supply| ItemEdit { step, min, supply, ..ItemEdit::default() };
+    let edits = &mut c.presets.currency;
+    for (name, e) in [("Orb of Chance", set(Some(4), None, None)), ("Scroll of Wisdom", set(Some(0), None, None)), ("Orb of Alchemy", set(None, Some(2), None)), ("Orb of Transmutation", set(None, None, Some(10.)))] { edits.items.insert(name.into(), e); }
+    edits.off_by.insert("currency".into(), vec![1]);
+}
+/// The pages of gear, flasks and levelling, after ONE in both games.
+const GEAR: &[Shot] = &[
+    ("gear", &[OnGear(Gear::Rares), Hover(5., 400.)]),
+    ("ranks", &[OnGear(Gear::Ranks)]),
+    ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
+    ("levelling-more", &[Wheel(600., 500., 900.)]),
+];
+const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
+const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];
+/// The other pages, each as it opens and then unfolded.
+const MORE: &[Shot] = &[
+    ("gold", &[Go(Tab::Loot, Loot::Priced(Kind::Gold))]),
+    ("fragments", &[Go(Tab::Loot, Loot::Priced(Kind::Fragments))]),
+    ("cards", &[Go(Tab::Loot, Loot::Priced(Kind::Cards))]),
+    ("uniques", &[Go(Tab::Loot, Loot::Priced(Kind::Uniques))]),
+    ("gems", &[Go(Tab::Loot, Loot::Priced(Kind::Gems))]),
+    ("maps", &[Go(Tab::Loot, Loot::Priced(Kind::Maps))]),
+    ("jewels", &[Go(Tab::Loot, Loot::Priced(Kind::Jewels))]),
+    ("league", &[Go(Tab::Loot, Loot::Priced(Kind::League))]),
+    ("chancing", &[Go(Tab::Loot, Loot::Chancing)]),
+    ("recipes", &[Go(Tab::Loot, Loot::Recipes)]),
+    ("cards-open", &[Sec(Kind::Cards, Cat::Cardcur)]),
+    ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
+    ("uniques-item", &[Item(Kind::Uniques, "Onyx Amulet")]),
+    ("gems-item", &[Item(Kind::Gems, "Empower Support 3c")]),
+    ("maps-open", &[Sec(Kind::Maps, Cat::Mapnormal), Sec(Kind::Maps, Cat::Maporig)]),
+    ("maps-item", &[Item(Kind::Maps, "Map (Tier 16)")]),
+    ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewclus)]),
+    ("card-chaos", &[Item(Kind::Currency, "Chaos Orb")]),
+    ("card-canbe", &[Item(Kind::Uniques, "Leather Belt")]),
+    ("league-open", &[Sec(Kind::League, Cat::Lgheist)]),
+];
+const MORE2: &[Shot] = &[
+    ("gold", &[Go(Tab::Loot, Loot::Priced(Kind::Gold))]),
+    ("fragments", &[Go(Tab::Loot, Loot::Priced(Kind::Fragments))]),
+    ("uniques", &[Go(Tab::Loot, Loot::Priced(Kind::Uniques))]),
+    ("gems", &[Go(Tab::Loot, Loot::Priced(Kind::Gems))]),
+    ("jewels", &[Go(Tab::Loot, Loot::Priced(Kind::Jewels))]),
+    ("league", &[Go(Tab::Loot, Loot::Priced(Kind::League))]),
+    ("waystones", &[Go(Tab::Loot, Loot::Waystones)]),
+    ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
+    ("gems-open", &[Sec(Kind::Gems, Cat::Gemskill2)]),
+    ("fragments-open", &[Sec(Kind::Fragments, Cat::Tablets2)]),
+    ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewels2)]),
+    ("card-chaos", &[Item(Kind::Currency, "Chaos Orb")]),
+    ("card-canbe", &[Item(Kind::Uniques, "Heavy Belt")]),
+];
+
+/// The Alt+F card over items as the game copies them.
+const RARE1: &str = "Item Class: Body Armours\nRarity: Rare\nVaal Regalia\n--------\nEnergy Shield: 171\n--------\nRequirements:\nLevel: 68\nInt: 194\n--------\nSockets: B-B-B-B-B\n--------\nItem Level: 84\n--------\nUnidentified\n--------\nElder Item\n";
+const KNOWN1: &str = "Item Class: Boots\nRarity: Rare\nDoom Stride\nTwo-Toned Boots\n--------\nItem Level: 86\n--------\n{ Prefix Modifier \"Hellion's\" (Tier: 1) — Speed }\n35% increased Movement Speed\n{ Prefix Modifier \"Fecund\" (Tier: 1) — Life }\n+99(90-99) to maximum Life\n{ Suffix Modifier \"of the Magma\" (Tier: 3) — Elemental, Fire, Resistance }\n+34(31-35)% to Fire Resistance\n";
+const WHITE1: &str = "Item Class: Body Armours\nRarity: Normal\nPlate Vest\n--------\nArmour: 23\n--------\nSockets: R-R B\n--------\nItem Level: 74\n";
+const UNIQUE1: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nLeather Belt\n--------\nRequirements:\nLevel: 40\n--------\nItem Level: 80\n--------\n+40(25-40) to maximum Life (implicit)\n--------\n+55(40-55) to Strength\n";
+const FLASK1: &str = "Item Class: Utility Flasks\nRarity: Magic\nQuicksilver Flask\n--------\nQuality: +20% (augmented)\nLasts 7.20 (augmented) Seconds\n--------\nRequirements:\nLevel: 4\n--------\nItem Level: 85\n--------\nUnidentified\n";
+const CHAOS: &str = "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 5/20\n";
+const CARD1: &[Shot] = &[
+    ("altf-rare", &[Copy(RARE1), Hover(5., 700.)]), ("altf-drag", &[Drag((150., 195.), (260., 195.)), Hover(5., 700.)]),
+    ("altf-white", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-hide", &[Key("5"), Hover(5., 700.)]),
+    ("altf-known", &[Copy(KNOWN1), Hover(5., 700.)]), ("altf-try", &[Click(320., 112.), Hover(5., 700.)]),
+    ("altf-unique", &[Copy(UNIQUE1), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-flask", &[Copy(FLASK1), Hover(5., 700.)]),
+];
+const RARE2: &str = "Item Class: Body Armours\nRarity: Rare\nVile Robe\n--------\nEnergy Shield: 160\n--------\nRequirements:\nLevel: 65\nInt: 157\n--------\nItem Level: 81\n--------\nUnidentified\n";
+const WHITE2: &str = "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nArmour: 14\n--------\nItem Level: 30\n";
+const UNIQUE2: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\n+55(40-55) to Strength\n";
+const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)])];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -83,7 +247,12 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
         }
         Wheel(x, y, by) => { w.dispatch_event(ScrollEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
         Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
-        Go(..) | Find(_) => {}
+        Right(x, y) => {
+            let p = at(x, y);
+            to(w, cx, p, None); w.draw(cx).clear(cx);
+            w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
+        }
+        Go(..) | OnGear(_) | Find(_) | Type(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -109,18 +278,20 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for (poe2, shots) in [(false, ONE), (true, TWO)] {
+            for (poe2, own) in [(false, ([GEAR1, MORE].concat(), CARD1)), (true, ([GEAR2, MORE2].concat(), CARD2))] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
-                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None };
+                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
                 let public = public.clone();
                 let disk = Disk::new(&kept, game);
-                let editor = win.update(cx, |_, w, cx| {
+                let read = data.clone();
+                let (editor, card) = win.update(cx, |_, w, cx| {
                     w.resize(full);
                     let filter = Filter::open(public, disk, game, data, market, cx);
+                    let card = cx.new(|cx| ItemCard::new(filter.clone(), None, cx));
                     let e = cx.new(|cx| Editor::new(filter, None, w, cx));
-                    stage.update(cx, |st, cx| { st.0 = Some(e.clone()); cx.notify() });
-                    e
+                    stage.update(cx, |st, cx| { st.0 = Some(e.clone().into()); cx.notify() });
+                    (e, card)
                 }).unwrap();
                 let settled = async |cx: &mut AsyncApp| for _ in 0..3000 {
                     let done = cx.update(|cx| { let f = editor.read(cx).filter().read(cx); if let Some(e) = &f.error { println!("{tag}: {e}") } f.error.is_some() || (f.built.is_some() && !f.building) });
@@ -128,13 +299,27 @@ fn main() {
                     cx.background_executor().timer(Duration::from_millis(20)).await;
                 };
                 settled(cx).await;
-                for (name, steps) in shots.iter().filter(|s| s.0.contains(&only)) {
+                win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
+                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own.0).chain(OVER).chain(PRICES).chain(own.1).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
                             match *s {
                                 Go(tab, page) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.search("".into(), cx); if tab == Tab::Loot { n.pick(page, cx) } else { n.pick_tab(tab, cx) } }),
+                                OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
+                                Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
+                                Copy(t) => {
+                                    let parsed = read.as_ref().and_then(|d| woke_core::parse(d, t).ok()).map(Arc::new);
+                                    card.update(cx, |c, cx| c.show(t.into(), parsed, cx));
+                                    stage.update(cx, |st, cx| { st.0 = Some(card.clone().into()); cx.notify() });
+                                    w.focus(&card.focus_handle(cx), cx);
+                                }
+                                Ui(f) => editor.update(cx, |e, cx| f(e, w, cx)),
+                                Shake => editor.read(cx).filter().clone().update(cx, |x, cx| { let m = shaken(&x.market, poe2); x.set_market(m, cx) }),
+                                Type(t) => { let find = editor.read(cx).search_box().clone(); let h = find.focus_handle(cx); w.focus(&h, cx); find.update(cx, |f, cx| { f.set(t, cx); cx.emit(woke_ui::text_input::FieldEvent::Changed) }) }
+                                Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),
+                                Item(k, name) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open_item(k, name.into(), cx)),
                                 s => mouse(w, cx, s),
                             }
                         }).unwrap();

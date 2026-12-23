@@ -1,5 +1,6 @@
 //! Tables, builds and files, without a window. Everything is written below one
 //! folder of the app's own: settings.json, history.json, hold.json, filters/.
+use crate::move_log::{self, Logged, Who};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io;
@@ -9,15 +10,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use woke_loot::compose::{Built, Config, HoldInput, Input, Mods, Snapshot, build};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::AffixTable;
+use woke_loot::price_review;
 use woke_loot::profiles::Profiles;
+use woke_loot::rows::Row;
 use woke_loot::step_hold::{self, StepHold};
 use woke_loot::tuning::Game;
 use woke_loot::{GameTables, dust, files, ranks, validate};
+use woke_net::prices::book::PriceBook;
 
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a build reads from the app's own files: slow to load, then shared.
-pub struct Tables { pub game: GameTables, affixes: Option<AffixTable>, dust: Option<dust::Table> }
+pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, dust: Option<dust::Table> }
 impl Tables {
     /// `public`: the app's public folder; the filter's own tables lie beside it, in `src`.
     pub fn load(public: &Path, game: Game) -> io::Result<Tables> {
@@ -39,6 +43,8 @@ pub struct Market {
     pub at: Option<f64>,
     /// League start mode's cap (`compose::league_start`), and the days left of it.
     pub start: Option<(usize, u32)>,
+    /// poe.ninja's own rows: a price's week, and whether to doubt it.
+    pub book: Option<Arc<PriceBook>>,
 }
 
 impl Market {
@@ -50,11 +56,12 @@ impl Market {
 }
 
 pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start: bool, now: f64) -> Built {
+    let doubt = |r: &Row| m.book.as_deref().is_some_and(|b| price_review::doubtful(r, b));
     build(&t.game, cfg, &Input {
         prices: m.prices.as_deref(),
         build: None,
         mods: t.affixes.as_ref().map(|table| Mods { table, seed: None }),
-        hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: None }),
+        hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: Some(&doubt) }),
         start: m.start.map(|s| s.0).filter(|_| start),
         dust: t.dust.as_ref(),
     })
@@ -80,6 +87,8 @@ impl Disk {
         Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), turns: Arc::default() }
     }
     pub fn filters(&self) -> PathBuf { self.dir.join("filters") }
+    /// Codes and filters saved for other players, and theirs to read.
+    pub fn shared(&self) -> PathBuf { self.dir.join("shared") }
     pub fn read(&self, name: &str) -> Value {
         std::fs::read_to_string(self.dir.join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
     }
@@ -110,7 +119,19 @@ pub fn write_filter(disk: &Disk, name: &str, text: &str) -> io::Result<bool> {
 }
 
 /// Saved settings, or a new player's.
-pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub hold: Option<StepHold> }
+pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub saves: Vec<Value>, pub hold: Option<StepHold> }
+/// Adds a save point, 20 at most; none when nothing changed since the last.
+pub fn put_save(saves: &mut Vec<Value>, now: &history::Part, ts: f64) -> bool {
+    let list = |k: &str| now.get(k).cloned().unwrap_or_else(|| json!([]));
+    let (edits, moves) = (list("edits"), list("moves"));
+    if saves.first().is_some_and(|s| s["edits"] == edits && s["moves"] == moves) { return false }
+    let count = |v: &Value, what: &str| { let n = v.as_array().map_or(0, Vec::len); (n, format!("{n} {what}{}", if n == 1 { "" } else { "s" })) };
+    let (changes, moved) = (count(&edits, "change"), count(&moves, "price move"));
+    let label = if moved.0 > 0 { format!("{}, {}", changes.1, moved.1) } else { changes.1 };
+    saves.insert(0, json!({ "ts": ts, "label": label, "edits": edits, "moves": moves }));
+    saves.truncate(20);
+    true
+}
 pub fn history_file(profile: u64) -> String { format!("{}.json", history::doc_key(profile)) }
 pub fn read(disk: &Disk, t: &Tables) -> Saved {
     let game = t.game.game;
@@ -120,7 +141,8 @@ pub fn read(disk: &Disk, t: &Tables) -> Saved {
     let mut cfg = if fresh { Config::fresh(game) } else { profiles.settings() };
     cfg.settle(&t.game);
     profiles.keep(&cfg);
-    Saved { timeline: Timeline::read(&disk.read(&history_file(profiles.active()))), hold: StepHold::read(&disk.read("hold.json")), cfg, profiles }
+    let kept = disk.read(&history_file(profiles.active()));
+    Saved { timeline: Timeline::read(&kept), saves: history::read_saves(&kept["saves"]), hold: StepHold::read(&disk.read("hold.json")), cfg, profiles }
 }
 
 /// What the last save wrote, kept in the settings.
@@ -164,7 +186,11 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
     write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?)?;
-    if let Some(h) = &b.hold { turn.write(&step_hold::save(h, game == Game::Poe2).to_string())? }
+    if let Some(h) = &b.hold {
+        // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.
+        let _ = move_log::append(disk, &h.league, &b.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect::<Vec<_>>());
+        turn.write(&step_hold::save(h, game == Game::Poe2).to_string())?;
+    }
     Ok(true)
 }
 

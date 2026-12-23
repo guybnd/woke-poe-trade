@@ -61,7 +61,7 @@ pub struct Row {
     pub held: Option<Box<Held>>,
 }
 impl Row {
-    fn new(name: Str, cls: Str, kind: Str, cat: Cat) -> Row {
+    pub fn new(name: Str, cls: Str, kind: Str, cat: Cat) -> Row {
         Row {
             name,
             cls,

@@ -1,11 +1,17 @@
 //! Every page of the editor, each in its own file with a `view`. A page that
 //! isn't built yet says so there; nothing else changes when it is.
 mod always_on;
+mod can_be;
+mod card_ruler;
 mod chancing;
 mod flasks;
 mod gear;
+mod gear_legend;
+mod gear_preview;
+mod gear_ranks;
+mod gear_rares;
 mod history;
-mod item_card;
+pub(crate) mod item_card;
 mod legend;
 mod levelling;
 mod own_rules;
@@ -14,6 +20,7 @@ mod priced;
 mod prices;
 mod recipes;
 mod style;
+mod uniques;
 mod waystones;
 
 use crate::model::Filter;
@@ -21,6 +28,9 @@ use crate::nav::{Loot, Nav, Tab};
 use crate::parts::bits::empty;
 use crate::parts::popup::Popups;
 use gpui::{AnyView, App, Context, Entity, SharedString, Window, div, prelude::*};
+
+/// A chase look's name by its id.
+pub fn chase_name(id: &str) -> Option<&'static str> { priced::chase_name(id) }
 
 /// What every page gets: the filter to read and edit, the one popup, and
 /// where you are (with what is typed in the search box).

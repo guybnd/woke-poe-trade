@@ -328,6 +328,12 @@ pub const RECIPES: [Recipe; 5] = [
     Recipe { id: "flask20", name: "20% quality flasks", gives: "Glassblower's Bauble", count: 1.0, usual: 1 },
     Recipe { id: "rgb", name: "R-G-B linked", gives: "Chromatic Orb", count: 1.0, usual: 0 },
 ];
+/// What the vendor gives for it is worth, your own price and bias in.
+pub fn recipe_worth(eff: &Eff, r: &Recipe, prices: &dyn Lookup) -> Option<f64> {
+    let e = eff.edit(r.gives);
+    let p = e.and_then(|e| e.price).or_else(|| base_price(prices, "currency", r.gives))?;
+    Some(p * e.and_then(|e| e.mult).unwrap_or(1.0) * r.count)
+}
 /// The step a recipe's items show at: yours, else by what the vendor gives.
 pub fn recipe_step(eff: &Eff, id: &str, prices: &dyn Lookup) -> u8 {
     let r = RECIPES.iter().find(|r| r.id == id).unwrap();
@@ -335,8 +341,7 @@ pub fn recipe_step(eff: &Eff, id: &str, prices: &dyn Lookup) -> u8 {
         return own as u8;
     }
     let e = eff.edit(r.gives);
-    let Some(p) = e.and_then(|e| e.price).or_else(|| base_price(prices, "currency", r.gives)) else { return r.usual };
-    let worth = p * e.and_then(|e| e.mult).unwrap_or(1.0) * r.count;
+    let Some(worth) = recipe_worth(eff, r, prices) else { return r.usual };
     let cat = crate::rows::category(r.gives, "currency");
     let starts = eff.starts(cat);
     let s = (0..4).rev().find(|i| worth >= starts[*i]).map_or(0, |i| i as u8 + 1);

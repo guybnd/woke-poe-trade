@@ -71,6 +71,21 @@ fn action(a: &Action, k: &LabelLook) -> Option<Action> {
     Some(Action { key: a.key.clone(), args })
 }
 
+/// A label's own actions as the strip draws them, for its samples. `floor`:
+/// the smallest text it may get.
+pub fn drawn(actions: &[Action], k: &LabelLook, floor: Option<f64>) -> Vec<Action> {
+    let k = LabelLook { on: true, ..*k };
+    if !k.changes() {
+        return actions.to_vec();
+    }
+    let mut out: Vec<Action> = actions.iter().map(|a| action(a, &k).unwrap_or_else(|| a.clone())).collect();
+    if let Some(floor) = floor.filter(|_| k.size < 100.0) {
+        for a in out.iter_mut().filter(|a| a.key == "SetFontSize" && js::number(a.args.first().map_or("", |v| v)) < floor) {
+            a.args = vec![js::num(floor)];
+        }
+    }
+    out
+}
 /// `floor`: the smallest text a rule may get.
 pub fn apply(doc: &mut Doc, k: &LabelLook, floor: impl Fn(&Block) -> Option<f64>) -> usize {
     if !k.changes() {

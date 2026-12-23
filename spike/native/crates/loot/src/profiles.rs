@@ -210,6 +210,15 @@ impl Profiles {
         }
         id
     }
+    /// Changes the settings kept for a profile that isn't in use.
+    pub fn change(&mut self, id: u64, f: impl FnOnce(&mut Config)) -> bool {
+        let game = self.game;
+        let Some(data) = self.get_mut(id).and_then(|p| p.get_mut("data")) else { return false };
+        let mut c = Config::read_as(data, game, true);
+        f(&mut c);
+        *data = c.save();
+        true
+    }
     pub fn rename(&mut self, id: u64, name: &str) -> bool {
         if self.name_problem(name, Some(id)).is_some() {
             return false;

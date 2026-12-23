@@ -109,6 +109,7 @@ impl Panel {
                 .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
                     // The base gives way before the name does.
                     .children(base.map(|b| div().min_w_0().map(|mut d| { d.style().flex_shrink = Some(1000.); d }).truncate().label(px(12.)).text_color(DIM).child(b)))
+                    .children(self.filter_chip.clone())
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
                 .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
                     .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(switches)))
