@@ -47,6 +47,14 @@ export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
   return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
 }
 
+/** One side's slots, for the pips. */
+export interface SlotUse { used: number, limit: number, full: boolean, text: string }
+export function slotUse (item: CraftItem): Record<Gen, SlotUse> {
+  const { used, limits } = slotsOf(item)
+  const of = (g: Gen) => ({ used: used[g], limit: limits[g], full: used[g] >= limits[g], text: `${used[g]}/${limits[g]}` })
+  return { prefix: of('prefix'), suffix: of('suffix') }
+}
+
 /** A ladder of one mod (same side, family and wording) and the chance of each tier. */
 export interface AddLine {
   gen: Gen
@@ -84,6 +92,9 @@ export interface Outcome {
   // What a PoE 1 bench mod on the item makes of this currency, in a few words ("keeps suffixes").
   says: string[]
 }
+
+/** The mods it can really add now: those with a chance. */
+export const addsOf = (o: Outcome) => [...o.adds.prefix, ...o.adds.suffix].filter(l => l.tiers.some(t => t.chance))
 
 interface State {
   free: Record<Gen, number>

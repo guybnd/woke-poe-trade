@@ -32,7 +32,7 @@ Your gear, gem links and gems by level, from your PoB folder. See what your next
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-gear"><img src="docs/public/f/pob-gear-1.webp" width="49%" alt="A build's gear tab with an item tooltip"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-costs"><img src="docs/public/f/pob-costs-1.webp" width="49%" alt="What each stage of a build costs, with its uniques"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#tree"><img src="docs/public/f/tree-1.webp" width="49%" alt="Passive tree panel with new points and respecs"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#build-fit"><img src="docs/public/f/build-fit-1.webp" width="49%" alt="Price check comparing a body armour to the build's"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-compare"><img src="docs/public/f/pob-compare-1.webp" width="49%" alt="Two builds side by side: damage, life, resistances and gear"></a>
 </p>
 
 ### Market
@@ -61,7 +61,7 @@ Small icons that open when they matter: trades, league mechanics, campaign, chal
 Make a map stash search from the mods you pick, and keep your saved strings a click away.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#map-regex"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#regex-library"><img src="docs/public/f/regex-library-1.webp" width="49%" alt="Regex library with saved stash searches"></a>
 </p>
 
@@ -121,7 +121,7 @@ Run Path of Exile in Windowed or Windowed Fullscreen. The game can be in English
 - **Keyboard and clipboard.** A keyboard hook listens for the hotkeys you set. A price check presses Ctrl+C once to copy the item; stash searches and chat commands are pasted when you press a key or click. One press, one action, as in Awakened PoE Trade. It never moves or clicks the mouse.
 - **Game files.** It never touches the game's install. It follows `Client.txt` for zones, trades and deaths, reads the PoB builds and loot filters in folders you pick, and writes only what you ask for: a loot filter you edit, a build you import. Screen reading (map and essence scans, the passive tree overlay) works on screenshots that never leave your PC.
 - **Local only.** The overlay talks to the app through a server on 127.0.0.1 that refuses other web pages.
-- **Your stash, only if you opt in.** An experimental stash reader is off by default (Settings › Modules › Economy › Net worth). If you turn it on, you sign in to pathofexile.com inside the app and it reads your own stash tabs for the Net worth window. It uses a pathofexile.com page GGG doesn't support for tools, so it's at your own risk: their terms don't allow it, no bans are known, and it can stop working any time. Your login stays in the app and is never shared; turning it off signs you out.
+- **Your stash, only once you sign in.** Net worth reads nothing until you sign in to pathofexile.com inside the app; then it reads your own stash tabs for its window. Its switch is in Settings › Modules › Economy. It uses a pathofexile.com page GGG doesn't support for tools, so it's at your own risk: their terms don't allow it, no bans are known, and it can stop working any time. Your login stays in the app and is never shared; signing out or turning it off removes it.
 - **Builds.** Installers are built by [GitHub Actions](.github/workflows/release.yml) from the tagged commit, with a `SHA256SUMS.txt` and [build provenance](https://github.com/guybnd/woke-poe-trade/attestations) (`gh attestation verify <file> -R guybnd/woke-poe-trade`). The app is not code-signed, so Windows shows a SmartScreen warning: click **More info > Run anyway**.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).

@@ -73,4 +73,7 @@ describe('priceCheckKey (PoE 2 cue)', () => {
     expect(priceCheckKey({ hotkey: null, hotkeyHold: 'Ctrl' })).toBeNull()
     expect(priceCheckKey(undefined)).toBeNull()
   })
+  it('only the key that stays open (the default): that one', () => {
+    expect(priceCheckKey({ hotkey: null, hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + D' })).toBe('Ctrl + D')
+  })
 })

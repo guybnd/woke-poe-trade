@@ -65,8 +65,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.page.addInitScript(FRAMES)
     if (game === 'poe2') await routePoe2(overlay)
     for (let tries = 1; ; tries++) {
-      if (game === 'poe2') await overlay.boot({ game: 'poe2', patch: poe2League })
-      else await overlay.boot()
+      await overlay.boot({
+        game,
+        patch: (config) => {
+          if (game === 'poe2') poe2League(config)
+          // The check that closes on a mouse move has no key by default.
+          Object.assign(config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check'), { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: null })
+        }
+      })
       await overlay.priceCheckReady()
       const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
       // eslint-disable-next-line no-console

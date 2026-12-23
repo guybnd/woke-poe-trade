@@ -1,8 +1,8 @@
-// Net worth from start to finish: the stash reader turned on in Settings, signed in to a fake pathofexile.com, tabs picked, a read, and what
+// Net worth from start to finish: signed in from Settings to a fake pathofexile.com, tabs picked, a read, and what
 // the stash is worth. Main reads the site itself (stubs/electron.ts `site`).
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, signInStash } from './harness'
 import { ALL_NEWS as NEWS } from './news-all'
 
 const area = (id: string, seed = '666232010') => `2026/11/05 20:49:09 18884906 1186a8a3 [DEBUG Client 34092] Generating level 83 area "${id}" with seed ${seed}`
@@ -25,7 +25,7 @@ const SALES = JSON.stringify({
   ]
 })
 
-test('the stash reader turns on, reads the picked tabs, and Net worth prices them', async ({ overlay, fakeApp }) => {
+test('Net worth is on from the start, asks the site nothing until you sign in, then reads the picked tabs, and Net worth prices them', async ({ overlay, fakeApp }) => {
   // One long walk: reads, two runs started and stopped (each Stop reads the
   // stash and your Faustus listings), their summaries, past runs. About 35 s
   // alone and over 45 s on a loaded runner, so it gets more than the default.
@@ -47,17 +47,16 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
     const settings = overlay.widget('settings')
     await settings.getByText('All modules', { exact: true }).first().click()
 
-    // Shown to everyone, off, with no experimental rows (no 5 clicks needed).
+    // On for everyone, with no experimental rows (no 5 clicks needed).
     const reader = settings.getByRole('switch', { name: 'Net worth' })
     await expect(reader).toBeVisible()
-    await expect(reader).toHaveAttribute('aria-checked', 'false')
+    await expect(reader).toHaveAttribute('aria-checked', 'true')
     await expect(settings.getByRole('button', { name: 'Hide experimental' })).toHaveCount(0)
 
-    // Asks first, then signs in by itself: the site says who you are.
-    await reader.click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-    await expect(reader).toHaveAttribute('aria-checked', 'true')
-    await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+    // Nothing went to the site before the sign-in, which says the risk first.
+    await expect(settings.getByText(/No bans are known/)).toBeVisible()
+    expect(fakeApp.site.requests).toEqual([])
+    await signInStash(settings)
     await overlay.snap('stash reader on')
 
     await settings.getByTitle('Close').first().click()
@@ -613,13 +612,14 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
     await expect(panel.getByRole('tab', { name: 'Sales' })).toHaveAttribute('aria-selected', 'true')
     await panel.getByRole('tab', { name: 'Holdings' }).click()
 
-    // Off again, without asking, and the window goes. The fake app lives on
-    // for the next test in this worker, so it must find the reader off.
+    // Off, without asking, and the window goes. On again asks first.
     await overlay.widget('menu').locator('.fa-cog').click()
     await settings.getByText('All modules', { exact: true }).first().click()
     await reader.click()
     await expect(reader).toHaveAttribute('aria-checked', 'false')
     await expect(panel).toHaveCount(0)
+    await reader.click()
+    await expect(settings.getByRole('alertdialog')).toContainText('No bans are known')
   } finally {
     fakeApp.site.reply = null
     fakeApp.site.requests.length = 0

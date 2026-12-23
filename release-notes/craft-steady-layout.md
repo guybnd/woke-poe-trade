@@ -1,0 +1,1 @@
+- Craft: the window no longer changes shape when you pick another currency. What a Vaal Orb or a Divine Orb does now shows on the right, in the two boxes that hold Prefixes and Suffixes, and mods the held currency can't touch fade in place instead of disappearing. Grades and omens sit in one box under the item, and runes fold under the two boxes.

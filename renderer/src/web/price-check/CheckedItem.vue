@@ -791,7 +791,8 @@ export default defineComponent({
       special: computed(() => specialPanel(props.item.info.refName, isPoe2)),
       isDivCard: computed(() => props.item.category === ItemCategory.DivinationCard),
       // Net worth's type, written out: its widget module stays out of startup.
-      listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth')),
+      // Only once its window is placed: no listing is known before that.
+      listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth') && AppConfig().widgets.some(w => w.wmType === 'woke-net-worth')),
       isNightmareMap: computed(() => props.item.info.refName === 'Nightmare Map' && isModuleOn(AppConfig(), 'boss-runs')),
       ninjaCardOpen,
       ninjaVerdictShown,

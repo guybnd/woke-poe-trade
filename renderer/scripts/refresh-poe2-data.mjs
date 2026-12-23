@@ -2,14 +2,11 @@
 // game's own exports and the trade site, so a game patch (1.0 on Dec 11,
 // WOKEPOET-736) is just a rerun and waits on no other tool (WOKEPOET-885):
 //
-//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--repoe [<dir>]] [--stats-only] [--no-trade-sync]
+//   node scripts/refresh-poe2-data.mjs [--check] [--offline] [--stats-only] [--no-trade-sync]
 //
 // 1. Reads the game's stat descriptions, base items, item classes and runes
 //    from the game's own files (scripts/game-data/poe2-sources.mjs: GGG's patch
-//    servers, or the Steam install with GAME_DATA_SOURCE=steam). --repoe reads
-//    RePoE's copy instead (https://repoe-fork.github.io/poe2/, or a folder of
-//    its files with --repoe <dir>): a cross-check for launch day, when the
-//    our column layouts may not read a changed table yet.
+//    servers, or the Steam install with GAME_DATA_SOURCE=steam).
 // 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
 //    or with --offline the saved ones (testing/fixtures/poe2-trade2). If the
 //    live lists fail or look partial it stops: the saved ones are the old
@@ -51,7 +48,6 @@
 // fixture's reading, each base's mod tier page and every rune's lines: a
 // change there is a change to review).
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { buildSheet } from './build-poe2-client-strings.mjs'
@@ -63,11 +59,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const DATA = path.join(HERE, '../public/data')
 const OUT = path.join(DATA, 'poe2/en')
 const ROOT = path.join(HERE, '../..')
-const REPOE = 'https://repoe-fork.github.io/poe2'
-const UA = { 'User-Agent': 'woke-poe-trade poe2 data build' }
-
-// The stat description files the item copy's lines come from (RePoE's
-// stat_translations/<name>.json). Variant files are the same lines for
+// The stat description files the item copy's lines come from. Variant files are the same lines for
 // another display and add nothing.
 export const STAT_FILES = [
   'active_skill_gem_stat_descriptions', 'advanced_mod_stat_descriptions', 'atlas_stat_descriptions',
@@ -79,7 +71,6 @@ export const STAT_FILES = [
   'sentinel_stat_descriptions', 'skill_stat_descriptions', 'stat_descriptions', 'tablet_stat_descriptions',
   'utility_flask_buff_stat_descriptions'
 ]
-const OTHER_FILES = ['base_items', 'item_classes', 'augments', 'mods']
 
 // Stat group strategies our reader resolves (StatGroupResolver in
 // src/assets/data/interfaces.ts, resolveStatGroup in parser/stat-translations.ts).
@@ -301,7 +292,7 @@ export function finishSources (live) {
 const readLines = text => text.split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l))
 const toNdjson = lines => lines.map(l => JSON.stringify(l)).join('\n') + '\n'
 
-/** The same files as RePoE's, from the game itself (scripts/game-data). */
+/** The game's stat descriptions, bases, classes, runes and mods (scripts/game-data). */
 async function readGame (statsOnly) {
   // Loaded here, not at the top: the tests import this file without the
   // game reader's packages (npm ci --prefix scripts/game-data).
@@ -313,35 +304,6 @@ async function readGame (statsOnly) {
   // stats come from the file being replaced.
   if (statsOnly) return { statFiles: await poe2StatFiles(game, STAT_FILES), mods: {}, source }
   return { ...await poe2Sources(game, STAT_FILES), source }
-}
-
-async function readRepoe (dir) {
-  const cache = dir ?? path.join(os.tmpdir(), 'woke-repoe-poe2')
-  fs.mkdirSync(path.join(cache, 'stat_translations'), { recursive: true })
-  const get = async (rel) => {
-    const file = path.join(cache, rel + '.json')
-    if (dir) return JSON.parse(fs.readFileSync(file, 'utf8'))
-    const res = await fetch(`${REPOE}/${rel}.min.json`, { headers: UA, signal: AbortSignal.timeout(180_000) })
-    if (!res.ok) throw Object.assign(new Error(`RePoE ${rel}: HTTP ${res.status}`), { status: res.status })
-    const text = await res.text()
-    const json = JSON.parse(text)
-    fs.writeFileSync(file, text)
-    return json
-  }
-  const statFiles = {}
-  for (const n of STAT_FILES) {
-    try {
-      statFiles[n] = await get(`stat_translations/${n}`)
-    } catch (e) {
-      // A file the game dropped (404): its lines are in another one. Any other
-      // failure would quietly turn its stats' wordings into the trade text.
-      if (e.status !== 404) throw e
-      console.warn(`RePoE stat_translations/${n}: ${e.message}, skipped`)
-    }
-  }
-  if (!statFiles.stat_descriptions?.length) throw new Error('RePoE has no stat_descriptions: not building without it')
-  const [baseItems, itemClasses, augments, mods] = await Promise.all(OTHER_FILES.map(get))
-  return { statFiles, baseItems, itemClasses, augments, mods, source: `RePoE (${dir ? 'a saved copy' : REPOE})` }
 }
 
 async function readTrade () {
@@ -356,17 +318,14 @@ async function readTrade () {
   }
 }
 
-function arg (name) {
-  const i = process.argv.indexOf(name)
-  return i === -1 ? undefined : process.argv[i + 1]
-}
-
 function list (label, keys) {
   if (!keys.length) return
   console.log(`  ${label} (${keys.length}): ${keys.slice(0, 25).join(' | ')}${keys.length > 25 ? ' | …' : ''}`)
 }
 
 async function main () {
+  const unknown = process.argv.slice(2).filter(a => a === '--repoe' || a.startsWith('--repoe='))
+  if (unknown.length) throw new Error('--repoe is gone: this reads the game\'s own files')
   const check = process.argv.includes('--check')
   if (process.argv.includes('--finish-only')) {
     const file = path.join(OUT, 'items.ndjson')
@@ -384,7 +343,6 @@ async function main () {
     stats: fs.readFileSync(path.join(OUT, 'stats.ndjson'), 'utf8'),
     items: fs.readFileSync(path.join(OUT, 'items.ndjson'), 'utf8')
   }
-  const repoeDir = arg('--repoe')
   // --stats-only: stats.ndjson alone, from the game's stat descriptions (text
   // files). For a patch day when our column layouts don't read a
   // changed table yet (1.0: BaseItemTypes), so items can't be built, but the
@@ -392,8 +350,8 @@ async function main () {
   // site's wording, never a negated one ("Lose #% of your maximum Mana when
   // you Block" is "Recover #% ..." negated).
   const statsOnly = process.argv.includes('--stats-only')
-  if (statsOnly && (process.argv.includes('--repoe') || process.argv.includes('--items-only') || process.argv.includes('--launch-notes'))) throw new Error('--stats-only reads the game files alone, without --repoe, --items-only or --launch-notes')
-  const src = process.argv.includes('--repoe') ? await readRepoe(repoeDir?.startsWith('--') ? undefined : repoeDir) : await readGame(statsOnly)
+  if (statsOnly && (process.argv.includes('--items-only') || process.argv.includes('--launch-notes'))) throw new Error('--stats-only reads the game files alone, without --items-only or --launch-notes')
+  const src = await readGame(statsOnly)
   console.log(`game data: ${src.source}`)
   const trade = await readTrade()
   // What the site lists, before --launch-notes adds the patch's names: every one needs a line.

@@ -1,166 +1,115 @@
 // Builds public/data/poe2/maps.json: every PoE 2 endgame map (and unique map)
-// with its boss fights, its special rules and its flavour line, from poe2db's
-// Waystones page (https://poe2db.tw/us/Waystones). Ctrl+Space's map cards
-// (search/poe2/maps.ts) read it. The area ids are the ones Client.txt logs
-// ("MapBurialBog"), so a map joins your runs from Session story.
+// with its boss fights, its special rules, its island rumour and its flavour
+// line, from the game's own tables (scripts/game-data): WorldAreas for the
+// bosses and area mods, EndgameMaps for the flavour and the rumour. Ctrl+Space's
+// map cards (search/poe2/maps.ts) read it. The area ids are the ones Client.txt
+// logs ("MapBurialBog"), so a map joins your runs from Session story.
 //
 //   node scripts/build-poe2-maps.mjs
 //
-// The page is cached in .poe2-maps-cache/; delete it to read poe2db again.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Which areas are maps, and their names, come from areas.json: a patch renames
+// maps (1.0.0.5.3 renamed 18 areas), so this stops until build-poe2-areas.mjs
+// has made that file from the same patch.
+import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const RENDERER = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(RENDERER, 'public/data/poe2/maps.json')
-const CACHE = join(RENDERER, '.poe2-maps-cache')
 const AREAS = join(RENDERER, 'public/data/poe2/areas.json')
-const UA = { 'User-Agent': 'Mozilla/5.0 (woke-poe-trade maps)' }
 
-async function page (slug) {
-  const file = join(CACHE, `${slug}.html`)
-  if (existsSync(file)) return readFileSync(file, 'utf8')
-  const res = await fetch(`https://poe2db.tw/us/${slug}`, { headers: UA, signal: AbortSignal.timeout(120_000) })
-  if (!res.ok) throw new Error(`${slug}: ${res.status}`)
-  const html = await res.text()
-  if (!html.length) throw new Error(`${slug}: empty page`)
-  mkdirSync(CACHE, { recursive: true })
-  writeFileSync(file, html)
-  return html
-}
+// The kinds of area (build-poe2-areas.mjs) you run as a map.
+const KINDS = new Set(['map', 'unique-map', 'boss', 'pinnacle', 'vault'])
 
-export function plain (html) {
-  return html
-    .replace(/<span class="ndash">[^<]*<\/span>/g, '-')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&#39;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/[—–]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+// "<i>{Sons from foreign shores}\n- Ezomyte Folklore" -> its words on one line,
+// "[LimitedRespawn|Revivals]" -> "Revivals".
+export const words = (text) => String(text ?? '')
+  .replace(/<[^>]*>\{([^}]*)\}/g, '$1')
+  .replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2')
+  .replace(/\[([^\]]+)\]/g, '$1')
+  .replace(/[—–]/g, '-')
+  .replace(/\s+/g, ' ')
+  .trim()
 
-// "[DNT-UNUSED] Dog Trader": the game's placeholders, never met.
-const realBoss = (name) => !/^\[/.test(name)
+// "[DNT-UNUSED] Dog Trader": the game's placeholders, never met or shown.
+const placeholder = (text) => /^\s*\[(DNT|UNUSED)/i.test(text ?? '')
 
-// The area ids a map name goes with, for a page that doesn't give the id
-// (poe2db's links since December 2026). A name with several areas (the
-// Precursor Towers) gives them one by one, in the last built file's order.
-export function idsByName (areas, prevMaps = []) {
-  const left = new Map()
-  const add = (name, id) => {
-    const ids = left.get(name) ?? []
-    if (!ids.includes(id)) left.set(name, [...ids, id])
-  }
-  for (const m of prevMaps) for (const id of [m.id, ...m.alt ?? []]) if (areas[id]?.name === m.name) add(m.name, id)
-  // Hideouts you can claim are on the page too: no map card.
-  for (const [id, a] of Object.entries(areas)) if (/^Map/.test(id) && a.kind !== 'hideout') add(a.name, id)
-  return name => {
-    const [id, ...rest] = left.get(name) ?? []
-    if (id) left.set(name, rest)
-    return id
-  }
-}
-
-// One map per WorldAreas link: the divs after it up to its flavour line.
-export function parseMaps (html, idOf = () => undefined) {
-  const out = []
-  // Each map's block runs to the next map's link: a map with no flavour line
-  // mustn't take its neighbour's.
-  const re = /<a class="WorldAreas" data-hover="\?s=([^"]+)" href="[^"]*">([^<]+)<\/a>(.*?)(?=<a class="WorldAreas"|$)/gs
-  for (const m of html.matchAll(re)) {
-    // The id, where the link has it ("Data\\WorldAreas/MapAugury"); else by name.
-    const id = /^Data%5CWorldAreas%2F(.+)$/.test(m[1]) ? decodeURIComponent(m[1]).replace(/^.*\//, '') : idOf(plain(m[2]))
-    // The endgame town and the like are on the page too.
-    if (!id || !/^Map/.test(id)) continue
-    const map = { id, name: plain(m[2]) }
-    const bosses = []
-    const rules = []
-    let rumour
-    for (const d of m[3].matchAll(/<div( class="([^"]*)")?>(.*?)<\/div>/gs)) {
-      const cls = d[2] ?? ''
-      const inner = d[3]
-      if (/^Boss Fights:/.test(plain(inner))) {
-        for (const a of inner.matchAll(/<a [^>]*>([^<]+)<\/a>/g)) if (realBoss(plain(a[1]))) bosses.push(plain(a[1]))
-      } else if (/^Island Rumours:/.test(plain(inner))) {
-        rumour = plain(inner).replace(/^Island Rumours:\s*/, '')
-      } else if (/implicitMod/.test(cls)) {
-        // Developer notes ("map block ritual at boss area [1]") are greyed out.
-        if (/class="secondary"/.test(inner)) continue
-        const line = plain(inner)
-        if (line) rules.push(line)
-      }
-    }
-    if (bosses.length) map.bosses = bosses
-    if (rules.length) map.rules = rules
-    if (rumour) map.rumour = rumour
-    const fl = /<div class="FlavourText">(.*?)<\/div>/s.exec(m[3])
-    const flavour = fl ? plain(fl[1]) : ''
-    if (flavour) map.flavour = flavour
-    if (/^MapUnique/.test(id)) map.unique = true
-    out.push(map)
-  }
-  return out
-}
-
-export function mergeByName (list) {
+/**
+ * @param areaKinds areas.json's areas: { id: { kind, name, tower? } }
+ * @param areas WorldAreas rows: { id, name, bosses: [names], rules: [lines] }
+ * @param endgame EndgameMaps by area id: Map(id -> { flavour, rumour })
+ */
+export function mapList (areaKinds, areas, endgame) {
   const byName = new Map()
-  for (const m of list) {
-    const had = byName.get(m.name)
-    if (!had) { byName.set(m.name, { ...m }); continue }
-    had.alt = [...had.alt ?? [], m.id]
-    for (const k of ['bosses', 'rules']) {
-      const all = [...new Set([...had[k] ?? [], ...m[k] ?? []])]
-      if (all.length) had[k] = all
-    }
-    for (const k of ['rumour', 'flavour', 'tower']) if (had[k] == null && m[k] != null) had[k] = m[k]
+  for (const a of areas) {
+    const known = areaKinds[a.id]
+    // The league's castles (Conquerors_*) count as maps in your runs, but have
+    // no card; hideouts and the endgame towns aren't maps.
+    if (!known || !/^Map/.test(a.id) || !KINDS.has(known.kind)) continue
+    // A unique map with no place on the atlas isn't in the game (Freight).
+    if (known.kind === 'unique-map' && !endgame.has(a.id)) continue
+    byName.set(known.name, [...byName.get(known.name) ?? [], a])
   }
-  return [...byName.values()]
+  return [...byName].map(([name, copies]) => {
+    // One card per name. The area the map is named after leads: a second one
+    // is a biome copy (Precursor Towers) or an old area the game now gives
+    // another map's name (MapSuburb is a second Necropolis).
+    const own = `map${name.replace(/[^a-z]/gi, '')}`.toLowerCase()
+    const [main, ...rest] = [...copies].sort((a, b) => Number(b.id.toLowerCase() === own) - Number(a.id.toLowerCase() === own))
+    const list = [main, ...rest]
+    const first = (pick) => list.map(pick).find(v => v?.length)
+    const text = (key) => first(a => placeholder(endgame.get(a.id)?.[key]) ? '' : words(endgame.get(a.id)?.[key]))
+    const real = (a) => a.bosses.filter(b => !placeholder(b)).map(words).filter(Boolean)
+    // A one-off version of the map (the first Precursor Tower) has its own boss.
+    const bosses = [...new Set([...first(real) ?? [], ...rest.filter(a => areaKinds[a.id].kind === 'unique-map').flatMap(real)])]
+    const rules = first(a => a.rules.filter(r => !placeholder(r)).map(words).filter(Boolean))
+    const rumour = text('rumour')
+    const flavour = text('flavour')
+    return {
+      id: main.id,
+      name,
+      ...(bosses.length ? { bosses } : {}),
+      ...(rules ? { rules } : {}),
+      ...(rumour ? { rumour } : {}),
+      ...(flavour ? { flavour } : {}),
+      ...(/^MapUnique/.test(main.id) ? { unique: true } : {}),
+      ...(list.some(a => areaKinds[a.id].tower) ? { tower: true } : {}),
+      ...(rest.length ? { alt: rest.map(a => a.id) } : {})
+    }
+  }).sort((a, b) => a.name.localeCompare(b.name))
 }
 
 async function main () {
-  const html = await page('Waystones')
-  const areas = JSON.parse(readFileSync(AREAS, 'utf8')).areas
-  const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')).maps : []
-  const maps = parseMaps(html, idsByName(areas, prev))
-  const seen = new Set()
-  const list = maps.filter(m => !seen.has(m.id) && seen.add(m.id))
-  if (list.length < 80) throw new Error(`only ${list.length} maps read: has the page changed?`)
-  // Maps in the area table the Waystones page leaves out: each from its own
-  // page ("Boss Fights: Akthi, the Final Sting , Anundr, the Sandworm").
-  for (const [id, a] of Object.entries(areas)) {
-    if (a.kind !== 'map' || seen.has(id)) continue
-    const map = { id, name: a.name }
-    let html
-    try { html = await page(a.name.replace(/ /g, '_')) } catch (e) {
-      // A map new in a patch has no poe2db page for a day or so: keep it, without bosses.
-      if (!/: 404$/.test(e.message)) throw e
-      const had = prev.find(p => p.id === id)?.bosses
-      console.warn(`${a.name}: no poe2db page yet; listed ${had ? 'with its last bosses' : 'without bosses'}`)
-      if (had) map.bosses = had
-      seen.add(id)
-      list.push(map)
-      continue
-    }
-    const links = /Boss Fights:(.*?)<\/(?:div|td|tr)>/s.exec(html)
-    const bosses = links ? [...links[1].matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(x => plain(x[1])).filter(realBoss) : []
-    if (bosses.length) map.bosses = bosses
-    const flavour = /<div class="FlavourText">(.*?)<\/div>/s.exec(html)
-    if (flavour && plain(flavour[1])) map.flavour = plain(flavour[1])
-    seen.add(id)
-    list.push(map)
-    await new Promise(resolve => setTimeout(resolve, 1500))
-  }
-  // Mark the Precursor Towers from the area table.
-  for (const m of list) if (areas[m.id]?.tower) m.tower = true
-  // One map per name: the biome copies of a map (5 Precursor Towers) are one
-  // card, its area ids kept for your runs.
-  const merged = mergeByName(list)
-  list.length = 0
-  list.push(...merged)
-  list.sort((a, b) => a.name.localeCompare(b.name))
-  const body = list.map(m => JSON.stringify(m)).join(',\n    ')
-  writeFileSync(OUT, `{\n  "source": "poe2db.tw/us/Waystones",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "maps": [\n    ${body}\n  ]\n}\n`)
-  console.log(`${list.length} maps, ${list.filter(m => m.unique).length} unique, ${list.filter(m => m.bosses).length} with a boss -> ${OUT}`)
+  // Loaded here: the tests import this file without the game reader's packages.
+  const { openGame } = await import('../../scripts/game-data/game-data.mjs')
+  const { statText } = await import('../../scripts/game-data/stat-text.mjs')
+  const STATS = [1, 2, 3, 4, 5, 6, 7, 8]
+  const game = await openGame('poe2')
+  const [worldAreas, monsters, mods, stats, endgameMaps, text] = await Promise.all([
+    game.table('WorldAreas', ['Id', 'Bosses_MonsterVarietiesKeys', 'AreaMods']),
+    game.table('MonsterVarieties', ['Name']),
+    game.table('Mods', ['Id', ...STATS.flatMap(k => [`Stat${k}`, `Stat${k}Value`])]),
+    game.table('Stats', ['Id']),
+    game.table('EndgameMaps', ['WorldArea', 'FlavourText', 'IslandRumour']),
+    statText(game, 'map_stat_descriptions')
+  ])
+  const ruleOf = (mod) => text.lines(Object.fromEntries(STATS.filter(k => mod[`Stat${k}`] != null).map(k => [stats[mod[`Stat${k}`]].Id, mod[`Stat${k}Value`]])))
+  const { areas: kinds, version } = JSON.parse(readFileSync(AREAS, 'utf8'))
+  if (version !== game.version) throw new Error(`areas.json is from ${version}, the game is at ${game.version}: run build-poe2-areas.mjs first`)
+  const maps = mapList(
+    kinds,
+    worldAreas.filter(a => kinds[a.Id]).map(a => ({
+      id: a.Id,
+      bosses: a.Bosses_MonsterVarietiesKeys.map(k => monsters[k].Name),
+      rules: /^Map/.test(a.Id) ? a.AreaMods.flatMap(k => ruleOf(mods[k])) : []
+    })),
+    new Map(endgameMaps.filter(e => e.WorldArea != null).map(e => [worldAreas[e.WorldArea].Id, { flavour: e.FlavourText, rumour: e.IslandRumour }]))
+  )
+  const withBoss = maps.filter(m => m.bosses).length
+  if (maps.length < 100 || withBoss < maps.length / 2) throw new Error(`only ${maps.length} maps read, ${withBoss} with a boss: has the table changed?`)
+  const body = maps.map(m => JSON.stringify(m)).join(',\n    ')
+  writeFileSync(OUT, `{\n  "source": "the game's WorldAreas and EndgameMaps tables (${game.version})",\n  "built": "${new Date().toISOString().slice(0, 10)}",\n  "maps": [\n    ${body}\n  ]\n}\n`)
+  console.log(`${maps.length} maps, ${maps.filter(m => m.unique).length} unique, ${withBoss} with a boss -> ${OUT}`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

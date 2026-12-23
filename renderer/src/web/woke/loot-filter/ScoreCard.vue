@@ -77,7 +77,9 @@
           <div :class="[$style.term, { [$style.off]: !t.counts, [$style.opener]: t.tunable }]" :data-score-term="t.key" :data-score-open="t.tunable ? t.key : undefined" @click="t.tunable && toggle(t.key)">
             <i :class="t.icon" aria-hidden="true" />
             <span class="grow" :title="t.title">{{ t.label }}<small v-if="t.group"> · {{ t.group }}</small><small v-if="t.hint" :class="$style.hint"> {{ t.hint }}</small><i v-if="t.tunable" :class="['fas', open === t.key ? 'fa-caret-up' : 'fa-caret-down', $style.caret]" aria-hidden="true" /></span>
-            <span :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(fit.rows[ti] ?? t.pts) }}</span>
+            <!-- Yours, set right here (Guy 2026-12-24). -->
+            <ExtraScore v-if="t.extraOf" :value="t.pts" :label="`Extra score for ${t.extraOf}`" :title="t.title" @set="n => changeExtra(t, setExtra, n)" @step="n => changeExtra(t, stepExtra, n)" />
+            <span v-else :class="[$style.pts, $style[signOf(t.pts)]]">{{ pointsText(fit.rows[ti] ?? t.pts) }}</span>
           </div>
           <ScoreSection v-if="open === t.key" :rows="sectionRows(t.key)" :step-to="stepTo" :edit="level === 'all'" @bump="bump" />
         </template>
@@ -118,10 +120,11 @@ import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
 import type { MatchResult } from './match'
-import { MULT_STEPS, defaultWeights, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { MULT_STEPS, defaultWeights, liveMult, NEED_MAX, NEED_MIN, RANK_KEYS, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, GEAR_CLASSES, idRareParts, lineOf, setLine, lookKeyOf, LOOK_LABEL, EXTRA_LABEL, MARK_ROWS, ID_ROWS, ORDERED_ROWS, loudAt, loudOf, stepFor, stepOf, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { LookChannel, Step, WeightKey } from './weights'
 import { fitPoints, fromPoints, points, pointsText } from './weight-samples'
-import { setWeightRank, weightRow } from './weight-rank'
+import ExtraScore from './ExtraScore.vue'
+import { setExtra, setWeightRank, stepExtra, weightRow } from './weight-rank'
 import { affixTable, itemMods, loadAffixTable } from './id-mods'
 import { driverSeed } from '../price-insight/seed'
 import { isPoe2Loot } from './loot-game'
@@ -188,7 +191,7 @@ function commitLine (p: number) {
 const GROUP_OF = Object.fromEntries(WEIGHT_GROUPS.flatMap(g => g.rows.map(r => [r.key, g]))) as Record<WeightKey, typeof WEIGHT_GROUPS[number]>
 const RANK_SET = new Set<string>(RANK_KEYS)
 
-interface Row { key: WeightKey | string, icon: string, label: string, group: string, pts: number, counts: boolean, tunable: boolean, title: string, hint?: string }
+interface Row { key: WeightKey | string, icon: string, label: string, group: string, pts: number, counts: boolean, tunable: boolean, title: string, hint?: string, extraOf?: string }
 interface View { id?: boolean, pts: number, line: number, loud: number[], step: number, rank: RankKey, rankLabel: string, rankPts: number, ranks: Array<{ key: RankKey, label: string, pts: number, step: number }>, rows: Row[] }
 
 // Identified gear (Guy's pick A, 2026-11-28): its mods' points, not its base.
@@ -201,6 +204,25 @@ const idItem = computed(() => {
   return f.rarity === 'Magic' && /: identified magic/.test(props.match.final?.block.comment ?? '') ? 'Magic' as const : null
 })
 onMounted(() => { loadAffixTable() })
+// The base's own extra score and its class's, parts like the rest.
+const ownExtra = (x: { extra?: number, extraCls?: number }) => (x.extra ?? 0) - (x.extraCls ?? 0)
+const clsStepped = ref(false)
+watch(() => props.facts, () => { clsStepped.value = false })
+// The class's row stays at 0 while you change it, by step, wheel or typing.
+function changeExtra (t: Row, how: typeof setExtra, n: number) {
+  if (t.key === 'extraCls') clsStepped.value = true
+  how(props.config, [t.extraOf!], n)
+}
+function extraRow (it: { extra?: number, extraCls?: number } | null): Row[] {
+  const base = rankRow.value
+  if (!it || !base) return []
+  const row = { icon: 'fas fa-plus-minus', label: EXTRA_LABEL, counts: true, tunable: false }
+  return [
+    { ...row, key: 'extra', group: 'This base', pts: ownExtra(it), title: 'Your extra score for this base, on top of its rank', extraOf: base.name },
+    // The whole class's only when it has one (or just had, while you step it).
+    ...(base.cls && (it.extraCls || clsStepped.value) ? [{ ...row, key: 'extraCls', group: `All ${base.cls}`, pts: it.extraCls ?? 0, title: `Your extra score for all ${base.cls}`, extraOf: base.cls }] : [])
+  ]
+}
 const ID_ICON = WEIGHT_GROUPS.find(g => g.key === 'idmods')?.icon ?? ''
 
 const view = computed<View | null>(() => {
@@ -216,6 +238,7 @@ const view = computed<View | null>(() => {
     const parts = it ? idRareParts(it, modsW, m) : null
     const weight = parts ? parts.weight : m[bonus] * modsW
     const rows: Row[] = [
+      ...extraRow(it),
       { key: bonus, icon: ID_ICON, label: WEIGHT_LABEL[bonus], group: 'Rarity', pts: points(m[bonus]), counts: true, tunable: true, title: `Shared by every ${WEIGHT_LABEL[bonus].toLowerCase()}` },
       ...(parts?.mark ? [{ key: parts.mark, icon: GROUP_OF[parts.mark]?.icon ?? '', label: WEIGHT_LABEL[parts.mark], group: parts.byMark ? 'instead of the mods' : 'mods count instead', pts: points(m[parts.mark]), counts: parts.byMark, tunable: true, title: 'A mark counts instead of the mods when it\'s worth more' }] : []),
       ...mods.map(d => {
@@ -236,12 +259,12 @@ const view = computed<View | null>(() => {
     const need = dragLine.value != null ? fromPoints(dragLine.value) : lineNow.value
     const ws = { mult: liveMult({ ...w.value, level: props.store.lineLevel.value }), need, always: w.value.always, loud: loudOf(w.value.loud, props.store.lineLevel.value), off: w.value.off, level: props.store.lineLevel.value }
     const counted = new Set(countedTerms(it, ws.mult))
-    const rows: Row[] = termsOf(it).filter(k => !RANK_SET.has(k)).map(key => {
+    const rows: Row[] = [...extraRow(it), ...termsOf(it).filter(k => !RANK_SET.has(k)).map((key): Row => {
       const counts = counted.has(key)
       const g = GROUP_OF[key]
       const title = counts ? `${weightLabel(key)}: shared by every rare with it` : `${weightLabel(key)}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`
       return { key, counts, icon: g?.icon ?? '', label: weightLabel(key), group: g?.label ?? '', pts: points(ws.mult[key]), tunable: counts, title }
-    })
+    })]
     return {
       pts: points(weightOf(it, ws.mult)),
       line: points(need),
@@ -320,7 +343,7 @@ const rankRow = computed(() => got.value?.row ?? gotId.value?.row ?? null)
 const wasLabel = computed(() => rankRow.value?.was ? WEIGHT_LABEL[rankRow.value.was] : null)
 const pinnedBy = computed(() => {
   const v = view.value
-  if (!got.value || !v || v.step !== 1 || v.pts >= v.line) return null
+  if (!got.value || !v || v.step !== 1 || stepOf(fromPoints(v.pts), fromPoints(v.line)) > 0) return null
   const has = new Set(termsOf(got.value.it))
   // The pins the filter writes at this level (6-links always, 5-links through Strict).
   return pinnedKeys({ ...w.value, level: props.store.lineLevel.value }).find(k => has.has(k)) ?? null

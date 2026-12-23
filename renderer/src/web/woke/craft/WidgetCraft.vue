@@ -72,9 +72,9 @@ const handler = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
 // The key pressed before this code had loaded (just after start).
 earlyCraft.mounted = true
 {
-  const { press: early, at } = earlyCraft
+  const { press: early, at, left } = earlyCraft
   earlyCraft.press = null
-  if (early && Date.now() - at < EARLY_CRAFT_MS) open(early)
+  if (early && (!left || props.config.pinned) && Date.now() - at < EARLY_CRAFT_MS) open(early)
 }
 onUnmounted(() => {
   handler.abort()

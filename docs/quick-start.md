@@ -17,7 +17,7 @@ You can open it again from the tray icon (right-click > Run setup again) or unde
 
 ### 3. In game
 
-- `Ctrl + D` prices the item under your cursor. Hold `Ctrl` to keep the window open while you move onto it.
+- `Ctrl + D` prices the item under your cursor. The window stays open until you press `Esc` or click the game.
 - `Shift + Space` opens the overlay. The rail on the left edge holds **All tools**, Settings and search.
 - `Ctrl + Space` searches from anywhere: any item's price, tools, settings, crafts and more.
 - Small icons appear in the icon row while you play (trades, league mechanics, campaign, the lab).

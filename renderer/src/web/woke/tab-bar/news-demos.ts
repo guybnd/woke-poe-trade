@@ -332,7 +332,7 @@ const WINDOWLESS = new Set(['price-check'])
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
 // Alt+F's card needs an item under the mouse.
-const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-bench-locks'])
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-bench-locks', 'campaign-poe2-acts-5-6'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set<string>()
@@ -348,13 +348,14 @@ export const SHOW_ME_NEEDS: Record<string, ShowMeNeed> = {
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
-// can price check by name (English), which a sample check needs. `reader`: the
-// stash reader is on; without it Net worth has nothing to show. The sample
+// can price check by name (English), which a sample check needs. `reader`: signed
+// in for the stash reader; without it Net worth shows only its sign-in, which
+// is what the net-worth-default line is about. The sample
 // checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
 // byName false in PoE 2 (this file stays free of app imports: e2e reads it).
 // `has`: whether the player has what a SHOW_ME_NEEDS line needs.
 export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true, has: (need: ShowMeNeed) => boolean = () => true): boolean {
-  if (n.wmType === 'woke-net-worth' && !reader) return false
+  if (n.wmType === 'woke-net-worth' && !reader && n.id !== 'net-worth-default') return false
   const need = SHOW_ME_NEEDS[n.id]
   if (need && !has(need)) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false
