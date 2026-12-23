@@ -2,9 +2,10 @@
 import fs from 'fs'
 import path from 'path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { init, useGameData } from '@/assets/data'
+import { ITEMS_ITERATOR, STATS_ITERATOR, STAT_BY_REF_V2, init, useGameData } from '@/assets/data'
+import { entriesByText, idsForItem, sharedAddIndex, statKey } from '@/web/woke/price-insight/add-mod-search'
 import { setGearData } from '@/web/woke/search/lookups/gear-data'
-import { lowRoll, poe1AffixNames } from '@/web/woke/search/lookups/affix-names'
+import { lineTradeIds, lowRoll, nameTest, poe1AffixNames } from '@/web/woke/search/lookups/affix-names'
 import { poe2AffixNames } from '@/web/woke/search/poe2/affix-names'
 import type { Lookup, LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -101,6 +102,40 @@ describe('PoE 2', () => {
     nothing(look, ['ring of light']) // no ring rolls it
     expect(queryOf(look, 'virile ring').type).toBeUndefined()
     expect(look('virile ring', ctx)[0].sections.map(s => s.label)).toContain('Prefix "Virile", tier 1 of 8')
+  })
+})
+
+// Only the stats and items that can match are read: the same answers as from all of them.
+describe.each(['poe1', 'poe2'] as const)('%s: reading part of the data', (game) => {
+  beforeAll(load(game))
+  it('every mod line has the trade ids the index of every stat gives it', () => {
+    const all = entriesByText(sharedAddIndex(STATS_ITERATOR))
+    const { classes, texts } = read(game === 'poe1' ? 'craft-mods.json' : 'poe2/mod-tiers.json') as { classes: Record<string, { mods: number[][] }>, texts: string[] }
+    const lines = new Map([...new Set(Object.values(classes).flatMap(c => c.mods.map(m => m[3])))].flatMap(t => texts[t].split('\n')).map(l => [statKey(l), l]))
+    const wrong: unknown[] = []
+    let found = 0
+    for (const [key, line] of lines) {
+      const entry = all.get(key)
+      for (const cls of [undefined, 'Ring', 'Body Armour', 'One-Handed Axe'] as Array<Parameters<typeof lineTradeIds>[1]>) {
+        const group = entry && STAT_BY_REF_V2(entry.ref)
+        const stats = !group ? [] : 'stats' in group ? group.stats : [group]
+        const want = !entry ? [] : cls ? idsForItem(entry, 'explicit', group, cls) : [...new Set([...entry.ids.explicit!, ...stats.filter(s => s.ref === entry.ref).flatMap(s => s.trade.ids.explicit ?? [])])]
+        const got = lineTradeIds(line, cls)
+        if (want.length) found++
+        if (got.join() !== want.join()) wrong.push({ line, cls, got, want })
+      }
+    }
+    expect(wrong).toEqual([])
+    expect(found).toBeGreaterThan(500)
+  })
+  it('every item name is known as one, and only those', () => {
+    const letters = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, '')
+    const isName = nameTest()
+    // "[DNT] Not Shown To Players": the game's own placeholders, never typed.
+    const names = [...ITEMS_ITERATOR('"namespace":"')].flatMap(i => [i.name, i.refName]).filter(n => !n.startsWith('['))
+    expect(names.length).toBeGreaterThan(2000)
+    expect(names.filter(n => !isName(letters(n)))).toEqual([])
+    expect(['dictator', 'merciless', 'heavyb', 'zzzzz'].filter(isName)).toEqual([])
   })
 })
 

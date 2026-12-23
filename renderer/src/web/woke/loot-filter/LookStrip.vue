@@ -29,6 +29,7 @@ import { WButton, WInfo } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import { applyLook, ownMatchActions } from './look'
 import type { Look } from './look'
+import { isPoe2Loot } from './loot-game'
 import { matchItem } from './match'
 import type { FilterBlock, FilterDoc } from './parse'
 import { DEFAULT_BG, DEFAULT_FONT } from './edits'
@@ -93,8 +94,8 @@ function reset () {
 const SAMPLE_ITEMS: Array<Partial<ItemFacts> & { name: string }> = [
   { name: 'Divine Orb', itemClass: 'Stackable Currency', baseType: 'Divine Orb', rarity: 'Normal', stackSize: 1 },
   { name: 'Chaos Orb', itemClass: 'Stackable Currency', baseType: 'Chaos Orb', rarity: 'Normal', stackSize: 1 },
-  { name: 'Orb of Alteration', itemClass: 'Stackable Currency', baseType: 'Orb of Alteration', rarity: 'Normal', stackSize: 1 },
-  { name: 'Headhunter', itemClass: 'Belts', baseType: 'Leather Belt', rarity: 'Unique', width: 2, height: 1, identified: false },
+  { name: 'Orb of Augmentation', itemClass: 'Stackable Currency', baseType: 'Orb of Augmentation', rarity: 'Normal', stackSize: 1 },
+  { name: 'Headhunter', itemClass: 'Belts', baseType: isPoe2Loot() ? 'Heavy Belt' : 'Leather Belt', rarity: 'Unique', width: 2, height: 1, identified: false },
   { name: 'Sapphire Ring', itemClass: 'Rings', baseType: 'Sapphire Ring', rarity: 'Rare', width: 1, height: 1, identified: false, itemLevel: 84 }
 ]
 const RARITY_TEXT: Record<string, Colour> = {

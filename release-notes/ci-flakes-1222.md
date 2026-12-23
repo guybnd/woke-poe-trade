@@ -1,1 +1,0 @@
-- Save search box: the line that says what saving will do sits above Cancel and Save, so Save no longer drops onto a line of its own.

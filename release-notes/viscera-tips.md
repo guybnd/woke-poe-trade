@@ -1,1 +1,0 @@
-- Tooltips (PoE 1): Viscera now show their Wickerman slot, the implicit of each version (Lesser, Standard, Greater, or the Coven Queen's Crown's four) and how to use them, read from the game's files. Before, hovering one showed only its name.
