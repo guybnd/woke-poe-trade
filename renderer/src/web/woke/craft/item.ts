@@ -107,11 +107,19 @@ export function readItemMods (text: string): ItemMod[] {
   return out
 }
 
-/** The corruption enchantments on a copy: "(enchant)" lines, not an anointment's "Allocates". */
+/** The corruption enchantments on a copy: a plain one's "(enchant)" lines, an
+ *  advanced one's lines under "{ Corruption Enhancement }"; not an anointment's
+ *  "Allocates" (its header is "{ Enhancement }"). */
 export function enchantLines (text: string): string[] {
-  return text.split(/\r?\n/).map(l => l.trim())
-    .filter(l => / \(enchant\)$/.test(l) && !/^Allocates /.test(l))
-    .map(l => l.replace(/ \(enchant\)$/, ''))
+  const out: string[] = []
+  let on = false
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (line.startsWith('{')) { on = /^\{ Corruption Enhancement\b/.test(line); continue }
+    if (line.startsWith('--------') || !line) { on = false; continue }
+    if ((on || / \(enchant\)$/.test(line)) && !/^(?:Allocates |\()/.test(line)) out.push(line.replace(/ \(enchant\)$/, ''))
+  }
+  return out
 }
 
 /** Whether the item is still a fractured one with these mods: one of them is, or
@@ -168,8 +176,8 @@ export function matchMods (item: CraftItem, pool: ModPool): CraftItem {
   return {
     ...item,
     mods: item.mods.map(m => {
-      if (!m.name || m.crafted) return m
-      const mod = pool.find(m.name, m.gen, m.tier, m.lines)
+      if (!m.name) return m
+      const mod = pool.find(m.name, m.gen, m.tier, m.lines) ?? pool.essenceMod(m.gen, m.lines)
       return mod ? { ...m, mod } : m
     })
   }

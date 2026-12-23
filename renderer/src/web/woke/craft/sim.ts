@@ -6,7 +6,7 @@ import type { CraftAction, CraftOmen } from './actions'
 import { boneReplaces, emotionPairs, essenceOutcome, essenceSides, limitsFor, markable, outcomeOf, rollsOf } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
-import { familyParts, sidesOf, template } from './pool'
+import { essenceAsMod, familyParts, itemLineWording, sidesOf, template } from './pool'
 import { cultivate, sacrifice, type SpecialData } from './special'
 
 export type Random = () => number
@@ -119,7 +119,7 @@ function essenceMod (e: EssenceMod, rnd: Random): ItemMod {
     crafted: false,
     desecrated: false,
     unrevealed: false,
-    mod: { name: e.essence, gen: e.gen, family: e.family, level: e.level, text: e.text, weight: 0, tier: 1, tiers: 1 }
+    mod: essenceAsMod(e)
   }
 }
 
@@ -440,7 +440,7 @@ function architect (item: SimItem, rnd: Random, extra: PressExtra): PressResult 
   if (!item.corrupted || item.enchant2) return null
   const odds = 'Half the time each, by guides (GGG publishes no odds)'
   if (rnd() < 0.5) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
-  const list = (extra.corruptions ?? []).filter(e => template(e) !== template(item.enchant ?? ''))
+  const list = (extra.corruptions ?? []).filter(e => template(e) !== itemLineWording(item.enchant ?? ''))
   if (!list.length) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
   const e = rollText(one(list, rnd), rnd)
   return { item: { ...item, enchant2: e }, note: `Architect's Orb: gained ${e}`, odds }
