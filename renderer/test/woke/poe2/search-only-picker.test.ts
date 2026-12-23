@@ -1,5 +1,6 @@
 // "Search only this" (Ctrl+Click a mod row) and a unique's premium search ("Corrupted"...)
-// turn every other row off: the item picker's pick too.
+// turn every other row off: the item picker's pick too, and with "Search only this" the
+// mods added with Add a mod (they stay in the list, unticked).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import * as Data from '@/assets/data'
@@ -26,6 +27,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 import { applyVariant } from '@/web/woke/price-insight/unique-premiums'
+import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
@@ -57,12 +59,48 @@ function pickerIdsInPremiumSearch (file: string) {
   return sent()
 }
 
+// A real ring with a mod added in the first group and one in a Not group.
+function searchedWithAddedMods (file: string, rowRef: string) {
+  const item = parseItem(fixture(file))
+  const out = createPresets(item, OPTS)
+  const preset = out.presets.find(p => p.id === out.active)!
+  const stats = ref(preset.stats)
+  const filters = ref(preset.filters) as Ref<ItemFilters>
+  const added = (refName: string) => addedModFrom(buildAddIndex(Data.STATS_ITERATOR('')).find(e => e.ref.replace(/^\+/, '') === refName && e.ids.explicit)!, 'explicit')
+  filters.value.addedGroups = [{ id: 0, type: 'and', min: '', max: '' }, { id: 1, type: 'not', min: '', max: '' }]
+  filters.value.addedMods = [
+    { ...added('#% increased Rarity of Items found'), min: 10 },
+    { ...added('# to Strength'), group: 1 }
+  ]
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, () => 10, undefined, filters)
+  warn.mockRestore()
+  const row = stats.value.find(s => !s.group && (s as StatFilter).statRef === rowRef) as StatFilter
+  expect(row, `${rowRef} row`).toBeDefined()
+  const sent = () => createTradeRequest(filters.value, stats.value as FilterOrGroup[]).query.stats
+    .flatMap(g => g.filters).filter(f => !f.disabled).map(f => f.id)
+  const before = sent()
+  actions.searchOnly(row)
+  return { before, sent: sent(), wanted: row.tradeId, mods: filters.value.addedMods, again: () => { filters.value.addedMods![0].disabled = false; return sent() } }
+}
+function expectOnlyTheRow (r: ReturnType<typeof searchedWithAddedMods>) {
+  const ids = r.mods.map(m => m.tradeId[0])
+  expect(r.before).toEqual(expect.arrayContaining(ids))
+  expect(r.sent).toEqual(r.wanted)
+  // Still in the list with their numbers; one tick brings one back.
+  expect(r.mods.map(m => [m.disabled, m.min])).toEqual([[true, 10], [true, '']])
+  expect(r.again()).toEqual(expect.arrayContaining([...r.wanted, ids[0]]))
+}
+
 describe('Search only this, on an item with a picker', () => {
   describe('PoE 1', () => {
     beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
     it('Thread of Hope: only the resistance line is searched, not the ring too', () => {
       const { sent, wanted } = searchedAfterSearchOnly('pickers/poe1/thread-of-hope.txt', '+#% to all Elemental Resistances')
       expect(sent).toEqual(wanted)
+    })
+    it('a ring with mods added: they stay in the list, unticked', () => {
+      expectOnlyTheRow(searchedWithAddedMods('items/rare-ring.txt', '+# total maximum Life'))
     })
     it('Thread of Hope: a premium search asks for any copy, not this ring', () => {
       expect(pickerIdsInPremiumSearch('pickers/poe1/thread-of-hope.txt')).toEqual([])
@@ -74,6 +112,9 @@ describe('Search only this, on an item with a picker', () => {
     it('Controlled Metamorphosis: only the resistance line is searched, not the ring too', () => {
       const { sent, wanted } = searchedAfterSearchOnly('poe2/ControlledMetamorphosisAdvanced.txt', '#% to all Elemental Resistances')
       expect(sent).toEqual(wanted)
+    })
+    it('a ring with mods added: they stay in the list, unticked', () => {
+      expectOnlyTheRow(searchedWithAddedMods('poe2/RareRingResLife.txt', '+# total maximum Life'))
     })
     it('Controlled Metamorphosis: a premium search asks for any copy, not this ring', () => {
       expect(pickerIdsInPremiumSearch('poe2/ControlledMetamorphosisAdvanced.txt')).toEqual([])
