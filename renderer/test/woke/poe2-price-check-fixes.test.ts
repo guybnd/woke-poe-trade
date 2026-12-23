@@ -1,5 +1,5 @@
 // PoE 2 price check fixes: PoE 1-only behaviour gated off in PoE 2 (struck
-// exalt asks, the chaos hunt, poeprices.info, PoE 1 drop/boss/vault/tooltip
+// exalt asks, the chaos hunt, PoE 1 drop/boss/vault/tooltip
 // data, PoE 1 What's new samples), and PoE 2 lookups that now line up (lineage
 // gems on poe.ninja, waystones on the exchange, poe.ninja links, families).
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest'
@@ -12,7 +12,6 @@ import { fixture, parseItem } from '../helpers/game-data'
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { strikesAsk, chaosMayHide } from '@/web/woke/price-insight/price-currency'
-import { poepricesWorks, requestPoeprices } from '@/web/price-check/price-prediction/poeprices'
 import { bossOf } from '@/web/woke/related-family/boss-drops'
 import { loadVaults } from '@/web/woke/vaults/vaults'
 import { loadTipDrops, loadTipItems, loadTipUniques } from '@/web/woke/ui/tooltip/item-tip'
@@ -54,14 +53,6 @@ describe('trade listings', () => {
     const divOnly = [{ priceCurrency: 'divine', priceAmount: 2 }]
     expect(chaosMayHide(divOnly, null)).toBe(false)
     expect(inPoe1(() => chaosMayHide(divOnly, null))).toBe(true)
-  })
-})
-
-describe('poeprices.info', () => {
-  it('is never asked in PoE 2', async () => {
-    expect(poepricesWorks()).toBe(false)
-    expect(inPoe1(poepricesWorks)).toBe(true)
-    await expect(requestPoeprices(read('RareItem'))).rejects.toThrow(/PoE 2/)
   })
 })
 

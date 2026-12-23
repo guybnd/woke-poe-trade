@@ -29,7 +29,7 @@
           :value="windowPx" @input="draftPx = Number(($event.target as HTMLInputElement).value)"
           @change="setFontSize(Number(($event.target as HTMLInputElement).value))">
       </w-setting-row>
-      <w-setting-row label="Pinned size" :reset="resetTo(pinScale, 100, v => { pinScale = v }, pct)" hint="Sizes what you pinned to stay on screen while you play, apart from the rest.">
+      <w-setting-row label="Pinned size" :reset="resetTo(pinScale, 100, v => { pinScale = v }, pct)" hint="Sizes the cards you pinned to stay on screen while you play, apart from the rest.">
         <span class="w-num w-dim">{{ pinScale }}%</span>
         <input id="woke-pin-scale" type="range" :min="MIN_PIN_SCALE" :max="MAX_PIN_SCALE" step="5" :class="$style.range"
           :value="pinScale" @input="pinScale = Number(($event.target as HTMLInputElement).value)">

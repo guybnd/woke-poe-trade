@@ -113,18 +113,6 @@ export function atlasDataState () {
   return { atlasData, atlasDataError, atlasTree, atlasTreeError }
 }
 
-// The atlas nodes for the Claude link: loaded ones, else the saved copy, read
-// once without keeping it (the window may never open). Null: never downloaded.
-export function cachedAtlasData (): Map<number, AtlasNode> | null {
-  if (atlasData.value) return atlasData.value
-  try {
-    const cached = localStorage.getItem(CACHE_KEY)
-    return cached ? parseAtlasData((JSON.parse(cached) as { json: unknown }).json) : null
-  } catch {
-    return null
-  }
-}
-
 // Try again after a failure (the download, or a tree that couldn't be drawn):
 // load the same URL again, downloading even when the cache is fresh, since a
 // cached copy is what may have failed to draw.

@@ -1,8 +1,9 @@
 // Quick theme switches: the rail's layout popup and the price check's palette button.
 import { test, expect } from './harness'
+import { poe2League } from './poe2-world'
 
 const theme = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => document.documentElement.dataset.wokeTheme)
+  page.evaluate(() => document.documentElement.dataset.wokeArt)
 
 test('the rail layout popup switches the theme', async ({ overlay }) => {
   const { page } = overlay
@@ -11,14 +12,33 @@ test('the rail layout popup switches the theme', async ({ overlay }) => {
   await rail.hover()
   await overlay.widget('menu').getByRole('button', { name: 'Toolbar layout and size', exact: true }).click()
   const row = page.locator('[data-rail-theme]')
-  // One shared list: the game look with PoE 1's or PoE 2's art first, then the themes.
-  await expect(row.getByRole('button')).toHaveText(['PoE 1', 'PoE 2', 'Hybrid', 'Native', 'Modern', 'Classic'])
-  expect(await theme(page)).toBe('hybrid')
-  await row.getByRole('button', { name: 'Modern', exact: true }).click()
-  expect(await theme(page)).toBe('modern')
-  expect(await page.evaluate(() => localStorage.getItem('woke.theme'))).toBe('modern')
-  await expect(row.getByRole('button', { name: 'Modern', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(row.getByRole('button')).toHaveText(['PoE 1', 'PoE 2'])
+  expect(await theme(page)).toBe('poe1')
+  await row.getByRole('button', { name: 'PoE 2', exact: true }).click()
+  expect(await theme(page)).toBe('poe2')
+  expect(await page.evaluate(() => localStorage.getItem('woke.uiArt'))).toBe('poe2')
+  await expect(row.getByRole('button', { name: 'PoE 2', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
+
+// The four looks that went: someone on one opens on the game's own.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a saved Modern theme opens on the game's own look`, async ({ overlay }) => {
+    const { page } = overlay
+    await page.addInitScript(() => {
+      localStorage.setItem('woke.theme', 'modern')
+      localStorage.setItem('woke.uiArt', 'simple')
+      localStorage.setItem('woke.uiArt.poe2', 'simple')
+    })
+    await overlay.boot({ overlayActive: true, ...(game === 'poe2' ? { game, patch: poe2League } : {}) })
+    expect(await theme(page)).toBe(game)
+    await overlay.widget('menu').locator('.fa-cog').click()
+    const settings = overlay.widget('settings')
+    await settings.getByText('Look & icon row', { exact: true }).first().click()
+    await expect(settings.locator('input[name="woke-theme"]')).toHaveCount(2)
+    await expect(settings.locator('input[name="woke-theme"]:checked')).toHaveAttribute('value', game)
+    await overlay.snap(`${game} settings look`)
+  })
+}
 
 test('the price check palette switches the look and the filter layout', async ({ overlay }) => {
   const { page } = overlay
@@ -48,8 +68,8 @@ test('the price check palette switches the look and the filter layout', async ({
   await expect(pop.getByRole('button', { name: 'Tooltip lines' })).toHaveAttribute('aria-pressed', 'true')
   await overlay.snap('price check style menu')
 
-  await pop.getByRole('button', { name: 'PoE-native' }).click()
-  expect(await theme(page)).toBe('native')
+  await pop.getByRole('button', { name: 'PoE 2' }).click()
+  expect(await theme(page)).toBe('poe2')
 
   // Rows: the window redraws at once and the menu stays open.
   await pop.getByRole('button', { name: 'Rows', exact: true }).click()

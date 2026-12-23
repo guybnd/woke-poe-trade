@@ -5,9 +5,10 @@
 //   "boots under 1 div", "uniques under 20c": the priced ones at or under that.
 //
 // Plain functions over the item data and poe.ninja's rows, so they test
-// without the palette. PoE 1 calls uniqueListLookup from WidgetSearch, PoE 2
-// through poe2/unique-lists.ts.
+// without the palette. PoE 1's provider is poe1/lists.ts, PoE 2's
+// poe2/unique-lists.ts.
 import { ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
+import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { currencyNamer, parseCurrencyQuery } from './answers'
 import type { Lookup, LookupCard, LookupContext, LookupRow } from './types'
 import type { PriceItem } from '../../market/types'
@@ -94,7 +95,7 @@ export function loadUniques (): UniqueEntry[] {
   read = readUniques(ITEMS_ITERATOR('"namespace":"'))
   return read
 }
-export function forgetUniques () { read = null }
+onSharedDataChange(() => { read = null })
 
 // Most rows one card lists.
 export const LIST_LIMIT = 30

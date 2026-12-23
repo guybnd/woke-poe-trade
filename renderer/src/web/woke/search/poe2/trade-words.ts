@@ -5,13 +5,13 @@ import type { ItemCategory } from '@/parser'
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { explicitPool, loadExplicitPools, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
-import { appTradeUrl, forgetNames, namedItem, statTradeIds, tradeWordsLookup, type StatIds } from '../lookups/trade-words'
+import { appTradeUrl, namedItem, statTradeIds, tradeWordsLookup, type StatIds } from '../lookups/trade-words'
 import type { Poe2SearchProvider } from './registry'
 
 // The mods each class rolls, asked for by the first "trade ..." with a stat.
 const pools = shallowRef<ExplicitPoolsFile | null>(null)
 let job: Promise<ExplicitPoolsFile> | null = null
-onSharedDataChange(() => { forgetNames(); pools.value = null; job = null })
+onSharedDataChange(() => { pools.value = null; job = null })
 export function rollPools () {
   if (!pools.value && !job) {
     const mine = job = loadExplicitPools()

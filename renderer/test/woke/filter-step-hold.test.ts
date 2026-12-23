@@ -1,8 +1,11 @@
 // Sticky steps (step-hold.ts, WOKEPOET-858): an item changes step only once
 // its price clears the line by 20% up or 50% down and stays there a day.
 import { describe, it, expect } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_MS, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { composeFilter } from '@/web/woke/loot-filter/compose'

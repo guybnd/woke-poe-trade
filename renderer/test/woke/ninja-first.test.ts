@@ -1,6 +1,6 @@
 // Exchange items poe.ninja prices show that price first; the exchange search waits for a click.
 import { describe, expect, it } from 'vitest'
-import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, invertGraph, invertSaved, ninjaRates } from '@/web/woke/price-insight/ninja-first'
+import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, chaosOrbRow, invertGraph, invertSaved, ninjaRates } from '@/web/woke/price-insight/ninja-first'
 
 const base = { api: 'bulk' as const, enabled: undefined, live: false, chaos: 34 }
 
@@ -99,14 +99,7 @@ describe('ninjaPrice', () => {
     expect(ninjaTotal(2 * 0.002, 180)).toBe('0.004c')
     expect(ninjaTotal(238, 180)).toBe('1.3 div')
   })
-  it('splits a divine into chaos', () => {
-    const tenths = divineTenths(180)
-    expect(tenths).toHaveLength(10)
-    expect(tenths[0]).toEqual({ div: '0.1 div', chaos: '18c' })
-    expect(tenths[2]).toEqual({ div: '0.3 div', chaos: '54c' })
-    expect(tenths[9]).toEqual({ div: '1 div', chaos: '180c' })
-    // A Chaos Orb, the other way round.
-    expect(divineTenths(2500)[6].chaos).toBe('1,750c')
+  it('prices a Chaos Orb at 1c', () => {
     expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 180)?.chaos).toBe(1)
     // Without poe.ninja's rate (not loaded, or a league it doesn't cover) it checks like other currency.
     expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, undefined)).toBeNull()

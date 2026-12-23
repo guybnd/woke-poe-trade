@@ -302,11 +302,11 @@ const xTicks = computed(() => {
   return timeTicks(t0, t1, 7).map(t => {
     const d = new Date(t.at)
     const text = !t.day
-      ? d.toLocaleTimeString([], { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined })
+      ? formatTimeOfDay(d)
       : d.toLocaleDateString([], long ? { month: 'short', day: 'numeric' } : { weekday: 'short' })
     return { at: t.at, x: xOf(t.at) / W * 100, text }
   // Not under the edges, where a label would hang off the chart.
-  }).filter(t => t.x >= 4 && t.x <= 96)
+  }).filter(t => t.x >= 4 && t.x <= 92)
 })
 
 const runLine = computed(() => {

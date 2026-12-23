@@ -11,11 +11,13 @@
 import { defineComponent, PropType } from 'vue'
 import SourceInfo from './SourceInfo.vue'
 import { StatFilter } from './interfaces'
+import { clusterResColumnStats } from './pseudo/cluster-res'
 
 // Only a line several mods add up to (a pseudo or a total) has details to show:
 // a one-mod line would only repeat itself, and its tier is already beside it.
+// A cluster jewel's resistance is one mod shown as a total, so it says which element it is.
 export function hasSourceInfo (filter: StatFilter): boolean {
-  return filter.option == null && filter.sources.length >= 2
+  return filter.option == null && (filter.sources.length >= 2 || clusterResColumnStats(filter) != null)
 }
 
 export default defineComponent({

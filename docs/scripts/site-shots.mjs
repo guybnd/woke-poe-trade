@@ -10,6 +10,10 @@
 //   "check"             the price check window; "check+" with what is open beside it
 //   "all"               everything drawn, for a card over the game with no window
 //   [x, y, w, h]        that part of the page
+// `el` (one selector or several) crops to those elements instead: their boxes
+// are saved with the snapshot, so take it again after changing one.
+// `css` names a style put on the page for this picture only (site-snap.ts has
+// them: "no results", "no tooltip", "pinned tooltip", "narrow craft", "low search"...).
 // `part` keeps [x, y, w, h] of that, counted from its corner; `trim` cuts
 // [top, right, bottom, left] off it. Empty space around what is
 // drawn on the tests' flat background goes by itself. Pictures come out at
@@ -29,7 +33,20 @@ const CHECK = { 'check': [660, 0, 500, 1080], 'check+': [660, 0, 830, 1080], 'al
 const NOT_WINDOWS = /^dock:|^page$|hotkeys|item-search|image-strip|^price-check$/
 
 export function cropBox (def, boxes, W = 1920, H = 1080) {
-  if (CHECK[def.crop]) return [...CHECK[def.crop]]
+  if (def.el) {
+    const on = [def.el].flat().map(sel => boxes.find(b => b.kind === `el:${sel}`)).filter(Boolean)
+    if (!on.length) throw new Error(`nothing on screen matches ${def.el}`)
+    const [t = 0, r = 0, b = 0, l = 0] = def.trim ?? []
+    const x0 = Math.max(0, Math.min(...on.map(o => o.x)) + l)
+    const y0 = Math.max(0, Math.min(...on.map(o => o.y)) + t)
+    const x1 = Math.min(W, Math.max(...on.map(o => o.x + o.w)) - r)
+    const y1 = Math.min(H, Math.max(...on.map(o => o.y + o.h)) - b)
+    return [x0, y0, x1 - x0, Math.min(y1 - y0, def.maxHeight ?? Infinity)]
+  }
+  if (CHECK[def.crop]) {
+    const [x, y, w, h] = CHECK[def.crop]
+    return [x, y, w, Math.min(h, def.maxHeight ?? h)]
+  }
   if (Array.isArray(def.crop)) return [...def.crop]
   const kinds = (def.crop ?? '').split(/[\s,]+/).filter(Boolean)
   const on = kinds.length
@@ -46,7 +63,7 @@ export function cropBox (def, boxes, W = 1920, H = 1080) {
 }
 
 // The part of a box that isn't the flat background, with a little left around it.
-export async function drawn (file, [x, y, w, h], s) {
+export async function drawn (file, [x, y, w, h], s, edges = false) {
   const left = Math.round(x * s)
   const top = Math.round(y * s)
   const { data, info } = await sharp(file).extract({ left, top, width: Math.round(w * s), height: Math.round(h * s) })
@@ -57,12 +74,25 @@ export async function drawn (file, [x, y, w, h], s) {
   const other = at(info.width - 3, info.height - 3)
   const differs = (o, p) => Math.abs(data[o] - data[p]) + Math.abs(data[o + 1] - data[p + 1]) + Math.abs(data[o + 2] - data[p + 2]) > 14
   if (differs(bg, other)) return [x, y, w, h]
-  let x0 = info.width, x1 = 0, y0 = info.height, y1 = 0
+  // Behind an open overlay the background isn't one colour but fades: there, what
+  // counts is a step from one pixel to the next but one.
+  const on = edges
+    ? (i, j) => (i > 1 && differs(at(i, j), at(i - 2, j))) || (j > 1 && differs(at(i, j), at(i, j - 2)))
+    : (i, j) => differs(at(i, j), bg)
+  // Blocks of rows with something on them, 12 empty rows or more apart.
+  const blocks = []
   for (let j = 0; j < info.height; j++) {
-    let n = 0
-    for (let i = 0; i < info.width; i++) if (differs(at(i, j), bg)) { n++; if (i < x0) x0 = i; if (i > x1) x1 = i }
-    if (n > 3) { if (j < y0) y0 = j; if (j > y1) y1 = j }
+    let n = 0, l = info.width, r = 0
+    for (let i = 0; i < info.width; i++) if (on(i, j)) { n++; if (i < l) l = i; if (i > r) r = i }
+    if (n < 2) continue
+    const b = blocks.at(-1)
+    if (b && j - b.y1 <= 12) { b.y1 = j; b.x0 = Math.min(b.x0, l); b.x1 = Math.max(b.x1, r) } else blocks.push({ y0: j, y1: j, x0: l, x1: r })
   }
+  // The icon row's grip and the mark on the checked item, under the window, aren't the picture.
+  const stray = b => (b.x1 - b.x0 < 24 && b.y1 - b.y0 < 24) || (b.x1 - b.x0 < 90 && b.y1 - b.y0 < 90 && b.y0 > 480)
+  while (blocks.length > 1 && stray(blocks.at(-1))) blocks.pop()
+  let x0 = Math.min(...blocks.map(b => b.x0)), x1 = Math.max(...blocks.map(b => b.x1))
+  let y0 = blocks[0]?.y0 ?? 0, y1 = blocks.at(-1)?.y1 ?? 0
   if (x1 <= x0 || y1 <= y0) return [x, y, w, h]
   x0 = Math.max(0, x0 - 8); y0 = Math.max(0, y0 - 8)
   return [x + x0, y + y0, Math.min(info.width, x1 + 9) - x0, Math.min(info.height, y1 + 9) - y0]
@@ -92,7 +122,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       }
       box[2] = Math.min(box[2], pageW - box[0])
       box[3] = Math.min(box[3], meta.height / s - box[1])
-      const [x, y, w, h] = await drawn(src, box, s)
+      const [x, y, w, h] = await drawn(src, box, s, def.crop in CHECK)
       const left = Math.round(x * s)
       const top = Math.round(y * s)
       const img = sharp(src).extract({ left, top, width: Math.min(meta.width - left, Math.round(w * s)), height: Math.min(meta.height - top, Math.round(h * s)) })

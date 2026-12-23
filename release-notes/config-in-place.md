@@ -1,0 +1,1 @@
+- Settings: a setting changed and changed back is saved as you left it.

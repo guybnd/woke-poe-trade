@@ -1,19 +1,21 @@
 // Profit per hour of play: stash gains over the last 1, 2 and 3 hours (and
 // today) divided by the time spent out of hideouts and towns. Where you were
 // comes from Client.txt zone lines. Pure: no Vue, no requests.
-import { isTownLike, parseLogLine } from '../campaign/log-parse'
+import { parseLogLine } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
-import { isFarmedMap, isMapSideArea } from '../shared/map-areas'
+import { isMapSideArea } from '../shared/map-areas'
 import { isBossArea } from '../shared/boss-areas'
-import { MapRuns, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
+import { GAME_RULES, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
+import { PlayLog, QUIET_GAP_MS } from '../shared/play-log'
+import type { OpenSegment, PlayState } from '../shared/play-log'
+import type { MapRunsAt } from '../shared/map-runs'
 import { RATE_TIME_WHERE, countedMs } from '../shared/rate-time'
 import type { RateTime } from '../shared/rate-time'
 import { formatDuration } from '../ui/format'
 
-// map: in a map (its side areas too); play: any other area (campaign, boss
-// arenas); hub: hideout, town and the like; off: the game closed (between a
-// log's last line and its next start) or AFK.
-export type PlayState = 'map' | 'play' | 'hub' | 'off'
+// Where you were (shared/play-log.ts), with AFK as off.
+export type { PlayState }
 const STATES: readonly PlayState[] = ['map', 'play', 'hub', 'off']
 const zero = (): Record<PlayState, number> => ({ map: 0, play: 0, hub: 0, off: 0 })
 
@@ -35,6 +37,9 @@ export interface PlayMarks {
   fights: number[]
   // The last few arenas, the same way.
   recentFights?: string[]
+  // The map run you're in or were last in, and its side areas, so a portal
+  // back into one after a stash read is still that map.
+  runs?: MapRunsAt
 }
 
 // `offFrom`: a fresh read of Client.txt from that time. Until its first zone
@@ -43,12 +48,7 @@ export const emptyMarks = (offFrom?: number): PlayMarks => offFrom == null
   ? { marks: [], lastAt: null, lastLines: [], here: 'play', maps: [], recent: [], fights: [] }
   : { marks: [{ at: offFrom, s: 'off' }], lastAt: null, lastLines: [], here: 'off', maps: [], recent: [], fights: [] }
 
-// No Client.txt line for this long counts as away from that point on (the PC
-// slept, or you walked off without the game's AFK): Session story's quiet gap.
-export const IDLE_GAP_MS = 15 * 60_000
-const OPENING = '***** LOG FILE OPENING *****'
-const AFK_ON = /\] : AFK mode is now ON/
-const AFK_OFF = /\] : AFK mode is now OFF/
+export const IDLE_GAP_MS = QUIET_GAP_MS
 
 function push (marks: PlayMarks['marks'], at: number, s: PlayState) {
   const last = marks[marks.length - 1]
@@ -57,9 +57,20 @@ function push (marks: PlayMarks['marks'], at: number, s: PlayState) {
   else marks.push({ at, s })
 }
 
-export function stateOfArea (areaId: string): PlayState {
-  if (isTownLike(areaId)) return 'hub'
-  return isFarmedMap(areaId) || isMapSideArea(areaId) ? 'map' : 'play'
+const markOf = (s: OpenSegment): PlayState => s.afk ? 'off' : s.state
+
+// The play log as it was at the end of `m`.
+function resumeLog (m: PlayMarks): PlayLog {
+  const last = m.marks[m.marks.length - 1]
+  const runKey = m.runs ? (m.runs.inRun ? m.runs.run : null) : m.here === 'map' ? m.recent[m.recent.length - 1] ?? null : null
+  return new PlayLog(GAME_RULES, {
+    current: last
+      ? { from: last.at, state: m.here, afk: last.s === 'off' && m.here !== 'off', runKey }
+      : null,
+    lastAt: m.lastAt,
+    recent: m.recent,
+    runs: m.runs
+  })
 }
 
 // Adds lines from 'game-log-range' (with sessions), oldest first.
@@ -67,55 +78,35 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
   const marks = [...m.marks]
   const maps = [...m.maps]
   const fights = [...m.fights]
-  const runs = new MapRuns(m.recent)
+  const log = resumeLog(m)
   let recentFights = m.recentFights ?? []
   let lastAt = m.lastAt
   let lastLines = m.lastLines
-  let here = m.here
   for (const line of lines) {
     const at = lineTime(line)
     if (at == null) continue
     if (lastAt != null && at < lastAt) continue
     if (lastAt != null && at === lastAt && lastLines.includes(line)) continue
-    const opening = line.includes(OPENING)
-    if (!opening && lastAt != null && at - lastAt >= IDLE_GAP_MS) {
-      // Away since the quiet gap began; back with this line, as you were
-      // (still AFK or closed if you were).
-      const was = marks[marks.length - 1]?.s
-      push(marks, lastAt + IDLE_GAP_MS, 'off')
-      if (was !== 'off') push(marks, at, here)
-    }
-    if (opening) {
-      // The game was closed from its last line until now.
-      if (lastAt != null && lastAt < at) push(marks, lastAt, 'off')
-      push(marks, at, 'off')
-      here = 'off'
-    } else if (AFK_ON.test(line)) {
-      push(marks, at, 'off')
-    } else if (AFK_OFF.test(line)) {
-      push(marks, at, here)
-    } else {
-      const ev = parseLogLine(line)
-      if (ev?.kind === 'area') {
-        const from = here
-        here = stateOfArea(ev.areaId)
-        push(marks, at, here)
-        const step = runs.enter(ev.areaId, ev.seed)
-        const boss = isBossArea(ev.areaId)
-        if (!boss && step.kind === 'map' && step.farmed && step.isNew) maps.push(at)
-        if (boss) {
-          // A boss in a map's side area (Starfall Crater) is part of that map,
-          // not a fight of its own: the run's per-fight costs would count again.
-          const inMap = from === 'map' && isMapSideArea(ev.areaId)
-          const key = mapKey(ev.areaId, ev.seed)
-          if (!inMap && isNewRun(recentFights, key, ev.seed)) fights.push(at)
-          recentFights = rememberRun(recentFights, key)
-        }
+    const ev = parseLogLine(line)
+    const was = log.current
+    for (const seg of log.feed(line, at, ev)) push(marks, seg.from, markOf(seg))
+    if (log.current && log.current !== was) push(marks, log.current.from, markOf(log.current))
+    const step = log.entered
+    if (ev?.kind === 'area' && step) {
+      const boss = isBossArea(ev.areaId)
+      if (!boss && step.kind === 'map' && step.farmed && step.isNew) maps.push(at)
+      if (boss) {
+        // A boss in a map's side area (Starfall Crater) is part of that map,
+        // not a fight of its own: the run's per-fight costs would count again.
+        const inMap = was?.state === 'map' && isMapSideArea(ev.areaId)
+        const key = mapKey(ev.areaId, ev.seed)
+        if (!inMap && isNewRun(recentFights, key, ev.seed)) fights.push(at)
+        recentFights = rememberRun(recentFights, key)
       }
     }
     if (at !== lastAt) { lastAt = at; lastLines = [line] } else lastLines = [...lastLines, line]
   }
-  return { marks, lastAt, lastLines, here, maps, recent: runs.recent, fights, recentFights }
+  return { marks, lastAt, lastLines, here: log.current?.state ?? m.here, maps, recent: log.recent, fights, recentFights, runs: log.runsAt }
 }
 
 // The marks up to `now`, with the quiet stretch since the last line counted
@@ -210,9 +201,6 @@ export interface PlayRate {
   medianMapMs: number | null
 }
 
-// Needs this much play in the window before giving a rate.
-export const MIN_PLAY_MS = 10 * 60_000
-
 // Gains from reads in [from, to] over play time. A read's gain happened
 // between it and the read before; one that started before `from` counts the
 // share of its play that falls inside the window. `withHub`: hideout and
@@ -275,7 +263,7 @@ export function playRate (
   }).filter(ms => ms > 0).sort((x, y) => x - y)
   const mid = durations.length >> 1
   const medianMapMs = !durations.length ? null : durations.length % 2 ? durations[mid] : (durations[mid - 1] + durations[mid]) / 2
-  const perHour = rateMs >= MIN_PLAY_MS ? rateChaos / (rateMs / 3_600_000) : null
+  const perHour = ratePerHour(rateChaos, rateMs, MIN_RATE_MS)
   const hubOnly = perHour == null && marks.length > 0 && last != null && total.map + total.play === 0 && total.hub > 0
   return {
     perHour,

@@ -6,7 +6,7 @@ import { renderToString } from 'vue/server-renderer'
 import WPrice from '@/web/woke/ui/WPrice.vue'
 import { exaltChaos, exaltFor, chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 import { formatChaos, formatUnitPrice } from '@/web/woke/ui/format'
-import { ninjaPrice, ninjaTotal, divineTenths } from '@/web/woke/price-insight/ninja-first'
+import { ninjaPrice, ninjaTotal } from '@/web/woke/price-insight/ninja-first'
 import { rangeText } from '@/web/woke/price-insight/unid-compare'
 import { dataAge } from '@/web/woke/price-insight/data-age'
 import { priceCoin } from '@/web/woke/ui/coins'
@@ -41,14 +41,11 @@ describe('ninja-first in exalts', () => {
   it('leaves PoE 1 (no exalt) as it was', () => {
     expect(ninjaPrice(34, 180)).toEqual({ main: '34c', each: true, sub: '0.19 div' })
     expect(ninjaTotal(34, 180)).toBe('34c')
-    expect(divineTenths(180)[0]).toEqual({ div: '0.1 div', chaos: '18c' })
   })
 
-  it('totals and tenths of a divine in exalts', () => {
+  it('totals in exalts under a divine', () => {
     expect(ninjaTotal(1.6, DIV, EX)).toBe('49.3 ex')
     expect(ninjaTotal(DIV * 3, DIV, EX)).toBe('3 div')
-    expect(divineTenths(DIV, EX)[0]).toEqual({ div: '0.1 div', chaos: '41 ex' })
-    expect(divineTenths(DIV, EX)[9]).toEqual({ div: '1 div', chaos: '412 ex' })
   })
 
   it('an unid range and the data age line too', () => {

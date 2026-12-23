@@ -29,7 +29,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { addedModFrom, buildAddIndex, kindCounts, searchAddIndex, type AddEntry } from '@/web/woke/price-insight/add-mod-search'
 import { augmentClasses, augmentIdsOffItem, augmentTip, runeIcon, runeLines, runesGiving } from '@/web/woke/price-insight/augment-runes'
-import { exclude, include } from '@/web/woke/price-insight/pseudo-split'
+import { exclude, include } from '@/web/woke/price-insight/row-search'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }

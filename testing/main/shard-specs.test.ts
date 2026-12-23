@@ -4,7 +4,7 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 // @ts-expect-error plain JS
-import { shardSpecs, specTimes } from '../tools/shard-specs.mjs'
+import { partsFor, shardSpecs, specTimes, PART_SECONDS } from '../tools/shard-specs.mjs'
 
 const tool = path.resolve(__dirname, '../tools/shard-specs.mjs')
 const run = (...args: string[]) => execFileSync(process.execPath, [tool, ...args], { encoding: 'utf8' }).trim().split(' ').filter(Boolean)
@@ -35,6 +35,16 @@ describe('shardSpecs', () => {
   it('leaves out a spec the pull request deleted, and never passes on nothing', () => {
     expect([1, 2, 3, 4].flatMap(n => run(`${n}/4`, 'e2e/deleted-long-ago.spec.ts', 'e2e/toolkit.spec.ts'))).toEqual(['e2e/toolkit.spec.ts'])
     expect(() => execFileSync(process.execPath, [tool, '1/4', 'e2e/deleted-long-ago.spec.ts'], { stdio: 'pipe' })).toThrow()
+  })
+
+  it('takes as many parts as the tests fill, one to four', () => {
+    const times = { 'a.spec.ts': PART_SECONDS, 'b.spec.ts': 1, 'c.spec.ts': PART_SECONDS * 9 }
+    expect(partsFor(['e2e/b.spec.ts'], times, 4)).toBe(1)
+    expect(partsFor(['e2e/a.spec.ts'], times, 4)).toBe(1)
+    expect(partsFor(['e2e/a.spec.ts', 'e2e/b.spec.ts'], times, 4)).toBe(2)
+    expect(partsFor(['e2e/c.spec.ts'], times, 4)).toBe(4)
+    expect(run('--parts', '4', 'e2e/toolkit.spec.ts', 'e2e/in-game.spec.ts')).toEqual(['1'])
+    expect(() => execFileSync(process.execPath, [tool, '--parts', '4'], { stdio: 'pipe' })).toThrow()
   })
 
   it('reads seconds per spec from a report, first tries only', () => {

@@ -4,7 +4,7 @@
 // the Alt+F card and the Loot tab's row panel.
 import { DROP_WEIGHT } from './economy'
 import type { DropUnique } from './economy'
-import type { CStep } from './currency-weights'
+import type { CStep } from './currency-settings'
 
 export interface CanBe {
   key: string

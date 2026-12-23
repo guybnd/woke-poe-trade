@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
+import { itemChaos } from '../shared/price-row'
 import { gemForms, listVersions, type GemVersion, type NinjaGemRow } from './versions'
 
 export function useGemVersions (item: () => ParsedItem, league: () => string) {
@@ -32,7 +33,7 @@ export function useGemVersions (item: () => ParsedItem, league: () => string) {
 
   const vaalOrb = computed(() => {
     if (ninja.updatedAt.value == null) return null
-    return ninja.findPriceByQuery({ ns: 'ITEM', name: 'Vaal Orb', variant: undefined })?.chaos ?? null
+    return itemChaos(ninja, 'Vaal Orb')
   })
 
   return { forms, versions, divine, vaalOrb }

@@ -1,0 +1,1083 @@
+== beast-black-morrigan.txt
+Unique · Captured Beast · Black Mórrigan
+  itemLevel: 83
+
+== beast-craicic-vassal.txt
+Rare · Captured Beast · Craicic Vassal
+  itemLevel: 82
+
+== beast-fenumal-plagued-arachnid.txt
+Rare · Captured Beast · Fenumal Plagued Arachnid
+  itemLevel: 83
+
+== beast-wild-hellion-alpha-keep.txt
+Rare · Captured Beast · Wild Hellion Alpha
+  itemLevel: 83
+
+== card-the-calling.txt
+Divination Card · The Calling
+  stackSize: {"value":1,"max":6}
+
+== card-the-doctor.txt
+Divination Card · The Doctor
+  stackSize: {"value":2,"max":8}
+
+== chart-sandy-seabed.txt
+Rare · Chart · Sandy Seabed Chart
+  areaItemRarity: 60
+  areaLevel: 83
+  areaPackSize: 36
+  itemLevel: 83
+  mapArea: Abyssal Plain
+  requiredLevel: 66
+  [type implicit]
+    Voyage Modifier will be revealed once Charted
+  [generation prefix; name Splitting; tier 1; type explicit]
+    Monsters fire # additional Projectiles = 2
+  [generation prefix; name Freezing; tier 1; type explicit; tags Damage, Physical, Elemental, Cold]
+    Monsters deal #% extra Physical Damage as Cold = 28 (21 to 35)
+  [generation suffix; name of Lightning; tier 1; type explicit; tags Elemental, Lightning]
+    Area has patches of Shocked Ground which increase Damage taken by #% = 10
+  [generation suffix; name of Giants; tier 1; type explicit]
+    Monsters have #% increased Area of Effect = 53 (46 to 60)
+
+== chronicle-atzoatl.txt
+Normal · Chronicle of Atzoatl
+  areaLevel: 83
+  itemLevel: 83
+  [type pseudo]
+    Has Room: Locus of Corruption (Tier 3) worded "Locus of Corruption (Tier 3)" = 1 unscalable
+  [type pseudo]
+    Has Room: Apex of Atzoatl worded "Apex of Atzoatl" = 1 unscalable
+  [type pseudo]
+    Has Room: Doryani's Institute (Tier 3) worded "Doryani's Institute (Tier 3)" = 1 unscalable
+  [type pseudo]
+    Has Room: Hall of Offerings (Tier 2) worded "Hall of Offerings (Tier 2)" = 1 unscalable
+  [type pseudo]
+    Has Room: Breach Containment Chamber (Tier 2) worded "Breach Containment Chamber (Tier 2)" = 1 unscalable
+  [type pseudo]
+    Has Room: Omnitect Forge (Tier 2) worded "Royal Forge (Tier 2)" = 1 unscalable
+  [type pseudo]
+    Has Room: Surveyor's Study (Tier 1) worded "Surveyor's Study (Tier 1)" = 1 unscalable
+  [type pseudo]
+    Has Room: Banquet Hall worded "Banquet Hall" = 1 unscalable
+  [type pseudo]
+    Has Room: Wealth of the Vaal (Tier 3) worded "Obstructed Rooms: Wealth of the Vaal (Tier 3)" = 2 unscalable
+  [type pseudo]
+    Has Room: Tombs worded "Obstructed Rooms: Tombs" = 2 unscalable
+
+== currency-chaos.txt
+Currency · Chaos Orb
+  stackSize: {"value":12,"max":20}
+
+== currency-divine.txt
+Currency · Divine Orb
+  stackSize: {"value":7,"max":20}
+
+== currency-orb-of-intention.txt
+Currency · Orb of Intention
+  stackSize: {"value":1,"max":20}
+
+== currency-originators-exalted.txt
+Currency · Originator's Exalted Orb
+  stackSize: {"value":3,"max":10}
+
+== currency-stacked-deck.txt
+Currency · Stacked Deck
+  stackSize: {"value":7,"max":10}
+
+== essence-deafening-misery.txt
+Currency · Deafening Essence of Misery
+  stackSize: {"value":3,"max":9}
+
+== fragment-sacrifice-at-dawn.txt
+Normal · Sacrifice at Dawn
+  stackSize: {"value":1,"max":10}
+
+== gem-enlighten.txt
+Gem · Enlighten Support
+  gemLevel: 3
+  requiredLevel: 60
+
+== gem-transfigured.txt
+Gem · Ice Nova of Frostbolts
+  gemLevel: 1
+  requiredLevel: 12
+
+== magic-flask.txt
+Magic · Flask · Quicksilver Flask
+  itemLevel: 84
+  quality: 20
+  requiredLevel: 4
+  [generation prefix; name Alchemist's; tier 1; type explicit; tags Flask]
+    #% increased effect = 25
+    #% increased Duration worded "#% reduced Duration" = -33
+
+== magic-ring.txt
+Magic · Ring · Two-Stone Ring
+  itemLevel: 84
+  requiredLevel: 56
+  [type implicit; tags Elemental, Fire, Cold, Resistance]
+    +#% to Fire and Cold Resistances worded "#% to Fire and Cold Resistances" = 14 (12 to 16)
+  [generation prefix; name Rotund; tier 3; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 64 (60 to 69)
+  [generation suffix; name of Tzteosh; tier 1; type explicit; tags Elemental, Lightning, Resistance]
+    +#% to Lightning Resistance worded "#% to Lightning Resistance" = 46 (46 to 48)
+
+== map-citadel.txt
+Rare · Map · Map
+  areaItemRarity: 60
+  areaPackSize: 25
+  itemLevel: 83
+  mapTier: 16
+  [type implicit]
+    Map contains Baran's Citadel
+Item Quantity increases amount of Rewards Baran drops by 20% of its value worded "Map contains Baran's Citadel"
+  [generation prefix; name Savage; type explicit]
+    Monsters have #% increased Accuracy Rating = 50
+  [generation suffix; name of Venom; type explicit]
+    Monsters Poison on Hit
+
+== map-nightmare-330.txt
+Rare · Map · Nightmare Map
+  areaAtlasDrops: 120
+  areaItemRarity: 80
+  areaPackSize: 40
+  itemLevel: 84
+
+== map-originator-elder.txt
+Rare · Map · Map
+  areaAtlasDrops: 87
+  areaItemRarity: 144
+  areaPackSize: 33
+  itemLevel: 83
+  mapMoreCurrency: 92
+  mapTier: 16
+  [type implicit]
+    Area is influenced by The Elder
+  [type implicit]
+    Map is occupied by The Purifier
+  [type implicit]
+    Area is Influenced by the Originator's Memories
+  [generation prefix; name Savage; type explicit]
+    Monsters have #% increased Accuracy Rating = 50
+  [generation suffix; name of Venom; type explicit]
+    Monsters Poison on Hit
+  [generation suffix; name of Drought; type explicit]
+    Players gain #% reduced Flask Charges = -50
+
+== map-originator-implicit.txt
+Rare · Map · Map
+  areaAtlasDrops: 87
+  areaItemRarity: 144
+  areaPackSize: 33
+  itemLevel: 83
+  mapMoreCurrency: 92
+  mapTier: 16
+  [type implicit]
+    Area is Influenced by the Originator's Memories
+  [generation prefix; name Savage; type explicit]
+    Monsters have #% increased Accuracy Rating = 50
+  [generation suffix; name of Venom; type explicit]
+    Monsters Poison on Hit
+  [generation suffix; name of Drought; type explicit]
+    Players gain #% reduced Flask Charges = -50
+
+== map-originator-more.txt
+Rare · Map · Map
+  areaAtlasDrops: 87
+  areaItemRarity: 144
+  areaPackSize: 33
+  itemLevel: 83
+  mapMoreCurrency: 92
+  mapMoreMaps: 35
+  mapTier: 16
+
+== map-originator-special.txt
+Rare · Map · Map
+  areaAtlasDrops: 87
+  areaItemRarity: 144
+  areaPackSize: 33
+  itemLevel: 85
+  mapMoreCurrency: 47
+  mapTier: 16
+  [type implicit]
+    Area is Influenced by the Originator's Memories
+  [generation prefix; name Magnifying; tier 1; type explicit]
+    Monsters have #% increased Area of Effect = 100
+    Monsters fire # additional Projectiles = 2
+  [generation prefix; name Fecund; tier 1; type explicit]
+    #% more Monster Life = 98 (90 to 100)
+  [generation prefix; name Chaining; tier 1; type explicit]
+    Monsters' skills Chain # additional times = 3
+    Monsters' Projectiles have #% chance to be able to Chain when colliding with Terrain worded "Monsters' Projectiles can Chain when colliding with Terrain" = 100
+  [generation suffix; mechanic explicit-rareonly; name of Unearthed Technology; type explicit]
+    Area contains a buried Stalker Sentinel
+  [generation suffix; mechanic explicit-rareonly; name of Insanity; type explicit]
+    Areas contain a Mirror of Delirium worded "Area contains a Mirror of Delirium"
+  [generation suffix; mechanic explicit-rareonly; name of Zarokh; type explicit]
+    Area contains an Empowered Mirage which covers the entire Map worded "Area contains a Mirage"
+
+== map-originator-t16.txt
+Rare · Map · Map
+  areaAtlasDrops: 87
+  areaItemRarity: 144
+  areaPackSize: 33
+  itemLevel: 83
+  mapMoreCurrency: 92
+  mapTier: 16
+  [type implicit]
+    Area is Influenced by the Originator's Memories
+  [generation prefix; name Savage; type explicit]
+    Monsters have #% increased Accuracy Rating = 50
+  [generation suffix; name of Venom; type explicit]
+    Monsters Poison on Hit
+  [generation suffix; name of Drought; type explicit]
+    Players gain #% reduced Flask Charges = -50
+
+== map-rare-t16-330.txt
+Rare · Map · Map
+  areaAtlasDrops: 72
+  areaItemRarity: 43
+  areaPackSize: 28
+  isCorrupted: true
+  itemLevel: 83
+  mapTier: 16
+  [type enchant]
+    Area contains an additional Strongbox worded "Area contains # additional Strongboxes" = 25
+    Area's inhabitants are lying in ambush
+
+== map-rare-t16-deadly.txt
+Rare · Map · Map
+  areaItemQuantity: 64
+  areaItemRarity: 38
+  areaPackSize: 22
+  itemLevel: 83
+  mapArea: Cemetery
+  mapTier: 16
+  [generation prefix; name Twinned; type explicit]
+    Area contains two Unique Bosses
+  [generation suffix; name of Exposure; type explicit]
+    Players have #% to all maximum Resistances = -20
+  [generation suffix; name of Stasis; type explicit]
+    Players cannot Regenerate Life, Mana or Energy Shield
+  [generation prefix; name Hexproof; type explicit]
+    Monsters are Hexproof
+
+== map-rare-t16.txt
+Rare · Map · Map
+  areaItemQuantity: 87
+  areaItemRarity: 45
+  areaPackSize: 29
+  itemLevel: 83
+  mapArea: Strand
+  mapMoreCurrency: 12
+  mapTier: 16
+  [generation prefix; name Abhorrent; type explicit]
+    Area is inhabited by Abominations
+  [generation prefix; name Searing; type explicit]
+    Monsters deal #% extra Physical Damage as Fire = 110
+  [generation suffix; name of Temporal Chains; type explicit]
+    Players are Cursed with Temporal Chains
+  [generation prefix; name Titan's; type explicit]
+    Monsters have #% increased Area of Effect = 70
+  [generation prefix; name Protected; type explicit]
+    Monsters have +#% chance to Suppress Spell Damage worded "Monsters have #% chance to Suppress Spell Damage" = 40
+  [generation suffix; name of Smothering; type explicit]
+    Players have #% less Recovery Rate of Life and Energy Shield = -60
+
+== map-sentinel-t16.txt
+Rare · Map · Map
+  areaItemQuantity: 80
+  areaItemRarity: 45
+  areaPackSize: 30
+  itemLevel: 83
+  mapTier: 16
+  [type implicit]
+    Area is Influenced by the Originator's Memories
+  [generation suffix; name of the Sentinel; tier 1; type explicit]
+    Area contains a buried Stalker Sentinel
+  [generation suffix; name of the Sentinel; tier 1; type explicit]
+    Area contains an Evocator of Beidat
+  [generation prefix; name Savage; tier 1; type explicit]
+    Monsters have #% increased Accuracy Rating = 50
+  [generation suffix; name of Venom; tier 1; type explicit]
+    Monsters Poison on Hit
+
+== map-valdo-void.txt
+Rare · Map · Valdo Map
+  areaAtlasDrops: 50
+  areaItemRarity: 28
+  areaPackSize: 23
+  isCorrupted: true
+  isUnmodifiable: true
+  itemLevel: 100
+  mapArea: Moon Temple
+  mapCompletionReward: Nimis
+  [type explicit]
+    Players who Die in area are sent to the Void
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  not read [explicit]: "Rare and Unique Monsters in Area are Possessed by 3 to 4 Tormented Spirits and their Minions are Touched"
+  not read [explicit]: "Area contains The Feared"
+  not read [explicit]: "Players deal 10% less Damage per Equipped Item"
+  not read [explicit]: "Players' Minions deal 10% less Damage per Item Equipped by their Master"
+  not read [explicit]: "Players cannot gain Flask Charges — Unscalable Value"
+  not read [explicit]: "Players cannot Suppress Spell Damage"
+
+== map-valdo.txt
+Rare · Map · Valdo Map
+  areaAtlasDrops: 50
+  areaItemRarity: 28
+  areaPackSize: 23
+  isCorrupted: true
+  isUnmodifiable: true
+  itemLevel: 100
+  mapArea: Moon Temple
+  mapCompletionReward: Nimis
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  [type explicit]
+  not read [explicit]: "Rare and Unique Monsters in Area are Possessed by 3 to 4 Tormented Spirits and their Minions are Touched"
+  not read [explicit]: "Area contains The Feared"
+  not read [explicit]: "Players deal 10% less Damage per Equipped Item"
+  not read [explicit]: "Players' Minions deal 10% less Damage per Item Equipped by their Master"
+  not read [explicit]: "Players cannot gain Flask Charges — Unscalable Value"
+  not read [explicit]: "Players cannot Suppress Spell Damage"
+
+== normal-glorious-plate.txt
+Normal · Body Armour · Glorious Plate
+  armourAR: 776
+  basePercentile: 0
+  itemLevel: 84
+  requiredLevel: 68
+  sockets: {"white":0,"colours":{"r":3,"g":0,"b":0,"w":0},"layout":"R-R R"}
+
+== rare-belt-catalysed.txt
+Rare · Belt · Heavy Belt
+  itemLevel: 84
+  quality: 20
+  requiredLevel: 44
+  [type pseudo]
+    Quality (Attribute Modifiers): +#% worded "Quality (Attribute Modifiers): #%" = 20 unscalable
+  [rollIncr 20; type implicit; tags Attribute]
+    +# to Strength worded "# to Strength" = 30 (25 to 35)
+  [generation prefix; name Fecund; tier 4; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 80 (70 to 80) legacy
+  [generation suffix; name of the Lynx; rollIncr 20; tier 4; type explicit; tags Attribute]
+    +# to Dexterity worded "# to Dexterity" = 47 (30 to 50)
+  [generation suffix; name of the Volcano; tier 5; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 21 (18 to 23)
+
+== rare-body-armour-ar-ev-es.txt
+Rare · Body Armour · Sacrificial Garb
+  armourAR: 1150
+  armourES: 234
+  armourEV: 1150
+  basePercentile: 100
+  itemLevel: 84
+  quality: 20
+  requiredLevel: 72
+  sockets: {"white":0,"colours":{"r":2,"g":2,"b":2,"w":0},"layout":"R-G-B-R-G-B","linked":6}
+  [generation prefix; name Indomitable; tier 1; type explicit; tags Defences, Armour, Evasion, Energy Shield]
+    #% increased Armour, Evasion and Energy Shield = 95 (92 to 100)
+  [generation prefix; name Fecund; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 115 (110 to 129)
+  [generation suffix; name of the Magma; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 34 (31 to 35)
+
+== rare-body-armour-ar-ev.txt
+Rare · Body Armour · Triumphant Lamellar
+  armourAR: 1650
+  armourEV: 1820
+  basePercentile: 100
+  itemLevel: 84
+  requiredLevel: 69
+  sockets: {"white":0,"colours":{"r":2,"g":4,"b":0,"w":0},"layout":"R-G-G-R-G-G","linked":6}
+  [generation prefix; name Sentinel's; tier 1; type explicit; tags Defences, Armour, Evasion]
+    +# to Armour worded "# to Armour" = 92 (81 to 100)
+    +# to Evasion Rating worded "# to Evasion Rating" = 85 (73 to 87)
+  [generation prefix; name Unfaltering; tier 1; type explicit; tags Defences, Armour, Evasion]
+    #% increased Armour and Evasion = 105 (101 to 110)
+  [generation prefix; name Fecund; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 115 (110 to 129)
+  [generation suffix; name of the Ice; tier 1; type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 44 (42 to 45)
+
+== rare-body-armour-es-crusader.txt
+Rare · Body Armour · Twilight Regalia
+  armourES: 1210
+  basePercentile: 100
+  influences: ["Crusader"]
+  isCorrupted: true
+  itemLevel: 86
+  quality: 20
+  requiredLevel: 86
+  sockets: {"white":0,"colours":{"r":0,"g":0,"b":6,"w":0},"layout":"B-B-B-B-B-B","linked":6}
+  [generation prefix; name Unassailable; tier 1; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 120 (110 to 120)
+  [generation prefix; name Fecund; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 120 (110 to 129)
+  [generation suffix; mechanic explicit-crusader; name of the Crusade; tier 2; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield Recovery rate = 9 (8 to 9)
+  [generation suffix; name of the Magma; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 34 (31 to 35)
+
+== rare-body-armour-es.txt
+Rare · Body Armour · Twilight Regalia
+  armourES: 1210
+  basePercentile: 100
+  itemLevel: 86
+  quality: 20
+  requiredLevel: 86
+  sockets: {"white":0,"colours":{"r":0,"g":0,"b":6,"w":0},"layout":"B-B-B-B-B-B","linked":6}
+  [generation prefix; name Unassailable; tier 1; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 120 (110 to 120)
+  [generation prefix; name Seraphim's; tier 1; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 42 (39 to 42)
+    #% increased Stun and Block Recovery = 18 (17 to 18)
+  [generation prefix; name Fecund; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 120 (110 to 129)
+  [generation suffix; name of the Magma; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 34 (31 to 35)
+  [generation suffix; name of the Ice; tier 2; type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 34 (31 to 35)
+  [generation suffix; name of Bameth; tier 1; type explicit; tags Chaos, Resistance]
+    +#% to Chaos Resistance worded "#% to Chaos Resistance" = 31 (31 to 35)
+  total explicit #% increased Energy Shield: 120 + 42
+
+== rare-body-armour-tiers.txt
+Rare · Body Armour · Twilight Regalia
+  armourES: 1050
+  basePercentile: 100
+  itemLevel: 84
+  requiredLevel: 80
+  sockets: {"white":0,"colours":{"r":0,"g":0,"b":6,"w":0},"layout":"B-B-B-B-B-B","linked":6}
+  [generation prefix; name Unassailable; tier 2; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 96 (92 to 100)
+  [generation prefix; name Rapturous; tier 2; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 170 (160 to 174)
+  [generation suffix; name of Tzteosh; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 47 (46 to 48)
+
+== rare-body-fractured-fire-res.txt
+Rare · Body Armour · Twilight Regalia
+  armourES: 412
+  basePercentile: 55
+  isFractured: true
+  itemLevel: 86
+  requiredLevel: 84
+  sockets: {"white":0,"colours":{"r":1,"g":1,"b":4,"w":0},"layout":"B-B-B-G-R-B","linked":6}
+  [generation prefix; name Prime; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 121 (120 to 129)
+  [generation prefix; name Seraphim's; tier 3; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 45 (39 to 49)
+  [generation suffix; name of Tzteosh; tier 1; type fractured; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 47 (46 to 48)
+  [generation suffix; name of the Ice; tier 3; type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 41 (36 to 41)
+  [generation suffix; name of the Genius; tier 1; type explicit; tags Attribute]
+    +# to Intelligence worded "# to Intelligence" = 54 (51 to 55)
+
+== rare-cluster-large.txt
+Rare · Cluster Jewel · Large Cluster Jewel
+  itemLevel: 84
+  requiredLevel: 54
+  [type enchant]
+    Adds # Passive Skills = 8
+    # Added Passive Skills are Jewel Sockets = 2
+    Added Small Passive Skills grant: 12% increased Fire Damage
+  [generation prefix; name Blowback; tier 1; type explicit]
+    1 Added Passive Skill is Blowback
+  [generation suffix; name of Flames; tier 1; type explicit]
+    Added Small Passive Skills also grant: +# to Strength worded "Added Small Passive Skills also grant: # to Strength" = 7 (6 to 8)
+
+== rare-eldritch.txt
+Rare · Boots · Two-Toned Boots
+  armourAR: 120
+  armourES: 25
+  basePercentile: 0
+  itemLevel: 84
+  requiredLevel: 70
+  sockets: {"white":0,"colours":{"r":1,"g":0,"b":2,"w":0},"layout":"R-B-B"}
+  [eldritch exarch; mechanic eldritch; rank 2; type implicit; tags Damage]
+    #% increased Damage = 10
+  [eldritch eater; mechanic eldritch; rank 1; type implicit; tags Attack]
+    +#% chance to Suppress Spell Damage worded "#% chance to Suppress Spell Damage" = 5
+  [generation prefix; name Rotund; tier 3; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 64 (60 to 69)
+
+== rare-fractured.txt
+Rare · Two-Handed Sword · Reaver Sword
+  isFractured: true
+  itemLevel: 85
+  requiredLevel: 71
+  sockets: {"white":0,"colours":{"r":2,"g":1,"b":0,"w":0},"layout":"R-R G"}
+  weaponAS: 1.5
+  weaponCRIT: 5
+  weaponPHYSICAL: 72.5
+  [type implicit; tags Attack]
+    +#% to Global Critical Strike Multiplier worded "#% to Global Critical Strike Multiplier" = 60
+  [generation prefix; name Merciless; tier 1; type fractured; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 177 (170 to 179)
+  [generation suffix; name of the Ranger; tier 6; type explicit; tags Attack]
+    +# to Accuracy Rating worded "# to Accuracy Rating" = 120 (100 to 150)
+
+== rare-jewel-cobalt.txt
+Rare · Jewel · Cobalt Jewel
+  itemLevel: 84
+  [generation prefix; name Shimmering; tier 1; type explicit; tags Defences, Energy Shield]
+    #% increased maximum Energy Shield = 7 (6 to 8)
+  [generation suffix; name of Mysticism; tier 1; type explicit; tags Damage, Caster]
+    #% increased Spell Damage = 11 (10 to 12)
+  [generation suffix; name of Enchanting; tier 1; type explicit; tags Caster, Speed]
+    #% increased Cast Speed = 3 (2 to 4)
+  [generation suffix; name of Potency; tier 1; type explicit; tags Damage, Critical]
+    +#% to Global Critical Strike Multiplier worded "#% to Global Critical Strike Multiplier" = 10 (9 to 12)
+
+== rare-murderous-eye-jewel.txt
+Rare · Abyss Jewel · Murderous Eye Jewel
+  itemLevel: 84
+  requiredLevel: 65
+  [generation prefix; name Stalwart; tier 1; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 38 (36 to 40)
+  [generation suffix; name of Collision; tier 1; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage to Attacks = 5.5 (5 to 6) pair 5 and 6
+
+== rare-onyx-amulet-anointed.txt
+Rare · Amulet · Onyx Amulet
+  itemLevel: 84
+  [type enchant]
+    Allocates Whispers of Doom
+
+== rare-ring-fractured.txt
+Rare · Ring · Two-Stone Ring
+  isFractured: true
+  itemLevel: 84
+  requiredLevel: 56
+  [type implicit; tags Elemental, Fire, Cold, Resistance]
+    +#% to Fire and Cold Resistances worded "#% to Fire and Cold Resistances" = 14 (12 to 16)
+  [generation prefix; name Rotund; tier 3; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 64 (60 to 69)
+  [generation prefix; name Resplendent; tier 3; type fractured; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage to Attacks = 10 (9 to 12) pair 7 and 13
+  [generation suffix; name of the Rainbow; tier 4; type explicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 11 (11 to 12)
+  [generation suffix; name of the Volcano; tier 3; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 38 (36 to 41)
+  [generation suffix; name of Tzteosh; tier 1; type explicit; tags Elemental, Lightning, Resistance]
+    +#% to Lightning Resistance worded "#% to Lightning Resistance" = 46 (46 to 48)
+
+== rare-ring.txt
+Rare · Ring · Two-Stone Ring
+  itemLevel: 84
+  requiredLevel: 56
+  [type implicit; tags Elemental, Fire, Cold, Resistance]
+    +#% to Fire and Cold Resistances worded "#% to Fire and Cold Resistances" = 14 (12 to 16)
+  [generation prefix; name Rotund; tier 3; type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 64 (60 to 69)
+  [generation prefix; name Resplendent; tier 3; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage to Attacks = 10 (9 to 12) pair 7 and 13
+  [generation suffix; name of the Rainbow; tier 4; type explicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 11 (11 to 12)
+  [generation suffix; name of the Volcano; tier 3; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 38 (36 to 41)
+  [generation suffix; name of Tzteosh; tier 1; type explicit; tags Elemental, Lightning, Resistance]
+    +#% to Lightning Resistance worded "#% to Lightning Resistance" = 46 (46 to 48)
+
+== rare-shield-fractured-res.txt
+Rare · Shield · Steel Kite Shield
+  armourAR: 304
+  armourBLOCK: 26
+  armourES: 91
+  basePercentile: 14
+  isFractured: true
+  itemLevel: 73
+  requiredLevel: 48
+  sockets: {"white":3,"colours":{"r":0,"g":0,"b":0,"w":3},"layout":"W W W"}
+  [generation prefix; name Consecrated; tier 2; type explicit; tags Defences, Armour, Energy Shield]
+    +# to Armour worded "# to Armour" = 155 (146 to 220)
+    +# to maximum Energy Shield worded "# to maximum Energy Shield" = 60 (49 to 60)
+  [generation suffix; mechanic explicit-veiled; name of the Order; tier 1; type fractured; tags Elemental, Cold, Chaos, Resistance]
+    +#% to Cold and Chaos Resistances worded "#% to Cold and Chaos Resistances" = 18 (16 to 20)
+  [generation suffix; name of Steel Skin; tier 3; type explicit]
+    #% increased Stun and Block Recovery = 21 (20 to 22)
+  [generation suffix; name of the Crystal; tier 6; type explicit; tags Elemental, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 5 (3 to 5)
+
+== rare-sword-ele-chaos.txt
+Rare · One-Handed Sword · Jewelled Foil
+  itemLevel: 84
+  requiredLevel: 68
+  sockets: {"white":0,"colours":{"r":0,"g":2,"b":1,"w":0},"layout":"G-G-B"}
+  weaponAS: 1.6
+  weaponCRIT: 7.37
+  weaponELEMENTAL: 221.5
+  weaponPHYSICAL: 66
+  [type implicit; tags Damage, Critical]
+    +#% to Global Critical Strike Multiplier worded "#% to Global Critical Strike Multiplier" = 25
+  [generation prefix; name Cremating; tier 3; type explicit; tags Damage, Elemental, Fire, Attack]
+    Adds # to # Fire Damage = 105.5 (100 to 112.5) pair 75 and 136
+  [generation prefix; name Electrocuting; tier 3; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 116 (105 to 124) pair 14 and 218
+  [generation prefix; name Malicious; tier 1; type explicit; tags Damage, Chaos, Attack]
+    Adds # to # Chaos Damage = 119 (112.5 to 125) pair 85 and 153
+  [generation suffix; name of Unmaking; tier 2; type explicit; tags Attack, Critical]
+    #% increased Critical Strike Chance = 34 (30 to 34)
+  [generation suffix; name of the Magma; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 34 (31 to 35)
+
+== rare-sword-local-phys.txt
+Rare · Two-Handed Sword · Reaver Sword
+  itemLevel: 84
+  requiredLevel: 71
+  sockets: {"white":0,"colours":{"r":2,"g":1,"b":0,"w":0},"layout":"R-R-G"}
+  weaponAS: 1.89
+  weaponCRIT: 5
+  weaponPHYSICAL: 300
+  [type implicit; tags Attack]
+    +#% to Global Critical Strike Multiplier worded "#% to Global Critical Strike Multiplier" = 60
+  [generation prefix; name Merciless; tier 1; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 170 (170 to 179)
+  [generation prefix; name Flaring; tier 1; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 45 (39.5 to 48.5) pair 30 and 60
+  [generation suffix; name of Celebration; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 26 (26 to 27)
+  [generation suffix; name of the Magma; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 34 (31 to 35)
+
+== rare-unid-gloves.txt
+Rare · Gloves · Spiked Gloves
+  armourES: 48
+  armourEV: 240
+  isUnidentified: true
+  itemLevel: 84
+  quality: 20
+  requiredLevel: 70
+  sockets: {"white":0,"colours":{"r":1,"g":1,"b":2,"w":0},"layout":"B-B-G-R"}
+  unidentifiedTier: 4
+
+== rare-viridian-jewel.txt
+Rare · Jewel · Viridian Jewel
+  itemLevel: 84
+  [generation prefix; name Vivid; tier 1; type explicit; tags Life]
+    #% increased maximum Life = 6 (5 to 7)
+  [generation suffix; name of Berserking; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 4 (3 to 5)
+  [generation suffix; name of Potency; tier 1; type explicit; tags Damage, Critical]
+    +#% to Global Critical Strike Multiplier worded "#% to Global Critical Strike Multiplier" = 11 (9 to 12)
+
+== scarab-ambush-containment-329.txt
+Normal · Ambush Scarab of Containment
+  stackSize: {"value":3,"max":20}
+
+== ultimatum-cards.txt
+Currency · Inscribed Ultimatum
+
+== ultimatum-currency.txt
+Currency · Inscribed Ultimatum
+
+== ultimatum-unique.txt
+Currency · Inscribed Ultimatum
+
+== unique-baleful-dominion.txt
+Unique · Abyss Jewel · Baleful Dominion · on Hypnotic Eye Jewel
+  dustEquivalent: 25000
+  itemLevel: 84
+  [type explicit]
+    Subjugating # souls in the thrall of Kurgal worded "Subjugating # souls in the thrall of Kurgal\nPassives affected are Conquered by the Abyssal" = 4512 (100 to 8000)
+
+== unique-belt-catalysed.txt
+Unique · Belt · Auxium · on Crystal Belt
+  dustEquivalent: 58800
+  itemLevel: 84
+  quality: 20
+  requiredLevel: 79
+  [type pseudo]
+    Quality (Attack Modifiers): +#% worded "Quality (Attack Modifiers): #%" = 20 unscalable
+  [type implicit; tags Defences, Energy Shield]
+    +# to maximum Energy Shield worded "# to maximum Energy Shield" = 75 (60 to 80)
+  [type explicit; tags Defences, Energy Shield]
+    +# to maximum Energy Shield worded "# to maximum Energy Shield" = 61 (60 to 70)
+  [type explicit; tags Resource, Mana]
+    +# to maximum Mana worded "# to maximum Mana" = 49 (45 to 55)
+  [type explicit]
+    Chill Effect and Freeze Duration on you are based on #% of Energy Shield = 100
+  [rollIncr 20; type explicit; tags Damage, Elemental, Attack]
+    #% increased Elemental Damage with Attack Skills per Power Charge = 25 (20 to 25)
+
+== unique-belt-twice-corrupted.txt
+Unique · Belt · String of Servitude · on Heavy Belt
+  dustEquivalent: 8149
+  isCorrupted: true
+  isTwiceCorrupted: true
+  itemLevel: 84
+  requiredLevel: 56
+  [type implicit; tags Attribute]
+    +# to Strength worded "# to Strength" = 75 (75 to 105)
+  [mechanic corrupted; type implicit; tags Life]
+    #% increased maximum Life = 5 (4 to 5)
+  [mechanic corrupted; type implicit; tags Elemental, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 14 (12 to 16)
+  [type explicit]
+    Implicit Modifier magnitudes are tripled
+
+== unique-brutal-restraint-330.txt
+Unique · Jewel · Brutal Restraint · on Timeless Jewel
+  dustEquivalent: 108699
+  itemLevel: 86
+  [type explicit]
+    Denoted service of # dekhara in the akhara of Asenath worded "Denoted service of # dekhara in the akhara of Asenath\nPassives in radius are Conquered by the Maraketh" = 7993 (500 to 8000)
+
+== unique-bubonic-trail.txt
+Unique · Boots · Bubonic Trail · on Murder Boots
+  armourES: 49
+  armourEV: 189
+  basePercentile: 14
+  dustEquivalent: 37325
+  itemLevel: 84
+  requiredLevel: 69
+  sockets: {"white":0,"colours":{"r":0,"g":0,"b":0,"w":0},"layout":"A A"}
+  [type explicit]
+    Has # Abyssal Sockets = 2
+  [type explicit]
+    Triggers Level # Death Walk when Equipped = 20
+  [type explicit; tags Elemental, Ailment]
+    #% increased Duration of Elemental Ailments on You while affected by a Rare Abyss Jewel worded "#% reduced Duration of Elemental Ailments on You while affected by a Rare Abyss Jewel" = -52 (-60 to -40)
+  [type explicit; tags Speed]
+    #% increased Movement Speed while affected by a Magic Abyss Jewel = 28 (24 to 32)
+  [type explicit]
+    #% increased Reservation Efficiency of Skills while affected by a Unique Abyss Jewel = 20 (16 to 24)
+
+== unique-carcass-jack-6l.txt
+Unique · Body Armour · Carcass Jack · on Varnished Coat
+  armourES: 168
+  armourEV: 812
+  basePercentile: 0
+  dustEquivalent: 30350
+  itemLevel: 84
+  requiredLevel: 62
+  sockets: {"white":0,"colours":{"r":1,"g":2,"b":3,"w":0},"layout":"B-G-B-R-B-G","linked":6}
+  [type explicit; tags Defences, Evasion, Energy Shield]
+    #% increased Evasion and Energy Shield = 140 (120 to 150)
+  [type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 62 (50 to 70)
+  [type explicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 11 (9 to 12)
+  [type explicit; tags Damage]
+    #% increased Area Damage = 45 (40 to 50)
+  [type explicit]
+    Extra gore
+
+== unique-carcass-jack-foulborn.txt
+Unique · Body Armour · Carcass Jack · on Varnished Coat
+  armourES: 168
+  armourEV: 812
+  basePercentile: 0
+  dustEquivalent: 30350
+  isFoulborn: true
+  itemLevel: 84
+  requiredLevel: 62
+  sockets: {"white":0,"colours":{"r":0,"g":1,"b":2,"w":0},"layout":"B-G-B"}
+  [type explicit; tags Defences, Evasion, Energy Shield]
+    #% increased Evasion and Energy Shield = 140 (120 to 150)
+  [type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 62 (50 to 70)
+  [type explicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    +#% to all Elemental Resistances worded "#% to all Elemental Resistances" = 11 (9 to 12)
+  [mechanic foulborn; type explicit; tags Gem]
+    Socketed Gems are Supported by Level # Intensify = 20
+  [type explicit; tags Damage]
+    #% increased Area Damage = 45 (40 to 50)
+  [type explicit]
+    Extra gore
+
+== unique-dawnbreaker.txt
+Unique · Shield · Dawnbreaker · on Colossal Tower Shield
+  armourAR: 1982
+  armourBLOCK: 26
+  basePercentile: 100
+  dustEquivalent: 35175
+  itemLevel: 86
+  requiredLevel: 85
+  sockets: {"white":0,"colours":{"r":3,"g":0,"b":0,"w":0},"layout":"R-R-R"}
+
+== unique-ebers-unification-zwsp.txt
+Unique · Helmet · Eber's Unification · on Hubris Circlet
+  armourES: 235
+  basePercentile: 92
+  dustEquivalent: 20992
+  itemLevel: 82
+  requiredLevel: 69
+  sockets: {"white":3,"colours":{"r":0,"g":0,"b":0,"w":3},"layout":"W-W-W"}
+  [type explicit]
+    Trigger Level # Void Gaze when you use a Skill = 10
+  [type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 158 (150 to 180)
+  [type explicit; tags Mana]
+    +# to maximum Mana worded "# to maximum Mana" = 76 (50 to 80)
+  [type explicit]
+    #% increased Stun and Block Recovery = 50
+  [type explicit; tags Damage, Elemental, Chaos]
+    Gain #% of Elemental Damage as Extra Chaos Damage = 5 (5 to 8)
+
+== unique-forbidden-flame-unnatural-strength.txt
+Unique · Jewel · Forbidden Flame · on Crimson Jewel
+  dustEquivalent: 8775
+  itemLevel: 85
+  [type explicit]
+    Allocates Unnatural Strength if you have the matching modifier on Forbidden Flesh
+
+== unique-forbidden-flesh-vile-bastion.txt
+Unique · Jewel · Forbidden Flesh · on Cobalt Jewel
+  dustEquivalent: 8775
+  itemLevel: 84
+  [type explicit]
+    Allocates Vile Bastion if you have the matching modifier on Forbidden Flame
+
+== unique-glorious-vanity-historic.txt
+Unique · Jewel · Glorious Vanity · on Timeless Jewel
+  dustEquivalent: 36225
+  itemLevel: 84
+  [type explicit]
+    Bathed in the blood of # sacrificed in the name of Xibaqua worded "Bathed in the blood of # sacrificed in the name of Xibaqua\nPassives in radius are Conquered by the Vaal" = 2285 (100 to 8000)
+    Historic
+
+== unique-grand-spectrum-endurance.txt
+Unique · Jewel · Grand Spectrum · on Crimson Jewel
+  dustEquivalent: 26300
+  itemLevel: 84
+  [type explicit; tags Charge]
+    +# to Minimum Endurance Charges per Grand Spectrum worded "# to Minimum Endurance Charges per Grand Spectrum" = 1
+
+== unique-grand-spectrum-minion-crit.txt
+Unique · Jewel · Grand Spectrum · on Cobalt Jewel
+  dustEquivalent: 24985
+  itemLevel: 83
+  [type explicit; tags Minion, Critical]
+    Minions have +#% to Critical Strike Multiplier per Grand Spectrum worded "Minions have #% to Critical Strike Multiplier per Grand Spectrum" = 10
+
+== unique-hale-negator.txt
+Unique · Helmet · Hale Negator · on Mind Cage
+  armourES: 152
+  basePercentile: 100
+  dustEquivalent: 33150
+  itemLevel: 84
+  requiredLevel: 65
+  sockets: {"white":0,"colours":{"r":0,"g":0,"b":4,"w":0},"layout":"B-B-B-B"}
+
+== unique-headhunter.txt
+Unique · Belt · Headhunter · on Leather Belt
+  dustEquivalent: 2227900
+  itemLevel: 84
+  requiredLevel: 40
+
+== unique-impresence-fire.txt
+Unique · Amulet · Impresence · on Onyx Amulet
+  dustEquivalent: 51650
+  itemLevel: 84
+  requiredLevel: 64
+  [type implicit]
+    +# to all Attributes worded "# to all Attributes" = 10 (10 to 19)
+  [type explicit]
+    Adds # to # Fire Damage = 26.5 (26.5 to 30) pair 20 and 33
+  [type explicit]
+    +# to maximum Life worded "# to maximum Life" = 50 (50 to 84)
+  [type explicit]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 20 (20 to 25)
+  [type explicit]
+    Regenerate #% of Life per second = 1 (1 to 1.2)
+  [type explicit]
+    Elemental Weakness has no Reservation if Cast as an Aura
+  [type explicit]
+    Enfeeble has no Reservation if Cast as an Aura
+  [type explicit]
+    Temporal Chains has no Reservation if Cast as an Aura
+  [type explicit]
+    Flammability has no Reservation if Cast as an Aura
+  [type explicit]
+    Punishment has no Reservation if Cast as an Aura
+  [type explicit]
+    Gain Maddening Presence for 10 seconds when you Kill a Rare or Unique Enemy
+
+== unique-kaoms-heart-corrupted.txt
+Unique · Body Armour · Kaom's Heart · on Glorious Plate
+  armourAR: 1013
+  basePercentile: 100
+  dustEquivalent: 108699
+  isCorrupted: true
+  itemLevel: 86
+  requiredLevel: 68
+  sockets: {"white":0,"colours":{"r":1,"g":0,"b":0,"w":0},"layout":"R"}
+  [type explicit; tags Damage, Elemental, Fire]
+    #% increased Fire Damage = 40 (20 to 40)
+  [type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 500
+
+== unique-kaoms-heart-foulborn.txt
+Unique · Body Armour · Kaom's Heart · on Glorious Plate
+  armourAR: 1013
+  basePercentile: 100
+  dustEquivalent: 108699
+  isFoulborn: true
+  itemLevel: 86
+  requiredLevel: 68
+  sockets: {"white":0,"colours":{"r":1,"g":0,"b":0,"w":0},"layout":"R"}
+  [mechanic foulborn; type explicit; tags Damage, Chaos]
+    #% increased Chaos Damage for each Corrupted Item Equipped = 12
+  [type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 500
+
+== unique-kaoms-heart.txt
+Unique · Body Armour · Kaom's Heart · on Glorious Plate
+  armourAR: 1013
+  basePercentile: 100
+  dustEquivalent: 108699
+  itemLevel: 86
+  requiredLevel: 68
+  sockets: {"white":0,"colours":{"r":1,"g":0,"b":0,"w":0},"layout":"R"}
+  [type explicit; tags Damage, Elemental, Fire]
+    #% increased Fire Damage = 40 (20 to 40)
+  [type explicit; tags Life]
+    +# to maximum Life worded "# to maximum Life" = 500
+
+== unique-mageblood-4-flasks.txt
+Unique · Belt · Mageblood · on Heavy Belt
+  dustEquivalent: 2227900
+  itemLevel: 86
+  requiredLevel: 44
+  [type implicit; tags Attribute]
+    +# to Strength worded "# to Strength" = 35 (25 to 35)
+  [type explicit; tags Attribute]
+    +# to Dexterity worded "# to Dexterity" = 48 (30 to 60)
+  [type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 22 (15 to 30)
+  [type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 19 (15 to 30)
+  [type explicit; tags Flask]
+    Magic Utility Flasks cannot be Used
+  [type explicit; tags Flask]
+    Leftmost # Magic Utility Flask constantly applies its Flask Effect to you worded "Leftmost # Magic Utility Flasks constantly apply their Flask Effects to you" = 4 (2 to 4)
+  [type explicit; tags Flask]
+    Magic Utility Flask Effects cannot be removed
+
+== unique-mageblood-5-flasks.txt
+Unique · Belt · Mageblood · on Heavy Belt
+  dustEquivalent: 2227900
+  itemLevel: 86
+  requiredLevel: 44
+  [type implicit; tags Attribute]
+    +# to Strength worded "# to Strength" = 33 (25 to 35)
+  [type explicit; tags Attribute]
+    +# to Dexterity worded "# to Dexterity" = 51 (30 to 60)
+  [type explicit; tags Elemental, Fire, Resistance]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 27 (15 to 30)
+  [type explicit; tags Elemental, Cold, Resistance]
+    +#% to Cold Resistance worded "#% to Cold Resistance" = 24 (15 to 30)
+  [type explicit; tags Flask]
+    Magic Utility Flasks cannot be Used
+  [type explicit; tags Flask]
+    Leftmost # Magic Utility Flask constantly applies its Flask Effect to you worded "Leftmost # Magic Utility Flasks constantly apply their Flask Effects to you" = 5
+  [type explicit; tags Flask]
+    Magic Utility Flask Effects cannot be removed
+
+== unique-mageblood-unid.txt
+Unique · Belt · Heavy Belt
+  isUnidentified: true
+  itemLevel: 86
+  requiredLevel: 44
+  [type implicit; tags Attribute]
+    +# to Strength worded "# to Strength" = 33 (25 to 35)
+
+== unique-prismweave.txt
+Unique · Belt · Prismweave · on Rustic Sash
+  dustEquivalent: 1522
+  itemLevel: 70
+  requiredLevel: 44
+
+== unique-skin-of-the-lords.txt
+Unique · Body Armour · Skin of the Lords · on Simple Robe
+  armourES: 0
+  dustEquivalent: 46410
+  isCorrupted: true
+  itemLevel: 84
+  quality: 20
+  sockets: {"white":0,"colours":{"r":3,"g":2,"b":1,"w":0},"layout":"R-R-G-B-R-G","linked":6}
+  [type explicit]
+    Sockets cannot be modified
+  [type explicit; tags Gem]
+    +# to Level of Socketed Gems worded "# to Level of Socketed Gems" = 2
+  [type explicit; tags Defences]
+    #% increased Global Defences = 100
+  [type explicit]
+    You can only Socket Corrupted Gems in this item
+  [type explicit]
+    Iron Reflexes
+
+== unique-three-step-assault.txt
+Unique · Boots · Three-step Assault · on Shagreen Boots
+  armourES: 46
+  armourEV: 236
+  basePercentile: 100
+  dustEquivalent: 10476
+  itemLevel: 81
+  requiredLevel: 55
+  sockets: {"white":0,"colours":{"r":0,"g":2,"b":1,"w":0},"layout":"G-B G"}
+
+== unique-watchers-eye.txt
+Unique · Jewel · Watcher's Eye · on Prismatic Jewel
+  dustEquivalent: 5000
+  itemLevel: 86
+  [type explicit; tags Defences, Energy Shield]
+    #% increased maximum Energy Shield = 5 (4 to 6)
+  [type explicit; tags Life]
+    #% increased maximum Life = 5 (4 to 6)
+  [type explicit; tags Mana]
+    #% increased maximum Mana = 5 (4 to 6)
+  [type explicit; tags Aura]
+    Gain #% of Physical Damage as Extra Lightning Damage while affected by Wrath = 15 (10 to 15)
+
+== unique-will-of-uul-netol.txt
+Unique · Ring · The Will of Uul-Netol · on Organic Ring
+  dustEquivalent: 9405
+  itemLevel: 83
+  requiredLevel: 42
+
+== viscera-ghostly-claw.txt
+Normal · Viscera · Ghostly Claw
+  itemLevel: 56
+  visceraSlot: "Upper Limb"
+  [type implicit]
+    #% chance to gain Elusive on Kill = 9 (8 to 12)
+
+== viscera-greater-skeletal-leg.txt
+Normal · Viscera · Skeletal Warrior's Leg
+  itemLevel: 78
+  requiredLevel: 54
+  visceraSlot: "Lower Limb"
+  [type implicit]
+    You and Allies within 5 metres deal # to # additional Cold Damage = 62.5 pair 50 and 75
+
+== viscera-lesser-skeletal-leg.txt
+Normal · Viscera · Skeletal Warrior's Leg
+  itemLevel: 8
+  visceraSlot: "Lower Limb"
+
+== viscera-mavens-orrery.txt
+Normal · Viscera · Maven's Orrery
+  itemLevel: 84
+  visceraSlot: "Torso"
+  [type implicit]
+    Nearby Enemies are Scorched
+
+== viscera-molten-core.txt
+Normal · Viscera · Molten Core
+  itemLevel: 83
+  visceraSlot: "Torso"
+  [type implicit]
+    +#% to Fire Resistance worded "#% to Fire Resistance" = 26 (22 to 28)

@@ -165,8 +165,6 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   if (c) {
     const f = c.filter
     if (!f) return
-    // Taken off by "Remove from item": a click puts it back, as on its row.
-    if (f.removedMod && actions) { actions.restoreMod(f); return }
     // Ctrl + Click and Alt + Click, as on any line.
     if (e.ctrlKey && actions) {
       notePick(f)
@@ -268,7 +266,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 50%; }
 .noArt { font-size: var(--w-fs-sm); color: var(--w-mod-enchant); }
-/* An excluded rune line (right-click Exclude it): the "not" colours, struck through. */
+/* An excluded rune line (right-click Leave it out): the "not" colours, struck through. */
 .not, .not:hover { color: var(--w-bad-fg); border-color: var(--w-bad-line); background: var(--w-bad-ground); }
 .notWord { font: 600 var(--w-fs-xs) var(--w-small); }
 .struck { text-decoration: line-through; }

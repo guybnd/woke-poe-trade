@@ -15,7 +15,7 @@ import type { StatFilter } from '@/web/price-check/filters/interfaces'
 export const SWEPT = 'w-paint-swept'
 const ROW = '[data-stat-row]'
 // Presses on these keep their own meaning: typing, the tier toggle, chips.
-const OWN = 'input, select, textarea, .w-poe-tier-open, [data-catalyst-tag], [data-clear-nums], .w-poe-chip, .w-poe-qtag'
+const OWN = 'input, select, textarea, [data-catalyst-tag], [data-clear-nums], .w-poe-chip, .w-poe-qtag'
 
 /** The rows a sweep covers: from the first to the current, in list order. */
 export function sweptRange<T> (order: T[], from: T, to: T): T[] {
@@ -25,10 +25,9 @@ export function sweptRange<T> (order: T[], from: T, to: T): T[] {
   return order.slice(Math.min(a, b), Math.max(a, b) + 1)
 }
 
-/** Whether a row can be painted: a stat filter that isn't a mod taken off
- *  (FiltersBlock leaves out hybrid lines and open totals before this). */
+/** Whether a row can be painted: any stat filter. */
 export function paintable (f: StatFilter | undefined): f is StatFilter {
-  return !!f && !f.removedMod
+  return !!f
 }
 
 export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: number) => StatFilter | undefined) {
@@ -80,7 +79,7 @@ export function usePaintTick (root: Ref<HTMLElement | null>, filterOf: (i: numbe
     from = to = null
     mark()
     if (range.length < 2) return
-    // Each row as its own click would: a total, a group or a split keeps its rules.
+    // Each row as its own click would: a total or a group keeps its rules.
     for (const el of range) {
       const f = filterAt(el)
       if (!paintable(f) || f.disabled === !value) continue

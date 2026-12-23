@@ -11,13 +11,13 @@
         <WButton size="sm" variant="ghost" icon="fas fa-plus" title="Make a rule from any conditions, ahead of everything else" @click="newOwnRule">New rule</WButton>
       </div>
       <WEmpty v-if="!config.rules.length" icon="fas fa-sliders-h">No rules of your own yet. Make one to show, hide or restyle anything by its conditions.</WEmpty>
-      <button v-for="r in config.rules" :key="r.id" type="button" class="w-focusable" :class="[$style.row, { [$style.active]: r.id === editingId, [$style.off]: !r.on || ruleProblem(r, ruleNames) }]"
+      <button v-for="r in config.rules" :key="r.id" type="button" class="w-focusable" :class="[$style.row, { [$style.active]: r.id === editingId, [$style.off]: !r.on || ruleProblem(r, ruleNames, kinds) }]"
         data-no-item-tip="a rule's name, not an item" @click="editingId = r.id" @contextmenu="ruleMenu($event, r)">
         <span :class="$style.name" :title="r.name">{{ r.name }}</span>
         <LabelPreview :text="r.conditions.find(c => c.key === 'BaseType')?.values[0] ?? r.name" :style-override="r.patch" :visibility="r.visibility" style="max-width: 100%; overflow: hidden;" />
         <span class="w-trunc text-xs w-dim">
-          <span v-if="ruleProblem(r, ruleNames)" style="color: var(--w-warn);">{{ ruleProblem(r, ruleNames) }}</span>
-          <template v-else>{{ r.on ? '' : 'off · ' }}{{ ruleSummary(r) }}</template>
+          <span v-if="ruleProblem(r, ruleNames, kinds)" style="color: var(--w-warn);">{{ ruleProblem(r, ruleNames, kinds) }}</span>
+          <template v-else>{{ r.on ? '' : 'off · ' }}{{ ruleSummary(r, kinds) }}</template>
         </span>
       </button>
     </div>
@@ -33,7 +33,7 @@ import { computed, ref } from 'vue'
 import { WButton, WEmpty, openMenu, toast } from '../ui'
 import LabelPreview from './LabelPreview.vue'
 import RuleBuilder from './RuleBuilder.vue'
-import { nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
+import { gameKinds, nameCheck, newRule, ruleProblem, ruleSummary } from './rules'
 import type { OwnRule } from './rules'
 import { nextEditId } from './edits'
 import type { LootFilterStore } from './store'
@@ -44,6 +44,7 @@ const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>(
 const editingId = ref<number | null>(props.config.rules[0]?.id ?? null)
 const editing = computed(() => props.config.rules.find(r => r.id === editingId.value) ?? null)
 const ruleNames = computed(() => nameCheck(props.store.doc.value))
+const kinds = gameKinds()
 
 function newOwnRule () {
   const rule = newRule(nextEditId(), props.config.rules.length + 1)

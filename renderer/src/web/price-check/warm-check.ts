@@ -159,7 +159,7 @@ const GIVE_UP_MS = 1500
 export function warmParts (game: 'poe1' | 'poe2'): void {
   const parts: Array<Promise<unknown>> = [import('@/web/woke/price-insight/local-filter'), import('@/web/woke/loot-filter/loot-place'),
     import('@/web/woke/price-insight/InstantNinjaCard.vue'), import('@/web/woke/price-insight/NinjaVerdict.vue'), import('./trade/TradeBulk.vue')]
-  if (game === 'poe2') parts.push(import('@/web/woke/poe2/TierArt.vue'), import('@/web/woke/poe2/TierMark.vue'), import('@/web/woke/search/poe2/exchange-read'))
+  if (game === 'poe2') parts.push(import('@/web/woke/poe2/TierArt.vue'), import('@/web/woke/poe2/TierMark.vue'))
   Promise.all(parts).catch(() => {})
 }
 

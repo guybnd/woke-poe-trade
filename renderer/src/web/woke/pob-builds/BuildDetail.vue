@@ -77,7 +77,7 @@
           <template v-else>Level unknown: Campaign reads it from Client.txt.</template>
         </div>
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
-          :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
+          :gems="nextGems_" :gear="gearStep" @tree="emit('tree', $event)" />
         <!-- Two views of the build's gems: its skills with their supports, or the list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). -->
         <WSegmented v-if="hasGemList" :model-value="gemView" :options="gemViewOptions" @update:model-value="pickGemView" :class="$style.gemSwitch" data-goto-spot="gem-view" />
         <template v-if="gemView === 'skills' || !hasGemList">
@@ -88,19 +88,17 @@
             @click="toggleGemMarks"><i class="fas fa-user text-xs" /> Mine</WChip>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
-          <!-- PoE 2 with no item named: no row of its own, the pin sits on the skill line. -->
+          <!-- PoE 2 with no item named: no row of its own. -->
           <div v-if="!poe2 || g.label || g.slot" :class="$style.link">
             <!-- PoE 2 has no linked sockets: supports sit in the skill gem. -->
             <SocketDots v-if="!poe2" :colours="linkColours(g)" />
             <span v-if="linkItem(g)" :class="$style.linkItem" class="ml-auto text-xs whitespace-nowrap"
               data-item-tip @mouseenter="showTip($event, { kind: 'item', item: linkItem(g)! })" @mouseleave="hideTip">{{ g.label || slotLabel(g.slot) }}</span>
             <span v-else-if="g.label || g.slot" class="ml-auto w-faint text-xs whitespace-nowrap">{{ g.label || slotLabel(g.slot) }}</span>
-            <PinButton :class="$style.rowPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
           <!-- The skill(s), then its supports under it, each with its icon. -->
           <div :class="$style.skills">
             <GemName v-for="(x, j) in chain(g).skills" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
-            <PinButton v-if="poe2 && !g.label && !g.slot" :class="$style.rowPin" class="ml-auto" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
           <div v-if="chain(g).supports.length" :class="$style.supports">
             <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
@@ -153,7 +151,6 @@
 
         <template v-if="layout.main">
           <div :class="[$style.rowWrap, $style.main]">
-            <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, layout.main!.slot)" title="Pin this item: keep it on screen while you shop" />
             <GearRowHead :row="layout.main" main />
             <div :class="$style.chains">
               <GemChain v-for="(g, i) in layout.main.groups" :key="i" :group="g" />
@@ -164,7 +161,6 @@
         <template v-if="layout.loose.length">
           <div :class="$style.heading">{{ poe2 ? 'Skills' : "Gems PoB doesn't tie to an item" }}</div>
           <div v-for="(g, i) in layout.loose" :key="i" :class="$style.loose">
-            <PinButton :class="$style.cornerPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
             <div v-if="g === mainLink" class="w-accent text-xs">Main skill</div>
             <GemChain :group="g" />
           </div>
@@ -173,7 +169,6 @@
         <template v-if="layout.linked.length">
           <div :class="$style.heading">{{ layout.main || layout.loose.length ? 'Other links' : 'Gear' }}<template v-if="shownItemSet && itemSets.length > 1"> · {{ shownItemSet.title }}</template></div>
           <div v-for="r in layout.linked" :key="r.slot" :class="$style.rowWrap">
-            <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, r.slot)" title="Pin this item: keep it on screen while you shop" />
             <GearRowHead :row="r" />
             <div v-if="r.groups.length" :class="$style.chains">
               <GemChain v-for="(g, i) in r.groups" :key="i" :group="g" />
@@ -186,7 +181,6 @@
           <div :class="$style.plain">
             <div v-for="r in layout.plain" :key="r.slot" :class="$style.plainRow">
               <GearRowHead :row="r" small />
-              <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, r.slot)" title="Pin this item: keep it on screen while you shop" />
             </div>
           </div>
         </template>
@@ -277,13 +271,11 @@ import GemChain from './GemChain.vue'
 import GemName from './GemName.vue'
 import NextSection from './NextSection.vue'
 import SocketDots from './SocketDots.vue'
-import PinButton from '../pins/PinButton.vue'
-import { gemsPin, groupKey, nextPin, slotPin } from './build-pins'
 import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } from './gems'
 import type { NextGem } from './gems'
 import {
   RES_CAP, statCellsOf, allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
-  gearChange, gemChange, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
+  gearChange, gemChange, groupKey, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -301,7 +293,7 @@ const props = defineProps<{
   // The build file couldn't be read: the detail shows it with Try again.
   readError?: string
 }>()
-const emit = defineEmits<{ (e: 'close' | 'retry'): void, (e: 'tree' | 'compare' | 'tree-character', value: string): void }>()
+const emit = defineEmits<{ (e: 'close' | 'retry'): void, (e: 'tree' | 'tree-character', value: string): void }>()
 
 const build = useActiveBuild()
 const level = build.level
@@ -353,7 +345,6 @@ const wm = inject<WidgetManager>('wm')!
 function moreMenu (e: MouseEvent) {
   const name = charName.value
   openMenu(e, [
-    { label: 'Compare with another build', icon: 'fas fa-balance-scale', action: () => emit('compare', props.entry.relPath) },
     { label: 'Show file', icon: 'fas fa-folder-open', action: () => run(pobApi.show(props.config, props.entry.relPath)) },
     // PoE 1's jewels.
     ...(poe2
@@ -871,13 +862,7 @@ function run (p: Promise<unknown>) {
   min-width: 0;
   padding: 3px 0;
 }
-/* Pins show on the row under the mouse, or once pinned. */
-.cornerPin { position: absolute; top: 2px; right: 0; z-index: 1; }
-.plainRow { position: relative; min-width: 0; }
-.rowPin { flex: none; }
-.cornerPin:not([aria-pressed="true"]), .rowPin:not([aria-pressed="true"]) { opacity: 0; }
-.rowWrap:hover .cornerPin, .loose:hover .cornerPin, .plainRow:hover .cornerPin, .linkGroup:hover .rowPin,
-.cornerPin:focus-visible, .rowPin:focus-visible { opacity: 1; }
+.plainRow { min-width: 0; }
 .linkGroup {
   padding: 3px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
@@ -918,7 +903,6 @@ function run (p: Promise<unknown>) {
 .src { min-width: 0; }
 button.next:hover { border-color: var(--w-line-strong); }
 .rowWrap {
-  position: relative;
   padding: 4px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
@@ -939,7 +923,6 @@ button.next:hover { border-color: var(--w-line-strong); }
   min-width: 0;
 }
 .loose {
-  position: relative;
   padding: 4px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
 }

@@ -124,7 +124,7 @@ export function uniqueFacts (base: string, b: TipBase | undefined, level: number
   ].filter((p): p is string => !!p)
 }
 
-// Parser.ts's disenchant formula at item level 84, no quality or influence: x2500.
+// The item reader's dustValue at item level 84, no quality or influence: x2500.
 function dustAt84 (value: number): string {
   const dust = Math.floor(value * 2500)
   return dust >= 1000 ? `${Math.round(dust / 100) / 10}k` : String(dust)

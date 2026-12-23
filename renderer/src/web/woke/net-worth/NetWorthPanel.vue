@@ -359,12 +359,14 @@ import { basketLine, basketSentence, moveCaret, movePct, moveSize } from './bask
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
 import { activeGame } from '../game'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
 import type { RateWindow } from './play-time'
 import LedgerChart from './LedgerChart.vue'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import ItemTable from './ItemTable.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
@@ -435,17 +437,9 @@ watch(() => props.status?.league, () => { picked.value = false; picking.value = 
 
 // ---------- numbers ----------
 const fmt = (n: number) => formatAmount(n)
-// The chaos behind a divine figure, for hover titles.
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const unit = computed(() => divine.value ? 'd' : 'c')
-const toDiv = (chaos: number) => divine.value ? chaos / divine.value : chaos
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const signed = (n: number) => formatSigned(n, x => x >= 100 ? formatAmount(x) : x.toFixed(1))
+const { toDiv, div, unit, signed, inChaos } = useMoney(() => divine.value)
 const signedPct = (c: number) => formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-const tone = (n: number | null | undefined) => n == null || n === 0 ? '' : n > 0 ? 'w-up' : 'w-down'
+const tone = (n: number | null | undefined) => moneyTone(n)
 const duration = formatDuration
 const moveText = (m: PriceMove) => `${m.name} ${signedPct(m.change)} (${signed(toDiv(m.valueChaos))} ${unit.value})`
 const etaText = (days: number) => days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : days < 60 ? `${Math.round(days)} days` : `${Math.round(days / 30)} months`
@@ -787,7 +781,7 @@ const session = computed(() => {
   const ms = s.ms(now.value)
   const divVal = toDiv(sessionChaos.value)
   const tip = `Per hour, ${leftOutText(rateTime())}. ${RATE_TIME_WHERE}`
-  return { div: divVal, ms, maps: s.maps, perHour: ms >= 10 * 60_000 ? divVal / (ms / 3_600_000) : null, spent: sessionSpent.value, tip }
+  return { div: divVal, ms, maps: s.maps, perHour: ratePerHour(divVal, ms, MIN_RATE_MS), spent: sessionSpent.value, tip }
 })
 const gainAt = computed(() => new Map(gainsNow.value.map(g => [g.at, g])))
 // Every refresh's share of profit (spend.ts), worked out in time order.

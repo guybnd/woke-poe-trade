@@ -438,8 +438,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   display: grid;
   place-items: center;
   padding: 2px 0;
-  border-radius: var(--w-r-sm);
-  color: var(--w-dim);
   font-size: var(--w-fs-sm);
 }
 /* Each mechanic sits in a bag slot; the open one glows. */
@@ -449,8 +447,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   width: 36px;
   height: 36px;
   background: rgba(0, 0, 0, 0.35);
-  box-shadow: inset 0 0 0 1px var(--w-slot-edge, var(--w-line)), inset 0 0 8px #000;
-  border-radius: var(--w-r-sm);
 }
 .slot > i { font-size: var(--w-fs-lg); }
 /* Full names: the slot and the name on one row. */
@@ -475,17 +471,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   border-top: 1px solid var(--w-line);
 }
 .railToggle:hover { color: var(--w-fg); }
-.railBtn:hover { color: var(--w-fg); }
 .railBtn:hover .slot { box-shadow: inset 0 0 0 1px var(--w-line-strong), inset 0 0 8px #000; }
-.railOn { color: var(--w-accent); }
-.railOn .slot, .railOn:hover .slot {
-  background: color-mix(in srgb, var(--w-accent) 14%, rgba(0, 0, 0, 0.55));
-  box-shadow: inset 0 0 0 1px var(--w-accent), inset 0 0 10px #000, 0 0 6px color-mix(in srgb, var(--w-accent) 45%, transparent);
-}
 /* Your zone: a green dot on the slot's corner. */
 .dot { position: absolute; top: 3px; left: 31px; width: 7px; height: 7px; border-radius: 50%; background: var(--w-up); box-shadow: 0 0 4px var(--w-up); pointer-events: none; }
 .col { min-height: 0; }
-.col + .col { border-left: 1px solid var(--w-line); }
 /* The game look: the open mechanic sits in a bag slot; the bronze bars between columns are poe-content.css's. */
 :global([data-woke-art]) .col + .col { border-left: 0; }
 :global([data-woke-art]) .railBtn { border-radius: 0; color: #ab774c; font-family: var(--w-label); }
@@ -520,7 +509,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   display: grid;
   gap: 4px;
 }
-.tips li::marker { color: var(--w-accent); }
 
 .board {
   display: grid;

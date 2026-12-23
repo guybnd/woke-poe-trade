@@ -1,6 +1,5 @@
 // A gem gets the instant poe.ninja card by the item, as currency does
-// (WOKEPOET-916): its price, and in PoE 1 a clean gem's corruption targets
-// ("21/20 90c · 20/23 60c"). Nothing is searched until Space opens the window.
+// (WOKEPOET-916): its price. Nothing is searched until Space opens the window.
 import fs from 'fs'
 import path from 'path'
 import type { Page } from '@playwright/test'
@@ -32,9 +31,9 @@ Experience: 1/1
 --------
 Place into an item socket of the right colour to gain this skill. Right click to remove from a socket.`
 
-// Its real poe.ninja prices on 2026-11-16, and a 20/23c for the quality target.
+// Its real poe.ninja prices on 2026-11-16.
 const VERSIONS: Array<[string, number]> = [
-  ['21/23c', 155], ['21/20c', 90], ['21c', 30], ['20/20', 25], ['20/20c', 20], ['20/23c', 60], ['1/20', 10], ['1', 3]
+  ['21/23c', 155], ['21/20c', 90], ['21c', 30], ['20/20', 25], ['20/20c', 20], ['1/20', 10], ['1', 3]
 ]
 
 async function fakeMarket (page: Page, extra: Array<[string, string, number]> = []) {
@@ -66,7 +65,7 @@ async function fakeMarket (page: Page, extra: Array<[string, string, number]> = 
   return searches
 }
 
-test('PoE 1: a clean gem shows its price and corruption targets on the instant card, Space searches', async ({ overlay }) => {
+test('PoE 1: a clean gem shows its price on the instant card, Space searches', async ({ overlay }) => {
   const searches = await fakeMarket(overlay.page)
   await overlay.boot()
   await overlay.copyItem(GEM)
@@ -74,24 +73,9 @@ test('PoE 1: a clean gem shows its price and corruption targets on the instant c
   await expect(card).toBeVisible()
   await expect(card).toContainText('Eye of Winter of Transience')
   await expect(card.getByTestId('instant-ninja-price')).toContainText('25')
-  const chips = card.getByTestId('instant-ninja-gem-target')
-  await expect(chips).toHaveCount(2)
-  // The price with the game's chaos icon, not a letter c, in the app's gold (Guy, Dec 3).
-  await expect(chips.nth(0)).toHaveText(/^21\/20\s+90$/)
-  await expect(chips.nth(1)).toHaveText(/^20\/23\s+60$/)
-  await expect(chips.nth(0).locator('img[alt="c"]')).toHaveCount(1)
-  expect(await chips.nth(0).locator('b').evaluate(el => {
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--w-gold)'
-    document.body.append(probe)
-    const gold = getComputedStyle(probe).color
-    probe.remove()
-    return getComputedStyle(el).color === gold
-  })).toBe(true)
-  await expect(chips.nth(0)).toHaveAttribute('title', /Vaal Orb that adds a level/)
   await overlay.page.waitForTimeout(300)
   expect(searches).toHaveLength(0)
-  await overlay.snap('gem instant card targets')
+  await overlay.snap('gem instant card')
 
   // Space: the full price check, searched, as currency's card does.
   await overlay.page.keyboard.press('Space')
@@ -134,17 +118,16 @@ test('PoE 1: a 15/20 gem gets the window and its search, not the level 1 row on 
   await overlay.snap('gem 15-20 window')
 })
 
-test('PoE 1: a corrupted gem shows its own price and no targets', async ({ overlay }) => {
+test('PoE 1: a corrupted gem shows its own price', async ({ overlay }) => {
   await fakeMarket(overlay.page)
   await overlay.boot()
   await overlay.copyItem(`${GEM}\n--------\nCorrupted`)
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card).toBeVisible()
   await expect(card.getByTestId('instant-ninja-price')).toContainText('20')
-  await expect(card.getByTestId('instant-ninja-gem-targets')).toHaveCount(0)
 })
 
-test('PoE 2: a lineage support gets the instant card with no targets, Space searches trade2 for it', async ({ overlay }) => {
+test('PoE 2: a lineage support gets the instant card, Space searches trade2 for it', async ({ overlay }) => {
   const trade = await routePoe2(overlay)
   // poe.ninja's PoE 2 lineage supports, by name (as poe2-price-check-fixes.test.ts).
   const core = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-ninja', 'Currency.json'), 'utf8')).core
@@ -164,7 +147,6 @@ test('PoE 2: a lineage support gets the instant card with no targets, Space sear
   }).toPass({ timeout: 30_000 })
   await expect(card).toContainText("Ahn's Citadel")
   await expect(card.getByTestId('instant-ninja-price')).toBeVisible()
-  await expect(card.getByTestId('instant-ninja-gem-targets')).toHaveCount(0)
   // 1.0 took lineage supports off trade2's bulk exchange (it refuses their
   // tags): Space searches the gem's listings.
   // (A copy pressed before the prices were in may have searched already, and

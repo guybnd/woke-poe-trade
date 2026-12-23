@@ -6,7 +6,7 @@ import { loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Boss } from '../bosses'
 import type { Prices } from '../calc'
 import { buildPoe2Bosses, poe2ArenaIndex, poe2BossesHere } from './bosses'
-import { withoutRunicBases } from '@/web/woke/shared/price-row'
+import { cheapestRow, itemChaos, withoutRunicBases } from '@/web/woke/shared/price-row'
 
 export interface Poe2BossRuns {
   bosses: Boss[]
@@ -41,16 +41,11 @@ export interface Poe2PriceSource {
 export function poe2Prices (src: Poe2PriceSource): Prices {
   const seen = new Map<string, number | null>()
   const price = (name: string): number | null => {
-    if (name === 'Chaos Orb') return 1
     let chaos = seen.get(name)
     if (chaos === undefined) {
-      chaos = src.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
-      if (chaos == null) {
-        for (const r of withoutRunicBases(src.findPricesByName('UNIQUE', name))) {
-          if (r.chaos > 0 && (chaos == null || r.chaos < chaos)) chaos = r.chaos
-        }
-        chaos ??= src.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })?.chaos ?? null
-      }
+      chaos = itemChaos(src, name) ??
+        cheapestRow(withoutRunicBases(src.findPricesByName('UNIQUE', name)).filter(r => r.chaos > 0))?.chaos ??
+        src.findPriceByQuery({ ns: 'UNIQUE', name, variant: undefined })?.chaos ?? null
       seen.set(name, chaos)
     }
     return chaos

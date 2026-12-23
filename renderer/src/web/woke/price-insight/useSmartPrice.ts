@@ -9,7 +9,7 @@ import type { Insight } from './insight'
 import { buildBlend, headlinePrice } from './sources'
 import { priceLog, previousCheck, entriesFor } from './price-log'
 import { ninjaWeek, leagueSeries, mineSeries, lastDays, savedSeries, rangeForLeagueAge, HistoryPoint, HistoryRange } from './history'
-import { poepricesState, poepricesChaos, loadPoeprices, checkedFair } from './check-state'
+import { checkedFair } from './check-state'
 import { useLeagues } from '@/web/background/Leagues'
 import { isPoe2Data } from '@/assets/data'
 import type { SameDayLine } from './last-league'
@@ -50,10 +50,6 @@ export function useSmartPrice (
     }
   })
 
-  watch(item, (it) => { loadPoeprices(it) }, { immediate: true })
-  // No rate can mean another league than the one poeprices was asked about.
-  const poeprices = computed(() => divine.value == null ? null : poepricesChaos(poepricesState.value, item.value, divine.value))
-
   // Re-read when the log changes or a minute passes (the "before this
   // session" cut-off moves with time).
   const now = shallowRef(Date.now())
@@ -70,7 +66,6 @@ export function useSmartPrice (
   const blend = computed(() => buildBlend({
     insight: insight.value,
     ninja: ninjaInfo.value ? { chaos: ninjaInfo.value.chaos, gaps: ninjaInfo.value.gaps, fits: ninjaFits.value } : null,
-    poeprices: poeprices.value,
     mine: mine.value,
     now: now.value
   }))
@@ -229,7 +224,6 @@ export function useSmartPrice (
 
   return {
     ninjaInfo,
-    poeprices,
     blend,
     headline,
     week,

@@ -96,6 +96,7 @@ import { WPanel, WEmpty, WButton, WBanner, WSkeleton, WKbd, WInfo, gameIcon, toa
 import DockItem from '../dock/DockItem.vue'
 import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
+import { configTaken } from '../shared/apply-config'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
 import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices } from './notices'
@@ -108,8 +109,6 @@ import { useGoto } from '../tab-bar/goto'
 import { askLegend } from './legend-ask'
 import { askBaseExtra, askGearRanks, askGearScore, askRareLegend } from './gear-drag'
 import { useLootFilter } from './store'
-import { isValidEdit } from './edits'
-import { cleanEdit, setFilterApplier } from '../claude-link/suggestions'
 import { setRuleOpener } from './open-rule'
 import { pressedKeys, sortKeys } from './hotkey-match'
 import { itemFacts } from './item-facts'
@@ -152,8 +151,9 @@ if (props.config.lootFresh) {
 // Left over if the app closed while the sample card was open.
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
-// Settings can swap in a whole new config object; fill in any new fields.
-watch(() => props.config, (c) => normalizeLootFilterWidget(c))
+// Settings can bring in a whole new config; fill in any new fields, before
+// anything reads them.
+watch([() => props.config, configTaken], ([c]) => { normalizeLootFilterWidget(c) }, { flush: 'sync' })
 
 const store = useLootFilter(() => props.config)
 // Undo steps still waiting to be written go out before the app quits.
@@ -227,32 +227,6 @@ useGoto(props.config, 'woke-loot-filter', {
   editor: openEditor,
   spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'base-extra': () => { openEditor(); askBaseExtra() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'noapp-copy': () => { openEditor() }, 'price-review': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'price-log': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'gear-special': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-pin': lootSpot('cat:orbs:Regal Orb'), 'exceptional-uniques': lootSpot('cat:uniqplain:'), 'loot-chancing': lootSpot('chancing') }
 })
-
-// A change Claude suggested, applied from the Suggestions card: added like an
-// edit made here, kept only when the filter takes it, then saved.
-onUnmounted(setFilterApplier(async (raw) => {
-  const edit = { ...cleanEdit(raw), id: 0 }
-  if (!isValidEdit(edit)) throw new Error('The suggested change is not one the editor knows')
-  await ensureLoaded()
-  // Loading started elsewhere (store.loading) isn't ours to await: wait it out.
-  for (let i = 0; i < 100 && store.loading.value; i++) await new Promise(resolve => setTimeout(resolve, 100))
-  if (!store.doc.value) throw new Error('Set up the loot filter editor first')
-  // Saving writes every edit: never save half-done work of yours with it.
-  if (store.dirty.value) throw new Error('Save or undo your own loot filter changes first')
-  const failedBefore = new Set(store.failed.value.map(f => f.edit))
-  const undo = store.editWithUndo(edit)
-  const broke = store.failed.value.find(f => !failedBefore.has(f.edit))
-  if (broke) {
-    undo()
-    throw new Error(`Not applied: ${broke.message ?? 'it matches nothing in this filter'}`)
-  }
-  if (!await store.save()) {
-    const why = store.error.value
-    undo()
-    throw new Error(why || 'The filter did not save')
-  }
-  return { undo: () => { undo(); store.save().catch(() => {}) } }
-}))
 
 async function retry () {
   await store.listFiles()

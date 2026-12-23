@@ -32,7 +32,47 @@ export function pickRow<T extends PriceRowLike> (rows: readonly T[], variant?: s
     if (!plain || (r.type === 'Currency' && plain.type !== 'Currency')) plain = r
   }
   if (plain) return plain
-  return withoutRunicBases(rows).reduce((a, b) => b.chaos < a.chaos ? b : a)
+  return cheapestRow(withoutRunicBases(rows)) ?? null
+}
+
+// The cheapest row, the first of equals.
+export function cheapestRow<T extends { chaos: number }> (rows: readonly T[]): T | undefined {
+  return rows.reduce<T | undefined>((m, r) => !m || r.chaos < m.chaos ? r : m, undefined)
+}
+
+// The Market's saved rows by item name.
+export function rowsByName<T extends { name: string }> (items: Iterable<T>): Map<string, T[]> {
+  const out = new Map<string, T[]>()
+  for (const item of items) {
+    const list = out.get(item.name)
+    if (list) list.push(item)
+    else out.set(item.name, [item])
+  }
+  return out
+}
+
+// The cheapest row of each name. `nameOf`: the name a row counts for, null to
+// leave it out.
+export function cheapestByName<T extends { chaos: number }> (items: Iterable<T>, nameOf: (item: T) => string | null): Map<string, T> {
+  const out = new Map<string, T>()
+  for (const item of items) {
+    const name = nameOf(item)
+    if (name == null) continue
+    const seen = out.get(name)
+    if (!seen || item.chaos < seen.chaos) out.set(name, item)
+  }
+  return out
+}
+
+// poe.ninja's live chaos price for an item listed by its name alone (currency,
+// fragments, runes...), null with none. `ninja`: usePoeninja(). A Chaos Orb is
+// 1 by definition: PoE 2's row reads 0.9998.
+export function itemChaos (
+  ninja: { findPriceByQuery: (query: { ns: string, name: string, variant: undefined }) => { chaos: number } | null },
+  name: string
+): number | null {
+  if (name === 'Chaos Orb') return 1
+  return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
 }
 
 // One divine rate: live poe.ninja's, else the snapshot the window shows.

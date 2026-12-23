@@ -5,6 +5,7 @@
 //
 // They are rebuilt from the build on every load and save, before the user's
 // edits apply, so a restyle of a build rule in the editor sticks.
+import { act, cond, firstBlockAt, insertBlocks } from './filter-parts'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc, Visibility } from './parse'
 import type { GemColour } from '../pob-builds/gems'
 import { isPoe2Loot } from './loot-game'
@@ -60,9 +61,6 @@ export const CATEGORY_CLASSES: Record<string, string[]> = {
   'Two-Handed Sword': ['Two Hand Swords'],
   'Wand': ['Wands']
 }
-
-const cond = (key: string, op: string, values: string[]): FilterCondition => ({ key, op, count: null, values })
-const act = (key: string, ...args: Array<string | number>): FilterAction => ({ key, args: args.map(String) })
 
 function block (tier: string, label: string, buildName: string, visibility: Visibility, conditions: FilterCondition[], actions: FilterAction[]): FilterBlock {
   return {
@@ -223,12 +221,5 @@ export function buildRuleBlocks (input: BuildRuleInput, on: BuildRuleSwitches, g
 
 // Puts the blocks before the filter's first rule.
 export function insertBuildBlocks (doc: FilterDoc, blocks: FilterBlock[]): void {
-  if (!blocks.length) return
-  const first = doc.chunks.findIndex(c => c.kind === 'block')
-  const at = first < 0 ? doc.chunks.length : first
-  doc.chunks.splice(at, 0, ...blocks)
-  const firstBlock = doc.blocks[0]
-  blocks.forEach(b => { b.line = firstBlock?.line ?? 1 })
-  doc.blocks.unshift(...blocks)
-  doc.blocks.forEach((b, i) => { b.index = i })
+  insertBlocks(doc, firstBlockAt(doc), blocks)
 }

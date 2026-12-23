@@ -6,7 +6,7 @@ import type { EconomyGroup } from './economy'
 import { GRADE_LABEL, gradeItems } from './health'
 import type { PricedName } from './health'
 import { FOULBORN_PREFIX, UNIQUE_CLS } from './unique-classes'
-import type { CurrencyItem } from './currency-weights'
+import type { CurrencyItem } from './loot-item'
 import type { ItemTipRef } from '../ui'
 
 type Breakdown = (group: EconomyGroup, base: string) => PricedName[]

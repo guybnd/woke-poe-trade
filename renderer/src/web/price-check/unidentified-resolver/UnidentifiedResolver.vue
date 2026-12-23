@@ -46,7 +46,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, computed, ref, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { BaseType, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { ItemRarity, ParsedItem, makeIdentifiedUnique } from '@/parser'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'

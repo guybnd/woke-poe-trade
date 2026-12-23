@@ -8,6 +8,7 @@ import type { MapRecord } from '../../shared/map-history'
 import type { Lookup, LookupRow } from './types'
 import { isSkippedArea } from '../../shared/skip-areas'
 import { nightRateMs, playedMs } from '../../session-story/night-rate'
+import { MIN_NIGHT_RATE_MS, ratePerHour } from '../../shared/per-hour'
 import type { RateTime } from '../../shared/rate-time'
 import { gameIcon } from '../../ui/game-icons'
 import { NIGHT_ART } from '../../modules'
@@ -34,10 +35,10 @@ function rows (s: NightStory, time: RateTime): LookupRow[] {
   ]
   if (s.profitChaos != null) out.push({ label: 'Profit', value: signed(s.profitChaos, s.divine) })
   if (s.best) out.push({ label: 'Best drop', value: `${s.best.name} · ${formatChaos(s.best.chaos, s.divine)}`, item: { name: bestItem(s.best) } })
-  // The time the Per hour setting counts, as on the night card.
-  const hours = nightRateMs(s, time) / 3_600_000
   if (s.maps.length) out.push({ label: 'Average map', value: formatClock(s.mapMs / s.maps.length) })
-  if (hours >= 0.25 && s.maps.length) out.push({ label: 'Maps per hour', value: (s.maps.length / hours).toFixed(1) })
+  // The time the Per hour setting counts, as on the night card.
+  const mapsPerHour = ratePerHour(s.maps.length, nightRateMs(s, time), MIN_NIGHT_RATE_MS)
+  if (mapsPerHour) out.push({ label: 'Maps per hour', value: mapsPerHour.toFixed(1) })
   for (const l of s.levelUps ?? []) out.push({ label: s.levelUps!.length > 1 ? l.char : 'Level', value: `${l.from} → ${l.to}` })
   out.push({ label: 'Deaths', value: String(s.deathsAt.length) })
   for (const r of outOfMapsRows(s)) out.push({ label: r.label, value: formatDuration(r.ms) })

@@ -39,8 +39,6 @@ export interface AppPrefs {
   // and magic gear left out), so a new default reaches it; a non-empty list
   // in a file saved before this flag existed was a choice.
   poe2StashExcludeChosen: boolean
-  // The Claude link (claude-link/index.ts) listens on 127.0.0.1. Off by default.
-  claudeLink: boolean
   // Draw the overlay with the graphics card (needs a restart). Off by default
   // again since 22 Dec 2026: with the game holding the graphics card, every
   // GPU-drawn overlay frame waited ~31 ms to be shown (Guy's RTX 3090 at
@@ -70,7 +68,7 @@ export interface AppPrefs {
 type BoolKey = { [K in keyof AppPrefs]: AppPrefs[K] extends boolean ? K : never }[keyof AppPrefs]
 const BOOL_KEYS = (): BoolKey[] => (Object.keys(DEFAULTS) as Array<keyof AppPrefs>).filter((k): k is BoolKey => typeof DEFAULTS[k] === 'boolean')
 
-const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: true, stashReaderChosen: false, stashSignedIn: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, claudeLink: false, gpuDrawing: false, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
+const DEFAULTS: AppPrefs = { wizardShown: false, autoUpdate: true, updateWhilePlaying: false, crashPrompt: true, experimental: false, stashReader: true, stashReaderChosen: false, stashSignedIn: false, poe2StashSync: false, poe2StashExclude: ['nonunique'], poe2StashExcludeChosen: false, gpuDrawing: false, gpuDrawingChosen: false, alwaysAdmin: false, game: 'auto', gameChosen: false, lastGame: null }
 
 const file = () => path.join(app.getPath('userData'), 'apt-data', 'woke-app.json')
 

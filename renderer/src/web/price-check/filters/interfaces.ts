@@ -66,9 +66,7 @@ export interface ItemFilters {
   }
   foulborn?: {
     value: boolean
-    // woke: Foulborn copies only (the unique premiums' Foulborn chip). Unset, a
-    // Foulborn item's search takes plain copies too; its Foulborn mod narrows it.
-    only?: true
+    // woke: a Foulborn item's search takes plain copies too; its Foulborn mod narrows it.
   }
   vestigial?: {
     value: boolean
@@ -210,8 +208,6 @@ export interface FilterGroup {
 
 export interface StatFilter {
   group?: never
-  /** woke: taken off the item by the row menu's "Remove from item" (price-insight/remove-mod.ts): off, struck through, its slot searched as open. */
-  removedMod?: boolean
   tradeId: string[]
   statRef: string
   text: string

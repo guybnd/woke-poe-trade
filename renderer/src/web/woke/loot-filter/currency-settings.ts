@@ -9,7 +9,7 @@ import type { StylePatch } from './edits'
 
 export const CURRENCY_TYPE = 'woke->currency'
 
-// PoE 2's exceptional unique kinds (currency-weights.ts EXCEPTIONAL_KINDS has
+// PoE 2's exceptional unique kinds (exceptional-uniques.ts EXCEPTIONAL_KINDS has
 // their rules and built-in multipliers), and how far a multiplier goes.
 export const EXCEPTIONAL_IDS = ['twice', 'socket', 'q28', 'socketc', 'q25', 'q23', 'q21'] as const
 export type ExceptionalId = typeof EXCEPTIONAL_IDS[number]
@@ -109,10 +109,10 @@ export interface CurrencySettings {
   // The Chase uniques look, a CHASE_LOOKS id (unique-classes.ts); unset is
   // the default one (Guy 2026-11-28: a picker on the section's header).
   chaseLook?: string
-  // Special maps' style, a MAP_STYLES id (currency-weights.ts); unset is the
+  // Special maps' style, a MAP_STYLES id (loot-looks.ts); unset is the
   // tinted card (Guy 2026-11-28: a style picker in the maps category).
   mapLook?: 'tint' | 'dark' | 'edge'
-  // The palette, a PALETTES id (currency-weights.ts); unset is Classic
+  // The palette, a PALETTES id (loot-looks.ts); unset is Classic
   // (Guy 2026-11-29), 'vivid' the look before, each section its own colours.
   palette?: 'classic' | 'vivid'
   // Gold piles' sound (Guy 2026-11-30: a switch in the Gold section for all

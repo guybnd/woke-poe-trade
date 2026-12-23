@@ -8,7 +8,12 @@ export type LogEvent =
   // portal from the hideout, say) logs the same seed again.
   { kind: 'area', areaId: string, areaLevel: number, seed?: string } |
   { kind: 'zone', name: string } |
-  { kind: 'level', charName: string, className: string, level: number }
+  { kind: 'level', charName: string, className: string, level: number } |
+  // The game started again: its log's new section.
+  { kind: 'opening' } |
+  { kind: 'afk', on: boolean } |
+  // A character died, yours or a party member's.
+  { kind: 'death', charName: string }
 
 const AREA_RE = /Generating level (\d+) area "([^"]+)"(?: with seed (\d+))?/
 const ZONE_RE = /\] : You have entered (.+?)\.?$/
@@ -21,7 +26,27 @@ let reader: (line: string) => LogEvent | null = parsePoe1LogLine
 export function useLogReader (fn: ((line: string) => LogEvent | null) | null) { reader = fn ?? parsePoe1LogLine }
 
 export function parseLogLine (line: string): LogEvent | null {
-  return reader(line)
+  return reader(line) ?? parseSharedLine(line)
+}
+
+// Lines both games write the same way.
+function parseSharedLine (line: string): LogEvent | null {
+  if (isOpening(line)) return { kind: 'opening' }
+  const on = afkIn(line)
+  if (on != null) return { kind: 'afk', on }
+  const charName = slainName(line)
+  return charName != null ? { kind: 'death', charName } : null
+}
+
+export function isOpening (line: string): boolean {
+  return line.includes('***** LOG FILE OPENING *****')
+}
+
+// `: AFK mode is now ON. Autoreply "..."` / `: AFK mode is now OFF.`; null for any other line.
+const AFK_RE = /\] : AFK mode is now (ON|OFF)/
+export function afkIn (line: string): boolean | null {
+  const m = AFK_RE.exec(line)
+  return m ? m[1] === 'ON' : null
 }
 
 function parsePoe1LogLine (line: string): LogEvent | null {

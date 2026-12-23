@@ -24,7 +24,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'mods',
     title: 'Mod rows',
     target: '#price-window [data-tour="mods"]:has([data-pc-mod])',
-    text: ['Click a mod to switch it on or off. ', { kbd: 'Ctrl + Click' }, ' searches only that one. ', { kbd: 'Right-click' }, ' for its tiers and more.']
+    text: ['Click a mod to switch it on or off. ', { kbd: 'Ctrl + Click' }, ' searches only that one. ', { kbd: 'Right-click' }, ' to always tick it.']
   },
   {
     id: 'price',

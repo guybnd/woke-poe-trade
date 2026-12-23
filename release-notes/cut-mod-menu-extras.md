@@ -1,0 +1,1 @@
+- Price check: right-clicking a mod now shows three things: search only this mod, leave it out, and always tick it. Type the number you want in the mod's box instead of picking a tier. Totals no longer split into their mods; Mod details still lists what's behind each one.

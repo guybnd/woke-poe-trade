@@ -11,11 +11,8 @@ import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder,
 import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
-import { readStashTab } from './stash-read'
-import { StashWatch } from './stash-watch'
 import { TreeOverlay } from './tree-overlay'
 import { ATLAS_FIT, ATLAS_PICTURE_FIT } from './tree-fit'
-import { perfRecord } from './perf'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
 import type { GameLogWatcher } from '../host-files/GameLogWatcher'
 import { readGameLogTail } from './game-log-tail'
@@ -32,7 +29,6 @@ import { browsePath, openTextFile, pathStat, saveTextFile } from './settings-fil
 import { cachedLiveData, checkLiveData } from './live-data'
 import { initPersonal } from './personal'
 import { guessUnidArt, cursorInScreenPixels } from './unid-art'
-import { initClaudeLink } from './claude-link'
 import { userIssue } from './crash-reports'
 import { tradeTraffic } from './trade-traffic'
 import { tradeAllowance } from './trade-allowance'
@@ -144,20 +140,6 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     return { x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height }
   })
   registerWokeHandler('area-mods-read', async (args) => await readAreaMods(poeWindow, Number(args?.delayMs) || 0))
-  const stashWatch = new StashWatch(() => {
-    server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'stash-clear', data: null } })
-  })
-  registerWokeHandler('stash-read', async () => {
-    const { width, height } = poeWindow.bounds
-    if (!width || !height) return { found: false }
-    const t0 = performance.now()
-    const res = readStashTab(poeWindow.screenshot(), width, height)
-    perfRecord('Stash outlines: read', performance.now() - t0)
-    if (res.found) stashWatch.start()
-    return res
-  })
-  registerWokeHandler('stash-watch-stop', async () => { stashWatch.stop(); return null })
-
   // The trade allowance from the site's own replies (trade-allowance.ts):
   // price checks through the proxy and the PoE 2 stash sync, both games.
   tradeTraffic.listen((kind, status, headers, tag) => { tradeAllowance.record(kind, status, headers, { source: 'overlay', tool: tag.tool, category: tag.type }) })
@@ -210,23 +192,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   registerWokeHandler('personal-flag', async () => personal.state())
   registerWokeHandler('personal-set', async (args) => await personal.setOn(args?.on === true))
   registerWokeHandler('experimental-set', async (args) => {
-    const unlocked = args?.unlocked === true
-    if (!unlocked) await claudeLink.turnOff()
-    return await personal.setUnlocked(unlocked)
-  })
-
-  // The Claude link: read-only calls into the same handlers the overlay uses.
-  const claudeLink = initClaudeLink({
-    server,
-    logger,
-    register: registerWokeHandler,
-    op: async (op, args) => {
-      const handler = Object.prototype.hasOwnProperty.call(handlers, op)
-        ? handlers[op as WokeOp] as ((args: unknown) => Promise<unknown>) | undefined
-        : undefined
-      if (!handler) throw new Error(`Not available now: ${op}`)
-      return await handler(args)
-    }
+    return await personal.setUnlocked(args?.unlocked === true)
   })
 
   server.onEventAnyClient('CLIENT->MAIN::woke-request', ({ id, op, args }) => {

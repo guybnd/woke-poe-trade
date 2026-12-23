@@ -1,26 +1,24 @@
 /* The price check's "Tooltip lines" filter layout (Settings > Price check >
  * Filter layout): the filters drawn as the game's item tooltip, a 2x2 header
  * and number chips. Layout rules are under #price-window.w-poe. The look
- * (bronze, bevels, Fontin) comes from the theme's tokens (ui/theme.css), so
- * Hybrid and Native draw it in the game look and Modern and Classic in their
- * own. Buttons, segments, tabs, chips and fields are ui/controls.css's.
+ * (bronze, bevels, Fontin) comes from the tokens in ui/theme.css. Buttons, segments, tabs, chips and fields are ui/controls.css's.
  * Numbers stay in Inter (tabular), and ≈, which Fontin SC lacks, too. */
 
 /* The window's frame follows the theme, in either filter layout. */
-:root[data-woke-look="game"] #price-window {
+:root[data-woke-art] #price-window {
   border: 1px solid var(--w-frame);
   border-radius: var(--w-r-sm);
   box-shadow: var(--w-frame-shadow);
 }
 
 /* The title bar: dark header, gold fade line, the league centred in small caps between diamonds. */
-:root[data-woke-look="game"] #price-window [data-price-title] {
+:root[data-woke-art] #price-window [data-price-title] {
   position: relative;
   height: calc(28px * var(--w-text-scale, 1));
   background: var(--w-head-ground);
   color: var(--w-gold);
 }
-:root[data-woke-look="game"] #price-window [data-price-title]::after {
+:root[data-woke-art] #price-window [data-price-title]::after {
   content: "";
   position: absolute;
   left: 12px;
@@ -30,19 +28,19 @@
   pointer-events: none;
   background: var(--w-gold-fade);
 }
-:root[data-woke-look="game"] #price-window [data-price-title] > button,
-:root[data-woke-look="game"] #price-window [data-price-title] > * > button { color: var(--w-gold); background: none; }
-:root[data-woke-look="game"] #price-window [data-price-title] > button:hover,
-:root[data-woke-look="game"] #price-window [data-price-title] > * > button:hover { color: var(--w-gold-hi); background: none; }
+:root[data-woke-art] #price-window [data-price-title] > button,
+:root[data-woke-art] #price-window [data-price-title] > * > button { color: var(--w-gold); background: none; }
+:root[data-woke-art] #price-window [data-price-title] > button:hover,
+:root[data-woke-art] #price-window [data-price-title] > * > button:hover { color: var(--w-gold-hi); background: none; }
 /* The close button by name: an open popover appends itself to the bar, so :last-child moves. */
-:root[data-woke-look="game"] #price-window [data-price-title] > [data-price-close]:hover { color: var(--w-bad-fg); }
-:root[data-woke-look="game"] #price-window [data-price-title-text] {
+:root[data-woke-art] #price-window [data-price-title] > [data-price-close]:hover { color: var(--w-bad-fg); }
+:root[data-woke-art] #price-window [data-price-title-text] {
   font-family: var(--w-label);
   font-size: var(--w-fs-lg);
   letter-spacing: 0.04em;
 }
-:root[data-woke-look="game"] #price-window [data-price-title-text]::before,
-:root[data-woke-look="game"] #price-window [data-price-title-text]::after {
+:root[data-woke-art] #price-window [data-price-title-text]::before,
+:root[data-woke-art] #price-window [data-price-title-text]::after {
   content: "";
   display: inline-block;
   width: 5px;
@@ -273,27 +271,6 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-#price-window .w-poe-line.w-poe-dimmed .w-poe-line-text { opacity: .55; }
-#price-window .w-poe-line.w-poe-child { margin-left: 28px; }
-/* A local line's own mod name, after a split. */
-#price-window .w-poe-modname {
-  font-family: var(--w-small);
-  font-size: var(--w-fs-xs);
-  color: var(--w-faint);
-  white-space: nowrap;
-}
-/* A hybrid mod's lines, boxed together: clicking any searches the whole mod. */
-#price-window .w-poe-line.w-poe-hybrid {
-  margin-left: 28px;
-  border: 1px dashed var(--w-frame-hi);
-  border-top-style: none;
-  border-bottom-style: none;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--w-accent) 5%, transparent);
-}
-#price-window .w-poe-line.w-poe-hybrid-first { border-top-style: dashed; border-top-left-radius: var(--w-r-sm); border-top-right-radius: var(--w-r-sm); }
-#price-window .w-poe-line.w-poe-hybrid-last { border-bottom-style: dashed; border-bottom-left-radius: var(--w-r-sm); border-bottom-right-radius: var(--w-r-sm); }
-#price-window .w-poe-line.w-poe-hybrid .w-poe-modname { color: var(--w-gold); }
 
 /* ---- A picked row: the original row, PoE parts, wrapping text ---- */
 #price-window.w-poe .w-poe-row {
@@ -305,7 +282,6 @@
   box-shadow: var(--w-bevel-shadow);
   align-items: flex-start;
 }
-#price-window.w-poe .w-poe-row.w-poe-child { margin-left: 28px; padding-left: 0; border-style: solid; }
 #price-window.w-poe .w-poe-row > div > div:first-child,
 #price-window.w-poe .w-poe-row > div > div:first-child > div:first-child { align-items: flex-start; }
 #price-window.w-poe .w-poe-row .w-poe-tier { margin-top: 3px; }
@@ -391,17 +367,6 @@
 #price-window.w-poe .w-poe-row .w-poe-row-text { text-align: center; padding-right: 4px; }
 #price-window.w-poe .w-poe-row > div > div:first-child > div:last-child { grid-column: 3; justify-self: end; }
 
-/* A line with mods behind it opens from its tier (Guy's pick "tier opens it"). */
-#price-window.w-poe .w-poe-tier-open {
-  cursor: pointer;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-bottom: 1px dashed currentColor;
-  color: var(--w-dim);
-}
-#price-window.w-poe .w-poe-tier-open:hover { color: var(--w-gold-hi); }
-
 /* The bar over the listings in the window's own label font, not the web font; its count reads
    first and the rest steps back (Guy's compact pick A, Dec 12). */
 #price-window.w-poe .w-pc-toolbar,
@@ -418,16 +383,10 @@
    never moves or covers the list. Clicking the text unticks the row, as before. */
 #price-window.w-poe .w-poe-row .w-poe-more { margin-top: 3px; }
 
-/* woke: a mod taken off by the row menu's "Remove from item" (Guy, 2026-12-17): struck through,
-   faded; a click puts it back. */
-#price-window .w-mod-removed .w-poe-line-text,
-#price-window .w-mod-removed .w-pc-modtext { text-decoration: line-through; }
-#price-window .w-mod-removed { opacity: .5; }
-
 /* Ctrl held (ui/ctrl-held.ts): a mod line or picked row shows a lens, as Ctrl+click
-   searches that mod alone (WOKEPOET-1039). Our own drawing; the classic theme keeps zoom-in. */
+   searches that mod alone (WOKEPOET-1039). Our own drawing. */
 html.w-ctrl #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) { cursor: zoom-in !important; }
-html.w-ctrl:not([data-woke-theme="classic"]) #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) {
+html.w-ctrl[data-woke-art] #price-window :is(.w-poe-line, .w-poe-line *, .w-poe-row, .w-poe-row *):not(input) {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='12' cy='12' r='8' fill='%2315120e' fill-opacity='.55' stroke='%23e2c07a' stroke-width='2.6'/%3E%3Cpath d='M18 18 L28 28' stroke='%23e2c07a' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M8 12 h8 M12 8 v8' stroke='%23fff1c9' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 12 12, zoom-in !important;
 }
 

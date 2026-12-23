@@ -68,9 +68,6 @@
     </div>
     <ui-checkbox class="mb-4"
       v-model="activateStockFilter">{{ t(':select_stock') }}</ui-checkbox>
-    <!-- woke: poeprices.info is PoE 1 only, so no switch in PoE 2. -->
-    <ui-checkbox v-if="!poe2" class="mb-4"
-      v-model="requestPricePrediction">{{ t(':show_prediction') }} <span class="bg-gray-700 px-1 rounded">www.poeprices.info</span></ui-checkbox>
     <ui-checkbox class="mb-4"
       v-model="showCursor">{{ t(':cursor_pos') }}</ui-checkbox>
     <div class="border-2 rounded border-gray-700 mb-4">
@@ -155,7 +152,6 @@ export default defineComponent({
 
     return {
       t,
-      poe2,
       leagueId: poe2 ? computed<string | undefined>({ get: currentLeague, set: setLeague }) : configModelValue(() => props.config, 'leagueId'),
       customLeagueId: computed<string>({
         get: () => !leagues.list.value.some(league => league.id === currentLeague())
@@ -176,7 +172,6 @@ export default defineComponent({
       activateStockFilter: configModelValue(() => configWidget.value, 'activateStockFilter'),
       showCursor: configModelValue(() => configWidget.value, 'showCursor'),
       builtinBrowser: configModelValue(() => configWidget.value, 'builtinBrowser'),
-      requestPricePrediction: configModelValue(() => configWidget.value, 'requestPricePrediction'),
       collapseListings: configModelValue(() => configWidget.value, 'collapseListings'),
       hotkeyQuick: computed(() => configWidget.value.hotkey
         ? `${configWidget.value.hotkeyHold} + ${configWidget.value.hotkey}`
