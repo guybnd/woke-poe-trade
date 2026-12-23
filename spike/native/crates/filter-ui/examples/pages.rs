@@ -63,7 +63,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, a, None); w.draw(cx).clear(cx); down(w, cx, a); w.draw(cx).clear(cx);
             to(w, cx, b, Some(MouseButton::Left)); w.draw(cx).clear(cx); up(w, cx, b)
         }
-        Wheel(x, y, by) => { w.dispatch_event(PlatformInput::ScrollWheel(ScrollWheelEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }), cx); }
+        Wheel(x, y, by) => { w.dispatch_event(ScrollWheelEvent { position: at(x, y), delta: ScrollDelta::Pixels(point(px(0.), px(-by))), ..Default::default() }.to_platform_input(), cx); }
         Key(k) => { w.dispatch_keystroke(Keystroke::parse(k).unwrap(), cx); }
         Go(..) | Find(_) => {}
     }

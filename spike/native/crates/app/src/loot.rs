@@ -82,7 +82,7 @@ pub fn run(args: &[String]) {
         let (start, before) = (Instant::now(), memory());
         let full = size(px(ui::SIZE.0), px(ui::SIZE.1));
         let opening = cx.open_window(WindowOptions {
-            window_bounds: Some(WindowBounds::centered(full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
+            window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
             let editor = open(game, books, Default::default(), w, cx);
