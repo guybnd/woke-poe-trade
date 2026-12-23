@@ -27,13 +27,13 @@
 // step) follows the sticky steps as when review is off. "Review drops only"
 // (Guy's pick, 2026-12-15) lets rises follow them too: a rise only makes an
 // item show bigger.
-import type { CurrencyItem } from './currency-weights'
+import type { CurrencyItem } from './loot-item'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
 import { CRAFTED_CATS } from './crafted2'
 import { formatTimeOfDay } from '../ui/format'
 
-// The steps an item gets at a price (currency-weights.ts stacksFor), passed
+// The steps an item gets at a price (loot-steps.ts stacksFor), passed
 // in so this file stays out of that one's imports.
 export type StepsOf = (it: CurrencyItem, cfg: CurrencySettings) => ReadonlyArray<number | null>
 

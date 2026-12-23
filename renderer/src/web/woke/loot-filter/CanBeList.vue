@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import { lootToShown, lootUnit } from './loot-game'
 import { WIcon, WInfo, vItemTip } from '../ui'
-import { CSTEP_NAMES } from './currency-weights'
+import { CSTEP_NAMES } from './currency-settings'
 import type { CanBe } from './can-be'
 
 defineProps<{ rows: readonly CanBe[] }>()

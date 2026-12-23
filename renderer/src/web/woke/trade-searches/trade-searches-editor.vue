@@ -8,9 +8,7 @@
     </div>
     <w-toggle v-model="enableHotkeys" class="mb-2">Use each search's hotkey</w-toggle>
     <w-toggle v-model="followLeague" class="mb-2">Open searches in the league picked in price check settings, even if they were saved in an older league</w-toggle>
-    <dnd-container tag="div" class="flex flex-col gap-y-3"
-      v-model="entries" item-key="id"
-      handle="[data-qa=drag-handle]" :animation="200" :force-fallback="true">
+    <drag-list class="flex flex-col gap-y-3" v-model="entries">
       <template #item="{ element: entry }">
         <div class="grid gap-0.5 items-center" style="grid-template-columns: auto 1fr 1fr auto;">
           <button class="leading-none cursor-move w-btn-soft rounded-l w-6 h-6" data-qa="drag-handle">
@@ -36,7 +34,7 @@
           <w-hotkey-cell v-model="entry.hotkeyExternal" />
         </div>
       </template>
-    </dnd-container>
+    </drag-list>
     <div class="flex gap-x-2 mt-3">
       <button class="btn" style="min-width: 6rem;" @click="addEntry">Add</button>
       <button class="btn" @click="openExport">Export</button>
@@ -60,7 +58,7 @@
 <script lang="ts">
 import WToggle from '../ui/WToggle.vue'
 import { computed, defineComponent, shallowRef } from 'vue'
-import DndContainer from 'vuedraggable'
+import DragList from '@/web/ui/DragList.vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
@@ -74,7 +72,7 @@ import { AppConfig } from '@/web/Config'
 
 export default defineComponent({
   name: 'Trade searches',
-  components: { WToggle, DndContainer, WHotkeyCell, WInfo },
+  components: { WToggle, DragList, WHotkeyCell, WInfo },
   props: configProp<TradeSearchesWidget>(),
   setup (props) {
     // PoE 1's list, or PoE 2's own in PoE 2.

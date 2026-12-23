@@ -3,7 +3,7 @@
 // sends all of it with the listing. Pure functions.
 import { ModifierType } from '@/parser/modifiers'
 import { incrRoll } from '@/parser/advanced-mod-desc'
-import { linesToStatStrings, tryParseTranslation } from '@/parser/stat-translations'
+import { firstStatString, tryParseTranslation } from '@/parser/stat-translations'
 import { modDomain, modText, stripLinks, ListingItem, ListingMod } from './listing-tip'
 import { corruptionKey, eldritchKey, modSource, EldritchKey, ModSource } from './eldritch-listing'
 import { clusterSpotsFromText, notableOfLine, type ClusterSpot } from '../cluster-type/spots'
@@ -263,8 +263,8 @@ function signedValue (text: string, match: RegExpMatchArray): number {
 
 /** Whether a bigger number on this line is the worse roll, as with "-20% to all Resistances". */
 function biggerIsWorse (mod: Exclude<ListingMod, string>, text: string, spans: Span[]): boolean {
-  const line = linesToStatStrings(text.split('\n')).next()
-  const better = line.done ? undefined : tryParseTranslation(line.value, ModifierType.Explicit, undefined)?.stat.better
+  const line = firstStatString(text.split('\n'))
+  const better = line && tryParseTranslation(line, ModifierType.Explicit, undefined)?.stat.better
   // Numbers past zero are placed by their real sign, so only the stat's direction counts.
   if (spans.some(s => s.signed)) return better === -1
   const negative = (mod.mods ?? []).some(m => Number(m.magnitudes?.[0]?.min) < 0 || Number(m.magnitudes?.[0]?.max) < 0)

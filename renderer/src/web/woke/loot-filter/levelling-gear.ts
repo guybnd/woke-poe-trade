@@ -7,6 +7,7 @@
 // goes quiet at area 68 by itself. The filter can't read DPS or an item's
 // age, only its base's drop level, so "recent" means a base that starts
 // dropping within a few levels of the area, written per band of area levels.
+import { act as a, cond } from './filter-parts'
 import { tuning } from './tuning'
 import type { FilterAction, FilterBlock, FilterCondition } from './parse'
 import type { CStep, CurrencySettings } from './currency-settings'
@@ -24,8 +25,6 @@ export const LV_GEAR_TYPE = 'woke->levelling'
 
 type Mode = Pick<CurrencySettings, 'catMode'>
 const mode = (c: Mode) => c.catMode as Record<string, unknown>
-const cond = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) })
-const a = (key: string, ...args: Array<string | number>): FilterAction => ({ key, args: args.map(String) })
 
 // ---- the template ----
 

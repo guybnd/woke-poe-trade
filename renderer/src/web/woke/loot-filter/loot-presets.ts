@@ -3,9 +3,9 @@
 // is the Loot tab's: maps-only ones stop, the rest keep working while
 // levelling (area level under 68), so they never fight the Loot tab.
 import type { Presets } from './presets'
-import { PRESET_TYPE } from './presets'
+import { PRESET_TYPE } from './preset-rules'
 import type { FilterDoc } from './parse'
-import { recipeStep } from './currency-weights'
+import { recipeStep } from './loot-recipes'
 import { LINE_MAX, LINE_MIN } from './currency-settings'
 import type { CStep } from './currency-settings'
 import { inOrderOf, markOf, withMark } from './timeline'

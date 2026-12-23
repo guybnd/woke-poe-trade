@@ -4,24 +4,11 @@ import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
-import { splitJsonBlob, type PriceDatabase } from './price-blob'
+import { findRow, findRowByName, findVariants, splitJsonBlob, type DbQuery, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, priceUnit, setDivineRate, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
-import { isRunicBase } from '@/web/woke/shared/price-row'
 import { worthADivine } from '@/web/woke/ui/format'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
-
-interface NinjaDenseInfo {
-  chaos: number
-  graph: Array<number | null>
-  name: string
-  variant?: string
-  // woke: PoE 2 exchange rows only, divines traded (poe2/ninja.ts).
-  vol?: number
-  // woke: PoE 2, a new league's first week: a stand-in poe.ninja has no row
-  // for yet, the last league's day-one price or a NeverSink tier's (poe2/day1.ts).
-  est?: 'day1' | 'tier'
-}
 
 const RETRY_INTERVAL_MS = 4 * 60 * 1000
 const UPDATE_INTERVAL_MS = 31 * 60 * 1000
@@ -29,12 +16,6 @@ const INTEREST_SPAN_MS = 20 * 60 * 1000
 // woke: after a failure, price checks don't each download 1.7 MB again.
 const FAILED_RETRY_MS = 60 * 1000
 const STUCK_DOWNLOAD_MS = 2 * 60 * 1000
-
-interface DbQuery {
-  ns: string
-  name: string
-  variant: string | undefined
-}
 
 export interface CurrencyValue {
   min: number
@@ -161,58 +142,14 @@ export const usePoeninja = createGlobalState(() => {
   }
 
   function findPriceByQuery (query: DbQuery) {
-    // NOTE: order of keys is important
-    const searchString = JSON.stringify({
-      name: query.name,
-      variant: query.variant,
-      chaos: 0
-    }).replace(':0}', ':')
-
-    for (const { ns, url, lines } of PRICES_DB) {
-      if (ns !== query.ns) continue
-
-      const startPos = lines.indexOf(searchString)
-      if (startPos === -1) continue
-      const endPos = lines.indexOf('}', startPos)
-
-      const info: NinjaDenseInfo = JSON.parse(lines.slice(startPos, endPos + 1))
-
-      return {
-        ...info,
-        // woke: poe.ninja's category slug (types.ts typeForSlug).
-        slug: url,
-        url: `https://poe.ninja/${isPoe2Data() ? 'poe2' : 'poe1'}/economy/${selectedLeagueToUrl()}/${url}/${denseInfoToDetailsId(info)}`
-      }
+    const found = findRow(PRICES_DB, query)
+    if (!found) return null
+    return {
+      ...found.info,
+      // woke: poe.ninja's category slug (types.ts typeForSlug).
+      slug: found.slug,
+      url: `https://poe.ninja/${isPoe2Data() ? 'poe2' : 'poe1'}/economy/${selectedLeagueToUrl()}/${found.slug}/${denseInfoToDetailsId(found.info)}`
     }
-    return null
-  }
-
-  // Any variant of an item (the first listed), for when only its name is known.
-  function findPriceByName (ns: string, name: string) {
-    const searchString = JSON.stringify({ name, variant: '' }).replace('""}', '"')
-    for (const { ns: rowNs, lines } of PRICES_DB) {
-      if (rowNs !== ns) continue
-      const startPos = lines.indexOf(searchString)
-      if (startPos === -1) continue
-      const info: NinjaDenseInfo = JSON.parse(lines.slice(startPos, lines.indexOf('}', startPos) + 1))
-      return info
-    }
-    return null
-  }
-
-  // woke: an item known only by name, as the loot filter's lists know it:
-  // its plain row (currency, cards, fragments, most PoE 1 uniques, all of
-  // PoE 2's exchange), else its first variant, never a PoE 2 unique's
-  // Runemastered or Runeforged copy while it has a row on its own base.
-  // findPriceByName above finds only rows with a variant.
-  function findRowByName (ns: string, name: string): NinjaDenseInfo | null {
-    // Most names asked are in no block of `ns`: one search each says so.
-    const any = `${JSON.stringify({ name }).slice(0, -1)},`
-    if (!PRICES_DB.some(({ ns: rowNs, lines }) => rowNs === ns && lines.includes(any))) return null
-    const plain = findPriceByQuery({ ns, name, variant: undefined })
-    if (plain) return plain
-    const rows = findPricesByName(ns, name)
-    return rows.find(r => !isRunicBase(r.variant)) ?? rows[0] ?? null
   }
 
   function autoCurrency (value: number | [number, number]): CurrencyValue {
@@ -268,22 +205,6 @@ export const usePoeninja = createGlobalState(() => {
     load(true)
   })
 
-  // woke: every variant of an item, for when only its name is known.
-  function findPricesByName (ns: string, name: string): NinjaDenseInfo[] {
-    const searchString = JSON.stringify({ name, variant: '' }).replace('""}', '"')
-    const out: NinjaDenseInfo[] = []
-    for (const { ns: rowNs, lines } of PRICES_DB) {
-      if (rowNs !== ns) continue
-      let at = lines.indexOf(searchString)
-      while (at !== -1) {
-        const end = lines.indexOf('}', at)
-        out.push(JSON.parse(lines.slice(at, end + 1)))
-        at = lines.indexOf(searchString, end)
-      }
-    }
-    return out
-  }
-
   return {
     xchgRate: readonly(xchgRate),
     // woke: PoE 2's Exalted Orb in chaos (small-unit.ts); unset in PoE 1.
@@ -293,9 +214,8 @@ export const usePoeninja = createGlobalState(() => {
     updatedAt: readonly(updatedAt),
     isLoading: readonly(isLoading),
     findPriceByQuery,
-    findPriceByName,
-    findPricesByName,
-    findRowByName,
+    findPricesByName: (ns: string, name: string) => findVariants(PRICES_DB, ns, name),
+    findRowByName: (ns: string, name: string) => findRowByName(PRICES_DB, ns, name),
     autoCurrency,
     queuePricesFetch,
     initialLoading: () => isLoading.value && !PRICES_DB.length

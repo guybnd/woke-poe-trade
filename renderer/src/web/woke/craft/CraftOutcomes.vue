@@ -5,10 +5,10 @@
     <div :class="[css.row, lit === o.id && css.hoverRow]" @click="isOpen && o.list && emit('toggle', o.id)" @mouseenter="emit('hover', o.id)" @mouseleave="emit('hover', null)">
       <span v-if="isOpen"><WFoldCaret v-if="o.list" :open="isOpen(o.id)" /></span>
       <span :class="[css.badge, css.chip]" :style="{ '--tone': OUTCOME_TONE[o.id] ?? 'var(--w-mod-corrupted)' }">{{ OUTCOME_WORD[o.id] ?? badge }}</span>
-      <span :class="css.rowText">{{ o.label }}<span v-if="isOpen && o.list" class="w-dim" :class="[css.small, $style.count]" data-craft-list-count>{{ o.list.length }} · each {{ pct(1 / o.list.length) }}</span></span>
+      <span :class="css.rowText">{{ o.label }}<span v-if="isOpen && o.list" class="w-dim" :class="[css.small, $style.count]" data-craft-list-count>{{ o.list.length }}<template v-if="!o.chances"> · each {{ pct(1 / o.list.length) }}</template></span></span>
     </div>
     <div v-if="o.list && isOpen?.(o.id)" :class="css.tiers" data-craft-vaal-list>
-      <div v-for="e in o.list" :key="e" :class="$style.vaalLine"><CraftText :text="e" /></div>
+      <div v-for="(e, n) in o.list" :key="e" :class="$style.vaalLine"><CraftText :text="e.replace(/\n/g, ' / ')" /><span v-if="o.chances" class="w-num w-dim"> {{ pct(o.chances[n]) }}</span></div>
     </div>
   </div>
 </template>

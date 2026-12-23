@@ -116,7 +116,7 @@ describe('rate limit penalties', () => {
   it('does not send a request that was queued when the penalty started', async () => {
     const slot = new RateLimiter(1, 0.05)
     RATE_LIMIT_RULES.FETCH.add(slot)
-    void slot.wait()
+    slot.take()
     const queued = requestResults('q', ['queued'], { accountName: '' })
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, new Headers({ 'retry-after': '30' }))
     await expect(queued).rejects.toThrow('Retry after 30 seconds')
@@ -144,7 +144,7 @@ describe('the PC clock moved an hour while the app runs', () => {
 
   it('a taken slot is waited for no longer than its window', async () => {
     const limiter = new RateLimiter(1, 10)
-    await limiter.wait()
+    limiter.take()
     vi.setSystemTime(Date.now() - 3_600_000)
     expect(RateLimiter.estimateTime(1, [limiter])).toBe(10_000)
   })
@@ -159,7 +159,7 @@ describe('a limiter replaced by the server\'s new limits while a request waits o
       const free = new RateLimiter(5, 10)
       const full = new RateLimiter(1, 0.05)
       const limits = new Set([free, full])
-      await full.wait()
+      full.take()
       const sent = RateLimiter.waitMulti(limits)
       const fresh = new RateLimiter(8, 10)
       limits.delete(free)
@@ -176,11 +176,11 @@ describe('a limiter replaced by the server\'s new limits while a request waits o
   it('a rule added beside the ones kept is waited for too, and counts the request', async () => {
     const full = new RateLimiter(1, 0.05)
     const limits = new Set([full])
-    await full.wait()
+    full.take()
     let sent = false
     const request = RateLimiter.waitMulti(limits).then(() => { sent = true })
     const added = new RateLimiter(1, 0.2)
-    await added.wait()
+    added.take()
     limits.add(added)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(sent).toBe(false)

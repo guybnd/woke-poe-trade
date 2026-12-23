@@ -1,230 +1,150 @@
-import { Stat, MercenaryBuild, stat } from '@/assets/data'
-import { ItemCategory, ParsedItem } from '@/parser'
-import { ModifierType, StatSource } from '@/parser/modifiers'
-import { findAndResolveByRef, metaNotFilter } from './utils'
+// Mercenary Warrants: a row for each skill, in a group with its support gems,
+// and a Not group with the skills the build can have but this one hasn't.
+import { stat, type MercenaryBuild, type Stat } from '@/assets/data'
+import { ItemCategory, type ParsedItem } from '@/parser'
+import { ModifierType, type StatSource } from '@/parser/modifiers'
+import { FilterTag, type FilterGroup, type FilterOrGroup, type StatFilter } from '../interfaces'
 import { propToFilter } from './item-property'
-import { FilterTag, FilterOrGroup, FilterGroup, StatFilter } from '../interfaces'
+import { findAndResolveByRef, metaNotFilter } from './utils'
 
-const BUILD_RULES = [{
-  build: 'Kineticist',
-  badSkills: [
-    stat('Kinetic Bolt')
-  ]
-}, {
-  build: 'Manyshot',
-  badSkills: [
-    stat('Icicle Rain')
-  ]
-}, {
-  build: 'Combatant',
-  badSkills: [
-    stat('Wild Strike'),
-    stat('Spectral Helix')
-  ]
-}]
-
-export function createMercenaryFilters (item: ParsedItem): FilterOrGroup[] {
-  const out: FilterOrGroup[] = []
-
-  const rules = BUILD_RULES.find(rule => rule.build === item.mercenaryBuild!.refName)
-  const mercenaryBuild = item.mercenaryBuild!.mercenaryBuild! as MercenaryBuild
-
-  for (let [skill, ...supports] of item.mercenarySkills!) {
-    const rawSupports = supports
-    supports = rawSupports.filter(support =>
-      !support.stat.mercenary!.syntheticFamily || support.stat.mercenary!.tier === 3)
-
-    const skillType = mercenaryBuild.skills.find(buildSkill =>
-      buildSkill.name === skill.stat.ref)!.type
-    const skillFilter = skillToFilter({
-      stat: skill.stat,
-      type: skillType,
-      disabled: true,
-      badSkills: rules?.badSkills
-    })
-
-    if (!supports.length) {
-      if (skillType === 'primary' && !rawSupports.length) {
-        skillFilter.hidden = 'filters.mercenary_primary_no_support'
-      }
-      out.push(skillFilter)
-      continue
-    }
-
-    const filterGroup: FilterGroup = {
-      group: 'mercenary',
-      expanded: false,
-      meta: skillFilter,
-      stats: []
-    }
-
-    supports.sort((a, b) => {
-      // bitwise AND changes tier 4 to 0, so it goes at the very end
-      return (b.stat.mercenary!.tier! & 0x3) - (a.stat.mercenary!.tier! & 0x3)
-    })
-
-    const possibleSupports = (skill.stat.mercenary!.supports ?? []).map<Stat[]>(familyName => {
-      const familyStat = findGemByRef(familyName)
-      if (familyStat.modFamily) {
-        return familyStat.modFamily.map(name => findGemByRef(name))
-      } else {
-        return [familyStat]
-      }
-    })
-
-    if (supports.length === 5 && possibleSupports.length) {
-      const tier3Count = supports.filter(support =>
-        support.stat.mercenary!.tier! >= 3 ||
-        support.stat.modFamily?.at(-1) === support.stat.ref).length
-      filterGroup.stats.push(propToFilter({
-        ref: '6-Link',
-        tradeId: 'item.mercenary_6link',
-        roll: { min: 0, max: 5, value: tier3Count },
-        sources: possibleSupports.map(family => encodeFamilyToSource(family)),
-        disabled: true
-      }, { filters: [], groups: [], item, searchInRange: 0, statsByType: [] }))
-    }
-
-    for (const support of supports) {
-      const tier = support.stat.mercenary!.tier!
-
-      let tradeId: StatFilter['tradeId']
-      if (!support.stat.modFamily || tier === 3) {
-        tradeId = support.stat.trade.ids[ModifierType.Pseudo]
-      } else {
-        tradeId = []
-        for (const ref of support.stat.modFamily) {
-          const familyStat = findGemByRef(ref)
-          if (familyStat.mercenary!.tier! >= tier) {
-            tradeId.push(...familyStat.trade.ids[ModifierType.Pseudo])
-          }
-        }
-      }
-
-      let canonStat = support.stat
-      if (support.stat.mercenary!.canonical) {
-        canonStat = findGemByRef(support.stat.mercenary!.canonical)
-      }
-
-      filterGroup.stats.push({
-        tradeId: tradeId,
-        statRef: canonStat.ref,
-        text: canonStat.matchers[0].string,
-        tag: FilterTag.MercenarySupport,
-        mercenary: {
-          tier: tier,
-          maxTier: (tier >= 3 || support.stat.modFamily?.at(-1) === support.stat.ref)
-        },
-        sources: [],
-        option: { value: SearchMode.Required },
-        disabled: true
-      })
-    }
-
-    if (supports.length === 5 && possibleSupports.length) {
-      for (const family of possibleSupports) {
-        const linked = family[0].mercenary!.canonical
-          ? rawSupports.some(support => support.stat.mercenary!.canonical === family[0].mercenary!.canonical)
-          : rawSupports.some(support => support.stat.ref === family[0].ref)
-        if (linked) continue
-
-        let canonStat = family[0]
-        if (family[0].mercenary!.canonical) {
-          canonStat = family.find(support => support.ref === family[0].mercenary!.canonical)!
-        }
-
-        filterGroup.stats.push({
-          tradeId: family.flatMap(support => support.trade.ids[ModifierType.Pseudo]),
-          statRef: canonStat.ref,
-          text: canonStat.matchers[0].string,
-          tag: FilterTag.MercenarySupport,
-          sources: [],
-          not: true,
-          disabled: true
-        })
-      }
-    }
-
-    out.push(filterGroup)
-  }
-
-  const notGroup: FilterGroup = {
-    group: 'not',
-    expanded: false,
-    meta: metaNotFilter({ disabled: true }),
-    stats: []
-  }
-  out.push(notGroup)
-
-  for (const buildSkill of mercenaryBuild.skills) {
-    if (item.mercenarySkills!.some(group =>
-      group[0].stat.ref === buildSkill.name)) continue
-
-    const filter = skillToFilter({
-      stat: findGemByRef(buildSkill.name),
-      type: buildSkill.type,
-      disabled: true,
-      badSkills: rules?.badSkills
-    })
-    if (filter.tag === FilterTag.Brick) {
-      filter.disabled = false
-    }
-    notGroup.stats.push(filter)
-  }
-
-  if (notGroup.stats.some(stat => !stat.disabled)) {
-    notGroup.meta.disabled = false
-  }
-
-  return out
-}
-
+/** How a ticked support is searched: "all but one of these" or "must have". */
 export enum SearchMode {
   Optional = 0,
   Required = 1
 }
 
-function findGemByRef (name: string): Stat {
-  return findAndResolveByRef(name, ModifierType.Pseudo, ItemCategory.MercenaryWarrant)
+/** Skills that make a warrant of the build worse. */
+const BAD_SKILLS: Record<string, string[]> = {
+  Combatant: [stat('Spectral Helix'), stat('Wild Strike')],
+  Kineticist: [stat('Kinetic Bolt')],
+  Manyshot: [stat('Icicle Rain')]
 }
 
-function encodeFamilyToSource (family: Stat[]): StatSource {
+const SKILL_TAGS = {
+  primary: FilterTag.MercenaryPrimary,
+  secondary: FilterTag.MercenarySecondary,
+  utility: FilterTag.MercenaryUtility
+}
+
+const FULL_LINK = 5
+
+type Gem = NonNullable<ParsedItem['mercenarySkills']>[number][number]
+
+const gem = (name: string) => findAndResolveByRef(name, ModifierType.Pseudo, ItemCategory.MercenaryWarrant)
+const idsOf = (gems: Stat[]) => gems.flatMap(({ trade }) => trade.ids[ModifierType.Pseudo])
+const tierOf = (gem: Stat) => gem.mercenary!.tier!
+/** The top tier: 3 and up, or the last of a family with fewer. */
+const isTop = (gem: Stat) => tierOf(gem) >= 3 || gem.modFamily?.at(-1) === gem.ref
+
+/** The tiers of each support the skill can have. */
+const familiesOf = (skill: Stat) => (skill.mercenary!.supports ?? []).map(name => {
+  const first = gem(name)
+  return first.modFamily?.map(gem) ?? [first]
+})
+
+export function createMercenaryFilters (item: ParsedItem): FilterOrGroup[] {
+  const { refName, mercenaryBuild } = item.mercenaryBuild!
+  const buildSkills = (mercenaryBuild as MercenaryBuild).skills
+  const badSkills = BAD_SKILLS[refName] ?? []
+  const skills = item.mercenarySkills!
+
+  const rows = skills.map(([{ stat: skill }, ...supports]) => {
+    const { type } = buildSkills.find(({ name }) => name === skill.ref)!
+    const row = skillRow(skill, type, badSkills)
+    if (type === 'primary' && !supports.length) row.hidden = 'filters.mercenary_primary_no_support'
+    return skillWithSupports(item, row, skill, supports)
+  })
+
+  const missing = buildSkills
+    .filter(({ name }) => !skills.some(([skill]) => skill.stat.ref === name))
+    .map(({ name, type }) => skillRow(gem(name), type, badSkills))
+  // A bad skill it hasn't got is worth asking for.
+  for (const row of missing) row.disabled = row.tag !== FilterTag.Brick
+
+  return [...rows, {
+    group: 'not',
+    expanded: false,
+    meta: metaNotFilter({ disabled: missing.every(row => row.disabled) }),
+    stats: missing
+  }]
+}
+
+function skillRow (skill: Stat, type: keyof typeof SKILL_TAGS, badSkills: string[]): StatFilter {
   return {
-    modifier: {
-      info: undefined!,
-      stats: family.map(stat => ({ stat: stat, translation: undefined! }))
-    },
-    stat: undefined!
-  }
-}
-
-export function decodeFamilyFromSource (source: StatSource): Stat[] {
-  return source.modifier.stats.map(stat => stat.stat)
-}
-
-type SkillType = MercenaryBuild['skills'][number]['type']
-
-function skillToFilter (opts: {
-  stat: Stat
-  type: SkillType
-  disabled: boolean
-  badSkills?: string[]
-}): StatFilter {
-  const filter: StatFilter = {
-    tradeId: opts.stat.trade.ids[ModifierType.Pseudo],
-    statRef: opts.stat.ref,
-    text: opts.stat.matchers[0].string,
-    tag: (opts.type === 'primary') ? FilterTag.MercenaryPrimary
-      : (opts.type === 'secondary') ? FilterTag.MercenarySecondary
-          : FilterTag.MercenaryUtility,
-    mercenary: { icon: opts.stat.mercenary!.icon },
+    tradeId: skill.trade.ids[ModifierType.Pseudo],
+    statRef: skill.ref,
+    text: skill.matchers[0].string,
+    tag: badSkills.includes(skill.ref) ? FilterTag.Brick : SKILL_TAGS[type],
+    mercenary: { icon: skill.mercenary!.icon },
     sources: [],
-    disabled: opts.disabled
+    disabled: true
   }
-
-  if (opts.badSkills?.includes(opts.stat.ref)) {
-    filter.tag = FilterTag.Brick
-  }
-
-  return filter
 }
+
+function skillWithSupports (item: ParsedItem, meta: StatFilter, skill: Stat, linked: Gem[]): FilterOrGroup {
+  // A support of a family the game doesn't name is only searched at its top tier.
+  const supports = linked.map(({ stat }) => stat).filter(gem => !gem.mercenary!.syntheticFamily || tierOf(gem) === 3)
+  if (!supports.length) return meta
+
+  // Best tier first, the ones above 3 (they come alone) last.
+  const place = (gem: Stat) => tierOf(gem) % 4
+  supports.sort((a, b) => place(b) - place(a))
+  const group: FilterGroup = { group: 'mercenary', expanded: false, meta, stats: supports.map(supportRow) }
+
+  const families = familiesOf(skill)
+  if (supports.length === FULL_LINK && families.length) {
+    group.stats.unshift(propToFilter({
+      ref: '6-Link',
+      tradeId: 'item.mercenary_6link',
+      roll: { min: 0, max: FULL_LINK, value: supports.filter(isTop).length },
+      sources: families.map(encodeFamilyToSource),
+      disabled: true
+    }, { filters: [], groups: [], item, searchInRange: 0, statsByType: [] }))
+    group.stats.push(...families.filter(family => !linked.some(({ stat }) => isOfFamily(stat, family))).map(unwantedRow))
+  }
+  return group
+}
+
+const isOfFamily = (gem: Stat, [first]: Stat[]) => first.mercenary!.canonical
+  ? gem.mercenary!.canonical === first.mercenary!.canonical
+  : gem.ref === first.ref
+
+/** A support it has, searched at its tier or better. */
+function supportRow (support: Stat): StatFilter {
+  const { canonical } = support.mercenary!
+  const tier = tierOf(support)
+  const named = canonical ? gem(canonical) : support
+  const asGood = tier === 3 ? undefined : support.modFamily?.map(gem).filter(other => tierOf(other) >= tier)
+  return {
+    tradeId: idsOf(asGood ?? [support]),
+    statRef: named.ref,
+    text: named.matchers[0].string,
+    tag: FilterTag.MercenarySupport,
+    mercenary: { tier, maxTier: isTop(support) },
+    sources: [],
+    option: { value: SearchMode.Required },
+    disabled: true
+  }
+}
+
+/** A support a 6-link could have in place of a better one: off until the player rules it out. */
+function unwantedRow (family: Stat[]): StatFilter {
+  const { canonical } = family[0].mercenary!
+  const named = canonical ? family.find(({ ref }) => ref === canonical)! : family[0]
+  return {
+    tradeId: idsOf(family),
+    statRef: named.ref,
+    text: named.matchers[0].string,
+    tag: FilterTag.MercenarySupport,
+    sources: [],
+    not: true,
+    disabled: true
+  }
+}
+
+// The 6-link row carries its skill's support families where other rows carry their mods.
+const encodeFamilyToSource = (family: Stat[]): StatSource => ({
+  modifier: { info: undefined!, stats: family.map(stat => ({ stat, translation: undefined! })) },
+  stat: undefined!
+})
+export const decodeFamilyFromSource = ({ modifier }: StatSource): Stat[] => modifier.stats.map(({ stat }) => stat)

@@ -167,7 +167,7 @@
 import { defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
 import { isWarmItem } from '@/web/price-check/warm-state'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
 import { failureReason } from '@/parser/Parser'
 import { uiTrace } from '../woke/app/ui-trace'

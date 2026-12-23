@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { poe2ConditionOk } from '@/web/woke/loot-filter/game-conditions'
 import { serializeFilter } from '@/web/woke/loot-filter/parse'
-import { PRESET_TYPE, speedBootsBlock } from '@/web/woke/loot-filter/presets'
+import { PRESET_TYPE, speedBootsBlock } from '@/web/woke/loot-filter/preset-rules'
 import type { Presets } from '@/web/woke/loot-filter/presets'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 

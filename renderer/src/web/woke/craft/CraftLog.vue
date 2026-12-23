@@ -51,6 +51,8 @@ const spent = computed(() => {
 <style module>
 .log { border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); background: rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; }
 .logHead { display: flex; align-items: center; gap: var(--w-s2); padding: var(--w-s1) var(--w-s2); cursor: pointer; font-family: var(--w-head); font-size: var(--w-fs-md); color: var(--w-gold, #d9b25a); }
+/* One line however long the last press is, so the essences under it stay put. */
+.logHead { min-height: 28px; }
 .logRow { display: flex; align-items: center; gap: var(--w-s2); padding: 2px var(--w-s2); font-size: var(--w-fs-sm); text-align: left; border-top: 1px solid rgba(255, 255, 255, 0.04); }
 .logRow:hover { background: rgba(255, 255, 255, 0.04); }
 .logOn { background: rgba(226, 187, 94, 0.1); }

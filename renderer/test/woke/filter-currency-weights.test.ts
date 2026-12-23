@@ -6,9 +6,15 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, ALL_CATEGORIES, applyCurrency, categoryOf, currencyItems, defaultCurrency, minStack, normalizeCurrency, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts, subgroupOf, currencyLook, currencyFullLook, levelOf, strictMult, scaled, tierGuess, withEdit, kindOf } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
-import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency, normalizeCurrency, normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
+import { ALL_CATEGORIES, categoryOf, subgroupOf, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems, tierGuess } from '@/web/woke/loot-filter/priced-rows'
+import { minStack, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import { currencyLook, currencyFullLook } from '@/web/woke/loot-filter/loot-looks'
+import { levelOf, strictMult, scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { withEdit } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { fullStack } from '@/web/woke/loot-filter/stack-sizes'
 import { neverSink } from '../helpers/neversink'
@@ -44,7 +50,11 @@ const pile = (name: string, stackSize: number, areaLevel = 83): ItemFacts => ({
 
 describe('currency weights', () => {
   it('reads full stack sizes from the game data', () => {
-    expect(fullStack('Chaos Orb')).toBe(10)
+    expect(fullStack('Chaos Orb')).toBe(20)
+    expect(fullStack('Deafening Essence of Greed')).toBe(10)
+    expect(fullStack('Bestiary Scarab of Duplicating')).toBe(20)
+    // The game no longer has it.
+    expect(fullStack('Timeless Karui Emblem')).toBe(1)
     expect(fullStack('Orb of Transmutation')).toBe(40)
     expect(fullStack('Orb of Scouring')).toBe(30)
     expect(fullStack('Not an item')).toBe(10)
@@ -131,7 +141,7 @@ describe('currency weights', () => {
   it('finds NeverSink currency with prices, guesses marked', () => {
     const items = currencyItems(parseFilter(SEMI), lookup)
     const by = new Map(items.map(i => [i.name, i]))
-    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 10 })
+    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 20 })
     expect(by.get('Orb of Annulment')?.est).toBe(true)
     expect(by.has('Deafening Essence of Greed')).toBe(true)
     // Splinters wait for the fragments step.

@@ -129,7 +129,7 @@
 <script lang="ts">
 import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
 import FilterGroup from './FilterGroup.vue'

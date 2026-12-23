@@ -3,7 +3,7 @@
 import { ITEM_BY_REF, ITEM_BY_TRANSLATED, STAT_BY_MATCH_STR_V2 } from '@/assets/data'
 import type { ItemCategory } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
-import { _resolveTranslation } from '@/parser/stat-translations'
+import { resolveStatGroup } from '@/parser/stat-translations'
 import { tradeUrl } from '../search/search'
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { foulKindQuery, statMatchTexts } from './unique-info'
@@ -16,7 +16,7 @@ function explicitId (text: string, category?: ItemCategory): string | null {
   for (const match of statMatchTexts(text)) {
     const found = STAT_BY_MATCH_STR_V2(match)
     if (!found) continue
-    const own = 'stats' in found && found.resolve.strat === 'select' && _resolveTranslation(found, { matchStr: match, modType: ModifierType.Explicit, itemCategory: category, roll: undefined })
+    const own = 'stats' in found && found.resolve.strat === 'select' && resolveStatGroup(found, { matchStr: match, modType: ModifierType.Explicit, itemCategory: category, roll: undefined })
     const stats = own ? [own] : 'stats' in found ? found.stats : [found]
     for (const stat of stats) {
       if (!stat.matchers.some(m => m.string === match || m.advanced === match)) continue

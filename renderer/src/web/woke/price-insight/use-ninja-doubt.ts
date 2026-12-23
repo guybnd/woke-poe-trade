@@ -6,8 +6,8 @@ import type { Ref } from 'vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePoeninja } from '@/web/background/Prices'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
-import { lastWokePrices } from '../market/hook'
-import { feedDays } from '../market/parse'
+import { itemChaos } from '../shared/price-row'
+import { loadedDays } from '../market/parse'
 import { typeForSlug, utcDate } from '../market/types'
 import { dailyHistory } from '../market/db'
 import { ninjaDoubt, categoryOfType, dailySeries } from './ninja-trust'
@@ -54,17 +54,16 @@ export function useNinjaDoubt (row: Ref<DoubtRow | null | undefined>) {
     const r = row.value
     // No slug: not a poe.ninja row (a Chaos Orb is 1c by definition, chaosOrbRow).
     if (!r || !r.slug || loading.value) return null
-    const loaded = lastWokePrices()
     const category = categoryOfType(r.slug ? typeForSlug(r.slug) : undefined)
     // A card priced over what its drop rate allows (shared/card-cap.ts).
     if (category === 'cards') {
-      const cap = cardCap(cardChance(r.name), ninja.findPriceByQuery({ ns: 'ITEM', name: STACKED_DECK, variant: undefined })?.chaos ?? null)
+      const cap = cardCap(cardChance(r.name), itemChaos(ninja, STACKED_DECK))
       if (cap != null && r.chaos > cap) return { kind: 'drop-rate' }
     }
     return ninjaDoubt({
       chaos: r.chaos,
       graph: r.graph,
-      days: loaded ? feedDays(loaded.chunks) : undefined,
+      days: loadedDays(),
       history: history.value,
       category,
       vol: r.vol,

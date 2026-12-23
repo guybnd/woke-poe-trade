@@ -2,8 +2,10 @@
 // every kind of edit, counts at the same price and starts its steps at the
 // same piles on the page as in the file, in both games.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, LootKind } from '@/web/woke/loot-filter/currency-weights'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { LootKind } from '@/web/woke/loot-filter/loot-sections'
 import type { ItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import { lootPage } from '@/web/woke/loot-filter/loot-page'
 import { BASES, rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'

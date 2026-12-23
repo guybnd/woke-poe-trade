@@ -9,8 +9,10 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { BUILD_RULE_TYPE, insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { addedBlock, describeCondition } from '@/web/woke/loot-filter/rules'
-import { applyPresetChanges, defaultPresets, normalizePresets, presetBlocks } from '@/web/woke/loot-filter/presets'
-import type { Presets, UniqueBreakdown } from '@/web/woke/loot-filter/presets'
+import { applyPresetChanges, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
+import type { Presets } from '@/web/woke/loot-filter/presets'
+import type { UniqueBreakdown } from '@/web/woke/loot-filter/preset-rules'
 import { neverSink } from '../helpers/neversink'
 
 function item (f: Partial<ItemFacts>): ItemFacts {

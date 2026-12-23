@@ -11,6 +11,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 // Detection loads with the first price check, not at startup.
 import { askOnce, inLane } from '../shared/on-demand'
+import { itemChaos } from '../shared/price-row'
 import type { SwapCandidate } from './detect'
 // The search code loads on the first swap search, not with the price check.
 import type { SwapMode, SwapSearchResult } from './search'
@@ -77,10 +78,7 @@ export function provideSwap (item: Ref<ParsedItem>, filters: Ref<ItemFilters>, s
   })
 
   function cost (cand: SwapCandidate, to: string): number | null {
-    return detectCode.value!.swapChaos(cand.family.cost(cand.from, to), name => {
-      const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
-      return found ? found.chaos : null
-    })
+    return detectCode.value!.swapChaos(cand.family.cost(cand.from, to), name => itemChaos(ninja, name))
   }
 
   function cheap (cand: SwapCandidate): boolean {

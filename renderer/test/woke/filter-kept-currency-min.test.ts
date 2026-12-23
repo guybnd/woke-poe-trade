@@ -5,8 +5,9 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 // PoE 2 prices below are written in exalts and given in chaos (the Loot tab

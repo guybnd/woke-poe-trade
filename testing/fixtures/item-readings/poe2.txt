@@ -1,0 +1,1150 @@
+== AnointedAmuletAdvanced.txt
+Normal · Amulet · Twisted Amulet
+  itemLevel: 75
+  [type enchant]
+    Allocates # worded "Allocates Touch of the Grave" = 7782
+  [type enchant]
+    Allocates # worded "Allocates Shattering Claws" = 30395
+  [type implicit]
+    # Prefix Modifier allowed = -1
+
+== ArmourHighValueRareItem.txt
+Rare · Body Armour · Soldier Cuirass
+  armourAR: 3075
+  isDesecrated: true
+  itemLevel: 80
+  quality: 20
+  requiredLevel: 65
+  runeMods: ["54% increased Armour, Evasion and Energy Shield"]
+  runeSockets: 3
+  [generation prefix; name Impenetrable; tier 1; type explicit; tags Defences]
+    #% increased Armour = 103 (101 to 110)
+  [generation prefix; name Hardened; tier 1; type explicit; tags Defences]
+    # to Armour = 70 (70 to 86)
+    #% increased Armour = 41 (39 to 42)
+  [generation prefix; name Unmoving; tier 2; type explicit; tags Defences]
+    # to Armour = 256 (226 to 256)
+  [generation suffix; name of the Titan; tier 1; type explicit; tags Attribute]
+    # to Strength = 32 (31 to 33)
+  [generation suffix; name of Allaying; tier 3; type explicit; tags Physical, Ailment]
+    #% increased Duration of Bleeding on You worded "#% reduced Duration of Bleeding on You" = -48 (-50 to -46)
+  [generation suffix; mechanic explicit-essence; name of the Essence; tier 1; type explicit]
+    Hits against you have #% reduced Critical Damage Bonus = 44 (40 to 50)
+  total explicit #% increased Armour: 103 + 41
+  total explicit # to Armour: 70 + 256
+
+== BowThreeAugments.txt
+Rare · Bow · Obliterator Bow
+  isCorrupted: true
+  isDesecrated: true
+  itemLevel: 80
+  quality: 20
+  requiredLevel: 78
+  runeMods: ["38% increased Physical Damage","Bow Attacks fire an additional Arrow"]
+  runeSockets: 3
+  weaponAS: 1.27
+  weaponCRIT: 8.45
+  weaponELEMENTAL: 69.5
+  weaponPHYSICAL: 411
+  [type implicit]
+    #% increased Projectile Range worded "#% reduced Projectile Range" = -50
+  [generation prefix; name Cruel; tier 3; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 151 (135 to 154)
+  [generation prefix; name Razor-sharp; origin desecrated; tier 3; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 30 (22 to 33) pair 21 and 39
+  [generation prefix; name Blasting; tier 3; type explicit; tags Damage, Elemental, Fire, Attack]
+    Adds # to # Fire Damage = 69.5 (60.5 to 78) pair 47 and 92
+  [generation suffix; name of Renown; tier 2; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 15 (14 to 16)
+  [generation suffix; name of the Vampire; tier 1; type explicit; tags Life, Physical, Attack]
+    Leeches #% of Physical Damage as Life = 9.6 (9 to 9.9)
+  [generation suffix; name of Calamity; origin crafted; tier 3; type explicit; tags Attack, Critical]
+    #% to Critical Hit Chance = 3.45 (3.11 to 3.8)
+
+== CharmQuality.txt
+Magic · Charm · Silver Charm
+  itemLevel: 80
+  quality: 14
+  requiredLevel: 37
+  [type implicit]
+    Used when you are affected by a Slow
+  [generation prefix; name Sprouting; tier 5; type explicit; tags Charm, Life]
+    Recover # Life when Used = 106 (96 to 130)
+  [generation suffix; name of the Bountiful; tier 3; type explicit]
+  not read [explicit]: "51(47-54)% increased Charges"
+
+== ControlledMetamorphosisAdvanced.txt
+Unique · Jewel · Controlled Metamorphosis · on Diamond
+  itemLevel: 81
+  requiredLevel: 20
+  [type explicit]
+    Only affects Passives in # Ring worded "Only affects Passives in Medium-Large Ring" = 5
+  [type explicit]
+    Passives in Radius can be Allocated without being connected to your tree
+  [type explicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    #% to all Elemental Resistances = -12 (-20 to -5)
+
+== CorruptedHelmetVaalAdvanced.txt
+Rare · Helmet · Fierce Greathelm
+  armourAR: 565
+  isCorrupted: true
+  itemLevel: 81
+  quality: 20
+  requiredLevel: 65
+  runeMods: ["+4 to Maximum Rage"]
+  runeSockets: 1
+  [mechanic corrupted; type enchant]
+    #% increased Attribute Requirements worded "#% reduced Attribute Requirements" = -19 (-20 to -10)
+  [generation prefix; name Fortified; tier 3; type explicit; tags Defences]
+    #% increased Armour = 81 (80 to 100)
+  [generation prefix; name Vigorous; tier 2; type explicit; tags Life]
+    # to maximum Life = 209 (180 to 220)
+
+== CorruptedLevelGem.txt
+Gem · Falling Thunder
+  gemLevel: 19
+  gemSockets: 2
+  isCorrupted: true
+  isTwiceCorrupted: true
+  quality: 18
+
+== DjinnBarya.txt
+Normal · MiscMapItem · Djinn Barya
+  areaLevel: 80
+  itemLevel: 80
+  trialCount: 4
+
+== ExceptionalShield.txt
+Normal · Shield · Vaal Tower Shield
+  armourAR: 244
+  armourBLOCK: 26
+  grantedSkills: ["Raise Shield"]
+  itemLevel: 80
+  requiredLevel: 75
+  runeSockets: 2
+
+== FracturedCraftedDagger.txt
+Rare · Dagger · Storm Dagger
+  isFractured: true
+  itemLevel: 81
+  requiredLevel: 77
+  runeSockets: 2
+  weaponAS: 2.18
+  weaponCRIT: 21.75
+  weaponELEMENTAL: 131
+  weaponPHYSICAL: 35
+  [type implicit]
+    Impales inflicted with this Weapon are Electrified
+  [generation prefix; name Vapourising; tier 1; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 116.5 (101.5 to 123) pair 12 and 221
+  [generation prefix; name Devastating; tier 1; type explicit; tags Damage, Elemental, Fire, Cold, Lightning]
+    #% increased Elemental Damage with Attacks = 91 (87 to 100)
+  [generation suffix; name of Calamity; origin crafted; tier 3; type fractured; tags Attack, Critical]
+    #% increased Critical Hit Chance = 45 (37 to 46)
+  [generation suffix; name of Celebration; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 28 (26 to 28)
+  [generation suffix; name of Ferocity; tier 2; type explicit; tags Damage, Attack, Critical]
+    #% to Critical Damage Bonus = 20 (20 to 22)
+
+== FracturedFireResBody.txt
+Rare · Body Armour · Vile Robe
+  armourES: 312
+  isFractured: true
+  itemLevel: 80
+  requiredLevel: 65
+  [generation prefix; name Fecund; tier 3; type explicit; tags Life]
+    # to maximum Life = 130 (120 to 149)
+  [generation prefix; name Unassailable; tier 3; type explicit; tags Defences, Energy Shield]
+    #% increased Energy Shield = 68 (65 to 78)
+  [generation suffix; name of the Magma; tier 2; type fractured; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 38 (36 to 40)
+  [generation suffix; name of the Ice; tier 4; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 27 (26 to 30)
+  [generation suffix; name of the Squall; tier 6; type explicit; tags Elemental, Lightning, Resistance]
+    #% to Lightning Resistance = 16 (16 to 20)
+
+== FracturedItem.txt
+Rare · Bow · Obliterator Bow
+  isFractured: true
+  itemLevel: 81
+  quality: 25
+  requiredLevel: 78
+  runeMods: ["36% increased Physical Damage"]
+  runeSockets: 2
+  weaponAS: 1.15
+  weaponCRIT: 9.4
+  weaponPHYSICAL: 543
+  [type implicit]
+    #% increased Projectile Range worded "#% reduced Projectile Range" = -50
+  [generation prefix; name Flaring; tier 1; type fractured; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 45.5 (35 to 52.5) pair 32 and 59
+  [generation prefix; name Bloodthirsty; tier 4; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 134 (110 to 134)
+  [generation prefix; name Champion's; tier 4; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 54 (45 to 54)
+    # to Accuracy Rating = 113 (98 to 123)
+  [generation suffix; mechanic explicit-essence; name of the Essence; type explicit; tags Speed]
+    #% chance to gain Onslaught on Killing Hits with this Weapon = 20 (20 to 25)
+  [generation suffix; mechanic explicit-essence; name of the Essence; type explicit; tags Attack]
+    # to Level of all Attack Skills = 3
+  [generation suffix; name of Ruin; tier 2; type explicit; tags Attack, Critical]
+    #% to Critical Hit Chance = 4.4 (3.81 to 4.4)
+  total explicit #% increased Physical Damage: 134 + 54
+
+== FracturedItemNoModMarked.txt
+Rare · Bow · Obliterator Bow
+  isFractured: true
+  itemLevel: 81
+  quality: 25
+  requiredLevel: 78
+  runeMods: ["36% increased Physical Damage"]
+  runeSockets: 2
+  weaponAS: 1.15
+  weaponCRIT: 9.4
+  weaponPHYSICAL: 543
+  [type implicit]
+    #% increased Projectile Range worded "#% reduced Projectile Range" = -50
+  [generation prefix; name Flaring; tier 1; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 45.5 (35 to 52.5) pair 32 and 59
+  [generation prefix; name Bloodthirsty; tier 4; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 134 (110 to 134)
+  [generation prefix; name Champion's; tier 4; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 54 (45 to 54)
+    # to Accuracy Rating = 113 (98 to 123)
+  [generation suffix; mechanic explicit-essence; name of the Essence; type explicit; tags Speed]
+    #% chance to gain Onslaught on Killing Hits with this Weapon = 20 (20 to 25)
+  [generation suffix; mechanic explicit-essence; name of the Essence; type explicit; tags Attack]
+    # to Level of all Attack Skills = 3
+  [generation suffix; name of Ruin; tier 2; type explicit; tags Attack, Critical]
+    #% to Critical Hit Chance = 4.4 (3.81 to 4.4)
+  total explicit #% increased Physical Damage: 134 + 54
+
+== HighDamageRareItem.txt
+Rare · Crossbow · Siege Crossbow
+  isDesecrated: true
+  isFractured: true
+  itemLevel: 82
+  quality: 29
+  requiredLevel: 79
+  runeMods: ["36% increased Physical Damage"]
+  runeSockets: 2
+  weaponAS: 2.07
+  weaponCRIT: 5
+  weaponPHYSICAL: 728.5
+  [type implicit]
+    Grenade Skills Fire an additional Projectile = 1
+  [generation prefix; name Merciless; tier 1; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 173 (170 to 179)
+  [generation prefix; name Dictator's; tier 1; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 78 (75 to 79)
+    # to Accuracy Rating = 175 (175 to 200)
+  [generation prefix; name Flaring; tier 1; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 74 (50 to 74.5) pair 54 and 94
+  [generation suffix; name of Infamy; type fractured; tags Attack, Speed]
+    #% increased Attack Speed = 25 (23 to 25)
+  [generation suffix; name of the Sniper; tier 1; type explicit]
+    # to Level of all Projectile Skills = 7
+  [generation suffix; name of Bursting; tier 1; type explicit; tags Attack]
+    Loads an additional bolt worded "Loads # additional bolts" = 2
+  total explicit #% increased Physical Damage: 173 + 78
+
+== HinekorasSight.txt
+Unique · Amulet · Hinekora's Sight · on Stellar Amulet
+  itemLevel: 80
+  requiredLevel: 24
+  [type implicit; tags Attribute]
+    # to all Attributes = 6 (5 to 7)
+  [type explicit; tags Attack]
+    # to Accuracy Rating = 607 (500 to 1000)
+  [type explicit; tags Defences, Evasion]
+    # to Evasion Rating = 738 (500 to 1000)
+  [type explicit; tags Attack, Critical]
+    Inevitable Attack Critical Hits
+
+== HunterPrefixBow.txt
+Rare · Bow · Rider Bow
+  itemLevel: 75
+  requiredLevel: 50
+  weaponAS: 1.49
+  weaponCRIT: 5
+  weaponPHYSICAL: 44.5
+  [type implicit]
+    #% increased Projectile Range worded "#% reduced Projectile Range" = -50
+  [generation prefix; name Hunter's; tier 2; type explicit; tags Attack]
+    # to Accuracy Rating = 300 (281 to 350)
+  [generation suffix; name of Infamy; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 24 (23 to 25)
+
+== InscribedUltimatum.txt
+Normal · MiscMapItem · Inscribed Ultimatum
+  areaLevel: 79
+  itemLevel: 79
+  trialCount: 10
+
+== ItemAllTheModifierTypes.txt
+Rare · Crossbow · Gemini Crossbow
+  grantedSkills: ["Level 18 Cackling Companions"]
+  isCorrupted: true
+  isDesecrated: true
+  isFractured: true
+  itemLevel: 80
+  quality: 20
+  requiredLevel: 78
+  runeMods: ["18% increased Physical Damage","Gain 30 Mana per enemy killed"]
+  runeSockets: 2
+  weaponAS: 1.89
+  weaponCRIT: 5
+  weaponELEMENTAL: 141.5
+  weaponPHYSICAL: 152.5
+  [mechanic corrupted; type enchant]
+    #% increased Elemental Damage with Attacks = 45
+  [type implicit; tags Attack]
+    Loads an additional bolt = 1
+  [generation prefix; name Electrocuting; tier 2; type fractured; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 141.5 (120 to 158) pair 10 and 273
+  [generation prefix; name Razor-sharp; tier 3; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 37.5 (31 to 47) pair 24 and 51
+  [generation prefix; name Overpowering; tier 2; type explicit; tags Damage, Elemental, Attack]
+    #% increased Elemental Damage with Attacks = 109 (100 to 119)
+  [generation suffix; name of the Drought; tier 1; type explicit; tags Mana, Physical, Attack]
+    Leeches #% of Physical Damage as Mana = 7.59 (7 to 7.9)
+  [generation suffix; name of Siphoning; origin desecrated; tier 3; type explicit; tags Mana]
+    Gain # Mana per enemy killed = 21 (21 to 27)
+  [generation suffix; name of Acclaim; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 18 (17 to 19)
+
+== LineageSupportGem-1.0.txt
+Gem · Silas' Hunger
+
+== LineageSupportGem.txt
+Gem · Ahn's Citadel
+  gemLevel: 1
+  requiredLevel: 65
+
+== Logbook.txt
+Rare · Expedition Logbook · Expedition Logbook
+  areaLevel: 79
+  itemLevel: 79
+  area
+  [type pseudo]
+    Has Logbook Faction: Knights of the Sun worded "Knights of the Sun"
+  area
+  [type pseudo]
+    Has Logbook Faction: Druids of the Broken Circle worded "Druids of the Broken Circle"
+
+== LogbookOcean.txt
+Currency · Expedition Logbook
+  stackSize: {"value":3,"max":10}
+
+== MagicItem.txt
+Magic · Two-Handed Mace · Temple Maul
+  itemLevel: 32
+  requiredLevel: 28
+  weaponAS: 1.2
+  weaponCRIT: 5
+  weaponELEMENTAL: 25.5
+  weaponPHYSICAL: 53.5
+  [generation prefix; name Crackling; tier 7; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 25.5 (23.5 to 35) pair 1 and 50
+  [generation suffix; name of the Brute; tier 8; type explicit; tags Attribute]
+    # to Strength = 8 (5 to 8)
+
+== MagicOmenSceptre.txt
+Magic · Sceptre · Omen Sceptre
+  grantedSkills: ["Level 9 Malice"]
+  itemLevel: 33
+  requiredLevel: 20
+  spirit: 100
+  [generation prefix; name Despot's; tier 3; type explicit; tags Minion, Gem]
+    # to Level of all Minion Skills = 2
+  [generation suffix; name of Excitement; tier 6; type explicit; tags Mana]
+    #% increased Mana Regeneration Rate = 10 (10 to 19)
+
+== MagicRelic.txt
+Magic · Sanctum Relic · Urn Relic
+  itemLevel: 81
+  requiredLevel: 45
+  [generation prefix; name Hallowed; tier 1; type explicit]
+    #% to Honour Resistance = 12
+  [generation suffix; name of the Pious; tier 2; type explicit]
+    #% increased Honour restored = 10
+
+== MagicRingLifeCast.txt
+Magic · Ring · Topaz Ring
+  itemLevel: 52
+  requiredLevel: 30
+  [type implicit; tags Elemental, Lightning, Resistance]
+    #% to Lightning Resistance = 21 (20 to 30)
+  [generation prefix; name Robust; tier 3; type explicit; tags Life]
+    # to maximum Life = 96 (80 to 99)
+  [generation suffix; name of Expertise; tier 3; type explicit; tags Caster, Speed]
+    #% increased Cast Speed = 16 (15 to 16)
+
+== MetaSkillGem.txt
+Gem · Mirage Archer
+  gemLevel: 14
+  gemSockets: 4
+
+== MoriorInvictus.txt
+Unique · Body Armour · Morior Invictus · on Grand Regalia
+  armourAR: 1077
+  armourES: 296
+  armourEV: 976
+  isCorrupted: true
+  itemLevel: 82
+  quality: 20
+  requiredLevel: 65
+  runeSockets: 4
+  [type explicit; tags Defences]
+    #% increased Armour, Evasion and Energy Shield = 393 (300 to 400)
+
+== NewExplicitTypeDefinitions.txt
+Rare · Amulet · Gold Amulet
+  isDesecrated: true
+  isFractured: true
+  itemLevel: 81
+  requiredLevel: 60
+  [type enchant]
+    Allocates # worded "Allocates Cooked" = 56776
+  [type implicit]
+    #% increased Rarity of Items found = 18 (12 to 20)
+  [generation prefix; name Lady's; tier 5; type explicit]
+    # to Spirit = 30 (30 to 33)
+  [generation prefix; name Gentian; tier 6; type explicit; tags Mana]
+    # to maximum Mana = 90 (90 to 104)
+  [generation prefix; name Incanter's; tier 1; type explicit; tags Damage, Caster]
+    #% increased Spell Damage = 29 (27 to 30)
+  [generation suffix; name of the Ice; tier 2; type fractured; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 37 (36 to 40)
+  [generation suffix; name of the Sorcerer; tier 1; type explicit; tags Caster, Gem]
+    # to Level of all Spell Skills = 3
+  [generation suffix; name of Amanamu; origin desecrated; tier 1; type explicit; tags Elemental, Fire, Chaos, Resistance]
+    #% to Fire and Chaos Resistances = 17 (13 to 17)
+
+== NormalItem.txt
+Normal · Helmet · Divine Crown
+  armourAR: 174
+  armourES: 60
+  itemLevel: 81
+  quality: 9
+  requiredLevel: 75
+
+== NormalShield.txt
+Normal · Shield · Polished Targe
+  armourAR: 71
+  armourBLOCK: 25
+  armourEV: 64
+  grantedSkills: ["Raise Shield"]
+  itemLevel: 54
+  requiredLevel: 54
+
+== PaleSovereignsDemand.txt
+Unique · Jewel · Pale Sovereign's Demand · on Diamond
+  itemLevel: 82
+  [type explicit]
+    Grants Lesser Assault Affinity
+  [type explicit]
+    Grants Moderate Crushing Affinity
+  [type explicit]
+    Grants Greater Assault Affinity
+
+== PrismOfBelief.txt
+Unique · Jewel · Prism of Belief · on Diamond
+  isCorrupted: true
+  itemLevel: 81
+  [type explicit]
+    # to Level of all # Skills worded "# to Level of all Shadow Extraction Skills" = 3 (1 to 3)
+
+== RareAmuletInstilled.txt
+Rare · Amulet · Gold Amulet
+  itemLevel: 82
+  [type enchant]
+    Allocates # worded "Allocates Efficient Killing" = 94
+  [type implicit]
+    #% increased Rarity of Items found = 16 (12 to 20)
+  [generation prefix; name Virile; tier 3; type explicit; tags Life]
+    # to maximum Life = 74 (70 to 84)
+  [generation suffix; name of the Furnace; tier 4; type explicit; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 31 (31 to 35)
+
+== RareBlazonCrestShield.txt
+Rare · Shield · Blazon Crest Shield
+  armourAR: 120
+  armourBLOCK: 25
+  armourES: 40
+  grantedSkills: ["Raise Shield"]
+  itemLevel: 80
+  requiredLevel: 60
+  runeSockets: 2
+
+== RareBuckler.txt
+Rare · Buckler · Ornate Buckler
+  armourBLOCK: 20
+  armourEV: 412
+  grantedSkills: ["Parry"]
+  itemLevel: 82
+  requiredLevel: 70
+  runeSockets: 1
+  [generation prefix; name Elegant; tier 1; type explicit; tags Defences, Evasion]
+    #% increased Evasion Rating = 120 (110 to 129)
+  [generation prefix; name Vigorous; tier 1; type explicit; tags Life]
+    # to maximum Life = 120 (110 to 124)
+  [generation suffix; name of the Ice; tier 2; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 34 (31 to 35)
+
+== RareBucklerRunicWard.txt
+Rare · Buckler · Ornate Buckler
+  armourBLOCK: 20
+  armourEV: 412
+  armourWARD: 36
+  grantedSkills: ["Parry"]
+  itemLevel: 82
+  requiredLevel: 70
+  runeSockets: 1
+  [generation prefix; name Elegant; tier 1; type explicit; tags Defences, Evasion]
+    #% increased Evasion Rating = 120 (110 to 129)
+  [generation prefix; name Vigorous; tier 1; type explicit; tags Life]
+    # to maximum Life = 120 (110 to 124)
+  [generation suffix; name of the Ice; tier 2; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 34 (31 to 35)
+
+== RareFlail.txt
+Rare · Flail · Great Flail
+  itemLevel: 80
+  requiredLevel: 60
+  weaponAS: 1.5
+  weaponCRIT: 5
+  weaponPHYSICAL: 95
+  [generation prefix; name Tyrannical; tier 2; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 160 (155 to 169)
+  [generation suffix; name of Celebration; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 26 (26 to 28)
+
+== RareFocus.txt
+Rare · Focus · Wreath Focus
+  armourES: 191
+  itemLevel: 82
+  quality: 20
+  requiredLevel: 65
+  runeSockets: 1
+  [generation prefix; name Unassailable; tier 1; type explicit; tags Defences, Energy Shield]
+    # to maximum Energy Shield = 75 (70 to 79)
+  [generation prefix; name Mystic; tier 2; type explicit; tags Damage, Caster]
+    #% increased Spell Damage = 99 (90 to 104)
+  [generation suffix; name of Finesse; tier 2; type explicit; tags Caster, Speed]
+    #% increased Cast Speed = 26 (25 to 28)
+  [generation suffix; name of the Kaleidoscope; tier 1; type explicit; tags Elemental, Resistance]
+    #% to all Elemental Resistances = 15 (14 to 16)
+
+== RareGoldenTarge.txt
+Rare · Shield · Golden Targe
+  armourAR: 120
+  armourBLOCK: 25
+  armourEV: 110
+  grantedSkills: ["Parry"]
+  itemLevel: 80
+  requiredLevel: 60
+  runeSockets: 2
+
+== RareGraspingMail.txt
+Rare · Body Armour · Grasping Mail
+  armourAR: 182
+  armourES: 50
+  armourEV: 165
+  itemLevel: 81
+  requiredLevel: 65
+
+== RareItem.txt
+Rare · Bow · Rider Bow
+  itemLevel: 80
+  requiredLevel: 51
+  weaponAS: 1.2
+  weaponCRIT: 5
+  weaponELEMENTAL: 86
+  weaponPHYSICAL: 48.5
+  [generation prefix; name Shocking; tier 4; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Adds # to # Lightning Damage = 43.5 (31.5 to 47) pair 5 and 82
+  [generation prefix; name Scorching; tier 5; type explicit; tags Damage, Elemental, Fire, Attack]
+    Adds # to # Fire Damage = 31.5 (25.5 to 38) pair 27 and 36
+  [generation prefix; name Icy; tier 8; type explicit; tags Damage, Elemental, Cold, Attack]
+    Adds # to # Cold Damage = 11 (8 to 12) pair 9 and 13
+  [generation suffix; name of Radiance; tier 1; type explicit; tags Attack]
+    # to Accuracy Rating = 57 (41 to 60)
+    #% increased Light Radius = 15
+
+== RareMap.txt
+Rare · Map · Waystone (Tier 14)
+  itemLevel: 80
+  mapTier: 14
+  waystone: {"revives":2,"packSize":34,"rareMonsters":28,"dropChance":75}
+  [generation prefix; name Shocking; tier 1; type explicit]
+    Area has patches of Shocked Ground
+  [generation prefix; name Painful; tier 1; type explicit]
+    #% increased Monster Damage = 28 (26 to 30)
+  [generation suffix; name of Splitting; tier 2; type explicit]
+    Monsters fire # additional Projectiles = 2
+  [generation suffix; name of Destruction; tier 1; type explicit]
+    Monsters have #% increased Critical Hit Chance = 293 (260 to 300)
+    Monsters have #% Critical Damage Bonus worded "#% to Monster Critical Damage Bonus" = 26 (26 to 30)
+
+== RareMapFakeAllProps.txt
+Rare · Map · Waystone (Tier 16)
+  isCorrupted: true
+  itemLevel: 79
+  mapTier: 16
+  waystone: {"revives":0,"packSize":20,"magicMonsters":30,"rareMonsters":71,"dropChance":90,"itemRarity":17,"monsterRarity":32,"effectiveness":45}
+  [generation prefix; name Painful; tier 1; type explicit]
+    #% increased Monster Damage = 30 (26 to 30)
+  [generation prefix; name Enduring; tier 1; type explicit]
+    Monsters are Armoured
+  [generation prefix; name Slowing; tier 1; type explicit]
+    Players are periodically Cursed with Temporal Chains
+  [generation suffix; name of the Unwavering; tier 1; type explicit]
+    Monsters have #% increased Ailment Threshold = 71 (70 to 79)
+    Monsters have #% increased Stun Threshold = 72 (70 to 79)
+  [generation suffix; name of Drought; tier 1; type explicit]
+    Players gain #% reduced Flask Charges = -33 (-35 to -30)
+  [generation suffix; name of Shattering; tier 1; type explicit]
+    Monsters Break Armour equal to #% of Physical Damage dealt = 36 (30 to 45)
+
+== RareRingResLife.txt
+Rare · Ring · Gold Ring
+  catalystKind: "Mana"
+  itemLevel: 81
+  quality: 18
+  requiredLevel: 60
+  [type implicit]
+    #% increased Rarity of Items found = 12 (6 to 15)
+  [generation prefix; name Bountiful; tier 2; type explicit; tags Life]
+    # to maximum Life = 94 (85 to 99)
+  [generation prefix; name Blue; tier 1; type explicit; tags Mana]
+    # to maximum Mana = 178 (165 to 179)
+  [generation suffix; name of the Volcano; tier 1; type explicit; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 37 (36 to 40)
+  [generation suffix; name of the Lightning; tier 2; type explicit; tags Elemental, Lightning, Resistance]
+    #% to Lightning Resistance = 33 (31 to 35)
+  [generation suffix; name of the Ice; tier 2; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 34 (31 to 35)
+
+== RareRubyInstilled.txt
+Rare · Jewel · Ruby
+  isDesecrated: true
+  isFractured: true
+  itemLevel: 80
+  [generation prefix; name Clashing; tier 1; type explicit; tags Damage, Attack]
+    #% increased Melee Damage = 9 (8 to 12)
+  [generation prefix; name Delirious; origin crafted; tier 1; type explicit]
+    #% increased Effect of Suffixes = 51 (40 to 60) unscalable
+  [generation suffix; name of Potency; rollIncr 51; tier 1; type fractured; tags Damage, Critical]
+    #% increased Critical Damage Bonus = 17 (12 to 18)
+  [generation suffix; name of the Abyss; origin desecrated; rollIncr 51; tier 1; type explicit; tags Attribute]
+    #% increased Strength = 2 (1 to 2)
+
+== RareRubyJewel.txt
+Rare · Jewel · Ruby
+  itemLevel: 80
+  [generation prefix; name Combat; tier 1; type explicit]
+    #% increased Attack Damage = 11 (8 to 12)
+  [generation prefix; name Armoured; tier 1; type explicit]
+    #% increased Armour = 15 (12 to 18)
+  [generation suffix; name of Potency; tier 1; type explicit]
+    #% increased Critical Damage Bonus = 16 (12 to 18)
+  [generation suffix; name of Haemophilia; tier 1; type explicit]
+    #% increased Bleeding Duration = 8 (6 to 9)
+
+== RareSpear.txt
+Rare · Spear · Spiked Spear
+  grantedSkills: ["Spear Throw"]
+  isCorrupted: true
+  itemLevel: 81
+  quality: 20
+  requiredLevel: 78
+  runeSockets: 2
+  weaponAS: 1.6
+  weaponCRIT: 6.5
+  weaponPHYSICAL: 187
+  [generation prefix; name Merciless; tier 1; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 177 (170 to 179)
+  [generation prefix; name Flaring; tier 2; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 44 (37 to 55.5) pair 30 and 58
+  [generation suffix; name of Infamy; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 24 (23 to 25)
+  [generation suffix; name of the Assassin; tier 1; type explicit; tags Attack, Critical]
+    #% to Critical Hit Chance = 4.8 (4.51 to 5)
+
+== RareStaffSanctified.txt
+Rare · Staff · Chiming Staff
+  grantedSkills: ["Level 18 Sigil of Power"]
+  isDesecrated: true
+  isSanctified: true
+  itemLevel: 82
+  requiredLevel: 64
+  runeMods: ["Forged by the Passion of Aldur"]
+  runeSockets: 2
+  [generation prefix; name Infernal; tier 2; type explicit; tags Damage, Elemental, Fire]
+    Gain #% of Damage as Extra Fire Damage = 63 (49 to 63) legacy
+  [generation prefix; name Glyphic; tier 2; type explicit; tags Damage, Caster]
+    #% increased Spell Damage = 171 (171 to 208) legacy
+  [generation prefix; name Smoldering; origin desecrated; tier 4; type explicit; tags Damage, Elemental, Fire]
+    #% increased Fire Damage = 128 (128 to 148) legacy
+  [generation suffix; name of Inferno; tier 1; type explicit; tags Elemental, Fire, Caster, Gem]
+    # to Level of all Fire Spell Skills = 8 (7 to 8) legacy
+  [generation suffix; name of Devouring; tier 2; type explicit; tags Mana]
+    Gain # Mana per enemy killed = 27 (27 to 35) legacy
+  [generation suffix; name of the Stars; origin crafted; type explicit]
+    #% increased Cast Speed = 52 (39 to 52) legacy
+    Gain #% of Elemental Damage as Extra Cold Damage = 17 (11 to 17) legacy
+
+== RareTalisman.txt
+Rare · Talisman · Familial Talisman
+  itemLevel: 82
+  quality: 20
+  requiredLevel: 70
+  runeSockets: 2
+  weaponAS: 1.15
+  weaponCRIT: 5
+  weaponPHYSICAL: 153.5
+  [generation prefix; name Tyrannical; tier 2; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 160 (155 to 169)
+  [generation suffix; name of the Hare; tier 1; type explicit; tags Attack, Speed]
+    #% increased Attack Speed = 12 (11 to 13)
+
+== RareTimeLostSapphire.txt
+Rare · Jewel · Time-Lost Sapphire
+  itemLevel: 43
+  [generation prefix; name Bestial; tier 1; type explicit]
+    Small Passive Skills in Radius also grant #% increased Damage while Shapeshifted = 2 (1 to 2)
+  [generation prefix; name Blasting; tier 1; type explicit]
+    Notable Passive Skills in Radius also grant #% increased Area of Effect = 2 (2 to 3)
+  [generation suffix; name of Potency; tier 1; type explicit]
+    #% increased Effect of Small Passive Skills in Radius = 21 (16 to 24)
+  [generation suffix; name of Success; tier 1; type explicit]
+    Notable Passive Skills in Radius also grant Recover #% of maximum Life on Kill = 1
+
+== RareTrap.txt
+Rare · TrapTool · Brazier Trap
+  grantedSkills: ["Level 25 Shrapnel Trap"]
+  isFractured: true
+  itemLevel: 29
+  requiredLevel: 21
+  runeMods: ["Adds 1 to 10 Lightning Damage"]
+  runeSockets: 1
+  weaponAS: 1.65
+  weaponCRIT: 10
+  weaponELEMENTAL: 32.5
+  weaponPHYSICAL: 37.5
+  [type implicit]
+    Ignites you inflict spread to other Enemies that
+stay within 1.5 metres for 0.5 seconds
+  [generation prefix; name Reaver's; tier 6; type explicit; tags Damage, Physical, Attack]
+    #% increased Physical Damage = 27 (25 to 34)
+    # to Accuracy Rating = 66 (47 to 72)
+  [generation prefix; name Burnished; tier 8; type explicit; tags Damage, Physical, Attack]
+    Adds # to # Physical Damage = 10.5 (7 to 11) pair 7 and 14
+  [generation prefix; name Smoking; tier 8; type explicit; tags Damage, Elemental, Fire, Attack]
+    Adds # to # Fire Damage = 17.5 (13.5 to 21) pair 10 and 25
+  [generation suffix; name of Sabotage; tier 3; type fractured; tags Gem]
+    # to Level of all Trap Skills = 3
+  [generation suffix; name of Shrapnel; tier 4; type explicit; tags Gem]
+    # to Level of all Trap Skills = 2
+  [generation suffix; name of the Prodigy; tier 6; type explicit; tags Attribute]
+    # to Intelligence = 16 (13 to 16)
+
+== RareWaystoneT15Corrupted.txt
+Rare · Map · Waystone (Tier 15)
+  isCorrupted: true
+  itemLevel: 81
+  mapTier: 15
+  waystone: {"revives":0,"itemRarity":56,"packSize":15,"monsterRarity":23,"effectiveness":13,"dropChance":125}
+  [generation prefix; name Tough; tier 1; type explicit]
+    #% more Monster Life = 22 (20 to 25)
+  [generation prefix; name Impacting; tier 1; type explicit]
+    Monsters have #% increased Stun Buildup = 98 (90 to 100)
+  [generation prefix; name Penetrating; tier 1; type explicit]
+    Monster Damage Penetrates #% Elemental Resistances = 13 (12 to 14)
+  [generation prefix; name Thunderous; tier 1; type explicit]
+    Monsters deal #% of Damage as Extra Lightning = 18 (15 to 19)
+  [generation suffix; name of Overpowering; tier 1; type explicit]
+    Monster have #% increased Elemental Ailment Application = 111 (100 to 119)
+  [generation suffix; name of Smothering; tier 1; type explicit]
+    Players have #% less Recovery Rate of Life and Energy Shield = -40 (-40 to -36)
+  [generation suffix; name of the Prism; tier 1; type explicit]
+    #% Monster Elemental Resistances = 31 (30 to 34)
+  [generation suffix; name of Drought; tier 1; type explicit]
+    Players gain #% reduced Flask Charges = -32 (-35 to -30)
+
+== RareWithImplicit.txt
+Rare · Ring · Prismatic Ring
+  itemLevel: 79
+  requiredLevel: 45
+  [type implicit; tags Elemental, Fire, Cold, Lightning, Resistance]
+    #% to all Elemental Resistances = 8 (7 to 10)
+  [generation prefix; name Vaporous; tier 3; type explicit; tags Defences]
+    # to Evasion Rating = 143 (124 to 151)
+  [generation suffix; name of the Wrestler; tier 7; type explicit; tags Attribute]
+    # to Strength = 12 (9 to 12)
+  [generation suffix; name of Warmth; tier 3; type explicit; tags Mana]
+    #% increased Mana Regeneration Rate = 8 (8 to 12)
+    #% increased Light Radius = 5
+  [generation suffix; name of the Penguin; tier 7; type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 15 (11 to 15)
+
+== RequiresOneAttribute.txt
+Rare · Boots · Dunerunner Sandals
+  armourES: 58
+  isUnidentified: true
+  itemLevel: 68
+
+== SagaOlroth.txt
+Currency · Olroth's Saga
+  stackSize: {"value":1,"max":10}
+
+== SanguarThread.txt
+Currency · Sanguar Thread
+  stackSize: {"value":1,"max":20}
+
+== SkillGemSockets.txt
+Gem · Spark
+  gemLevel: 20
+  gemSockets: 5
+  quality: 20
+  requiredLevel: 90
+
+== SpectreIncSpirit.txt
+Rare · Sceptre · Shrine Sceptre
+  grantedSkills: ["Level 17 Purity of Lightning"]
+  itemLevel: 79
+  requiredLevel: 72
+  runeSockets: 1
+  spirit: 152
+  [generation prefix; name Duke's; tier 3; type explicit]
+    #% increased Spirit = 52 (51 to 55)
+  [generation prefix; name Arcing; tier 4; type explicit; tags Damage, Elemental, Lightning, Attack]
+    Allies in your Presence deal # to # added Attack Lightning Damage = 18 (17 to 21) pair 2 and 34
+  [generation prefix; name Opalescent; tier 5; type explicit; tags Mana]
+    # to maximum Mana = 83 (80 to 89)
+  [generation suffix; name of Excitement; tier 6; type explicit; tags Mana]
+    #% increased Mana Regeneration Rate = 18 (10 to 19)
+  [generation suffix; name of the Tutor; tier 5; type explicit; tags Life, Minion]
+    Minions have #% increased maximum Life = 28 (26 to 30)
+  [generation suffix; name of the Sage; tier 3; type explicit; tags Attribute]
+    # to Intelligence = 27 (25 to 27)
+
+== StoneOfLazhwar.txt
+Unique · Amulet · Stone of Lazhwar · on Lapis Amulet
+  itemLevel: 79
+  requiredLevel: 8
+  [type implicit; tags Attribute]
+    # to Intelligence = 13 (10 to 15)
+  [type explicit; tags Mana]
+    # to maximum Mana = 84 (50 to 100)
+  [type explicit; tags Caster, Speed]
+    #% increased Cast Speed = 18 (15 to 25)
+  [type explicit; tags Block]
+    #% to Block chance per 10% of maximum Mana you have = 5
+  [type explicit; tags Block, Mana]
+    Recover #% of your maximum Mana when you Block worded "Lose #% of your maximum Mana when you Block" = -10
+
+== SvalinnTowerShield.txt
+Unique · Shield · Svalinn · on Crucible Tower Shield
+  armourAR: 596
+  armourBLOCK: 26
+  grantedSkills: ["Level 18 Cast on Block"]
+  isCorrupted: true
+  itemLevel: 81
+  quality: 20
+  requiredLevel: 70
+  runeSockets: 2
+
+== TabletCorruptedFiveMods.txt
+Rare · TowerAugment · Expedition Tablet
+  isCorrupted: true
+  itemLevel: 81
+  [type implicit]
+    Adds a Kalguuran Expedition to a Map 
+# use remaining worded "Adds a Kalguuran Expedition to a Map\n# uses remaining" = 10
+  [generation prefix; name Brimming; tier 1; type explicit]
+    Map has #% increased number of Rare Monsters = 32 (25 to 35)
+  [generation prefix; name Abounding; tier 1; type explicit]
+    Map has #% increased Monster Rarity = 20 (15 to 20)
+  [generation prefix; name Challenger's; tier 1; type explicit]
+    Monsters have #% increased Effectiveness = 15 (10 to 15)
+  [generation suffix; name of the Demolition; tier 1; type explicit]
+    #% increased Expedition Explosive Area of Effect in Map = 6 (5 to 10)
+  [generation suffix; name of Treasure; tier 1; type explicit]
+    Expeditions contain 1 buried Strongbox in Map worded "Expeditions contain # buried Strongboxes in Map" = 2 (1 to 2)
+
+== TabletMagic.txt
+Magic · TowerAugment · Expedition Tablet
+  itemLevel: 81
+  [type implicit]
+    Adds a Kalguuran Expedition to a Map 
+# use remaining worded "Adds a Kalguuran Expedition to a Map\n# uses remaining" = 10
+  [generation prefix; name Elevated; tier 1; type explicit]
+    #% increased Experience gain worded "#% increased Experience gain in Map" = 17 (12 to 18)
+  [generation suffix; name of Treasure; tier 1; type explicit]
+    Expeditions contain 1 buried Strongbox in Map worded "Expeditions contain # buried Strongboxes in Map" = 2 (1 to 2)
+
+== TabletNormal.txt
+Normal · TowerAugment · Irradiated Tablet
+  itemLevel: 65
+  [type implicit]
+    Adds Irradiated to a Map 
+# use remaining worded "Adds Irradiated to a Map\n# uses remaining" = 10
+
+== TabletRareRemnant.txt
+Rare · TowerAugment · Expedition Tablet
+  itemLevel: 78
+  [type implicit]
+    Adds a Kalguuran Expedition to a Map 
+# use remaining worded "Adds a Kalguuran Expedition to a Map\n# uses remaining" = 10
+  [generation prefix; name Elevated; tier 1; type explicit]
+    #% increased Experience gain worded "#% increased Experience gain in Map" = 14 (12 to 18)
+  [generation prefix; name Abounding; tier 1; type explicit]
+    Map has #% increased Monster Rarity = 20 (15 to 20)
+  [generation suffix; name of Spirits; tier 1; type explicit]
+    Map has #% increased chance to contain Azmeri Spirits = 71 (70 to 100)
+  [generation suffix; name of Remnants; tier 1; type explicit]
+    Expeditions have #% Surpassing chance to contain an additional Verisium Remnant = 30 (30 to 40)
+
+== TwoImplicitItem.txt
+Rare · Belt · Ornate Belt
+  itemLevel: 80
+  requiredLevel: 59
+  [type implicit]
+    #% reduced Charm Charges used = -14 (-15 to -10)
+  [type implicit; tags Charm]
+    Has # Charm Slot worded "Has # Charm Slots" = 2 (1 to 3)
+  [generation prefix; name Transformative; tier 4; type explicit]
+    #% increased Charm Effect Duration = 11 (10 to 15)
+  [generation prefix; name Fecund; tier 1; type explicit; tags Life]
+    # to maximum Life = 161 (150 to 174)
+  [generation suffix; name of the Volcano; tier 3; type explicit; tags Elemental, Fire, Resistance]
+    #% to Fire Resistance = 32 (31 to 35)
+  [generation suffix; name of the Titan; tier 2; type explicit; tags Attribute]
+    # to Strength = 33 (31 to 33)
+  [generation suffix; name of Steel Skin; tier 6; type explicit]
+    # to Stun Threshold = 94 (73 to 97)
+
+== TwoLineOneImplicitItem.txt
+error item.unknown
+
+== UncutSkillGem.txt
+Currency · Uncut Skill Gem (Level 19)
+
+== UncutSpiritGem.txt
+Currency · Uncut Spirit Gem (Level 16)
+
+== UncutSupportGem.txt
+Currency · Uncut Support Gem (Level 5)
+
+== UnidentifiedBase.txt
+Rare · Wand · Volatile Wand
+  grantedSkills: ["Level 15 Volatile Dead"]
+  isUnidentified: true
+  itemLevel: 69
+
+== UnidentifiedTier.txt
+Magic · Ring · Sapphire Ring
+  isUnidentified: true
+  itemLevel: 54
+  unidentifiedTier: 4
+  [type implicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 23 (20 to 30)
+
+== UnidentifiedUnique.txt
+Unique · Belt · Utility Belt
+  isUnidentified: true
+  itemLevel: 84
+  requiredLevel: 55
+  [type implicit]
+    #% of Flask Recovery applied Instantly = 20
+
+== UniqueBriskwrapCorrupted3Sockets.txt
+Unique · Body Armour · Briskwrap · on Rhoahide Coat
+  armourEV: 333
+  isCorrupted: true
+  itemLevel: 70
+  requiredLevel: 22
+  runeSockets: 3
+  [type explicit; tags Evasion]
+    #% increased Evasion Rating = 98 (60 to 100)
+  [type explicit; tags Attribute]
+    # to Dexterity = 27 (20 to 30)
+  [type explicit; tags Elemental, Cold, Resistance]
+    #% to Cold Resistance = 25 (20 to 30)
+  [type explicit; tags Evasion]
+    Gain Deflection Rating equal to #% of Evasion Rating = 21 (20 to 30)
+  [type explicit]
+    Consume a Corpse in your Presence every # seconds = 3
+  [type explicit]
+    #% chance to gain a Frenzy Charge when you Consume a Corpse = 25
+  [type explicit]
+    Gain # Life Flask Charges when you Consume a Corpse = 3 (1 to 3)
+  [type explicit]
+    Gain # Mana Flask Charges when you Consume a Corpse = 1 (1 to 3)
+
+== UniqueItem.txt
+Unique · Focus · The Eternal Spark · on Crystal Focus
+  armourES: 44
+  itemLevel: 81
+  requiredLevel: 26
+  [type explicit; tags Defences]
+    #% increased Energy Shield = 56 (50 to 70)
+  [type explicit; tags Mana]
+    #% increased Mana Regeneration Rate while stationary = 40
+  [type explicit; tags Elemental, Lightning, Resistance]
+    #% to Lightning Resistance = 26 (20 to 30)
+  [type explicit; tags Elemental, Lightning, Resistance]
+    #% to Maximum Lightning Resistance = 5
+  [type explicit; tags Mana]
+    #% increased Mana Regeneration Rate = 40
+
+== UniqueKeystone.txt
+Unique · Helmet · Mask of the Sanguimancer · on Face Mask
+  armourES: 32
+  armourEV: 63
+  itemLevel: 82
+  requiredLevel: 30
+  runeMods: ["18% increased Armour, Evasion and Energy Shield"]
+  runeSockets: 1
+  [type explicit; tags Attribute]
+    # to Strength = 13 (10 to 20)
+  [type explicit; tags Attribute]
+    # to Intelligence = 17 (10 to 20)
+  [type explicit; tags Caster, Critical]
+    #% increased Critical Hit Chance for Spells = 21 (20 to 40)
+  [type explicit; tags Life, Mana]
+    Blood Magic
+  [type explicit; tags Evasion, Energy Shield]
+    # to Evasion Rating = 21 (20 to 25)
+    # to maximum Energy Shield = 11 (10 to 15)
+
+== UniqueMageblood.txt
+Unique · Belt · Mageblood · on Utility Belt
+  itemLevel: 82
+  requiredLevel: 55
+  [type implicit]
+    #% of Flask Recovery applied Instantly = 20
+  [type implicit; tags Charm]
+    Has # Charm Slot worded "Has # Charm Slots" = 3 (1 to 3)
+  [type explicit]
+    Legacy of # worded "Legacy of Gold" = 5 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Bismuth" = 3 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Granite" = 6 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Quicksilver" = 8 unscalable
+  [type explicit]
+    All Mage's Legacies have #% increased effect per duplicate Mage's Legacy you have = 31 (25 to 50)
+
+== UniqueMagebloodDuplicates.txt
+Unique · Belt · Mageblood · on Utility Belt
+  itemLevel: 82
+  requiredLevel: 55
+  [type implicit]
+    #% of Flask Recovery applied Instantly = 20
+  [type implicit; tags Charm]
+    Has # Charm Slot worded "Has # Charm Slots" = 2 (1 to 2)
+  [type explicit]
+    Legacy of # worded "Legacy of Topaz" = 14 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Topaz" = 14 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Bismuth" = 3 unscalable
+  [type explicit]
+    Legacy of # worded "Legacy of Bismuth" = 3 unscalable
+  [type explicit]
+    All Mage's Legacies have #% increased effect per duplicate Mage's Legacy you have = 25 (25 to 50)
+  total explicit Legacy of #: 14 + 14
+  total explicit Legacy of #: 3 + 3
+
+== UniqueRelic.txt
+Unique · Sanctum Relic · The Last Flame · on Incense Relic
+  itemLevel: 81
+  requiredLevel: 45
+  [type explicit]
+    #% increased Honour restored = 14 (10 to 15)
+  [type explicit]
+    #% to Maximum Honour Resistance = 4
+
+== UniqueScreamcatcher.txt
+Unique · Staff · Screamcatcher · on Roaring Staff
+  grantedSkills: ["Level 17 Unleash","Level 17 Eternal Screams (Max Level 18)"]
+  itemLevel: 81
+  requiredLevel: 50
+  runeMods: ["+1 to Level of all Spell Skills","+1 to Level of all Plant Skill Gems"]
+  runeSockets: 2
+  [type explicit]
+    #% more Spell Damage = 88 (83 to 97)
+  [type explicit; tags Attribute]
+    # to Intelligence = 30
+  [type explicit; tags Physical, Caster, Gem]
+    # to Level of all Physical Spell Skills = 3
+  [type explicit]
+    Debuffs you inflict have #% increased Slow Magnitude = 27 (20 to 30)
+  [type explicit; tags Damage, Elemental]
+    Deal no Elemental Damage
+  [type explicit; tags Physical]
+    Enemies Pinned by you are Pacified
+  [type explicit]
+    #% increased Pin Buildup = 50
+  [type explicit]
+    Trigger Eternal Screams when you Pin a target
+
+== UniqueVariantRing.txt
+Unique · Ring · Berek's Grip · on Two-Stone Ring
+  itemLevel: 81
+  requiredLevel: 38
+  [type implicit; tags Elemental, Fire, Cold, Resistance]
+    #% to Fire and Cold Resistances = 12 (12 to 16)
+  [type explicit]
+    #% to Cold Resistance = 20 (15 to 25)
+  [type explicit]
+    #% to Lightning Resistance = 22 (15 to 25)
+  [type explicit]
+  [type explicit]
+  not read [explicit]: "25% of Cold Damage taken as Lightning Damage"
+  not read [explicit]: "Gain 3(1-4)% of Cold Damage as Extra Lightning Damage"
+
+== UniqueVariantSceptre.txt
+Unique · Sceptre · Guiding Palm of the Eye · on Shrine Sceptre
+  grantedSkills: ["Level 12 Purity of Lightning"]
+  itemLevel: 82
+  requiredLevel: 40
+  spirit: 100
+  [type explicit]
+    #% to Lightning Resistance = 20 (15 to 25)
+
+== WandRareItem.txt
+Rare · Wand · Withered Wand
+  grantedSkills: ["Level 20 Chaos Bolt"]
+  itemLevel: 82
+  requiredLevel: 90
+  [generation prefix; name Malignant; tier 4; type explicit; tags Damage, Chaos]
+    #% increased Chaos Damage = 71 (65 to 74)
+  [generation prefix; name Frostbound; tier 1; type explicit; tags Damage, Elemental, Cold]
+    Gain #% of Damage as Extra Cold Damage = 28 (28 to 30)
+  [generation suffix; name of the Hearth; tier 1; type explicit; tags Mana]
+    #% increased Mana Regeneration Rate = 22 (18 to 22)
+    #% increased Light Radius = 15
+  [generation suffix; name of the Apt; tier 4; type explicit]
+    #% increased Attribute Requirements worded "#% reduced Attribute Requirements" = -20
+
+== WaystoneMagic.txt
+Magic · Map · Waystone (Tier 16)
+  itemLevel: 82
+  mapTier: 16
+  waystone: {"revives":5,"itemRarity":7,"dropChance":68}
+  [generation suffix; name of Penetration; tier 1; type explicit]
+    Monster Damage Penetrates #% Elemental Resistances = 13 (12 to 14)
+
+== WaystoneMagic10.txt
+Magic · Map · Waystone (Tier 2)
+  itemLevel: 69
+  waystone: {"revives":4,"dropChance":31}
+  [generation prefix; name Puncturing; tier 1; type explicit]
+    Monsters have #% chance to Poison on Hit = 22
+  [generation suffix; name of Smothering; tier 1; type explicit]
+    Monsters have #% increased Critical Hit Chance = 22

@@ -6,8 +6,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { STACKED_DECK, calibration, expectedValue, luckPercentile, ownAverage } from './deck'
 import type { DeckRecord, PriceOf } from './deck'
 import { WEIGHTS, dropChance } from './weights'
-import { lastWokePrices } from '../market/hook'
-import { feedDays } from '../market/parse'
+import { loadedDays } from '../market/parse'
 import { guardCardPrice } from './guard'
 import type { HeldPrice } from './guard'
 
@@ -30,8 +29,7 @@ export function useDeckPrices () {
     const cache = new Map<string, { chaos: number | null, held: HeldPrice | null }>()
     // Read here, so this table is rebuilt when prices change.
     const loaded = ninja.updatedAt.value != null
-    const loadedPrices = lastWokePrices()
-    const days = loadedPrices ? feedDays(loadedPrices.chunks) : undefined
+    const days = loadedDays()
     const deck = loaded ? lookup('ITEM', STACKED_DECK) : null
     return (name: string) => {
       if (!loaded) return { chaos: null, held: null }
