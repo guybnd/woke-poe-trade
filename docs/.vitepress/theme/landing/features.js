@@ -579,7 +579,7 @@ export const FEATURES = [
   { id: 'hotkeys', name: 'Hotkeys',
     both: 'Any action can have a key. A clash names the other action that uses it.' },
   { id: 'app-colours', name: 'Colours and look',
-    poe1: 'Set the accent, background and text colour, or start from a preset. The palette button also sets the price check\'s size and layout. The app icon can be any of the game\'s currency.',
+    poe1: 'Set the accent, background and text colour, or start from a preset. The palette button also sets the price check\'s size. The app icon can be any of the game\'s currency.',
     poe2: 'Set the accent, background and text colour, or start from a preset. Panel opacity has its own slider. The app icon can be any of the game\'s currency.' }
 ]
 

@@ -37,6 +37,7 @@
         <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
         <span :class="$style.fill" />
         <span v-if="r.count != null" :class="$style.count" :title="r.why">{{ r.count }}</span>
+        <span v-if="isSection(r) && r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="`Shows at least ${CSTEP_NAMES[r.step]}`">{{ CSTEP_NAMES[r.step] }}</span>
         <!-- 2C (Guy 2026-11-30): change a section's mode or a row's step right here, or on right-click. -->
         <StateChip v-if="isSection(r)" :model-value="sectionMode(c, r.cat)" :options="SECTION_MODES" :title="r.name" :dflt="sectionMode({ catMode: {} }, r.cat)" data-always-mode @update:model-value="v => setSectionMode(c, r.cat, v)" />
         <StateChip v-else-if="isStepRow(r) && r.item" :model-value="String(r.step ?? 0)" :options="STEP_OPTIONS" :title="r.item" data-always-step @update:model-value="v => setItemStep(c, r.item!, Number(v) as CStep)" />

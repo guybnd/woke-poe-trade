@@ -2,8 +2,6 @@
 // a mod, so each kind has its own line, and what came or went is booked at its
 // own price. Reads and prices saved when all kinds shared one line still match.
 import { beforeAll, describe, it, expect, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { ref } from 'vue'
 import { loadGameData } from '../helpers/game-data'
 import { covensByName, covensByQuery } from '../helpers/covens-mod-keyed'
@@ -212,14 +210,6 @@ describe('sales, runs and tooltips of a unique priced by a mod', () => {
     expect(left({ [after.key]: { added: 1 } })).toEqual([['before', 1], ['after', 0]])
     expect(left({ [itemKey(flame('Chieftain'))]: { added: 1 } })).toEqual([['before', 0], ['after', 1]])
     expect(left({ [after.key]: { added: 2 } })).toEqual([['before', 0], ['after', 0]])
-  })
-  it('a copied one is keyed as the stash keys it', async () => {
-    const { parseClipboard } = await import('@/parser')
-    const { stashLike } = await import('@/web/woke/net-worth/run-hold')
-    const copy = (file: string) => stashLike(parseClipboard(readFileSync(join(__dirname, '../../../testing/fixtures/items', file), 'utf8'))._unsafeUnwrap())
-    expect(itemKey(copy('unique-mageblood-4-flasks.txt'))).toBe(itemKey(mb(4)))
-    expect(itemKey(copy('unique-forbidden-flame-unnatural-strength.txt'))).toBe(itemKey(flame('Unnatural Strength')))
-    expect(itemKey(copy('unique-grand-spectrum-endurance.txt'))).toBe('Grand Spectrum Crimson Jewel|Endurance')
   })
   it('the label goes back to the unique for its tooltip', async () => {
     const { plainItemName } = await import('@/web/woke/net-worth/tips')

@@ -772,6 +772,18 @@ for (const game of GAMES) {
   })
 }
 
+// The mods behind a total listed under it (PoE 1's is in price-check-poe-mode).
+test('poe2: the mods behind a total', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const win = overlay.page.locator('#price-window')
+  await win.locator('[data-mods-toggle]').click(SLOW)
+  await expect(win.locator('.w-pc-sources').first()).toBeVisible()
+  await away(overlay)
+  await overlay.snap('poe2 mod details')
+})
+
 // The catalysed Mana's slider.
 test('poe2: a catalyst in a roll', async ({ overlay }) => {
   await routePoe2(overlay)

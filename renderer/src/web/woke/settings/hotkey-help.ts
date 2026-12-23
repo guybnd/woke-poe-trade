@@ -60,7 +60,6 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-trade.skipHotkey': 'Moves the top offer behind the others.',
   'woke-net-worth.hotkey': 'Shows or hides the Net worth window.',
   'woke-net-worth.listedHotkey': 'Opens Net worth on the items you have listed at Faustus.',
-  'woke-net-worth.runHotkey': "Adds the item under your mouse to the run you're on, for items you keep outside the stash.",
   'woke-pob-builds.treeHotkey': "Draws your build on the game's passive tree, or your strategy on the atlas tree. Open the tree first."
 }
 

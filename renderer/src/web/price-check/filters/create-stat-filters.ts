@@ -382,8 +382,7 @@ function foldFlaskEnchants (rows: StatFilter[]) {
 // The local mods a property total is made of (+57 to maximum Energy Shield,
 // 110% increased Energy Shield...) come back as unticked rows, placed by where
 // their mod sits on the item, so the list reads like the game's tooltip. Added
-// after the auto-ticking so nothing picks them; Standard keeps them with the
-// hidden rows (FiltersBlock).
+// after the auto-ticking so nothing picks them.
 function addInTotalMods (ctx: FiltersCreationContext) {
   if (!ctx.inTotal?.length) return
   const { item } = ctx

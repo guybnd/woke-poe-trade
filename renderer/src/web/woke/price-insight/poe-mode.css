@@ -359,7 +359,8 @@
 #price-window.w-poe .w-poe-row > div > div:first-child > div:first-child > .w-poe-tier { grid-column: 1; justify-self: start; }
 #price-window.w-poe .w-poe-row .w-pc-check { display: none; }
 #price-window.w-poe .w-poe-row button:has(> .w-poe-row-text) { grid-column: 2; min-width: 0; justify-content: center; text-align: center; }
-#price-window.w-poe .w-poe-row .w-poe-row-text { text-align: center; padding-right: 4px; }
+/* The room on the left keeps a total's wide tier ("T1/2/2") off the text. */
+#price-window.w-poe .w-poe-row .w-poe-row-text { text-align: center; padding-left: 4px; }
 #price-window.w-poe .w-poe-row > div > div:first-child > div:last-child { grid-column: 3; justify-self: end; }
 
 /* The bar over the listings in the window's own label font, not the web font; its count reads
