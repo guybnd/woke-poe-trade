@@ -67,7 +67,7 @@ const chipOpens = (c: ItemChip) => !chipOn(c) && !c.itemTip
 
 // Turned on from the row menu, a number that can't roll still searches at least this item's.
 // At once: its row must not draw hidden first. Not the chaos tile's mod: its row is its own.
-watch(() => [...cells.value.values()].filter(c => c.fixed && isOn(c) && isHeaderFilter(c.filter!)).map(c => c.filter!), (now, was) => {
+watch(() => [...cells.value.values()].filter(c => isOn(c) && isHeaderFilter(c.filter!)).map(c => c.filter!), (now, was) => {
   for (const f of now) if (!was.includes(f)) pickFixed(f)
 }, { flush: 'sync' })
 
@@ -262,7 +262,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 .icon {
   flex: 0 0 auto;
   gap: 4px;
-  padding: 0 6px;
+  padding: 0 6px 4px;
   font: 500 var(--w-fs-md) var(--w-num);
   font-variant-numeric: tabular-nums;
 }

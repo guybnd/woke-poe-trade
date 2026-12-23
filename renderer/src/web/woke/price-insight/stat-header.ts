@@ -255,11 +255,11 @@ function isFixed (f: StatFilter) {
   return f.hidden === 'filters.hide_const_roll' || f.hidden === 'hide_variable_by_base_percentile_only'
 }
 
-/** Picking a fixed number: shows its row and searches at least this item's value. */
+/** Picking a number: its row isn't one of the hidden ones any more, and a fixed number searches at least this item's value. */
 export function pickFixed (f: StatFilter) {
-  if (!isFixed(f)) return
+  const fixed = isFixed(f)
   f.hidden = undefined
-  if (f.roll && f.roll.min == null) f.roll.min = f.roll.value
+  if (fixed && f.roll && f.roll.min == null) f.roll.min = f.roll.value
 }
 
 /**

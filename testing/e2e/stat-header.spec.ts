@@ -143,6 +143,8 @@ for (const c of [
       const row = win.locator('form > .w-poe-row', { hasText: name })
       await expect(row).toHaveCount(1)
       await expect(row.locator('input.w-roll-input').first()).toBeVisible()
+      // Picked, it is no longer one of the hidden stats (phys DPS with a small share).
+      await expect(row.locator('.fa-eye-slash')).toHaveCount(0)
     }
     expect((await head.boundingBox())!.height).toBe(tall)
     expect(await head.innerText()).toBe(words)
