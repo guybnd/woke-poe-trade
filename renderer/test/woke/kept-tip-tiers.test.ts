@@ -5,6 +5,13 @@ import { createRenderer, h, nextTick, ssrContextKey } from 'vue'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 
+// A data download's listeners, to fire one here.
+const listeners = vi.hoisted(() => new Set<() => void>())
+vi.mock('@/web/woke/app/live-data', async (original) => ({
+  ...await original<typeof import('@/web/woke/app/live-data')>(),
+  onSharedDataChange: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
+}))
+
 // The smallest DOM the component's setup needs.
 const node = (tag = '#') => ({ tag, children: [] as unknown[], parent: null as unknown, props: {} as Record<string, unknown>, text: '' })
 const noop = () => {}
@@ -43,11 +50,13 @@ const item = { name: 'Doom Bite', base: 'Vaal Axe', rarity: 'RARE', quality: 20,
 const entry = { content: { kind: 'item', item }, anchor: { left: 0, top: 0, right: 0, bottom: 0 }, zoom: 1 } as any
 const settle = async () => { for (let i = 0; i < 40; i++) { await new Promise(resolve => setTimeout(resolve, 10)); await nextTick() } }
 // Setup only: the parts a template would draw, without drawing.
+let unmount = noop
 function mount (props: Record<string, unknown>) {
   const app = createApp({ render: () => h({ ...GameTooltip, render: () => null }, props) })
   app.config.warnHandler = noop
   app.provide(ssrContextKey, {})
   app.mount(node())
+  unmount = () => { app.unmount() }
   return (app as any)._instance.subTree.component.setupState
 }
 describe("a build weapon's tooltip", () => {
@@ -67,6 +76,17 @@ describe("a build weapon's tooltip", () => {
     const kept = mount({ parked: { id: 2, entry, at: { left: 10, top: 10 }, fit: 1 } })
     await settle()
     expect(kept.tieredMods?.[0].tags).toEqual([expect.stringMatching(/^P\d/)])
+  })
+  it('has them again after new data is downloaded, and stops listening once closed', async () => {
+    const before = listeners.size
+    const kept = mount({ parked: { id: 4, entry, at: { left: 10, top: 10 }, fit: 1 } })
+    await settle()
+    for (const fn of [...listeners]) fn()
+    expect(kept.tieredMods).toBeNull()
+    await settle()
+    expect(kept.tieredMods?.[0].tags).toEqual([expect.stringMatching(/^P\d/)])
+    unmount()
+    expect(listeners.size).toBe(before)
   })
 })
 describe("PoE 2: a build item's tooltip", () => {

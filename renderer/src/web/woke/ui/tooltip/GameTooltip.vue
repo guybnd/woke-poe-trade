@@ -353,8 +353,21 @@ const hit = (h: [number, number]) => `${h[0]}-${h[1]}`
 // A rare or magic item's mods with their tier and roll, as a listing shows
 // them (mod-tiers.ts). Uniques' mods have no tiers.
 const tierData = shallowRef<TierData | null>(null)
-onSharedDataChange(() => { tierData.value = null })
-watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadTipTiers().then((d) => { tierData.value = d }, () => {}) }, { immediate: true })
+let tierReads = 0
+function readTiers () {
+  const i = item.value
+  if (!i || tierData.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC') return
+  const mine = tierReads
+  loadTipTiers().then((d) => { if (mine === tierReads) tierData.value = d }, () => {})
+}
+watch(item, readTiers, { immediate: true })
+// New data downloaded: read again once every loader has dropped its old file,
+// as a kept copy's item never changes. A read from before is dropped.
+onUnmounted(onSharedDataChange(() => {
+  tierReads++
+  tierData.value = null
+  nextTick(readTiers).catch(() => {})
+}))
 const tierKey = computed(() => {
   const i = item.value
   if (!i || listing.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC' || !i.mods.length) return null
