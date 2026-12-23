@@ -8,11 +8,13 @@ import { vi } from 'vitest'
 
 export type Bag = Record<string, any>
 
-export async function inside (comp: unknown, props: Record<string, unknown>): Promise<Bag> {
+export async function inside (comp: unknown, props: Record<string, unknown>, provide: Record<string, unknown> = {}): Promise<Bag> {
   const c = comp as { setup: (p: unknown, ctx: unknown) => Bag }
   let bag: Bag = {}
   const spy = { ...c, ssrRender: undefined, setup: (p: unknown, ctx: unknown) => { bag = c.setup(p, ctx); return () => null } }
-  await renderToString(createSSRApp({ render: () => h(spy as Component, props) }))
+  const app = createSSRApp({ render: () => h(spy as Component, props) })
+  for (const [k, v] of Object.entries(provide)) app.provide(k, v)
+  await renderToString(app)
   return bag
 }
 
