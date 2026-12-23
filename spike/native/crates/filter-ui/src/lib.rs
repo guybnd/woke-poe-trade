@@ -4,6 +4,7 @@
 //! plain Rust with tests of its own.
 pub mod edit;
 pub mod facts;
+pub mod find;
 pub mod ground;
 pub mod level;
 pub mod look;
@@ -18,6 +19,7 @@ pub mod scale;
 pub mod store;
 pub mod texts;
 mod all_loot;
+mod finder;
 mod footer;
 mod profiles;
 mod rail;

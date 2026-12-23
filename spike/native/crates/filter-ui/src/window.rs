@@ -1,12 +1,12 @@
 //! The editor's window (FilterEditor.vue): title bar, tabs, search, the page, the foot.
 use crate::all_loot::all_loot;
+use crate::finder::Finder;
 use crate::footer::{footer, woke_reload::Reload};
 use crate::model::{Filter, FilterEvent};
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::{self, PageCx};
 use crate::parts::bits::{NONE, empty, info};
 use crate::parts::popup::Popups;
-use crate::parts::search::search;
 use crate::{profiles, rail};
 use gpui::{AnyView, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription, Window, bounds, canvas, div, point, prelude::*, px, size};
 use std::collections::HashMap;
@@ -28,6 +28,7 @@ pub struct Editor {
     ask: Entity<profiles::Ask>,
     reload: Entity<Option<Reload>>,
     find: Entity<Field>,
+    finder: Entity<Finder>,
     focus: FocusHandle,
     toast: Option<SharedString>,
     toasts: usize,
@@ -52,13 +53,14 @@ impl Editor {
                 cx.notify();
             }),
             cx.subscribe(&find, |this, find, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) {
-                // A pasted item is searched by its name.
-                let q = name_in(&find.read(cx).text());
+                let q = find.read(cx).text().trim().to_string();
                 this.p.nav.update(cx, |n, cx| n.search(q.into(), cx));
             }),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), cx) }),
         ];
-        Editor { p: PageCx { filter, popups, nav }, pages: HashMap::new(), ask, reload: cx.new(|_| reload), find, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
+        let p = PageCx { filter, popups, nav };
+        let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
+        Editor { p, pages: HashMap::new(), ask, reload: cx.new(|_| reload), find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }
@@ -121,11 +123,6 @@ impl Editor {
             .child(crate::parts::bits::ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     }
 }
-/// The name in a copied item's text, or what was typed.
-fn name_in(text: &str) -> String {
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    match lines.iter().position(|l| l.starts_with("Rarity:")) { Some(i) => lines.get(i + 1).copied().unwrap_or_default().to_string(), None => text.trim().to_string() }
-}
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -147,7 +144,7 @@ impl Render for Editor {
             let (name, nav) = (rail::name_of(t, l, poe2), self.p.nav.clone());
             crate::parts::bits::ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
         });
-        let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(search(&self.find, 304., window, cx));
+        let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let close = cx.listener(|_, _: &gpui::ClickEvent, _, cx| cx.emit(EditorEvent::Close));
         let nav = self.p.nav.clone();
         div().id("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
@@ -167,14 +164,5 @@ impl Render for Editor {
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .children(self.toast.clone().map(|t| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(div().max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t))))
             .child(self.p.popups.clone())
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::name_in;
-    #[test]
-    fn a_pasted_item_is_its_name() {
-        assert_eq!(name_in("Item Class: Stackable Currency\r\nRarity: Currency\r\nChaos Orb\r\n--------\r\n"), "Chaos Orb");
-        assert_eq!(name_in(" chaos "), "chaos");
     }
 }

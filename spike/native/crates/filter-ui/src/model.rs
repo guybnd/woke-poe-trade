@@ -116,6 +116,7 @@ impl Filter {
     pub fn stamp(&self) -> (u64, usize) { (self.generation, self.built.as_ref().map_or(0, |b| Arc::as_ptr(b) as usize)) }
     pub fn poe2(&self) -> bool { self.game == Game::Poe2 }
     pub fn currency(&self) -> &Currency { &self.cfg.presets.currency }
+    pub fn tables(&self) -> Option<&woke_loot::GameTables> { Some(&self.tables.as_ref()?.game) }
     pub fn ctx(&self) -> Option<Ctx<'_>> { Some(self.tables.as_ref()?.game.ctx(self.currency().tuning_id())) }
     /// The Loot settings after Strictness.
     pub fn eff(&self) -> Option<Eff<'_>> {

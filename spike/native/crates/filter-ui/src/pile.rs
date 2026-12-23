@@ -1,6 +1,7 @@
 //! The Drops preview's pile (CurrencyPile.vue, shower.ts): which items fall,
 //! and where their labels lie.
 use crate::names::crafted;
+use woke_loot::cats::Cat;
 use woke_loot::currency::Eff;
 use woke_loot::js;
 use woke_loot::rows::Row;
@@ -30,6 +31,11 @@ pub fn drops(all: &[Row], rows: &[usize], eff: &Eff, seed: u32) -> Vec<Drop> {
         let it = &all[pool[j]];
         let stack = if it.full > 1. && it.chaos < 20. { js::round(js::pow(r(), 2.2) * it.full.min(40.)).max(1.) } else { 1. };
         out.push(Drop { at: pool[j], stack });
+    }
+    // A chase base always lies in the pile, so its look shows.
+    let chase: Vec<usize> = pool.iter().copied().filter(|i| all[*i].cat == Cat::Uniqchase).collect();
+    if !chase.is_empty() && !out.iter().any(|d| all[d.at].cat == Cat::Uniqchase) {
+        if let Some(last) = out.last_mut() { *last = Drop { at: chase[((r() * chase.len() as f64) as usize).min(chase.len() - 1)], stack: 1. } }
     }
     let mut r = rng(seed as f64 * 7. + 3.);
     let mut order: Vec<(f64, usize)> = pool.iter().map(|i| (r(), *i)).collect();

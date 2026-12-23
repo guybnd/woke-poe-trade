@@ -1,6 +1,8 @@
 //! Every page of the editor, each in its own file with a `view`. A page that
 //! isn't built yet says so there; nothing else changes when it is.
 mod always_on;
+mod can_be;
+mod card_ruler;
 mod chancing;
 mod flasks;
 mod gear;
