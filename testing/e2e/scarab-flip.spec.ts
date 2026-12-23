@@ -315,6 +315,8 @@ test('flips: outlines show only the per item figure by default', async ({ overla
 // With no prices for a tab, the note names what it found, not the Scarab tab.
 for (const [shot, says] of [['stash-delve-real', 'No fossil prices yet'], ['stash-essence-real', 'No Primal lifeforce price yet']]) {
   test(`flips: the hotkey knows ${shot}`, async ({ overlay }) => {
+    // The stand-in poe.ninja's exchange feed has a lifeforce price: once it was in, the essences got outlines.
+    await overlay.page.route(EXCHANGE, route => route.fulfill({ json: exchangeFeed([]) }))
     await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
     await overlay.showScreen(`screens/${shot}.png`)
     const note = overlay.page.getByText(`${says}, so nothing to outline`)
