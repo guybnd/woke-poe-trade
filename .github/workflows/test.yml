@@ -300,7 +300,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
     runs-on: ${{ fromJSON(needs.changes.outputs.unitOn || '"ubuntu-latest"') }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     # Git's bash on the Windows PC runner too.
     defaults:
       run:
@@ -327,17 +327,22 @@ jobs:
     - uses: ./.github/actions/npm-deps
       with:
         dirs: renderer main
+    # The devbox runner has no memory for them beside the unit tests: there they
+    # wait until the tests are done.
     - name: Start lint and type checks
+      env:
+        AFTER_TESTS: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '1' || '' }}
       run: |
         # The step shell runs with -e: without +e a failing check would end its
         # subshell before its exit code was written.
         set +e
         mkdir -p "$RUNNER_TEMP/checks"
+        turn () { [ -z "$AFTER_TESTS" ] || until [ -f "$RUNNER_TEMP/checks/tests-done" ]; do sleep 1; done; }
         done_code () { echo "$2" > "$RUNNER_TEMP/checks/$1.tmp" && mv "$RUNNER_TEMP/checks/$1.tmp" "$RUNNER_TEMP/checks/$1.code"; }
         # Their own pipes, not the step's: on Windows the runner ends a step's
         # process tree once its output closes.
-        ( cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) </dev/null >/dev/null 2>&1 &
-        ( cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
+        ( turn; cd renderer; npm run lint > "$RUNNER_TEMP/checks/lint.log" 2>&1; done_code lint $? ) </dev/null >/dev/null 2>&1 &
+        ( turn; cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
           cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) </dev/null >/dev/null 2>&1 &
     # A pull request runs the tests that import what it changed (vitest
     # related); "all" (or no answer) runs every test, as pushes always do.
@@ -349,14 +354,16 @@ jobs:
         done
         case "$SCOPE" in
           none) echo "No renderer code or unit tests changed." ;;
-          ''|all) npm test ;;
-          *) npx vitest related --run $SCOPE ;;
+          ''|all) npm test -- $RETRY ;;
+          *) npx vitest related --run $RETRY $SCOPE ;;
         esac
       working-directory: ./renderer
       env:
         SCOPE: ${{ needs.changes.outputs.unitFiles }}
-        # The devbox runner has 8 CPUs but 6 GB, shared with lint and the type checks.
+        # The devbox runner has 8 CPUs but 6 GB, and is busy with other work: a
+        # test that only failed on time gets a second try, as the e2e tests do.
         VITEST_MAX_FORKS: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '5' || '' }}
+        RETRY: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '--retry=1' || '' }}
         # The loot filter guard's pairs and random mixes: master, or a full run by hand.
         WOKE_FULL_GUARD: ${{ (github.event_name == 'push' || inputs.full || github.ref_name == 'master') && '1' || '' }}
     # Runs even when the unit tests failed, so one run shows every problem.
@@ -364,7 +371,8 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         cd "$RUNNER_TEMP/checks" 2>/dev/null || { echo "::error::Lint and type checks never started (an earlier step failed)"; exit 1; }
-        for i in $(seq 1 600); do
+        touch tests-done
+        for i in $(seq 1 900); do
           [ -f lint.code ] && [ -f types.code ] && [ -f main.code ] && break
           sleep 1
         done

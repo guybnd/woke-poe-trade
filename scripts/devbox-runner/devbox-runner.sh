@@ -27,11 +27,11 @@ IMAGE=woke-runner
 # one: the machine's 30 GB are often nearly full of other projects' work.
 RUNNERS=(
   "woke-devbox-1 woke-devbox 0-7 6g"
-  "woke-devbox-small woke-devbox-small 8-9 1g"
+  "woke-devbox-small woke-devbox-small 8-9 2g"
 )
 # All of them together, whatever each is allowed.
 SLICE=wokerunner.slice
-SLICE_MAX=7G
+SLICE_MAX=8G
 # Their own docker network, apart from the machine's other containers.
 NET=woke-runner
 
