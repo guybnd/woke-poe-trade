@@ -13,7 +13,6 @@ import { corruptOutcomes, corruptShape, press, pressEssence, simItemOf, rolledMo
 import { upgradeOf } from '@/web/woke/craft/special'
 import { outcomeOf, essenceOutcome } from '@/web/woke/craft/engine'
 import { weaponBaseOf, weaponWith, cleanLine } from '@/web/woke/craft/weapon'
-import { runesFor } from '@/web/woke/craft/poe2/runes'
 import { baseCopy, craftBases, itemClassOf, poe2StatsOf } from '@/web/woke/craft/setup'
 
 const J = (p: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data', p), 'utf8'))
@@ -182,7 +181,8 @@ describe('PoE 2', () => {
     expect(upgradeOf(special2, '(10-20)% reduced Attribute Requirements', 'Two Hand Axes')).toBe('(30-50)% reduced Attribute Requirements')
   })
 
-  it('a Tower Shield, Targe or Crest Shield takes what shields take: runes, bones, its Orb of Sacrifice', () => {
+  it('a Tower Shield, Targe or Crest Shield takes what shields take: runes, bones, its Orb of Sacrifice', async () => {
+    const { runesFor } = await import('@/web/woke/craft/poe2/runes')
     for (const [file, cls] of [['ExceptionalShield', 'Tower Shields'], ['RareGoldenTarge', 'Targes'], ['RareBlazonCrestShield', 'Crest Shields']]) {
       const { item, pool, text } = read('poe2', `poe2/${file}.txt`)
       expect(text).toMatch(new RegExp(`^Item Class: ${cls}$`, 'm'))
