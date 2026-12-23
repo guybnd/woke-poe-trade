@@ -2,8 +2,8 @@
 // 22 Dec): on every piece of gear, at 0 and off on gear with no sockets, so a
 // search can ask for sockets the item hasn't got. It leaves Corrupted alone:
 // exceptional bases hold more sockets uncorrupted. The box drives the
-// "Augmentable Sockets" stat row (poe2/rows.ts), which the search and the
-// premium reads already use; the row itself isn't listed or chipped.
+// "Augmentable Sockets" stat row (poe2/rows.ts), which the search already
+// uses; the row itself isn't listed or chipped.
 import { ItemCategory, type ParsedItem } from '@/parser'
 import type { FilterNumeric, FilterOrGroup, StatFilter } from './interfaces'
 
@@ -49,7 +49,7 @@ export function socketMin (row: StatFilter): number {
 
 /** The row as the number box's filter: its min and its switch. No max box.
  *  `changed` runs after the box itself changes the row (never on a change
- *  made elsewhere, such as a premium read). */
+ *  made elsewhere). */
 export function socketBoxFilter (row: StatFilter, changed: () => void = () => {}): FilterNumeric {
   return {
     get value () { return socketMin(row) },

@@ -39,12 +39,6 @@
       <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
       <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
-      <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
-           copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <template v-if="item.rarity === 'Unique'" #versions>
-        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
-          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
-      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
@@ -242,7 +236,6 @@ export default defineComponent({
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
-    WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
     WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
@@ -434,7 +427,7 @@ export default defineComponent({
     // woke: a rolled unique priced by name opens unidentified; a click on its
     // Unidentified chip (FilterName) swaps in an identified copy with its mods
     // and picker, another swaps back (price-insight/rolled-unique-swap.ts).
-    // Only the click: other code sets the chip too (a premium chip's variant).
+    // Only the click: other code can set the chip too.
     const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
     let swapHold = false
     provide('price-check-unid-clicked', () => {

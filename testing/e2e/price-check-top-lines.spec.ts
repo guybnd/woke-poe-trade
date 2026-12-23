@@ -1,7 +1,7 @@
 // The price check's top, three lines with one job each (WOKEPOET-933, Guy's picks A + N1):
 // 1. the item's name, and poe.ninja's mark at the right, icon only (price and change in its hover);
 // 2. the search's switches on the left, its numbers as small chips on the right;
-// 3. quiet facts about the item (dust, filter warning, Vaal it?, unique premiums), only when there are some.
+// 3. quiet facts about the item (dust, filter warning, Vaal it?), only when there are some.
 // No price row: no price, Thin/OK/Solid, histogram, "N used" or "Search for listing prices".
 // PoE 1 and PoE 2, in both filter layouts (Rows and Tooltip lines).
 import { readFileSync } from 'fs'
@@ -111,7 +111,7 @@ async function linesInOrder (panel: Locator) {
 }
 
 for (const style of ['standard', 'poe'] as const) {
-  test(`PoE 1 (${style}): a 6-link unique: name, then Corrupted | Links Quality, then dust and its premium, no price row`, async ({ overlay }) => {
+  test(`PoE 1 (${style}): a 6-link unique: name, then Corrupted | Links Quality, then dust, no price row`, async ({ overlay }) => {
     await overlay.boot({ patch: layout(style) })
     await overlay.copyItem('items/unique-carcass-jack-6l.txt')
     const panel = overlay.widget('price-check')
@@ -122,9 +122,8 @@ for (const style of ['standard', 'poe'] as const) {
     await expect(num(panel, 'Links')).toHaveValue('6')
     await expect(num(panel, 'Quality')).toHaveValue('20')
     await numbersBesideLines(panel, 2)
-    // Facts: the dust; under both lines, what 6-link copies sell for over a plain one.
+    // Facts: the dust.
     await expect(facts).toContainText('30,350')
-    await expect(panel.locator('.filter-name-versions')).toContainText(/6-link/i)
     await noPriceRow(panel)
     await overlay.snap(`top lines poe1 ${style}`)
     expect(overlay.errors).toEqual([])

@@ -81,7 +81,7 @@
         <filter-btn-logical v-if="filters.split && !filters.split.hidden" :active="filters.split.disabled"
           :filter="filters.split" :text="t(filters.split.disabled ? 'item.not_split' : 'item.split')" />
       </div>
-      <!-- woke: quiet facts (loot filter mark, dust, premiums) ride the switches' row instead of a
+      <!-- woke: quiet facts (loot filter mark, dust) ride the switches' row instead of a
            line of their own (Guy's compact pick A, Dec 12). -->
       <div class="filter-name-facts"><slot name="meta" /><slot /></div>
     </div>
@@ -128,8 +128,6 @@
       <filter-btn-numeric :chip="poe" v-if="filters.quality" :limit="NUMERIC_LIMITS.quality"
         :filter="filters.quality" :name="t('item.quality')" />
     </div>
-    <!-- woke: a unique's versions need the window's whole width, so they sit under both lines and the numbers. -->
-    <div class="filter-name-versions"><slot name="versions" /></div>
   </div>
 </template>
 
@@ -343,7 +341,7 @@ export default defineComponent({
 
     // PoE 2's Sockets box. Its filter object is kept while the box itself
     // edits the row (so typing isn't reset), and made anew when the row
-    // changes from elsewhere (another item, a premium read), so the box shows it.
+    // changes from elsewhere (another item, another preset), so the box shows it.
     function rowBox (find: () => StatFilter | undefined) {
       let boxCache: { row: StatFilter, box: FilterNumeric, min: number, disabled: boolean } | null = null
       // The box's own edits: remembered, so the box isn't made anew mid-typing.
@@ -455,8 +453,6 @@ export default defineComponent({
 .filter-name-facts:empty { display: none; }
 /* Evenly spaced: the chips' own left margins are for the lines they used to follow text on. */
 .filter-name > .filter-name-line2 > .filter-name-facts > * { margin-left: 0; }
-.filter-name-versions { min-width: 0; }
-.filter-name-versions:not(:has(> *)) { display: none; }
 /* Short of room, the influences give up their words and keep their icons, so the switches stay on
    one line: a label with no room wraps under the icon, out of the chip's one line. */
 .filter-name-chips:has(> .filter-name-influence):not(:has(> :nth-child(4))) { flex-wrap: nowrap; min-width: 0; }
