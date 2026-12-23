@@ -36,6 +36,12 @@ describe('PoE 2 stat header, one damage type', () => {
     expect(aps.max).toBeDefined()
   })
 
+  it('a crossbow with only lightning beside its phys: the ele bar is lightning yellow', () => {
+    const item = parseItem(fixture('poe2/ItemAllTheModifierTypes.txt'))
+    const m = buildStatHeader(item, initUiModFilters(item, { searchStatRange: 10 }))!
+    expect(m.legend!.map(c => [c.key, c.color])).toEqual([['phys', '#c9c4ba'], ['ele', '#e8c94c']])
+  })
+
   it('Morior Invictus: armour, evasion and ES read AR / EV / ES (Guy, 18 Dec); the hover keeps the full name', () => {
     const item = parseItem(fixture('poe2/MoriorInvictus.txt'))
     const stats = initUiModFilters(item, { searchStatRange: 10 })

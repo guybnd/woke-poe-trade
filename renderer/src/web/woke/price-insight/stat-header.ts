@@ -46,6 +46,35 @@ export interface HeaderModel {
   /** Weapon only: the damage split bar and its legend. */
   split?: Array<{ key: string, share: number, color: string }>
   legend?: HeaderCell[]
+  /** Weapon with two or more damage types: the DPS bar's colours, by share. */
+  splitBar?: string
+}
+
+/** The tiles in order: DPS with its damage types as one strip, then each other number on its own. */
+export function tileGroups (m: HeaderModel): HeaderCell[][] {
+  const alone = (cs: HeaderCell[]) => cs.map(c => [c])
+  if (m.kind !== 'weapon') return alone([...m.bigs, ...m.chips])
+  return [[...m.bigs, ...(m.legend ?? [])], ...alone(m.chips)]
+}
+
+/** The ele bar in the elements it really has: a lightning weapon's isn't half red. */
+function eleColor (split: Record<'fire' | 'cold' | 'lightning', number>): string {
+  const has = (['fire', 'cold', 'lightning'] as const).filter(k => split[k] > 0).map(k => COLORS[k])
+  return has.length > 1 ? `linear-gradient(90deg, ${has.join(', ')})` : has[0] ?? COLORS.ele
+}
+
+function splitGradient (split: NonNullable<HeaderModel['split']>): string | undefined {
+  if (split.length < 2) return undefined
+  const total = split.reduce((n, s) => n + s.share, 0)
+  let at = 0
+  const stops = split.map((s) => {
+    const from = at
+    at += s.share / total * 100
+    // 'ele' (types not told apart) is a gradient itself: its first colour stands for it here.
+    const color = s.color.startsWith('#') ? s.color : COLORS.fire
+    return `${color} ${from.toFixed(1)}% ${at.toFixed(1)}%`
+  })
+  return `linear-gradient(90deg, ${stops.join(', ')})`
 }
 
 export const COLORS = {
@@ -155,7 +184,7 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
       label: p.label,
       text: fixed(shown(p.roll.value, p.filter), 0),
       fill: rollFill(p.roll),
-      color: COLORS[p.key],
+      color: p.key === 'ele' ? eleColor(d.split) : COLORS[p.key],
       filter: p.filter
     }, p.roll, p.filter, 0, p.key === 'phys' ? NOTE_Q : NOTE, p.key === 'phys'))
     // The big number searches Total DPS; a weapon with one damage type has none, so its part's filter.
@@ -179,7 +208,7 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
       .filter(x => x.share > 0)
     // One damage type: its line would repeat the big number (which then picks that type's filter,
     // as Total DPS only exists for two or more types), so only mixed weapons get the legend.
-    return finish({ kind: 'weapon', bigs, chips, split, legend: legend.length > 1 ? legend : [] }, item)
+    return finish({ kind: 'weapon', bigs, chips, split, splitBar: splitGradient(split), legend: legend.length > 1 ? legend : [] }, item)
   }
 
   if (ARMOUR.has(cat)) {
@@ -226,11 +255,11 @@ function isFixed (f: StatFilter) {
   return f.hidden === 'filters.hide_const_roll' || f.hidden === 'hide_variable_by_base_percentile_only'
 }
 
-/** Picking a fixed number: shows its row and searches at least this item's value. */
+/** Picking a number: its row isn't one of the hidden ones any more, and a fixed number searches at least this item's value. */
 export function pickFixed (f: StatFilter) {
-  if (!isFixed(f)) return
+  const fixed = isFixed(f)
   f.hidden = undefined
-  if (f.roll && f.roll.min == null) f.roll.min = f.roll.value
+  if (fixed && f.roll && f.roll.min == null) f.roll.min = f.roll.value
 }
 
 /**

@@ -1,68 +1,92 @@
 <template>
-  <!-- woke: Guy's pick F1. The weapon's or armour's numbers at the top of PoE mode's well.
-       Clicking a number picks its filter (gold outline); clicking it again
-       unpicks it. A picked number is a one-line row at the top of the list (FiltersBlock).
-       Never searches: Search stays manual. One click listener for the whole header. -->
-  <div :class="$style.head" data-stat-header @click="onClick" @keydown.enter.space="onKey">
-    <!-- Three defences (Guy picked B, 2026-12-18): one line, so each box drops its low and high
-         numbers and keeps a shorter bar; the box's hover still names the range. -->
-    <div :class="[$style.top, { [$style.tight]: tight }]" :data-tight="tight || undefined" data-layout-ok="a narrow window puts the chips, or a second number, on a line under the first by design; never squeezed">
-      <component :is="c.filter ? 'div' : 'span'" v-for="c of model.bigs" :key="c.key"
-        :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
-        :class="[$style.big, cellClass(c)]" :title="cellTitle(c)">
-        <span><span :class="$style.v">{{ c.text }}</span> <span :class="$style.k">{{ c.label }}</span></span>
-        <!-- One line (Guy, 2026-12-17): low, the bar with its mark, high, beside the number. -->
-        <span :class="$style.rng">
-          <span v-if="c.max && !tight" :class="$style.lo" data-range>{{ c.min }}</span>
-          <span data-track :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
-          <span v-if="c.max && !tight" :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span>
-        </span>
-      </component>
-      <span v-if="model.chips.length || $slots.default" :class="$style.chips">
-        <!-- Sockets, runes, a granted skill (FiltersBlock, item-chips.ts). -->
-        <slot />
-        <component :is="c.filter ? 'div' : 'span'" v-for="c of model.chips" :key="c.key"
+  <!-- woke: the weapon's or armour's numbers, granted skills and runes as one family of tiles at
+       the top of PoE mode's well (Guy's picks D and B, 23 Dec). A tile's bottom edge is its roll
+       bar; DPS and its damage types are one joined strip. A click picks a number's filter (gold
+       outline) and opens its full row in the list under the tiles, like any mod; again unpicks it.
+       A rune's words are on hover (header-pop.ts).
+       Never searches: Search stays manual. -->
+  <div ref="root" :class="$style.head" :data-stat-header="model ? '' : undefined"
+    @click="onClick" @keydown.enter.space="onKey" @contextmenu="onMenu"
+    @mouseover="onOver" @mouseleave="pop.leave()" @focusin="onFocus" @focusout="onBlur">
+    <div :class="$style.tiles" data-layout-ok="tiles go on another line when they don't fit; never squeezed">
+      <div v-for="(g, i) of groups" :key="i" :class="g.length > 1 ? $style.strip : $style.solo" :data-strip="g.length > 1 || undefined">
+        <component :is="c.filter ? 'div' : 'span'" v-for="c of g" :key="c.key"
           :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
+          :aria-pressed="c.filter ? isOn(c) : undefined" :aria-label="c.filter ? `${c.name} ${c.text}` : undefined"
           :data-goto-spot="c.key === 'base' ? 'base-percentile' : undefined"
-          :class="[$style.chip, cellClass(c)]" :title="cellTitle(c)">
-          <span>{{ c.text }} <span :class="$style.ck">{{ c.label }}</span></span>
-          <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
-          <!-- woke: the bar's low and high under it, so it has a scale (Guy's compact pick B, Dec 12). -->
-          <span v-if="c.max" :class="$style.ends" data-range><span>{{ c.min }}</span><span :class="[$style.hi, { [$style.atmax]: c.atMax }]">{{ c.max }}</span></span>
+          :class="[$style.tile, cellClass(c)]" :title="cellTitle(c)">
+          <span :class="$style.v">{{ c.text }}</span><span :class="$style.k">{{ c.label }}</span>
+          <span v-if="c.fill != null && !c.fixed" :class="$style.track" data-track>
+            <b :style="barStyle(c)" />
+          </span>
         </component>
-      </span>
+      </div>
+      <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
+        :class="[$style.tile, $style.icon, $style.hit, { [$style.sel]: chipOn(c), [$style.not]: chipNot(c) }]"
+        :aria-pressed="!c.filter.disabled" :aria-label="c.full"
+        :title="chipOn(c) && !c.itemTip ? `${c.full}\nClick to stop searching for it.` : undefined"
+        v-item-tip="c.itemTip ? { name: c.itemTip } : null">
+        <span v-if="chipNot(c)" :class="$style.notWord">Not</span>
+        <img v-if="icons.get(c.key)" :src="icons.get(c.key)" alt="">
+        <i v-else-if="c.kind" class="fas fa-gem" :class="$style.noArt" />
+        <span v-if="c.num" :class="{ [$style.struck]: chipNot(c) }">{{ c.num }}</span>
+      </button>
     </div>
-    <div v-if="(model.split?.length ?? 0) > 1" :class="$style.split" aria-hidden="true">
-      <span v-for="s of model.split" :key="s.key" :style="{ flexGrow: s.share, background: s.color }" />
-    </div>
-    <div v-if="model.legend?.length" :class="$style.legend">
-      <component :is="c.filter ? 'div' : 'span'" v-for="c of model.legend" :key="c.key"
-        :role="c.filter ? 'button' : undefined" :tabindex="c.filter ? 0 : undefined" :data-cell="c.key"
-        :class="[$style.mini, cellClass(c)]" :title="cellTitle(c)">
-        <span><i :class="$style.sw" :style="{ background: c.color }" /><span :class="$style.n">{{ c.text }}</span> {{ c.label }}</span>
-        <span :class="[$style.track, { [$style.off]: c.fill == null }]"><b :style="barStyle(c)" /></span>
-      </component>
+    <div v-if="openChip" :class="$style.pop" data-tile-pop>
+      <div :class="$style.popBox"><slot name="chip" :chip="openChip" /></div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, useCssModule } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, useCssModule, watch } from 'vue'
+import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
+import type { ItemChip } from '@/web/price-check/filters/item-chips'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
+import type { ParsedItem } from '@/parser'
 import type { HeaderCell, HeaderModel } from './stat-header'
-import { notePick, pickFixed } from './stat-header'
+import { isHeaderFilter, notePick, pickFixed, tileGroups } from './stat-header'
+import { runeIcon } from './augment-runes'
+import { useHeaderPop } from './header-pop'
+import { useStatActions } from './stat-actions'
 
-const props = defineProps<{ model: HeaderModel }>()
+const props = defineProps<{ model: HeaderModel | null, chips: ItemChip[], item: ParsedItem }>()
+const emit = defineEmits<{ chip: [e: MouseEvent, c: ItemChip], menu: [e: MouseEvent, f: StatFilter] }>()
 const $style = useCssModule()
+const root = ref<HTMLElement | null>(null)
+const actions = useStatActions()
 
-const tight = computed(() => props.model.kind === 'armour' && props.model.bigs.length >= 3)
+const groups = computed(() => props.model ? tileGroups(props.model) : [])
+const cells = computed(() => new Map(groups.value.flat().map(c => [c.key, c])))
 
-const cells = computed(() => {
-  const m = props.model
-  return new Map([...m.bigs, ...m.chips, ...(m.legend ?? [])].map(c => [c.key, c]))
-})
+const isOn = (c: HeaderCell) => c.filter != null && !c.filter.disabled
+const chipOn = (c: ItemChip) => !c.filter.disabled && !c.filter.not
+const chipNot = (c: ItemChip) => Boolean(c.filter.not && !c.filter.disabled)
+/** A picked one says it all in its row; an unpicked skill has its gem tooltip instead. */
+const chipOpens = (c: ItemChip) => !chipOn(c) && !c.itemTip
+
+// Turned on from the row menu, a number that can't roll still searches at least this item's.
+// At once: its row must not draw hidden first. Not the chaos tile's mod: its row is its own.
+watch(() => [...cells.value.values()].filter(c => isOn(c) && isHeaderFilter(c.filter!)).map(c => c.filter!), (now, was) => {
+  for (const f of now) if (!was.includes(f)) pickFixed(f)
+}, { flush: 'sync' })
+
+const pop = useHeaderPop()
+watch(() => props.item, () => { pop.close() })
+const openChip = computed(() => props.chips.find(c => c.key === pop.key.value && chipOpens(c)))
+
+// A granted skill's icon (PoE 2's own table, loaded when an item grants one) and each rune's art.
+const skillIcons = shallowRef<Record<string, string> | null>(null)
+watch(() => props.chips.some(c => c.itemTip), (skill) => {
+  if (skill && !skillIcons.value) import('@/assets/data/poe2/gem-art').then(m => { skillIcons.value = m.POE2_SKILL_ICON }).catch(() => {})
+}, { immediate: true })
+const icons = computed(() => new Map(props.chips.map(c => {
+  const file = c.itemTip && skillIcons.value?.[c.itemTip]
+  return [c.key, file ? `/images/poe2-skill-icons/${file}` : c.filter.fold === 'rune' ? runeIcon(c.filter.statRef, c.filter.roll?.value, props.item) : undefined] as const
+})))
 
 function cellClass (c: HeaderCell) {
-  return { [$style.hit]: Boolean(c.filter), [$style.sel]: c.filter != null && !c.filter.disabled, [$style.ro]: !c.filter, [$style.fixed]: c.fixed }
+  return { [$style.hit]: Boolean(c.filter), [$style.sel]: isOn(c) && !c.filter!.not, [$style.not]: isOn(c) && c.filter!.not, [$style.ro]: !c.filter, [$style.top]: c.atMax }
 }
 
 function cellTitle (c: HeaderCell) {
@@ -74,173 +98,186 @@ function cellTitle (c: HeaderCell) {
       : `${name} ${c.text}, from ${c.min} to ${c.max} on this item. Max: ${c.maxNote}.\n`
   if (!c.filter) return max + `${name}: nothing on this item can change it`
   if (c.fixed && c.filter.disabled) return `${name} is the same on every copy unless a corruption, enchant or quality raised it. Click to search at least yours.`
-  const bar = (c.fill == null) ? ' Grey bar: nothing on this item can roll it.' : ' Bar: how close its rolls came to their max.'
+  const bar = (c.fill == null) ? ' No bar: nothing on this item can roll it.' : ' Bar: how close its rolls came to their max.'
   return max + (c.filter.disabled
     ? `Click to search ${name}. Searches only when you press Search.`
     : `Click to stop searching ${name}.`) + bar
 }
 
 function barStyle (c: HeaderCell) {
-  if (c.fill == null) return { width: '100%' }
-  return { width: `${Math.round(c.fill * 100)}%`, ...(c.color ? { background: c.color } : {}) }
+  const color = c.key === 'dps' ? props.model?.splitBar : c.color
+  return { width: `${c.atMax ? 100 : Math.round(c.fill! * 100)}%`, ...(color ? { background: color } : {}) }
 }
+
+/** The number or chip under the pointer or the keyboard. */
+function keyAt (e: Event): string | undefined {
+  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cell], [data-item-chip]')
+  return el && root.value?.contains(el) ? (el.dataset.cell ?? el.dataset.chip) : undefined
+}
+const inPop = (e: Event) => Boolean((e.target as HTMLElement).closest('[data-tile-pop]'))
+const opens = (key: string | undefined): key is string => props.chips.some(c => c.key === key && chipOpens(c))
+
+function onOver (e: MouseEvent) {
+  // A sweep down the list passing over opens nothing.
+  if (e.buttons) return
+  if (inPop(e)) { pop.stay(); return }
+  const key = keyAt(e)
+  if (opens(key)) pop.point(key)
+  else if (key) pop.leave()
+  else pop.stay()
+}
+function onFocus (e: FocusEvent) {
+  const key = keyAt(e)
+  if (opens(key) && (e.target as HTMLElement).matches(':focus-visible')) pop.open(key)
+}
+function onBlur () {
+  if (!root.value?.matches(':hover')) pop.leave()
+}
+
+// The list's own press keeps the focus where it was (paint-tick.ts), so a press outside closes the words.
+function onOutside (e: PointerEvent) {
+  if (pop.key.value != null && !root.value?.contains(e.target as Node)) pop.close()
+}
+document.addEventListener('pointerdown', onOutside, true)
+onUnmounted(() => { document.removeEventListener('pointerdown', onOutside, true) })
 
 function onKey (e: KeyboardEvent) {
   const t = e.target as HTMLElement
-  if (t.closest('input') || !t.closest('[data-cell]')) return
+  // A chip is a real button: its own click follows.
+  if (inPop(e) || !t.closest('[data-cell]')) return
   e.preventDefault()
   onClick(e)
 }
 
+function onMenu (e: MouseEvent) {
+  if (inPop(e)) return
+  const key = keyAt(e)
+  const c = key == null ? undefined : cells.value.get(key)
+  const f = c ? c.filter : props.chips.find(x => x.key === key)?.filter
+  if (f) emit('menu', e, f)
+}
+
 function onClick (e: MouseEvent | KeyboardEvent) {
-  // Typing in a min box isn't a click on the number.
-  if ((e.target as HTMLElement).closest('input')) return
-  const el = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')
-  const c = el && cells.value.get(el.dataset.cell!)
-  if (!c?.filter) return
-  const f = c.filter
-  if (f.disabled) {
-    notePick(f)
-    pickFixed(f)
+  if (inPop(e)) return
+  const key = keyAt(e)
+  if (key == null) return
+  const c = cells.value.get(key)
+  if (c) {
+    const f = c.filter
+    if (!f) return
+    // Taken off by "Remove from item": a click puts it back, as on its row.
+    if (f.removedMod && actions) { actions.restoreMod(f); return }
+    // Ctrl + Click and Alt + Click, as on any line.
+    if (e.ctrlKey && actions) {
+      notePick(f)
+      pickFixed(f)
+      actions.searchOnly(f)
+    } else if (e.altKey && actions?.canExclude(f)) {
+      actions.toggleExclude(f)
+    } else {
+      if (f.disabled) {
+        notePick(f)
+        pickFixed(f)
+      }
+      f.disabled = !f.disabled
+    }
+  } else {
+    const chip = props.chips.find(x => x.key === key)
+    if (!chip) return
+    emit('chip', e as MouseEvent, chip)
   }
-  f.disabled = !f.disabled
+  if (opens(key)) pop.open(key)
+  else pop.close()
 }
 </script>
 
 <style module>
 .head {
+  position: relative;
   user-select: none;
-  margin: 0 6px 2px;
-  padding: 2px 6px 5px;
+  margin: 0 6px 4px;
+  padding: 0 0 6px;
   border-bottom: 1px solid var(--w-gold-fade, var(--w-line));
   color: var(--w-fg);
 }
-.top {
+.tiles { display: flex; flex-wrap: wrap; gap: 4px; }
+.solo { display: flex; flex: 1 1 auto; }
+/* DPS with its damage types: one joined strip, on a line of its own (Guy, 23 Dec). */
+.strip { display: flex; flex-wrap: wrap; flex: 1 1 100%; }
+.strip > .tile + .tile { margin-left: -1px; }
+.tile {
+  position: relative;
   display: flex;
-  align-items: center;
-  /* One line when the chips fit in full; in a narrow window they move under the numbers
-     whole rather than squeezed (Guy, 2026-12-17). */
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-.hit { cursor: pointer; border-radius: var(--w-r-sm, 2px); }
-.hit:hover { background: var(--w-accent-soft); }
-.sel, .sel:hover { box-shadow: inset 0 0 0 1px var(--w-gold-hi); background: var(--w-accent-soft); }
-.big {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 6px;
-  text-align: left;
-  white-space: nowrap;
-}
-/* The roll range on the number's line: 940 ━━━|━━ 993. */
-.rng {
-  display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 5px;
-  font: 500 var(--w-fs-xs) var(--w-num);
-  font-variant-numeric: tabular-nums;
-  color: var(--w-faint);
+  min-height: calc(28px * var(--w-text-scale, 1));
+  padding: 0 7px 4px;
+  border: 1px solid var(--w-chip-line);
+  border-radius: var(--w-r-sm, 2px);
+  background: rgba(255, 255, 255, .025);
+  white-space: nowrap;
+  text-align: left;
 }
-.rng .track { width: 48px; }
-.tight .rng .track { width: 36px; }
-.rng .hi { color: var(--w-dim); }
-.rng .atmax { color: var(--w-gold-hi); }
+.strip > .tile { border-radius: 0; }
+.ro { cursor: default; }
+.hit { cursor: pointer; }
+.hit:hover { background: var(--w-accent-soft); }
+.sel, .sel:hover { z-index: 1; border-color: var(--w-gold-hi); background: var(--w-accent-soft); }
 .v {
-  font: 500 calc(20px * var(--w-text-scale, 1)) var(--w-num);
+  font: 500 calc(16px * var(--w-text-scale, 1)) var(--w-num);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
-  color: var(--w-gold-hi);
 }
-.k, .ck {
+.sel .v, .top .v { color: var(--w-gold-hi); }
+.k {
   font: 600 var(--w-fs-xs) var(--w-small);
-  letter-spacing: .08em;
+  letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--w-dim);
 }
-.ck { letter-spacing: .05em; }
-/* B: the lowest and highest this item could be, under a big number's bar. */
-.ends {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font: 500 var(--w-fs-xs) var(--w-num);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--w-faint);
-}
-.ends .hi { color: var(--w-dim); }
-.ends .atmax { color: var(--w-gold-hi); }
-.chips { margin-left: auto; min-width: 0; max-width: 100%; display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; }
-.chips > .chip { flex-shrink: 0; }
-.chip {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 2px 7px;
-  border: 1px solid var(--w-chip-line);
-  font: 500 var(--w-fs-md) var(--w-num);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.chip.ro { border-color: transparent; opacity: .7; cursor: default; }
-/* Nothing can roll it, so no roll bar either. */
-.ro .track, .fixed .track { visibility: hidden; }
-/* woke: a picked number keeps its bar and range too. DPS is always picked, so hiding them
- * there meant the header's bar was never seen (Guy, 13 Dec). */
+/* The tile's bottom edge is its roll bar. */
 .track {
-  position: relative;
-  display: block;
-  height: 3px;
-  background: var(--w-chip-line);
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: #2a2114;
 }
 .track > b {
   position: absolute;
   inset: 0 auto 0 0;
   background: linear-gradient(90deg, #6b5636, var(--w-gold-hi));
 }
-.big .track { height: 4px; }
-/* Where the value sits in its range, so a low roll (288 of 278-347) doesn't read as
- * an empty bar: a lit tick at the fill's end, on the big numbers only. */
-.big .track > b::after {
+/* Where the value sits, so a low roll doesn't read as an empty bar. */
+.track > b::after {
   content: '';
   position: absolute;
-  top: -3px;
-  bottom: -3px;
-  right: -1px;
+  top: -2px;
+  bottom: 0;
+  right: 0;
   width: 2px;
-  border-radius: 1px;
   background: #f4ead2;
   box-shadow: 0 0 3px rgba(0, 0, 0, .9);
 }
-.track.off > b { background: var(--w-faint) !important; opacity: .45; }
-.track.off > b::after { display: none; }
-/* PoE 1 / PoE 2 art: a sunken track and the stat's colour dyed down, with a lit
- * top edge, like the tooltip's roll bars. */
-:global(:root[data-woke-art]) .track {
-  height: 4px;
-  background: #120d08;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 2px #000, 0 0 0 1px #3a2c18;
+.icon {
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 0 6px 4px;
+  font: 500 var(--w-fs-md) var(--w-num);
+  font-variant-numeric: tabular-nums;
 }
-:global(:root[data-woke-art]) .big .track { height: 5px; }
-:global(:root[data-woke-art]) .track > b {
-  border-radius: 2px;
-  filter: saturate(0.7) brightness(0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+.icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 50%; }
+.noArt { font-size: var(--w-fs-sm); color: var(--w-mod-enchant); }
+/* An excluded rune line (right-click Exclude it): the "not" colours, struck through. */
+.not, .not:hover { color: var(--w-bad-fg); border-color: var(--w-bad-line); background: var(--w-bad-ground); }
+.notWord { font: 600 var(--w-fs-xs) var(--w-small); }
+.struck { text-decoration: line-through; }
+/* A rune's words, over the list: nothing under them moves. */
+.pop { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin-top: -6px; padding-top: 4px; }
+.popBox {
+  background: var(--w-pc-well);
+  background-color: #14100b;
+  border-radius: var(--w-r-sm, 2px);
+  box-shadow: 0 6px 16px #000, 0 0 0 1px #000;
 }
-.split { display: flex; gap: 1px; height: 8px; margin-top: 9px; }
-.split > span { display: block; height: 100%; flex-basis: 0; min-width: 2px; }
-.legend {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px 12px;
-  margin-top: 7px;
-  font: var(--w-fs-md) var(--w-small);
-}
-.mini { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 2px 3px; text-align: left; white-space: nowrap; }
-.sw { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
-.n { font-family: var(--w-num); font-variant-numeric: tabular-nums; color: var(--w-gold-hi); }
 </style>
