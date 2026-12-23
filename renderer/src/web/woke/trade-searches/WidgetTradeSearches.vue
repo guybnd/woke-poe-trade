@@ -51,7 +51,7 @@
             <div v-if="tree.rows.value.length" :class="$style.head"><span>Name</span><span>Opened</span><span>Times</span></div>
             <!-- The list (shared/SavedTree): nested folders that fold, drag, Ctrl /
                  Shift picks, Alt + arrows, F2. A click opens the search here. -->
-            <SavedTree :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
+            <SavedTree v-if="onScreen" ref="rowsEl" :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
               :folder-icon="path => iconSrc(folderIcon(searchList, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
               <template #item="{ item: entry }">
                 <!-- ts-art: the searched item's art, else the folder's icon, faint. -->
@@ -89,6 +89,7 @@
                 </div>
               </template>
             </SavedTree>
+            <div v-else :style="{ height: `${rowsHeight}px` }" data-rows-away />
             <WNoMatch v-if="!tree.rows.value.length && filter" :query="filter" @clear="filter = ''" />
             <WEmpty v-else-if="!tree.rows.value.length && searchList.entries.length" icon="far fa-folder-open" data-empty="view">
               Nothing here yet
@@ -139,6 +140,7 @@ export default { widget: widgetTradeSearchesSpec }
 
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
+import { useWidgetVisible } from '../shared/visible-clock'
 import { useGoto } from '../tab-bar/goto'
 import { popupAnchor } from '../ui/window-anchor'
 import { inject, computed, watch, shallowRef, nextTick, onUnmounted } from 'vue'
@@ -194,6 +196,12 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 // PoE 2's list is made here, before the computed reads it.
 if (isPoe2Data()) gameList(props.config, true)
 const searchList = computed(() => gameList(props.config))
+// The rows are drawn only while the window is on screen: a list left open keeps
+// no page elements while you play. An empty box their height holds the scroll.
+const onScreen = useWidgetVisible(() => props.config)
+const rowsEl = shallowRef<{ $el: HTMLElement } | null>(null)
+const rowsHeight = shallowRef(0)
+watch(onScreen, (on) => { if (!on) rowsHeight.value = rowsEl.value?.$el.offsetHeight ?? 0 })
 const leagues = useLeagues()
 const league = computed(() => leagues.selectedId.value)
 // The ready-made Levelling folder (levelling.ts), added once per game the first

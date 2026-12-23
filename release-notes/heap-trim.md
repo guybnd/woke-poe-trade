@@ -1,0 +1,1 @@
+- Trade searches: its list takes no memory while you play. It is drawn when the window is on screen, as you left it.
