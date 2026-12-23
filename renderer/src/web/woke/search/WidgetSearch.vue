@@ -346,7 +346,7 @@ import { flipsLookup } from './lookups/flips'
 import { SCARAB_FLIP_TYPE } from '../scarab-flip/widget'
 import type { ScarabFlipWidget } from '../scarab-flip/widget'
 import { vaultLookup } from './lookups/vaults'
-import { forgetUniques, loadUniques, uniqueListLookup } from './lookups/unique-lists'
+import { asksLevel, forgetUniques, loadUniques, uniqueListLookup } from './lookups/unique-lists'
 import { gearData } from './lookups/gear-data'
 import { gameKeywords } from '../ui/tooltip/keywords'
 import { keywordLookup } from './lookups/keyword-search'
@@ -1200,7 +1200,7 @@ function skillLists (): Lookup {
 }
 // Unique levels for "uniques lvl 30": loaded only once a query looks like one.
 function uniqueLevels () {
-  if (!/\b(lvl|level|lv|leveling)\b/i.test(query.value)) return undefined
+  if (!asksLevel(query.value)) return undefined
   const gear = gearData()
   return gear ? (u: { name: string, base: string }) => gear.uniqueLevel(u.name) ?? gear.baseLevel(u.base) : undefined
 }
