@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - process
 createdBy: Agent
-updatedBy: Agent
+updatedBy: Engine
 type: chore
 history:
   - type: activity
@@ -23,28 +23,16 @@ history:
       Asked the user: Where should WOKEPOET-1137 go: Pick page skills: numbered
       notes must show on the pictures?
     id: a-2026-12-21t16-29-02-856z
-prompt:
-  kind: decision
-  ask: >-
-    Where should WOKEPOET-1137 go: Pick page skills: numbered notes must show on
-    the pictures?
-  why: You asked for this ticket; it waits here until you place it.
-  recommendation: Add to end of queue
-  tldr: >-
-    The price check redesign page (WOKEPOET-1135) numbered problems 1–5 in a
-    table but put no badges on the screenshots, so the user couldn't see where
-    each one was. Add a rule and a check to the skills so this doesn't happ….
-    Size XS. Queue adds it to Todo and the end of the autopilot queue; Start now
-    starts an operator (it waits for a free slot); Backlog parks it.
-  options:
-    - Add to end of queue
-    - Start now
-    - Backlog
-  raisedBy: orchestrator
-  raisedAt: '2026-12-21T16:29:02.856Z'
-  raisedAtStatus: Todo
-  placement: true
+  - type: activity
+    user: Engine
+    date: '2026-12-23T06:13:59.387Z'
+    comment: >-
+      No answer on where it goes in 10 minutes: queued behind the tickets of the
+      same priority.
+    id: a-2026-12-23t06-13-59-387z
+prompt: null
 promptAnswer: null
+autoQueuedAt: '2026-12-23T06:13:59.387Z'
 ---
 > **TL;DR:** The price check redesign page (WOKEPOET-1135) numbered problems 1–5 in a table but put no badges on the screenshots, so the user couldn't see where each one was. Add a rule and a check to the skills so this doesn't happen again.
 
