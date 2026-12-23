@@ -95,7 +95,7 @@ export function startConfigOver () {
 function serveConfig (store: ConfigStore, appUpdater: AppUpdater) {
   httpRoutes.on('request', (req: IncomingMessage, res: ServerResponse) => {
     if (req.method !== 'GET' || req.url !== '/config') return
-    void store.load().then((contents) => {
+    store.load().then((contents) => {
       const state: HostState = {
         version: app.getVersion(),
         updater: appUpdater.info,

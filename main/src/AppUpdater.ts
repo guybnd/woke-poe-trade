@@ -79,10 +79,10 @@ export class AppUpdater {
   ) {
     // Every 6 hours; the feed is this fork's GitHub releases
     // (publish settings in electron-builder.yml).
-    setInterval(() => { void this.check() }, 6 * 60 * 60 * 1000)
+    setInterval(() => { this.check() }, 6 * 60 * 60 * 1000)
     server.onEventAnyClient('CLIENT->MAIN::user-action', ({ action }) => {
       if (action === 'check-for-update') {
-        void this.check()
+        this.check()
       } else if (action === 'update-and-restart') {
         // Quitting now waits for a save, so a second click can land before
         // it's done, and would start the installer twice.
@@ -231,6 +231,7 @@ export class AppUpdater {
       this.syncQuitInstall()
     })
   }
+
   // The setup window's "Install updates automatically" switch.
   setAutoDownload (on: boolean) {
     if (this.noAutoUpdatesReason === 'not-supported' || process.argv.includes('--no-updates')) return
@@ -323,7 +324,7 @@ export class AppUpdater {
 
   undoSkip (): WokeRollbackState {
     this.rollback.undoSkip()
-    void this.check()
+    this.check()
     return this.rollback.state
   }
 
@@ -567,7 +568,7 @@ export class AppUpdater {
     if (!this.checkedAtStartup) {
       this.checkedAtStartup = true
       this.launchAt = Date.now()
-      void this.check()
+      this.check()
     }
   }
 

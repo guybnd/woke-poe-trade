@@ -148,6 +148,7 @@ export class ConfigStore {
     this.cfgPath += '.tmp'
     this.isTmpFile = true
   }
+
   // Saves come in bursts (the run timer catching up on Client.txt saves
   // once per line). Overlapping fs.writeFile calls on one file could leave it
   // as a mix of two saves, invalid JSON, and the next start then fell back to

@@ -208,7 +208,7 @@ export class GameLogWatcher {
 
     if (!state.isReading) {
       state.isReading = true
-      void this.readToEOF()
+      this.readToEOF()
     }
   }
 
@@ -234,7 +234,7 @@ export class GameLogWatcher {
       next.file = file
       next.ino = stats.ino
       this.announce(next.path)
-      void this.readToEOF()
+      this.readToEOF()
     }).catch(() => {
       opened?.close().catch(() => {})
       // Gone again already. The next change tries again.

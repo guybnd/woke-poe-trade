@@ -131,7 +131,7 @@ export class AppTray {
       {
         label: 'Settings/League',
         click: () => {
-          void dialog.showMessageBox({
+          dialog.showMessageBox({
             title: 'Settings',
             message: `Open Path of Exile and press "${this._overlayKey}". Click on the button with cog icon there.`
           })
@@ -139,7 +139,7 @@ export class AppTray {
       },
       {
         label: 'Open in Browser',
-        click: () => { void shell.openExternal(`http://localhost:${this.serverPort}`) }
+        click: () => { shell.openExternal(`http://localhost:${this.serverPort}`) }
       },
       {
         label: `Reset overlay key to ${DEFAULT_OVERLAY_KEY}`,
@@ -169,7 +169,7 @@ export class AppTray {
       ...(rollback ? [rollback] : []),
       {
         label: 'Open config folder',
-        click: () => { void shell.openPath(path.join(app.getPath('userData'), 'apt-data')) }
+        click: () => { shell.openPath(path.join(app.getPath('userData'), 'apt-data')) }
       },
       {
         label: 'Quit',
