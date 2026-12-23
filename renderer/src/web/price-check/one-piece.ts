@@ -5,15 +5,17 @@
 // Guy, 23 Dec: finished within 150 ms of the key press, so it shows on the
 // first frame it's ready: no set wait and no fade-in (it had both, 180 ms).
 // A check that takes longer than MAX_MS shows as it is by then.
-import { shallowRef } from 'vue'
+import { nextTick, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { motionOff } from '@/web/woke/ui/motion'
 import { partsLoading } from './lazy-part'
 
 const MAX_MS = 420
-// Pictures not read yet hold the window this long at most: art that comes
-// from a website must not.
-const PICTURES_MS = 60
+// Once the window is laid out, pictures not read yet hold it this long at
+// most: art that comes from a website must not.
+const PICTURES_MS = 40
+// Pictures asked for ahead of the layout, at most: a window's worth.
+const EARLY_PICTURES = 60
 // Taller than a bare title bar: the body has drawn.
 const BODY_PX = 80
 // Longer than the window's fade shut (--w-dur-out).
@@ -46,6 +48,16 @@ export function picturesRead (root: HTMLElement): boolean {
   return true
 }
 
+/** The app's own art is asked for as soon as the rows exist: a lazy picture waits until it's laid out, and pops in after the window. */
+function readPicturesEarly (root: HTMLElement) {
+  let left = EARLY_PICTURES
+  for (const img of root.getElementsByTagName('img')) {
+    if (img.loading !== 'lazy' || img.complete || !img.src.startsWith(location.origin)) continue
+    img.loading = 'eager'
+    if (--left === 0) return
+  }
+}
+
 export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
   // While true the window is drawn but unseen (opacity 0).
   const settling = shallowRef(false)
@@ -61,15 +73,19 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     settling.value = true
     const t0 = performance.now()
     let last = ''
+    let laidOut = 0
+    nextTick(() => { if (id === run && root.value) readPicturesEarly(root.value) })
     const step = () => {
       if (id !== run) return
       const el = root.value
       if (!el) { reveal(id); return }
+      readPicturesEarly(el)
       const { key, tall } = boxesOf(el)
+      if (tall) laidOut ||= performance.now()
       const still = key === last
       last = key
       const waited = performance.now() - t0
-      const ready = tall && still && !partsLoading() && (waited >= PICTURES_MS || picturesRead(el))
+      const ready = tall && still && !partsLoading() && (performance.now() - laidOut >= PICTURES_MS || picturesRead(el))
       if (ready || waited >= MAX_MS) { reveal(id); return }
       requestAnimationFrame(step)
     }
