@@ -216,18 +216,18 @@ export function initUiModFilters (item: ParsedItem, { searchStatRange }: { searc
   if (item.isVeiled) ctx.statsByType = ctx.statsByType.filter(calc => calc.type !== ModifierType.Veiled)
 
   ctx.filters.push(...rowsOf(ctx))
-  if (item.isVeiled) untickAll(ctx)
+  if (item.isVeiled) untick(ctx.filters)
   applyRowRules(ctx)
   // Rolls from data aren't this copy's, and a lowest roll can read as a best
   // one: nothing is ticked, whatever the rules picked.
-  if (item.rollsFromData) untickAll(ctx)
+  if (item.rollsFromData) untick([...ctx.filters, ...ctx.groups.map(group => group.meta)])
   addInTotalMods(ctx)
 
   return [...ctx.filters, ...ctx.groups]
 }
 
-function untickAll ({ filters, groups }: FiltersCreationContext) {
-  for (const row of [...filters, ...groups.map(group => group.meta)]) row.disabled = true
+function untick (rows: StatFilter[]) {
+  for (const row of rows) row.disabled = true
 }
 
 // A fractured item's fractured mod is what it's worth: it gets its own row,
