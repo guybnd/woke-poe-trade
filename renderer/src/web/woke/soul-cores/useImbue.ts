@@ -6,6 +6,7 @@ import { computed, shallowRef } from 'vue'
 import { usePoeninja } from '@/web/background/Prices'
 import { liveJson } from '@/web/woke/app/live-json'
 import { ninjaOverview } from '../shared/ninja-overview'
+import { itemChaos } from '../shared/price-row'
 import { CORES, readImbuedLines, type CoreId, type SoulCoreData } from './imbue'
 
 export const soulCoreData = shallowRef<SoulCoreData | null>(null)
@@ -26,6 +27,6 @@ export function useCorePrices () {
   const ninja = usePoeninja()
   return computed<Partial<Record<CoreId, number | null>>>(() => {
     if (ninja.updatedAt.value == null) return {}
-    return Object.fromEntries(CORES.map(c => [c.id, ninja.findPriceByQuery({ ns: 'ITEM', name: c.name, variant: undefined })?.chaos ?? null]))
+    return Object.fromEntries(CORES.map(c => [c.id, itemChaos(ninja, c.name)]))
   })
 }

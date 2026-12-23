@@ -2,6 +2,7 @@
 // 2026-11-21: from a 20/20, and 3/20 for exceptional supports). Odds are the community's, GGG has published none: four
 // results at 25% each, no change, the Vaal form, level +1 or -1, quality
 // +1 to +10 or -1 to -10 (cap 23). Prices come from the poe.ninja versions.
+import { cheapestRow } from '../shared/price-row'
 import type { GemVersion } from './versions'
 
 const START_QUALITY = 20
@@ -62,8 +63,8 @@ function atLeast (rows: GemVersion[], level: number, quality: number): Priced {
   const p = corruptedPrice(rows, false, level, quality)
   if (p.chaos != null) return p
   const floor = rows.filter(r => !r.vaal && r.level <= level && r.quality <= quality)
-  if (!floor.length) return p
-  const f = floor.reduce((a, b) => b.chaos < a.chaos ? b : a)
+  const f = cheapestRow(floor)
+  if (!f) return p
   return { chaos: f.chaos, est: `priced as ${f.level}/${f.quality} ${f.corrupted ? 'corrupted' : 'clean'}` }
 }
 
