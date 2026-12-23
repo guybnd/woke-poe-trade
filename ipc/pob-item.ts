@@ -35,6 +35,9 @@ export interface PobItem {
   // Catalyst quality (rings, amulets, belts): raises one kind of mod's values.
   catalystQuality?: number
   corrupted?: boolean
+  // PoB 2: "Twice Corrupted" (`corrupted` is true too) and "Sanctified".
+  twiceCorrupted?: boolean
+  sanctified?: boolean
   mirrored?: boolean
   // Shaper, Elder, Crusader, Hunter, Redeemer, Warlord
   influences?: string[]
@@ -126,6 +129,8 @@ export function parseItemText (text: string, ranges?: Map<number, number>): PobI
     const imp = /^Implicits:\s*(\d+)/.exec(line)
     if (imp) { implicitsLeft = Number(imp[1]); continue }
     if (line === 'Corrupted') { item.corrupted = true; continue }
+    if (line === 'Twice Corrupted') { item.corrupted = true; item.twiceCorrupted = true; continue }
+    if (line === 'Sanctified') { item.sanctified = true; continue }
     if (line === 'Mirrored') { item.mirrored = true; continue }
     const influence = /^(Shaper|Elder|Crusader|Hunter|Redeemer|Warlord) Item$/.exec(line)
     if (influence) { (item.influences ??= []).push(influence[1]); continue }

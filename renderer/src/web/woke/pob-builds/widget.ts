@@ -211,8 +211,10 @@ export interface PobItem {
   levelReq?: number
   catalystQuality?: number
   corrupted?: boolean
-  // A trade listing that is twice corrupted (3.30).
+  // Twice corrupted: a trade listing (3.30) or a PoB 2 item.
   twiceCorrupted?: boolean
+  // PoB 2's "Sanctified" line.
+  sanctified?: boolean
   mirrored?: boolean
   influences?: string[]
   // A Vestigial unique (Timeless Conflict variant).

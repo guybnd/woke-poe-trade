@@ -71,7 +71,8 @@ export function pobItemText (item: PobItem): string {
   if (mods.length) sections.push(mods)
 
   if (item.influences?.length) sections.push(item.influences.map(name => `${name} Item`))
-  if (item.corrupted) sections.push(['Corrupted'])
+  if (item.sanctified) sections.push(['Sanctified'])
+  if (item.corrupted) sections.push([item.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted'])
   if (item.mirrored) sections.push(['Mirrored'])
 
   return sections.map(lines => lines.join('\n')).join('\n--------\n') + '\n'

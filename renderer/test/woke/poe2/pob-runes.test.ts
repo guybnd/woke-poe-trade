@@ -53,6 +53,20 @@ it('a corruption enchant is an enchant, not an implicit', () => {
   const stat = parseItem(text('Helmet')).statsByType.find(s => s.stat.ref === '# to Spirit')!
   expect(stat.type).toBe('enchant')
 })
+it('a twice corrupted item searches as a corrupted one does, not "not corrupted"', () => {
+  const helmet = build.itemSets[0].slots.find(s => s.slot === 'Helmet')!.item
+  expect(helmet.mods).not.toContain('Twice Corrupted')
+  const parsed = parseItem(pobItemText(helmet))
+  expect(parsed).toMatchObject({ isCorrupted: true, isTwiceCorrupted: true, unknownModifiers: [] })
+  const { presets, active } = createPresets(parsed, OPTS)
+  const once = createPresets(parseItem(pobItemText(helmet).replace('Twice Corrupted', 'Corrupted')), OPTS)
+  const search = presets.find(p => p.id === active)!.filters.corrupted!.search
+  expect(search).not.toBe('not-corrupted')
+  expect(search).toBe(once.presets.find(p => p.id === once.active)!.filters.corrupted!.search)
+})
+it('a sanctified item reads as one, as its game copy does', () => {
+  expect(parseItem(text('Weapon 1'))).toMatchObject({ isSanctified: true, unknownModifiers: [] })
+})
 it('every item of every build reads its runes, enchants and granted skill as those', () => {
   const items = fs.readdirSync(DIR).filter(f => f.endsWith('.xml')).flatMap(f => read(f).itemSets).flatMap(s => s.slots.map(x => x.item))
   const seen = { rune: 0, enchant: 0, skill: 0 }
