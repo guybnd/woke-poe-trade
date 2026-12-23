@@ -82,7 +82,7 @@ export const STAT_FILES = [
 const OTHER_FILES = ['base_items', 'item_classes', 'augments', 'mods']
 
 // Stat group strategies our reader resolves (StatGroupResolver in
-// src/assets/data/interfaces.ts, _resolveTranslation in parser/stat-translations.ts).
+// src/assets/data/interfaces.ts, resolveStatGroup in parser/stat-translations.ts).
 // The build writes plain stats only; the test holds the shipped file to this.
 export const KNOWN_STRATS = ['select', 'trivial-merge', 'percent-merge', 'flag-merge']
 
