@@ -258,6 +258,7 @@ export default defineComponent({
 
     MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
       if (e.target !== 'price-check') return
+      const got = performance.now()
 
       // First, so the area below is for the window as it will show: an open
       // browser forces the docked layout.
@@ -285,7 +286,7 @@ export default defineComponent({
         trackWindowArea(e.position)
       }
       // The key again on the card's item stays where it is: only a new check waits to show whole.
-      if (!again) settleThenShow(e.pressedMs)
+      if (!again) settleThenShow(performance.now() - got + (e.pressedMs ?? 0))
       wm.show(props.config.wmId)
       checkPosition.value = e.position
       advancedCheck.value = e.focusOverlay

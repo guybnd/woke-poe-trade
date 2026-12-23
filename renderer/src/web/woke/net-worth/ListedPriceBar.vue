@@ -60,6 +60,7 @@ import { saleChaos } from './sales'
 import { asksAtMost, listingsFor, namesOfText, priceLabel, sameCopies, suggestions, targetOpen } from './listed-target'
 import type { TargetPrice, TradeCurrency } from './listed-target'
 import { isPoe2Data } from '@/assets/data'
+import { isWarmItem } from '@/web/price-check/warm-state'
 import { exaltChaos, exaltRateRaw } from '../ui/small-unit'
 import { loadPoe2SaleTags, rates, saleUnit, sales } from './sales-store'
 import { loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
@@ -97,6 +98,8 @@ const listings = computed(() => {
 const REPRICE_MS = 10_000
 const repricedFor = shallowRef<{ id: string, item: unknown } | null>(null)
 watch(() => props.item, (item) => {
+  // The price check's warm-up sample (warm-check.ts) isn't the check Reprice asked for.
+  if (isWarmItem(item as object)) return
   const r = repricing.value
   if (r && r.league === league.value && Date.now() - r.at < REPRICE_MS) repricedFor.value = { id: r.id, item }
   else if (repricedFor.value?.item !== item) repricedFor.value = null

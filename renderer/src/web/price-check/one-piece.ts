@@ -44,19 +44,21 @@ export function picturesRead (root: HTMLElement): boolean {
 }
 
 /** The app's own art is asked for as soon as the rows exist: a lazy picture waits until it's laid out, and pops in after the window. */
-function readPicturesEarly (root: HTMLElement) {
-  let left = EARLY_PICTURES
+function readPicturesEarly (root: HTMLElement, left: number): number {
   for (const img of root.getElementsByTagName('img')) {
+    if (left <= 0) break
     if (img.loading !== 'lazy' || img.complete || !img.src.startsWith(location.origin)) continue
     img.loading = 'eager'
-    if (--left === 0) return
+    left--
   }
+  return left
 }
 
 export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
   // While true the window is drawn but unseen (opacity 0).
   const settling = shallowRef(false)
   let run = 0
+  let fade: Animation | null = null
 
   function reveal (id: number, due: number) {
     if (id !== run) return
@@ -70,24 +72,27 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     nextTick(() => {
       if (id !== run) return
       const to = getComputedStyle(el).opacity
-      el.animate([{ opacity: 0 }, { opacity: to }], { duration: Math.min(FADE_MAX_MS, Math.max(FADE_MIN_MS, left)), easing: 'ease-out' })
+      fade = el.animate([{ opacity: 0 }, { opacity: to }], { duration: Math.min(FADE_MAX_MS, Math.max(FADE_MIN_MS, left)), easing: 'ease-out' })
     })
   }
 
   /** `pressedMs`: how long ago the key was pressed. */
   function start (pressedMs = 0) {
     const id = ++run
+    // A fade still running would show the new check half drawn, and set how far the next one goes.
+    fade?.cancel()
     if (motionOff() || typeof requestAnimationFrame === 'undefined') { settling.value = false; return }
     settling.value = true
     const t0 = performance.now()
     const due = t0 - pressedMs + DUE_MS
     let laidOut = 0
-    nextTick(() => { if (id === run && root.value) readPicturesEarly(root.value) })
+    let early = EARLY_PICTURES
+    nextTick(() => { if (id === run && root.value) early = readPicturesEarly(root.value, early) })
     const step = () => {
       if (id !== run) return
       const el = root.value
       if (!el) { reveal(id, due); return }
-      readPicturesEarly(el)
+      early = readPicturesEarly(el, early)
       const now = performance.now()
       if (bodyDrawn(el)) laidOut ||= now
       const ready = laidOut && !partsLoading() && (now - laidOut >= PICTURES_MS || picturesRead(el))

@@ -1,6 +1,6 @@
 // Loading states hold their final size (Guy's pick A, 2026-12-20): nothing in the
-// price check moves when something finishes loading. poe.ninja's card and the
-// poeprices prediction show grey bars in their final shape, not a spinner line,
+// price check moves when something finishes loading. The poeprices prediction
+// shows grey bars in their final shape, not a spinner line,
 // and the unid picker's note keeps its line whether it says something or not,
 // so the tiles never jump under the mouse (PoE 1 and PoE 2).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -94,25 +94,20 @@ beforeEach(() => {
 })
 
 // ── poe.ninja's card ──
-describe('poe.ninja card: grey bars in its final shape while loading', () => {
+describe('poe.ninja card: there with the window, never "loading"', () => {
   for (const game of ['PoE 1', 'PoE 2'] as const) {
-    it(`${game}: the head row and chart as bars, then the price in their place`, async () => {
+    it(`${game}: its price is already in the app, so the card and the mark show at once (Guy, 23 Dec: 150 ms)`, async () => {
       state.poe2 = game === 'PoE 2'
       const props = { item: { info: { refName: `Some Unique ${game}` }, category: 'Ring' }, filters: { trade: { league: 'Std' } } }
 
-      const loading = await render(PriceTrend, props)
-      expect(loading).toContain('data-testid="price-trend-skel"')
-      // Price and link bars in the head, one chart-high bar.
-      expect(count(loading, 'w-pc-skel')).toBe(3)
-      // Not the old spinner line; its words stay in the hover.
-      expect(loading).not.toContain('fa-dna')
-      expect(loading).toContain('title="trade_result.getting_price(:getting_price_from)"')
+      const card = await render(PriceTrend, props)
+      expect(card).not.toContain('w-pc-skel')
+      expect(card).toContain('Open on poe.ninja')
+      expect(card).toContain('data-testid="apex"')
 
-      ready.ref!.value = true
-      const loaded = await render(PriceTrend, props)
-      expect(loaded).not.toContain('w-pc-skel')
-      expect(loaded).toContain('Open on poe.ninja')
-      expect(loaded).toContain('data-testid="apex"')
+      const mark = await render(PriceTrend, { ...props, inline: true })
+      expect(mark).toContain('data-testid="price-trend-mark"')
+      expect(mark).not.toContain('invisible')
     })
   }
 })

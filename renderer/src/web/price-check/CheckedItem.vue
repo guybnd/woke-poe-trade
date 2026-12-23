@@ -166,6 +166,7 @@
 <script lang="ts">
 import { defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
+import { isWarmItem } from '@/web/price-check/warm-state'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
 import { uiTrace } from '../woke/app/ui-trace'
@@ -498,7 +499,7 @@ export default defineComponent({
         activateStockFilter: widget.value.activateStockFilter,
         searchStatRange: widget.value.searchStatRange,
         useEn: AppConfig().useIntlSite,
-        currency: (prevItem &&
+        currency: (prevItem && !isWarmItem(prevItem) &&
           item.info.namespace === prevItem.info.namespace &&
           item.info.refName === prevItem.info.refName
         ) ? prevCurrency : (isPoe2Data() ? poe2DefaultCurrency(AppConfig()) : widget.value.defaultCurrency)
