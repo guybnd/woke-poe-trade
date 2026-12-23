@@ -1,6 +1,7 @@
 // Divine Font (Labyrinth) maths. The colour-roll expected value follows
 // GemCheck's processGems (MIT, https://github.com/Lebedevsd/GemCheck); the
 // net-profit and random-variant figures are ours.
+import { cheapestByName } from '../shared/price-row'
 import { TRANSFIGURED_GEMS } from './gem-colors'
 import { isThin } from '../market/types'
 import type { PriceItem } from '../market/types'
@@ -48,30 +49,19 @@ export function baseGemName (transfigured: string): string {
   return i === -1 ? transfigured : transfigured.slice(0, i)
 }
 
+const cheapestGems = (items: PriceItem[], state: GemState) =>
+  cheapestByName(items, i => i.type === 'SkillGem' && i.variant === state ? i.name : null)
+
 // Cheapest uncorrupted price per gem name for one level/quality state.
 export function gemPrices (items: PriceItem[], state: GemState): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const item of items) {
-    if (item.type !== 'SkillGem' || item.variant !== state) continue
-    const prev = out.get(item.name)
-    if (prev == null || item.chaos < prev) out.set(item.name, item.chaos)
-  }
-  return out
+  return new Map([...cheapestGems(items, state)].map(([name, item]) => [name, item.chaos]))
 }
 
 // Gem names whose price (the cheapest listing used above) comes from a thin
 // market on poe.ninja. Shown with a warning icon, and dropped only when the
 // user asks (see withoutThinGems).
 export function thinGems (items: PriceItem[], state: GemState): Set<string> {
-  const cheapest = new Map<string, PriceItem>()
-  for (const item of items) {
-    if (item.type !== 'SkillGem' || item.variant !== state) continue
-    const prev = cheapest.get(item.name)
-    if (!prev || item.chaos < prev.chaos) cheapest.set(item.name, item)
-  }
-  const out = new Set<string>()
-  for (const [name, item] of cheapest) if (isThin(item)) out.add(name)
-  return out
+  return new Set([...cheapestGems(items, state)].filter(([, item]) => isThin(item)).map(([name]) => name))
 }
 
 // Prices without the thin transfigured gems, which then count as unpriced: the

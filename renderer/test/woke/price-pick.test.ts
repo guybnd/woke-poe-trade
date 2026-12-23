@@ -38,7 +38,6 @@ vi.mock('@/web/background/Prices', () => ({
     xchgRate: { value: 200 },
     findPriceByQuery: ({ ns, name, variant }: { ns: string, name: string, variant?: string }) =>
       NINJA[ns]?.find(r => r.name === name && r.variant === variant) ?? null,
-    findPriceByName: (ns: string, name: string) => NINJA[ns]?.find(r => r.name === name && r.variant !== undefined) ?? null,
     findPricesByName: (ns: string, name: string) => NINJA[ns]?.filter(r => r.name === name && r.variant !== undefined) ?? []
   })
 }))

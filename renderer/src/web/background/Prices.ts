@@ -6,11 +6,9 @@ import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { emitWokePricesLoaded, setWokeStandIns } from '@/web/woke/market/hook'
-import { splitJsonBlob, type PriceDatabase } from './price-blob'
-import { firstVariantRow, hasRow, rowOf, variantRows, type PriceQuery, type PriceRow } from './price-lookup'
+import { findRow, findRowByName, findVariants, splitJsonBlob, type DbQuery, type PriceDatabase } from './price-blob'
 import { exaltChaos, exaltRateRaw, priceUnit, setDivineRate, setExaltRate } from '@/web/woke/ui/small-unit'
 import { denseInfoToDetailsId } from './ninja-id'
-import { isRunicBase } from '@/web/woke/shared/price-row'
 import { worthADivine } from '@/web/woke/ui/format'
 export { chaosOfValue, unitText } from '@/web/woke/ui/small-unit'
 
@@ -122,33 +120,21 @@ export const usePoeninja = createGlobalState(() => {
     failedAt = isStandIn ? updatedAt.value : 0
   }
 
-  const chaosOf = (name: string) => rowOf(prices, { ns: 'ITEM', name, variant: undefined })?.row.chaos ?? 0
+  const chaosOf = (name: string) => findRow(prices, { ns: 'ITEM', name, variant: undefined })?.info.chaos ?? 0
 
   function queuePricesFetch () {
     wantedAt = Date.now()
     load()
   }
 
-  function findPriceByQuery (query: PriceQuery) {
-    const found = rowOf(prices, query)
+  function findPriceByQuery (query: DbQuery) {
+    const found = findRow(prices, query)
     if (!found) return null
     // Prices can arrive before the league list does: selectedId is unset until then.
     const league = ninjaLeague(leagues.selected.value?.id ?? leagues.selectedId.value ?? '')
-    const page = `${isPoe2Data() ? 'poe2' : 'poe1'}/economy/${league}/${found.slug}/${denseInfoToDetailsId(found.row)}`
+    const page = `${isPoe2Data() ? 'poe2' : 'poe1'}/economy/${league}/${found.slug}/${denseInfoToDetailsId(found.info)}`
     // `slug`: poe.ninja's category (types.ts typeForSlug).
-    return { ...found.row, slug: found.slug, url: `https://poe.ninja/${page}` }
-  }
-
-  // An item known only by name, as the loot filter's lists know it: its plain
-  // row (currency, cards, fragments, most PoE 1 uniques, all of PoE 2's
-  // exchange), else its first variant, but not a PoE 2 unique's Runemastered or
-  // Runeforged copy while it has a row on its own base.
-  function findRowByName (ns: string, name: string): PriceRow | null {
-    if (!hasRow(prices, ns, name)) return null
-    const plain = findPriceByQuery({ ns, name, variant: undefined })
-    if (plain) return plain
-    const variants = variantRows(prices, ns, name)
-    return variants.find(row => !isRunicBase(row.variant)) ?? variants[0] ?? null
+    return { ...found.info, slug: found.slug, url: `https://poe.ninja/${page}` }
   }
 
   /** A chaos price, or a range of them, in the currency to show it in. */
@@ -195,10 +181,9 @@ export const usePoeninja = createGlobalState(() => {
     initialLoading: () => isLoading.value && !prices.length,
     queuePricesFetch,
     findPriceByQuery,
-    // An item known only by name, by its first variant or all of them.
-    findPriceByName: (ns: string, name: string) => firstVariantRow(prices, ns, name),
-    findPricesByName: (ns: string, name: string) => variantRows(prices, ns, name),
-    findRowByName,
+    // An item known only by name.
+    findPricesByName: (ns: string, name: string) => findVariants(prices, ns, name),
+    findRowByName: (ns: string, name: string) => findRowByName(prices, ns, name),
     autoCurrency
   }
 })

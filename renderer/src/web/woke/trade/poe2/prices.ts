@@ -2,6 +2,7 @@
 // (background/poe2-ninja.ts turns them into chaos). PoE 1 values offers from
 // the market collector's snapshots, which PoE 2 doesn't keep.
 import { usePoeninja } from '@/web/background/Prices'
+import { itemChaos } from '../../shared/price-row'
 import type { PriceLookup } from '../value'
 
 // Read inside a computed, so values follow new prices.
@@ -9,7 +10,7 @@ export function poe2PriceLookup (): PriceLookup {
   const ninja = usePoeninja()
   return {
     // PoE 2's rows are all exchange items, with no variant.
-    price: (name: string) => name === 'Chaos Orb' ? 1 : ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+    price: (name: string) => itemChaos(ninja, name)
   }
 }
 

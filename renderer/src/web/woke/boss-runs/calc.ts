@@ -5,7 +5,7 @@ import { formatClock } from '../ui/format'
 import type { Boss, BossDrop } from './bosses'
 import { isThin } from '../market/types'
 import type { PriceItem } from '../market/types'
-import { pickRow } from '../shared/price-row'
+import { pickRow, rowsByName } from '../shared/price-row'
 
 export interface KillDrop {
   name: string
@@ -130,12 +130,7 @@ export interface BossResult {
 // (level/quality, links); take the requested one, else the plain one,
 // else the cheapest, so values lean conservative.
 export function priceResolver (items: PriceItem[], trade: (name: string) => TradeQuote | null = () => null): Prices {
-  const byName = new Map<string, PriceItem[]>()
-  for (const item of items) {
-    const list = byName.get(item.name)
-    if (list) list.push(item)
-    else byName.set(item.name, [item])
-  }
+  const byName = rowsByName(items)
   const variants = (name: string, skipThin = false): VariantStats | null => {
     const list = byName.get(name)?.filter(i => !skipThin || !isThin(i))
     if (!list?.length) return null
