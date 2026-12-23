@@ -227,6 +227,9 @@ export interface WeightSettings {
   // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
   // always shows (at least Small) or always hides, whatever its score.
   bases: Record<string, BaseMode>
+  // A base's own extra score, in points by name (Guy 2026-12-23), on top of
+  // its rank's. Missing: none.
+  extra?: Record<string, number>
   // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
   // rules, any other row counts as nothing (×1). The typed value stays.
   off?: WeightKey[]
@@ -250,6 +253,8 @@ export interface WeightSettings {
 }
 
 export type BaseMode = 'always' | 'off'
+// The most a base's extra score can add or take.
+export const EXTRA_MAX = 99
 // PoE 2's charms and life and mana flasks (flask-weights.ts FLASK_SETS2).
 export type FlaskSetKey = 'flasks' | 'tinctures' | 'charms' | 'lifemana'
 export type FlaskRank = 'r1' | 'r2' | 'r3' | 'rj'
@@ -365,7 +370,7 @@ export const POE2_MULT: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, 
 export function defaultWeights (): WeightSettings {
   const mult = Object.fromEntries(WEIGHT_ROWS.map(r => [r.key, r.dflt])) as Record<WeightKey, number>
   if (isPoe2Loot()) Object.assign(mult, POE2_MULT)
-  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
+  return { on: false, need: GEAR_NEED_DEFAULT, mult, always: [...ALWAYS_DEFAULT], loud: [...GEAR_LOUD_DEFAULT], look: lookDefault(), ranks: {}, bases: {}, extra: {}, off: [], cases: {}, caseOff: [], caseAlways: [], flaskLine: 4, flasks: { flasks: defaultFlaskSet(), tinctures: defaultFlaskSet(), charms: defaultFlaskSet(), lifemana: defaultFlaskSet() }, lineV: 1, v: WEIGHTS_V }
 }
 
 // Bumped when a saved setting is moved once on load.
@@ -621,6 +626,9 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
       : {},
     bases: w?.bases && typeof w.bases === 'object'
       ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
+      : {},
+    extra: w?.extra && typeof w.extra === 'object'
+      ? Object.fromEntries(Object.entries(w.extra).filter(([n, p]) => n.length < 80 && ok(p, -EXTRA_MAX, EXTRA_MAX) && Math.round(p) !== 0).map(([n, p]) => [n, Math.round(p)]))
       : {},
     off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : [],
     cases: w?.cases && typeof w.cases === 'object' ? Object.fromEntries(Object.entries(w.cases).filter(([n, p]) => typeof n === 'string' && n.length < 80 && ok(p, -99, 300))) : {},

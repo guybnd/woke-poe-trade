@@ -116,7 +116,7 @@ export function sampleBase (spec: SampleSpec, bases: BaseRow[]): BaseRow | null 
 }
 
 export function itemOf (row: BaseRow, rest: Partial<WeightItem>): WeightItem {
-  const it = { ...PLAIN, ...rest, rank: row.rank, width: row.width, height: row.height, old: row.old }
+  const it: WeightItem = { ...PLAIN, ...rest, rank: row.rank, ...(row.extra ? { extra: row.extra } : {}), width: row.width, height: row.height, old: row.old }
   if (it.links < 3) it.rgb = false
   return it
 }

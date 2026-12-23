@@ -1,4 +1,5 @@
 // A base's rank in Rare weights, as the Alt+F card reads and changes it.
+import { EXTRA_MAX } from './weight-settings'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
@@ -14,7 +15,7 @@ export function weightRow (store: LootFilterStore, config: LootFilterWidget, fac
   const w = config.presets.weights
   if (!w.on || (facts.itemLevel ?? 0) < ilvlSteps().i68) return null
   if (facts.rarity === 'Rare' && !!facts.identified !== id) return null
-  const bases = store.weightBases.value.length ? store.weightBases.value : (store.doc.value ? filterBases(store.doc.value, w.ranks) : [])
+  const bases = store.weightBases.value.length ? store.weightBases.value : (store.doc.value ? filterBases(store.doc.value, w.ranks, w.extra) : [])
   return pastedRare(facts, bases)
 }
 
@@ -38,6 +39,28 @@ export function setWeightRank (config: LootFilterWidget, row: BaseRow, to: RankK
   const orig = row.was ?? row.rank
   const rest = Object.fromEntries(Object.entries(w.ranks).filter(([n]) => n !== row.name))
   w.ranks = to === orig ? rest : { ...rest, [row.name]: to }
+}
+
+// These bases' extra score, in points (0 takes it off). A whole new object, so
+// it's one undo step however many bases it covers.
+export function setExtra (config: LootFilterWidget, bases: readonly string[], points: number) {
+  const w = config.presets.weights
+  const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, Math.round(points)))
+  if (!Number.isFinite(p)) return
+  const rest = Object.entries(w.extra ?? {}).filter(([n]) => !bases.includes(n))
+  w.extra = Object.fromEntries([...rest, ...(p ? bases.map(b => [b, p] as const) : [])])
+}
+
+// Each of these bases' extra score moved by this many points.
+export function stepExtra (config: LootFilterWidget, bases: readonly string[], by: number) {
+  const w = config.presets.weights
+  const next = { ...w.extra }
+  for (const b of bases) {
+    const p = Math.max(-EXTRA_MAX, Math.min(EXTRA_MAX, (next[b] ?? 0) + by))
+    if (p) next[b] = p
+    else delete next[b]
+  }
+  w.extra = next
 }
 
 export const rankStep = (r: RankKey, dir: 1 | -1): RankKey | null => RANK_KEYS[RANK_KEYS.indexOf(r) + dir] ?? null
