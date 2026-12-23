@@ -44,8 +44,6 @@
             <!-- woke: Guy's pick B (12 Dec): a small Q20 tag; the words are on hover. -->
             <span v-if="showQ20Notice" data-q20-tag
               :class="$style.qualityLabel" :title="`Compared at ${calcQuality}% quality, as the trade site does.`">Q{{ calcQuality }}</span>
-            <woke-swap-element v-if="hasSwap" :filter="filter" />
-            <woke-swap-marker v-if="hasSwap" :filter="filter" />
             <woke-mod-worth-tag v-if="!filter.group" :stat-ref="filter.statRef" :item="item" />
             <button v-if="qTag != null" type="button" data-catalyst-tag
               class="w-num" :class="[$style.qTag, { [$style.qOn]: qOn }]"
@@ -143,7 +141,6 @@ import FilterModifierTiers from './FilterModifierTiers.vue'
 import WokeModWorthTag from '@/web/woke/price-insight/ModWorthTag.vue'
 import WokeRollPick from '@/web/woke/price-insight/RollPick.vue'
 import { canPickRoll, isOpenBound } from '@/web/woke/price-insight/roll-presets'
-import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
 import { isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/row-search'
 import { tagQuality, useCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
@@ -157,7 +154,7 @@ import { poeKit } from '@/web/woke/price-insight/window-style'
 
 export default defineComponent({
   directives: { ItemTip: vItemTip },
-  components: { WokeModWorthTag, ClusterSpotTag: lazyPart(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeSwapMarker: lazyPart(() => import('@/web/woke/harvest-swap/SwapMarker.vue')), WokeSwapElement: lazyPart(() => import('@/web/woke/harvest-swap/SwapElementPick.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: lazyPart(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
+  components: { WokeModWorthTag, ClusterSpotTag: lazyPart(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: lazyPart(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
   emits: ['update:groupExpanded'],
   props: {
     filter: {
@@ -182,9 +179,6 @@ export default defineComponent({
     }
   },
   setup (props, ctx) {
-    // woke: the ⇄ marker's code only loads for a mod that can be swapped.
-    const swap = useSwap()
-    const hasSwap = computed(() => !props.filter.group && swap?.candidateFor(props.filter) != null)
     // woke: the right-click menu and its keys (price-insight/stat-actions.ts).
     const actions = useStatActions()
     // woke: the Q tag on rows a catalyst raised (price-insight/catalyst-filter.ts).
@@ -348,8 +342,7 @@ export default defineComponent({
     // The tooltip lines' code (poe-kit.ts) is loaded before any row is drawn.
     const kit = props.poe ? poeKit.value : null
     const fracOnly = computed(() => !props.filter.group && isFracturedOnly(props.filter, props.item))
-    // None on a Harvest swap pick: its search would mix fractured and any-copy ids.
-    const fracIds = computed(() => props.filter.swapPick ? undefined : kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
+    const fracIds = computed(() => kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
     const fracTitle = computed(() => fracOnly.value ? 'Fractured copies only: click for any copy' : 'Any copy: click for fractured only')
     function toggleFractured () {
       setFracturedOnly(props.filter, props.item, !fracOnly.value)
@@ -411,7 +404,6 @@ export default defineComponent({
       poeEldritch: computed(() => kit?.eldritchMark(props.filter) ?? null),
       poeEldritchMark: kit?.EldritchMark,
       poeTierTop: computed(() => kit?.isTopTier(kit.poeTier(props.filter)) ?? false),
-      hasSwap,
       t,
       showTag,
       showQ20Notice,
@@ -453,13 +445,6 @@ export default defineComponent({
       isDisabled: computed(() => props.filter.disabled),
       text: computed(() => {
         if (!INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])) {
-          // woke: a swap pick searches other elements: the row says which.
-          const pick = props.filter.swapPick
-          if (pick) {
-            const words = pick.keys.map(k => k.label)
-            const said = words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words[0]
-            return props.filter.text.replace(pick.own, said)
-          }
           return props.filter.text
         } else {
           // woke: PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app

@@ -159,7 +159,7 @@ export interface StatColumn {
 type ColumnSource =
   | { kind: 'property', read: Reader }
   | { kind: 'total', stats: Array<{ ref: string, multiplier?: number }>, negated: boolean, pseudoId?: string }
-  | { kind: 'mod', refs: string[], ids: string[], domains: string[], negated: boolean, labels?: Record<string, string>, pseudoId?: string }
+  | { kind: 'mod', refs: string[], ids: string[], domains: string[], negated: boolean, pseudoId?: string }
 
 // "explicit.stat_1", "{empty}fractured.stat_1" → "stat_1".
 const statNumber = (tradeId: string) => tradeId.replace(/^{[^}]*}/, '').replace(/^[^.]*\./, '')
@@ -183,27 +183,16 @@ function columnSource (filter: StatFilter): ColumnSource | null {
     // A pseudo with no rule here (an added mod's "Pseudo" kind): the mod wherever it is on the listing.
     return { kind: 'mod', refs: [filter.statRef], ids: [], domains: ['pseudo'], negated, pseudoId: id }
   }
-  // A swap pick searches the mod as other elements too: read whichever the listing has.
-  const pick = filter.swapPick
   return {
     kind: 'mod',
-    refs: pick ? pick.keys.map(k => k.ref) : [filter.statRef],
-    // A swap pick's other elements are other stats: matched by their wording.
+    refs: [filter.statRef],
     // Only plain stat numbers with no search hint: a {div_by_N} id counts scaled, and
     // other ids (effect_*, timeless) may not be what a listing's hash names.
-    ids: pick || !filter.tradeId.every(t => /^[a-z]+\.stat_\d+$/.test(t)) ? [] : filter.tradeId.map(statNumber),
+    ids: filter.tradeId.every(t => /^[a-z]+\.stat_\d+$/.test(t)) ? filter.tradeId.map(statNumber) : [],
     // An id can start with a search hint such as {empty}: the domain comes after it.
     domains: filter.tradeId.map(tradeId => tradeId.replace(/^{[^}]*}/, '').split('.')[0]),
-    negated: filter.roll?.isNegated ?? false,
-    ...(pick ? { labels: Object.fromEntries(pick.keys.map(k => [k.ref, k.label])) } : {})
+    negated: filter.roll?.isNegated ?? false
   }
-}
-
-// A swap-picked row's header: "Any" or the picked element in place of the item's own.
-function pickedLabel (filter: StatFilter): string | null {
-  const pick = filter.swapPick
-  if (!pick) return null
-  return pick.keys.length > 1 ? 'Any' : statColumnLabel(pick.keys[0].ref)
 }
 
 /** Every ticked number filter that a listing can answer, in the filter list's order. */
@@ -220,7 +209,7 @@ export function pickStatColumns (stats: readonly FilterOrGroup[]): StatColumn[] 
     columns.push({
       // The index: a corrupted item can have two filters on one stat.
       key: `${index}|${filter.tradeId.join('|')}|${filter.statRef}`,
-      label: PROPERTIES[id]?.label ?? (id.startsWith('skill.') ? 'Skill' : null) ?? pickedLabel(filter) ?? statColumnLabel(filter.statRef),
+      label: PROPERTIES[id]?.label ?? (id.startsWith('skill.') ? 'Skill' : null) ?? statColumnLabel(filter.statRef),
       title: filter.text,
       // A number this map hasn't got (added on the map strip): the minimum asked for.
       yours: filter.mapExtra
@@ -432,14 +421,6 @@ function listingStats (item: ListingItem, category: ItemCategory | undefined): L
   return stats
 }
 
-/** A listing's explicit-kind stats (explicit, fractured, crafted) with their numbers, for telling which of several mods it has. */
-export function listingExplicitStats (item: ListingItem | undefined, category: ItemCategory | undefined): Array<{ ref: string, value: number }> {
-  if (!item) return []
-  return listingStats(item, category)
-    .filter(stat => !['implicit', 'enchant', 'rune', 'pseudo', 'scourge'].includes(stat.domain))
-    .map(({ ref, value }) => ({ ref, value }))
-}
-
 /** A fractured mod still counts as an explicit one on the trade site. */
 function domainMatches (domains: string[], domain: string): boolean {
   // The trade site's pseudo lines are only read by their pseudo id.
@@ -472,11 +453,6 @@ export function listingStatValue (item: ListingItem | undefined, column: StatCol
     const own = stats.find(stat => stat.pseudoId === source.pseudoId)
     if (own) return source.negated ? -own.value : own.value
   }
-  // A swap pick: the search wants any one element at the roll, so show the best one, not a sum.
-  if (source.kind === 'mod' && source.labels) {
-    const best = bestPicked(stats, source)
-    return best && (source.negated ? -best.value : best.value)
-  }
   const total = source.kind === 'total'
     ? sum(stats.flatMap(stat => {
         const info = stat.domain === 'pseudo' ? undefined : source.stats.find(s => ruleStatMatches(s.ref, stat.ref))
@@ -487,24 +463,6 @@ export function listingStatValue (item: ListingItem | undefined, column: StatCol
         .map(stat => stat.value))
   // A "reduced" filter shows its number as positive, so the listing's must match.
   return (total != null && source.negated) ? -total : total
-}
-
-// Each picked element's total on the listing (explicit and fractured add up), and the highest.
-function bestPicked (stats: ListingStat[], source: Extract<ColumnSource, { kind: 'mod' }>): { ref: string, value: number } | null {
-  let best: { ref: string, value: number } | null = null
-  for (const ref of source.refs) {
-    const value = sum(stats.filter(stat => stat.ref === ref && domainMatches(source.domains, stat.domain)).map(stat => stat.value))
-    if (value != null && (best == null || value > best.value)) best = { ref, value }
-  }
-  return best
-}
-
-/** Which of a swap-picked row's keys the listing's number is for ("Cold"), or null. */
-export function listingStatLabel (item: ListingItem | undefined, column: StatColumn, category: ItemCategory | undefined): string | null {
-  const { source } = column
-  if (!item || source.kind !== 'mod' || !source.labels) return null
-  const best = bestPicked(listingStats(item, category), source)
-  return best ? source.labels[best.ref] : null
 }
 
 export function formatStatValue (value: number | null, column: StatColumn): string {

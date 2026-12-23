@@ -296,12 +296,6 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/session-story/"
   ],
-  "harvest-swap.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/harvest-swap/"
-  ],
   "help-hint.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
