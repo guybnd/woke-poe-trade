@@ -44,7 +44,11 @@ const pile = (name: string, stackSize: number, areaLevel = 83): ItemFacts => ({
 
 describe('currency weights', () => {
   it('reads full stack sizes from the game data', () => {
-    expect(fullStack('Chaos Orb')).toBe(10)
+    expect(fullStack('Chaos Orb')).toBe(20)
+    expect(fullStack('Deafening Essence of Greed')).toBe(10)
+    expect(fullStack('Bestiary Scarab of Duplicating')).toBe(20)
+    // The game no longer has it.
+    expect(fullStack('Timeless Karui Emblem')).toBe(1)
     expect(fullStack('Orb of Transmutation')).toBe(40)
     expect(fullStack('Orb of Scouring')).toBe(30)
     expect(fullStack('Not an item')).toBe(10)
@@ -131,7 +135,7 @@ describe('currency weights', () => {
   it('finds NeverSink currency with prices, guesses marked', () => {
     const items = currencyItems(parseFilter(SEMI), lookup)
     const by = new Map(items.map(i => [i.name, i]))
-    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 10 })
+    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 20 })
     expect(by.get('Orb of Annulment')?.est).toBe(true)
     expect(by.has('Deafening Essence of Greed')).toBe(true)
     // Splinters wait for the fragments step.
