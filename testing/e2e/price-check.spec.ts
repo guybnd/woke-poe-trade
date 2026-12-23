@@ -26,19 +26,13 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   const badge = card.getByTestId('instant-ninja-badge')
   await expect(badge).toHaveAttribute('title', /instant pricing without any delay\. For live data, press the price check key again/)
   await expect(badge).toHaveAttribute('data-tip-keys', 'Ctrl + D')
-  // A divine's parts in chaos, for paying in div.
-  // Beside it, 0.1 to 1 div in chaos (Guy, 2026-11-23).
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.first()).toHaveText('0.1 div18c')
-  await expect(tenths.last()).toHaveText('1 div180c')
   // The graph box starts on 24h: poe.ninja's last two days, 104% to 105%.
   const graph = card.getByTestId('instant-ninja-graph')
   await expect(graph.getByTestId('instant-ninja-range-24h')).toHaveClass(/on/)
-  // The graph box and the table beside it span the card's width; the graph stretches with the box.
-  const [gb, tb, cb, pb] = await Promise.all([graph, card.getByTestId('instant-ninja-tenths'), card.locator('[data-card]'), card.getByTestId('instant-ninja-plot')].map(l => l.boundingBox()))
-  expect(Math.abs(Math.min(gb!.x, tb!.x) - cb!.x)).toBeLessThan(2)
-  expect(Math.abs(Math.max(gb!.x + gb!.width, tb!.x + tb!.width) - (cb!.x + cb!.width))).toBeLessThan(2)
+  // The graph box spans the card's width; the graph stretches with the box.
+  const [gb, cb, pb] = await Promise.all([graph, card.locator('[data-card]'), card.getByTestId('instant-ninja-plot')].map(l => l.boundingBox()))
+  expect(Math.abs(gb!.x - cb!.x)).toBeLessThan(2)
+  expect(Math.abs(gb!.width - cb!.width)).toBeLessThan(2)
   expect(pb!.width).toBeGreaterThan(gb!.width * 0.8)
   await expect(card.getByTestId('instant-ninja-change')).toHaveText('▲1%')
   await expect(card.getByTestId('instant-ninja-change')).toHaveAttribute('title', /last 24 hours/)
@@ -55,7 +49,7 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   await overlay.snap('divine orb instant check')
   // The mouse is tracked into the card, not the window.
   const tracked = await fakeApp.waitForReceived('OVERLAY->MAIN::track-area') as { area: { width: number } }
-  // The card and its Divine in chaos panel beside it (plus the tracking pad), not the window.
+  // The card (plus the tracking pad), not the window.
   const shown = await card.boundingBox()
   expect(tracked.area.width).toBeLessThan(shown!.width + 60)
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/exchange/'))).toBe(false)
@@ -76,17 +70,14 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
 })
 
 // poe.ninja has no row for a Chaos Orb (it prices in chaos): it gets the card
-// anyway, at 1c, with what chaos amounts are in div (Guy, 2026-11-23).
-test('currency: a Chaos Orb gets the instant card with the same 0.1 to 1 div panel', async ({ overlay, fakeApp }) => {
+// anyway, at 1c (Guy, 2026-11-23).
+test('currency: a Chaos Orb gets the instant card', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items/currency-chaos.txt')
   const card = overlay.page.getByTestId('instant-ninja-card')
   // One line: what a divine buys (a chaos against itself says nothing).
   await expect(card.getByTestId('instant-ninja-price')).toHaveText('1⇄180')
   await expect(card.getByTestId('instant-ninja-rate')).toHaveCount(0)
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.nth(4)).toHaveText('0.5 div90c')
   // Its graph is the Divine Orb's turned over: divine 4% → 5% up means a chaos ~1% down.
   await expect(card.getByTestId('instant-ninja-plot')).toBeVisible()
   await expect(card.getByTestId('instant-ninja-change')).toHaveText('▼1%')

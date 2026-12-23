@@ -1169,13 +1169,6 @@
    "renderer/src/web/woke/regex-library/",
    "testing/e2e/poe2-world.ts"
   ],
-  "poe2-price-exchange.spec.ts": [
-   "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/background/poe2/ninja.ts",
-   "renderer/src/web/woke/market/types.ts"
-  ],
   "no-divine-rate.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/background/ninja-units.ts",
@@ -1200,8 +1193,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
    "testing/e2e/poe2-world.ts"
   ],
   "poe2-tools.spec.ts": [

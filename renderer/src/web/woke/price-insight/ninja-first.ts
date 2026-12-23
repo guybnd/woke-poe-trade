@@ -190,20 +190,6 @@ export function ninjaTotal (chaos: number, rate: number | undefined, exalt?: num
 }
 
 /**
- * 0.1 to 1 divine in chaos, in tenths: the side panel of the Divine Orb and
- * Chaos Orb instant cards (Guy, 2026-11-23), for paying part of a divine.
- * PoE 2 (`exalt`): in exalts.
- */
-export function divineTenths (rate: number, exalt?: number): Array<{ div: string, chaos: string }> {
-  const ex = exalt != null && exalt > 0 ? exalt : undefined
-  return Array.from({ length: 10 }, (_, i) => {
-    const f = (i + 1) / 10
-    const part = rate * (i + 1) / 10
-    return { div: `${i === 9 ? '1' : f.toFixed(1)} div`, chaos: ex ? `${num(Math.round(part / ex))} ex` : `${num(Math.round(part))}c` }
-  })
-}
-
-/**
  * poe.ninja prices everything in chaos, so it has no row for a Chaos Orb
  * itself. This one lets it get the instant card (Guy, 2026-11-23): 1c, with
  * how many a divine buys and its fraction chips. Only once poe.ninja's divine

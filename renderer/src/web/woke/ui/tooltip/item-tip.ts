@@ -144,13 +144,6 @@ export async function loadTipBases (): Promise<TipPack['bases'] | null> {
   return pack.bases ?? null
 }
 
-// A corpse's spectre: its category and abilities (tips/corpses.json), only
-// read for a corpse.
-export async function loadTipCorpse (name: string): Promise<TipCorpse | null> {
-  await loadFile('corpses')
-  return pack.corpses?.[name] ?? null
-}
-
 // Card rewards and stack sizes, currency texts: the tooltip's item file.
 export async function loadTipItems (): Promise<TipPack['items'] | null> {
   await loadFile('items')

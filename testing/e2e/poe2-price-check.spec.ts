@@ -76,7 +76,7 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await overlay.snap('poe2 price check mod filters')
 })
 
-test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in exalts, with no search', async ({ overlay }) => {
+test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price in exalts, with no search', async ({ overlay }) => {
   const trade = await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   const card = overlay.page.getByTestId('instant-ninja-card')
@@ -88,11 +88,6 @@ test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in 
   const asked = trade.searches.length + trade.exchanges.length
   await expect(card).toContainText('Divine Orb')
   await expect(card.getByTestId('instant-ninja-price')).toContainText('404')
-  // PoE 2 pays small sums in exalts: 0.1 to 1 div in ex.
-  await expect(card).toContainText('Divine in exalts')
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.last()).toContainText('404')
   // A retry above can land as "the key again" (a live check) under load: count from the card on.
   expect(trade.searches.length + trade.exchanges.length).toBe(asked)
   await overlay.snap('poe2 instant card divine')
