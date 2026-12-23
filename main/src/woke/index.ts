@@ -32,7 +32,6 @@ import { browsePath, openTextFile, pathStat, saveTextFile } from './settings-fil
 import { cachedLiveData, checkLiveData } from './live-data'
 import { initPersonal } from './personal'
 import { guessUnidArt, cursorInScreenPixels } from './unid-art'
-import { initClaudeLink } from './claude-link'
 import { userIssue } from './crash-reports'
 import { tradeTraffic } from './trade-traffic'
 import { tradeAllowance } from './trade-allowance'
@@ -210,23 +209,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   registerWokeHandler('personal-flag', async () => personal.state())
   registerWokeHandler('personal-set', async (args) => await personal.setOn(args?.on === true))
   registerWokeHandler('experimental-set', async (args) => {
-    const unlocked = args?.unlocked === true
-    if (!unlocked) await claudeLink.turnOff()
-    return await personal.setUnlocked(unlocked)
-  })
-
-  // The Claude link: read-only calls into the same handlers the overlay uses.
-  const claudeLink = initClaudeLink({
-    server,
-    logger,
-    register: registerWokeHandler,
-    op: async (op, args) => {
-      const handler = Object.prototype.hasOwnProperty.call(handlers, op)
-        ? handlers[op as WokeOp] as ((args: unknown) => Promise<unknown>) | undefined
-        : undefined
-      if (!handler) throw new Error(`Not available now: ${op}`)
-      return await handler(args)
-    }
+    return await personal.setUnlocked(args?.unlocked === true)
   })
 
   server.onEventAnyClient('CLIENT->MAIN::woke-request', ({ id, op, args }) => {

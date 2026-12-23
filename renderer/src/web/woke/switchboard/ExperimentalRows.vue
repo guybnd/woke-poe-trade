@@ -1,6 +1,5 @@
 <template>
   <div data-experimental>
-    <claude-link-row />
     <div v-if="!personalForced" :class="$style.foot">
       <button type="button" :class="$style.hide" :disabled="busy" @click="hide">Hide experimental</button>
     </div>
@@ -8,15 +7,13 @@
 </template>
 
 <script setup lang="ts">
-// The experimental rows under Economy (the AI link), shown once the Economy
-// heading is clicked 5 times. Hiding them turns the AI link off; the stash
+// Under Economy once its heading is clicked 5 times, which also shows the Game
+// choice in Settings (InstallPage): the way to hide that again. The stash
 // reader has its own row (StashReaderRow) and stays as it is. With
-// personal.flag the rows always show, so there's nothing to hide.
-import { defineAsyncComponent, shallowRef } from 'vue'
+// personal.flag it always shows, so there's nothing to hide.
+import { shallowRef } from 'vue'
 import { personalForced } from '../personal'
 import { setExperimentalUnlocked } from '../personal-switch'
-
-const ClaudeLinkRow = defineAsyncComponent(() => import('../claude-link/ClaudeLinkRow.vue'))
 
 const busy = shallowRef(false)
 

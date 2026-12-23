@@ -12,8 +12,6 @@ export type Json = unknown
 // An op that takes nothing. Callers pass null or {}.
 export type NoArgs = null | undefined | Record<string, never>
 
-import type { ClaudeLinkState, ClaudeSuggestion } from './claude-link'
-
 interface Op<A, R> { args: A, result: R }
 
 // Expedition Solver's scan area, as fractions of the game window.
@@ -155,7 +153,7 @@ export interface WokeTradeUsage {
   // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
   // By tool: price checks, the stash sync, anything else (Net worth's
-  // Faustus read, Forbidden jewels, harvest swaps, the Claude link...).
+  // Faustus read, Forbidden jewels, harvest swaps...).
   byTool: Record<'price-check' | 'stash-sync' | 'other', WokeTradeCalls>
   // By item type, most calls first: the stash sync's category key
   // ('gem', 'currency'...) or the price check's item type ("Rare belts").
@@ -371,15 +369,6 @@ export interface WokeOps {
   // Set all ({ exclude }), or one type on or off ({ category, excluded }).
   'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
   'trade-allowance': Op<NoArgs, WokeTradeAllowance>
-
-  // Claude link (Settings › Experimental) and its Suggestions card
-  'claude-link-state': Op<NoArgs, ClaudeLinkState>
-  'claude-link-set': Op<{ on: boolean }, ClaudeLinkState>
-  'claude-link-new-key': Op<NoArgs, ClaudeLinkState>
-  // The overlay's answer to a claude-ask event.
-  'claude-answer': Op<{ id: string, ok: boolean, data?: Json, error?: string }, Ok>
-  'suggestions-list': Op<NoArgs, ClaudeSuggestion[]>
-  'suggestion-resolve': Op<{ id: string, status: 'applied' | 'dismissed' }, Ok>
 }
 
 export type WokeOp = keyof WokeOps
