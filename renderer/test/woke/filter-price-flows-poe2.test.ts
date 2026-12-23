@@ -49,6 +49,7 @@ const P = {
   breakdown: shallowRef(null),
   pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
+  startedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
 
@@ -324,5 +325,38 @@ describe('PoE 2: how prices update saves by itself', () => {
     await flush()
     expect(config.presets.currency.review).toBe('drops')
     expect(store.dirty.value).toBe(false)
+  })
+})
+
+describe('PoE 2: an offline copy in a league\'s first days', () => {
+  const COPY = 'NeverSink (offline).filter'
+  const rules = () => host.files.get(COPY)!.split('\n').filter(l => !l.startsWith('#')).join('\n')
+  afterEach(() => { P.startedAt.value = null })
+
+  it('is the Strictness you picked, with no league start loosening', async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 500, 'Orb of Transmutation': 0.01 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    config.neversink.level = 4
+    await store.load()
+    await settled()
+    await store.save()
+    const live = [...host.files.keys()].find(n => n.includes('(woke)'))!
+    const settledFile = host.files.get(live)
+    await store.exportNoApp(4)
+    const wanted = rules()
+    expect(host.files.get(COPY)).not.toContain('League start')
+    // Day one of the league.
+    P.startedAt.value = Date.now() - 86400e3
+    await settled()
+    await store.save()
+    // PoE 2's filter has no league start loosening: yours doesn't change either.
+    expect(store.leagueStart.value).toBeNull()
+    expect(host.files.get(live)).toBe(settledFile)
+    const got = await store.exportNoApp(4)
+    expect(got).toMatchObject({ level: 4, leagueStart: false })
+    expect(rules()).toBe(wanted)
+    expect(host.files.get(COPY)).toContain('# Very strict.')
   })
 })

@@ -44,6 +44,7 @@ const P = {
   breakdown: shallowRef(null),
   pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
+  startedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
 
@@ -797,5 +798,40 @@ describe('own filter: Loot steps follow prices into the file', () => {
       expect(next.userDirty()).toBe(false)
       expect(next.dirty.value).toBe(false)
     })
+  })
+})
+
+describe('an offline copy in a league\'s first days', () => {
+  const COPY = 'Loot filter (offline).filter'
+  const rules = () => host.files.get(COPY)!.split('\n').filter(l => !l.startsWith('#')).join('\n')
+  afterEach(() => { P.startedAt.value = null })
+
+  it('is the Strictness you picked, with no league start loosening', async () => {
+    await loadOwnTables()
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 500, 'Orb of Transmutation': 0.01 })
+    const config = widget({ ownBase: true })
+    config.presets.currency.on = true
+    config.neversink.level = 4
+    const store = make(() => config)
+    await store.load()
+    await settled()
+    await store.save()
+    const live = [...host.files.keys()].find(n => n.includes('(woke)'))!
+    const settledFile = host.files.get(live)
+    await store.exportNoApp(4)
+    const wanted = rules()
+    expect(host.files.get(COPY)).not.toContain('League start')
+    // Day one of the league.
+    P.startedAt.value = Date.now() - 86400e3
+    await settled()
+    await store.save()
+    // Your own filter does loosen: held at Semi-strict, all currency shown.
+    expect(store.leagueStart.value).toMatchObject({ cap: 2 })
+    expect(host.files.get(live)).not.toBe(settledFile)
+    const got = await store.exportNoApp(4)
+    expect(got).toMatchObject({ level: 4, leagueStart: true })
+    expect(rules()).toBe(wanted)
+    expect(host.files.get(COPY)).toContain('# Very strict.')
   })
 })

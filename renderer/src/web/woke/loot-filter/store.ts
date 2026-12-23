@@ -1543,9 +1543,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // The no-app copy (noapp.ts): one Strictness looser, in its own file, with
   // only the price moves that still hold in a few weeks. Never touches your
-  // woke filter or what the game uses (unless use is set).
+  // woke filter or what the game uses (unless use is set). The level you
+  // pick as it is, no league start loosening (Guy's pick, 2026-12-23): the
+  // copy outlives those days.
   const exportingNoApp = ref(false)
-  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean } | null> {
+  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean, leagueStart: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
@@ -1553,11 +1555,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const from = clampLevel(cfg().neversink.level)
       const level = own ? clampLevel(Math.min(pick ?? from, from)) : null
       const text = own ? skeletonText(LEVEL_IDS[level!]) : baseText.value
-      const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
+      const out = settleDoc(compose(text, { noStart: true, moves: movesForNoApp(activeMoves()) }).doc)
       const problems = validateFilter(out)
       if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
       await installPackSounds(customSoundsIn(out), cfg().folder).catch(() => {})
       const name = noAppName(outputName(cfg()))
+      const start = leagueStart.value != null
       const at = Date.now()
       const league = prices.league?.value ?? prices.currentLeague.value ?? null
       const head = noAppHeader({
@@ -1565,12 +1568,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         league,
         level: level != null ? LEVEL_NAMES[level] : 'Your filter as it is',
         from: level != null && level !== from ? LEVEL_NAMES[from] : null,
-        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null,
+        leagueStart: start
       })
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
       // A new file: the game can't load it until its filter list is refreshed.
-      return { name, level, created: res?.created === true }
+      return { name, level, created: res?.created === true, leagueStart: start }
     } catch (e) {
       toast(`Couldn't save the offline copy: ${(e as Error).message}`)
       return null
