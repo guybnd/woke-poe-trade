@@ -59,7 +59,7 @@ function iconOf (s: CStep, cat: string) {
 const bases = computed(() => {
   if (props.store.weightBases.value.length) return props.store.weightBases.value
   const doc = props.store.doc.value
-  return doc ? filterBases(doc, props.config.presets.weights.ranks) : []
+  return doc ? filterBases(doc, props.config.presets.weights.ranks, props.config.presets.weights.extra) : []
 })
 </script>
 

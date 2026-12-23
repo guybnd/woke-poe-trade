@@ -32,6 +32,8 @@ describe('Loot tab row: tick and pin', () => {
     // On master the pin needed no step at all, so it vanished once unticked.
     expect(pinnable({ step: 0 }, row)).toBe(true)
     expect(pinEdit({ step: 0, mult: 2 })).toEqual({ mult: 2, supply: 1 })
+    // Its own By price estimate goes, as on the item's card: every stack shows.
+    expect(pinEdit({ priced: true, mult: 2 })).toEqual({ mult: 2, supply: 1 })
     // A step of its own or a set step still decides the row: no pin.
     expect(pinnable({ step: 3 }, row)).toBe(false)
     expect(pinnable(undefined, { gold: false, fixed: true })).toBe(false)

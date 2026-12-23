@@ -16,10 +16,10 @@ export function withoutOff (e: ItemEdit | undefined): ItemEdit | undefined {
 }
 
 // The pin on or off. Pinning a row you'd unticked shows it again: its Off
-// goes (a step of its own stays).
+// goes (a step of its own stays), and so does its own By price estimate.
 export function pinEdit (e: ItemEdit | undefined): ItemEdit | null {
   const keep = omit(e, 'supply', ...(e?.step === 0 ? ['step' as const] : []))
-  return pinnedOf(e) ? orNull(keep) : { ...keep, supply: 1 }
+  return pinnedOf(e) ? orNull(keep) : { ...omit(keep, 'priced'), supply: 1 }
 }
 
 // The row's tick: unticked hides it (its own Off), ticked again it follows

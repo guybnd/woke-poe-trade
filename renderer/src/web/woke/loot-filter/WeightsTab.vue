@@ -185,6 +185,9 @@
           <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? WEIGHT_LABEL[t.key] : `${WEIGHT_LABEL[t.key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
             <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
           </span>
+          <span v-if="shown.it.extra" :class="$style.chip" title="Your extra score for this base and its class, on top of its rank" data-weights-extra>
+            <i class="fas fa-plus-minus" /> {{ EXTRA_LABEL }} <b :class="shown.it.extra < 0 ? $style.negText : ''">{{ pointsText(shownFit.extra ?? shown.it.extra) }}</b>
+          </span>
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>
           <span v-if="shownOther" class="text-xs w-faint">{{ shownOther }}</span>
         </div>
@@ -229,7 +232,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { EXTRA_LABEL, LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -266,7 +269,7 @@ const needPoints = computed({
 const bases = computed(() => {
   if (props.store.weightBases.value.length) return props.store.weightBases.value
   const doc = props.store.doc.value
-  return doc ? filterBases(doc, w.value.ranks) : []
+  return doc ? filterBases(doc, w.value.ranks, w.value.extra) : []
 })
 const pile = computed(() => samplePile(bases.value))
 // While a ruler mark is dragged, only the ruler previews the move; the
@@ -355,7 +358,10 @@ const samples = computed(() => {
   const m = live.value
   const step = stepper(wl.value)
   return drops.value.flatMap(d => {
-    const { row, it, label } = d
+    const { row, label } = d
+    // A pasted drop follows its base's rank and extra score as they are now.
+    const now = bases.value.find(b => b.name === row.name) ?? row
+    const it: WeightItem = d.facts ? { ...d.it, rank: now.rank, extra: now.extra, extraCls: now.extraCls } : d.it
     const spec = { label }
     const counted = new Set(countedTerms(it, m))
     const terms = termsOf(it).map(key => ({ key, counts: counted.has(key) }))
@@ -404,11 +410,11 @@ const pinned = ref<number | null>(null)
 const shown = computed(() => samples.value[pinned.value ?? focus.value] ?? null)
 // The shown drop's counted chips as whole points that add up to its total
 // (Guy 2026-12-01).
-const shownFit = computed<Partial<Record<WeightKey, number>>>(() => {
+const shownFit = computed<Partial<Record<WeightKey | 'extra', number>>>(() => {
   const d = shown.value
   if (!d) return {}
-  const keys = d.terms.filter(t => t.counts).map(t => t.key)
-  const out = fitPoints(keys.map(k => points(live.value[k])), d.pts)
+  const keys: Array<WeightKey | 'extra'> = [...d.terms.filter(t => t.counts).map(t => t.key), ...(d.it.extra ? ['extra' as const] : [])]
+  const out = fitPoints(keys.map(k => k === 'extra' ? d.it.extra ?? 0 : points(live.value[k])), d.pts)
   return Object.fromEntries(keys.map((k, i) => [k, out[i]]))
 })
 const previewOpen = ref(false)
@@ -665,7 +671,7 @@ function togglePin (key: WeightKey) {
 
 const changed = computed(() => {
   const d = defaultWeights()
-  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
+  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || Object.keys(w.value.extra ?? {}).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
 })
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
@@ -728,6 +734,7 @@ function reset () {
   const d = defaultWeights()
   w.value.look = d.look
   w.value.ranks = {}
+  w.value.extra = undefined
   w.value.need = d.need
   w.value.lineV = d.lineV
   Object.assign(w.value.mult, d.mult)

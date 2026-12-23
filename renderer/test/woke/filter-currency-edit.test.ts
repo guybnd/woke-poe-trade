@@ -2,7 +2,7 @@
 // own sections and items: what's stored, and what leaves no entry.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { patchSectionLook, setBias, setItemEdit, setItemField, setItemsMode, setItemStep, setMapNormal, setRuler, setSectionMode, setStepLook, setStepsOff, toggleCollect, withKey } from '@/web/woke/loot-filter/currency-edit'
-import { ALL_CATEGORIES, defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, defaultCurrency, normalizeCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
@@ -96,6 +96,27 @@ describe.each([
     expect(writes(c, 'items', () => { setItemsMode(c, [a, b], 'off') })).toEqual({ 'Chaos Orb': { step: 2 }, [a]: { step: 0 }, [b]: { supply: 5, step: 0 } })
     expect(writes(c, 'items', () => { setItemsMode(c, [a, b], 'auto') })).toEqual({ 'Chaos Orb': { step: 2 }, [b]: { supply: 5 } })
     expect(writes(c, 'items', () => { setItemsMode(c, [a], 'always') })).toEqual({ 'Chaos Orb': { step: 2 }, [a]: { supply: 1 }, [b]: { supply: 5 } })
+  })
+
+  it('setItemsMode: Always show and Always hide replace By price estimate, By price estimate leaves it', () => {
+    const c = defaultCurrency()
+    c.items = { [a]: { priced: true, mult: 1.5 }, [b]: { priced: true } }
+    setItemsMode(c, [a], 'auto')
+    expect(c.items[a]).toEqual({ priced: true, mult: 1.5 })
+    setItemsMode(c, [a], 'always')
+    expect(c.items[a]).toEqual({ mult: 1.5, supply: 1 })
+    setItemsMode(c, [b], 'off')
+    expect(c.items[b]).toEqual({ step: 0 })
+  })
+
+  it('By price estimate on an item is still there after a restart', () => {
+    const c = defaultCurrency()
+    c.items = { [a]: { priced: true }, [b]: { priced: true, min: 2 } }
+    const back = normalizeCurrency(JSON.parse(JSON.stringify(c)))
+    expect(back.items).toEqual(c.items)
+    expect(normalizeCurrency({ ...c, items: { [a]: { priced: 'yes' } } } as never).items).toEqual({})
+    // An old save with Always show on top of it: still Always show alone.
+    expect(normalizeCurrency({ ...c, items: { [a]: { priced: true, supply: 1 } } }).items).toEqual({ [a]: { supply: 1 } })
   })
 
   it('setMapNormal: From tier, or a word it doesn\'t know, leaves nothing', () => {

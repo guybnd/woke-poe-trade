@@ -13,12 +13,8 @@
 //   --route-sha <sha>     the Exile-UI commit for the campaign route; default
 //                         `latest` (the guide's last commit), `pinned` keeps the
 //                         commit in build-poe2-route.mjs
-//   --repoe <dir|download>  build from RePoE instead of the game's own files (data,
-//                         areas, route, corruption, gem-levels; data reads <dir> as a folder
-//                         of its files, the others always download; waystone, trials and expedition read poe2db)
 //   --league <name>       poe.ninja league for the price shape check (default: the
 //                         first indexed non-Standard softcore league)
-//   --version <x.y.z.w>   game version for areas.json with --repoe (default: RePoE's index page)
 //   --no-tests            skip the PoE 2 unit tests at the end
 //   --wiki-item-text      the wiki step also rebuilds item-text.json from the wiki,
 //                         so the item-text step keeps its stat and outcome lines
@@ -33,21 +29,21 @@
 //   data        items.ndjson, stats.ndjson, client_strings.js, built from the game's files and the trade site
 //   trade       the trade site's stats/items/exchange ids (poe2-trade-sync apply + snapshot)
 //   art         items.ndjson art for items with none, from poe.ninja's rows and the trade exchange list
-//   areas       areas.json from the game's WorldAreas (RePoE's with --repoe)
+//   areas       areas.json from the game's WorldAreas
 //   route       campaign-route.json from Exile-UI's act guide
 //   tree        passive-tree.json from GGG's skill tree export
 //   wiki        uniques.json, bosses.json from poe2wiki.net (item-text.json too with --wiki-item-text)
 //   item-text   item-text.json (Ctrl+Space gem and currency text, rune lines, trap skills) from the game's tables
-//   modtiers    mod-tiers.json from poe2db
+//   modtiers    mod-tiers.json from the game's mod tables, spawn weights from poe2db
 //   forgemarks  forgemarks.json (Bloodforged suffixes, their Bloodvials) from the game's mod and Conquerors currency tables
-//   waystone    waystone-mods.json from the game's mod tables (poe2db's with --repoe)
-//   maps        maps.json (endgame maps and their bosses) from poe2db
-//   corruption  corruption.json and base-drops.json from RePoE's mods and base items
+//   waystone    waystone-mods.json from the game's mod tables
+//   maps        maps.json (endgame maps and their bosses) from the game's area and map tables
+//   corruption  corruption.json and base-drops.json from the game's mods and base items
 //   gem-levels  gem-levels.json (gem numbers by level, recommended supports) from the game's gem tables
 //   keywords    keywords.json (the game's keyword tooltips and the phrases it links) from its keyword and stat tables
 //   filter-names  filter-names.json (every base and class name, for the loot filter's safety pass) and scripts/poe2-unique-names.json (unique names, for items.ndjson's gone marks) from the game's tables
-//   trials      trials.json from the game's trial tables (poe2db's with --repoe)
-//   expedition  expedition-mods.json from the game's mod tables (poe2db's with --repoe)
+//   trials      trials.json from the game's trial tables
+//   expedition  expedition-mods.json from the game's mod tables
 //   ninja       poe.ninja's live PoE 2 replies against the fixtures' shapes (writes nothing)
 //   tests       npx vitest run test/woke/poe2 (reads the new files)
 //
@@ -68,7 +64,7 @@ const TRADE2 = 'testing/fixtures/poe2-trade2'
 const STEP_TIMEOUT = 45 * 60_000
 
 // Options: a typo or `--only=areas` must not run a full refresh instead.
-const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--repoe', '--league', '--version', '--report']
+const VALUE_OPTS = ['--only', '--skip', '--route-sha', '--league', '--report']
 const FLAG_OPTS = ['--dry-run', '--report-only', '--cached', '--no-tests', '--accept-shapes', '--wiki-item-text']
 function checkArgs (argv) {
   for (let i = 0; i < argv.length; i++) {
@@ -107,10 +103,6 @@ const tmp = (name) => {
   return dir
 }
 
-function dropCache (name) {
-  if (!flag('--cached')) fs.rmSync(path.join(RENDERER, name), { recursive: true, force: true })
-}
-
 // ---- steps ----
 // notes: lines for the report (versions, sources, what to look at).
 
@@ -119,8 +111,7 @@ const STEPS = [
     id: 'data',
     files: [`${P2}/en/items.ndjson`, `${P2}/en/stats.ndjson`, `${P2}/en/client_strings.js`, `${P2}/README.md`],
     run: (notes) => {
-      const repoe = arg('--repoe')
-      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync', ...(repoe ? ['--repoe', ...(repoe === 'download' ? [] : [repoe])] : [])])
+      node('scripts/refresh-poe2-data.mjs', ['--no-trade-sync'])
       const readme = fs.readFileSync(path.join(ROOT, P2, 'README.md'), 'utf8')
       notes.push(`Items and stats: ${readme.match(/^Built from: (.*)$/m)?.[1] ?? '?'}`)
     }
@@ -149,18 +140,9 @@ const STEPS = [
   {
     id: 'areas',
     files: [`${P2}/areas.json`],
-    run: async (notes) => {
-      if (!arg('--repoe')) {
-        node('scripts/build-poe2-areas.mjs', ['--game'])
-        notes.push(`Areas: the game's files (${JSON.parse(fs.readFileSync(path.join(ROOT, P2, 'areas.json'), 'utf8')).version})`)
-        return
-      }
-      const version = arg('--version') ?? (await getText('https://repoe-fork.github.io/poe2/')).match(/version\s+(\d+(?:\.\d+)+)/i)?.[1]
-      if (!version) throw new Error('RePoE\'s index page shows no game version: pass --version')
-      const file = path.join(tmp('areas'), 'world_areas.json')
-      fs.writeFileSync(file, await getText('https://repoe-fork.github.io/poe2/world_areas.json', 120_000))
-      node('scripts/build-poe2-areas.mjs', [file, version])
-      notes.push(`RePoE game version: ${version}`)
+    run: (notes) => {
+      node('scripts/build-poe2-areas.mjs')
+      notes.push(`Areas: the game's files (${JSON.parse(fs.readFileSync(path.join(ROOT, P2, 'areas.json'), 'utf8')).version})`)
     }
   },
   {
@@ -222,14 +204,14 @@ const STEPS = [
   },
   { id: 'explicit-pools', files: [`${P2}/explicit-pools.json`], run: () => node('scripts/build-poe2-explicit-pools.mjs') },
   { id: 'forgemarks', files: [`${P2}/forgemarks.json`], run: () => node('scripts/build-poe2-forgemarks.mjs') },
-  { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => { dropCache('.poe2-waystone-cache'); node('scripts/build-poe2-waystone-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
-  { id: 'maps', files: [`${P2}/maps.json`], run: () => { dropCache('.poe2-maps-cache'); node('scripts/build-poe2-maps.mjs') } },
-  { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { dropCache('.poe2-repoe-cache'); const r = arg('--repoe') ? ['--repoe'] : []; node('scripts/build-poe2-corruption.mjs', r); node('scripts/build-poe2-base-drops.mjs', r) } },
-  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => { dropCache('.poe2-repoe-cache'); node('scripts/build-poe2-gem-levels.mjs', arg('--repoe') ? ['--repoe'] : []) } },
+  { id: 'waystone', files: [`${P2}/waystone-mods.json`], run: () => node('scripts/build-poe2-waystone-mods.mjs') },
+  { id: 'maps', files: [`${P2}/maps.json`], run: () => node('scripts/build-poe2-maps.mjs') },
+  { id: 'corruption', files: [`${P2}/corruption.json`, `${P2}/base-drops.json`], run: () => { node('scripts/build-poe2-corruption.mjs'); node('scripts/build-poe2-base-drops.mjs') } },
+  { id: 'gem-levels', files: [`${P2}/gem-levels.json`], run: () => node('scripts/build-poe2-gem-levels.mjs') },
   { id: 'keywords', files: [`${P2}/keywords.json`], run: () => node('scripts/build-keywords.mjs', ['poe2']) },
   { id: 'filter-names', files: [`${P2}/filter-names.json`, 'renderer/scripts/poe2-base-ids.json', 'renderer/scripts/poe2-unique-names.json'], run: () => node('scripts/build-poe2-filter-names.mjs') },
-  { id: 'trials', files: [`${P2}/trials.json`], run: () => { dropCache('.poe2-trials-cache'); node('scripts/build-poe2-trials.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
-  { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => { dropCache('.poe2-expedition-cache'); node('scripts/build-poe2-expedition-mods.mjs', arg('--repoe') ? ['--poe2db'] : []) } },
+  { id: 'trials', files: [`${P2}/trials.json`], run: () => node('scripts/build-poe2-trials.mjs') },
+  { id: 'expedition', files: [`${P2}/expedition-mods.json`], run: () => node('scripts/build-poe2-expedition-mods.mjs') },
   { id: 'quest-items', files: [`${P2}/quest-items.json`], run: () => node('scripts/build-quest-items.mjs', ['poe2', ...(process.env.GAME_DATA_SOURCE === 'steam' ? ['--steam'] : []), ...(flag('--cached') ? [] : ['--fresh'])]) },
   { id: 'ninja', files: [], run: (notes, problems) => ninjaCheck(notes, problems) },
   {
