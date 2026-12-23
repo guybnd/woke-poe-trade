@@ -10,10 +10,9 @@ import { POE2_FILES, SHARED_FILES } from '../../../main/src/woke/live-data'
 const SRC = path.resolve(__dirname, '../../src')
 const LIVE = new Set([...SHARED_FILES, ...POE2_FILES])
 
-// Read the file once per window or menu and never again: to be moved over.
+// Read the file once and never again: to be moved over.
 // Take a line out when its reader is.
 const LATER: Record<string, string> = {
-  'web/woke/craft/CraftWindow.vue': 'read each time the window opens on another item',
   'web/price-check/filters/pickers/options.ts': 'the price check, moved later'
 }
 

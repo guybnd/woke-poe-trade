@@ -2,7 +2,7 @@
 // have the same shape (public/data/craft-mods.json for PoE 1, built by
 // scripts/build-craft-mods.mjs; public/data/poe2/mod-tiers.json for PoE 2,
 // scripts/build-poe2-mod-tiers.mjs), so this one reader serves both.
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 
 export type Gen = 'prefix' | 'suffix'
 export type CraftGame = 'poe1' | 'poe2'
@@ -193,21 +193,9 @@ function fits (text: string, values: number[]) {
  *  one can't both be on an item. */
 export const familyParts = (family: string) => family ? family.split('+') : []
 
-const FILES: Record<CraftGame, string> = { poe1: 'craft-mods.json', poe2: 'poe2/mod-tiers.json' }
-const loading = new Map<CraftGame, Promise<CraftModFile>>()
-onSharedDataChange(() => loading.clear())
+const files = { poe1: liveJson<CraftModFile>('craft-mods.json'), poe2: liveJson<CraftModFile>('poe2/mod-tiers.json') }
 
 /** A game's file, fetched once (a failed fetch is tried again next call). */
 export function loadCraftModFile (game: CraftGame): Promise<CraftModFile> {
-  let job = loading.get(game)
-  if (!job) {
-    job = fetch(dataFileUrl(FILES[game]))
-      .then(r => {
-        if (!r.ok) throw new Error(`${FILES[game]}: HTTP ${r.status}`)
-        return r.json() as Promise<CraftModFile>
-      })
-      .catch(e => { loading.delete(game); throw e })
-    loading.set(game, job)
-  }
-  return job
+  return files[game].load()
 }

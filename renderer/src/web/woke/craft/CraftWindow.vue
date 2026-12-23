@@ -560,7 +560,6 @@ import { takeMouseNav } from '../ui/mouse-nav'
 import { computed, defineAsyncComponent, shallowRef, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { parseClipboard } from '@/parser'
 import { isPoe2Data, ITEMS_ITERATOR } from '@/assets/data'
-import { dataFileUrl } from '@/web/woke/app/live-data'
 import { WPanel, WEmpty, WIcon, WKbd, WPrice, WTabs, WInfo, vItemTip } from '../ui'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import { usePrice } from '../shared/price'
@@ -589,7 +588,8 @@ import CraftAnoint from './CraftAnoint.vue'
 import { ANOINT_CLASS, anointLines, anointRefusal, type AnointRecipe } from './anoint'
 import { recipeCost } from '../search/lookups/anoint-list'
 import type { EmotionFile, EmotionRow } from './poe2/emotions'
-import { craftBases, baseCopy, carryMods, withRarity, poe1StatsOf, poe2StatsOf, type CraftBase, type StatsOf } from './setup'
+import { loadBaseStats, loadCorruption, loadEmotions, loadForgemarks, loadSpecial } from './data-files'
+import { craftBases, baseCopy, carryMods, withRarity, type CraftBase, type StatsOf } from './setup'
 import type { Rarity } from './item'
 import CraftHeld, { lastMouse, trackMouse } from './CraftHeld.vue'
 import { setRoll as setRollLine, rollDragBusy } from './rolls'
@@ -744,12 +744,7 @@ function begin (start: SimItem, label: string, note: string) {
 const statsOf = shallowRef<StatsOf | undefined>(undefined)
 async function loadStats () {
   try {
-    if (game === 'poe2') {
-      statsOf.value = poe2StatsOf(await (await fetch(dataFileUrl('poe2/base-drops.json'))).json())
-    } else {
-      const [b, e] = await Promise.all(['tips/bases.json', 'tips/base-extras.json'].map(async f => await (await fetch(dataFileUrl(f))).json()))
-      statsOf.value = poe1StatsOf(b, e)
-    }
+    statsOf.value = await loadBaseStats(game)
   } catch { statsOf.value = () => undefined }
 }
 const bases = computed<CraftBase[]>(() => file.value && statsOf.value ? craftBases(game, ITEMS_ITERATOR('"craftable"'), file.value, statsOf.value) : [])
@@ -864,20 +859,20 @@ async function loadPoe2Extras (itemClass: string) {
   if (stale()) return
   runes.value = r
   try {
-    const f = await (await fetch(dataFileUrl('poe2/corruption.json'))).json() as { enchants: Array<{ text: string, on: Record<string, string | null> }> }
+    const f = await loadCorruption()
     const cls = gameClassOf(itemClass)
     if (!stale()) enchants.value = f.enchants.filter(e => cls in e.on).map(e => e.text)
   } catch { if (!stale()) enchants.value = [] }
   try {
-    special.value ??= await (await fetch(dataFileUrl('poe2/corruption-special.json'))).json() as SpecialData
+    special.value ??= await loadSpecial()
   } catch { special.value = null }
   try {
-    forge.value ??= await (await fetch(dataFileUrl('poe2/forgemarks.json'))).json() as ForgeData
+    forge.value ??= await loadForgemarks()
   } catch { forge.value = null }
   if (/^Jewels?$/.test(itemClass)) {
     try {
       emotionCode.value ??= await import('./poe2/emotions')
-      emotionFile.value ??= await (await fetch(dataFileUrl('poe2/emotions.json'))).json() as EmotionFile
+      emotionFile.value ??= await loadEmotions()
     } catch { emotionFile.value = null }
   }
 }
