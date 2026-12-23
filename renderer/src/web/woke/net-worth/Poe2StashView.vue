@@ -146,6 +146,7 @@ import HideChip from './HideChip.vue'
 import ItemTable from './ItemTable.vue'
 import LedgerChart from './LedgerChart.vue'
 import { inRange, saleName, totals } from './sales'
+import { useSaleLines } from './sale-lines'
 import { saleTip } from './sale-tip'
 import { rates as saleRates, sales, saleUnit } from './sales-store'
 import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
@@ -213,7 +214,9 @@ const today = computed(() => {
   const gain = props.nw.gainSince(startToday.value)
   return gain == null ? null : toUnit(gain)
 })
-const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), saleRates.value))
+// Sales you left out stay out, as on the dock card and in the Sales view.
+const { isOut } = useSaleLines()
+const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), saleRates.value))
 // Items with a price note (the Listed view), at poe.ninja's price.
 const priced = computed(() => {
   const lines = new Map(props.nw.ledger.value.lines.map(l => [l.key, l]))
