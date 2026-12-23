@@ -52,6 +52,9 @@ export type MapStep =
   | { kind: 'side', key: string, runKey: string | null }
   | { kind: 'other', key: string }
 
+// Where a tracker stopped, for a later read to carry on from.
+export interface MapRunsAt { run: string | null, inRun: boolean, sides: Array<[string, string]> }
+
 export class MapRuns {
   // The newest last.
   recent: string[]
@@ -59,11 +62,16 @@ export class MapRuns {
   run: string | null = null
   inRun = false
   // Side areas of that run ("areaId:seed" -> its map's key).
-  private readonly sides = new Map<string, string>()
+  private readonly sides: Map<string, string>
 
-  constructor (recent: readonly string[] = [], private readonly rules: MapRunRules = GAME_RULES) {
+  constructor (recent: readonly string[] = [], private readonly rules: MapRunRules = GAME_RULES, from?: MapRunsAt) {
     this.recent = recent.slice(-RECENT_MAPS)
+    this.run = from?.run ?? null
+    this.inRun = from?.inRun ?? false
+    this.sides = new Map(from?.sides)
   }
+
+  get stoppedAt (): MapRunsAt { return { run: this.run, inRun: this.inRun, sides: [...this.sides] } }
 
   // An area line ("Generating level 83 area ... with seed ...").
   enter (areaId: string, seed: string | undefined): MapStep {

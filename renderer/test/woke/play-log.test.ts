@@ -121,6 +121,40 @@ describe('the play log', () => {
     for (let i = 1; i < log.length; i++) expect(feedMarks(feedMarks(emptyMarks(), log.slice(0, i)), log.slice(i)).marks, String(i)).toEqual(whole.marks)
   })
 
+  it('a portal back into a side area after a stash read is still map time', () => {
+    const log = [
+      area('20:00:00', 'MapWorldsStrand', '11'), area('20:05:00', 'ChayulaLeagueTower', '5'), area('20:10:00', 'HideoutLuxurious', '1', 68),
+      area('20:11:00', 'MapWorldsStrand', '11'), area('20:12:00', 'HideoutLuxurious', '1', 68), area('20:13:00', 'ChayulaLeagueTower', '5'), area('20:20:00', 'HideoutLuxurious', '1', 68)
+    ]
+    const mapMin = (m: ReturnType<typeof feedMarks>) => timeIn(m.marks, m.marks[0].at, m.lastAt!).map / 60_000
+    expect(mapMin(feedMarks(emptyMarks(), log))).toBe(18)
+    for (let i = 1; i < log.length; i++) expect(mapMin(feedMarks(feedMarks(emptyMarks(), log.slice(0, i)), log.slice(i))), String(i)).toBe(18)
+  })
+
+  it('a real PoE 2 night read in parts gives Net worth the same marks', () => {
+    usePoe2()
+    const log = poe2Night(1)
+    const whole = feedMarks(emptyMarks(), log)
+    for (const size of [7, 50, 333]) {
+      let m = emptyMarks()
+      for (let i = 0; i < log.length; i += size) m = feedMarks(m, log.slice(i, i + size))
+      expect(m, String(size)).toEqual(whole)
+    }
+  })
+
+  it('marks and nights from before side areas were kept still carry on', () => {
+    const log = [area('20:00:00', 'MapWorldsStrand', '11'), area('20:05:00', 'ChayulaLeagueTower', '5'), area('20:10:00', 'HideoutLuxurious', '1', 68)]
+    const { runs, ...old } = feedMarks(emptyMarks(), log.slice(0, 1))
+    expect(runs).toBeDefined()
+    expect(feedMarks(old, log.slice(1)).marks).toEqual(feedMarks(emptyMarks(), log).marks)
+    // As master saved it.
+    const at0 = at('20:00:00')
+    const next = new NightTracker(() => {})
+    next.draft = { startedAt: at0, lastAt: at0, segs: [{ at: at0, map: true, key: 'MapWorldsStrand:11', name: 'Strand', named: true, level: 83 }], deaths: [] }
+    for (const l of log.slice(1)) next.feed(l, 0)
+    expect(summarize(next.draft)).toMatchObject({ mapMs: 10 * 60_000, maps: [{ name: 'Strand' }] })
+  })
+
   it('a night read back from disk while AFK carries on', () => {
     const log = [area('20:00:00', 'MapWorldsStrand', '11'), info('20:05:00', AFK_ON), info('20:06:00', '#Someone: hi'), info('20:09:00', AFK_OFF), area('20:10:00', 'HideoutLuxurious', '1', 68)]
     const whole = new NightTracker(() => {})

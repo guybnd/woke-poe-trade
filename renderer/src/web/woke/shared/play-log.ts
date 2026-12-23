@@ -6,7 +6,7 @@ import { isTownLike, parseLogLine } from '../campaign/log-parse'
 import type { LogEvent } from '../campaign/log-parse'
 import { isMapSideArea } from './map-areas'
 import { GAME_RULES, MapRuns } from './map-runs'
-import type { MapRunRules, MapStep } from './map-runs'
+import type { MapRunRules, MapRunsAt, MapStep } from './map-runs'
 
 // map: in a map (its side areas too); play: any other area (campaign, boss
 // arenas); hub: hideout, town and the like; off: the game closed (between a
@@ -34,6 +34,8 @@ export interface PlayLogResume {
   current: Omit<OpenSegment, 'areaId'> | null
   lastAt: number | null
   recent?: readonly string[]
+  // The run you're in or were last in, and its side areas; without it, `current`'s run.
+  runs?: MapRunsAt
 }
 
 export class PlayLog {
@@ -47,15 +49,15 @@ export class PlayLog {
 
   // `rules`: what counts as a map (Session story counts logbooks too).
   constructor (rules: MapRunRules = GAME_RULES, resume?: PlayLogResume) {
-    this.runs = new MapRuns(resume?.recent, rules)
+    const runKey = resume?.current?.runKey ?? null
+    this.runs = new MapRuns(resume?.recent, rules, resume?.runs ?? { run: runKey, inRun: runKey != null, sides: [] })
     this.lastAt = resume?.lastAt ?? null
     this.current = resume?.current ? { ...resume.current, areaId: null } : null
-    this.runs.run = this.current?.runKey ?? null
-    this.runs.inRun = this.runs.run != null
   }
 
   // The last few maps, newest last (shared/map-runs.ts).
   get recent (): string[] { return this.runs.recent }
+  get runsAt (): MapRunsAt { return this.runs.stoppedAt }
 
   // Reads one line; returns the stretches that ended with it.
   feed (line: string, at: number, ev: LogEvent | null = parseLogLine(line)): Segment[] {

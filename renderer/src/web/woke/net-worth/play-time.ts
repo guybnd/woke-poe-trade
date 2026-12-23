@@ -9,6 +9,7 @@ import { GAME_RULES, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
 import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { PlayLog, QUIET_GAP_MS } from '../shared/play-log'
 import type { OpenSegment, PlayState } from '../shared/play-log'
+import type { MapRunsAt } from '../shared/map-runs'
 import { RATE_TIME_WHERE } from '../shared/rate-time'
 import { formatDuration } from '../ui/format'
 
@@ -35,6 +36,9 @@ export interface PlayMarks {
   fights: number[]
   // The last few arenas, the same way.
   recentFights?: string[]
+  // The map run you're in or were last in, and its side areas, so a portal
+  // back into one after a stash read is still that map.
+  runs?: MapRunsAt
 }
 
 // `offFrom`: a fresh read of Client.txt from that time. Until its first zone
@@ -57,12 +61,14 @@ const markOf = (s: OpenSegment): PlayState => s.afk ? 'off' : s.state
 // The play log as it was at the end of `m`.
 function resumeLog (m: PlayMarks): PlayLog {
   const last = m.marks[m.marks.length - 1]
+  const runKey = m.runs ? (m.runs.inRun ? m.runs.run : null) : m.here === 'map' ? m.recent[m.recent.length - 1] ?? null : null
   return new PlayLog(GAME_RULES, {
     current: last
-      ? { from: last.at, state: m.here, afk: last.s === 'off' && m.here !== 'off', runKey: m.here === 'map' ? m.recent[m.recent.length - 1] ?? null : null }
+      ? { from: last.at, state: m.here, afk: last.s === 'off' && m.here !== 'off', runKey }
       : null,
     lastAt: m.lastAt,
-    recent: m.recent
+    recent: m.recent,
+    runs: m.runs
   })
 }
 
@@ -99,7 +105,7 @@ export function feedMarks (m: PlayMarks, lines: readonly string[]): PlayMarks {
     }
     if (at !== lastAt) { lastAt = at; lastLines = [line] } else lastLines = [...lastLines, line]
   }
-  return { marks, lastAt, lastLines, here: log.current?.state ?? m.here, maps, recent: log.recent, fights, recentFights }
+  return { marks, lastAt, lastLines, here: log.current?.state ?? m.here, maps, recent: log.recent, fights, recentFights, runs: log.runsAt }
 }
 
 // The marks up to `now`, with the quiet stretch since the last line counted
