@@ -1,0 +1,82 @@
+{
+ "plain keys": {
+  "out": [
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[{\"hotkey\":\"G\",\"action\":\"Open atlas screen\"},{\"hotkey\":\"Ctrl + PageUp\",\"action\":\"Zoom in\"},{\"hotkey\":\"1\",\"action\":\"Use flask in slot1\"},{\"hotkey\":\"Shift + X\",\"action\":\"X\"},{\"hotkey\":\"Alt + Y\",\"action\":\"Y\"}]}"
+  ],
+  "found": true,
+  "binds": [
+   {
+    "hotkey": "G",
+    "action": "Open atlas screen"
+   },
+   {
+    "hotkey": "Ctrl + PageUp",
+    "action": "Zoom in"
+   },
+   {
+    "hotkey": "1",
+    "action": "Use flask in slot1"
+   },
+   {
+    "hotkey": "Shift + X",
+    "action": "X"
+   },
+   {
+    "hotkey": "Alt + Y",
+    "action": "Y"
+   }
+  ],
+  "fullscreen": false
+ },
+ "mouse and unknown keys": {
+  "out": [
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[]}"
+  ],
+  "found": true,
+  "binds": [],
+  "fullscreen": false
+ },
+ "a BOM and Windows lines": {
+  "out": [
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[{\"hotkey\":\"G\",\"action\":\"Open atlas screen\"}]}"
+  ],
+  "found": true,
+  "binds": [
+   {
+    "hotkey": "G",
+    "action": "Open atlas screen"
+   }
+  ],
+  "fullscreen": true
+ },
+ "no keys at all": {
+  "out": [
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[]}"
+  ],
+  "found": true,
+  "binds": [],
+  "fullscreen": false
+ },
+ "empty": {
+  "out": [
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[]}"
+  ],
+  "found": true,
+  "binds": [],
+  "fullscreen": false
+ },
+ "missing": {
+  "out": [
+   "error [GameConfig] Failed to read game configuration file."
+  ],
+  "found": null
+ },
+ "path set later, then unchanged": {
+  "out": [
+   "error [GameConfig] Failed to read game configuration file.",
+   "broadcast MAIN->CLIENT::woke-event {\"topic\":\"game-binds\",\"data\":[{\"hotkey\":\"G\",\"action\":\"Open atlas screen\"},{\"hotkey\":\"Ctrl + PageUp\",\"action\":\"Zoom in\"},{\"hotkey\":\"1\",\"action\":\"Use flask in slot1\"},{\"hotkey\":\"Shift + X\",\"action\":\"X\"},{\"hotkey\":\"Alt + Y\",\"action\":\"Y\"}]}"
+  ],
+  "found": true,
+  "binds": 5
+ }
+}

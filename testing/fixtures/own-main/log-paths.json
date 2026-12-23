@@ -1,0 +1,24 @@
+{
+ "win32 poe1": [
+  "C:/Program Files (x86)/Grinding Gear Games/Path of Exile/logs/Client.txt",
+  "C:/Program Files (x86)/Steam/steamapps/common/Path of Exile/logs/Client.txt"
+ ],
+ "win32 poe2": [
+  "C:/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt",
+  "C:/Program Files (x86)/Steam/steamapps/common/Path of Exile 2/logs/Client.txt"
+ ],
+ "linux poe1": [
+  "<data>/home/.wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile/logs/Client.txt",
+  "<data>/home/.local/share/Steam/steamapps/common/Path of Exile/logs/Client.txt"
+ ],
+ "linux poe2": [
+  "<data>/home/.wine/drive_c/Program Files (x86)/Grinding Gear Games/Path of Exile 2/logs/Client.txt",
+  "<data>/home/.local/share/Steam/steamapps/common/Path of Exile 2/logs/Client.txt"
+ ],
+ "darwin poe1": [
+  "<data>/home/Library/Caches/com.GGG.PathOfExile/Logs/Client.txt"
+ ],
+ "darwin poe2": [],
+ "freebsd poe1": [],
+ "freebsd poe2": []
+}

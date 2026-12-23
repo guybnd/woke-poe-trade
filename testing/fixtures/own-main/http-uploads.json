@@ -1,0 +1,79 @@
+[
+ [
+  "/uploads/My%20Pic.JPG",
+  200,
+  {
+   "content-type": "application/json",
+   "content-length": "47"
+  },
+  {
+   "name": "900150983cd24fb0d6963f7d28e17f72.JPG"
+  }
+ ],
+ [
+  "/uploads/other.png",
+  200,
+  {
+   "content-type": "application/json",
+   "content-length": "47"
+  },
+  {
+   "name": "900150983cd24fb0d6963f7d28e17f72.png"
+  }
+ ],
+ [
+  "/uploads/noext",
+  200,
+  {
+   "content-type": "application/json",
+   "content-length": "43"
+  },
+  {
+   "name": "900150983cd24fb0d6963f7d28e17f72"
+  }
+ ],
+ [
+  "/uploads/empty.txt",
+  200,
+  {
+   "content-type": "application/json",
+   "content-length": "47"
+  },
+  {
+   "name": "d41d8cd98f00b204e9800998ecf8427e.txt"
+  }
+ ],
+ [
+  "/uploads/900150983cd24fb0d6963f7d28e17f72.png",
+  200,
+  {
+   "x-content-type-options": "nosniff",
+   "transfer-encoding": "chunked"
+  },
+  "abc"
+ ],
+ [
+  "/uploads/900150983cd24fb0d6963f7d28e17f72.png?x=1",
+  200,
+  {
+   "x-content-type-options": "nosniff",
+   "transfer-encoding": "chunked"
+  },
+  "abc"
+ ],
+ [
+  "/uploads/none.png",
+  404,
+  {
+   "x-content-type-options": "nosniff",
+   "content-length": "0"
+  },
+  ""
+ ],
+ [
+  "900150983cd24fb0d6963f7d28e17f72",
+  "900150983cd24fb0d6963f7d28e17f72.JPG",
+  "900150983cd24fb0d6963f7d28e17f72.png",
+  "d41d8cd98f00b204e9800998ecf8427e.txt"
+ ]
+]

@@ -1,0 +1,117 @@
+{
+ "first": {
+  "name": "scanTooltip",
+  "got": [
+   {
+    "width": 1,
+    "height": 1,
+    "data": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   {
+    "cursor": {
+     "x": 1,
+     "y": 2
+    }
+   }
+  ],
+  "steps": [
+   "init start",
+   "init end",
+   "language en start",
+   "language en end",
+   "scanTooltip"
+  ]
+ },
+ "allEssences": {
+  "name": "scanAllEssenceLabels",
+  "got": [
+   {
+    "width": 1,
+    "height": 1,
+    "data": [
+     5,
+     6,
+     7,
+     8
+    ]
+   }
+  ],
+  "steps": [
+   "init start",
+   "init end",
+   "language en start",
+   "language en end",
+   "scanTooltip",
+   "scanAllEssenceLabels"
+  ]
+ },
+ "essence": [
+  {
+   "width": 1,
+   "height": 1,
+   "data": [
+    1
+   ]
+  },
+  {
+   "a": 1
+  }
+ ],
+ "runeshape": [
+  {
+   "width": 1,
+   "height": 1,
+   "data": [
+    2
+   ]
+  },
+  {
+   "b": 1
+  }
+ ],
+ "text": [
+  {
+   "width": 1,
+   "height": 1,
+   "data": [
+    3
+   ]
+  },
+  {
+   "x": 3,
+   "y": 4
+  }
+ ],
+ "lines": [
+  "line 1,2",
+  "line 3"
+ ],
+ "area": [
+  [
+   "line 1440",
+   "line 9"
+  ],
+  null
+ ],
+ "steps": [
+  "init start",
+  "init end",
+  "language en start",
+  "language en end",
+  "scanTooltip",
+  "scanAllEssenceLabels",
+  "scanEssenceLabel",
+  "scanRuneshape",
+  "readTooltipText",
+  "model poe 3",
+  "model bad 1",
+  "language en start",
+  "language en end",
+  "scanTooltip"
+ ]
+}

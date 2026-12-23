@@ -1,0 +1,32 @@
+[
+ {
+  "responseHeaders": {
+   "set-cookie": [
+    "cf=1; Path=/; Secure; HttpOnly",
+    "a=partitioned",
+    "b=2;SameSite=None",
+    "c=3"
+   ],
+   "other": [
+    "x"
+   ]
+  }
+ },
+ {
+  "responseHeaders": {
+   "Set-Cookie": [
+    "cf=1; Partitioned"
+   ]
+  }
+ },
+ {
+  "responseHeaders": {
+   "other": [
+    "x"
+   ]
+  }
+ },
+ {
+  "responseHeaders": "(undefined)"
+ }
+]

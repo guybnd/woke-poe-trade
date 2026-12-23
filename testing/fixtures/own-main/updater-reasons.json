@@ -1,0 +1,74 @@
+{
+ "installed": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": null
+  },
+  "download": true,
+  "then turned on": [
+   null,
+   true
+  ]
+ },
+ "portable": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": "not-supported"
+  },
+  "download": false,
+  "then turned on": [
+   "not-supported",
+   false
+  ]
+ },
+ "Mac": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": "not-supported"
+  },
+  "download": true,
+  "then turned on": [
+   "not-supported",
+   true
+  ]
+ },
+ "Linux": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": null
+  },
+  "download": true,
+  "then turned on": [
+   null,
+   true
+  ]
+ },
+ "--no-updates": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": "disabled-by-flag"
+  },
+  "download": false,
+  "then turned on": [
+   "disabled-by-flag",
+   false
+  ]
+ },
+ "turned off in setup": {
+  "reason": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": "disabled-by-flag"
+  },
+  "download": false,
+  "then turned on": [
+   null,
+   true
+  ]
+ }
+}

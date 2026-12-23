@@ -1,0 +1,29 @@
+{
+ "sent": [
+  "CLIENT->MAIN::save-config",
+  [
+   "broadcast",
+   {
+    "name": "MAIN->CLIENT::config-changed",
+    "payload": {
+     "contents": "{\"widgets\":[1]}"
+    }
+   }
+  ],
+  [
+   "broadcast",
+   {
+    "name": "MAIN->CLIENT::config-changed",
+    "payload": {
+     "contents": "{\"widgets\":[3]}"
+    }
+   }
+  ]
+ ],
+ "files": [
+  [
+   "config.json.tmp",
+   "{\"widgets\":[3]}"
+  ]
+ ]
+}

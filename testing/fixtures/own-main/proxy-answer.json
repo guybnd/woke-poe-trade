@@ -1,0 +1,30 @@
+[
+ [
+  [
+   [
+    429,
+    "Too Many",
+    {
+     "content-type": "application/json",
+     "x-rate-limit-ip": "8:10:60",
+     "content-security-policy": "sandbox"
+    }
+   ]
+  ],
+  "hello"
+ ],
+ [
+  [
+   [
+    429,
+    "Too Many",
+    {
+     "content-type": "text/html",
+     "content-length": "5",
+     "content-security-policy": "sandbox"
+    }
+   ]
+  ],
+  "hello"
+ ]
+]

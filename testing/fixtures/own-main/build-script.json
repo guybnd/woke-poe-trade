@@ -1,0 +1,218 @@
+{
+ "dev": [
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/vision/link-worker.ts"
+    ],
+    "bundle": true,
+    "platform": "node",
+    "outfile": "dist/vision.js"
+   }
+  ],
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/woke/picture-worker.ts"
+    ],
+    "bundle": true,
+    "minify": false,
+    "platform": "node",
+    "outfile": "dist/picture.js"
+   }
+  ],
+  [
+   "context",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/main.ts"
+    ],
+    "bundle": true,
+    "minify": false,
+    "platform": "node",
+    "external": [
+     "electron",
+     "uiohook-napi",
+     "electron-overlay-window"
+    ],
+    "outfile": "dist/main.js",
+    "define": {
+     "process.env.VITE_DEV_SERVER_URL": "\"http://localhost:5173\""
+    },
+    "plugins": [
+     "electron-runner"
+    ]
+   }
+  ],
+  "watch",
+  "built, 0 errors",
+  [
+   "spawn",
+   "ELECTRON",
+   [
+    "."
+   ],
+   {
+    "stdio": "inherit"
+   }
+  ],
+  "built, 1 errors",
+  "built, 0 errors",
+  "kill",
+  [
+   "spawn",
+   "ELECTRON",
+   [
+    "."
+   ],
+   {
+    "stdio": "inherit"
+   }
+  ]
+ ],
+ "dev on Linux with flags": [
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/vision/link-worker.ts"
+    ],
+    "bundle": true,
+    "platform": "node",
+    "outfile": "dist/vision.js"
+   }
+  ],
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/woke/picture-worker.ts"
+    ],
+    "bundle": true,
+    "minify": false,
+    "platform": "node",
+    "outfile": "dist/picture.js"
+   }
+  ],
+  [
+   "context",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/main.ts"
+    ],
+    "bundle": true,
+    "minify": false,
+    "platform": "node",
+    "external": [
+     "electron",
+     "uiohook-napi",
+     "electron-overlay-window"
+    ],
+    "outfile": "dist/main.js",
+    "define": {
+     "process.env.VITE_DEV_SERVER_URL": "\"http://localhost:5173\""
+    },
+    "plugins": [
+     "electron-runner"
+    ]
+   }
+  ],
+  "watch",
+  "built, 0 errors",
+  [
+   "spawn",
+   "ELECTRON",
+   [
+    "--ozone-platform",
+    "x11",
+    "--remote-debugging-port=1",
+    "--x",
+    "."
+   ],
+   {
+    "stdio": "inherit"
+   }
+  ],
+  "built, 1 errors",
+  "built, 0 errors",
+  "kill",
+  [
+   "spawn",
+   "ELECTRON",
+   [
+    "--ozone-platform",
+    "x11",
+    "--remote-debugging-port=1",
+    "--x",
+    "."
+   ],
+   {
+    "stdio": "inherit"
+   }
+  ]
+ ],
+ "prod": [
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/vision/link-worker.ts"
+    ],
+    "bundle": true,
+    "platform": "node",
+    "outfile": "dist/vision.js"
+   }
+  ],
+  [
+   "build",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/woke/picture-worker.ts"
+    ],
+    "bundle": true,
+    "minify": true,
+    "platform": "node",
+    "outfile": "dist/picture.js"
+   }
+  ],
+  [
+   "context",
+   {
+    "metafile": true,
+    "entryPoints": [
+     "src/main.ts"
+    ],
+    "bundle": true,
+    "minify": true,
+    "platform": "node",
+    "external": [
+     "electron",
+     "uiohook-napi",
+     "electron-overlay-window"
+    ],
+    "outfile": "dist/main.js",
+    "define": {
+     "process.env.VITE_DEV_SERVER_URL": "null"
+    },
+    "plugins": []
+   }
+  ],
+  "rebuild",
+  "dispose",
+  [
+   "write",
+   "dist/bundled-packages.json",
+   "[\n \"node_modules/@a/b\",\n \"node_modules/a/node_modules/b\",\n \"node_modules/ws\"\n]"
+  ]
+ ]
+}

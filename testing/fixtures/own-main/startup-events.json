@@ -1,0 +1,67 @@
+{
+ "first settings": [
+  "3000 OverlayWindow.updateOpts(\"F1\", \"title of PoE\")",
+  "3000 Shortcuts.updateActions([], true, false, true)",
+  "3000 GameLogWatcher.restart(\"for poe2: a.txt\")",
+  "3000 GameConfig.readConfig(\"for poe2: b.ini\")",
+  "3000 AppUpdater.checkAtStartup()",
+  "3000 AppTray.overlayKey = \"F1\"",
+  "3000 setAppIcon(same)"
+ ],
+ "no game log, new icon": [
+  "3000 OverlayWindow.updateOpts(\"F1\", \"title of PoE\")",
+  "3000 Shortcuts.updateActions([], true, false, true)",
+  "3000 GameLogWatcher.stop()",
+  "3000 GameConfig.readConfig(\"for poe2: b.ini\")",
+  "3000 AppUpdater.checkAtStartup()",
+  "3000 AppTray.overlayKey = \"F1\"",
+  "3000 setAppIcon(new)",
+  "3000 AppTray.refreshIcon()",
+  "3000 OverlayWindow.refreshIcon()",
+  "3000 refreshSetupIcon()"
+ ],
+ "back from sleep": [
+  "3000 log info [main] Back from sleep, restarting the input hook.",
+  "3000 hook stop",
+  "3000 hook start"
+ ],
+ "back from sleep, the hook fails": [
+  "23000 log info [main] Back from sleep, restarting the input hook.",
+  "23000 hook stop",
+  "23000 hook start",
+  "23000 log error [main] Couldn't restart the input hook: Error: no hook",
+  "28000 hook stop",
+  "28000 hook start",
+  "28000 log error [main] Couldn't restart the input hook: Error: no hook",
+  "33000 hook stop",
+  "33000 hook start",
+  "33000 log error [main] Couldn't restart the input hook: Error: no hook",
+  "38000 hook stop",
+  "38000 hook start",
+  "38000 log error [main] Couldn't restart the input hook: Error: no hook"
+ ],
+ "overlay key reset, taken": [
+  "83000 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"reset-overlay-key\",\"data\":{\"key\":\"Shift + Space\"}}",
+  "83000 AppTray.notify(\"Overlay key reset\", \"Press Shift + Space in game to open the overlay.\")",
+  "83000 OverlayWindow.updateOpts(\"Shift + Space\", \"title of PoE\")",
+  "83000 Shortcuts.updateActions([], true, false, true)",
+  "83000 GameLogWatcher.restart(\"for poe2: a.txt\")",
+  "83000 GameConfig.readConfig(\"for poe2: b.ini\")",
+  "83000 AppUpdater.checkAtStartup()",
+  "83000 AppTray.overlayKey = \"Shift + Space\"",
+  "83000 setAppIcon(same)"
+ ],
+ "overlay key reset, no answer": [
+  "88000 send broadcast MAIN->CLIENT::woke-event {\"topic\":\"reset-overlay-key\",\"data\":{\"key\":\"Shift + Space\"}}",
+  "91000 AppTray.notify(\"Overlay key not reset\", \"The overlay isn't responding. Quit and start the app again, then try this again.\")"
+ ],
+ "the other game starts": [
+  "93000 prefs {\"lastGame\":\"poe1\"}",
+  "93000 log info [game] Path of Exile is running: restarting for it",
+  "93000 AppTray.notify(\"Switching to Path of Exile\", \"The overlay restarts for the game you started.\")",
+  "93000 restartApp()"
+ ],
+ "started twice": [
+  "93000 AppTray.notifyAlreadyRunning()"
+ ]
+}

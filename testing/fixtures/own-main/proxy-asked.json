@@ -1,0 +1,257 @@
+[
+ [
+  "GET",
+  "/proxy/www.pathofexile.com/api/trade/data/leagues",
+  {
+   "url": "https://www.pathofexile.com/api/trade/data/leagues",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/www.pathofexile.com/api/trade/search/Standard",
+  {
+   "url": "https://www.pathofexile.com/api/trade/search/Standard",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/www.pathofexile.com/api/trade2/search/poe2/Standard",
+  {
+   "url": "https://www.pathofexile.com/api/trade2/search/poe2/Standard",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/www.pathofexile.com/api/trade/whisper",
+  {
+   "url": "https://www.pathofexile.com/api/trade/whisper",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "https://www.pathofexile.com/trade",
+    "origin": "https://www.pathofexile.com"
+   },
+   "useSessionCookies": true,
+   "origin": "https://www.pathofexile.com",
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/www.pathofexile.com/api/trade2/whisper?x=1",
+  {
+   "url": "https://www.pathofexile.com/api/trade2/whisper?x=1",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "https://www.pathofexile.com/trade",
+    "origin": "https://www.pathofexile.com"
+   },
+   "useSessionCookies": true,
+   "origin": "https://www.pathofexile.com",
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/www.pathofexile.com/api/trade/whisper",
+  {
+   "url": "https://www.pathofexile.com/api/trade/whisper",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/ru.pathofexile.com/api/trade/fetch/a,b?query=q",
+  {
+   "url": "https://ru.pathofexile.com/api/trade/fetch/a,b?query=q",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/pathofexile.tw/x",
+  {
+   "url": "https://pathofexile.tw/x",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/poe.kakaogames.com/x",
+  {
+   "url": "https://poe.kakaogames.com/x",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/poe.ninja/poe2/api/x?y=1",
+  {
+   "url": "https://poe.ninja/poe2/api/x?y=1",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/poe.ninja/api/trade/whisper",
+  {
+   "url": "https://poe.ninja/api/trade/whisper",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "POST",
+  "/proxy/www.poeprices.info/api",
+  {
+   "url": "https://www.poeprices.info/api",
+   "method": "POST",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/api.poeplanner.com/x",
+  {
+   "url": "https://api.poeplanner.com/x",
+   "method": "GET",
+   "headers": {
+    "user-agent": "woke-fake-app",
+    "accept": "application/json",
+    "content-type": "application/json",
+    "referer": "http://127.0.0.1:8585/"
+   },
+   "useSessionCookies": true,
+   "referrerPolicy": "no-referrer-when-downgrade"
+  },
+  "open"
+ ],
+ [
+  "GET",
+  "/proxy/evil.example/x",
+  null,
+  "cut off"
+ ],
+ [
+  "GET",
+  "/proxy/pathofexile.com/x",
+  null,
+  "cut off"
+ ],
+ [
+  "GET",
+  "/proxy/WWW.PATHOFEXILE.COM/x",
+  null,
+  "cut off"
+ ],
+ [
+  "GET",
+  "/proxy/",
+  null,
+  "cut off"
+ ],
+ [
+  "GET",
+  "/other",
+  null,
+  "open"
+ ]
+]

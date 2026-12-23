@@ -1,0 +1,17 @@
+{
+ "status": 200,
+ "headers": {
+  "content-type": "application/json",
+  "content-length": "141"
+ },
+ "body": {
+  "version": "0.0.0-test",
+  "updater": {
+   "state": "update-available",
+   "version": "9.9.9",
+   "noDownloadReason": null
+  },
+  "contents": null,
+  "configNotice": null
+ }
+}
