@@ -1,6 +1,7 @@
 //! What clicks do to the open check, by the price crate's rules, and what each
 //! row can do.
 use super::Panel;
+use super::chips::{DustLine, Folds, Reads};
 use super::menu::Menu;
 use gpui::{ClipboardItem, Context, Pixels, Point, SharedString};
 use std::collections::{BTreeMap, HashMap};
@@ -34,10 +35,14 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
     unit: (PathBuf, Mutex<PriceUnit>),
+    pub(crate) reads: Reads,
+    pub(crate) dust: DustLine,
+    pub(crate) folds: Folds,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(),
+            reads: Reads::open(kept), dust: DustLine::read(kept), folds: Folds::open(kept),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
@@ -152,6 +157,7 @@ impl Panel {
     /// After any change to the check.
     pub(crate) fn changed(&mut self, cx: &mut Context<Self>) {
         self.lay_out();
+        self.reroll();
         self.prices_follow(cx);
         cx.notify();
     }

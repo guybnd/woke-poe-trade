@@ -3,8 +3,10 @@
 mod add;
 pub mod bulk_table;
 pub mod chart;
+mod chips;
 mod details;
 mod edits;
+mod gem_versions;
 mod header;
 pub mod item_tip;
 mod list;
@@ -90,6 +92,7 @@ pub struct Panel {
     parts: Option<prices::Parts>,
     pinned: bool,
     adding: add::Adding,
+    extras: chips::Extras,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -100,10 +103,11 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, adding: Default::default(), extras: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
+        panel.reroll();
         panel
     }
 

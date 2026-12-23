@@ -70,6 +70,7 @@ impl Panel {
             }),
         ];
         self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events });
+        self.reprice();
         self
     }
 
@@ -138,6 +139,7 @@ impl Panel {
             p.waiting = false;
             if p.about.found().is_none() && p.bulk.is_none() && self.listings.is_none() { self.search(false, false, cx) }
         }
+        self.reprice();
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }
@@ -282,6 +284,7 @@ impl Panel {
         p.mark.update(cx, |m, cx| m.set_unit(unit, cx));
         p.verdict.update(cx, |v, cx| v.set_unit(unit, cx));
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.set_unit(unit, cx)) }
+        self.reprice();
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
     }

@@ -27,6 +27,7 @@ impl Render for Panel {
         let results = self.results(window, cx);
         let menu = self.menu_layer(cx);
         let unit_menu = self.unit_menu(cx);
+        let (gem_strip, hover_card) = (self.gem_strip(cx), self.hover_card());
         let (verdict, chart) = (self.price_verdict(cx), self.chart(cx));
         div().relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.shut_unit_menu(cx) {} else if this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
@@ -41,7 +42,7 @@ impl Render for Panel {
                 }
             }).absolute().size_full())
             .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
-                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart)
+                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart).children(gem_strip)
                     .child(div().pt(px(4.)).child(mods)).child(added).children(search).children(results).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
@@ -56,6 +57,6 @@ impl Render for Panel {
                 .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
             .children(self.note.clone().map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(n))))
-            .children(menu).children(unit_menu)
+            .children(menu).children(unit_menu).children(hover_card)
     }
 }

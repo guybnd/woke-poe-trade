@@ -100,13 +100,18 @@ impl Panel {
                     if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
                     this.changed(cx);
                 })));
-        div().flex().gap(px(10.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE)
+        let (facts, versions) = (self.header_facts(cx), self.versions_line(window, cx));
+        let switches = self.switches(cx);
+        div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
             .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
                 .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
                     .children(base.map(|b| div().min_w_0().truncate().label(px(12.)).text_color(DIM).child(b)))
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
-                .child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(self.switches(cx))))
-            .child(div().flex().flex_none().gap(px(6.)).children(columns))
+                .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
+                    .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(switches)))
+                    .when(!facts.is_empty(), |d| d.child(div().ml_auto().flex().flex_wrap().items_center().justify_end().gap(px(4.)).children(facts)))))
+            .child(div().flex().flex_none().gap(px(6.)).children(columns)))
+            .children(versions)
             .into_any_element()
     }
 

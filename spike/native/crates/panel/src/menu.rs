@@ -149,6 +149,7 @@ impl Panel {
             ("any", _) => self.roll_all(RollPreset::Any, cx),
             ("near", _) => self.roll_all(RollPreset::Near, cx),
             ("top", _) => self.roll_all(RollPreset::Top, cx),
+            _ if self.chip_step(what, text, cx) => {}
             _ => self.say(format!("no such step: {step}"), cx),
         }
     }

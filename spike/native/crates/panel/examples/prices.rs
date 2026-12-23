@@ -120,6 +120,21 @@ impl Saved {
                 };
                 *line = json!({ "name": name, "variant": base, "chaos": line["chaos"], "graph": graph });
             }
+            // Rows the header's chips and the gem versions read.
+            let more = |kind: &str, rows: &[(&str, &str, f64)]| rows.iter().map(|(name, variant, chaos)| json!({ "name": name, "variant": variant, "chaos": chaos, "graph": [0, 0, 0, 0, 0, 0, 0] }))
+                .map(|r| (kind.to_string(), r)).collect::<Vec<_>>();
+            let gem = more("SkillGem", &[
+                ("Fireball", "1", 1.), ("Fireball", "1/20", 2.), ("Fireball", "20", 4.), ("Fireball", "20/20", 20.), ("Fireball", "20/20c", 15.), ("Fireball", "20/23c", 48.), ("Fireball", "21c", 30.),
+                ("Fireball", "21/20c", 110.), ("Fireball", "21/23c", 900.), ("Vaal Fireball", "20/20c", 38.), ("Vaal Fireball", "21/20c", 260.), ("Enlighten Support", "4c", 2100.),
+            ]);
+            let unique = more("UniqueArmour", &[
+                ("Carcass Jack", "Varnished Coat", 9.), ("Carcass Jack", "Varnished Coat, 5L", 14.), ("Carcass Jack", "Varnished Coat, 6L", 72.),
+                ("Foulborn Carcass Jack", "Varnished Coat", 30.), ("Foulborn Carcass Jack", "More Area, Varnished Coat", 420.), ("Kaom's Heart", "Glorious Plate", 15.),
+            ]);
+            for (kind, row) in gem.into_iter().chain(unique).chain(more("BaseType", &[("Glorious Plate", "84", 12.)])) {
+                let block = all["itemOverviews"].as_array_mut()?.iter_mut().find(|b| b["type"] == kind.as_str())?;
+                block["lines"].as_array_mut()?.push(row);
+            }
             return Some(in_order(&all).into_bytes());
         }
         let kind = path.split("type=").nth(1)?.split('&').next()?;
@@ -381,13 +396,36 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
         ("window-poe2-held", true, rune, Site::Offers, &["unit"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &["search"]),
     ];
-    for (name, poe2, text, site, steps) in whole {
+    // The header's chips and strips: your own reads, and the dust line switched on for one.
+    let read = |g: Option<&str>, league: &str, name: &str, tag: &str, s: Option<u32>, fair: f64, now: f64| json!({ "g": g, "league": league, "name": name, "tag": tag, "s": s, "fair": fair, "n": 14, "ts": now - 5_400_000. });
+    let reads = json!([
+        read(None, "Covens", "Carcass Jack", "corrupted", None, 7., one.now), read(None, "Covens", "Carcass Jack", "foil", None, 160., one.now),
+        read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "plain", None, 40., two.now), read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "corrupted", None, 32., two.now),
+        read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "sockets", Some(3), 190., two.now),
+    ]);
+    for dir in ["kit", "kit-dust"] {
+        std::fs::create_dir_all(kept.join(dir)).unwrap();
+        std::fs::write(kept.join(dir).join("unique-premiums.json"), reads.to_string()).unwrap();
+        let _ = std::fs::remove_file(kept.join(dir).join("folded.json"));
+    }
+    std::fs::write(kept.join("kit-dust/disenchant-verdict.json"), "{\"on\":true,\"line\":5000}").unwrap();
+    let jack = one.item("unique-carcass-jack-6l");
+    let high = jack.replace("140(120", "149(120").replace("+62(", "+69(").replace("+11(", "+12(").replace("45(", "49(");
+    let fireball = "Item Class: Skill Gems\r\nRarity: Gem\r\nFireball\r\n--------\r\nProjectile, Spell, AoE, Fire\r\nLevel: 20 (Max)\r\nCost: 25 Mana\r\nQuality: +20% (augmented)\r\n--------\r\nRequirements:\r\nLevel: 70\r\nInt: 155\r\n--------\r\nUnleashes a ball of fire towards a target which explodes, damaging nearby foes.\r\n--------\r\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.".to_string();
+    let chips: Vec<Whole> = vec![
+        ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=6-link"]),
+        ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),
+        ("chips-base", false, one.item("normal-glorious-plate"), Site::Empty, &[]),
+        ("chips-gem", false, fireball.clone(), Site::Empty, &["gem=21/20c"]), ("chips-gem-vaal", false, fireball.clone(), Site::Empty, &["hover=vaal"]),
+        ("chips-gem-folded", false, fireball, Site::Empty, &["fold=gem-versions"]), ("chips-gem-enlighten", false, one.item("gem-enlighten"), Site::Empty, &["fold=gem-versions"]),
+    ];
+    for (name, poe2, text, site, steps) in whole.into_iter().chain(chips) {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (500., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
-            let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &kept.join("kit")));
+            let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &kept.join(if name == "chips-dust-verdict" { "kit-dust" } else { "kit" })));
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None,
             };

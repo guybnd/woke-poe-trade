@@ -2,6 +2,7 @@
 
 pub mod book;
 pub mod card;
+pub mod gems;
 pub mod history;
 pub mod lookup;
 pub mod poe2;

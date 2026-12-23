@@ -172,6 +172,7 @@ impl Panel {
             }),
         };
         market.prices.want();
+        self.note_version(&body);
         let search = match self.listings.take() {
             Some(l) => l.search,
             None => {
@@ -286,6 +287,8 @@ impl Panel {
             None => l.wait = None,
             _ => {}
         }
+        let league = l.query.search.league.clone();
+        if settled { self.keep_read(&found, &league, cx) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         cx.notify();
     }
