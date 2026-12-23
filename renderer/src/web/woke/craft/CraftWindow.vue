@@ -186,7 +186,7 @@
                   <span />
                 </div>
                 <div v-if="o.list && open[`vaal|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
-                  <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span /></div>
+                  <div v-for="e in o.list" :key="e" :class="$style.vaalLine"><CraftText :text="e" /></div>
                 </div>
               </div>
             </section>
@@ -518,7 +518,7 @@
                   <span />
                 </div>
                 <div v-if="o.list && open[`vu|${b.id}|${o.id}`]" :class="$style.tiers" data-craft-vaal-list>
-                  <div v-for="e in o.list" :key="e" :class="$style.tier"><span /><span /><span :class="$style.wrap"><CraftText :text="e" /></span><span /><span /></div>
+                  <div v-for="e in o.list" :key="e" :class="$style.vaalLine"><CraftText :text="e" /></div>
                 </div>
               </div>
             </section>
@@ -2037,8 +2037,10 @@ const dataSource = computed(() => file.value ? `${file.value.source}, ${file.val
 .rowText { min-width: 0; overflow-wrap: anywhere; }
 .chance { text-align: right; white-space: nowrap; font-size: var(--w-fs-sm); }
 .tiers { display: flex; flex-direction: column; margin: 0 var(--w-s2) var(--w-s2) calc(1em + var(--w-s3)); padding: var(--w-s1) var(--w-s2); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--w-border); border-radius: var(--w-r-sm); }
-.tier + .tier { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.tier + .tier, .vaalLine + .vaalLine { border-top: 1px solid rgba(255, 255, 255, 0.04); }
 .tier { display: grid; grid-template-columns: 2rem 3.2rem minmax(0, 1fr) 3rem 4.2rem; gap: var(--w-s2); align-items: center; font-size: var(--w-fs-sm); padding: 2px 0; }
+/* A Vaal outcome's enchantments: words alone, so they take the whole width of the held orb's narrow box. */
+.vaalLine { min-width: 0; overflow-wrap: anywhere; font-size: var(--w-fs-sm); padding: 2px 0; }
 .tierOn { background: var(--w-chip-on, rgba(217, 178, 90, 0.12)); }
 .barCell { height: 6px; background: var(--w-well, rgba(255, 255, 255, 0.05)); border-radius: 3px; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--w-accent); }

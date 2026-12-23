@@ -252,6 +252,14 @@ test('Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change
   await win.locator('[data-craft-action="vaal"]').click()
   await expect(win.locator('[data-craft-corrupt]').first()).toContainText('No change')
   await expect(win.locator('[data-craft-vaal-list]')).toBeVisible()
+  // Each enchantment has the list's whole width, not a column a few letters wide.
+  const lines = await win.locator('[data-craft-vaal-list]').evaluate(el => [...el.children].map(c => {
+    const words = document.createRange()
+    words.selectNodeContents(c)
+    return { height: words.getBoundingClientRect().height, font: parseFloat(getComputedStyle(c).fontSize) }
+  }))
+  expect(lines.length).toBeGreaterThan(5)
+  for (const l of lines) expect(l.height).toBeLessThan(l.font * 4)
   await overlay.snap('craft-poe2-vaal')
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'corrupted enchantment' })).toBeVisible()
 })

@@ -26,5 +26,5 @@ const look = computed(() => tagLook(props.id))
 .chip:global(.on) .ico { opacity: 1; }
 .dot { color: var(--w-gold-hi); }
 .crown { color: var(--w-gold-hi); font-size: 0.7em; }
-.n { color: var(--w-dim); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.n { color: var(--w-dim); font-size: var(--w-fs-xs); font-variant-numeric: tabular-nums; }
 </style>

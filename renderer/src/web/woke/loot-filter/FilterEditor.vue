@@ -69,7 +69,7 @@
         <i class="fas fa-chart-line w-dim" />
         <span class="grow min-w-0">{{ activePriceMoves }} item{{ activePriceMoves === 1 ? '' : 's' }} moved by prices</span>
       </div>
-      <WEmpty v-if="!config.edits.length && !activePriceMoves" icon="fas fa-pen">No changes yet. Sample an item with <WKbd v-if="config.sampleHotkey" :keys="config.sampleHotkey" /> or edit a tier here.</WEmpty>
+      <WEmpty v-if="!config.edits.length && !activePriceMoves && !store.timeline.value.steps.length" icon="fas fa-pen">No changes yet. Sample an item with <WKbd v-if="config.sampleHotkey" :keys="config.sampleHotkey" /> or edit a tier here.</WEmpty>
       <div v-for="s in store.statuses.value" :key="s.edit.id" :class="[$style.changeRow, { [$style.failed]: !s.ok }]">
         <i :class="iconFor(s.edit.kind)" class="w-dim" />
         <span class="grow min-w-0">
