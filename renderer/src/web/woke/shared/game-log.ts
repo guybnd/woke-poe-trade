@@ -60,7 +60,10 @@ export function heldUntil (ready: Promise<unknown>, cb: Batch): Batch {
   const release = () => {
     const batches = held ?? []
     held = null
-    for (const lines of batches) cb(lines)
+    for (const lines of batches) {
+      // As live: one batch that fails costs only itself.
+      try { cb(lines) } catch (e) { console.warn('[game-log] held lines', e) }
+    }
   }
   ready.then(release, release)
   if (getCurrentScope()) onScopeDispose(() => { held = held && [] })

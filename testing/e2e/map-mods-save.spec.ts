@@ -49,7 +49,7 @@ test('the saved searches unfold at full height, so scrolling meanwhile moves no 
       await new Promise(resolve => requestAnimationFrame(resolve))
       list = document.querySelector('[role="listbox"][aria-label="Saved searches to overwrite"]')
     }
-    const gliding = document.getAnimations().some(a => a.playState === 'running')
+    const gliding = list.parentElement!.getAnimations().some(a => a.playState === 'running')
     list.lastElementChild!.scrollIntoView({ block: 'nearest' })
     return { gliding, height: list.clientHeight, full: list.scrollHeight, scrolled: list.scrollTop }
   })

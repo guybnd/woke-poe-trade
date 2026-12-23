@@ -180,7 +180,10 @@ const prices = usePriceIndex()
 const poe2 = shallowRef<Poe2Drops | null>(null)
 let poe2Ready: Promise<void> | null = null
 if (isPoe2Data()) {
-  poe2Ready = import('./poe2/drops').then(m => { poe2.value = m.loadPoe2Drops() }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
+  poe2Ready = import('./poe2/drops').then(async m => {
+    poe2.value = m.loadPoe2Drops()
+    await poe2.value.ready
+  }).catch(e => { console.warn('[drop-counter] could not load PoE 2 drops', e) })
 }
 const dockRef = shallowRef<InstanceType<typeof DockItem> | null>(null)
 const panel = shallowRef<InstanceType<typeof WPanel> | null>(null)
