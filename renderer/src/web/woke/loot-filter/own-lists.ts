@@ -27,6 +27,7 @@ import type { EconomyGroup, PriceLookup } from './economy'
 // Both already in the startup bundle.
 import { uniqueBases } from '../shared/uniques-on-base'
 import { VARIABLE_ITEMS } from '../shared/variable-set'
+import { liveJson } from '../app/live-json'
 import { isPoe2Loot } from './loot-game'
 
 export type ListRow = [name: string, cls: string, art: string]
@@ -76,18 +77,27 @@ export function loadOwnTables (): Promise<void> {
 
 // PoE 2's tables (own-lists2.ts): the app's PoE 2 item data, which loads
 // with the game data, and its day-one table.
+type Day1File = { items?: Parameters<typeof import('./own-lists2').ownTables2>[1], divineChaos?: number }
+const day1File = liveJson<Day1File>('poe2/day1-prices.json', undefined, {
+  orNull: true,
+  // Newer prices or items: the tables in use are made again.
+  changed: () => { if (loading && isPoe2Loot()) { loading = null; loadOwnTables2() } }
+})
 function loadOwnTables2 (): Promise<void> {
-  loading ??= Promise.all([import('./own-lists2'), import('./own-rules'), import('@/assets/data'), import('../app/live-data')]).then(async ([l2, o, data, live]) => {
+  if (loading) return loading
+  const mine: Promise<void> = loading = Promise.all([import('./own-lists2'), import('./own-rules'), import('@/assets/data')]).then(async ([l2, o, data]) => {
     const items = [...data.ITEMS_ITERATOR('"namespace":"')] as unknown as Parameters<typeof l2.ownTables2>[0]
-    const day1 = await fetch(live.dataFileUrl('poe2/day1-prices.json')).then(r => r.ok ? r.json() : null).catch(() => null) as { items?: Parameters<typeof l2.ownTables2>[1], divineChaos?: number } | null
+    const day1 = await day1File.load()
     // The gem lines tell lineage supports (own-lists2.ts isLineage2).
     const text = await import('@/assets/data/poe2/wiki').then(w => w.loadPoe2ItemText()).catch(() => null)
+    // Newer data since: that read makes the tables.
+    if (loading !== mine) return
     ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null, text ? name => text.gem(name) : undefined)
     // The item data wasn't in yet, or the gem lines didn't load (lineage
     // supports then go by their art alone): try again next time.
     if (!ownTables.value || !text) loading = null
-  }).catch(() => { loading = null })
-  return loading
+  }).catch(() => { if (loading === mine) loading = null })
+  return mine
 }
 
 // The blocks to read items from (own-rules.ts): the own lists, then

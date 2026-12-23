@@ -123,6 +123,20 @@ describe.each(CASES)('$game $file', ({ file, game, open, fails, newer }) => {
   })
 })
 
+// Files no download brings: a read running when other data changes still counts.
+describe.each(CASES.filter(c => !c.newer))('$game $file', ({ game, open }) => {
+  it('is kept when other data changes, a read still running too', async () => {
+    await useGame(game)
+    const { load, value } = await open()
+    const first = load() as Promise<unknown>
+    newerData()
+    await first
+    if (value) expect(value()).toBeTruthy()
+    await load()
+    expect(asked).toHaveLength(1)
+  })
+})
+
 // These fill a ref only from the newest read: one overtaken by newer data must
 // not put the old file back.
 describe.each(CASES.filter(c => ['map-bonuses.json', 'poe2/expedition-mods.json', 'poe2/waystone-mods.json', 'quest-items.json', 'poe2/quest-items.json', 'poe2/trials.json'].includes(c.file)))('$game $file', ({ game, open }) => {
@@ -239,4 +253,112 @@ it('PoE 2 gem tooltip levels: one read; a failed one again after a minute; newer
   newerData()
   await loadPoe2Tip('Spark', 'gem' as never)
   expect(reads()).toEqual(['/data/poe2/gem-levels.json', '/data/poe2/gem-levels.json', '/new/poe2/gem-levels.json'])
+})
+
+describe('a failed read with a readable body (an error page as JSON) is a failure', () => {
+  const errorOnce = () => {
+    const file = globalThis.fetch
+    let first = true
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (first) { first = false; return new Response('{"message":"Not found"}', { status: 404 }) }
+      return await file(url)
+    })
+  }
+  it('PoE 1 eldritch implicits', async () => {
+    errorOnce()
+    const { loadImplicitTable, implicitTable } = await import('@/web/woke/price-insight/eldritch-listing')
+    expect(await loadImplicitTable()).toBeNull()
+    expect(implicitTable.value).toBeNull()
+    expect((await loadImplicitTable())?.eldritch).toBeTruthy()
+  })
+  it('PoE 1 Blood Altar recipes', async () => {
+    errorOnce()
+    const { loadBestiary, bestiaryData } = await import('@/web/woke/search/lookups/bestiary-load')
+    await loadBestiary()
+    expect(bestiaryData.value).toBeNull()
+    await loadBestiary()
+    expect(bestiaryData.value).toBeTruthy()
+  })
+})
+
+describe('readers that kept the old file when newer data arrived', () => {
+  // The app's own file, and the download's changed copy of it.
+  const download = (file: string, change: (data: any) => void) => {
+    const own = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string) => {
+      const res = await own(url)
+      if (url !== `/new/${file}`) return res
+      const data = await res.json()
+      change(data)
+      return new Response(JSON.stringify(data))
+    })
+  }
+
+  it.each([['poe1', 'tips/keywords.json'], ['poe2', 'poe2/keywords.json']] as const)('%s tooltip keywords', async (game, file) => {
+    await useGame(game)
+    download(file, d => { d.k.WokeNew = ['Woke New', 'A new keyword']; d.p.push(['Woke New', 'WokeNew']) })
+    const { gameKeywords, keywords, loadKeywords } = await import('@/web/woke/ui/tooltip/keywords')
+    expect(gameKeywords()).toBeNull()
+    await vi.waitFor(() => { expect(gameKeywords()).toBeTruthy() })
+    loadKeywords()
+    expect(asked).toEqual([`/data/${file}`])
+    expect(keywords.value.entry('WokeNew')).toBeNull()
+    // A tooltip already open follows, and never loses its underlines meanwhile.
+    newerData()
+    expect(keywords.value.all().length).toBeGreaterThan(40)
+    await vi.waitFor(() => { expect(keywords.value.entry('WokeNew')?.term).toBe('Woke New') })
+    expect(asked).toEqual([`/data/${file}`, `/new/${file}`])
+  })
+
+  it('tooltip keywords after a game switch are the new game\'s, and back', async () => {
+    await useGame('poe1')
+    const { gameKeywords, loadKeywords } = await import('@/web/woke/ui/tooltip/keywords')
+    const ready = async () => await vi.waitFor(() => { const k = gameKeywords(); expect(k).toBeTruthy(); return k! })
+    const one = (await ready()).all()
+    await useGame('poe2')
+    expect(gameKeywords()).toBeNull()
+    expect((await ready()).all()).not.toEqual(one)
+    await useGame('poe1')
+    expect(gameKeywords()).toBeNull()
+    expect((await ready()).all()).toEqual(one)
+    failing = 1
+    await useGame('poe2')
+    loadKeywords()
+    await settle()
+    await ready()
+  })
+
+  it('PoE 2 loot filter day-one prices', async () => {
+    await useGame('poe2')
+    await (await import('@/assets/data')).init('en')
+    download('poe2/day1-prices.json', d => { for (const row of d.items) row[3] *= 2 })
+    ;(await import('@/web/woke/loot-filter/loot-game')).lootGame.value = 'poe2'
+    const { loadOwnTables, ownTables } = await import('@/web/woke/loot-filter/own-lists')
+    const reads = () => asked.filter(u => u.endsWith('day1-prices.json'))
+    newerData()
+    live.root = '/data/'
+    await settle()
+    expect(reads()).toEqual([])
+    await loadOwnTables()
+    await loadOwnTables()
+    expect(reads()).toEqual(['/data/poe2/day1-prices.json'])
+    const old = ownTables.value!
+    const [name, price] = [...old.guesses].find(([, v]) => v > 1)!
+    newerData()
+    await vi.waitFor(() => { expect(ownTables.value).not.toBe(old) }, 5000)
+    expect(ownTables.value!.guesses.get(name)).toBeCloseTo(price * 2, 5)
+    expect(reads()).toEqual(['/data/poe2/day1-prices.json', '/new/poe2/day1-prices.json'])
+  })
+
+  it('PoE 1 loot filter lists come with the app: newer data reads nothing', async () => {
+    await useGame('poe1')
+    const { loadOwnTables, ownTables } = await import('@/web/woke/loot-filter/own-lists')
+    await loadOwnTables()
+    const had = ownTables.value
+    expect(had).toBeTruthy()
+    newerData()
+    await settle()
+    expect(ownTables.value).toBe(had)
+    expect(asked).toEqual([])
+  })
 })
