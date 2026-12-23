@@ -4,8 +4,10 @@
 import { describe, it, expect } from 'vitest'
 import { TAG_CONTRAST, contrast, readableTag } from '@/web/woke/loot-filter/step-tag'
 import { changeText, chipLine, doubtWhy, topUniqueOf } from '@/web/woke/loot-filter/price-review'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
-import { currencyFullLook, defaultCurrency, scaled } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import { currencyFullLook } from '@/web/woke/loot-filter/loot-looks'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
 import type { Colour } from '@/web/woke/loot-filter/edits'
 
 const rgb = (s: string): Colour => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(s)!; return [+m[1], +m[2], +m[3], 255] }

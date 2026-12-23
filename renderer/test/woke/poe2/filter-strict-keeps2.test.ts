@@ -7,8 +7,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { EXCEPTIONAL_KINDS, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { EXCEPTIONAL_KINDS } from '@/web/woke/loot-filter/exceptional-uniques'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
 beforeAll(setupPoe2Filter, 60000)

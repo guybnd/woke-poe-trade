@@ -20,7 +20,7 @@ import ClickNum from './ClickNum.vue'
 import { WInfo } from '../ui'
 import { EXCEPTIONAL_MAX, EXCEPTIONAL_MIN } from './currency-settings'
 import type { CurrencySettings, ExceptionalId } from './currency-settings'
-import { EXCEPTIONAL_KINDS } from './currency-weights'
+import { EXCEPTIONAL_KINDS } from './exceptional-uniques'
 
 const props = defineProps<{ c: CurrencySettings }>()
 
