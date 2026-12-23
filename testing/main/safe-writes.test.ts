@@ -11,6 +11,8 @@ import { site } from '../fake-host/stubs/electron'
 import { defaultFilterDir, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
 import { LIVE_FOLDER, saveLiveBuild } from '../../main/src/woke/pob-builds'
 import { cachedNeverSink2, downloadNeverSink2, readNeverSink2 } from '../../main/src/woke/poe2/neversink'
+import { pointPobAtBuild } from '../../main/src/woke/pob-launch'
+import { pobFlavour } from '../../main/src/woke/pob-game'
 import { takeUpdateNote, writeUpdateNote } from '../../main/src/woke/rollback'
 import { initClaudeLink } from '../../main/src/woke/claude-link'
 import { fileStore } from '../../main/src/woke/personal/character-sync'
@@ -95,6 +97,37 @@ for (const game of ['poe1', 'poe2'] as const) {
       fs.writeFileSync(file, '<PathOfBuilding/>')
       await expect(saveLiveBuild({ dir, name: 'SlayMe', xml: live() })).rejects.toThrow("isn't a file this app wrote")
       expect(fs.readFileSync(file, 'utf8')).toBe('<PathOfBuilding/>')
+    })
+  })
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  describe(`${game}: PoB's Settings.xml`, () => {
+    const setUp = () => {
+      setActiveGame(game)
+      const { root } = pobFlavour()
+      const dir = path.join(userData(), 'PoB')
+      const file = path.join(dir, 'Settings.xml')
+      fs.mkdirSync(dir)
+      fs.writeFileSync(file, `<${root}>\n\t<Mode mode="LIST"/>\n\t<Misc buildPath="D:/B"/>\n</${root}>\n`)
+      return { dir, file, exe: path.join(dir, 'PoB.exe') }
+    }
+
+    it('is never written over in place, so a crash leaves it whole', async () => {
+      const { dir, file, exe } = setUp()
+      const written = vi.spyOn(fs.promises, 'writeFile')
+      await pointPobAtBuild(exe, 'D:/B/a.xml')
+      expect(written).not.toHaveBeenCalled()
+      expect(fs.readFileSync(file, 'utf8')).toMatch(/<Arg string="D:\/B\/a\.xml"\/>[\s\S]*<Misc buildPath="D:\/B"\/>/)
+      expect(fs.readdirSync(dir)).toEqual(['Settings.xml'])
+    })
+
+    it('is still pointed at the build while a program keeps it open', async () => {
+      const { dir, file, exe } = setUp()
+      vi.spyOn(fs.promises, 'rename').mockRejectedValue(busy())
+      await pointPobAtBuild(exe, 'D:/B/a.xml')
+      expect(fs.readFileSync(file, 'utf8')).toContain('<Arg string="D:/B/a.xml"/>')
+      expect(fs.readdirSync(dir)).toEqual(['Settings.xml'])
     })
   })
 }

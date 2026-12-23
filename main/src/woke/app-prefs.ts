@@ -130,21 +130,43 @@ function withPatch (from: AppPrefs, patch: Partial<AppPrefs>): AppPrefs {
   return next
 }
 
-export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
-  let next = withPatch(appPrefs(), patch)
-  if (unsaved) {
-    unsaved.push(patch)
-    try {
-      next = unsaved.reduce(withPatch, readPrefs([]))
-      unsaved = null
-    } catch {}
+// The file with the held back changes on top, once it reads.
+function readAgain (): AppPrefs | null {
+  if (!unsaved) return null
+  try {
+    const next = unsaved.reduce(withPatch, readPrefs([]))
+    unsaved = null
+    return next
+  } catch {
+    return null
   }
+}
+
+function apply (next: AppPrefs): AppPrefs {
   prefs = next
   for (const fn of listeners) fn(next)
   if (!unsaved) {
     try { writeAtomicSync(file(), JSON.stringify(next, null, 2)) } catch {}
   }
   return next
+}
+
+// Waits a little for a file that couldn't be read at start (~3 s at most).
+export async function appPrefsRead (): Promise<void> {
+  appPrefs()
+  for (const wait of [100, 250, 500, 1000, 1000]) {
+    if (!unsaved) return
+    await new Promise(resolve => setTimeout(resolve, wait))
+    const next = readAgain()
+    if (next) apply(next)
+  }
+}
+
+export function setAppPrefs (patch: Partial<AppPrefs>): AppPrefs {
+  const next = withPatch(appPrefs(), patch)
+  // The last game was picked without the player's choices: not one to keep.
+  unsaved?.push({ ...patch, lastGame: undefined })
+  return apply(readAgain() ?? next)
 }
 
 // The app can start itself again: not a dev build (its launcher restarts it)

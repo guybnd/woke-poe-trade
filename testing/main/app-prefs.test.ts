@@ -96,6 +96,33 @@ describe('a preferences file that cannot be read', () => {
       expect(onDisk()).toEqual(next)
     })
 
+    // main.ts's start: the elevation question, then the game pick.
+    it(`${game}: is waited for before the game is picked`, async () => {
+      write(MINE[game])
+      holdFor(6)
+      const p = await load()
+      const changes: unknown[] = []
+      p.onAppPrefsChange(c => changes.push(c))
+      expect(p.appPrefs().game).toBe('auto')
+      const { startElevatedIfChosen } = await import('../../main/src/woke/run-as-admin')
+      expect(await startElevatedIfChosen()).toBe(false)
+      expect(p.appPrefs()).toMatchObject(MINE[game])
+      expect(changes).toHaveLength(1)
+    })
+
+    it(`${game}: a game picked without it is not saved as the last one`, async () => {
+      const other = game === 'poe1' ? 'poe2' : 'poe1'
+      write({ game: 'auto', lastGame: game })
+      holdFor(Infinity)
+      const p = await load()
+      p.setAppPrefs({ lastGame: other })
+      expect(p.appPrefs().lastGame).toBe(other)
+      vi.restoreAllMocks()
+      p.setAppPrefs({ lastGame: other })
+      p.setAppPrefs({ crashPrompt: false })
+      expect(onDisk()).toMatchObject({ lastGame: game, crashPrompt: false })
+    })
+
     it(`${game}: keeps a damaged file aside before starting over`, async () => {
       const damaged = JSON.stringify(MINE[game]).slice(0, -10)
       fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
@@ -108,6 +135,19 @@ describe('a preferences file that cannot be read', () => {
       expect(onDisk()).toMatchObject({ autoUpdate: true, lastGame: game })
     })
   }
+})
+
+// Open in a program that lets others write to it but not replace it: Windows
+// refuses the rename for as long as it's open.
+it('saves a choice while another program keeps the file open', async () => {
+  process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-prefs-'))
+  write({ autoUpdate: true })
+  const p = await load()
+  const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' }) })
+  p.setAppPrefs({ autoUpdate: false })
+  rename.mockRestore()
+  expect(JSON.parse(fs.readFileSync(prefsFile(), 'utf8')).autoUpdate).toBe(false)
+  expect(fs.readdirSync(path.dirname(prefsFile()))).toEqual(['woke-app.json'])
 })
 
 describe('PoE 2 stash sync left-out list default', () => {

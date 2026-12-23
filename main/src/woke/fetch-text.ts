@@ -1,7 +1,8 @@
 // Text from a website, for the downloads a tool waits on. A site that stops
 // answering is given up on, or the tool would wait for good. A slow download
-// that keeps coming is left to finish. Shorter than the overlay's own wait
-// (hostRequest), so the player sees which site it was.
+// that keeps coming is left to finish. Shorter than the overlay's own wait for
+// one request (hostRequest: 20 to 30 s), so the player sees which site it was;
+// several downloads in turn can still outlast it.
 const STALL_MS = 15_000
 
 type Fetch = (url: string, init: { headers: Record<string, string>, signal: AbortSignal }) => Promise<Response>

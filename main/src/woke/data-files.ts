@@ -55,21 +55,25 @@ export async function writeAtomic (file: string, data: string, opts: {
   // For a file another running copy of the app may write too (a dev build
   // beside the installed one): this copy's temp file is its own.
   ownTmp?: boolean
+  // Written in place when it can't be replaced: a program that keeps the file
+  // open can refuse the rename for good and still let others write.
+  orInPlace?: boolean
 } = {}) {
   if (opts.makeDir !== false) await fs.mkdir(path.dirname(file), { recursive: true })
   const tmp = opts.ownTmp ? `${file}.${process.pid}.tmp` : `${file}.tmp`
-  const handle = await fs.open(tmp, 'w')
   try {
-    await handle.writeFile(data, 'utf8')
-    await handle.sync()
-  } finally {
-    await handle.close()
-  }
-  try {
+    const handle = await fs.open(tmp, 'w')
+    try {
+      await handle.writeFile(data, 'utf8')
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
     await renameRetrying(tmp, file)
   } catch (e) {
     await fs.rm(tmp, { force: true }).catch(() => {})
-    throw e
+    if (!opts.orInPlace || !heldOpen(e)) throw e
+    await fs.writeFile(file, data, 'utf8')
   }
 }
 
@@ -88,22 +92,24 @@ function retryingSync<T> (fn: () => T, waits: number[]): T {
 }
 
 // writeAtomic for the small files read and written before anything can wait
-// (app preferences, the update note written on the way out).
+// (app preferences, the update note written on the way out). In place when the
+// file can't be replaced (writeAtomic's orInPlace).
 export function writeAtomicSync (file: string, data: string) {
   fsSync.mkdirSync(path.dirname(file), { recursive: true })
   const tmp = `${file}.tmp`
-  const fd = fsSync.openSync(tmp, 'w')
   try {
-    fsSync.writeFileSync(fd, data, 'utf8')
-    fsSync.fsyncSync(fd)
-  } finally {
-    fsSync.closeSync(fd)
-  }
-  try {
+    const fd = fsSync.openSync(tmp, 'w')
+    try {
+      fsSync.writeFileSync(fd, data, 'utf8')
+      fsSync.fsyncSync(fd)
+    } finally {
+      fsSync.closeSync(fd)
+    }
     retryingSync(() => { fsSync.renameSync(tmp, file) }, SYNC_WAITS)
   } catch (e) {
     try { fsSync.rmSync(tmp, { force: true }) } catch {}
-    throw e
+    if (!heldOpen(e)) throw e
+    fsSync.writeFileSync(file, data, 'utf8')
   }
 }
 
