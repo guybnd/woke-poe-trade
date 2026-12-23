@@ -208,10 +208,13 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
 }
 
 fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + use<T> {
-    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-        this.frame().dragged = false;
-        cx.emit(PanelEvent::Grab { edge, at: e.position });
-    })
+    let me = cx.weak_entity();
+    move |e, _, cx| {
+        let _ = me.update(cx, |this, cx| {
+            this.frame().dragged = false;
+            cx.emit(PanelEvent::Grab { edge, at: e.position });
+        });
+    }
 }
 
 // ---- menus ----

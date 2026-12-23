@@ -68,6 +68,7 @@ impl Panel {
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources.clone() { next = next.with_prices(s, cx) }
         *self = next;
+        self.width_changed(cx);
         cx.notify();
         true
     }
