@@ -364,6 +364,7 @@
    "renderer/src/web/woke/lab/"
   ],
   "landing-highlights.spec.ts": [],
+  "landing-scenes.spec.ts": [],
   "landing-shots.spec.ts": [],
   "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],

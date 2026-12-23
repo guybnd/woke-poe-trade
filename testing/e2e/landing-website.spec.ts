@@ -37,6 +37,19 @@ for (const game of GAMES) {
   test(`${game}: the loot filter editor, page by page`, async ({ overlay, fakeApp }) => {
     test.setTimeout(400_000)
     const page = await editor(overlay, fakeApp, game)
+    // The Strictness that follows your maps, opened out.
+    const maps = page.locator('[data-loot-strict-maps]')
+    if (await maps.count()) {
+      await maps.click()
+      const follow = page.locator('[data-loot-strict-ladder]').getByRole('switch').first()
+      const off = await follow.getAttribute('aria-checked') !== 'true'
+      if (off) await follow.click()
+      await page.waitForTimeout(400)
+      await away(overlay)
+      await overlay.snap(`${game} filter follows maps`)
+      if (off) await follow.click()
+      await maps.click()
+    }
     const loot = await page.locator('[data-loot-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.lootClass!))
     for (const id of loot) {
       await page.locator(`[data-loot-class="${id}"]`).click()
@@ -84,7 +97,7 @@ for (const game of GAMES) {
       ['mageblood'], ['mageblood vs headhunter'], ['item rarity 50'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
       ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /Bow skills\s*\d/],
       ['awakened enlighten', /drops from/], ['uber maven', /Uber Maven/], ['life leech', /keystone|notable/i], ['necromancer', /ascendancy/i], ['rustic sash', /Vendor: /], ['life ring', /to maximum Life/], ['cold to fire', /Cold Damage mod/],
-      ['aisling'], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
+      ['aisling'], ['burial chambers', /cards/i], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
     ],
     poe2: [
       ['mageblood'], ['headhunter vs ingenuity'], ['item rarity'], ['ring mods', /Mods: ring/], ['freeze', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30 ex'],
