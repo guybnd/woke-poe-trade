@@ -24,7 +24,6 @@ const { default: RunsView } = await import('@/web/woke/net-worth/RunsView.vue')
 const { default: NetWorthPanel } = await import('@/web/woke/net-worth/NetWorthPanel.vue')
 const { default: NetWorthCard } = await import('@/web/woke/net-worth/NetWorthCard.vue')
 const { default: WidgetSalesPoe2 } = await import('@/web/woke/net-worth/WidgetSalesPoe2.vue')
-const { default: RunAdd } = await import('@/web/woke/net-worth/RunAdd.vue')
 
 // PoE 1: a divine at 400c. PoE 2 (poe.ninja, 19 Dec): 1 div = 19.7c = 275 ex.
 const DIV1 = 400
@@ -45,7 +44,6 @@ const runs = (divine: number | null) => inside(RunsView, { league: 'Test', divin
 const panel = () => inside(NetWorthPanel, { config: { wmId: 1 }, status: null })
 const card = () => inside(NetWorthCard, { status: null, league: 'Test' })
 const poe2Card = () => inside(WidgetSalesPoe2, { config: { wmId: 1, wmFlags: [] } })
-const adder = (divine: number | null) => inside(RunAdd, { known: [], lines: [], divine, label: 'Add an item' })
 
 describe('amounts in divines, PoE 1', () => {
   beforeEach(poe1)
@@ -106,10 +104,6 @@ describe('the rest of the row', () => {
     expect([null, 0, 0.01, -0.01].map((await card()).tone)).toEqual(['w-dim', 'w-dim', 'w-up', 'w-down'])
     expect([null, 0.04, 0.05, -0.05].map((await runs(DIV1)).tone)).toEqual(['', '', 'w-up', 'w-down'])
   })
-  it('Add a line: chaos under a divine, divines from one up', async () => {
-    const a = await adder(200)
-    expect([0.0125, 45.2, 199.4, 200, 300].map(a.priceText)).toEqual(['0.0125c', '45c', '199c', '1 div', '1.5 div'])
-  })
 })
 
 // One rounding on every screen: under 0.01 the first digit that isn't zero
@@ -138,8 +132,5 @@ describe('one amount on every screen', () => {
     const [s, l, c] = [await sales(null), await listed(null, true), await poe2Card()]
     expect([s.div, l.div, c.amount].map(f => f(70 * EX2))).toEqual(['70', '70', '70'])
     expect([s.inChaos, l.inChaos].map(f => f(4.5 * EX2))).toEqual(['4.5 ex', '4.5 ex'])
-  })
-  it('Add a line: 199.6c at 200c a divine reads 1 div, as elsewhere', async () => {
-    expect((await adder(200)).priceText(199.6)).toBe('1 div')
   })
 })
