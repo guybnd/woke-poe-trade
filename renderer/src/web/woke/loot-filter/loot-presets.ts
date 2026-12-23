@@ -8,7 +8,8 @@ import type { FilterDoc } from './parse'
 import { recipeStep } from './loot-recipes'
 import { LINE_MAX, LINE_MIN } from './currency-settings'
 import type { CStep } from './currency-settings'
-import { markOf, withMark } from './timeline'
+import { inOrderOf, markOf, withMark } from './timeline'
+import { normalizeWeights } from './weight-settings'
 
 // What each covered preset is now, on the Loot tab (Presets tab's note).
 export const LOOT_COVERS: ReadonlyArray<{ key: keyof Presets, now: string, equipment?: true }> = [
@@ -88,6 +89,16 @@ export function markedLikeSave (now: Presets, saved: Presets): Presets {
   const old = a === MIGRATED ? saved : now
   const bare = (p: Presets) => JSON.stringify(withMark(p, undefined))
   return bare(migratedPresets(old)) === bare(old) ? withMark(now, b) : now
+}
+// `now` with the last save's gear weights when an app update alone moved them
+// (weight-settings.ts WEIGHTS_V). Counted as a change, every update that raises
+// that number left the filter "Unsaved", which holds back its price moves and
+// the update's own write. A weight you changed since the save still counts.
+export function movedLikeSave (now: Presets, saved: Presets): Presets {
+  const old = saved.weights
+  if (!old || old.v === now.weights.v) return now
+  const moved = normalizeWeights(old)
+  return JSON.stringify(inOrderOf(moved, now.weights)) === JSON.stringify(moved) ? { ...now, weights: old } : now
 }
 export function migrateLootPresets (p: Presets) {
   const m = migratedPresets(p)

@@ -5,6 +5,7 @@ import type { FilterBlock, FilterCondition, FilterDoc, Visibility } from './pars
 import { applyStyle } from './edits'
 import { baseFacts } from './base-facts'
 import { WEAPON_CLASSES } from './build-rules'
+import { isPoe2Loot } from './loot-game'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { StylePatch } from './edits'
 
@@ -84,8 +85,14 @@ export const POE2_CONDITION_KINDS: ConditionKind[] = [
   { key: 'Mirrored', label: 'Mirrored', input: 'bool' },
   { key: 'AnyEnchantment', label: 'Enchanted', input: 'bool' },
   // A mod's name as the advanced copy shows it ("Merciless").
-  { key: 'HasExplicitMod', label: 'Explicit mod', input: 'list' }
+  { key: 'HasExplicitMod', label: 'Explicit mod has', input: 'list' }
 ]
+
+// The conditions this game takes: what the list warns about and the written
+// filter keeps. PoE 2 also keeps Fractured, which its builder doesn't offer: a
+// rule from an older build or a share code may have it, and the game reads it.
+const POE2_READS = [...POE2_CONDITION_KINDS, ...CONDITION_KINDS.filter(k => k.key === 'FracturedItem')]
+export const gameKinds = (poe2 = isPoe2Loot()): ConditionKind[] => poe2 ? POE2_READS : CONDITION_KINDS
 
 export const RARITIES = ['Normal', 'Magic', 'Rare', 'Unique']
 export const INFLUENCES = ['Shaper', 'Elder', 'Crusader', 'Hunter', 'Redeemer', 'Warlord']
@@ -193,6 +200,15 @@ export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: Conditio
       }
     }
   }
+  // Written without quotes, these read as a count or a yes/no, not as a mod's name.
+  const odd = r.conditions.find(c => c.key === 'HasExplicitMod' && c.values.some(v => /^(True|False|-?\d+)$/.test(v)))
+  if (odd) return 'An explicit mod needs its name, like Merciless'
+  // A Hide rule left on these conditions' starting "No" hides nearly every drop,
+  // currency included. PoE 2 never wrote such a rule before, so it waits.
+  const conds = r.conditions
+  if (r.visibility === 'Hide' && conds.length && conds.every(c => (c.key === 'TwiceCorrupted' || c.key === 'AnyEnchantment') && c.values[0] === 'False')) {
+    return 'This would hide nearly every drop: add another condition'
+  }
   // The game refuses the whole filter over a name it doesn't know.
   if (knownNames) {
     // Classes are only warned about unless the check knows them all (PoE 2).
@@ -249,11 +265,16 @@ export function ruleTier (r: OwnRule): string {
   return `r${r.id}`
 }
 
+// A mod goes by its bare name, the form the reference filter and our own mod
+// rules use: `HasExplicitMod == "..."` was never tried in game, and one line
+// the game can't read stops the whole filter.
+const asWritten = (c: FilterCondition): FilterCondition => c.key === 'HasExplicitMod' && c.op === '==' && c.count == null ? { ...c, op: '' } : c
+
 export function ruleBlocks (rules: OwnRule[], knownNames?: NameCheck, kinds: ConditionKind[] = CONDITION_KINDS): FilterBlock[] {
   const out: FilterBlock[] = []
   for (const r of rules) {
     if (!r.on || ruleProblem(r, knownNames, kinds)) continue
-    const b = addedBlock(RULE_TYPE, ruleTier(r), r.name.replace(/[\r\n]/g, ' ').slice(0, 60), r.conditions, r.visibility, 'Your rules')
+    const b = addedBlock(RULE_TYPE, ruleTier(r), r.name.replace(/[\r\n]/g, ' ').slice(0, 60), r.conditions.map(asWritten), r.visibility, 'Your rules')
     if (r.visibility !== 'Hide') applyStyle(b, r.patch)
     out.push(b)
   }

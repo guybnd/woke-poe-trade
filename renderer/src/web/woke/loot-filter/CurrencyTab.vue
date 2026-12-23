@@ -879,7 +879,7 @@ const chaosText = lootPriceText
 .count b { color: var(--w-fg); font-weight: 600; }
 /* Guy's R2: every part of a section row in a fixed column, so the rows line up.
    The bar is the only column that stretches; on a narrow page it and the tags drop out. */
-.catHead, .colHead { display: grid; grid-template-columns: 10px 18px minmax(7rem, 14rem) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) minmax(4rem, 1fr) calc(10.5rem * var(--w-text-scale, 1)); align-items: center; column-gap: 10px; padding: 4px 8px; }
+.catHead, .colHead { display: grid; grid-template-columns: 10px 18px minmax(7rem, 14rem) calc(5.6rem * var(--w-text-scale, 1)) calc(4.2rem * var(--w-text-scale, 1)) minmax(2.5rem, 1fr) calc(10.5rem * var(--w-text-scale, 1)); align-items: center; column-gap: 10px; padding: 4px 8px; }
 .catHead { cursor: pointer; }
 .colHead { padding-block: 0; color: var(--w-faint, #7d735f); font-size: var(--w-fs-xs); max-width: 60rem; }
 .colHead > span[title] { cursor: help; }
@@ -891,9 +891,12 @@ const chaosText = lootPriceText
   .wide { visibility: hidden; }
 }
 .mode { min-width: 0; overflow: hidden; display: flex; }
-.nameCell { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; }
+.nameCell { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; overflow: hidden; }
 .nameCell > span:not(:first-child) { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nameCell > span.secTools { flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; align-self: center; }
+/* Hidden tools take no room from the name; on hover they lie over its end. */
+.nameCell > span.secTools { position: absolute; right: 0; flex: none; display: inline-flex; gap: 1px; margin-left: auto; overflow: visible; }
+.nameCell:has(.lit, .act) > span.secTools { position: static; }
+.catHead:hover .secTools, .secTools:focus-within { background: var(--w-panel-2); }
 .secTools button { opacity: 0; transition: opacity .12s; padding: 1px 3px; }
 .catHead:hover .secTools button, .secTools:focus-within button, .secTools .lit, .secTools .act, .secTools[data-goto-flashed] button, .secTools button[data-goto-flashed] { opacity: 1; }
 .secTools .lit { color: var(--w-accent); }

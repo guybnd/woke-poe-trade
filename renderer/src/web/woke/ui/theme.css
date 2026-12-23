@@ -421,8 +421,8 @@ body {
 @media (prefers-reduced-motion: reduce) { .w-saved::after { animation: none; } }
 
 /* Tailwind text sizes inside woke surfaces map onto the five-step scale (P14). */
-:where([data-w-panel], .w-surface) .text-xs { font-size: var(--w-fs-sm); }
-:where([data-w-panel], .w-surface) .text-sm { font-size: var(--w-fs-md); }
+:where([data-w-panel], [data-w-strip], .w-surface) .text-xs { font-size: var(--w-fs-sm); }
+:where([data-w-panel], [data-w-strip], .w-surface) .text-sm { font-size: var(--w-fs-md); }
 
 /* Old data kept on screen under an error banner (pick E1). */
 .w-stale { opacity: 0.55; }
@@ -498,7 +498,7 @@ body {
 :root:not([data-woke-theme="classic"]) #overlay-window .rounded { border-radius: var(--w-radius-sm); }
 
 /* "Hide all panels" hotkey (shared/hide-all.ts). */
-body[data-woke-hidden] [data-w-panel] { display: none !important; }
+body[data-woke-hidden] :is([data-w-panel], [data-w-strip]) { display: none !important; }
 
 /* The windows the price check's Size sizes (the root font size: the price
  * check, map check, Settings). Their rem lengths grow with it; this makes their
@@ -522,8 +522,8 @@ body[data-woke-hidden] [data-w-panel] { display: none !important; }
 :root[data-woke-density="compact"] [data-w-window-sized] { --w-row-h: calc(24px * var(--w-text-scale)); --w-ctl-h: calc(24px * var(--w-text-scale)); }
 :root[data-woke-theme="native"] [data-w-window-sized] { --w-row-h: calc(30px * var(--w-text-scale)); }
 
-/* Panel size (ui/scale.ts). */
-[data-w-panel] { zoom: var(--w-ui-scale, 1); }
+/* Panel size (ui/scale.ts). data-w-strip: a panel with a look of its own, no window frame. */
+[data-w-panel], [data-w-strip] { zoom: var(--w-ui-scale, 1); }
 /* Zoom multiplies, and the size maths assumes one scale. */
 [data-w-panel] [data-w-panel] { zoom: 1; }
 

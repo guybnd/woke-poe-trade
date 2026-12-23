@@ -1,1 +1,0 @@
-- Price check: the PoE 2 Sockets box shows an Artificer's Orb instead of the word, never changes Corrupted on its own (exceptional bases hold more sockets uncorrupted), and the PoE 1 Links box only shows on body armour and two-handers.

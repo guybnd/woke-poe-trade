@@ -9,6 +9,7 @@ import { ECONOMY_GROUPS } from './economy'
 import type { EconomyGroup, PriceLookup } from './economy'
 import { act, cond, copyActions, insertBefore, removeBlock } from './filter-parts'
 import { GEAR_TYPE } from './gear'
+import { isPoe2Loot } from './loot-game'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { RECIPE_SLOTS, archetypeClasses } from './presets'
 import type { Presets } from './presets'
@@ -213,6 +214,26 @@ export interface PresetContext {
   build?: { uniqueBases: string[], weaponClasses: string[] } | null
 }
 
+// Magic and rare boots with movement speed, until maps (PoE 2's start at area
+// level 65). The mod names and conditions are the same in both games.
+export function speedBootsBlock (): FilterBlock {
+  const b = addedBlock(PRESET_TYPE, 'msboots', 'boots with movement speed while levelling', [
+    cond('AreaLevel', '<', [isPoe2Loot() ? 65 : MAPS_FROM]),
+    cond('Rarity', '', ['Magic', 'Rare']),
+    cond('Class', '==', ['Boots']),
+    cond('HasExplicitMod', '', MS_PREFIXES)
+  ], 'Show', 'Presets')
+  b.actions = [
+    act('SetFontSize', '42'),
+    act('SetBorderColor', '0', '255', '200', '255'),
+    act('SetBackgroundColor', '0', '40', '35', '240'),
+    act('PlayAlertSound', '2', '300'),
+    act('PlayEffect', 'Cyan', 'Temp'),
+    act('MinimapIcon', '2', 'Cyan', 'Kite')
+  ]
+  return b
+}
+
 // Rules the presets add at the top, highest first. `dustBases` is the list
 // from today's prices (disenchant/calc.ts dustBases), or null without prices.
 export function presetBlocks (doc: FilterDoc, p: Presets, lookup: PriceLookup | null, dustBases: string[] | null = null, ctx: PresetContext = {}): FilterBlock[] {
@@ -250,23 +271,7 @@ export function presetBlocks (doc: FilterDoc, p: Presets, lookup: PriceLookup | 
       out.push(look(addedBlock(PRESET_TYPE, `recipe${slot.key}`, `chaos recipe: ${slot.label.toLowerCase()}`, conditions, 'Show', 'Presets'), slot.colour, 36))
     }
   }
-  if (p.msBoots.on) {
-    const b = addedBlock(PRESET_TYPE, 'msboots', 'boots with movement speed while levelling', [
-      levelling,
-      cond('Rarity', '', ['Magic', 'Rare']),
-      cond('Class', '==', ['Boots']),
-      cond('HasExplicitMod', '', MS_PREFIXES)
-    ], 'Show', 'Presets')
-    b.actions = [
-      act('SetFontSize', '42'),
-      act('SetBorderColor', '0', '255', '200', '255'),
-      act('SetBackgroundColor', '0', '40', '35', '240'),
-      act('PlayAlertSound', '2', '300'),
-      act('PlayEffect', 'Cyan', 'Temp'),
-      act('MinimapIcon', '2', 'Cyan', 'Kite')
-    ]
-    out.push(b)
-  }
+  if (p.msBoots.on) out.push(speedBootsBlock())
   if (p.vendorQuality.on) {
     // Gems get theirs next to NeverSink's quality gem tier (applyPresetChanges),
     // so its exceptional and special gems keep their look.

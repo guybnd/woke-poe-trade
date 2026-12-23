@@ -169,6 +169,7 @@ import { lazyPart } from '@/web/price-check/lazy-part'
 import { isWarmItem } from '@/web/price-check/warm-state'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
+import { failureReason } from '@/parser/Parser'
 import { uiTrace } from '../woke/app/ui-trace'
 import TradeListing from './trade/TradeListing.vue'
 import TradeLinks from './trade/TradeLinks.vue'
@@ -477,7 +478,7 @@ export default defineComponent({
           presets.value = { active: 'filters.preset_exact', presets: [{ id: 'filters.preset_exact', filters, stats: [] }] }
         }
         const why = e instanceof Error ? e.message : String(e)
-        uiTrace(`price check: rows failed for ${item.info.refName}: ${why}`)
+        uiTrace(`price check: rows failed: ${failureReason(e)}`)
         emit('build-error', why)
       }
     }, { immediate: true })
