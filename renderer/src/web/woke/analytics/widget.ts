@@ -47,11 +47,20 @@ export function foldIntoSessions (config: OldConfig): void {
     config.widgets = config.widgets.filter(w => !old.includes(w))
     let sessions = config.widgets.find(w => w.wmType === ANALYTICS_TYPE)
     if (!sessions) {
-      const ids = (config.widgets as unknown as Array<{ wmId: number }>).map(w => w.wmId)
+      const ids = ([...config.widgets, ...old] as unknown as Array<{ wmId: number }>).map(w => w.wmId)
       sessions = initAnalyticsWidget(Math.max(0, ...ids) + 1) as OldConfig['widgets'][number]
       config.widgets.push(sessions)
     }
     const story = old.find(w => w.wmType === FOLDED[0].type)
+    // The toolbar: Session story's pin is Sessions' now.
+    const id = (w: unknown) => (w as { wmId: number }).wmId
+    const rail = config.widgets.find(w => w.wmType === 'menu') as { pinned?: number[], labels?: Record<number, string> } | undefined
+    if (rail?.pinned) {
+      const to = id(sessions)
+      const gone = new Set(old.map(id))
+      rail.pinned = [...new Set(rail.pinned.map(n => story && n === id(story) ? to : n))].filter(n => !gone.has(n))
+    }
+    for (const w of old) delete rail?.labels?.[id(w)]
     if (story?.skipAreas) sessions.skipAreas ??= story.skipAreas
     if (story?.historySkipped) sessions.historySkipped ??= true
   }

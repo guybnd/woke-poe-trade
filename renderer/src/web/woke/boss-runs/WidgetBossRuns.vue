@@ -514,7 +514,9 @@ const sel = computed(() => results.value.find(r => r.boss.id === cfg.value.selec
 const lk = computed(() => sel.value ? luckById.value.get(sel.value.boss.id) ?? null : null)
 
 const tab = shallowRef<'drops' | 'kills' | 'rates'>('drops')
-watch(() => cfg.value.selected, () => { logging.value = null })
+// The boss shown, not only the one picked: with none picked, new prices can
+// put another first, and the form's drops would go on that one.
+watch(() => sel.value?.boss.id, () => { logging.value = null })
 
 function subline (r: BossResult) {
   const l = luckById.value.get(r.boss.id)

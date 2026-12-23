@@ -23,7 +23,7 @@ import { isTownLike } from '../campaign/log-parse'
 import { onGameLog } from '../shared/game-log'
 import { parseFilter, parseFilterCopy, serializeFilter } from './parse'
 import { settleDoc } from './match'
-import { composeFilter } from './compose'
+import { canNameBase, composeFilter } from './compose'
 import { cardFacts, loadCardFacts } from './card-facts'
 import { loadOwnTables, ownTables } from './own-lists'
 import { affixTable, idGroups, loadAffixTable } from './id-mods'
@@ -40,7 +40,7 @@ import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ni
 import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
 import type { Presets } from './presets'
-import { markedLikeSave, movedLikeSave } from './loot-presets'
+import { dropOldSwitches, lostSwitch, markedLikeSave, movedLikeSave } from './loot-presets'
 import { levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
 import { ownBaseText2 } from './own-base2'
@@ -151,6 +151,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // league's first days every currency shows and Strictness is capped.
   // PoE 2's keepGameNames, once loaded (see load).
   const gameNames = shallowRef<((d: FilterDoc) => number) | null>(null)
+  let keepsBase: ((base: string) => boolean) | null = null
   const startClock = ref(Date.now())
   const settledIn = ref<string | null>(null)
   const startTimer = setInterval(() => { startClock.value = Date.now() }, 10 * 60 * 1000)
@@ -210,12 +211,17 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // order, which isn't a change); 'old' as well, with the choice that save had
   // counted in (adoptOldSave).
   type SigAs = 'write' | 'now' | 'old'
-  const presetsSig = (as: SigAs) => {
-    const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
+  const presetsLikeSave = (saved?: Presets) => {
     const mine = withoutPriceMode(cfg().presets)
     // The Loot tab marking the old presets as carried over isn't a change.
     // Nor is what an app update moved by itself in the saved settings.
-    const now = saved ? movedLikeSave(markedLikeSave(mine, saved), saved) : mine
+    return saved ? movedLikeSave(markedLikeSave(mine, saved), saved) : mine
+  }
+  // Null while no preset is on.
+  const presetsSig = (as: SigAs) => {
+    const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
+    const now = presetsLikeSave(saved)
+    if (!presetsOn(now as Presets)) return null
     const review = as === 'old' ? saved?.currency?.review : undefined
     const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
@@ -226,7 +232,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const parts: unknown[] = [oldMoves(as, true), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), list)
+    const presets = presetsSig(as)
+    if (presets) parts.push(presets, list)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     parts.push(sourceSig())
@@ -238,8 +245,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // the update brought, which isn't a change of yours. 'old': one that also
   // counted how prices update (adoptOldSave).
   const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && (signature('now', '[]') === savedEdits.value || signature('old', '[]') === savedEdits.value)
+  // An update dropped a switch with no control that the last save had on: the
+  // rules it wrote are gone too, which isn't a change of yours either.
+  const droppedSwitch = () => {
+    const saved = toRaw(cfg().savedSettings?.presets)
+    return !!saved && !levelUnsaved() && lostSwitch(cfg().presets, saved)
+  }
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, as !== 'old' || cfg().priceTiers?.on !== false, oldMoves(as, false), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
+  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, as !== 'old' || cfg().priceTiers?.on !== false, oldMoves(as, false), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsSig(as), sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])
@@ -277,7 +290,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // Writing the file with nobody asking: only over a file this editor has saved
   // before, with nothing of yours unsaved, and with all your changes in place.
   function mayAutoSave (): boolean {
-    return cfg().savedExtraSig != null && !userDirty() && !failed.value.length
+    return cfg().savedExtraSig != null && !userDirty() && failed.value.every(s => s.unnamed)
   }
 
   // Prices this old say little: warn, and write nothing from them.
@@ -568,7 +581,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // Our own filter has no NeverSink tiers: a change saved against one never
     // fits again, so it goes (Guy 2026-11-28: a clean slate, no new homes).
     // Changes on our own rules (woke->...) stay: those come and go with prices.
-    const stale = new Set(statuses.value.filter(s => !s.ok && !s.edit.type.startsWith('woke->')).map(s => s.edit.id))
+    const stale = new Set(statuses.value.filter(s => !s.ok && !s.unnamed && !s.edit.type.startsWith('woke->')).map(s => s.edit.id))
     if (stale.size) {
       cfg().edits = cfg().edits.filter(e => !stale.has(e.id))
       statuses.value = statuses.value.filter(s => !stale.has(s.edit.id))
@@ -693,7 +706,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     }
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
-    if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
+    if (part.presets) c.presets = dropOldSwitches(normalizePresets(part.presets, { restored: true }))
     history.setTimeline({ ...t, at })
     settled = copySettings()
     clearUndoToasts()
@@ -722,7 +735,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const copy = JSON.parse(JSON.stringify(to)) as Settings
     c.edits = copy.edits
     c.rules = copy.rules
-    c.presets = normalizePresets(copy.presets, { restored: true })
+    c.presets = dropOldSwitches(normalizePresets(copy.presets, { restored: true }))
     clearUndoToasts()
     rebuild()
     clearTimeout(settleTimer)
@@ -1043,6 +1056,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (activeGame.value === 'poe2' && !gameNames.value) {
       import('./poe2/filter-names').then(m => {
         gameNames.value = (d: FilterDoc) => m.keepGameNames(d)
+        keepsBase = base => m.keepsBase(base)
         // Built again once the names are in, so a save never writes a name
         // the game refuses.
         m.loadFilterNames().then(() => { rebuild() }).catch(() => {})
@@ -1496,7 +1510,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!d || busy || baseText.value == null) return
     if (!baseRankTable().r1.length || defaultsSig() === cfg().savedDefaultsSig) return
     if (cfg().presets.currency.on && (!lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value)) return
-    if (!outputSaved.value || (dirty.value && !onlyNewPresetRule()) || !mayAutoSave()) return
+    if (!outputSaved.value || (dirty.value && !onlyNewPresetRule() && !droppedSwitch()) || !mayAutoSave()) return
     save({ noReload: true, follow: true, why: 'update' }).catch(() => {})
   }, { flush: 'post' })
 
@@ -1597,6 +1611,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // The change being gathered becomes its step now (a key pressed before it settles).
     settleSteps: () => { if (settleTimer) settle() },
     settingsNow: copySettings,
+    // Whether an item can have a rule of its own: the filter knows its name.
+    canName: (base: string) => canNameBase(base, cfg().presets.currency.on ? ownNow() : null, activeGame.value === 'poe2', keepsBase),
     settingsRev,
     restoreSettings,
     describeChange: (before: Settings, after: Settings) => describeStep(before, after, sourceLook),

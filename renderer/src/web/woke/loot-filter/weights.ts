@@ -24,6 +24,9 @@ import { OVERSOCKET } from './oversocket2'
 import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE, defaultWeights } from './weight-settings'
 import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from './weight-settings'
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
+import { SPECIAL_ROWS } from './special-gear'
+import { setItemStep } from './currency-edit'
+import type { CurrencySettings, ItemEdit } from './currency-settings'
 import type { IdGroup, IdRarity } from './id-mods'
 
 export { WEIGHT_TYPE, WEIGHT_GROUPS, WEIGHT_ROWS, WEIGHT_LABEL, NEED_MIN, NEED_MAX, MARK_ROWS, ID_ROWS, ORDERED_ROWS, PIN_ROWS, LOUD_DEFAULT, LOOK_CHANNELS, LOOK_LABEL, LOOK_KEYS, LOOK_DEFAULT, RANK_KEYS, STAGE_NEED, GEAR_LADDER, gearRung, GEAR_NEED_DEFAULT, GEAR_LOUD_DEFAULT, loudOf, loudSaved, setLoud, defaultWeights, normalizeWeights, lineAt, lineOf, needAt, setLine, withLine } from './weight-settings'
@@ -152,17 +155,18 @@ export const lookInGame = (k: string): boolean => isPoe2Loot() ? !POE1_ONLY_LOOK
 
 // Whether anything differs from this game's defaults (the Defaults button).
 // Rows and looks only the other game has don't count: nothing shows them here.
-export function weightsChanged (w: WeightSettings): boolean {
+// `items`: the Loot tab's edits, which hold special gear's own steps.
+export function weightsChanged (w: WeightSettings, items: Record<string, ItemEdit> = {}): boolean {
   const d = defaultWeights()
   const same = (a: readonly string[], b: readonly string[]) => a.join() === b.join()
   const pins = (l: readonly WeightKey[]) => l.filter(rowInGame).sort()
   const some = (l?: object) => Object.keys(l ?? {}).length > 0
-  return w.need !== d.need || !same(pins(w.always), pins(d.always)) || some(w.off?.filter(rowInGame)) || some(w.cases) || some(w.caseOff) || some(w.caseAlways) ||
+  return w.need !== d.need || !same(pins(w.always), pins(d.always)) || some(w.off?.filter(rowInGame)) || some(w.cases) || some(w.caseOff) || some(w.caseAlways) || (!isPoe2Loot() && SPECIAL_ROWS.some(r => items[r.name]?.step != null)) ||
     w.loud.some((v, i) => v !== d.loud[i]) || LOOK_CHANNELS.some(ch => !same(w.look[ch.key].filter(lookInGame), d.look[ch.key].filter(lookInGame))) ||
     some(w.ranks) || some(w.extra) || (Object.keys(d.mult) as WeightKey[]).filter(rowInGame).some(k => w.mult[k] !== d.mult[k])
 }
 // Back to this game's defaults, in place. Weights on or off, single bases and flasks stay.
-export function resetWeights (w: WeightSettings): void {
+export function resetWeights (w: WeightSettings, loot?: Pick<CurrencySettings, 'items'>): void {
   const d = defaultWeights()
   w.look = d.look
   w.ranks = {}
@@ -175,6 +179,7 @@ export function resetWeights (w: WeightSettings): void {
   w.cases = {}
   w.caseOff = []
   w.caseAlways = []
+  if (loot && !isPoe2Loot()) for (const r of SPECIAL_ROWS) if (loot.items[r.name]?.step != null) setItemStep(loot, r.name, null)
   w.loud = d.loud
 }
 
@@ -981,7 +986,11 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   }
   const ups = MARKS.filter(x => up.includes(x.key)).sort((p, q) => m[q.key] - m[p.key])
   // A base set to Always hide (Guy's R1 card): its rares hide before any
-  // score rule sees them.
+  // score rule sees them. Never (Base ranks) hides its white and magic ones
+  // too. In maps only, and under the special cases' rules (PoE 1): a white
+  // influenced one, or a rare while levelling, still shows by its own rule.
+  const baseNever = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'never')
+  if (baseNever.length) emit([c('Rarity', '', ['Normal', 'Magic', 'Rare']), c('BaseType', '==', baseNever)], 0, 'never: these bases')
   const baseOff = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'off')
   if (baseOff.length) emit([c('Rarity', '', ['Rare']), c('BaseType', '==', baseOff)], 0, 'always hide: these bases')
   const ptsOf = (x: number) => x > 0 ? 10 * Math.log2(x) : -Infinity

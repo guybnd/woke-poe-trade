@@ -46,7 +46,7 @@
           <tr v-for="s in sorted.slice(0, limit)" :key="s.id" :class="['w-line', { 'w-line-out': isOut(s) }]" tabindex="0" data-sale-row
             @contextmenu="onMenu($event, s)" @keydown="onKeys($event, s)">
             <td :class="$style.left">
-              <span :class="$style.name"><img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(s)" class="w-trunc w-line-name" :style="{ color: colourOf(s.frameType) }">{{ saleName(s) }}</span><span v-if="isOut(s)" class="w-line-tag">left out</span></span>
+              <span :class="$style.name"><img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(s)" class="w-trunc w-line-name" :style="{ color: saleColour(s.frameType) }">{{ saleName(s) }}</span><span v-if="isOut(s)" class="w-line-tag">left out</span></span>
             </td>
             <td class="w-num w-dim">{{ fmt(s.price.amount) }} {{ saleUnit(s.price.currency) }}</td>
             <td class="w-num" :class="[$style.sale, { [$style.struck]: isOut(s) }]">{{ chaosOf(s) == null ? '—' : div(chaosOf(s)!) }}</td>
@@ -80,7 +80,7 @@ import { useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
-import { byType, inRange, marketText, nextSaleSort, saleChaos, saleName, saleSortOf, saleType, sortSales, totals, SALE_TYPES } from './sales'
+import { byType, inRange, marketText, nextSaleSort, saleChaos, saleColour, saleName, saleSortOf, saleType, sortSales, totals, SALE_TYPES } from './sales'
 import type { Sale, SaleRange, SaleSort, SaleSortKey, SaleType, TypeRow } from './sales'
 import { marketOf, rates, saleUnit, sales, salesReading } from './sales-store'
 
@@ -155,17 +155,6 @@ function when (at: number) {
   const d = new Date(at)
   const t = formatTimeOfDay(d)
   return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`
-}
-function colourOf (frame: number) {
-  switch (frame) {
-    case 1: return 'var(--w-r-magic)'
-    case 2: return 'var(--w-r-rare)'
-    case 3: return 'var(--w-r-unique)'
-    case 4: return 'var(--w-r-gem)'
-    case 5: return 'var(--w-r-currency)'
-    case 6: return 'var(--w-r-divination)'
-    default: return 'var(--w-fg)'
-  }
 }
 // A type that's gone from the range drops its filter.
 watch(types, (list) => { if (type.value && !list.some(t => t.id === type.value)) type.value = null })

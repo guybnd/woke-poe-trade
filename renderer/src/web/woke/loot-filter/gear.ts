@@ -1,12 +1,12 @@
-// Base ranks (Gear tab): our three ranks of rare bases, your build's bases and
-// Never, and the bases you moved between them.
+// Base ranks (Gear tab): our three ranks of rare bases, and the bases you
+// moved between them. Never is a base's own mode in the weights settings.
 import { baseRankTable } from './base-ranks'
 import { isPatch } from './edits'
 import type { StylePatch } from './edits'
 
 export type GearRow = 'build' | 'exotic' | 'r1' | 'r2' | 'r3' | 'any'
 export type Rank = 'r1' | 'r2' | 'r3'
-export type Lane = Rank | 'none' | 'never'
+export type Lane = Rank | 'none'
 type GearRarity = 'magic' | 'rare'
 
 const GEAR_ROWS: GearRow[] = ['build', 'exotic', 'r1', 'r2', 'r3', 'any']
@@ -20,15 +20,14 @@ const SLOT_ROWS: GearRow[] = ['build', 'r1', 'r2', 'r3', 'any']
 type SlotLines = Partial<Record<GearRow, Partial<Record<typeof SLOT_KEYS[number], Record<GearRarity, number>>>>>
 
 export interface GearSettings {
-  // `on`, `show`, `quality`, `look` and `slots` were the old drop tiers table
-  // of a filter file. Nothing reads them, but they stay in the settings as they
+  // `on`, `show`, `quality`, `build`, `look` and `slots` were the old drop
+  // tiers table of a filter file. Nothing reads them, but they stay in the settings as they
   // are: a saved filter would read as changed without them.
   on: boolean
   show: Record<GearRow, Record<GearRarity, number>>
   quality: { on: boolean, min: Record<GearRow, number> }
   // Base -> lane, over our own ranks. 'none' is no rank (any base).
   moves: Record<string, Lane>
-  // Build lane: the PoB build's rare bases (auto), plus your own, minus removed.
   build: { auto: boolean, extra: string[], removed: string[] }
   look: { rarityText: boolean, magic: StylePatch, rare: StylePatch, quality: StylePatch }
   slots: SlotLines
@@ -53,7 +52,7 @@ export function defaultGear (): GearSettings {
   }
 }
 
-const LANES: Lane[] = ['r1', 'r2', 'r3', 'none', 'never']
+const LANES: Lane[] = ['r1', 'r2', 'r3', 'none']
 
 // A base name from a saved config or a share code ends up quoted in the
 // filter: a quote or a line break would write rules of its own.
@@ -113,6 +112,12 @@ function cleanMark (p: StylePatch): StylePatch {
   return out
 }
 
+// Bases an older version put in Never: its own mode in the weights now, which
+// the filter reads. One you already set there keeps it.
+export function oldNever (moves: unknown): string[] {
+  return moves && typeof moves === 'object' ? Object.entries(moves).filter(([b, l]) => l === 'never' && safeName(b)).map(([b]) => b) : []
+}
+
 // Our exotic bases (base-ranks.ts): base -> the tiers that list it.
 export function exoticBases (): Map<string, string[]> {
   const out = new Map<string, string[]>()
@@ -131,8 +136,8 @@ export function laneOf (g: Pick<GearSettings, 'moves'>, base: string): Lane {
   return RANKS.find(r => ranks[r].includes(base)) ?? 'none'
 }
 
-export function rankLists (g: GearSettings): Record<Rank, string[]> & { never: string[] } {
-  const out = { r1: [] as string[], r2: [] as string[], r3: [] as string[], never: [] as string[] }
+export function rankLists (g: GearSettings): Record<Rank, string[]> {
+  const out = { r1: [] as string[], r2: [] as string[], r3: [] as string[] }
   const seen = new Set<string>()
   const put = (base: string) => {
     if (seen.has(base)) return
@@ -145,10 +150,4 @@ export function rankLists (g: GearSettings): Record<Rank, string[]> & { never: s
   for (const r of RANKS) ranks[r].forEach(put)
   Object.keys(g.moves).sort().forEach(put)
   return out
-}
-
-export function buildBases (g: GearSettings, auto: string[]): string[] {
-  const list = g.build.auto ? [...auto, ...g.build.extra] : [...g.build.extra]
-  const removed = new Set(g.build.removed)
-  return [...new Set(list)].filter(b => !removed.has(b) && g.moves[b] !== 'never').sort()
 }

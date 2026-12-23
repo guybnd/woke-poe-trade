@@ -603,6 +603,13 @@ describe('settings follow a renamed or deleted build', () => {
 })
 
 describe('undoing a delete keeps what changed since', () => {
+  it('several deleted builds, undone last first, go back in their order', () => {
+    const w = { pinned: ['a', 'b', 'c'], buildOrder: ['a', 'b', 'c'], activeBuild: null, followChars: {}, loadouts: {} } as unknown as PobBuildsWidget
+    const undos = [moveBuildRefs(w, 'a', null), moveBuildRefs(w, 'b', null)]
+    for (const undo of undos.reverse()) undo()
+    expect(w.pinned).toEqual(['a', 'b', 'c'])
+    expect(w.buildOrder).toEqual(['a', 'b', 'c'])
+  })
   it('puts back only the deleted build references', () => {
     const w = { pinned: ['a.xml', 'b.xml'], activeBuild: 'a.xml', followChars: { Alice: 'a.xml' }, loadouts: {} } as unknown as PobBuildsWidget
     const undo = moveBuildRefs(w, 'a.xml', null)

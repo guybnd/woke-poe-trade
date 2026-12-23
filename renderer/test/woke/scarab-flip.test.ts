@@ -141,6 +141,12 @@ describe('odds', () => {
     expect(o.medianResult).toBe(0.5)
   })
 
+  it('takes the sell discount off the half-way result too', () => {
+    const o = flipOdds(model(quotes({ Common: 10, Jackpot: 10 }), { ...PLAIN, sellDiscount: 0.2 }))
+    expect(o.saleValue).toBeCloseTo(8, 8)
+    expect(o.medianResult).toBeCloseTo(8, 8)
+  })
+
   it('has no jackpot line when nothing reaches that price', () => {
     expect(flipOdds(model(quotes(THREE), PLAIN)).jackpotOneIn).toBeNull()
   })

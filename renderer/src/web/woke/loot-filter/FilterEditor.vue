@@ -61,14 +61,14 @@
         <WButton size="sm" variant="ghost" icon="fas fa-redo" :disabled="!nextStep" :title="nextStep ? `Redo: ${nextStep}` : 'Redo'" data-tip-keys="Ctrl + Y" data-filter-step-redo @click="store.redoStep()">Redo</WButton>
         <span class="grow min-w-0 w-trunc text-sm w-dim" data-no-item-tip="your last change in words, not an item">{{ store.lastStep.value ? `Last change: ${store.lastStep.value}` : 'Nothing to undo' }}</span>
       </div>
-      <div class="w-group-label" v-if="store.failed.value.length" :class="$style.historyLabel">Needs a new home</div>
+      <div class="w-group-label" v-if="store.failed.value.length" :class="$style.historyLabel">Does nothing now</div>
       <div v-for="s in store.failed.value" :key="s.edit.id" :class="[$style.changeRow, $style.failed]" data-filter-failed>
         <i class="fas fa-exclamation-triangle w-dim" />
         <span class="grow min-w-0">
           <span class="w-trunc">{{ describeEdit(s.edit) }}</span>
           <span class="text-xs" style="color: var(--w-warn);"> · {{ s.message }}</span>
         </span>
-        <WSelect v-if="homes(s.edit).length" :model-value="''" style="max-width: 16rem;"
+        <WSelect v-if="!s.unnamed && homes(s.edit).length" :model-value="''" style="max-width: 16rem;"
           :options="[{ value: '', label: 'Give it a new home…' }, ...homes(s.edit).map((o, i) => ({ value: String(i), label: o.label }))]"
           @update:model-value="v => v !== '' && store.replaceEdit(rehome(s.edit, homes(s.edit)[Number(v)]))" />
         <WButton size="sm" variant="ghost" icon="fas fa-undo" title="Drop this change (you can bring it back from the note)" @click="removeEdit(s.edit)">Drop</WButton>
@@ -268,7 +268,7 @@ function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerActi
   const s = props.store
   const failed = s.failed.value.length
   const review = { label: 'Review changes', run: () => { tab.value = 'changes' } }
-  if (failed) return { tone: 'warn', actions: [review], text: `${failed} change${failed > 1 ? 's need' : ' needs'} a new home in this filter version. See History.` }
+  if (failed) return { tone: 'warn', actions: [review], text: failed > 1 ? `${failed} of your changes do nothing in this filter. See History.` : '1 of your changes does nothing in this filter. See History.' }
   if (s.problems.value.length) return { tone: 'warn', actions: [review], text: 'The game would reject this filter as it is. See History for the rule to fix.' }
   if (s.gameFilter.value.loaded === false) {
     return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.' }

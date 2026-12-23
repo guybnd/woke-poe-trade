@@ -18,7 +18,7 @@ function mine (): Presets {
   p.currency.mapFrom = 11
   p.currency.catMode = { rclink6: 'off' }
   p.currency.sizeCut = 'on'
-  p.quiet = { on: true, keepTiers: 3 }
+  p.volume = { on: true, percent: 40 }
   p.gear = { ...p.gear }
   return p
 }
@@ -43,7 +43,7 @@ describe('share parts', () => {
     expect(got.currency.rulers).toEqual({})
     expect(got.currency.line).toBe(defaultPresets().currency.line)
     expect(got.currency.on).toBe(false)
-    expect(got.quiet.on).toBe(false)
+    expect(got.volume.on).toBe(false)
     expect(got.currency.catMode).toEqual({})
   })
 
@@ -74,7 +74,7 @@ describe('share parts', () => {
     expect(got.currency.bias).toEqual({ essences: 150, carduniq: 80 })
     expect(got.currency.rulers).toEqual({})
     expect(got.currency.line).toBe(0.5)
-    expect(got.quiet.on).toBe(true)
+    expect(got.volume.on).toBe(true)
   })
 
   it("how prices update stays yours: it saves by itself, so Discard couldn't take a code's back", () => {
@@ -85,6 +85,17 @@ describe('share parts', () => {
     expect(mergeParts(mine(), theirs, ALL_PARTS, catOf).currency.review).toBeUndefined()
     expect(mergeParts(ask, theirs, ALL_PARTS, catOf).currency.review).toBe(true)
     expect(mergeParts(ask, mine(), ['loot'], catOf).currency.review).toBe(true)
+  })
+
+  it('switches nobody could turn off here stay out, from an old code or from before', () => {
+    const old = () => ({ ...mine(), quiet: { on: true, keepTiers: 3 }, sixSockets: { on: true }, dust: { on: true, fromPrices: true, line: 5000 }, weapons: { on: true, archetype: 'bow' as const, classes: [] } })
+    for (const got of [mergeParts(old(), mine(), ['cards'], catOf), mergeParts(mine(), old(), ALL_PARTS, catOf)]) {
+      const d = defaultPresets()
+      expect([got.quiet, got.sixSockets, got.dust]).toEqual([d.quiet, d.sixSockets, d.dust])
+      expect(got.weapons.on).toBe(false)
+      expect(got.volume).toEqual({ on: true, percent: 40 })
+    }
+    expect(mergeParts(mine(), old(), ALL_PARTS, catOf).weapons.archetype).toBe('bow')
   })
 
   it('all parts is the whole thing', () => {

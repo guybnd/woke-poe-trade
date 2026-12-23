@@ -377,7 +377,7 @@ export function flipOdds (model: FlipModel): Odds {
   let medianResult: number | null = null
   for (const r of [...model.rows].sort((a, b) => a.chaos - b.chaos)) {
     seen += r.share
-    if (seen >= 0.5) { medianResult = r.chaos; break }
+    if (seen >= 0.5) { medianResult = r.chaos * keep; break }
   }
 
   const jackpots = model.rows.filter(r => r.chaos >= JACKPOT_CHAOS)

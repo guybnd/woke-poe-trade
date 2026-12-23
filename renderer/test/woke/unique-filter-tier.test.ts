@@ -8,7 +8,7 @@ import { parseClipboard } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
-import { uniqueTier } from '@/web/woke/loot-filter/unique-tier'
+import { atPlace, uniqueTier } from '@/web/woke/loot-filter/unique-tier'
 import { dropTierWord, rankOnBase } from '@/web/woke/loot-filter/drop-tier'
 import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import { loadGameData } from '../helpers/game-data'
@@ -58,10 +58,22 @@ describe('drop tier words and rank on a base', () => {
 describe('unique filter tier', () => {
   it('reads the rule from the filter, with its look', () => {
     const t = uniqueTier(fakeStore(SMALL), item('unique-kaoms-heart.txt'))!
-    expect(t.short).toBe('Your rule')
+    expect(t.short).toBe('Everything else')
     expect(t.where).toBe('Everything else › Uniques')
     expect(t.rule).toEqual({ type: 'woke->rest', tier: 'uniques' })
     expect(t.actions.some(a => a.key === 'SetBackgroundColor')).toBe(true)
+  })
+
+  it('a rule of the filter itself is never "Your rule": a step reads by its name and place', () => {
+    const of = (type: string, tier: string) => uniqueTier(fakeStore(parseFilter([`Show # $type->${type} $tier->${tier}`, '\tRarity Unique', ''].join('\n'))), item('unique-kaoms-heart.txt'))!
+    const step = of('woke->currency', 's3')
+    expect(step.short).toBe('Decent')
+    const placed = atPlace(step, { cat: 'uniques', catName: 'Uniques', name: "Kaom's Heart", label: 'Loot › Uniques, Decent' })
+    expect(placed.where).toBe('Loot › Uniques, Decent')
+    expect(placed.rule).toEqual({ type: 'woke->currency', tier: "cat:uniques:Kaom's Heart" })
+    expect(atPlace(step, null)).toBe(step)
+    for (const type of ['woke->rest', 'woke->levelling', 'woke->weights', 'woke->preset']) expect(of(type, 'x').short, type).not.toBe('Your rule')
+    expect(of('woke->rule', 'r1').short).toBe('Your rule')
   })
 
   it('an own rule and the safety net read as such, and keep Go to rule', () => {

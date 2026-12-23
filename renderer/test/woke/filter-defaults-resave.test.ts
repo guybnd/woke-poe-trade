@@ -3,11 +3,13 @@
 // "update all that stuff EXCEPT stuff the user set manually"). A saved
 // stamp other than today's stands for a file written by an older version.
 // Same harness as filter-price-flows-poe2.test.ts, in both games.
+import fs from 'fs'
+import path from 'path'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
-import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
@@ -17,6 +19,7 @@ import { activeGame } from '@/web/woke/game'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { DEFAULTS_V, defaultsStamp } from '@/web/woke/loot-filter/defaults-stamp'
 import { WEIGHTS_V, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
+import { resetRanks } from '@/web/woke/loot-filter/weight-rank'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
@@ -131,7 +134,72 @@ function pickEdit (s: ReturnType<typeof useLootFilter>): Edit {
   return { kind: 'visibility', type: b.type!, tier: b.tier!, visibility: 'Hide' }
 }
 
-function cases () {
+// Settings as 1.330.47 itself saved them (its own code, both games), each with
+// what a player could set there.
+const SAVED = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../testing/fixtures/loot-filter-saves/1.330.47.json'), 'utf8')) as Record<'poe1' | 'poe2', Record<string, LootFilterWidget>>
+
+function cases (game: 'poe1' | 'poe2') {
+  async function updated (name: string, file = true) {
+    sent.version.value = '1.330.48'
+    P.league.value = 'Keepers'
+    P.safety.value = game === 'poe1' ? P.lookup.value : null
+    if (!ownTables.value) await loadOwnTables()
+    if (file) host.files.set(OUTPUT, 'Show\n')
+    const config = reactive(JSON.parse(JSON.stringify(SAVED[game][name]))) as LootFilterWidget
+    normalizeLootFilterWidget(config)
+    const store = make(() => config)
+    await store.listFiles()
+    await store.load()
+    await settled()
+    return { config, store, wrote: () => host.writes.filter(w => w.name === OUTPUT).length }
+  }
+  it.each(Object.keys(SAVED[game]))('saved by 1.330.47 and opened by today\'s: not unsaved, and written by itself (%s)', async (name) => {
+    const { config, store, wrote } = await updated(name)
+    expect(store.failed.value).toEqual([])
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+    expect(wrote()).toBe(1)
+    // The next start has nothing left to do.
+    scopes.splice(0).forEach(s => { s.stop() })
+    normalizeLootFilterWidget(config)
+    const again = make(() => config)
+    await again.listFiles()
+    await again.load()
+    await settled()
+    expect(again.dirty.value).toBe(false)
+    expect(wrote()).toBe(1)
+  })
+
+  it('a build type changed before the update\'s own write still reads as unsaved', async () => {
+    const { config, store } = await updated('switches with no control now', false)
+    expect(store.userDirty()).toBe(false)
+    const { weapons } = config.presets
+    config.presets.weapons = { ...weapons, archetype: 'bow', classes: [] }
+    await settled()
+    expect(store.userDirty()).toBe(true)
+    config.presets.weapons = weapons
+    await settled()
+    expect(store.userDirty()).toBe(false)
+  })
+
+  it('a base in Never since 1.330.47: Reset ranks is a change of yours, and Discard takes it back', async () => {
+    // No file to write over: the last save keeps the old shape.
+    const { config, store, wrote } = await updated('a base in Never', false)
+    expect(wrote()).toBe(0)
+    expect(store.userDirty()).toBe(false)
+    const never = { ...config.presets.weights.bases }
+    expect(Object.values(never)).toEqual(['never'])
+    resetRanks(config)
+    await settled()
+    expect(config.presets.weights.bases).toEqual({})
+    expect(store.userDirty()).toBe(true)
+    store.discardUnsaved()
+    await settled()
+    expect(config.presets.weights.bases).toEqual(never)
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+  })
+
   it('writes the file again by itself when the shipped defaults changed', async () => {
     const { config, wrote } = await savedThenReopened('older-version')
     expect(wrote.length).toBe(1)
@@ -209,6 +277,28 @@ function cases () {
     await settled()
     return store
   }
+
+  it.each([
+    ['quiet mode and fewer beams', (c: LootFilterWidget) => { c.presets.quiet.on = c.presets.beams.on = true }],
+    ['a preset with rules of its own', (c: LootFilterWidget) => { c.presets.sixSockets.on = c.presets.vendorQuality.on = true }],
+    ['no safety net', (c: LootFilterWidget) => { c.safetyNet.on = false }]
+  ])('an update that drops switches with no control isn\'t a change of yours: %s', async (_name, old) => {
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
+    old(config)
+    const first = make(() => config)
+    await first.listFiles()
+    await first.load()
+    await first.save()
+    await settled()
+    scopes.splice(0).forEach(s => { s.stop() })
+    const writes = host.writes.length
+    sent.version.value = '1.330.47'
+    normalizeLootFilterWidget(config)
+    const store = await reopen(config)
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+    expect(host.writes.slice(writes).filter(w => w.name === OUTPUT).length).toBe(1)
+  })
 
   it('an update that moves the gear weights isn\'t a change of yours: written once, not unsaved', async () => {
     const { config, wrote } = await savedWithOlderWeights()
@@ -467,7 +557,7 @@ function bootsCases () {
 }
 
 describe('new shipped defaults reach the file by themselves: PoE 1', () => {
-  cases()
+  cases('poe1')
 
   it('the stamp follows the base rank table and DEFAULTS_V', () => {
     const h = (s: string) => String(s.length) + s.slice(0, 40)
@@ -485,6 +575,6 @@ describe('new shipped defaults reach the file by themselves: PoE 1', () => {
 describe('new shipped defaults reach the file by themselves: PoE 2', () => {
   beforeAll(async () => { await setupPoe2Filter(); ownTables.value = poe2.own; lootGame.value = 'poe2'; activeGame.value = 'poe2' })
   afterAll(() => { lootGame.value = 'poe1'; activeGame.value = 'poe1'; ownTables.value = null })
-  cases()
+  cases('poe2')
   bootsCases()
 })

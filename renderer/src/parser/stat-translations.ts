@@ -162,6 +162,14 @@ function * readings (line: string): Generator<{ wording: string, numbers: LineNu
       numbers: choice.map(i => numbers[i])
     }
   }
+  // A few wordings keep the minus outside the number: "-# seconds to Minion Revival timer".
+  if (numbers.length === 1 && numbers[0].text.startsWith('-')) {
+    const { text, roll, decimal, bounds } = numbers[0]
+    yield {
+      wording: `${between[0]}-#${between[1]}`,
+      numbers: [{ text: text.slice(1), roll: -roll, decimal, bounds: bounds && { min: -bounds.max, max: -bounds.min } }]
+    }
+  }
   yield { wording: line, numbers: [] }
 }
 

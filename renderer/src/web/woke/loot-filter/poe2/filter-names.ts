@@ -108,6 +108,10 @@ export const renamedAway = (base: string, names: FilterNames | null = filterName
 
 setRenamedAway(base => renamedAway(base))
 
+// Whether the pass keeps a rule for exactly this base. True with no list.
+export const keepsBase = (base: string, names: FilterNames | null = filterNames.value): boolean =>
+  !names || namesNow('BaseType', '==', base, names).length > 0
+
 // Too much gone is a bad list, not a patch: the filter is then left alone.
 const MAX_GONE = 0.25
 

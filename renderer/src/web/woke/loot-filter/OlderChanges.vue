@@ -23,7 +23,7 @@ const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>(
 const emit = defineEmits<{ (e: 'drop', edit: FilterEdit): void }>()
 
 // An item's own rule is the Alt+F card's; one that no longer fits is under
-// "Needs a new home".
+// "Does nothing now".
 const older = computed(() => {
   const failed = new Set(props.store.failed.value.map(s => s.edit.id))
   return props.config.edits.filter(e => e.kind !== 'item' && !failed.has(e.id))

@@ -48,7 +48,7 @@ import { ownBottom, ownUniqueSpecials } from './own-base'
 import type { OwnTables } from './own-lists'
 import type { FilterBlock, FilterDoc } from './parse'
 import { currencyItems } from './priced-rows'
-import { retireSpecial, specialAnchor } from './special-gear'
+import { SPECIAL_ROWS, retireSpecial, rowInside, specialAnchor } from './special-gear'
 import { FOULBORN_TYPE, REPLICA_TYPE, SIXLINK_CAT, SPECIAL_ROLLS, UNIQUE_CLS, uniqueCategoryOf } from './unique-classes'
 import { WEIGHT_TYPE } from './weight-settings'
 import { GEAR_CLASSES } from './weights'
@@ -280,13 +280,27 @@ function applyLeague (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem
 
 // Special gear (special-gear.ts) goes where NeverSink's influenced rules
 // start, one compile per row so each rule keeps its row's conditions, loudest
-// first. Nothing is hidden: a row Off, or under the line on By price, writes
-// no rule, so the item meets the gear rules below. In maps NeverSink's copies
-// of these rules stop.
+// first. Nothing is hidden but a row you hid by hand: a row Off, or under the
+// line, writes no rule, so the item meets the gear rules below. In maps
+// NeverSink's copies of these rules stop.
 function applySpecial (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[]): CurrencyCompiled | null {
   if (!items.length) return null
-  const parts = items.map(it => compileCurrency(cfg, [it])).map(x => ({ ...x, blocks: x.blocks.filter(shows) }))
-  const shown = placeRows(doc, parts, specialAnchor(doc), { noAnchor: 'top' })?.blocks ?? []
+  // Loudest first, but a row set quieter than a wider one goes above that
+  // one, or it would never decide.
+  const rowOf = new Map(SPECIAL_ROWS.map(r => [r.name, r]))
+  const parts = items.map(it => {
+    const blocks = compileCurrency(cfg, [it]).blocks
+    const loud = blocks.filter(shows)
+    const row = rowOf.get(it.name)
+    return { row, blocks: cfg.items[it.name]?.step === 0 ? blocks : loud, step: Math.max(0, ...loud.map(b => Number(b.tier?.slice(1)))) }
+  })
+  const place = (x: typeof parts[number]) => {
+    const over = parts.filter(w => w.step > x.step && x.row && w.row && rowInside(x.row, w.row)).map(w => w.step)
+    return over.length ? Math.max(...over) + 0.5 : x.step
+  }
+  const shown = parts.map(x => [place(x), x.blocks] as const).sort((x, y) => y[0] - x[0]).flatMap(x => x[1])
+  const at = specialAnchor(doc)
+  insertBlocks(doc, at < 0 ? firstBlockAt(doc) : at, shown)
   floorOverWeights(doc, shown)
   retireSpecial(doc, gateConds(cfg))
   return { blocks: shown, items, chars: shown.length * 400 }

@@ -53,7 +53,9 @@ export function profileFile (w: LootFilterWidget, p: FilterProfile): string {
   const d = p.data ?? {}
   return outputName({
     sourceName: d.sourceName ?? '',
-    saveMode: d.saveMode ?? 'copy',
+    // Not on our own filter yet: switching to it moves it there, and it never
+    // saves over its source again (widget.ts landOnOwnFilter).
+    saveMode: d.ownBase ? d.saveMode ?? 'copy' : 'copy',
     sourceOnline: d.sourceOnline ?? false,
     sourceTitle: d.sourceTitle ?? '',
     neversink: d.neversink,

@@ -69,8 +69,10 @@ export function gemCategoryOf (name: string, names: ReadonlySet<string>): string
   // 2026-11-28), not the old Greater Multiple Projectiles or Greater Volley.
   if (EXCEPTIONAL.test(name) || GEM_DROPS[name]?.voidstone) return 'gemexc'
   if (name.startsWith('Awakened ')) return 'gemawk'
-  const of = name.indexOf(' of ')
-  if (of > 0 && names.has(name.slice(0, of))) return 'gemtrans'
+  // At any " of ": "Orb of Storms of Squalls" is of Orb of Storms.
+  for (let of = name.indexOf(' of '); of > 0; of = name.indexOf(' of ', of + 1)) {
+    if (names.has(name.slice(0, of))) return 'gemtrans'
+  }
   if (name.startsWith('Vaal ')) return 'gemvaal'
   if (name.endsWith(' Support')) return 'gemsup'
   return 'gemskill'

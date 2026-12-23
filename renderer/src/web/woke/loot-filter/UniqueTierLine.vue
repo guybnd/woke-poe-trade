@@ -47,7 +47,8 @@ import { uniquesOnBase } from '../shared/uniques-on-base'
 import LabelPreview from './LabelPreview.vue'
 import type { Colour } from './edits'
 import { useActiveFilter } from './active-filter'
-import { uniqueTier } from './unique-tier'
+import { atPlace, uniqueTier } from './unique-tier'
+import type { LootPlace } from './loot-place'
 import { openRuleInEditor } from './open-rule'
 import { dropTierWord, rankOnBase } from './drop-tier'
 
@@ -61,9 +62,19 @@ const UNIQUE_TEXT: Colour = [175, 96, 37, 255]
 const tiers = shallowRef<Record<string, number> | null>(null)
 loadTipDropTiers().then(t => { tiers.value = t ?? null }).catch(() => {})
 
-const tier = computed(() => {
+const matched = computed(() => {
   try { return uniqueTier(active.value, props.item) } catch { return null }
 })
+const place = shallowRef<LootPlace | null>(null)
+watch(matched, (t) => {
+  const store = active.value
+  place.value = null
+  if (!t?.block || !store) return
+  import('./loot-place').then(({ lootPlaceOf }) => {
+    if (matched.value === t) place.value = lootPlaceOf(store, t.facts, t.block!)
+  }).catch(() => {})
+}, { immediate: true })
+const tier = computed(() => matched.value && atPlace(matched.value, place.value))
 
 const drop = computed(() => {
   const t = tiers.value

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { clickWhilePlaying } from '@/web/woke/dock/click'
-import { noticeAction } from '@/web/woke/loot-filter/notices'
+import { noticeAction, withButton } from '@/web/woke/loot-filter/notices'
 import { moduleSettingsPage } from '@/web/woke/tab-bar/tools'
 
 describe('clicking a dock icon while playing', () => {
@@ -34,10 +34,15 @@ describe('the loot filter card button', () => {
   })
 
   it('says where each notice goes', () => {
-    expect(noticeAction(notice('safety'))).toBe('See safety net')
     expect(noticeAction(notice('failed'))).toBe('Fix it')
     expect(noticeAction(notice('failed', 3))).toBe('Fix them')
     expect(noticeAction(notice('wrong'))).toBe('Open editor')
+  })
+
+  it('has no button for the safety net, which has no page, or for a note with its own', () => {
+    const all = ['safety', 'net-prices', 'prices-file', 'noapp', 'prices', 'wrong'].map(id => notice(id))
+    expect(withButton(all).map(n => n.id)).toEqual(['prices', 'wrong'])
+    expect(withButton([{ ...notice('update-waits'), passing: true }])).toEqual([])
   })
 })
 

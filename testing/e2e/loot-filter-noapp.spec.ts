@@ -39,9 +39,25 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   // The dock card waits 30 s for prices to settle after a start.
   test.slow()
   const folder = tempDir('woke-filters-')
-  // An earlier save: the file is there, and the config says when its prices were from.
-  fs.writeFileSync(path.join(folder, 'Loot filter (woke).filter'), '# WOKE-LOOT-FILTER-EDITOR\nShow\n')
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', savedPricesAt: Date.now() - 5 * 86400000, safetyNet: { on: false, minChaos: 20 }, presets: { currency: { on: true } } }] })
+  const out = path.join(folder, 'Loot filter (woke).filter')
+  fs.writeFileSync(out, '# WOKE-LOOT-FILTER-EDITOR\nShow\n')
+  await overlay.boot({ widgets: [{ ...lootFilter(folder), wmFlags: ['invisible-on-blur'], sourceName: '', ownBase: true, reloadWhenSafe: false, savedExtraSig: 'x', presets: { currency: { on: true } } }] })
+  // An earlier save: the app writes the file by itself, then five days pass
+  // with prices that move nothing in it, so nothing writes it again.
+  const saved = () => fakeApp.readConfig().widgets.find((w: { wmType: string }) => w.wmType === 'woke-loot-filter')
+  await expect.poll(() => fs.readFileSync(out, 'utf8').length, { timeout: 60_000 }).toBeGreaterThan(100)
+  await expect.poll(async () => {
+    // Settings reach the disk as the overlay loses focus.
+    await overlay.page.evaluate(() => { window.dispatchEvent(new Event('blur')) })
+    return saved().savedPricesAt ?? 0
+  }, { timeout: 30_000 }).toBeGreaterThan(0)
+  await fakeApp.settled(2000)
+  const later = fakeApp.readConfig()
+  later.widgets.find((w: { wmType: string }) => w.wmType === 'woke-loot-filter').savedPricesAt = Date.now() - 5 * 86400000
+  await fakeApp.writeConfig(later)
+  fakeApp.clearReceived()
+  await overlay.page.reload()
+  await fakeApp.waitForReceived('CLIENT->MAIN::update-host-config', undefined, 20_000)
   fakeApp.focusGame(true)
   await overlay.pressHotkey(overlay.config.overlayKey)
   await expect(overlay.dockIcon('loot-filter')).toBeVisible({ timeout: 20_000 })
@@ -55,9 +71,7 @@ test('PoE 1: a saved filter with prices 5 days old offers a rebuild', async ({ o
   await expect(page.getByText(/Your filter's prices are 5 days old/)).toBeVisible()
   await expect(card.getByRole('button', { name: 'Other league' })).toBeVisible()
   await overlay.snap('prices 5 days old')
-  const out = path.join(folder, 'Loot filter (woke).filter')
   await card.getByRole('button', { name: 'Rebuild' }).click()
-  // The save writes the filter and stamps today's prices: the note goes.
-  await expect.poll(() => fs.readFileSync(out, 'utf8').length, { timeout: 20_000 }).toBeGreaterThan(100)
+  // The save stamps today's prices: the note goes.
   await expect(page.getByText(/Your filter's prices are 5 days old/)).toHaveCount(0, { timeout: 10_000 })
 })

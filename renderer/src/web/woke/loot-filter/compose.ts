@@ -4,7 +4,7 @@
 // Pure, so the tests run the same path the save does (store.ts compose).
 import { setTuning } from './tuning'
 import { applyFlasks } from './flask-weights'
-import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts } from './special-gear'
+import { GEAR_TO_LOOT, SPECIAL_ROWS, casePts, caseStep } from './special-gear'
 import type { WeightSettings } from './weight-settings'
 import type { ItemEdit, CurrencySettings } from './currency-settings'
 import { parseFilterCopy } from './parse'
@@ -13,10 +13,10 @@ import { ownBaseText, ownGearHideFrom } from './own-base'
 import { ownBaseText2, oversocketBlocks2, vaalUniqueBlocks } from './own-base2'
 import { gameKinds, gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
-import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume, speedBootsBlock } from './preset-rules'
+import { applyPresetChanges, biggerLabel, colourBlindActions, labelFloor, presetBlocks, scaleVolume, speedBootsBlock } from './preset-rules'
 import { levellingOnly, migratedPresets } from './loot-presets'
 import type { Presets } from './presets'
-import { applyEdits } from './edits'
+import { applyEdits, OWN_RULE_TYPE } from './edits'
 import type { EditStatus, FilterEdit } from './edits'
 import { POE2_BUILD_RULES, buildRuleBlocks, insertBuildBlocks } from './build-rules'
 import type { BuildRuleInput, BuildRuleSwitches } from './build-rules'
@@ -166,6 +166,13 @@ export function dropUnknownBases (doc: FilterDoc, own?: OwnTables | null): numbe
   return dropped
 }
 
+// Whether a rule of its own for this base would stay in the file (the drops
+// above). `keeps`: PoE 2's own list of names (poe2/filter-names.ts keepsBase).
+export function canNameBase (base: string, own: OwnTables | null, poe2: boolean, keeps?: ((base: string) => boolean) | null): boolean {
+  const name = poe2 ? base : gemBaseName(base) ?? base
+  return gameNameCheck(own?.lists)('BaseType', name) && (keeps?.(name) ?? true)
+}
+
 // What prices step: the Loot tab's rules and the chancing rule. Without a
 // chancing rule it reads as it did before there was one.
 function lootSigOf (currency: readonly FilterBlock[], chancing: readonly FilterBlock[]): string {
@@ -274,6 +281,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     const bases = cfg.prices.net2(next)
     const netBlocks = safetyBlocks(bases)
     if (cfg.presets.colourBlind.on) netBlocks.forEach(colourBlindActions)
+    netBlocks.forEach(b => biggerLabel(b, cfg.presets.bigger))
     const volume = cfg.presets.volume
     if (volume.on && volume.percent < 100) netBlocks.forEach(b => scaleVolume(b, volume.percent))
     insertBuildBlocks(next, netBlocks)
@@ -306,6 +314,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     }
     const netBlocks = safetyBlocks(bases)
     if (cfg.presets.colourBlind.on) netBlocks.forEach(colourBlindActions)
+    netBlocks.forEach(b => biggerLabel(b, cfg.presets.bigger))
     // The drop sound volume preset reaches the net's sound too.
     const volume = cfg.presets.volume
     if (volume.on && volume.percent < 100) netBlocks.forEach(b => scaleVolume(b, volume.percent))
@@ -323,9 +332,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     results.set(r.edit.id, waiting ? { ...r, ok: true, blocks: 0, message: 'Waits until the safety net lists something for this rule.' } : r)
   }
   // The look strip last, over every rule the net included. Bigger labels
-  // stays the floor for NeverSink's shown rules, as it was set.
-  const bigger = cfg.presets.bigger
-  applyLook(next, cfg.presets.look, b => bigger.on && b.visibility !== 'Hide' && !b.type?.startsWith('woke->') ? bigger.size : null)
+  // stays the floor for shown rules, as it was set.
+  applyLook(next, cfg.presets.look, b => labelFloor(b, cfg.presets.bigger))
   // Again over the net's and restyled rules: one transfigured gem name in a
   // BaseType list and the game refuses to load the whole filter.
   renameBases(next, renameBase)
@@ -335,6 +343,11 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   if (poe2) cfg.gameNames?.(next)
   // And no condition PoE 2 can't parse (PoE 1's socket colours, links...).
   if (poe2) keepPoe2Conditions(next)
+  // An item's own rule that lost its only name is out of the file: say so.
+  for (const b of next.blocks) {
+    const r = b.type === OWN_RULE_TYPE && b.disabled && b.editId != null ? results.get(b.editId) : undefined
+    if (r?.ok) results.set(r.edit.id, { ...r, ok: false, unnamed: true, message: "The filter can't name this item, so its rule is left out" })
+  }
   return { doc: next, results, buildCount, netCount, netStackCount, netList, netFresh, presetSig: JSON.stringify(presetTop.map(b => b.conditions)), lootSig: cfg.lootSig ? lootSigOf(currency?.blocks ?? [], chancing) : '', weightRules: weights?.blocks.length ?? 0, weightChars: weights?.chars ?? 0, weightBases, currencyRules: currency?.blocks.length ?? 0, currencyChars: currency?.chars ?? 0, currencyItems: currency?.items.filter(i => !isPlaceholderName(i.name)) ?? [], stepHold, priceReview, priceMoved, priceSoon }
 }
 
@@ -347,7 +360,10 @@ export function specialCaseEdits (w: WeightSettings, items: Record<string, ItemE
   for (const r of SPECIAL_ROWS) {
     const e = items[r.name]
     if (w.caseOff?.includes(r.name)) { out[r.name] = { ...e, gone: true }; continue }
-    const pts = casePts(r, w.cases, e?.step)
+    // 0 hides it.
+    const hand = caseStep(r.name, w.cases, items)
+    if (hand != null) { out[r.name] = { ...e, step: w.caseAlways?.includes(r.name) ? Math.max(1, hand) as typeof hand : hand }; continue }
+    const pts = casePts(r, w.cases)
     let step = GEAR_TO_LOOT[stepOf(Math.pow(2, pts / 10), line, loud)]
     if (w.caseAlways?.includes(r.name)) step = Math.max(1, step) as typeof step
     out[r.name] = step ? { ...e, step } : { ...e, gone: true }

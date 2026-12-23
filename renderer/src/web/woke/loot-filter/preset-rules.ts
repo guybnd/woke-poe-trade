@@ -2,9 +2,10 @@
 // top (chaos recipe, dust uniques, vendor quality), the others adjust the
 // filter's rules after your edits (quiet mode, bigger labels, colour-blind
 // beams and icons). Your own rules are never touched; the safety net only
-// takes the colour-blind colours.
-import { BUILD_RULE_TYPE, gameWeaponClasses } from './build-rules'
+// takes the colour-blind colours and bigger labels.
+import { gameWeaponClasses } from './build-rules'
 import { CURRENCY_TYPE } from './currency-settings'
+import { DEFAULT_FONT, OWN_RULE_TYPE } from './edits'
 import { act, cond, copyActions } from './filter-parts'
 import { isPoe2Loot } from './loot-game'
 import type { FilterAction, FilterBlock, FilterDoc } from './parse'
@@ -209,6 +210,23 @@ export function scaleVolume (b: FilterBlock, percent: number): boolean {
   return touched
 }
 
+// Bigger labels: the size a rule's label never goes under. Null for the ones
+// it leaves alone: hidden ones, and the rules you made or set for one item.
+export function labelFloor (b: FilterBlock, p: Presets['bigger']): number | null {
+  return p.on && b.visibility !== 'Hide' && b.type !== RULE_TYPE && b.type !== OWN_RULE_TYPE ? p.size : null
+}
+
+// Returns true when it made the label bigger. A Continue rule with no size
+// leaves it to the rules below.
+export function biggerLabel (b: FilterBlock, p: Presets['bigger']): boolean {
+  const floor = labelFloor(b, p)
+  const at = b.actions.findIndex(a => a.key === 'SetFontSize')
+  if (floor == null || (at < 0 && b.continue) || !((at >= 0 ? Number(b.actions[at].args[0]) : DEFAULT_FONT) < floor)) return false
+  const size = act('SetFontSize', String(floor))
+  b.actions = at >= 0 ? b.actions.map((a, i) => i === at ? size : a) : [size, ...b.actions]
+  return true
+}
+
 // Adjusts the filter's rules in place.
 export function applyPresetChanges (doc: FilterDoc, p: Presets): void {
   for (const b of doc.blocks) {
@@ -216,22 +234,8 @@ export function applyPresetChanges (doc: FilterDoc, p: Presets): void {
     // Volume follows every drop sound but your own rules': build rules and
     // the presets' own too.
     let touched = p.volume.on && p.volume.percent < 100 && scaleVolume(b, p.volume.percent)
-    if (b.type?.startsWith('woke->')) {
-      // Build rules, the presets' own and the Loot and Equipment tabs' rules
-      // get the colour-blind colours too; your own rules keep what you picked.
-      if (p.colourBlind.on && (b.type === BUILD_RULE_TYPE || b.type === PRESET_TYPE || b.type === CURRENCY_TYPE || b.type === WEIGHT_TYPE) && colourBlindActions(b)) touched = true
-    } else {
-      if (p.bigger.on && b.visibility !== 'Hide') {
-        const at = b.actions.findIndex(a => a.key === 'SetFontSize')
-        const size = at >= 0 ? Number(b.actions[at].args[0]) : 32
-        if (size < p.bigger.size) {
-          if (at >= 0) b.actions[at] = act('SetFontSize', String(p.bigger.size))
-          else b.actions = [act('SetFontSize', String(p.bigger.size)), ...b.actions]
-          touched = true
-        }
-      }
-      if (p.colourBlind.on && colourBlindActions(b)) touched = true
-    }
+    if (p.colourBlind.on && b.type !== OWN_RULE_TYPE && colourBlindActions(b)) touched = true
+    if (biggerLabel(b, p.bigger)) touched = true
     // Quiet mode and fewer beams reach the Loot and Equipment tabs' steps
     // too (Guy's pick, 2026-11-28).
     if (quietBeams(b, tierNumber(b), p)) touched = true

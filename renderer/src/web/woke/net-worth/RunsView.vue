@@ -59,7 +59,7 @@
       <RunSummary v-if="showSummary && totals" :key="shownRun.id" :run="shownRun" :done="doc.done" :totals="totals" :per-hour="perHour" :spent="spent" :tips="tips" :divine="divine" :map-cost-keys="mapCostKeys" :league="league" @details="summaryId = null"
         @drop-price="dropPrice" @drop-out="(d, on) => leaveOut(rowKey.tally(d.key), on, d.name)" @drop-remove="d => d.manualId && removeManual(d.manualId)" />
       <div v-if="!showSummary && changedCount" :class="$style.changedBar">
-        <WChip clickable :active="onlyChanged" :title="onlyChanged ? 'Show every row' : 'Only the rows you edited or left out, and the ones you added'" data-run-changed @click="onlyChanged = !onlyChanged">Changed {{ changedCount }}</WChip>
+        <WChip clickable :active="onlyChanged" :title="onlyChanged ? 'Show every row' : `Only the rows you edited or left out${manualIn.length || manualOut.length ? ', and the ones you added' : ''}`" data-run-changed @click="onlyChanged = !onlyChanged">Changed {{ changedCount }}</WChip>
       </div>
       <div v-if="!showSummary" :class="$style.cols">
         <!-- In: what came into the stash (and lines older runs had added by hand). -->
@@ -82,7 +82,7 @@
         <!-- Out: what the stash says was used up, and an older run's typed costs. -->
         <div :class="$style.col" data-run-out>
           <div :class="$style.colHead"><span :class="$style.colTitleBox"><span :class="$style.colTitle">{{ isCraft ? 'Used' : 'Out' }}</span>
-            <span v-if="totals.costPerMapChaos != null && !isCraft" class="w-dim w-num text-xs" :title="`Typed costs, plus maps, scarabs and fragments used up, per ${unit === 'run' ? 'map or fight' : unit}`">{{ amount(totals.costPerMapChaos) }} a {{ unit }}</span></span><span class="w-num w-down" :class="$style.colSum">{{ outSum > 0 ? '−' : '' }}{{ amount(outSum) }}<Coin :chaos="!divine" /></span></div>
+            <span v-if="totals.costPerMapChaos != null && !isCraft" class="w-dim w-num text-xs" :title="`Maps, scarabs and fragments used up${manualOut.length ? ', plus the costs you typed' : ''}, per ${unit === 'run' ? 'map or fight' : unit}`">{{ amount(totals.costPerMapChaos) }} a {{ unit }}</span></span><span class="w-num w-down" :class="$style.colSum">{{ outSum > 0 ? '−' : '' }}{{ amount(outSum) }}<Coin :chaos="!divine" /></span></div>
           <RunRow v-for="c in shownRun.costs" :key="c.id" :name="c.name" :tip="tipOf(c.key, c.name)" :count="c.qty" :each="c.unitChaos" :chaos="lineCost(c, totals.runs)" sign="−" :sub="costSub(c)" :divine="divine" :bought="c.bought ?? null" :can-leave-out="false" removable data-run-cost
             @edit="editCost(c.id, $event)" @remove="removeCost(c.id)">
             <template #sub>
@@ -590,7 +590,7 @@ const COLUMNS: Array<{ id: CompareSort, label: string, tip: string }> = [
   { id: 'profit', label: 'Profit', tip: 'Biggest profit first' },
   { id: 'perMap', label: 'Per map', tip: 'Best per map or fight first' },
   { id: 'perHour', label: 'Per hour', tip: 'Best per hour first' },
-  { id: 'cost', label: 'Cost', tip: 'Cost a map: typed costs plus maps, scarabs and fragments used up. Cheapest first' },
+  { id: 'cost', label: 'Cost', tip: 'Cost a map: maps, scarabs and fragments used up, plus costs typed on older runs. Cheapest first' },
   { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and plain maps aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
 ]
 const byName = shallowRef(false)

@@ -47,7 +47,7 @@ test('price check: a unique\'s side list shows its drop tier and filter tier in 
   await expect(head).toBeVisible()
   await expect(head).toContainText('Tier')
   await expect(head.locator('[data-drop-tier]')).toHaveText('T2')
-  await expect(head.locator('[data-filter-tier-chip]')).toContainText('Your rule')
+  await expect(head.locator('[data-filter-tier-chip]')).toContainText('Everything else')
   if (await head.getAttribute('aria-expanded') !== 'true') await head.click()
   const body = pc.locator('[data-unique-tier]')
   await expect(body.locator('[data-drop-tier-note]')).toContainText('Very rare drop')

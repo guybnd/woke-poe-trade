@@ -39,7 +39,7 @@ describe('foldIntoSessions', () => {
 
   it('Session analytics never placed: a hidden Sessions window, on, with an id of its own', () => {
     const c = fold(config([STORY, DEATHS]))
-    expect(sessions(c)).toEqual([initAnalyticsWidget(2)])
+    expect(sessions(c)).toEqual([initAnalyticsWidget(7)])
     expect(sessions(c)[0].wmWants).toBe('hide')
     expect(c.woke.off).toEqual([])
   })
@@ -48,6 +48,15 @@ describe('foldIntoSessions', () => {
     const c = fold(config([STORY, DEATHS], ['session-story', 'death-recap']))
     expect(sessions(c)).toHaveLength(1)
     expect(c.woke.off).toEqual(['session-analytics'])
+  })
+
+  it("the toolbar: Session story's pin becomes Sessions', Death recap's goes, and no name is left for the next window", () => {
+    const rail = { wmId: 2, wmType: 'menu', pinned: [6, 5, 1], labels: { 5: 'My story', 6: 'Deaths', 1: 'Set' } }
+    const menu = (c: Any) => c.widgets.find((w: Any) => w.wmType === 'menu')
+    expect(menu(fold(config([rail, STORY, DEATHS, SESSIONS])))).toMatchObject({ pinned: [7, 1], labels: { 1: 'Set' } })
+    expect(menu(fold(config([{ ...rail, pinned: [5, 7] }, STORY, DEATHS, SESSIONS]))).pinned).toEqual([7])
+    const added = fold(config([rail, STORY, DEATHS]))
+    expect(menu(added).pinned).toEqual([sessions(added)[0].wmId, 1])
   })
 
   it('carries over the areas not counted and "Show vaults"', () => {

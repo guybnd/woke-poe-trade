@@ -526,14 +526,23 @@ const windowKeys = useWindowKeys(() => panel.value?.el, { back: () => { if (tab.
 // No "are you sure": delete now, offer Undo (P9).
 function removeRun (id: number) {
   const st = S.value
-  const before = st.history
+  const at = st.history.findIndex(r => r.id === id)
+  if (at < 0) return
+  const run = st.history[at]
+  const older = st.history.slice(at + 1).map(r => r.id)
   const compareBefore = st.compareTo
-  st.history = before.filter(r => r.id !== id)
+  st.history = st.history.filter(r => r.id !== id)
   st.timelineTrash = [...(st.timelineTrash ?? []), id]
   if (st.compareTo === id) st.compareTo = null
   toast('Run deleted', {
     anchor: panel.value?.el,
-    undo: () => { st.history = before; st.compareTo = compareBefore; st.timelineTrash = (st.timelineTrash ?? []).filter(x => x !== id) }
+    undo: () => {
+      // Only this run goes back: another may have been saved since.
+      const after = st.history.findIndex(r => older.includes(r.id))
+      st.history = after < 0 ? [...st.history, run] : [...st.history.slice(0, after), run, ...st.history.slice(after)]
+      if (compareBefore === id && st.compareTo == null) st.compareTo = id
+      st.timelineTrash = (st.timelineTrash ?? []).filter(x => x !== id)
+    }
   })
 }
 function lastSplit (r: CampaignRun) {

@@ -12,7 +12,7 @@ vi.mock('@/web/background/IPC', () => ({
 }))
 vi.mock('@/web/overlay/widget-registry.js', () => ({ registry: { widgets: [] } }))
 
-const { upgradedConfig } = await import('@/web/Config')
+const { upgradedConfig, defaultConfig } = await import('@/web/Config')
 
 type Saved = { configVersion: number, widgets: Array<Record<string, unknown>> }
 const placed = (wmId: number, wmType: string, set: object) => ({ wmId, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [], ...set })
@@ -32,5 +32,16 @@ describe('keys of tools that are gone', () => {
     const text = JSON.stringify(now)
     for (const key of ['Alt + S', 'Alt + R', 'Alt + 1', 'Alt + 2']) expect(text).not.toContain(`"${key}"`)
     expect(now.widgets.find(w => w.wmType === 'woke-map-mods')!.hotkey).toBe('Alt + M')
+  })
+
+  // 1.330.47 registers no hotkeys at all without it.
+  it("the Delve grid's entry is always there, without its key, for going back to an older version", () => {
+    const base = [placed(1, 'price-check', { hotkey: 'D', hotkeyHold: 'Ctrl' }), placed(2, 'item-check', { hotkey: null, craftOfExileKey: null })]
+    for (const extra of [[], [placed(3, 'delve-grid', { toggleKey: 'Alt + G' })]]) {
+      const now = upgradedConfig(JSON.stringify({ configVersion: 18, widgets: [...base, ...extra] })) as unknown as Saved
+      expect(now.widgets.filter(w => w.wmType === 'delve-grid')).toMatchObject([{ toggleKey: null, wmWants: 'hide' }])
+      expect(new Set(now.widgets.map(w => w.wmId)).size).toBe(now.widgets.length)
+    }
+    expect(defaultConfig().widgets.find(w => w.wmType === 'delve-grid')).toMatchObject({ toggleKey: null })
   })
 })

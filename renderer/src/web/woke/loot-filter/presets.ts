@@ -5,7 +5,7 @@ import { normalizeClusterPrices } from './cluster-prices'
 import type { ClusterPriceSettings } from './cluster-prices'
 import { WEAPON_CLASSES, WEAPON_CLASSES2, gameWeaponClasses } from './build-rules'
 import { isPoe2Loot } from './loot-game'
-import { defaultGear, normalizeGear } from './gear'
+import { defaultGear, normalizeGear, oldNever } from './gear'
 import type { GearSettings } from './gear'
 import { defaultWeights, normalizeWeights } from './weight-settings'
 import { defaultCurrency, normalizeCurrency } from './currency-settings'
@@ -170,11 +170,13 @@ export function normalizePresets (p: Partial<Presets> | undefined, opts: Normali
     look: normalizeLook(p?.look),
     lowTiers: { on: on(p?.lowTiers), tier: Math.round(num(p?.lowTiers?.tier, ITEM_TIER_MIN, ITEM_TIER_MAX, d.lowTiers.tier)) },
     gear: normalizeGear(p?.gear),
-    weights: normalizeWeights(p?.weights, opts),
+    weights: withNever(normalizeWeights(p?.weights, opts), oldNever(p?.gear?.moves)),
     currency: normalizeCurrency(p?.currency),
     clusterPrices: normalizeClusterPrices(p?.clusterPrices)
   }
 }
+
+const withNever = (w: WeightSettings, bases: string[]): WeightSettings => bases.length ? { ...w, bases: { ...Object.fromEntries(bases.map(b => [b, 'never' as const])), ...w.bases } } : w
 
 function normalizeWeapons (w: Partial<Presets['weapons']> | undefined, isOn: boolean, d: Presets['weapons']): Presets['weapons'] {
   const archetype = ARCHETYPES.some(a => a.key === w?.archetype) ? w!.archetype! : d.archetype

@@ -228,16 +228,27 @@ function leaveOut (name: string, on: boolean) {
 
 // Without poe.ninja for a few minutes, saved anyway: its cards show no price.
 const PRICE_WAIT_MS = 3 * 60_000
+// Sessions that couldn't be saved: one note each, tried again each minute.
+const saveFailed = new Set<string>()
+let retryAt = 0
 function saveEnded () {
   const ended = props.config.ended
-  if (!ended?.length) return
+  if (!ended?.length || Date.now() < retryAt) return
   const league = leagues.selectedId.value
   if ((!pricesReady.value || !league) && Date.now() - mountedAt < PRICE_WAIT_MS) return
   props.config.ended = []
   saveSoon()
   for (const s of ended) {
-    const record = toRecord({ ...s, league: s.league || league || '' }, s.lastAt, price.value, deckChaos.value, divine.value)
+    // Listed since the failed save, and maybe edited or deleted there.
+    const listed = store.records.value.find(r => r.id === s.id)
+    if (saveFailed.has(s.id) && !listed) continue
+    const record = listed ?? toRecord({ ...s, league: s.league || league || '' }, s.lastAt, price.value, deckChaos.value, divine.value)
     store.save(record).catch((err: Error) => {
+      retryAt = Date.now() + 60_000
+      props.config.ended = [...(props.config.ended ?? []), s]
+      saveSoon()
+      if (saveFailed.has(s.id)) return
+      saveFailed.add(s.id)
       toast(`Couldn't save the deck session: ${err.message}`)
     })
   }

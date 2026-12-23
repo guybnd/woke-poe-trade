@@ -667,9 +667,8 @@ const leagues = useLeagues()
 const leagueId = computed(() => leagues.selectedId.value ?? '')
 const leagueTrades = computed(() => {
   const all = log.trades.value
-  // Before the league is known (or with nothing in it yet), show everything.
-  const mine = tradesInRange(all, 'league', leagueId.value, now.value)
-  return mine.length ? mine : all
+  // Before the league is known, everything.
+  return leagueId.value ? tradesInRange(all, 'league', leagueId.value, now.value) : all
 })
 const today = computed(() => tradeTotals(tradesInRange(leagueTrades.value, 'today', leagueId.value, now.value)))
 const league = computed(() => tradeTotals(leagueTrades.value))

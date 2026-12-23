@@ -6,6 +6,8 @@
 // CheckedItem.vue and search/poe1/league.ts when the league ends.
 import { liveJson } from '../app/live-json'
 import { STAT_BY_MATCH_STR } from '@/assets/data'
+import { ModifierType } from '@/parser/modifiers'
+import { tryParseTranslation } from '@/parser/stat-translations'
 
 export type VisceraSlot = 'Head' | 'Torso' | 'Upper Limb' | 'Lower Limb'
 
@@ -123,8 +125,29 @@ export function heldTier (v: Viscera, itemName: string, itemLines: readonly stri
 
 // ---- price another version ----
 
+const RANGE = /(-?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g
+
+// A line with each range at its first or last number, "16(14-18)" as an
+// advanced copy writes it. "-(30-20)" has its sign outside: the game writes
+// "-20(-30--20)".
+const rolledAt = (line: string, last: boolean, advanced: boolean): string =>
+  line.replace(RANGE, (_m, minus: string, a: string, b: string) => {
+    const roll = `${minus}${last ? b : a}`
+    return advanced ? `${roll}(${minus}${a}-${minus}${b})` : roll
+  })
+
+// Each range at its weakest roll, so a search from it finds the whole range.
+// Which end that is depends on the stat: "(30-20)% reduced" is written best
+// first, "(15-10)% slower" worst first.
+function atWeakest (line: string, advanced: boolean): string {
+  const [first, last] = [false, true].map(at => tryParseTranslation({ string: rolledAt(line, at, true), unscalable: false }, ModifierType.Implicit, undefined))
+  const better = first?.stat.better ?? 0
+  const lastIsWeaker = first?.roll && last?.roll ? better * (first.roll.value - last.roll.value) > 0 : false
+  return rolledAt(line, lastIsWeaker, advanced)
+}
+
 // The item text as if it held another version: the held version's lines
-// become the other version's, each range at its first number (so the search
+// become the other version's, each range at its weakest roll (so the search
 // from it finds the whole range), and the name takes that version's Lesser /
 // Greater word. Null when the item's lines don't show its version.
 export function otherTierText (v: Viscera, rawText: string, from: number, to: number): string | null {
@@ -134,8 +157,7 @@ export function otherTierText (v: Viscera, rawText: string, from: number, to: nu
   const lines = rawText.replace(/\r\n/g, '\n').split('\n')
   // An advanced copy keeps a roll's range, "16(14-18)%": write it the same way.
   const advanced = lines.some(l => /^\{ Implicit Modifier/.test(l.trim()))
-  const rolled = (text: string) => text.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g,
-    (_m, lo: string, hi: string) => advanced ? `${lo}(${lo}-${hi})` : lo)
+  const rolled = (text: string) => atWeakest(text, advanced)
 
   const at: number[] = []
   for (const tl of held.text.split('\n')) {
@@ -292,11 +314,11 @@ export function visceraByName (table: VisceraTable, name: string, effect?: strin
   return { v, tier: med ?? pool[0] }
 }
 
-// An advanced game copy of that version, each roll at the bottom of its
-// range, for the price check to read as if you'd copied one.
+// An advanced game copy of that version, each roll at its weakest,
+// for the price check to read as if you'd copied one.
 export function visceraItemText (v: Viscera, tier: number, name = tierItemName(v, tier)): string {
   const mod = v.tiers[tier].text.split('\n')
-    .map(l => l.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, (_m, lo: string, hi: string) => `${lo}(${lo}-${hi})`))
+    .map(l => atWeakest(l, true))
   return [
     'Item Class: Viscera', name, '--------',
     v.slot, '--------',

@@ -10,9 +10,10 @@ vi.mock('@/web/woke/app/live-data', () => ({ dataFileUrl: (f: string) => f, onSh
 /* eslint-disable import-x/first */
 import { heldTier, otherTierText, pickPriceRow, searchViscera, tierItemName, visceraByName, visceraHere, visceraInZone, visceraItemText, wickermanIconShows } from '@/web/woke/wickerman/viscera'
 import type { Viscera, VisceraTable } from '@/web/woke/wickerman/viscera'
-import { ModifierType } from '@/parser/modifiers'
 import { visceraLookup } from '@/web/woke/search/lookups/viscera'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+import { ModifierType } from '@/parser/modifiers'
+import { createExactStatFilters } from '@/web/price-check/filters/create-stat-filters'
 import { readViscera } from '../../scripts/build-viscera-data.mjs'
 /* eslint-enable import-x/first */
 
@@ -147,6 +148,30 @@ describe('price check by name', () => {
         expect(held == null ? null : v.tiers[held].text, `${v.name} ${v.tiers[i].label}`).toBe(v.tiers[i].text)
       })
     }
+  })
+
+  it('a negative range is written as the game writes it', () => {
+    const skull = get('Hollowed Skull')
+    const med = skull.tiers.findIndex(t => t.label === 'Med')
+    expect(skull.tiers[med].text).toContain('-(30-20) ')
+    expect(visceraItemText(skull, med)).toContain('-20(-30--20) ')
+  })
+
+  it('a search from it finds the whole range of every version', () => {
+    let ranges = 0
+    for (const v of TABLE.viscera) {
+      v.tiers.forEach((t, i) => {
+        const item = parseItem(visceraItemText(v, i))
+        for (const { roll } of createExactStatFilters(item, item.statsByType, { searchStatRange: 0, mode: 'props' })) {
+          if (!roll?.bounds) continue
+          ranges += 1
+          const where = `${v.name} ${t.label}: ${t.text}`
+          if (typeof roll.min === 'number') expect(roll.min, where).toBeLessThanOrEqual(roll.bounds.min)
+          if (typeof roll.max === 'number') expect(roll.max, where).toBeGreaterThanOrEqual(roll.bounds.max)
+        }
+      })
+    }
+    expect(ranges).toBeGreaterThan(200)
   })
 })
 

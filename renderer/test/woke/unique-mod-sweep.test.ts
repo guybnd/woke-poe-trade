@@ -78,6 +78,9 @@ function tradeStatFor (line: string, index: Map<string, string>): string | undef
     // "1% reduced Experience gained per 5 Player levels" is the site's "#% increased ...".
     const hit = index.get(t) ?? index.get(t.replace(/ reduced /, ' increased ')) ?? index.get(t.replace(/ less /, ' more '))
     if (hit) return hit
+    // The site's "-# seconds to ...": the minus stays outside the number.
+    const minus = index.get(line.replace(/-\d+(?:\.\d+)?(?:\([^)]*\))?/, '-#'))
+    if (minus) return minus
   }
   return undefined
 }
@@ -252,5 +255,30 @@ describe('real copies', () => {
     if (res.isErr()) throw new Error(res.error)
     expect(res.value.unknownModifiers).toEqual([])
     expect(res.value.statsByType.map(s => s.stat.trade.ids.explicit?.[0])).toContain('explicit.stat_3835570161')
+  })
+})
+
+const SIEGEBREAKER = `Item Class: Belts
+Rarity: Unique
+Siegebreaker
+Ornate Belt
+--------
+Item Level: 80
+--------
+{ Unique Modifier }
+ROLL seconds to Minion Revival timer when you cast Bunkerbuster`
+
+describe('a stat whose minus stays outside the number', () => {
+  beforeAll(async () => {
+    Data.useGameData('poe2')
+    await Data.init('en')
+  })
+  afterAll(() => { Data.useGameData('poe1') })
+
+  it.each([['-1.5', undefined], ['-1.5(-2--1)', { min: 1, max: 2 }]])('reads "%s seconds to Minion Revival timer"', (roll, bounds) => {
+    const item = parseClipboard(SIEGEBREAKER.replace('ROLL', roll))._unsafeUnwrap()
+    expect(item.unknownModifiers).toEqual([])
+    const stat = item.statsByType.find(s => s.stat.trade.ids.explicit?.includes('explicit.stat_153446468'))
+    expect(stat?.sources[0].contributes).toMatchObject({ value: 1.5, ...bounds })
   })
 })

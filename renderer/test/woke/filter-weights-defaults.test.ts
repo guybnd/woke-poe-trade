@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { defaultWeights, normalizeWeights, resetWeights, weightsChanged } from '@/web/woke/loot-filter/weights'
+import type { ItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import type { WeightSettings } from '@/web/woke/loot-filter/weights'
 
 afterEach(() => { lootGame.value = 'poe1' })
@@ -47,6 +48,19 @@ describe.each(['poe1', 'poe2'] as const)('gear weights Defaults, %s', (game) => 
       expect(w, String(change)).toEqual(defaultWeights())
       expect(weightsChanged(w), String(change)).toBe(false)
     }
+  })
+
+  it('sees and drops the steps set by hand on special gear, and nothing else of the Loot tab', () => {
+    lootGame.value = game
+    const w = defaultWeights()
+    const loot = { items: { Trinket: { step: 3 as const }, 'Rare or white idol': { step: 0 as const, supply: 2 }, 'Chaos Orb': { step: 5 as const } } as Record<string, ItemEdit> }
+    expect(weightsChanged(w, { 'Chaos Orb': { step: 5 } })).toBe(false)
+    // PoE 2 has no special gear rows, so nothing to offer.
+    expect(weightsChanged(w, loot.items)).toBe(game === 'poe1')
+    const was = JSON.parse(JSON.stringify(loot.items))
+    resetWeights(w, loot)
+    expect(loot.items).toEqual(game === 'poe1' ? { 'Rare or white idol': { supply: 2 }, 'Chaos Orb': { step: 5 } } : was)
+    expect(weightsChanged(w, loot.items)).toBe(false)
   })
 
   it('keeps weights on', () => {
