@@ -1,7 +1,7 @@
 // PoE 2 Map mods: its saved settings (on the Map mods window, beside PoE 1's
 // profiles, which it never touches) and the mod list it loads.
 import { shallowRef } from 'vue'
-import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
+import { liveJson } from '../../app/live-json'
 import type { ModRating } from '../rules'
 import { REMNANT_RENAMED_VERSION, RENAMED_REMNANT_KEYS, defaultRemnantRatings } from './expedition'
 import { RENAMED_KEYS, RENAMED_VERSION, defaultWaystoneRatings, moveRenamedRatings } from './waystone-rules'
@@ -92,20 +92,16 @@ export function poe2State (owner: { poe2?: Poe2MapModsState }): Poe2MapModsState
 export const waystoneData = shallowRef<WaystoneData | null>(null)
 // The last read of the file failed (cleared when a read works).
 export const waystoneFailed = shallowRef(false)
-let job: Promise<WaystoneData | null> | null = null
-// A read in flight when the data changes is dropped: read again, or the tab
-// would wait for it forever.
-onSharedDataChange(() => { const was = job; job = null; if (was) loadWaystoneData().catch(() => {}) })
-
+const file = liveJson<WaystoneData>('poe2/waystone-mods.json', undefined, {
+  orNull: true,
+  use: d => { waystoneData.value = d; waystoneFailed.value = false },
+  // A failed read is tried again on the next ask; the tabs show it failed
+  // and offer Try again (map mods polish, pick A).
+  failed: () => { waystoneFailed.value = true },
+  // A read in flight when the data changes is dropped: read again, or the tab
+  // would wait for it forever.
+  changed: was => { if (was) loadWaystoneData().catch(() => {}) }
+})
 export function loadWaystoneData (): Promise<WaystoneData | null> {
-  if (!job) {
-    const mine = fetch(dataFileUrl('poe2/waystone-mods.json'))
-      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<WaystoneData> })
-      .then(d => { if (job === mine) { waystoneData.value = d; waystoneFailed.value = false } return d })
-      // A failed read is tried again on the next ask; the tabs show it failed
-      // and offer Try again (map mods polish, pick A).
-      .catch(() => { if (job === mine) { job = null; waystoneFailed.value = true } return null })
-    job = mine
-  }
-  return job
+  return file.load()
 }
