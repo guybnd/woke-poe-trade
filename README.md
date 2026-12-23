@@ -30,7 +30,7 @@ Your gear, gem links and gems by level, from your PoB folder. See what your next
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-gear"><img src="docs/public/f/pob-gear-1.webp" width="49%" alt="A build's gear tab with an item tooltip"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-next"><img src="docs/public/f/pob-next-1.webp" width="49%" alt="A build's Next section with new points, gems and gear"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-costs"><img src="docs/public/f/pob-costs-1.webp" width="49%" alt="What each stage of a build costs, with its uniques"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#tree"><img src="docs/public/f/tree-1.webp" width="49%" alt="Passive tree panel with new points and respecs"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#build-fit"><img src="docs/public/f/build-fit-1.webp" width="49%" alt="Price check comparing a body armour to the build's"></a>
 </p>
@@ -130,7 +130,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 See [DEVELOPING.md](DEVELOPING.md) for running the app from source, and [testing/README.md](testing/README.md) for the tests, including the fake game every pull request runs against.
 
-The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. The app's name and links on it are in one file, `docs/.vitepress/theme/landing/site.js`. Each feature is a line in `features.js` beside it, with one text and one picture for each game.
+The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. The app's name and links on it are in one file, `docs/.vitepress/theme/landing/site.js`. The features are in `features.js` beside it: the headlines with their subsections, then each feature with one text and one picture for each game.
 
 The pictures are the tests' own snapshots of the real overlay, taken at double resolution and cropped as `shots.json` says. To retake them, run **Actions > Website shots > Run workflow** on a branch: it commits only the pictures that look different. Or locally, for some specs:
 
