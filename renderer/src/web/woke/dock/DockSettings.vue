@@ -119,7 +119,10 @@ function resetPosition () {
 .intro { font-size: var(--w-fs-sm); padding: var(--w-s2) 0; }
 .table { display: flex; flex-direction: column; padding-top: var(--w-s2); }
 .trow {
-  display: grid; grid-template-columns: minmax(0, 1fr) 4rem 4rem; align-items: center;
+  /* The heads grow with Text size: "Messages" stuck out of the window at 150%. */
+  --col: calc(4rem * max(1, var(--w-text-scale, 1)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--col) var(--col); align-items: center;
   min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); font-size: var(--w-fs-md);
 }
 .thead { color: var(--w-dim); font-size: var(--w-fs-caps); text-transform: var(--w-caps-case); letter-spacing: 0.06em; font-family: var(--w-caps-face); }

@@ -3912,8 +3912,7 @@
        "filters": {
         "corrupted": {
          "option": "false"
-        },
-        "gem_level": {}
+        }
        }
       }
      },
@@ -7762,7 +7761,7 @@
         {
          "id": "explicit.stat_2549889921",
          "value": {
-          "min": -35
+          "min": 30
          },
          "disabled": false
         },
@@ -10043,7 +10042,7 @@
         {
          "id": "explicit.stat_4181072906",
          "value": {
-          "min": -40
+          "min": 36
          },
          "disabled": false
         },
@@ -10057,7 +10056,7 @@
         {
          "id": "explicit.stat_2549889921",
          "value": {
-          "min": -35
+          "min": 30
          },
          "disabled": false
         }

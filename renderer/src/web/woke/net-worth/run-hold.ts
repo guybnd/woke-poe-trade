@@ -45,6 +45,8 @@ export function stashLike (item: ParsedItem): StashItemLike {
     // A map's Elder guardian or conqueror (valuation.ts mapBase) is only in
     // its mod lines, which the stash sends as mods.
     ...(tierMap ? { mods: item.statsByType.map(s => s.stat.ref.split('\n')[0]) } : {}),
+    // A unique poe.ninja prices by a mod (valuation.ts modKind) is told by it.
+    ...(ns === 'UNIQUE' ? { mods: item.statsByType.map(s => s.stat.ref.replace('#', String(s.sources[0]?.contributes?.value ?? '#'))) } : {}),
     ...(item.sockets?.linked ? { links: item.sockets.linked } : {}),
     ...(item.isCorrupted ? { corrupted: true } : {})
   }

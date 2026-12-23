@@ -15,6 +15,7 @@
       @pointerdown="pressLabel"
       :aria-label="icon ? label : undefined"
       @click="toggleFromLabel"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></button>
+    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @pointerdown="pressLabel" @click.stop="swapFromButton"><i class="fas fa-right-left" aria-hidden="true" /></button>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="Less" @click="nudge('min', -1)">‹</button>
     <input class="w-poe-ninp" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -51,6 +52,7 @@
     @keydown.enter.space="handleKey"
     @click="handleClick">
     <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></span>
+    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @pointerdown="pressLabel" @click.stop="swapFromButton"><i class="fas fa-right-left" aria-hidden="true" /></button>
     <div :class="$style.values">
     <input :class="$style.input" step="any" type="number" :aria-label="label"
       v-model.number="inputMin"
@@ -81,8 +83,8 @@ import { WIcon } from '@/web/woke/ui'
 
 export default defineComponent({
   components: { WIcon },
-  // Mutates filter; 'label' only for a label that cycles (labelCycles).
-  emits: ['label'],
+  // Mutates filter; 'swap' is the small ⇄ (swapTo), with whether the filter was off.
+  emits: ['swap'],
   props: {
     filter: {
       type: Object as PropType<FilterNumeric>,
@@ -111,10 +113,11 @@ export default defineComponent({
     chip: {
       type: Boolean
     },
-    // woke: the label (or the whole tile) emits 'label' with the state before the click,
-    // and the parent steps the filter: the level chip's off, item level, requirement.
-    labelCycles: {
-      type: Boolean
+    // woke: draws a small ⇄ after the label, with this as its hover text; a click emits 'swap'
+    // and the parent hands over the other filter (the level chip's item level and requirement).
+    swapTo: {
+      type: String,
+      default: undefined
     }
   },
   setup (props, { emit }) {
@@ -198,16 +201,17 @@ export default defineComponent({
     // switches the filter off before the click lands.
     let labelWasDisabled: boolean | null = null
 
+    // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
+    function pressedState (e?: MouseEvent) {
+      const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
+      labelWasDisabled = null
+      return was
+    }
+
     return {
       pressLabel () { labelWasDisabled = props.filter.disabled },
-      toggleFromLabel (e?: MouseEvent) {
-        // A press that ended off the label left its state behind; Enter or Space (detail 0) reads the filter.
-        const was = (e?.detail !== 0 && labelWasDisabled != null) ? labelWasDisabled : props.filter.disabled
-        labelWasDisabled = null
-        // woke: the level chip's label steps its own cycle (FilterName's levelCycle).
-        if (props.labelCycles) { emit('label', was); return }
-        props.filter.disabled = !was
-      },
+      toggleFromLabel (e?: MouseEvent) { props.filter.disabled = !pressedState(e) },
+      swapFromButton (e: MouseEvent) { emit('swap', pressedState(e)) },
       // Some of these strings are written for "Links: 6", and the value has its own line here.
       label: computed(() => props.name.replace(/[:：]\s*$/, '')),
       // woke: the game font draws ≤ and ≥ as blanks, so they get the number font.
@@ -282,13 +286,11 @@ export default defineComponent({
           return
         }
         if (e.target instanceof HTMLInputElement || !began || began.onInput) return
-        if (props.labelCycles) { emit('label', began.wasDisabled); return }
         props.filter.disabled = !began.wasDisabled
       },
       handleKey (e: KeyboardEvent) {
         if (e.target !== e.currentTarget) return
         e.preventDefault()
-        if (props.labelCycles) { emit('label', props.filter.disabled); return }
         props.filter.disabled = !props.filter.disabled
       },
       // A capped value that doesn't change the model (6, then typing 67) wouldn't redraw the box.

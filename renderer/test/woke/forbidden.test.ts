@@ -48,6 +48,7 @@ describe('classOf and ascendancyShown', () => {
   it('reads classes, ascendancies and the Warden', () => {
     expect(classOf('Necromancer')).toBe('Witch')
     expect(classOf('Warden')).toBe('Ranger')
+    expect(classOf('Reliquarian')).toBe('Scion')
     expect(classOf('Witch')).toBe('Witch')
     expect(classOf('None')).toBeNull()
     expect(ascendancyShown('Warden')).toBe('Warden')

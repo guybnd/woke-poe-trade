@@ -8,6 +8,7 @@ import { shallowRef } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
 import type { PobDetails } from './widget'
 import { activeGame } from '../game'
+import { ASCENDANCY_CLASS } from './ascendancy'
 import { UNCUT_NAME } from './uncut'
 import type { Poe2Uncut, Poe2UncutKind } from './uncut'
 
@@ -114,31 +115,6 @@ export function gemData (name: string): GemData | null {
 
 export const CLASS_NAMES = ['Duelist', 'Marauder', 'Ranger', 'Scion', 'Shadow', 'Templar', 'Witch']
 const CLASSES = CLASS_NAMES
-
-// Ascendancies map to their base class.
-const ASCENDANCY_CLASS: Record<string, string> = {
-  Slayer: 'Duelist',
-  Gladiator: 'Duelist',
-  Champion: 'Duelist',
-  Juggernaut: 'Marauder',
-  Berserker: 'Marauder',
-  Chieftain: 'Marauder',
-  Deadeye: 'Ranger',
-  Raider: 'Ranger',
-  Pathfinder: 'Ranger',
-  Warden: 'Ranger',
-  Ascendant: 'Scion',
-  Reliquarian: 'Scion',
-  Assassin: 'Shadow',
-  Saboteur: 'Shadow',
-  Trickster: 'Shadow',
-  Inquisitor: 'Templar',
-  Hierophant: 'Templar',
-  Guardian: 'Templar',
-  Necromancer: 'Witch',
-  Occultist: 'Witch',
-  Elementalist: 'Witch'
-}
 
 export function baseClass (name: string): string {
   return CLASSES.includes(name) ? name : ASCENDANCY_CLASS[name] ?? ''

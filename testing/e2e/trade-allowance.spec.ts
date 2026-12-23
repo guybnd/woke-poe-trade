@@ -5,7 +5,7 @@
 // fixture proxy stands in for main's own, so the spec feeds the store the
 // trade site's real headers (as of 8 Dec) itself.
 import type { Page } from '@playwright/test'
-import { test, expect, type FakeApp } from './harness'
+import { test, expect, type FakeApp, pressSearch } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 const FETCH = (hits: number) => ({ 'x-rate-limit-policy': 'trade-fetch-request-limit', 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '12:4:60,100:300:300', 'x-rate-limit-ip-state': `2:4:0,${hits}:300:0` })
@@ -71,7 +71,7 @@ test('PoE 1: the price check bar past half, its card by tool and item type, and 
   await overlay.page.mouse.move(5, 5)
   await lockSearch(overlay.page, 'trade')
   fakeApp.tradeAllowance.record('search', 429, { ...SEARCH(16, 16, 58), 'retry-after': '58' }, { source: 'overlay', tool: 'price-check', category: 'Rare belts' })
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const why = panel.locator('[data-allowance-why]')
   await expect(why).toContainText('16 searches in 1 min (limit 15): 12 price checks, 2 other.')
   await expect(why.locator('[data-allowance-pause]')).toHaveCount(0)
@@ -113,7 +113,7 @@ test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net wor
 
     // Net worth's meter, both kinds.
     await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-    await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
     const meter = overlay.page.locator('[data-allowance="meter"]')
     await expect(meter.locator('[data-allowance-kind="search"]')).toContainText('20/60 · 5 min')
     await expect(meter.locator('[data-allowance-kind="fetch"]')).toContainText('64/100 · 5 min')
