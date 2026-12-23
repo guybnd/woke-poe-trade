@@ -7,7 +7,7 @@ import { err, ok, type Result } from '@/util/result'
 import { relativeTime } from '@/util/relative-time'
 import { setPath } from '@/util/set-path'
 import { LastingSocket } from '@/util/socket'
-import { createGlobalState, useFrames, useWidth } from '@/util/vue'
+import { createGlobalState, useWidth } from '@/util/vue'
 import { smoothPath } from '@/web/price-check/trends/week-line'
 
 it('fnv1a: the published test values, and UTF-8 for other alphabets', () => {
@@ -26,6 +26,7 @@ describe('relativeTime', () => {
     expect(relativeTime(now - 3 * 3_600_000, 'long', now, 'en-AU')).toBe('3 hours ago')
     expect(relativeTime(now + 61_000, 'long', now, 'en-US')).toBe('in 1 minute')
     expect(relativeTime('2026-03-01T10:00:00Z', 'short', Date.parse('2026-03-01T10:05:00Z'), 'en-US')).toBe('5 min. ago')
+    expect(relativeTime(now - 120_000, 'short', now, 'en-GB')).toBe('2 min ago')
     expect(relativeTime('', 'short', now)).toBe(null)
     expect(relativeTime(now - 7_200_000, 'long', now, 'de-DE')).toBe('vor 2 Stunden')
   })
@@ -41,7 +42,7 @@ it('results carry a value or a reason', () => {
 })
 
 it('setPath makes what is missing and keeps what is there', () => {
-  const query: any = { trade_filters: { filters: { price: { option: 'chaos' } } } }
+  const query: Record<string, unknown> = { trade_filters: { filters: { price: { option: 'chaos' } } } }
   setPath(query, 'trade_filters.filters.indexed.option', '1day')
   setPath(query, 'misc_filters.filters.quality.min', undefined)
   expect(query).toStrictEqual({ trade_filters: { filters: { price: { option: 'chaos' }, indexed: { option: '1day' } } }, misc_filters: { filters: { quality: { min: undefined } } } })
@@ -63,8 +64,6 @@ it('shared state is made once and outlives the first to ask', () => {
 })
 
 describe('in a browser', () => {
-  let frames: Map<number, (t: number) => void>
-  const flush = (t: number) => { const run = [...frames.values()]; frames.clear(); run.forEach(f => { f(t) }) }
   class Socket {
     static all: Socket[] = []
     sent: string[] = []
@@ -75,10 +74,7 @@ describe('in a browser', () => {
   let sizes: Array<{ tell: (w: number) => void, on: boolean }>
   beforeEach(() => {
     vi.useFakeTimers()
-    frames = new Map(); sizes = []; Socket.all = []
-    let id = 0
-    vi.stubGlobal('requestAnimationFrame', (f: (t: number) => void) => { frames.set(++id, f); return id })
-    vi.stubGlobal('cancelAnimationFrame', (n: number) => { frames.delete(n) })
+    sizes = []; Socket.all = []
     vi.stubGlobal('WebSocket', Socket)
     vi.stubGlobal('ResizeObserver', class {
       me: { tell: (w: number) => void, on: boolean }
@@ -89,17 +85,6 @@ describe('in a browser', () => {
   })
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-  it('frames: one a frame, also after a pause and resume inside a tick; none once the owner is gone', () => {
-    const scope = effectScope()
-    const seen: number[] = []
-    const run = scope.run(() => useFrames((t) => { seen.push(t); if (t === 2) { run.pause(); run.resume() } if (t === 4) run.pause() }))!
-    for (const t of [1, 2, 3, 4, 5]) flush(t)
-    expect(seen).toEqual([1, 2, 3, 4])
-    expect(run.isActive.value).toBe(false)
-    run.resume()
-    scope.stop()
-    expect(frames.size).toBe(0)
-  })
   it('the socket comes back after a dropped connection, not after a normal close', () => {
     const got: string[] = []
     const open = vi.fn()

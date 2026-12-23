@@ -80,7 +80,7 @@ export default defineComponent({
     })
 
     const formatted = computed(() => {
-      const s = Math.floor(millis.value / 1000)
+      const s = Math.floor(Math.max(0, millis.value) / 1000)
       const two = (n: number) => String(n).padStart(2, '0')
       return { h: two(Math.floor(s / 3600)), m: two(Math.floor(s / 60) % 60), s: two(s % 60) }
     })

@@ -1,5 +1,5 @@
 // Small Vue helpers.
-import { defineComponent, effectScope, onScopeDispose, readonly, ref, shallowRef, watch } from 'vue'
+import { defineComponent, effectScope, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { DefineComponent, Ref, ShallowRef, Slot } from 'vue'
 
 /** State made on first use and shared by everything after, whatever component asked first. */
@@ -14,31 +14,6 @@ export function createGlobalState<Args extends unknown[], T> (make: (...args: Ar
     }
     return state
   }
-}
-
-/** Runs `tick` on every animation frame while active; it starts active, and ends with the component. */
-export function useFrames (tick: (timestamp: number) => void) {
-  const isActive = ref(false)
-  let frame = 0
-  function step (timestamp: number) {
-    frame = 0
-    tick(timestamp)
-    // The tick may have paused, or paused and resumed.
-    if (isActive.value && !frame) frame = requestAnimationFrame(step)
-  }
-  function resume () {
-    if (isActive.value) return
-    isActive.value = true
-    frame = requestAnimationFrame(step)
-  }
-  function pause () {
-    isActive.value = false
-    cancelAnimationFrame(frame)
-    frame = 0
-  }
-  resume()
-  onScopeDispose(pause)
-  return { isActive: readonly(isActive), pause, resume }
 }
 
 /** An element's width, kept current; 0 while it isn't drawn. */
