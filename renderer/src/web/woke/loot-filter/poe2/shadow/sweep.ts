@@ -19,8 +19,9 @@ export interface Sample2 {
   facts: ItemFacts2
 }
 
-// The facts a copy always has, for items the sweep makes up.
-export const facts2 = (f: Omit<ItemFacts2, 'influences' | 'explicitModNames'>): ItemFacts2 => ({ influences: [], explicitModNames: [], ...f })
+// The facts a copy always has, for items the sweep makes up. A socket
+// count (rune sockets) is what tells the matcher it's a PoE 2 item.
+export const facts2 = (f: Omit<ItemFacts2, 'influences' | 'explicitModNames'>): ItemFacts2 => ({ influences: [], explicitModNames: [], socketCount: 0, ...f })
 
 const stack = (name: string, itemClass: string | undefined, group: string): Sample2 => ({
   key: `item|${name}`,

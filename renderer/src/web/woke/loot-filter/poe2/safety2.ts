@@ -8,10 +8,9 @@
 import type { FilterBlock, FilterDoc } from '../parse'
 import { SAFETY_RULE_TYPE, safetyBlocks } from '../safety'
 import type { NetList } from '../safety'
-import { matchItem2 } from './match'
-import { settleDoc } from '../match'
+import { matchItem, settleDoc } from '../match'
 import { OWN_REST_TYPE } from '../own-base'
-import type { ItemFacts2 } from './match'
+import type { ItemFacts } from '../item-facts'
 import { sweepSamples } from './shadow/sweep'
 import type { Sample2 } from './shadow/sweep'
 import type { Lists2 } from './shadow/lists2'
@@ -53,8 +52,8 @@ const STACK_SIZES = [5, 10, 20, 40]
 // What the game does with it, walking every rule (safety blocks left out).
 // A hide the walk can't rule out counts as hidden: a false alarm costs one
 // click, a miss the item.
-function verdict (doc: FilterDoc, facts: ItemFacts2): { hidden: boolean, mine: boolean } {
-  const m = matchItem2(doc, facts)
+function verdict (doc: FilterDoc, facts: ItemFacts): { hidden: boolean, mine: boolean } {
+  const m = matchItem(doc, facts)
   const about = (b: FilterBlock) => b.conditions.some(c =>
     (c.key === 'BaseType' && c.values.includes(facts.baseType!)) || (facts.rarity === 'Unique' && c.key === 'Rarity' && c.values.includes('Unique')))
   const unsure = m.visibility !== 'Hide' ? m.uncertain.find(u => u.block.visibility === 'Hide' && about(u.block)) : undefined
