@@ -248,7 +248,7 @@ function indexBlocks (doc: FilterDoc): Map<string | null, FilterBlock[]> {
 // Runs `fn` with blocksOf answered from an index of `doc`. Only for code
 // that adds blocks through applyOne (which keeps the index up to date) or
 // not at all.
-export function withBlockIndex<T> (doc: FilterDoc, fn: () => T): T {
+function withBlockIndex<T> (doc: FilterDoc, fn: () => T): T {
   if (blockIndex?.doc === doc) return fn()
   const outer = blockIndex
   blockIndex = { doc, byType: indexBlocks(doc) }
@@ -271,20 +271,8 @@ function baseTypeCondition (b: FilterBlock): FilterCondition | undefined {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
 }
 
-export function blockHasBase (b: FilterBlock, base: string): boolean {
+function blockHasBase (b: FilterBlock, base: string): boolean {
   return baseTypeCondition(b)?.values.includes(base) ?? false
-}
-
-// Tiers of a group that list base types, i.e. where an item can be moved to.
-// That includes a tier this strictness level has commented out: moved there,
-// an item goes wherever that tier's items go. Rules with no tags aren't tiers
-// of anything, so items don't move between them.
-export function moveTargets (doc: FilterDoc, type: string): string[] {
-  const out: string[] = []
-  for (const b of blocksOf(doc, type)) {
-    if (b.tier && !b.tier.startsWith('#') && baseTypeCondition(b) && !out.includes(b.tier)) out.push(b.tier)
-  }
-  return out
 }
 
 // Identifies a block within its tier, leaving out the item list.

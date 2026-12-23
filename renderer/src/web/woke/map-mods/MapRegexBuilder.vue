@@ -8,12 +8,8 @@
     <template #tabs>
       <WTabs v-model="tab" :options="tabList" />
     </template>
-    <!-- Scan: map scan's controls and every map it read (first window only). -->
-    <div v-if="scanTab" :class="$style.scanTab" class="w-scroll">
-      <MapScanBox :config="config" full />
-    </div>
     <!-- Planner: pick a bonus, tick the T17 mods that give it, say how many a map needs. -->
-    <MapPlanner v-else-if="plannerTab" :profile="profile" :ratings="mapRatings" />
+    <MapPlanner v-if="plannerTab" :profile="profile" :ratings="mapRatings" />
     <div v-else :class="$style.split">
       <!-- Left: find and rate mods. -->
       <div :class="$style.left">
@@ -176,11 +172,9 @@ import { profileRegex } from './search'
 import { activeProfile, rewardsAsk } from './widget'
 import type { MapModsWidget } from './widget'
 import { moduleIcon } from '../ui/game-icons'
-import MapScanBox from './MapScanBox.vue'
 import MapPlanner from './MapPlanner.vue'
 import MapSearchCard from './MapSearchCard.vue'
 import { bonusIcon, minIcon } from './stat-icons'
-import { entries as scanEntries, isScanOwner } from './scan-session'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('map-mods').art ?? 'map'
 
@@ -234,30 +228,23 @@ function modHead (matcher: string): string {
   if (mode.value === 'charts') return 'Chart mod'
   return t17.value.has(matcher) ? 'T17 map mod' : 'Map mod'
 }
-// Map scan lives in the first Map mods window only.
-const scanOwner = computed(() => isScanOwner(props.config))
-// The Scan tab sits beside Maps, Heist and Charts; mode keeps the last of those.
-const scanTab = shallowRef(false)
-watch(scanOwner, (own) => { if (!own) scanTab.value = false })
 // The Planner works on T17 maps, with the Maps ratings.
 const plannerTab = shallowRef(false)
 const mapRatings = computed(() => modRatings(profile.value, 'maps'))
 const tab = computed<string>({
-  get: () => scanTab.value ? 'scan' : plannerTab.value ? 'planner' : mode.value,
+  get: () => plannerTab.value ? 'planner' : mode.value,
   set: (v) => {
-    scanTab.value = v === 'scan'
     plannerTab.value = v === 'planner'
-    if (v !== 'scan' && v !== 'planner') mode.value = v as ModMode
+    if (v !== 'planner') mode.value = v as ModMode
   }
 })
 
-// What's new's Show me opens a tab by name (Scan only in the scanning window).
+// What's new's Show me opens a tab by name.
 useGoto(props.config, 'woke-map-mods', {
   maps: () => { tab.value = 'maps' },
   heist: () => { tab.value = 'heist' },
   charts: () => { tab.value = 'charts' },
   planner: () => { tab.value = 'planner' },
-  scan: () => { if (scanOwner.value) tab.value = 'scan' },
   // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
   juice: () => {},
   trials: () => {},
@@ -288,10 +275,7 @@ const modeOptions = computed(() => (['maps', 'heist', 'charts'] as const).map(va
 
 const tabList = computed(() => [
   ...modeOptions.value,
-  { value: 'planner', label: TAB.planner, title: 'Pick a bonus and how many T17 mods give it, get a stash and trade search' },
-  ...(scanOwner.value
-    ? [{ value: 'scan', label: TAB.scan, count: scanEntries.value.length || undefined, title: 'Map scan: read hovered maps on screen and see each verdict' }]
-    : [])
+  { value: 'planner', label: TAB.planner, title: 'Pick a bonus and how many T17 mods give it, get a stash and trade search' }
 ])
 
 const filterOptions = computed(() => [
@@ -465,7 +449,6 @@ const rewardsEl = shallowRef<HTMLElement | null>(null)
 const flash = shallowRef(false)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 watch(rewardsAsk, async () => {
-  scanTab.value = false
   plannerTab.value = false
   mode.value = 'maps'
   await nextTick()
@@ -482,7 +465,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style module>
-.scanTab { flex: 1; min-height: 0; }
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 21rem;

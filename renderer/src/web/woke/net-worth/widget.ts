@@ -137,10 +137,10 @@ export const NET_WORTH_HOTKEYS = toolHotkeys<NetWorthWidget>('net-worth', [
 
 // Registered by enable.ts while the stash reader is on.
 export function netWorthShortcuts (widget: Widget): ShortcutAction[] {
-  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe1')
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, 'poe1')
 }
 export function netWorthShortcutsPoe2 (widget: Widget): ShortcutAction[] {
-  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe2')
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, 'poe2')
 }
 
 // What main reports about reading (main/src/woke/personal/stash-reader.ts).

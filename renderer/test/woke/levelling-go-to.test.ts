@@ -41,7 +41,7 @@ describe("Guy's magic Omen Sceptre in his own PoE 2 filter", () => {
   it('a build without sceptres hides it by a levelling gear rule, with the class the jump needs', () => {
     const doc = poe2Filter('1-REGULAR', p => { p.weapons = { on: false, archetype: 'melee', classes: [] } })
     const text = fixture('poe2/MagicOmenSceptre.txt')
-    const facts = { ...checkedItemFacts(doc, text, null), areaLevel: 30 }
+    const facts = { ...checkedItemFacts(text, null), areaLevel: 30 }
     expect(facts.itemClass).toBe('Sceptres')
     const m = matchItem(doc, facts)
     expect(m.visibility).toBe('Hide')

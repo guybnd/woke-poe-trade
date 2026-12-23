@@ -6,15 +6,13 @@
 // to chance (Mageblood on a Heavy Belt). Boss, league and recipe uniques
 // never come from a Chance Orb, and uniques you left out of the average stay
 // out. One rule replaces NeverSink's fixed chancing tiers in both games.
-import type { FilterBlock, FilterDoc } from './parse'
+import type { FilterBlock } from './parse'
 import type { EconomyGroup, PriceLookup } from './economy'
 import { DROP_WEIGHT, ECONOMY_GROUPS } from './economy'
 import { addedBlock } from './rules'
 
 export const CHANCING_TYPE = 'woke->chancing'
 export const CHANCING_DIV = 2
-// NeverSink's own chancing tiers ($type->chancing).
-const NEVERSINK_TYPE = 'chancing'
 
 export interface ChanceUnique { name: string, chaos: number, share: number }
 export interface ChanceBase {
@@ -60,12 +58,7 @@ export function chanceBases (lookup: PriceLookup, bases: Iterable<string>): Chan
   return out.sort((a, b) => b.avg - a.avg || a.base.localeCompare(b.base))
 }
 
-// The bases at the line or above. `line` is in the list's unit.
-export function chancingPicks (list: readonly ChanceBase[], line: number): ChanceBase[] {
-  return list.filter(c => c.avg >= line)
-}
-
-// What the rule shows: the bases at the line, less the ones you switched
+// What the rule shows: the bases at the line (in the list's unit), less the ones you switched
 // off, plus the ones under it you switched on (Guy 2026-12-18: "turn
 // individually on off").
 export function chancingShown (list: readonly ChanceBase[], line: number, pick: { off: readonly string[], extra: readonly string[] }): ChanceBase[] {
@@ -95,16 +88,4 @@ export function chancingBlocks (picks: readonly ChanceBase[], lineText: string):
     { key: 'MinimapIcon', args: ['2', 'Green', 'Moon'] }
   ]
   return [b]
-}
-
-// NeverSink's fixed chancing tiers go: ours decide. Returns how many.
-export function retireNeverSinkChancing (doc: FilterDoc): number {
-  let n = 0
-  for (const b of doc.blocks) {
-    if (b.type !== NEVERSINK_TYPE || b.disabled) continue
-    b.disabled = true
-    b.dirty = true
-    n++
-  }
-  return n
 }

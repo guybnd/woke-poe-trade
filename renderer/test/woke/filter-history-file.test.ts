@@ -1,13 +1,16 @@
 // The loot filter's undo steps and save points live in their own file, and
 // move there from the settings of older versions.
 import { describe, expect, it, vi } from 'vitest'
-import { HISTORY_DOC, HISTORY_SAVE_DELAY_MS, useFilterHistory } from '@/web/woke/loot-filter/history-file'
+import { HISTORY_DOC, HISTORY_SAVE_DELAY_MS, isWhole, normalizeSaves, useFilterHistory, withSave } from '@/web/woke/loot-filter/history-file'
+import { defaultPresets } from '@/web/woke/loot-filter/presets'
+import { HISTORY_MAX_CHARS, HISTORY_SIZE } from '@/web/woke/loot-filter/widget'
+import type { SavePoint } from '@/web/woke/loot-filter/widget'
 import type { Timeline } from '@/web/woke/loot-filter/timeline'
 
 const KEY = `${HISTORY_DOC.collection}/${HISTORY_DOC.key}`
 const step = (n: number) => ({ ts: n, label: `step ${n}`, before: { edits: [] }, after: { edits: [] } })
 const timeline = (n: number): Timeline => ({ steps: Array.from({ length: n }, (_, i) => step(i + 1)), at: n })
-const save = (ts: number) => ({ ts, label: 'saved', edits: [], moves: [] })
+const save = (ts: number) => ({ ts, label: 'saved', edits: [] })
 
 function fakeDocs (start: Record<string, unknown> = {}, opts: { locked?: boolean, putFails?: boolean } = {}) {
   const docs = new Map(Object.entries(start))
@@ -45,6 +48,14 @@ describe('loot filter history file', () => {
     expect(host.docs.get(KEY)).toEqual({ timeline: timeline(3), saves: [save(5)] })
     expect(legacy.drop).toHaveBeenCalled()
     expect(cfg).toEqual({})
+  })
+
+  // The editor used to keep its price moves in each save point.
+  it('reads save points from a version that moved items by price', async () => {
+    const host = fakeDocs({ [KEY]: { timeline: timeline(1), saves: [{ ...save(5), moves: [{ type: 'c', base: 'X', from: 'a', to: 'b', chaos: 1 }] }] } })
+    const h = useFilterHistory(legacyOf({}), host.request)
+    await h.ready
+    expect(h.saves.value).toMatchObject([save(5)])
   })
 
   it('keeps the old settings when the file can not be written', async () => {
@@ -116,5 +127,42 @@ describe('loot filter history file', () => {
     await h.ready
     expect(h.timeline.value).toEqual({ steps: [], at: 0 })
     expect(h.saves.value).toEqual([])
+  })
+})
+
+describe('save points', () => {
+  const setup = (chaos: number) => { const presets = defaultPresets(); presets.currency.items = { 'Chaos Orb': { price: chaos } }; return { edits: [], rules: [], presets } }
+  const add = (saves: SavePoint[], s: ReturnType<typeof setup>, ts: number) => withSave(saves, s, () => 'changed', ts)
+
+  it('one for each save that changed something, the newest first, and only so many', () => {
+    let saves = add([], setup(1), 1)
+    expect(add(saves, setup(1), 2)).toBe(saves)
+    for (let i = 2; i < HISTORY_SIZE + 5; i++) saves = add(saves, setup(i), i)
+    expect(saves).toHaveLength(HISTORY_SIZE)
+    expect(saves[0]).toMatchObject({ ts: HISTORY_SIZE + 4, label: 'changed', presets: { currency: { items: { 'Chaos Orb': { price: HISTORY_SIZE + 4 } } } } })
+  })
+
+  it('a setting this version added since the last save is not a change', () => {
+    const old = setup(1)
+    delete (old.presets as Partial<typeof old.presets>).chancing
+    const saves = add([], old, 1)
+    expect(add(saves, setup(1), 2)).toBe(saves)
+  })
+
+  it('the oldest go when they take too much room, never the newest', () => {
+    const big = (n: number) => { const s = setup(n); s.presets.currency.items = Object.fromEntries(Array.from({ length: 6000 }, (_, i) => [`Item ${n} ${i}`, { price: i }])); return s }
+    let saves: SavePoint[] = []
+    for (let i = 1; i <= 6; i++) saves = add(saves, big(i), i)
+    expect(saves.length).toBeGreaterThan(1)
+    expect(saves.length).toBeLessThan(6)
+    expect(saves[0].ts).toBe(6)
+    expect(JSON.stringify(saves).length).toBeLessThanOrEqual(HISTORY_MAX_CHARS + 2)
+  })
+
+  it('a damaged one keeps the changes it can still give back', () => {
+    const [good, hurt, gone] = normalizeSaves([{ ts: 1, label: 'a', ...setup(1) }, { ts: 2, label: 'b', ...setup(1), rules: [{ id: 'x' }] }, { ts: 3, label: 'c', edits: [{}] }])
+    expect(isWhole(good)).toBe(true)
+    expect(hurt).toEqual({ ts: 2, label: 'b', edits: [] })
+    expect(gone).toBeUndefined()
   })
 })

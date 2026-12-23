@@ -3,7 +3,7 @@
 export type ScanLed = 'off' | 'on' | 'warn'
 
 export function scanState (running: boolean, paused: boolean): { word: 'Off' | 'Scanning' | 'Paused', led: ScanLed } {
-  // Paused for the map scan: main still counts it as running.
+  // Paused for another scan: main still counts it as running.
   if (paused) return { word: 'Paused', led: 'warn' }
   return running ? { word: 'Scanning', led: 'on' } : { word: 'Off', led: 'off' }
 }

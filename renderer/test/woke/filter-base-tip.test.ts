@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { baseTipRef } from '@/web/woke/loot-filter/base-tip'
+import { lootTipRef } from '@/web/woke/loot-filter/base-tip'
+import { UNIQUE_CLS } from '@/web/woke/loot-filter/unique-classes'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 
 const prices = [{ name: 'Debeon', chaos: 1, thin: false }, { name: 'Kingmaker', chaos: 91, thin: true }, { name: 'Unpriced', chaos: null, thin: false }]
+const item = (it: Partial<CurrencyItem>) => it as CurrencyItem
 
-describe('the tooltip for a base in the filter editor', () => {
+describe('the tooltip for an item in the filter editor', () => {
   it('lists the uniques on a base, best first, graded against the safety net', () => {
-    const ref = baseTipRef(() => prices, 50, 'uniques', 'Despot Axe')
+    const ref = lootTipRef(item({ name: 'Despot Axe', cls: UNIQUE_CLS }), () => prices, 50)
     expect(ref.name).toBe('Despot Axe')
     expect(ref.uniques?.().map(u => [u.name, u.grade, u.label])).toEqual([
       ['Kingmaker', 'high', 'worth it'],
@@ -14,14 +17,13 @@ describe('the tooltip for a base in the filter editor', () => {
     ])
   })
 
-  it('leaves other groups as the plain item', () => {
-    expect(baseTipRef(() => prices, 50, 'currency', 'Chaos Orb')).toEqual({ name: 'Chaos Orb' })
-    expect(baseTipRef(() => prices, 50, 'not a group', 'Chaos Orb')).toEqual({ name: 'Chaos Orb' })
+  it('leaves other items as the plain item', () => {
+    expect(lootTipRef(item({ name: 'Chaos Orb', cls: 'Stackable Currency' }), () => prices, 50)).toEqual({ name: 'Chaos Orb' })
   })
 
   it('reads prices only when asked, on hover', () => {
     let reads = 0
-    const ref = baseTipRef(() => { reads++; return prices }, 50, 'uniques', 'Despot Axe')
+    const ref = lootTipRef(item({ name: 'Despot Axe', cls: UNIQUE_CLS }), () => { reads++; return prices }, 50)
     expect(reads).toBe(0)
     ref.uniques?.()
     expect(reads).toBe(1)

@@ -1,6 +1,6 @@
-// The Prices tab's "valuable items your filter hides" list, and the dock card.
+// How prices are graded, what "Not for me" holds back, and the dock card.
 import { describe, it, expect } from 'vitest'
-import { gradeItems, healthKey, isDismissed, priceBar, priceGrade, showEffect, trashCount } from '@/web/woke/loot-filter/health'
+import { gradeItems, healthKey, isDismissed, priceGrade } from '@/web/woke/loot-filter/health'
 import { canTurnOff, markSeen, visibleNotices } from '@/web/woke/loot-filter/notices'
 import type { Notice } from '@/web/woke/loot-filter/notices'
 import { ECONOMY_GROUPS, priceBreakdown, priceLookup } from '@/web/woke/loot-filter/economy'
@@ -38,22 +38,13 @@ describe('price grades', () => {
     expect(priceGrade(3, 2)).toBe('high')
   })
 
-  it('sorts the best first, no price last, and counts the trash', () => {
+  it('sorts the best first, no price last', () => {
     const items = gradeItems([
       { name: 'Unpriced', chaos: null, thin: false },
       { name: 'Debeon', chaos: 1, thin: false },
       { name: 'Kingmaker', chaos: 91, thin: false }
     ], 20)
     expect(items.map(i => i.name)).toEqual(['Kingmaker', 'Debeon', 'Unpriced'])
-    expect(trashCount(items)).toBe(1)
-  })
-
-  it('draws bars that stay readable and in bounds', () => {
-    expect(priceBar(100, 100)).toBe(100)
-    expect(priceBar(1, 1000)).toBeGreaterThanOrEqual(4)
-    expect(priceBar(1, 1000)).toBeLessThan(priceBar(50, 1000))
-    expect(priceBar(null, 100)).toBe(0)
-    expect(priceBar(5, 0)).toBe(0)
   })
 })
 
@@ -80,18 +71,8 @@ describe('what a base can be', () => {
   })
 })
 
-describe('what Show it says, against what it does', () => {
-  const twoUniques = gradeItems([{ name: 'Kingmaker', chaos: 91, thin: false }, { name: "Debeon's Dirge", chaos: 1, thin: false }], 20)
-
-  it('names the base, the rarity, and the other uniques', () => {
-    const text = showEffect(verdict(), twoUniques).join(' ')
-    expect(text).toContain('every unique Despot Axe shows')
-    expect(text).toContain('Normal, magic and rare Despot Axe stay as they are')
-    expect(text).toContain('The other unique on this base shows too')
-    expect(text).toContain('undo')
-  })
-
-  it('does just that in the file', () => {
+describe('an item shown out of a hidden rule', () => {
+  it('shows its rarity only', () => {
     const doc = parseFilter(SOURCE)
     const b = doc.blocks[0]
     applyEdits(doc, [{ id: 1, kind: 'item', type: b.type!, tier: b.tier!, base: 'Despot Axe', visibility: 'Show', patch: SAFETY_LOOK, anchor: conditionSignature(b), pin: true }])
@@ -100,23 +81,6 @@ describe('what Show it says, against what it does', () => {
     expect(matchItem(out, { ...axe, rarity: 'Unique' }).visibility).toBe('Show')
     expect(matchItem(out, { ...axe, rarity: 'Unique' }).final?.block.type).toBe('woke->own')
     expect(matchItem(out, { ...axe, rarity: 'Rare' }).final?.block.type).toBe('gear')
-  })
-
-  it('a card has no others to mention, and no rarity', () => {
-    const block = parseFilter('Hide # $type->divination $tier->t4c\n\tClass == "Divination Cards"\n\tBaseType == "The Fishmonger"\n').blocks[0]
-    const text = showEffect(verdict({ group: cards, base: 'The Fishmonger', block }), gradeItems([{ name: 'The Fishmonger', chaos: 10, thin: false }], 20)).join(' ')
-    expect(text).toContain('The Fishmonger shows')
-    expect(text).not.toContain('other')
-    expect(text).not.toContain('Normal, magic')
-  })
-
-  it('says a rarity range as written, since the rule keeps it', () => {
-    const block = parseFilter('Hide # $type->x $tier->y\n\tRarity <= Rare\n\tBaseType == "A"\n').blocks[0]
-    expect(showEffect(verdict({ base: 'A', block }), [])[0]).toContain('every A of rarity <= Rare shows')
-  })
-
-  it('says bigger, not shown, for a small label', () => {
-    expect(showEffect(verdict({ state: 'small' }), twoUniques)[0]).toContain('font size 40')
   })
 })
 
@@ -150,8 +114,6 @@ describe('dock notices', () => {
   it('a warning about the filter not working can\'t be turned off', () => {
     expect(canTurnOff(wrong)).toBe(false)
     expect(canTurnOff(safety)).toBe(true)
-    // A new NeverSink version can be put off, not silenced for good.
-    expect(canTurnOff({ id: 'update', value: '8.21', text: '' })).toBe(false)
     expect(visibleNotices([wrong], { off: ['wrong'], seen: {} })).toEqual([wrong])
   })
 

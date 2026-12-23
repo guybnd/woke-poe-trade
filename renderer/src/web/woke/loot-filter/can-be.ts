@@ -1,7 +1,7 @@
 // What a unique base can be (Guy 2026-11-28, layout A 2026-11-30): every
 // unique on it with its chance, price and the step that price gets, and the
-// average the filter prices it by between them, at its price. One list for
-// the Alt+F card and the Loot tab's row panel.
+// average the filter prices it by between them, at its price. For
+// the Loot tab's row panel.
 import { DROP_WEIGHT } from './economy'
 import type { DropUnique } from './economy'
 import type { CStep } from './currency-settings'

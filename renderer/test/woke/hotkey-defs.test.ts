@@ -88,7 +88,7 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-search': ['hotkey'],
   'woke-lab': ['hotkeyOverlay', 'hotkeyExternal'],
   'woke-challenges': ['hotkey'],
-  'woke-map-mods': ['hotkey', 'regexHotkey', 'scanHotkey', 'scanRollHotkey'],
+  'woke-map-mods': ['hotkey', 'regexHotkey'],
   'woke-session-story': ['chipKey'],
   'woke-drop-counter': ['hotkey'],
   'woke-craft': ['hotkey'],
@@ -144,9 +144,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     })
 
     it('lists these in Settings, in this order', () => {
-      // Map scan's keys in PoE 2 are the gate's: they were listed there by mistake.
-      const lines = listedLines(g, everyKey()).filter(l => game === 'poe1' || !l.includes('woke-map-mods.scan'))
-      expect(lines).toMatchSnapshot()
+      expect(listedLines(g, everyKey())).toMatchSnapshot()
     })
 
     it('a key whose switch is off, or with nothing to do, is not registered', () => {
@@ -190,15 +188,6 @@ for (const game of ['poe1', 'poe2'] as const) {
       }
       expect(kept('Ctrl + D')).toBe(true)
       for (const key of ['Ctrl + Alt + D', 'Ctrl + Shift + D', 'Shift + D', 'Alt + D', 'F5']) expect(kept(key), key).toBeUndefined()
-    })
-
-    it('only the first Map mods window has the map scan keys', () => {
-      const c = everyKey()
-      const second = { ...base('woke-map-mods'), wmId: 90, hotkey: 'second.hotkey', scanHotkey: 'second.scan', scanRollHotkey: 'second.roll' }
-      c.widgets.push(second as never)
-      const isSecond = (k: string | null) => !!k?.startsWith('second.')
-      expect(g.registered(c).map(s => s.shortcut).filter(isSecond)).toEqual(['second.hotkey'])
-      expect(g.fields(c).map(g.fieldKey).filter(isSecond)).toEqual(['second.hotkey'])
     })
 
     // Listed keys == registered keys, Settings' switched-off rows aside.

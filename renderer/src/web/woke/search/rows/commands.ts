@@ -9,8 +9,6 @@ import { openDiscord, openReportDialog } from '../../app/report'
 import { RUN_TIMER_TYPE, hotkeyTarget as timerTarget } from '../../campaign/run-timer'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from '../../essence-scan/widget'
 import { LOOT_FILTER_TYPE, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from '../../loot-filter/widget'
-import { rollHotkeyTarget, scanHotkeyTarget } from '../../map-mods/scan'
-import { MAP_MODS_TYPE } from '../../map-mods/widget'
 import { isWidgetTypeOn } from '../../modules'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from '../../runeshape/widget'
 import { runUpdateCheck } from '../../settings/update-check'
@@ -33,15 +31,11 @@ export function windowCommands (widgets: readonly Widget[]): SearchCommand[] {
     if (w.wmType === LOOT_FILTER_TYPE && levelsOn(w as { ownBase?: boolean })) {
       add('Make the loot filter stricter', 'stricterHotkey', strictnessHotkeyTarget(w.wmId, 'stricter'))
       add('Make the loot filter looser', 'looserHotkey', strictnessHotkeyTarget(w.wmId, 'looser'))
-    } else if (w.wmType === MAP_MODS_TYPE && !isPoe2Data() && w.wmId === widgets.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId) {
-      // Map scan runs in the first Map mods window only.
-      add('Map scan on or off', 'scanHotkey', scanHotkeyTarget(w.wmId))
-      add('Map scan: rolling mode on or off', 'scanRollHotkey', rollHotkeyTarget(w.wmId))
     } else if (w.wmType === RUNESHAPE_SCAN_TYPE && isPoe2Data()) {
       add('Expedition mode on or off', 'hotkey', runeshapeHotkeyTarget(w.wmId, 'scan'))
       add('Read the screen once: rune chart or island', 'scanHotkey', runeshapeHotkeyTarget(w.wmId, 'read'))
       add('Expedition Solver: new run', 'resetHotkey', runeshapeHotkeyTarget(w.wmId, 'reset'))
-    } else if (w.wmType === ESSENCE_SCAN_TYPE) {
+    } else if (w.wmType === ESSENCE_SCAN_TYPE && !isPoe2Data()) {
       add('Essence scan on or off', 'hotkey', essenceHotkeyTarget(w.wmId))
       add('Read every essence once', 'onceHotkey', essenceOnceTarget(w.wmId))
     } else if (w.wmType === RUN_TIMER_TYPE) {

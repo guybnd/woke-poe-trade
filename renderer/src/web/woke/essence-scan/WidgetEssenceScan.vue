@@ -10,7 +10,7 @@
              "Auto in maps" chip, then the key and the click. -->
         <div v-else :class="$style.state" data-ess-state>
           <span :class="[$style.led, $style[state.led]]" />
-          <b :title="paused ? 'Paused while the map scan runs. It resumes when that stops.' : undefined">{{ state.word }}</b>
+          <b :title="paused ? 'Paused while another scan runs. It resumes when that stops.' : undefined">{{ state.word }}</b>
           <WChip v-if="!running && config.autoInMaps" title="Starts by itself when you enter a map">Auto in maps</WChip>
           <span :class="$style.how">
             <template v-if="running"><WKbd v-if="config.hotkey" :keys="config.hotkey" title="Stops the scan" /></template>
@@ -302,7 +302,7 @@ function startFromIcon () {
   if (!running.value) toggle().catch(() => {})
 }
 
-// Start in maps. Main decides: it never takes the screen from map scan, and
+// Start in maps. Main decides: it never takes the screen from another scan, and
 // does nothing with the game in the background or stops a scan you started.
 // Quiet on purpose: a failed start shows on the icon, never a panel over the
 // game, and is tried again in the next map.

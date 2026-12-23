@@ -9,7 +9,7 @@ import type { ItemFacts } from './item-facts'
 
 export type Tri = true | false | null
 
-export interface ConditionResult {
+interface ConditionResult {
   condition: FilterCondition
   result: Tri
 }

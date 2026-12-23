@@ -16,7 +16,7 @@
 - **Originator**, **Content mods** and **Corrupted** have no price: they start from a guess (**est.**), and you set the step or price.
 - A guess under the line never hides a map: it shows small in its colour from your tier.
 
-Unique and Valdo maps stay with Uniques and NeverSink." />
+Unique maps stay with Uniques, and Valdo maps always show." />
       <input type="range" min="1" max="17" step="1" :value="drag ?? c.mapFrom" :class="$style.range" aria-label="Show maps from tier"
         @input="drag = Number(($event.target as HTMLInputElement).value)"
         @change="c.mapFrom = Number(($event.target as HTMLInputElement).value); drag = null">
@@ -47,8 +47,8 @@ const note = computed(() => {
     if (from > 16) return 'Plain waystones hide. Corrupted 7-mod and enchanted ones still show.'
     return `Waystones under tier ${from} hide. Corrupted 7-mod and enchanted ones still show.`
   }
-  if (!c.value.on) return 'Off: NeverSink decides maps.'
-  if (from <= 1) return 'Every map shows, as NeverSink shows it.'
+  if (!c.value.on) return 'Off: the filter\'s plain map rules decide.'
+  if (from <= 1) return 'Every map shows.'
   // Past 16 (Guy 2026-11-28): every normal map hides.
   if (from > 16) return 'Every normal map hides. Special maps still show.'
   return `Normal maps under tier ${from} hide. Special maps still show.`

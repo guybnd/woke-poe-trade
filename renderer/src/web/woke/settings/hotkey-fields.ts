@@ -158,7 +158,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     if (spec) {
       // A tool this game doesn't have keeps its rows, as off; a tool it has
       // lists only the keys the game has.
-      const keys = isHiddenByGame(w.wmType) ? spec.keys : hotkeysHere(spec.keys, w, widgets, activeGame.value)
+      const keys = isHiddenByGame(w.wmType) ? spec.keys : hotkeysHere(spec.keys, activeGame.value)
       for (const d of keys) {
         out.push({
           id: `${w.wmId}-${d.prop}`,

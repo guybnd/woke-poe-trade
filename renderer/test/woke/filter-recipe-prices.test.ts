@@ -10,7 +10,7 @@ import { recipePicked, recipeStep, recipeWorth, setRecipeStep } from '@/web/woke
 import { scaled } from '@/web/woke/loot-filter/loot-strictness'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
-import { lootPresets, migratedPresets } from '@/web/woke/loot-filter/loot-presets'
+import { migratedPresets } from '@/web/woke/loot-filter/loot-presets'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
@@ -69,12 +69,6 @@ describe('recipe steps by price', () => {
     expect(tier(rare({ socketGroups: ['RG', 'GB', 'BR'] }))).toBe('s1')
     expect(tier({ ...rare({}), baseType: 'Divine Life Flask', itemClass: 'Life Flasks', rarity: 'Magic', quality: 20 } as ItemFacts)).toBe('s1')
     expect(doc.blocks.some(b => b.comment.endsWith('recipe: R-G-B linked'))).toBe(false)
-  })
-  it('R-G-B priced Off still stops NeverSink\'s chromatic rules in maps', () => {
-    const p = defaultPresets()
-    p.currency.on = true
-    expect(lootPresets(p, true, recipeStep(p.currency, 'rgb', lookup)).hideRgb.on).toBe(true)
-    expect(lootPresets(p, true, 1).hideRgb.on).toBe(false)
   })
   it('uses your own price on the reward, and hides on a step turned off there', () => {
     expect(recipeStep(on(c => { c.items['Jeweller\'s Orb'] = { price: 0.5 } }), 'six', lookup)).toBe(3)

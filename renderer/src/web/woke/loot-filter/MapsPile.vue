@@ -63,7 +63,7 @@ const drops = computed(() => {
   return (props.pile ?? mapPile)(seed.value).map(d => {
     const m = matchItem(doc, d.facts, { brief: true })
     const rule = m.final?.block
-    const by = !rule ? 'no rule matched' : rule.type?.startsWith('woke->') ? `decided by ${ruleLabel(rule.type, rule.tier)}` : `NeverSink: ${ruleLabel(rule.type, rule.tier)}`
+    const by = !rule ? 'no rule matched' : `decided by ${ruleLabel(rule.type, rule.tier)}`
     return {
       ...d,
       shown: m.visibility !== 'Hide',

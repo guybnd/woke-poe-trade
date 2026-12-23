@@ -253,7 +253,7 @@ export interface WeightSettings {
   v: number
 }
 
-export type BaseMode = 'always' | 'off'
+type BaseMode = 'always' | 'off'
 // The most a base's extra score can add or take.
 export const EXTRA_MAX = 99
 function extraPart (x: unknown): { extra?: Record<string, number> } {

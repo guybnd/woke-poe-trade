@@ -6,7 +6,7 @@ describe('what a write nobody asked for says', () => {
     expect(autoNote(['prices'])).toBe('Loot filter updated with new prices.')
     expect(autoNote(['net'])).toBe('Loot filter updated with a new safety net list.')
     expect(autoNote(['prices', 'update'])).toBe('Loot filter updated with new prices and an app update.')
-    expect(autoNote(['prices', 'net', 'cluster'])).toBe('Loot filter updated with new prices, a new safety net list and new cluster jewel prices.')
+    expect(autoNote(['prices', 'net', 'update'])).toBe('Loot filter updated with new prices, a new safety net list and an app update.')
   })
   it('says less when it does not know', () => {
     expect(autoNote([])).toBe('Loot filter updated.')

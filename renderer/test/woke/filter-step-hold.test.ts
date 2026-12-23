@@ -10,7 +10,8 @@ import { HOLD_MS, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from 
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
-import { neverSink } from '../helpers/neversink'
+import { ownBaseText } from '@/web/woke/loot-filter/own-base'
+import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 
 const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
 // One card (a PoE 1 item that doesn't stack in a pile of more than one).
@@ -152,22 +153,23 @@ describe('sticky steps', () => {
     expect(normalizeHold({ league: 1 })).toBeNull()
   })
 
-  it('runs in a real PoE 1 build and holds a card there', () => {
+  it('runs in a real PoE 1 build and holds a card there', async () => {
+    await loadOwnTables()
     const presets = normalizePresets({})
     presets.currency.on = true
     const prices = (chaos: number) => (_g: unknown, base: string) => base === 'The Apothecary' ? { chaos, thin: false } : base === 'Divine Orb' ? { chaos: 160, thin: false } : null
-    const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(neverSink('2-SEMI-STRICT'), {
+    const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(ownBaseText('2-SEMI-STRICT'), {
       presets,
       rules: [],
       edits: [],
       buildRules: {} as never,
       build: null,
-      moves: [],
       safetyNet: { on: false } as never,
-      prices: { lookup: prices(chaos), loot: prices(chaos), safety: null, breakdown: null },
+      prices: { lookup: prices(chaos), loot: prices(chaos), safety: null },
       dustList: null,
       heldBack: () => false,
       stackHeld: () => false,
+      own: ownTables.value,
       stepHold: { hold, league: 'Keepers', now }
     })
     const a = build(8, null, T0)

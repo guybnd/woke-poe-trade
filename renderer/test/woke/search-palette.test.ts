@@ -21,7 +21,7 @@ const QUERIES = [
   'aisling', 'viscera', 'flips', 'thread', 'unique boots', 'chase uniques', 'uniques lvl 30', 'boots under 1 div', 'crossbow bases', 'bow bases',
   'ring mods', 'crit bonus', 'onslaught', 'blind', 'bow skills', 'minion supports', 'trade ring 70 life 30 fire res', 'quality ring',
   'catalyst life', 'regex movement speed 25', 'dps 45-87 1.5', 'xp 92 t16', 'divine orb history', 'headhunter vs mageblood', 'quest book',
-  'baleful gem', 'update', 'bigger', 'discord', 'bug', 'loot filter', 'map scan', 'hotkey', 'overlay', 'chaos', 'orb', 'exalted orb', 'ghazzy',
+  'baleful gem', 'update', 'bigger', 'discord', 'bug', 'loot filter', 'hotkey', 'overlay', 'chaos', 'orb', 'exalted orb', 'ghazzy',
   'duelist passives', 'cluster', 'scarab', 'incubator', 'div', 'stacked deck', 'poe',
   "dictator's siege axe", 'dictators siege axe', 'dictator axe', 'dictator', 'hale sapphire ring of tzteosh', 'dictator siege axe max level 60',
   'trade ring 70 life max level 30', 'trade bow 300 dps 6 links'

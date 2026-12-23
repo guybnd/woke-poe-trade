@@ -60,9 +60,7 @@
       </template>
     </DockItem>
     <template v-if="mode === 'card'">
-      <ScoreCard v-if="sample && match && scoreView" :store="store" :config="config" :facts="sample" :match="match"
-        @close="close" @open-editor="openEditorFromCard" />
-      <SampleCard v-else-if="sample && match" :store="store" :config="config" :facts="sample" :match="match" :game-match="gameMatch" :area-level="effectiveAreaLevel"
+      <SampleCard v-if="sample && match" :store="store" :config="config" :facts="sample" :match="match" :game-match="gameMatch" :area-level="effectiveAreaLevel"
         @close="close" @open-editor="openEditorFromCard" @area-level="areaOverride = $event" />
       <WPanel v-else title="Filter rule for this item" icon="wisdom" width="24rem" :resizable="false">
         <template v-if="store.error.value" #banner>
@@ -86,7 +84,7 @@ export default { widget: widgetLootFilterSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, inject, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { beforeQuitSave } from '@/web/Config'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
@@ -163,7 +161,7 @@ const mode = ref<'card' | 'editor'>('editor')
 const sample = shallowRef<ItemFacts | null>(null)
 const samplePosition = shallowRef({ x: 1, y: 1 })
 const focus = shallowRef<{ type: string, tier: string, itemClass?: string } | null>(null)
-const openTab = shallowRef<{ tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' | 'preview' } | null>(null)
+const openTab = shallowRef<{ tab: 'prices' | 'currency' | 'changes' | 'weights' | 'preview' } | null>(null)
 const areaOverride = ref<number | null>(null)
 
 // The card shows alone, not with every open panel, and closes when you go back
@@ -180,12 +178,6 @@ watch(mode, (m) => {
 }, { flush: 'sync' })
 
 const effectiveAreaLevel = computed(() => areaOverride.value ?? store.areaLevel.value ?? props.config.fallbackAreaLevel)
-
-const ScoreCard = defineAsyncComponent(() => import('./ScoreCard.vue'))
-// Items Rare weights decide open the Score card (the rule card stays one key away).
-const nsView = ref(false)
-watch(sample, () => { nsView.value = false })
-const scoreView = computed(() => !nsView.value && match.value?.final?.block.type === WEIGHT_TYPE_ID)
 
 const match = computed(() => {
   const doc = store.doc.value
@@ -217,7 +209,7 @@ function ensureLoaded () {
 }
 // Never set up: read nothing until it's first used, so an overlay you haven't
 // touched stays quiet.
-if (props.config.sourceName || levelsOn(props.config) || props.config.wmWants === 'show') ensureLoaded()
+if (levelsOn(props.config) || props.config.wmWants === 'show') ensureLoaded()
 // Show me on a Loot tab section or item: open the editor there.
 const openEditor = () => { mode.value = 'editor'; ensureLoaded()?.catch(() => {}) }
 const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: 'woke->currency', tier } }
@@ -371,26 +363,24 @@ const ladderAt = computed(() => LEVEL_SHORT.map((_, level) => sortedLadder.value
   .filter(Boolean).join(', ')))
 const allNotes = computed<Notice[]>(() => {
   const out: Notice[] = []
-  // Price moves re-tier a filter file that isn't ours; ours prices on Loot.
-  const moves = props.config.ownBase ? store.reviewCount.value : store.plan.value?.moves.length ?? 0
-  const tabOf = (id: string) => priceNoticeTab(id, props.config.ownBase === true)
-  if (moves) out.push({ id: 'prices', value: moves, tab: tabOf('prices'), text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
+  const moves = store.reviewCount.value
+  if (moves) out.push({ id: 'prices', value: moves, tab: priceNoticeTab('prices'), text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
   // Only what the Prices list shows: small stacks the net catches aren't listed
   // there, and a note about them opened onto nothing.
   const caught = store.safetyCount.value - store.safetyStackCount.value
-  if (caught > 0) out.push({ id: 'safety', value: caught, tab: tabOf('safety'), text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
+  if (caught > 0) out.push({ id: 'safety', value: caught, tab: priceNoticeTab('safety'), text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
   if (store.netWithoutPrices.value && pricesSettled.value) {
     out.push({
       id: 'net-prices',
       value: store.safetyCount.value,
-      tab: tabOf('net-prices'),
+      tab: priceNoticeTab('net-prices'),
       text: store.safetyCount.value
         ? `No poe.ninja prices for this league yet. The safety net is using its last list of ${store.safetyCount.value}.`
         : 'No poe.ninja prices for this league yet, so the safety net is empty.'
     })
   } else if (store.pricesStale.value) {
     const hours = Math.round(store.priceAgeHours.value ?? 0)
-    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: tabOf('prices-old'), text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
+    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: priceNoticeTab('prices-old'), text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
@@ -400,7 +390,6 @@ const allNotes = computed<Notice[]>(() => {
   if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
   // Guy's pick N1: an update's changes wait for yours, until you save or undo.
   if (store.updateWaits.value) out.push({ id: 'update-waits', value: 1, passing: true, tab: 'changes', text: 'An update changed your filter. Save your changes to put it in game.' })
-  if (store.sourceChanged.value) out.push({ id: 'source-changed', value: 1, passing: true, tab: 'changes', text: 'The filter you started from has changed. Save to bring your copy up to date.' })
   return out
 })
 // Warnings' Got it lasts until a restart, so it isn't saved.
@@ -465,9 +454,9 @@ function switchBack () {
 }
 
 // One Strictness looser, in a file of its own (noapp.ts).
-async function exportNoApp (level?: number) {
+async function exportNoApp (level: number) {
   const got = await store.exportNoApp(level)
-  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ` (${RELOAD_STEPS} first: the game only sees new filters after that)` : ''}.`, { ms: 10000 })
+  if (got) toast(`Saved ${got.name}, ${LEVEL_NAMES[got.level]}. Pick it in game when you play without woke${got.created ? ` (${RELOAD_STEPS} first: the game only sees new filters after that)` : ''}.`, { ms: 10000 })
 }
 
 function gotIt () {
@@ -511,7 +500,7 @@ const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value)
   (dockNotes.value.length > 0 || (levelsOn(props.config) &&
     (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))))
 const dockBadge = computed(() => dockNotes.value.length || null)
-const dockTone = computed(() => dockNotes.value.some(n => n.warn) ? 'warn' : (dockNotes.value.some(n => n.id === 'update') ? 'accent' : undefined))
+const dockTone = computed(() => dockNotes.value.some(n => n.warn) ? 'warn' : undefined)
 
 // Say it briefly when the strictness changes.
 watch(() => props.config.neversink.level, (l, old) => {
@@ -559,10 +548,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
       ]
     : []),
   ...(store.doc.value
-    ? (props.config.ownBase ? copyChoices(props.config.neversink.level) : [{ level: -1, looser: 0 }]).map(c => ({
-        label: c.level < 0 ? 'Offline copy' : `Offline copy: ${choiceLabel(c, LEVEL_NAMES[c.level])}`,
+    ? copyChoices(props.config.neversink.level).map(c => ({
+        label: `Offline copy: ${choiceLabel(c, LEVEL_NAMES[c.level])}`,
         icon: 'fas fa-file-export',
-        action: () => { exportNoApp(c.level < 0 ? undefined : c.level).catch(() => {}) }
+        action: () => { exportNoApp(c.level).catch(() => {}) }
       }))
     : []),
   ...(dismissable.value.length

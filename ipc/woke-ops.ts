@@ -18,7 +18,7 @@ interface Op<A, R> { args: A, result: R }
 export interface ScanArea { x: number, y: number, width: number, height: number }
 
 type Ok = boolean
-type ScanStatus = { running: boolean, paused?: boolean, rolling?: boolean, auto?: boolean }
+type ScanStatus = { running: boolean, paused?: boolean, auto?: boolean }
 type PobArgs = { dir?: string, relPath: string }
 type FilterDir = { dir?: string }
 type DocKey = { collection: string, key: string }
@@ -186,7 +186,7 @@ export interface WokeOps {
 
   // Loot filter files and sounds
   'filter-list': Op<FilterDir, { dir: string, files: Json[] }>
-  'filter-read': Op<FilterDir & { name: string, online?: boolean }, { text: string, mtime: number }>
+  'filter-read': Op<FilterDir & { name: string }, { text: string, mtime: number }>
   'filter-write': Op<FilterDir & { name: string, text: string }, { path: string, created: boolean }>
   // The running game can't list this file yet; listed: it can now.
   'filter-unlisted': Op<FilterDir & { name: string, listed?: boolean }, { unlisted: boolean }>
@@ -253,13 +253,6 @@ export interface WokeOps {
   'ui-trace': Op<{ text: string }, Ok>
 
   // Screen readers
-  'map-scan-start': Op<NoArgs, ScanStatus>
-  'map-scan-stop': Op<NoArgs, ScanStatus>
-  'map-scan-reread': Op<NoArgs, { ok: true }>
-  'map-scan-status': Op<NoArgs, ScanStatus>
-  'map-scan-auto-start': Op<NoArgs, ScanStatus>
-  'map-scan-auto-stop': Op<NoArgs, ScanStatus>
-  'map-scan-roll': Op<NoArgs, { running: boolean, rolling: boolean }>
   'essence-scan-start': Op<NoArgs, ScanStatus>
   'essence-scan-stop': Op<NoArgs, ScanStatus>
   'essence-scan-reread': Op<NoArgs, { ok: true }>

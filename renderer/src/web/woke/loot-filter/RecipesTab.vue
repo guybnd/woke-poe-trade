@@ -42,9 +42,8 @@ const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>(
 const c = computed(() => props.config.presets.currency)
 const INFO = `Items worth vendoring for currency, shown in maps (area level 68+).
 - By price: the step the reward's price reaches, like that currency's own.
-- Pick a step to set it by hand. Off leaves the item to NeverSink.
-- R-G-B Off also stops NeverSink's chromatic rules in maps.
-- Equipment and NeverSink's valuable rules come first, so a recipe never makes a better item quieter.
+- Pick a step to set it by hand. Off leaves the item to the filter's plain rules.
+- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.
 - While levelling, the presets (6 sockets, vendor quality) still decide.`
 // One button per recipe (Guy's audit R1, 2026-11-29): By price, Off or a
 // step, drawn in that step's look; a click opens the list.
@@ -68,7 +67,7 @@ function chaosText (v: number): string {
   return formatPrice(v)
 }
 const note = computed(() => {
-  if (!c.value.on) return 'Off: presets and NeverSink decide recipe items.'
+  if (!c.value.on) return 'Off: presets and the filter\'s plain rules decide recipe items.'
   const on = rows.value.filter(r => r.step).length
   return `${on} of ${rows.value.length} recipes show in maps.`
 })

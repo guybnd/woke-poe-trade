@@ -6,8 +6,6 @@ import type { ChipOption } from './StateChip.vue'
 
 export const MODE_WORDS = { off: 'Always hide', auto: 'By price estimate', always: 'Always show' } as const
 // Each choice's icon (Guy 2026-11-29: icons everywhere).
-export const MODE_ICONS = { off: 'fas fa-eye-slash', auto: 'fas fa-coins', always: 'fas fa-eye' } as const
-
 export const SECTION_MODES: ChipOption[] = [
   { value: 'off', label: MODE_WORDS.off, desc: 'Hidden in maps (area level 68+).', dot: 'var(--w-down)', hollow: true, icon: 'fas fa-eye-slash' },
   { value: 'auto', label: MODE_WORDS.auto, desc: 'Its price × stack picks the step.', dot: 'var(--w-gold)', icon: 'fas fa-coins' },

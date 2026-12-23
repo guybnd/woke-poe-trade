@@ -56,12 +56,6 @@ export class OcrWorker {
     await this.api.loadModel(data, name)
   }
 
-  async scanMapTooltip (image: ImageData, opts: ScanOptions) {
-    await this.ready
-    return await this.api.scanMapTooltip(
-      Comlink.transfer(image, [image.data.buffer]), opts)
-  }
-
   async scanAreaModList (corner: ImageData, refH: number) {
     await this.ready
     return await this.api.scanAreaModList(Comlink.transfer(corner, [corner.data.buffer]), refH)

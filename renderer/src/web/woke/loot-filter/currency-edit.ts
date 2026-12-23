@@ -1,7 +1,8 @@
 // What the Loot tab, the Alt+F card and the Always on page write to the Loot
 // settings: each change is a new map in place of the old one, and a value back
 // at its default leaves no entry.
-import { sectionMode } from './loot-sections'
+import { NORMAL_MAP_CAT } from './map-classes'
+import { kindOf, sectionMode } from './loot-sections'
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import type { StylePatch } from './edits'
 
@@ -45,6 +46,23 @@ export function setStepLook (c: Has<'steps'>, step: number, p: StylePatch | null
 export function patchSectionLook (c: Has<'cats'>, cat: string, p: StylePatch | null) {
   c.cats = withKey(c.cats, cat, p && { ...c.cats[cat], ...p })
 }
+
+// Styles saved from the old Chase uniques and Special maps menus count as part
+// of the section's look: they keep working until the section is reset. The
+// maps style is one for every special map.
+const oldStyle = (cat: string) => cat === 'uniqchase' ? 'chaseLook' : kindOf(cat) === 'maps' && cat !== NORMAL_MAP_CAT ? 'mapLook' : null
+export function sectionLookSet (c: Pick<CurrencySettings, 'cats' | 'chaseLook' | 'mapLook'>, cat: string): boolean {
+  const old = oldStyle(cat)
+  return !!c.cats[cat] || (old != null && c[old] != null)
+}
+export function resetSectionLook (c: Pick<CurrencySettings, 'cats' | 'chaseLook' | 'mapLook'>, cat: string) {
+  patchSectionLook(c, cat, null)
+  const old = oldStyle(cat)
+  if (old) c[old] = undefined
+}
+// What a reset goes back to, for its hover.
+export const sectionBackTo = (c: Pick<CurrencySettings, 'mapLook'>, cat: string) =>
+  oldStyle(cat) === 'mapLook' && c.mapLook ? 'its own colours, and every special map to the tinted card' : 'its own colours'
 
 // An item's whole edit; an empty one is none.
 export function setItemEdit (c: Has<'items'>, name: string, e: ItemEdit | null) {

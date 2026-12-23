@@ -87,7 +87,7 @@ const lvOk = computed(() => lvConds(c.value) != null)
 const layerNote = computed(() => gate.value === 0
   ? 'Only with the Loot looks below maps.'
   : poe2 ? (layer.value ? 'On: in the campaign your build template decides weapons and armour.' : 'Off: every weapon and armour type shows in the campaign.')
-    : layer.value ? 'On: below maps these rules replace NeverSink\'s levelling rules.' : 'Off: prices and NeverSink\'s levelling rules decide below maps.')
+    : layer.value ? 'On: below maps these rules decide.' : 'Off: prices and the filter\'s plain rules decide below maps.')
 
 // "Also below maps" as an act timeline (Guy's pick B, 2026-11-28): one bar
 // per rule across Act 1 to maps, coloured by look; the details on hover.

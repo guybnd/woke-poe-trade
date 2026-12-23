@@ -1,15 +1,17 @@
 // The look strip: text size, background and colour strength for every rule,
 // written last over the whole filter (look.ts, compose.ts).
-import { describe, it, expect } from 'vitest'
+import { beforeAll, describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { LOOK_RULE_TYPE, applyLook, colourStrength, normalizeLook, ownActions, scaledFont } from '@/web/woke/loot-filter/look'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
-import { FILTERS, compose, dropLook, presets } from '../helpers/filter-guard'
+import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-settings'
+import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
+import { compose, dropLook, presets } from '../helpers/filter-guard'
+import { loadGameData } from '../helpers/game-data'
 
-const regular = FILTERS.find(f => f.name === '1-REGULAR')!.text
 const look = (patch: Partial<{ size: number, background: number, colour: number }>) => ({ on: true, size: 100, background: 100, colour: 100, ...patch })
 const block = (doc: FilterDoc, tier: string) => doc.blocks.find(b => b.tier === tier)!
 const arg = (doc: FilterDoc, tier: string, key: string) => block(doc, tier).actions.find(a => a.key === key)?.args
@@ -139,23 +141,36 @@ describe('the look pass', () => {
 })
 
 describe('through the save path', () => {
-  it('reaches NeverSink, presets and the safety net, and the file reads back the same', () => {
-    const s = { name: 'look', presets: presets({ look: look({ size: 80, background: 60, colour: 70 }), bigger: { on: true, size: 30 } }), netOn: true }
-    const doc = compose(regular, s).doc
+  beforeAll(async () => { await loadGameData(); await loadOwnTables() }, 600_000)
+
+  it('reaches every rule and the presets, and the file reads back the same', () => {
+    const s = { name: 'look', presets: presets({ look: look({ size: 80, background: 60, colour: 70 }), chaosRecipe: { on: true, slots: ['ring'] } }), netOn: true }
+    const doc = compose('1-REGULAR', s).doc
     const out = serializeFilter(doc)
     expect(serializeFilter(parseFilter(out))).toBe(out)
     expect(validateFilter(parseFilter(out)).map(p => p.message)).toEqual([])
-    for (const b of doc.blocks.filter(x => x.type === SAFETY_RULE_TYPE)) expect(b.unlooked, b.tier ?? '').toBeDefined()
-    // Bigger labels still holds for NeverSink's shown rules.
     const divine = dropLook(doc, { itemClass: 'Stackable Currency', baseType: 'Divine Orb', stackSize: 1 })
     expect(divine.shown && divine.sound && divine.beam).toBe(true)
-    expect(divine.font).toBeGreaterThanOrEqual(30)
+    // 45, at 80%.
+    expect(divine.font).toBe(36)
+    // The recipe's 36.
+    expect(dropLook(doc, { itemClass: 'Rings', baseType: 'Iron Ring', rarity: 'Rare', identified: false, itemLevel: 65, areaLevel: 65 })).toMatchObject({ rule: 'woke->preset/recipering', font: 29 })
+  })
+
+  // The net's rules are written before the look pass, each with its own style kept.
+  it('reaches the safety net\'s rules', () => {
+    const p = presets({ look: look({ size: 50 }) })
+    // Hidden by hand, and worth more than the net's line.
+    p.currency.items = { 'Divine Orb': { step: 0 } }
+    const net = compose('1-REGULAR', { name: 'net', presets: p, netOn: true }).doc.blocks.filter(b => b.type === SAFETY_RULE_TYPE)
+    expect(net.length).toBeGreaterThan(0)
+    for (const b of net) expect(b.unlooked, b.tier ?? '').toBeDefined()
   })
 
   it('a rule keeps its own style for the editors, so the strip never compounds', () => {
-    const doc = compose(regular, { name: 'a', presets: presets({ look: look({ size: 50 }) }) }).doc
-    const t1 = doc.blocks.find(b => b.type === 'currency' && b.tier === 't1exalted' && !b.disabled)!
-    expect(ownActions(t1).find(a => a.key === 'SetFontSize')?.args).toEqual(['45'])
-    expect(t1.actions.find(a => a.key === 'SetFontSize')?.args).toEqual(['23'])
+    const doc = compose('1-REGULAR', { name: 'a', presets: presets({ look: look({ size: 50 }) }) }).doc
+    const top = doc.blocks.find(b => b.type === CURRENCY_TYPE && b.tier === 's5' && !b.disabled)!
+    expect(ownActions(top).find(a => a.key === 'SetFontSize')?.args).toEqual(['45'])
+    expect(top.actions.find(a => a.key === 'SetFontSize')?.args).toEqual(['23'])
   })
 })

@@ -19,7 +19,7 @@ beforeAll(async () => { await loadGameData(); await loadOwnTables() }, 60000)
 const lookup: PriceLookup = (_g, base) => ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base] != null ? { chaos: ({ 'Divine Orb': 160, 'Chaos Orb': 1 } as Record<string, number>)[base], thin: false } : null
 const item = (f: Partial<ItemFacts>): ItemFacts => ({ name: f.baseType ?? '', areaLevel: 83, influences: [], explicitModNames: [], corrupted: false, foulborn: false, fractured: false, synthesised: false, mirrored: false, ...f } as ItemFacts)
 
-function compose (ownBase: boolean, catMode: Record<string, number> = {}) {
+function compose (catMode: Record<string, number> = {}) {
   const p = defaultPresets()
   p.currency.on = true
   Object.assign(p.currency.catMode, catMode)
@@ -32,14 +32,12 @@ function compose (ownBase: boolean, catMode: Record<string, number> = {}) {
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: false, minChaos: 20 },
-    prices: { lookup, safety: null, breakdown: null },
+    prices: { lookup, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
-    own: ownTables.value,
-    ownBase
+    own: ownTables.value
   }).doc
 }
 
@@ -57,16 +55,15 @@ describe('our own filter skeleton', () => {
     expect(parseFilter(ownBaseText(null)).strictness).toBe('2-SEMI-STRICT')
   })
 
-  it('holds no NeverSink rule, and keeps NeverSink\'s strictness', () => {
-    const doc = compose(true)
+  it('holds only our own rules, at the strictness given', () => {
+    const doc = compose()
     expect(doc.strictness).toBe('3-STRICT')
     expect(doc.blocks.filter(b => !b.type?.startsWith('woke->')).map(b => b.type)).toEqual([])
     expect(doc.blocks.some(b => b.type === CURRENCY_TYPE)).toBe(true)
-    expect(compose(false).blocks.some(b => !b.type?.startsWith('woke->'))).toBe(true)
   })
 
   it('our rules decide what they know; plain gear in maps hides; the rest shows pink', () => {
-    const doc = compose(true)
+    const doc = compose()
     const chaos = matchItem(doc, item({ baseType: 'Chaos Orb', itemClass: 'Stackable Currency', stackSize: 1 }))
     expect(chaos.final?.block.type).toBe(CURRENCY_TYPE)
     const plain = matchItem(doc, item({ baseType: 'Iron Hat', itemClass: 'Helmets', rarity: 'Normal', itemLevel: 83 }))
@@ -76,7 +73,7 @@ describe('our own filter skeleton', () => {
   })
 
   it('while levelling, gear and flasks no rule of ours shows hide, not pink', () => {
-    const doc = compose(true)
+    const doc = compose()
     const at = (f: Partial<ItemFacts>) => matchItem(doc, item({ areaLevel: 45, itemLevel: 45, ...f }))
     const oldHat = at({ baseType: 'Iron Hat', dropLevel: 1, itemClass: 'Helmets', rarity: 'Magic' })
     expect([oldHat.final?.block.tier, oldHat.visibility]).toEqual(['plaingear', 'Hide'])
@@ -98,17 +95,17 @@ describe('our own filter skeleton', () => {
 
   it('with the levelling rules off or from the hideout, plain gear in the acts still shows', () => {
     const hat = (doc: ReturnType<typeof compose>, areaLevel: number) => matchItem(doc, item({ baseType: 'Iron Hat', dropLevel: 1, itemClass: 'Helmets', rarity: 'Normal', areaLevel, itemLevel: areaLevel }))
-    const off = compose(true, { lvon: 0 })
+    const off = compose({ lvon: 0 })
     expect(hat(off, 45).visibility).toBe('Show')
     expect(hat(off, 70).visibility).toBe('Hide')
-    const maps = compose(true, { lvgate: 0 })
+    const maps = compose({ lvgate: 0 })
     expect(hat(maps, 45).visibility).toBe('Show')
-    const hideout = compose(true, { lvgate: 1 })
+    const hideout = compose({ lvgate: 1 })
     expect(hat(hideout, 45).visibility).toBe('Show')
     expect(hat(hideout, 62).visibility).toBe('Hide')
-    expect(hat(compose(true), 45).visibility).toBe('Hide')
+    expect(hat(compose(), 45).visibility).toBe('Hide')
     // A hideout (area level 1, no levelling floor) hides it too, not the pink unknown look.
-    expect(hat(compose(true), 1).visibility).toBe('Hide')
+    expect(hat(compose(), 1).visibility).toBe('Hide')
   })
   it('6-linked uniques green, 5-linked cyan (Guy 2026-11-29)', () => {
     const look = (tier: string) => Object.fromEntries(ownUniqueSpecials().find(b => b.tier === tier)!.actions.map(a => [a.key, a.args.join(' ')]))

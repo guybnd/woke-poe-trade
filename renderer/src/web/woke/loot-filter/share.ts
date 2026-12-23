@@ -1,6 +1,7 @@
 // Your changes as a code to paste to a friend (or yourself on another PC):
-// edits, own rules, presets and locked price tiers, compressed. Folders,
-// hotkeys and the NeverSink download setting stay out of it.
+// edits, own rules and presets, compressed. Folders and hotkeys stay out of
+// it. (Older codes also hold `locks`, the locked price tiers of a filter file:
+// left out when read.)
 import { isPatch, isValidEdit } from './edits'
 import type { FilterEdit } from './edits'
 import type { OwnRule } from './rules'
@@ -22,14 +23,12 @@ export interface SharedChanges {
   edits: FilterEdit[]
   rules: OwnRule[]
   presets: Presets
-  locks: string[]
-  // The parts this code holds (share-parts.ts); unset: all of them (codes
-  // from before parts, and whole profiles).
+  // The parts an older code holds (share-parts.ts); unset: the whole filter.
   parts?: SharePart[]
   // The profile it came from, as the name for a new one.
   name?: string
-  // Each item setting's Loot section as the sharer's filter had it, so the
-  // pages split the same way whatever prices the importer has loaded.
+  // In those older codes: each item setting's Loot section as the sharer's
+  // filter had it, so the parts split the same way whatever prices you have.
   itemCats?: Record<string, string>
 }
 
@@ -168,8 +167,7 @@ export async function decodeChanges (code: string): Promise<SharedChanges> {
   }
   const edits = Array.isArray(raw.edits) ? raw.edits.filter(isEdit) : []
   const rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule) : []
-  const locks = Array.isArray(raw.locks) ? raw.locks.filter((x): x is string => typeof x === 'string') : []
-  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>, { restored: true }), locks }
+  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>, { restored: true }) }
   if (Array.isArray(raw.parts)) out.parts = [...new Set(raw.parts.filter(isSharePart))]
   if (raw.itemCats && typeof raw.itemCats === 'object') {
     const cats: Record<string, string> = {}
@@ -215,6 +213,5 @@ export function describeShared (c: SharedChanges): string {
   const chancingSet = (p: { on: boolean, div?: number }) => !p.on || p.div !== CHANCING_DIV
   const presets = Object.entries(c.presets).filter(([k, p]) => k !== 'look' && k !== 'clusterPrices' && (k === 'chancing' ? chancingSet(p) : p.on)).length
   if (presets) parts.push(`${presets} preset${presets === 1 ? '' : 's'}`)
-  if (c.locks.length) parts.push(`${c.locks.length} locked price tier${c.locks.length === 1 ? '' : 's'}`)
   return parts.join(', ') || 'nothing'
 }

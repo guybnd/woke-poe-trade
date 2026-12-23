@@ -1,8 +1,8 @@
-// Map scan mode, worker side: finds the hovered item's tooltip in a game
-// screenshot by its blue modifier text, and when it changed, cuts it into one
-// enlarged image per text line. Main OCRs those lines across a pool of
-// workers (ocrLine below), which is much faster and more accurate than
-// reading the whole tooltip as one block.
+// Tooltip reading, worker side, shared by the scans: finds the hovered
+// tooltip in a game screenshot by its blue modifier text, and when it changed,
+// cuts it into one enlarged image per text line. Each line is OCR'd on its own
+// (ocrLine below), which is much more accurate than the whole tooltip as one
+// block.
 // Runs in the vision worker (needs opencv + tesseract from ../vision).
 import * as Bindings from '../vision/wasm-bindings'
 import { cv, tessApi } from '../vision/wasm-bindings'
@@ -33,7 +33,7 @@ export interface ScanOptions {
   originY?: number
   // Game window height, when the image is a crop shorter than the window.
   refHeight?: number
-  // Search the whole image, not a band around the cursor (locked rolling).
+  // Search the whole image, not a band around the cursor (the OCR bench).
   whole?: boolean
   // OCR only when this frame's signature equals `stableSig` (unchanged for
   // two frames, so not mid-animation) and differs from `lastReadSig`.
@@ -55,7 +55,7 @@ export interface ScanResult {
   // Null when no tooltip-like blue text is near the cursor.
   sig: string | null
   lines?: string[]
-  // Map scan: the tooltip's text lines, for main to OCR in parallel.
+  // The tooltip's text lines, for main to OCR.
   lineImages?: LineImage[]
   // Where each line image was cut from (image pixels), for the OCR bench.
   lineRects?: Array<{ x: number, y: number, width: number, height: number }>
