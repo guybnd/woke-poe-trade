@@ -1,6 +1,6 @@
 <template>
   <div :class="$style.strip">
-    <div :class="$style.controls">
+    <div :class="$style.controls" data-layout-ok-rules="row-wrap" data-layout-ok="the sliders wrap to a second line in a narrow editor (flex-wrap)">
       <span :class="$style.title">Look</span>
       <label v-for="c in CONTROLS" :key="c.key" :class="$style.ctl" :title="c.title">
         <span>{{ c.label }}</span>

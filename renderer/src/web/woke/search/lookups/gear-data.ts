@@ -11,13 +11,14 @@ import { loadCraftModFile } from '../../craft/pool'
 import type { CraftGame, CraftModFile } from '../../craft/pool'
 import { poe1StatsOf, poe2StatsOf } from '../../craft/setup'
 import type { StatsOf } from '../../craft/setup'
+import type { TipUnique } from '../../ui/tooltip/tip-content'
 
 export interface GearData {
   game: CraftGame
   mods: CraftModFile
   stats: StatsOf
   // A unique's required level, when the data says (PoE 2: the wiki pack;
-  // PoE 1: its base's level, from `stats`).
+  // PoE 1: the tooltip's, the lowest of its versions).
   uniqueLevel: (name: string) => number | undefined
   // A base's required level (PoE 2's base-drops reqs; PoE 1 the tooltip's).
   baseLevel: (name: string) => number | undefined
@@ -35,6 +36,14 @@ const json = async (file: string) => {
   return await r.json()
 }
 
+/** PoE 1: a unique's own required level, the lowest when its versions differ. */
+export function poe1UniqueLevels (uniques: Record<string, Pick<TipUnique, 'v'>>): (name: string) => number | undefined {
+  return n => {
+    const levels = Object.hasOwn(uniques, n) ? uniques[n].v.flatMap(v => v.l ?? []) : []
+    return levels.length ? Math.min(...levels) : undefined
+  }
+}
+
 async function load (game: CraftGame): Promise<GearData> {
   const mods = await loadCraftModFile(game)
   if (game === 'poe2') {
@@ -49,9 +58,9 @@ async function load (game: CraftGame): Promise<GearData> {
       baseLevel: n => Object.hasOwn(reqs, n) ? reqs[n][0] : undefined
     }
   }
-  const [bases, extras] = await Promise.all([json('tips/bases.json'), json('tips/base-extras.json')])
+  const [bases, extras, uniques] = await Promise.all([json('tips/bases.json'), json('tips/base-extras.json'), import('../../ui/tooltip/item-tip').then(m => m.loadTipUniques()).catch(() => null)])
   const stats = poe1StatsOf(bases, extras)
-  return { game, mods, stats, uniqueLevel: () => undefined, baseLevel: n => stats(n)?.level }
+  return { game, mods, stats, uniqueLevel: poe1UniqueLevels(uniques ?? {}), baseLevel: n => stats(n)?.level }
 }
 
 /** The loaded facts, or null while they load (asking starts the load). */

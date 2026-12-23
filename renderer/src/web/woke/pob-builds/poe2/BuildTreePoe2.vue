@@ -96,7 +96,8 @@ import type { CacheBox } from './tree-paint'
 import { oldTreeNote } from './old-tree'
 import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedBySet, weaponSetText as setText, weaponSetsIn } from './weapon-sets'
 
-// `className`: the build's class (PoB's), for its picture in the middle.
+// `className`: the build's class (PoB's), for its own passives and its picture
+// in the middle.
 const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, className?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -106,7 +107,9 @@ const shown = computed(() => trees.value[at.value] ?? trees.value[trees.value.le
 // The tree before this one, to show what it adds: `from` names it, else the one before.
 const previous = computed(() => {
   if (props.from) return trees.value.find(t => t.title === props.from && t !== shown.value) ?? null
-  return at.value > 0 ? trees.value[at.value - 1] : null
+  // `shown` falls back to the last tree when saving in PoB dropped sets.
+  const cur = Math.min(at.value, trees.value.length - 1)
+  return cur > 0 ? trees.value[cur - 1] : null
 })
 watch(() => props.start, (s) => {
   const i = trees.value.findIndex(t => t.title === s.title)
@@ -125,7 +128,7 @@ loadPoe2TreeArt().then(a => { art.value = a }, () => {})
 // This tree's nodes as the tool reads them, the build's ascendancy moved to
 // the middle of the tree (where the game shows it) and the rest left out.
 const ascendancy = computed(() => data.value && shown.value ? ascendancyIn(data.value, shown.value) : null)
-const tree = computed<Map<number, TreeNode> | null>(() => data.value ? placedNodes(data.value, ascendancy.value) : null)
+const tree = computed<Map<number, TreeNode> | null>(() => data.value ? placedNodes(data.value, ascendancy.value, props.className) : null)
 // The ascendancy's art shrinks as its layout does.
 const ascScale = computed(() => data.value ? ascendancyScale(data.value, ascendancy.value) : 1)
 const nodeOf = computed(() => {

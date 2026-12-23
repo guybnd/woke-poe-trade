@@ -42,7 +42,6 @@ export interface AddEntry {
   // Lower case ref and the stat's other wordings, to match typed words against.
   hay: string
   ids: Partial<Record<AddedModKind, string[]>>
-  inverted: boolean
 }
 
 export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'): AddEntry[] {
@@ -60,8 +59,6 @@ export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'):
     // A ref can be listed twice (stat groups): one entry, the first id per kind.
     const had = byRef.get(stat.ref)
     if (had) {
-      // Only ids searched the same way round.
-      if (had.inverted !== Boolean(stat.trade.inverted)) continue
       for (const k of Object.keys(ids) as AddedModKind[]) had.ids[k] ??= ids[k]
       continue
     }
@@ -69,8 +66,7 @@ export function buildAddIndex (stats: Iterable<Stat>, scope: AddScope = 'item'):
     byRef.set(stat.ref, {
       ref: stat.ref,
       hay: Array.from(new Set(words)).join('\n').toLowerCase(),
-      ids,
-      inverted: Boolean(stat.trade.inverted)
+      ids
     })
   }
   return Array.from(byRef.values())
@@ -152,7 +148,7 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
 function runeHits (index: readonly AddEntry[], ws: string[], runes: readonly RuneLine[]): AddHit[] {
   if (!runes.length) return []
   const byRef = new Map<string, AddEntry>()
-  for (const e of index) if (e.ids.rune && !e.inverted) byRef.set(e.ref, e)
+  for (const e of index) if (e.ids.rune) byRef.set(e.ref, e)
   const out: AddHit[] = []
   for (const r of runes) {
     const name = r.rune.toLowerCase()
@@ -190,16 +186,17 @@ export function idsForItem (entry: AddEntry, kind: AddedModKind, group: StatOrGr
   let at = test.findIndex(t => t !== null && testItemCategory(category ?? null, t))
   if (at === -1) at = test.indexOf(null)
   const stat = group.stats[at]
-  if (!stat || stat.ref !== entry.ref || Boolean(stat.trade.inverted) !== entry.inverted) return own
+  if (!stat || stat.ref !== entry.ref) return own
   return stat.trade.ids[kind]?.length ? stat.trade.ids[kind] : own
 }
 
+// The ref is the trade site's own wording, and the site stores a number the way
+// that wording shows it, so what the player types is sent as typed: no flip.
 export function addedModFrom (entry: AddEntry, kind: AddedModKind, pick?: { group: StatOrGroup | undefined, category: ItemCategory | undefined }): AddedMod {
   return {
     statRef: entry.ref,
     kind,
     tradeId: pick ? idsForItem(entry, kind, pick.group, pick.category) : entry.ids[kind]!,
-    tradeInvert: entry.inverted || undefined,
     min: '',
     max: '',
     disabled: false

@@ -123,11 +123,13 @@ export function glideFold (head: Element, click?: Event) {
 // a second click mid-glide takes over without keeping the clip for good.
 const gliding = new WeakMap<HTMLElement, { overflow: string, run: Animation }>()
 function glideHeight (el: HTMLElement, from: number, to: number) {
+  // Measured in screen px, set in the box's own: the panel's zoom scales it again.
+  const z = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
   const was = gliding.get(el)
   const overflow = was ? was.overflow : el.style.overflow
   if (was) { was.run.onfinish = null; was.run.oncancel = null; was.run.cancel() }
   el.style.overflow = 'clip'
-  const run = el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: FOLD_MS, easing: EASE })
+  const run = el.animate([{ height: `${from / z}px` }, { height: `${to / z}px` }], { duration: FOLD_MS, easing: EASE })
   gliding.set(el, { overflow, run })
   const done = () => {
     if (gliding.get(el)?.run !== run) return

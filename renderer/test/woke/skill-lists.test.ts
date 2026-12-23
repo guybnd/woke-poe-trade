@@ -26,6 +26,11 @@ describe('PoE 2 skill lists', () => {
     expect(p2('skills for quarterstaff', ctx)[0].name).toBe('Quarterstaff skills')
     expect(names('mace skills').length).toBeGreaterThan(0)
   })
+  it('"staff skills" means the quarterstaff\'s: no skill needs a staff', () => {
+    for (const q of ['staff skills', 'staff gems', 'skills for staves']) expect([q, p2(q, ctx)[0]?.name]).toEqual([q, 'Quarterstaff skills'])
+    expect(names('staff skills')).toEqual(names('quarterstaff skills'))
+    expect(p1('staff skills', ctx)).toEqual([])
+  })
   it('a tag: "grenade skills", "minion supports"', () => {
     expect(names('grenade skills')).toContain('Explosive Grenade')
     expect(p2('minion supports', ctx)[0].name).toBe('Minion supports')
@@ -46,5 +51,29 @@ describe('PoE 1 skill lists', () => {
   it('"totem spells" and "aura gems"', () => {
     expect(p1('totem spells', ctx)[0].name).toBe('Totem spells')
     expect(names('aura gems', p1)).toContain('Grace')
+  })
+})
+
+describe('trap gems, and supports for a weapon', () => {
+  it('PoE 1: Trap is a gem tag: "trap skills", "trap gems" and "trap supports" answer', () => {
+    expect(p1('trap skills', ctx)[0].name).toBe('Trap skills')
+    expect(names('trap skills', p1)).toContain('Fire Trap')
+    expect(names('trap gems', p1)).toEqual(names('trap skills', p1))
+    expect(names('trap supports', p1)).toContain('Trap and Mine Damage Support')
+  })
+  it('PoE 2: "trap skills" goes by the Trap weapon', () => {
+    expect(names('trap skills')).toContain('Fire Trap')
+  })
+  it('"bow supports" and "trap supports" list supports, never skills', () => {
+    const p1support = new Set(poe1Skills(read('tips/gems.json')).filter(s => s.support).map(s => s.name))
+    const p2support = new Set(poe2Skills(read('poe2/item-text.json').gems, {}).filter(s => s.support).map(s => s.name))
+    const bow = names('bow supports', p1)
+    const trap = names('trap supports')
+    expect(p1('bow supports', ctx)[0].name).toBe('Bow supports')
+    expect(bow.length).toBeGreaterThan(0)
+    expect(bow.filter(n => !p1support.has(n))).toEqual([])
+    expect(trap.length).toBeGreaterThan(0)
+    expect(trap.filter(n => !p2support.has(n))).toEqual([])
+    expect(p2('crossbow supports', ctx)).toEqual([])
   })
 })

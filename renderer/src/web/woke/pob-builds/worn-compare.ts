@@ -2,11 +2,11 @@
 // read), for the item tooltip on the build window's Gear tab.
 import { parseClipboard } from '@/parser'
 import type { ParsedItem } from '@/parser'
-import { ItemCategory, WEAPONE_TWO_HANDED_MELEE } from '@/parser/meta'
 import { personalOn } from '../personal'
 import { character } from './character'
 import { pobItemText } from './item-text'
 import { slotLabel } from './build-model'
+import { bothHandsTitle, fillsBothHands, pobCategory, NEEDS_ONE_HANDED } from './two-handed'
 import { swapCheck } from './swap-check'
 import type { SwapResult } from './swap-check'
 import type { PobItem } from './widget'
@@ -16,9 +16,6 @@ export interface WornCompare { title: string, source?: string, result: SwapResul
 
 const sameName = (a: PobItem, b: PobItem) => a.name.trim().toLowerCase() === b.name.trim().toLowerCase()
 const group = (slot: string) => /^Ring/.test(slot) ? 'ring' : /^Flask/.test(slot) ? 'flask' : null
-// Weapons that fill both hands. PoE 2's crossbows and traps aren't melee, so
-// they're not in WEAPONE_TWO_HANDED_MELEE; neither takes a quiver.
-const TWO_HANDED = new Set<ItemCategory>([...WEAPONE_TWO_HANDED_MELEE, ItemCategory.Crossbow, ItemCategory.Trap])
 // From the build item's side: the swap that loses least comes first.
 const RANK: Record<SwapResult['verdict'], number> = { better: 0, same: 1, mixed: 2, worse: 3 }
 
@@ -54,10 +51,7 @@ export function wornCompare (slot: string, buildItem: PobItem): WornCompare | nu
     // An off-hand next to a two-handed weapon (or a bow, for a quiver) can't just be added.
     if (slot === 'Weapon 2') {
       const main = s.gear.find(x => x.slot === 'Weapon 1')?.item
-      const cat = main ? parsed(main)?.category : undefined
-      if (cat && (TWO_HANDED.has(cat) || (cat === ItemCategory.Bow && theirs.category !== ItemCategory.Quiver))) {
-        return note(`You hold ${main!.name || main!.base} in both hands`, source, 'mixed', 'This needs a one-handed weapon in your main hand.')
-      }
+      if (main && fillsBothHands(pobCategory(main), theirs.category)) return note(bothHandsTitle(main), source, 'mixed', NEEDS_ONE_HANDED)
     }
     return note(`Your ${slotLabel(slot).toLowerCase()} slot is empty`, source, 'better', 'You wear nothing there.')
   }
