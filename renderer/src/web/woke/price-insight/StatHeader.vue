@@ -18,8 +18,8 @@
           <span :class="$style.v">{{ c.text }}</span><span :class="$style.side">
             <span :class="$style.k">{{ c.label }}</span>
             <span v-if="searchText(c)" :class="$style.ge" data-search-min>{{ searchText(c) }}</span>
-            <!-- Its room, kept while unpicked: a pick never moves the tiles or the list. -->
-            <span v-else-if="c.filter && isHeaderFilter(c.filter)" :class="[$style.ge, $style.room]" aria-hidden="true">≥{{ c.text }}</span>
+            <!-- Its room, always kept: a pick or a new number never moves the tiles or the list. -->
+            <span v-if="c.filter && isHeaderFilter(c.filter)" :class="[$style.ge, $style.room]" aria-hidden="true">≥{{ c.text }}</span>
           </span>
           <span v-if="c.fill != null && !c.fixed" :class="$style.track" data-track>
             <b :style="barStyle(c)" />
@@ -76,6 +76,11 @@ const chipNot = (c: ItemChip) => Boolean(c.filter.not && !c.filter.disabled)
 /** An unpicked skill has its gem tooltip instead. */
 const chipOpens = (c: ItemChip) => chipOn(c) || !c.itemTip
 const minAt = (c: HeaderCell) => minMark(c)
+
+// Turned on from the row menu, a number that can't roll still searches at least this item's.
+watch(() => [...cells.value.values()].filter(c => c.fixed && isOn(c)).map(c => c.filter!), (now, was) => {
+  for (const f of now) if (!was.includes(f)) pickFixed(f)
+})
 
 const pop = useHeaderPop()
 watch(() => props.item, () => { pop.close() })
@@ -166,7 +171,8 @@ function onUp () {
   // Dragging a number leaves its box without focus: that isn't typing.
   pop.hold('typing', pressed?.tagName === 'INPUT' && document.activeElement === pressed)
   pressed = null
-  if (!root.value?.matches(':hover')) pop.leave()
+  if (root.value?.matches(':hover')) pop.stay()
+  else pop.leave()
 }
 function onType (e: KeyboardEvent) {
   if ((e.target as HTMLElement).tagName === 'INPUT') pop.hold('typing', true)
@@ -187,7 +193,7 @@ onUnmounted(() => {
 
 /** The keyboard's way into the open row, which comes after every tile. */
 function onDown (e: KeyboardEvent) {
-  if (inPop(e) || pop.key.value == null) return
+  if (inPop(e) || pop.key.value == null || keyAt(e) !== pop.key.value) return
   const box = root.value?.querySelector<HTMLElement>('[data-tile-pop] input')
   if (!box) return
   e.preventDefault()
@@ -267,8 +273,8 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   flex: 1 1 auto;
   align-items: center;
   gap: 5px;
-  min-height: calc(34px * var(--w-text-scale, 1));
-  padding: 2px 7px 5px;
+  min-height: calc(35px * var(--w-text-scale, 1));
+  padding: 1px 7px 5px;
   border: 1px solid var(--w-chip-line);
   border-radius: var(--w-r-sm, 2px);
   background: rgba(255, 255, 255, .025);
@@ -297,8 +303,10 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 /* The label, with the least it searches under it. */
 .side { display: flex; flex-direction: column; }
 .side > * { line-height: 1.05; }
-.side > .room { height: 0; visibility: hidden; }
+.side > .room { width: auto; height: 0; visibility: hidden; }
 .ge {
+  width: 0;
+  min-width: 100%;
   font: 500 var(--w-fs-xs) var(--w-num);
   font-variant-numeric: tabular-nums;
   color: var(--w-gold-hi);

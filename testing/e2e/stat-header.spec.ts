@@ -237,6 +237,12 @@ for (const c of [
     for (let n = await off.count(); n > 0; n--) await off.first().click()
     await expect(off).toHaveCount(0)
     expect((await head.boundingBox())!.height).toBe(tall)
+    // Nor when a tile searches a range, which reads longer than its min.
+    await tile.hover()
+    await settle(page)
+    await pop.getByText('Near', { exact: true }).click()
+    await expect(tile.locator('[data-search-min]')).toContainText('–')
+    expect((await head.boundingBox())!.height).toBe(tall)
 
     await other.click({ modifiers: ['Control'] })
     await expect(other).toHaveAttribute('aria-pressed', 'true')
@@ -247,6 +253,19 @@ for (const c of [
     expect(overlay.errors).toEqual([])
   })
 }
+
+test('poe1: a number that never rolls, searched from the row menu, asks for at least this one', async ({ overlay }) => {
+  await overlay.boot({ patch: poe })
+  await overlay.copyItem('items/unique-kaoms-heart.txt')
+  const page = overlay.page
+  const tile = page.locator('#price-window [data-stat-header] [data-cell="armour"]')
+  await expect(tile).toHaveAttribute('aria-pressed', 'false')
+  await tile.click({ button: 'right' })
+  await page.getByText('Search only this', { exact: true }).click()
+  await expect(tile).toHaveAttribute('aria-pressed', 'true')
+  await expect(tile.locator('[data-search-min]')).toHaveText(/^≥\d+$/)
+  expect(overlay.errors).toEqual([])
+})
 
 test('poe2: rune and skill tiles say their words on hover', async ({ overlay }) => {
   await routePoe2(overlay)
