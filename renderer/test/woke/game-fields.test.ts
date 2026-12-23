@@ -3,9 +3,23 @@
 // in the config as it is saved.
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
-import { POB_GAME_FIELDS, swapGameFields, swapPobGameFields } from '@/web/woke/pob-builds/game-fields'
-import { LOOT_GAME_FIELDS, freshLootFields, swapLootFilterGameFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
+import { swapGameFields, swapPobGameFields } from '@/web/woke/pob-builds/game-fields'
+import { freshLootFields, swapLootFilterGameFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
 import type { Game } from '@/web/woke/game-profile'
+
+// Written out here on purpose: a name dropped from the tool's own list would leak
+// that setting from one game into the other.
+const POB = [
+  'buildsDir', 'pobExe', 'pinned', 'activeBuild', 'followChars', 'followOff', 'loadouts',
+  'unlinkedSets', 'tradeFolders', 'buildOrder', 'sortBy', 'folders', 'folderOrder', 'closedFolders', 'myNotes'
+]
+const LOOT = [
+  'folder', 'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion', 'fallbackAreaLevel',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedLootSig', 'savedDefaultsSig', 'savedUserSig', 'savedPricesAt', 'savedPricesLeague',
+  'noApp', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'priceTiers', 'safetyNet', 'history',
+  'neversink', 'ownBase', 'ownBaseSavePending', 'strictAuto', 'rules', 'presets', 'healthDismissed', 'netDismissed',
+  'ruleNav', 'timeline', 'noticesOff', 'noticesSeen', 'profiles', 'activeProfile', 'lastProfileId', 'lootFresh'
+]
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = Record<string, any>
@@ -13,7 +27,7 @@ const TOOLS: Array<{ name: string, wmType: string, fields: readonly string[], sw
   {
     name: 'PoB builds',
     wmType: 'woke-pob-builds',
-    fields: POB_GAME_FIELDS,
+    fields: POB,
     swap: (w, game) => swapGameFields(w as never, game),
     all: (w, game) => swapPobGameFields(w as never, game),
     fresh: { buildsDir: '', pobExe: '', pinned: [], activeBuild: null, followChars: {}, followOff: [], loadouts: {} }
@@ -21,7 +35,7 @@ const TOOLS: Array<{ name: string, wmType: string, fields: readonly string[], sw
   {
     name: 'Loot filter',
     wmType: 'woke-loot-filter',
-    fields: LOOT_GAME_FIELDS,
+    fields: LOOT,
     swap: (w, game) => swapLootGameFields(w as never, game),
     all: (w, game) => swapLootFilterGameFields(w as never, game),
     fresh: freshLootFields()

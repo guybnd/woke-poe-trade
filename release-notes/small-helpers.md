@@ -1,1 +1,2 @@
 - Path of Building builds: a relic (foil) unique in a build's next step now has the unique colour, and hovering a gem on the PoE 1 Character tab shows the game's gem tooltip.
+- Path of Building builds: a new ascendancy passive in a build's next step has the same gold frame as on the tree.

@@ -106,8 +106,7 @@ function nodeTip (e: Event, n: TreeNode) {
     kind: 'passive',
     name: n.name,
     stats: n.stats,
-    // By kind alone: ascendancy passives are plain here, framed on the tree.
-    frame: passiveFrame({ kind: n.kind }),
+    frame: passiveFrame(n),
     note: `New at ${props.tree?.title ?? 'the next stage'}`
   })
 }
