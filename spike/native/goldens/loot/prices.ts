@@ -19,11 +19,16 @@ import { RENDERER, readJson, type Game } from './setup'
 export type PriceSet = 'none' | 'day1' | 'live'
 const corpus = JSON.parse(fs.readFileSync(path.resolve(RENDERER, '../testing/fixtures/drops/poe1-prices.json'), 'utf8'))
 
+// As loadCardFacts does; the tooltip module it reads through needs a window, and
+// without one it leaves the store with no card facts at all.
+export function loadCards () {
+  cardFacts.value = new Map(Object.entries<any>(readJson('public/data/tips/items.json')).filter(([, t]) => t?.n && t.d).map(([n, t]) => [n, { stack: t.n, cat: cardCategoryOf(t.d.split('\n')) }]))
+}
+
 export async function loadLists (game: Game) {
   if (game === 'poe1') {
     await loadOwnTables()
-    // As loadCardFacts does; the tooltip module it reads through needs a window.
-    cardFacts.value = new Map(Object.entries<any>(readJson('public/data/tips/items.json')).filter(([, t]) => t?.n && t.d).map(([n, t]) => [n, { stack: t.n, cat: cardCategoryOf(t.d.split('\n')) }]))
+    loadCards()
     return { own: ownTables.value!, cards: cardFacts.value }
   }
   const day1 = readJson('public/data/poe2/day1-prices.json')

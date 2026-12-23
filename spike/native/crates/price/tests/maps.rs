@@ -1,5 +1,5 @@
 //! The map strips against today's app, on every saved map, waystone and tablet.
-//! The goldens aren't made yet: `goldens/price/run.sh maps-poe1` and `maps-poe2`.
+//! The goldens come from `goldens/price/run.sh maps-poe1` and `maps-poe2`.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use woke_core::{Game, GameData};
@@ -22,7 +22,6 @@ fn same(a: &Value, b: &Value) -> bool {
 fn verdict(v: check::Verdict) -> &'static str { match v { check::Verdict::Skip => "skip", check::Verdict::Careful => "careful", check::Verdict::Run => "run" } }
 
 #[test]
-#[ignore = "needs goldens/price/maps-poe1.ndjson.gz"]
 fn poe1_maps() {
     let data = GameData::load(&native().join("../../renderer/public"), Game::Poe1).expect("game data");
     let mut wrong = 0;
@@ -46,7 +45,6 @@ fn poe1_maps() {
 }
 
 #[test]
-#[ignore = "needs goldens/price/maps-poe2.ndjson.gz"]
 fn poe2_waystones_and_tablets() {
     let data = WaystoneMods::read(&std::fs::read(native().join("../../renderer/public/data/poe2/waystone-mods.json")).unwrap()).unwrap();
     for g in saved::lines(&native().join("goldens/price/maps-poe2.ndjson.gz")) {

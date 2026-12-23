@@ -165,7 +165,8 @@ for (const game of ['poe1', 'poe2'] as Game[]) {
         clusterPrices: l.clusters,
         cards,
         gems: l.gems,
-        own,
+        // As the store hands them over (store.ts compose).
+        own: c.on ? own : null,
         ids: game === 'poe1' ? idGroups(affixes, DEFAULT_SEED, w.presets.weights.mult) : null,
         ownBase: true,
         stepHold: x.now != null ? { hold, league: 'Test', now: x.now, review: c.review } : null,
