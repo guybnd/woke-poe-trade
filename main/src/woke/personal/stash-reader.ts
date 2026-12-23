@@ -11,7 +11,7 @@
 // with how many maps each holds, and only the special map sections (Nightmare,
 // Valdo, guardians...) are read, each only when its count changed.
 import path from 'path'
-import { dataDir, gameDataDir, leagueName, readJson, writeAtomic, writeQueue } from '../data-files'
+import { dataDir, gameDataDir, leagueName, readJson, readJsonStrict, writeAtomic, writeQueue } from '../data-files'
 import { RateLimiter } from './rate-limit'
 import { StashApiError, apiStashId, isRemoveOnly, parseApiStash, parseStashReply, specialSections } from './stash-parse'
 import type { MapSection, StashItem, StashTabInfo } from './stash-parse'
@@ -111,9 +111,10 @@ const cacheFile = (league: string) => path.join(gameDataDir('woke-personal'), 's
 const accountFile = () => path.join(dataDir('woke-personal'), 'account.json')
 const queued = writeQueue()
 
+const validCache = (c: StashCache | null) => c && c.version === 1 && Array.isArray(c.tabs) ? c : null
+
 export async function readCache (league: string): Promise<StashCache | null> {
-  const c = await readJson<StashCache>(cacheFile(league))
-  return c && c.version === 1 && Array.isArray(c.tabs) ? c : null
+  return validCache(await readJson<StashCache>(cacheFile(league)))
 }
 
 export async function readSavedAccount (): Promise<string | null> {
@@ -399,7 +400,11 @@ export class StashReader {
       account ??= this.fallbackAccount
       if (!account) throw new Stop(SIGNED_OUT)
 
-      const old = await readCache(league)
+      // Strict: tabs this read doesn't get to keep what the file has, so a
+      // file that can't be read right now (locked) stops it.
+      const old = await readJsonStrict<StashCache | null>(cacheFile(league), null).then(validCache, () => {
+        throw new Error("Couldn't read your saved stash. Try again in a moment.")
+      })
       const kept = old && old.account === account ? old : null
       const now = this.deps.now()
 
