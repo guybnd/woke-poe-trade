@@ -3912,8 +3912,7 @@
        "filters": {
         "corrupted": {
          "option": "false"
-        },
-        "gem_level": {}
+        }
        }
       }
      },
