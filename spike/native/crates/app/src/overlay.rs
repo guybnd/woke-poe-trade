@@ -499,7 +499,7 @@ impl Render for Overlay {
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.
-                if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window { panel, .. }, .. }) = &this.open {
+                if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { panel, .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.shut(cx)))

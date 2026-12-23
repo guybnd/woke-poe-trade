@@ -474,7 +474,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let presets = create_presets(&about.data, &tables, &about.item, &Options::new(&about.league)).unwrap();
             let kit = Arc::new(Kit::new(about.data.clone(), tables, &shop.public.join("data"), &kept.join("kit")));
             let sources = Sources {
-                history: History::new(&about.market.client, &kept), unid: Arc::new(UnidPrices::new(&about.market.client, kept.join("none"), || {})), chances: about.chances.clone(), league_start: None,
+                history: History::new(&about.market.client, &kept), unid: Arc::new(UnidPrices::new(&about.market.client, kept.join("none"), || {})), chances: about.chances.clone(), league_start: None, leagues: Arc::from([about.league.clone(), "Standard".into()]),
             };
             let check = Check { item: about.item.clone(), presets };
             let panel = cx.new(|cx| Panel::new(kit, check, about.league.clone(), cx).with_market(about.market.clone()).with_prices(sources, cx));
