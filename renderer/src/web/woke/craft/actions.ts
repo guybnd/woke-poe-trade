@@ -100,7 +100,7 @@ const tiered = (a: CraftAction, greater: number, perfect: number): CraftAction[]
 const SACRIFICE_CLASSES: Record<string, RegExp> = {
   "Kamasa's Orb of Sacrifice": /^(?:Amulets|Rings|Belts)$/,
   "Kopec's Orb of Sacrifice": /^(?:Body Armours|Helmets|Gloves|Boots|Shields|Bucklers|Foci)$/,
-  "Yaomac's Orb of Sacrifice": /^(?:Quivers|Bows|Crossbows|Wands|Staves|Sceptres|Quarterstaves|Flails|Daggers|Spears|Claws|Talismans|.*(?:Mace|Sword|Axe).*)$/,
+  "Yaomac's Orb of Sacrifice": /^(?:Quivers|Bows|Crossbows|Wands|Staves|Sceptres|Quarterstaves|Flails|Daggers|Spears|Claws|Talismans|Traps|.*(?:Mace|Sword|Axe).*)$/,
   "Yugul's Orb of Sacrifice": /^Jewels$/
 }
 
