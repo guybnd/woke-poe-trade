@@ -486,7 +486,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!next || sameHold(stepHold.value, next)) return
     stepHold.value = next
     clearTimeout(stepHoldTimer)
-    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value) }).catch(() => {}) }, 2000)
+    stepHoldTimer = setTimeout(writeStepHold, 2000)
+  }
+  function writeStepHold () {
+    clearTimeout(stepHoldTimer)
+    stepHoldTimer = undefined
+    hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value) }).catch(() => {})
   }
 
   // `save`: this is the filter that gets written, so what sticky steps held
@@ -682,8 +687,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const timeline = history.timeline
   history.ready.then(() => idle(() => measureSteps(toRaw(timeline.value)))).catch(() => {})
   // Writes a change still waiting (quitting, or the widget going away),
-  // after recording a step that hadn't settled yet.
+  // after recording a step that hadn't settled yet; and the sticky steps, so
+  // an Apply or Keep just before quitting stays answered.
   const flushHistory = () => {
+    if (stepHoldTimer) writeStepHold()
     if (settleTimer) settle()
     if (history.pending()) history.flush().catch(() => {})
   }
