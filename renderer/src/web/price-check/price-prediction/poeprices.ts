@@ -29,7 +29,7 @@ export interface RareItemPrice {
   }>
 }
 
-// woke: the improved price view asks for the same item as this widget; share
+// woke: the roll presets ask for the same item as this widget; share
 // one request instead of sending two.
 const inflight = new Map<string, Promise<RareItemPrice>>()
 

@@ -481,9 +481,9 @@ test('map check hotkey (Alt+M) opens the verdict card, even before the widget is
   await overlay.snap('map check card')
 })
 
-test('unique: improved merges same prices with a count, classic lists every listing', async ({ overlay }) => {
+test('unique: same prices from one seller share a row with a count', async ({ overlay }) => {
   // Only one seller's listings share a row: the default listings' 1 div pair
-  // becomes one seller's two instant buyouts (classic lists those apart).
+  // becomes one seller's two instant buyouts.
   const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
   for (const r of fetched.result.slice(0, 2)) {
     r.listing.account = { ...fetched.result[0].listing.account }
@@ -497,20 +497,9 @@ test('unique: improved merges same prices with a count, classic lists every list
   await overlay.boot({ widgets: [{ wmType: 'woke-trade-searches' }] })
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  const rows = panel.locator('.w-pc-table tbody tr')
   await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible()
   // Rows without a count keep an empty slot, so the tags after it line up.
   await expect(panel.locator('.w-pc-count-n').filter({ hasText: '×' }).first()).toBeVisible()
-  const merged = await rows.count()
-
-  // The switch lives in Settings > Price check > Listings, not in the window.
-  await expect(panel.getByRole('button', { name: 'Classic' })).toHaveCount(0)
-  await setPriceView(overlay.page, 'classic')
-  await expect.poll(() => rows.count()).toBeGreaterThan(merged)
-  await expect(panel.locator('.w-pc-foot')).toHaveCount(0)
-  // Classic colours the listed time by age too.
-  await expect(rows.locator('td.w-pc-age:is(.w-pc-age-new, .w-pc-age-day, .w-pc-age-week, .w-pc-age-old)').first()).toBeVisible()
-  await setPriceView(overlay.page, 'improved')
 
   // The toolbar fits: nothing runs past the window, the toggle's labels aren't clipped.
   const edge = (await overlay.page.locator('#price-window').boundingBox())!
@@ -555,19 +544,6 @@ test('the 3rd price check shows a short tour once, and the mod tip waits for it'
   await expect(tour).toHaveCount(0)
 })
 
-test('Settings > Price check > Listings switches Classic and Improved', async ({ overlay }) => {
-  await overlay.boot({ overlayActive: true })
-  await overlay.widget('menu').locator('.fa-cog').click()
-  const settings = overlay.widget('settings')
-  await settings.getByText('Price check', { exact: true }).first().click()
-  const row = settings.locator('[data-price-view]')
-  await expect(row).toContainText('Listings')
-  await row.getByText('Classic', { exact: true }).click()
-  await expect.poll(() => overlay.page.evaluate(() => localStorage.getItem('woke.priceView'))).toBe('classic')
-  await row.getByText('Improved', { exact: true }).click()
-  await expect.poll(() => overlay.page.evaluate(() => localStorage.getItem('woke.priceView'))).toBe('improved')
-})
-
 test('the poe.ninja card folds into the title bar and stays as left', async ({ overlay }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
@@ -601,14 +577,6 @@ test('a rare shows no poe.ninja chip: poe.ninja only prices its base', async ({ 
   await expect(panel).toContainText('Body Armour')
   await expect(panel.getByTestId('price-trend-mark')).toHaveCount(0)
 })
-
-// What Settings > Price check > Listings does, without opening Settings.
-async function setPriceView (page: import('@playwright/test').Page, v: 'classic' | 'improved') {
-  await page.evaluate((v) => {
-    localStorage.setItem('woke.priceView', v)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'woke.priceView', newValue: v }))
-  }, v)
-}
 
 test('an item price check can\'t read offers its copied text to copy', async ({ overlay }) => {
   await overlay.boot()

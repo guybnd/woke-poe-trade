@@ -14,7 +14,6 @@ import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/inter
 import { applyRollPreset, activeRollPreset, canUseHighRolls, canUseRollPresets, RollPreset } from './roll-presets'
 import { estimateWorth, valueChanges, applyValueChanges, WORTH_SOURCE_LABEL } from './mod-worth'
 import { driverSeed } from './drivers'
-import { priceView } from './view'
 import { poepricesState, measuredDrivers, checkedFair, modWorth, loadPoeprices } from './check-state'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import type { BaseState } from './base-preset'
@@ -23,7 +22,7 @@ const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, league: st
 const { selectedId } = useLeagues()
 const emit = defineEmits<{ (e: 'apply', preset: RollPreset | 'value' | 'base'): void }>()
 
-const showValue = computed(() => priceView.value === 'improved' && props.item.rarity === ItemRarity.Rare)
+const showValue = computed(() => props.item.rarity === ItemRarity.Rare)
 
 // Gear that isn't unique (base-preset.ts, loaded on the first click).
 const showBase = computed(() => props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))

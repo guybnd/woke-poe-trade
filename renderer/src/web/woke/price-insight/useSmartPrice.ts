@@ -17,7 +17,7 @@ import type { SameDayLine } from './last-league'
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 
-/** Everything the improved verdict shows beyond the listings themselves. */
+/** Everything the verdict shows beyond the listings themselves. */
 export function useSmartPrice (
   item: Ref<ParsedItem>,
   insight: Ref<Insight>,

@@ -56,7 +56,7 @@ describe('groupListings', () => {
       listing({ priceAmount: 1 }),
       listing({ priceAmount: 2 }),
       listing({ priceAmount: 3 })
-    ], { now: NOW, merge: true })
+    ], { now: NOW })
     expect(rows.map(r => [r.lead.priceAmount, r.count])).toEqual([[1, 2], [2, 1], [3, 1]])
   })
 
@@ -64,7 +64,7 @@ describe('groupListings', () => {
     const rows = groupListings([
       listing({ priceAmount: 1, priceCurrency: 'chaos' }),
       listing({ priceAmount: 1, priceCurrency: 'divine' })
-    ], { now: NOW, merge: true })
+    ], { now: NOW })
     expect(rows).toHaveLength(2)
   })
 
@@ -72,7 +72,7 @@ describe('groupListings', () => {
     const [row] = groupListings([
       listing({ listedTimes: 4, accountName: 'wall' }),
       listing({ listedTimes: 1, accountName: 'wall' })
-    ], { now: NOW, merge: true })
+    ], { now: NOW })
     expect(row.count).toBe(5)
     expect(row.sellers).toBe(1)
   })
@@ -82,13 +82,13 @@ describe('groupListings', () => {
       listing({ accountName: 'a' }),
       listing({ accountName: 'b' }),
       listing({ accountName: 'a' })
-    ], { now: NOW, merge: true })
+    ], { now: NOW })
     expect(rows.map(r => [r.lead.accountName, r.count])).toEqual([['a', 2], ['b', 1]])
   })
 
   it('never hides a visible difference in a merged row', () => {
     const detail = (l: RowListing) => l.accountName
-    const rows = groupListings([listing({ accountName: 'a' }), listing({ accountName: 'b' })], { now: NOW, merge: true, detail })
+    const rows = groupListings([listing({ accountName: 'a' }), listing({ accountName: 'b' })], { now: NOW, detail })
     expect(rows).toHaveLength(2)
   })
 
@@ -98,7 +98,7 @@ describe('groupListings', () => {
       listing({ hasFee: false }),
       listing({ hasFee: false, hasNote: false }),
       listing({ isMine: true })
-    ], { now: NOW, merge: true })
+    ], { now: NOW })
     expect(rows).toHaveLength(4)
   })
 
@@ -108,33 +108,33 @@ describe('groupListings', () => {
     const kept1 = listing()
     const kept2 = listing()
     const dropped = new Map<string, DropReason>([[ghost.id, 'stale'], [bait.id, 'fixer']])
-    const rows = groupListings([kept1, ghost, kept2, bait], { now: NOW, merge: true, dropped })
+    const rows = groupListings([kept1, ghost, kept2, bait], { now: NOW, dropped })
     expect(rows.map(r => [r.dropped, r.count])).toEqual([[undefined, 2], ['stale', 1], ['fixer', 1]])
   })
 
   it('shows the age range, and reads as fresh when any listing is', () => {
-    const [row] = groupListings([listing({ hoursAgo: 2 }), listing({ hoursAgo: 24 * 25 })], { now: NOW, merge: true })
+    const [row] = groupListings([listing({ hoursAgo: 2 }), listing({ hoursAgo: 24 * 25 })], { now: NOW })
     expect(row.ageText).toBe('2h–25d')
     expect(row.band).toBe('fresh')
   })
 
   it('reads as stale when even the freshest listing is old', () => {
-    const [row] = groupListings([listing({ hoursAgo: 24 * 8 }), listing({ hoursAgo: 24 * 9 })], { now: NOW, merge: true })
+    const [row] = groupListings([listing({ hoursAgo: 24 * 8 }), listing({ hoursAgo: 24 * 9 })], { now: NOW })
     expect(row.band).toBe('stale')
   })
 
   it('shows one age when every listing rounds to the same', () => {
-    const [row] = groupListings([listing({ hoursAgo: 2 }), listing({ hoursAgo: 2 })], { now: NOW, merge: true })
+    const [row] = groupListings([listing({ hoursAgo: 2 }), listing({ hoursAgo: 2 })], { now: NOW })
     expect(row.ageText).toBe('2h')
   })
 
   it('takes the most available seller as the row status', () => {
-    const [row] = groupListings([listing({ accountStatus: 'offline' }), listing({ accountStatus: 'afk' })], { now: NOW, merge: true })
+    const [row] = groupListings([listing({ accountStatus: 'offline' }), listing({ accountStatus: 'afk' })], { now: NOW })
     expect(row.status).toBe('afk')
   })
 
   it('survives listings with no usable time', () => {
-    const [row] = groupListings([listing({ indexedAt: undefined }), listing({ indexedAt: 'nonsense' })], { now: NOW, merge: true })
+    const [row] = groupListings([listing({ indexedAt: undefined }), listing({ indexedAt: 'nonsense' })], { now: NOW })
     expect(row.ageText).toBe('')
     expect(row.band).toBe('fresh')
   })
@@ -149,14 +149,14 @@ describe('groupListings', () => {
 
 describe('rowTitle', () => {
   it('is empty for a plain row', () => {
-    const [row] = groupListings([listing()], { now: NOW, merge: true })
+    const [row] = groupListings([listing()], { now: NOW })
     expect(rowTitle(row)).toBeUndefined()
   })
 
   it('explains a group, a stale row and an ignored row', () => {
     const a = listing({ hoursAgo: 24 * 9, accountName: 'x', hasFee: false })
     const b = listing({ hoursAgo: 24 * 8, accountName: 'x', hasFee: false })
-    const [row] = groupListings([a, b], { now: NOW, merge: true, dropped: new Map<string, DropReason>([[a.id, 'stale'], [b.id, 'stale']]) })
+    const [row] = groupListings([a, b], { now: NOW, dropped: new Map<string, DropReason>([[a.id, 'stale'], [b.id, 'stale']]) })
     const title = rowTitle(row)!
     expect(title).toContain('Ignored by the verdict')
     expect(title).toContain('2 listings from 1 seller')

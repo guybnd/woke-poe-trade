@@ -1,6 +1,6 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" style="height: auto;">
-    <teleport v-if="improved && verdictSlot" :to="verdictSlot">
+    <teleport v-if="verdictSlot" :to="verdictSlot">
       <bulk-verdict :insight="bulkInsight" :unit="CURR_UNIT[selectedCurr]" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" :exalt-in-chaos="exaltInChaos" :small-is-exalt="smallIsExalt" />
     </teleport>
     <!-- woke: only for what Faustus's Currency Exchange trades, as in TradeListing (maps aren't). -->
@@ -148,7 +148,6 @@ import { isPoe2Data } from '@/assets/data'
 import type { CoinUnit } from '@/web/woke/ui/coins'
 
 const CURR_COIN: Record<BulkCurr, CoinUnit> = { xchgChaos: 'chaos', xchgStable: 'div', xchgExalt: 'ex' }
-import { priceView } from '@/web/woke/price-insight/view'
 import { chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { ageTone, shortAge } from '@/web/woke/price-insight/listing-rows'
 import { ladderSteps, fillPlan, buyable } from '@/web/woke/price-insight/bulk-ladder'
@@ -544,7 +543,6 @@ export default defineComponent({
     return {
       coinSrc,
       t,
-      improved: computed(() => priceView.value === 'improved'),
       // woke: a listing's age, for its colour and the short time beside it.
       ageOf: (r: PricingResult) => {
         const at = r.indexedAt ? Date.parse(r.indexedAt) : NaN

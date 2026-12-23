@@ -209,7 +209,7 @@ import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { FilterOrGroup, FilterPreset, ItemFilters } from './filters/interfaces'
 import { PriceCheckWidget } from '../overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
-import { priceView, ninjaCardOpen } from '@/web/woke/price-insight/view'
+import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, isPoe2UnidUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from './trends/getDetailsId'
 import { usePoeninja } from '@/web/background/Prices'
@@ -751,9 +751,8 @@ export default defineComponent({
 
     const { t } = useI18n()
 
-    const wokeVerdictShown = computed(() => priceView.value === 'improved' && tradeAPI.value === 'trade' && searched.value != null)
+    const wokeVerdictShown = computed(() => tradeAPI.value === 'trade' && searched.value != null)
     // woke: before an exchange search, poe.ninja's price is the verdict.
-    // In Classic view too: it holds the search the same way.
     // An unidentified unique jewel too (WOKEPOET-481), and any unidentified
     // variable unique: their price is unidentified listings, on a click.
     const isFixed = computed(() => fixedPriceItem(props.item) || isUnidUniqueJewel(props.item) || isUnidVariableUnique(props.item) || isPoe2UnidUnique(props.item))

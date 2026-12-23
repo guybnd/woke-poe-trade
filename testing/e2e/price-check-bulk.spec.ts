@@ -47,7 +47,7 @@ async function fakeTrade (page: Page) {
   return Object.assign(fetches, { searches })
 }
 
-// Runs in the default improved view: one row per price, ×2 on a pair.
+// One row per price, ×2 on a pair.
 test('Bulk shows only multi-copy sellers and loads more pages on the click', async ({ overlay }) => {
   const fetches = await fakeTrade(overlay.page)
   await overlay.boot()

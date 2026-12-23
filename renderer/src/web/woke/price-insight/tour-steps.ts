@@ -35,7 +35,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'listing',
     title: 'Listings',
-    // The item listings in the Improved view (not the exchange's, not Classic).
+    // The item listings (not the exchange's).
     target: '#price-window [data-tour="listings"] tbody tr:not(.w-pc-yours):not(:has(.w-pc-skel))',
     // Over the list, so it hides none of it.
     anchor: '#price-window [data-tour="listings"] thead',

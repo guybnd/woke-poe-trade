@@ -307,7 +307,7 @@ export interface PricingResult {
   // already counted in level. The trade site has no filter for it.
   corruptLevel?: number
   relativeDate: string
-  // woke: raw ISO time, used by the improved price view to spot stale listings
+  // woke: raw ISO time, used to spot stale listings
   indexedAt?: string
   // woke: the listed item for the hover tooltip, or null when it has no mods
   tipItem: PobItem | null
