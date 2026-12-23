@@ -61,6 +61,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(asked).toEqual([])
     expect(await page.evaluate(() => (window as unknown as { __seen: number }).__seen), 'frames it could be seen or clicked').toBe(0)
     await expect(page.locator('#price-window')).toBeHidden()
+    await expect(page.locator(`${ROOT} [data-pc-mod]`), 'no sample left behind').toHaveCount(0)
   })
 
   for (const fixture of fixtures) {

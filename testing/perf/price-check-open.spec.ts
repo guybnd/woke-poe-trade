@@ -20,8 +20,8 @@ const listItems = (dir: string, re: RegExp) => fs.readdirSync(path.join(FIXTURES
 const HEAVY = ['items/rare-ring.txt', 'items/rare-sword-ele-chaos.txt', 'items/unique-watchers-eye.txt', 'items/map-originator-special.txt',
   'poe2/RareRingResLife.txt', 'poe2/ItemAllTheModifierTypes.txt', 'poe2/UniqueMageblood.txt', 'poe2/RareWaystoneT15Corrupted.txt']
 const pick = process.env.WOKE_PC_ITEMS === 'all' ? null : process.env.WOKE_PC_ITEMS?.split(',') ?? HEAVY
-// Guy's limit on a player's PC (23 Dec). CI's machines are about 2.5 times slower.
-const LIMIT_MS = process.env.CI ? 375 : 150
+// Guy's limit (23 Dec), with some room for CI's shared machines (about 125 ms there).
+const LIMIT_MS = process.env.CI ? 200 : 150
 const FRESH = !!process.env.WOKE_PC_FRESH
 const ROUNDS = Number(process.env.WOKE_PC_ROUNDS) || 2
 

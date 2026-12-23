@@ -34,7 +34,7 @@ Guy's limit is 150 ms (23 Dec), in both games, for the first check after launch
 too. The trade site never answers in it: its reply isn't part of the measure.
 
 It runs a few heavy items and warns when their median is over the limit
-(2.5 times that on CI's slower machines). `perf-results/price-check-<game>.json`
+(200 ms on CI's shared machines). `perf-results/price-check-<game>.json`
 lists what changed last for each check, which finds what to blame. Time it on a
 quiet machine: a busy one adds 50 ms and more.
 

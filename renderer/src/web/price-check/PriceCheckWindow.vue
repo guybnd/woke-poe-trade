@@ -2,7 +2,7 @@
   <div ref="pieceEl"
     style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
     :style="[floating ? { paddingTop: `${floating.top}px` } : {}, pinFaded ? { opacity: PINNED_OPACITY } : {}, settling ? { opacity: 0 } : {}]"
-    :data-price-pinned="pinned ? '' : undefined"
+    :data-price-pinned="pinned ? '' : undefined" :data-price-ready="warmed ? '' : undefined"
     class="flex grow h-full pointer-events-none" :class="{
     'flex-row': clickPosition === 'stash',
     'flex-row-reverse': clickPosition === 'inventory',
@@ -319,6 +319,8 @@ export default defineComponent({
     // Laid out unseen while they draw: a window that isn't laid out leaves the styles, fonts
     // and pictures for the first real check.
     const warmDraw = shallowRef(false)
+    // For the tests: the samples are done.
+    const warmed = shallowRef(false)
     let warmStop: (() => void) | null = null
     let warmTimer: ReturnType<typeof setTimeout> | undefined
     // A real check came first (or is up): nothing left to ready.
@@ -333,7 +335,12 @@ export default defineComponent({
         item.value = ok(sample())
         await warmPause(pieceEl)
       }
-      warmDraw.value = false
+      if (warmOver()) return
+      // Taken down again: a sample left in the hidden window would keep its memory and its
+      // timers (one asks the app every 5 s) while you play.
+      item.value = null
+      warming.value = warmDraw.value = false
+      warmed.value = true
     }
 
     // woke: CheckedItem couldn't build the item's rows: the error box with the
@@ -841,6 +848,7 @@ export default defineComponent({
       questGame,
       warming,
       warmDraw,
+      warmed,
       leagues
     }
   }

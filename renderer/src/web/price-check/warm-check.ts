@@ -141,7 +141,7 @@ Item Level: 81
 Corrupted
 `
 
-/** The samples, each parsed when its turn comes. A rare last: it stays in the hidden window, and most checks are one. */
+/** The samples, each parsed when its turn comes. */
 export function warmItems (game: 'poe1' | 'poe2'): Array<() => ParsedItem> {
   const texts = game === 'poe2' ? [POE2_MAP, POE2_UNIQUE, POE2_RARE] : [POE1_MAP, POE1_UNIQUE, POE1_RARE]
   return texts.map(text => () => {
