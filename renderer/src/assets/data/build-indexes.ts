@@ -4,7 +4,6 @@
 import { fnv1a } from '../fnv1a.mjs'
 import type { BaseType, StatOrGroup } from './interfaces'
 
-
 function toIndex (rows: Array<{ hash: number, start: number }>): Uint32Array {
   const sorted = [...rows].sort((a, b) => a.hash - b.hash)
   const index = new Uint32Array(sorted.length * 2)
