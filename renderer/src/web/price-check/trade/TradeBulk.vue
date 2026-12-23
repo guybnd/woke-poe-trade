@@ -1,8 +1,5 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" style="height: auto;">
-    <teleport v-if="improved && verdictSlot" :to="verdictSlot">
-      <bulk-verdict :insight="bulkInsight" :unit="CURR_UNIT[selectedCurr]" :need="need" :loading="tableLoading" :ninja="ninjaEach" :junk="junkDropped" :item-icon="item.info.icon" :item-name="item.info.refName" :other="otherMarket" :divine-in-chaos="divineInChaos" :exalt-in-chaos="exaltInChaos" :small-is-exalt="smallIsExalt" />
-    </teleport>
     <!-- woke: only for what Faustus's Currency Exchange trades, as in TradeListing (maps aren't). -->
     <div v-if="item.info.exchangeable" :class="$style.legacyMessage">
       {{ t(':legacy_bulk_xchg_msg') }}
@@ -22,31 +19,21 @@
         <span v-if="result" class="ml-1"><online-filter :filters="filters" api="bulk" /></span>
         <!-- woke: the price check's own chips (a map's Exchange, WOKEPOET-523), there while it loads too. -->
         <span class="ml-1"><slot name="chips" /></span>
-        <label v-if="result" class="ml-2 flex items-center whitespace-nowrap" title="How many you want: the line below adds up what they cost from the cheapest sellers">Buy<input v-model.number="buyCount" type="number" min="1" :class="$style.buyBox" data-bulk-buy aria-label="How many to buy"></label>
       </div>
       <trade-links v-if="result"
         :get-link="makeTradeLink" :suggest-name="() => item.info.name" />
     </div>
-    <!-- woke: what Buy N costs from the cheapest up, and whispering them in turn (Guy, 2026-11-24). -->
-    <div v-if="!tableLoading && plan.picks.length" :class="$style.total" class="px-2 mb-1" data-bulk-total>
-      <span>Buy {{ plan.items }} → <b>{{ amount(plan.cost) }}</b><img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"> total<template v-if="plan.items > 1"> · {{ amount(plan.cost / plan.items) }}<img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"> each</template> · {{ plan.picks.length }} {{ plan.picks.length === 1 ? 'seller' : 'sellers' }}<template v-if="plan.short && moreListed"> · as many as the {{ shownCount }} cheapest offers hold</template><template v-else-if="plan.short"> · only {{ plan.items }} on offer</template></span>
-      <span class="flex-1" />
-      <span v-if="whisperNote" class="text-gray-400 whitespace-nowrap mr-2" data-bulk-whispered>{{ whisperNote }}</span>
-      <span v-else-if="whispers.length && !nextPick" class="text-gray-500 whitespace-nowrap">All {{ whispers.length }} whispered</span>
-      <button v-if="nextPick" type="button" :class="[$style.whisperBtn, $style.nextBtn]" data-bulk-next
-        :title="`Whisper ${sellerName(nextPick.offer)} for ${nextPick.items}: the next cheapest seller for your amount`"
-        @click="whisperNext">Whisper next<template v-if="whispers.length > 1"> ({{ nextIdx + 1 }}/{{ whispers.length }})</template></button>
-    </div>
     <!-- woke: PoE 2's trade site has almost no online bulk sellers (Guy's pick A, 2026-12-02). -->
     <div v-if="thinNote" class="px-2 mb-1 text-gray-400" data-bulk-thin>{{ thinNote }}</div>
-    <div ref="tableBox" data-goto-spot="exchange-ladder" class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
-      <table class="w-pc-table w-full" :class="$style.ladder">
+    <div class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
+      <table class="w-pc-table w-full" :class="$style.offers">
         <thead>
           <tr class="text-left">
             <th :class="$style.tableHeading"><div class="px-2">Each</div></th>
-            <th :class="$style.tableHeading" class="w-full"><div class="px-2">On offer</div></th>
-            <th :class="$style.tableHeading" class="text-right"><div class="px-2">{{ wide ? 'Seller' : 'Sellers' }}</div></th>
-            <th :class="$style.tableHeading" class="text-right"><div class="px-2" title="When the newest offer at this price was listed. Green: under an hour. Yellow: over a day. Red: over a week.">Newest</div></th>
+            <th :class="$style.tableHeading" class="text-right"><div class="px-2">Stock</div></th>
+            <!-- What a Whisper did shows here for a moment: a line of its own would move the rows under the mouse. -->
+            <th :class="[$style.tableHeading, $style.sellerCell]" class="w-full" colspan="2"><div v-if="whisperNote" class="px-2 truncate" :title="whisperNote" data-bulk-whispered>{{ whisperNote }}</div><div v-else class="px-2">Seller</div></th>
+            <th :class="$style.tableHeading" class="text-right"><div class="px-2" title="When the offer was listed. Green: under an hour. Yellow: over a day. Red: over a week.">Listed</div></th>
           </tr>
         </thead>
         <tbody>
@@ -59,47 +46,34 @@
             <td colspan="100" class="px-2 py-1" data-testid="bulk-side-failed">These offers didn't load. <button class="btn" @click="retrySide">Try again</button></td>
           </tr>
           <template v-else>
-            <template v-for="step in steps" :key="(step.ninja ? 'ninja:' : '') + step.key">
-              <tr v-if="step.ninja" :class="$style.marketRatioRow">
-                <td class="px-2 whitespace-nowrap">{{ step.key }}<img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"></td>
-                <td colspan="3" class="px-2 text-gray-400">{{ t(':market_ratio') }}</td>
+            <template v-for="r in rows" :key="r.id">
+              <tr v-if="'marketRatio' in r" :class="$style.marketRatioRow">
+                <td class="px-2 whitespace-nowrap">{{ each(r) }}<img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"></td>
+                <td colspan="4" class="px-2 text-gray-400">{{ t(':market_ratio') }}</td>
               </tr>
-              <template v-else>
-                <tr :class="[$style.step, { [$style.filled]: step.filled }]" data-bulk-step :aria-expanded="openSteps.has(step.key)"
-                  :title="openSteps.has(step.key) ? undefined : 'Click to see the sellers'" @click="toggleStep(step.key)">
-                  <td class="px-2 whitespace-nowrap"><span :class="$style.chev">{{ openSteps.has(step.key) ? '▾' : '▸' }}</span><span data-testid="bulk-each">{{ step.key }}<img :src="unitIcon" :alt="unitName" :title="unitName" :class="$style.unitIcon"></span></td>
-                  <td class="px-2"><div :class="$style.depth"><span>{{ step.stock }}</span><i :style="{ width: depthWidth(step.stock) }" /></div></td>
-                  <!-- Guy (2026-11-24): the cheapest seller's name where the window has room, else how many. -->
-                  <td class="px-2 text-right whitespace-nowrap" :title="wide ? `${step.sellers} ${step.sellers === 1 ? 'seller' : 'sellers'}` : undefined">
-                    <template v-if="wide"><span :class="$style.name">{{ step.offers[0].isMine ? t('You') : sellerName(step.offers[0]) }}</span><span v-if="step.sellers > 1" class="text-gray-500"> +{{ step.sellers - 1 }}</span></template>
-                    <template v-else>{{ step.sellers }}</template>
-                  </td>
-                  <td class="px-2 w-pc-age" :class="ageClass(step.newest)">{{ step.newestText }}</td>
-                </tr>
-                <template v-if="openSteps.has(step.key)">
-                  <tr v-for="r in step.offers" :key="r.id" :class="$style.seller">
-                    <td colspan="2" class="px-2" :class="$style.sellerCell">
-                      <span v-if="r.isMine" class="w-pc-you">{{ t('You') }}</span>
-                      <span v-else>{{ sellerName(r) }}</span>
-                      <span v-if="r.accountStatus !== 'online'" :class="[$style.status, $style[r.accountStatus]]">{{ r.accountStatus === 'afk' ? 'AFK' : 'offline' }}</span>
-                      <span class="text-gray-500"> · {{ r.stock }} in stock<template v-if="r.itemAmount !== 1"> · {{ amount(r.exchangeAmount) }}<img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"> per {{ amount(r.itemAmount) }}</template></span>
-                    </td>
-                    <td class="px-2 text-right whitespace-nowrap">
-                      <!-- Guy (2026-11-24): pick how many from this seller and whisper them, right on the row. -->
-                      <template v-if="canWhisper(r)">
-                        <input type="number" :class="$style.amountBox" :min="r.itemAmount" :step="r.itemAmount" :max="maxItems(r)"
-                          :value="amountFor(r)" data-bulk-amount :aria-label="`How many from ${sellerName(r)}`"
-                          :title="`How many from ${sellerName(r)}: up to ${maxItems(r)}`"
-                          @click.stop @change="setAmount(r, $event.target as HTMLInputElement)">
-                        <span :class="$style.rowCost">{{ amount(lotsFor(r) * r.exchangeAmount) }}<img :src="unitIcon" :alt="unitName" :class="$style.unitIcon"></span>
-                        <button type="button" :class="$style.whisperBtn" data-bulk-whisper
-                          :title="`Whisper: ${whisperText(r)}`" @click.stop="whisper(r)">Whisper</button>
-                      </template>
-                    </td>
-                    <td class="px-2 w-pc-age" :class="ageClass(ageOf(r))" :title="r.relativeDate">{{ ageOf(r) == null ? r.relativeDate : shortAge(ageOf(r)!) }}</td>
-                  </tr>
-                </template>
-              </template>
+              <tr v-else data-bulk-offer>
+                <td class="px-2 whitespace-nowrap" :title="r.itemAmount !== 1 ? `Sold by ${amount(r.itemAmount)}, for ${amount(r.exchangeAmount)} ${unitName}` : undefined"><span data-testid="bulk-each">{{ each(r) }}<img :src="unitIcon" :alt="unitName" :title="unitName" :class="$style.unitIcon"></span></td>
+                <td class="px-2 text-right">{{ r.stock }}</td>
+                <td class="px-2" :class="$style.sellerCell">
+                  <div :class="$style.seller">
+                    <span v-if="r.isMine" class="w-pc-you">{{ t('You') }}</span>
+                    <span v-else :class="$style.name" :title="sellerName(r)">{{ sellerName(r) }}</span>
+                    <span v-if="r.accountStatus !== 'online'" :class="[$style.status, $style[r.accountStatus]]">{{ r.accountStatus === 'afk' ? 'AFK' : 'offline' }}</span>
+                  </div>
+                </td>
+                <td class="px-2 text-right whitespace-nowrap">
+                  <!-- Guy (2026-11-24): pick how many from this seller and whisper them, right on the row. -->
+                  <template v-if="canWhisper(r)">
+                    <input type="number" :class="$style.amountBox" :min="r.itemAmount" :step="r.itemAmount" :max="maxItems(r)"
+                      :value="amountFor(r)" data-bulk-amount :aria-label="`How many from ${sellerName(r)}`"
+                      :title="`How many from ${sellerName(r)}: up to ${maxItems(r)}`"
+                      @change="setAmount(r, $event.target as HTMLInputElement)">
+                    <button type="button" :class="$style.whisperBtn" data-bulk-whisper
+                      :title="`Whisper: ${whisperText(r)}`" @click="whisper(r)">Whisper</button>
+                  </template>
+                </td>
+                <td class="px-2 w-pc-age" :class="ageClass(ageOf(r))" :title="r.relativeDate">{{ ageOf(r) == null ? r.relativeDate : shortAge(ageOf(r)!) }}</td>
+              </tr>
             </template>
           </template>
         </tbody>
@@ -120,9 +94,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType, computed, watch, ComputedRef, Ref, ShallowRef, shallowRef, shallowReactive, reactive, inject, readonly, onUnmounted } from 'vue'
+import { defineComponent, PropType, computed, watch, ComputedRef, Ref, shallowRef, shallowReactive, reactive, inject, readonly, onUnmounted } from 'vue'
 import { coinSrc } from '@/web/woke/ui/coins'
-import { useWidth } from '@/util/vue'
 import { useI18nNs } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import { BulkSearch, execBulkSearch, createTradeRequest, PricingResult, bulkWhisper } from './pathofexile-bulk'
@@ -134,33 +107,24 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { getDetailsId, exactDetailsId } from '../trends/getDetailsId'
 import { ItemFilters } from '../filters/interfaces'
-import { ParsedItem, ItemCategory } from '@/parser'
+import { ParsedItem } from '@/parser'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
 import { thinExchangeNote } from './thin-exchange'
 import TradeLinks from './TradeLinks.vue'
-import BulkVerdict from '@/web/woke/price-insight/BulkVerdict.vue'
-import { buildBulkInsight, pickBulkMarket, pickCheapestMarket, bulkSideWaiting, dropJunkAsks } from '@/web/woke/price-insight/bulk-insight'
-import { CURR_LABEL, CURR_TAG, CURR_UNIT, CURR_WHAT, bulkHave, bulkSides, defaultBulkCurr, ninjaRatio, type BulkCurr } from '@/web/woke/price-insight/bulk-sides'
+import { CURR_LABEL, CURR_TAG, CURR_WHAT, bulkAmount, bulkHave, bulkSides, buyable, cheapestFirst, cheapestSide, defaultBulkCurr, dropJunkAsks, ninjaRatio, type BulkCurr } from '@/web/woke/price-insight/bulk-sides'
 import { isPoe2Data } from '@/assets/data'
 import type { CoinUnit } from '@/web/woke/ui/coins'
 
 const CURR_COIN: Record<BulkCurr, CoinUnit> = { xchgChaos: 'chaos', xchgStable: 'div', xchgExalt: 'ex' }
-import { priceView } from '@/web/woke/price-insight/view'
 import { chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { ageTone, shortAge } from '@/web/woke/price-insight/listing-rows'
-import { ladderSteps, fillPlan, buyable } from '@/web/woke/price-insight/bulk-ladder'
-import { bulkAmount } from '@/web/woke/price-insight/bulk-insight'
 import '@/web/woke/price-insight/price-table.css'
 
 const slowdown = artificialSlowdown(900)
 const SKELETON_ROWS = 8
-// woke: the last Buy amount typed on a map's exchange, kept for the next map checked.
-let lastMapBuy = 1
-// Narrower than this, the Seller column shows only how many sellers.
-const WIDE_PX = 420
 
 function useBulkApi () {
   type BulkSide = {
@@ -306,7 +270,7 @@ function useMarketRatioFinder () {
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox, BulkVerdict },
+  components: { OnlineFilter, TradeLinks, UiErrorBox },
   emits: ['reset'],
   props: {
     filters: {
@@ -330,7 +294,7 @@ export default defineComponent({
     const poe2 = isPoe2Data()
     const sides = bulkSides(poe2)
     const selectedCurr = shallowRef<BulkCurr>(defaultBulkCurr(poe2))
-    // woke: poe.ninja's price in a side's currency, for the verdict and to drop junk asks (WOKEPOET-479, 768).
+    // woke: poe.ninja's price in a side's currency, to drop junk asks (WOKEPOET-479, 768).
     const poeninja = usePoeninja()
     const { selected: selectedLeague } = useLeagues()
     // One of a side's currency in chaos (unknown: undefined).
@@ -361,68 +325,26 @@ export default defineComponent({
 
     const listedNow = computed<readonly PricingResult[]>(() => {
       if (!slowdown.isReady.value || !result.value) return []
-      return sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value).kept
+      return cheapestFirst(sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value))
     })
 
-    // woke: the verdict's slot sits above the mods, as for item listings.
-    const verdictSlot = inject<ShallowRef<HTMLElement | null>>('price-verdict-slot', shallowRef(null))
-    const need = computed(() => props.item.stackSize?.value ?? 1)
-    // woke: how many you want (Guy, 2026-11-24): the line above the ladder adds up what that costs
-    // from the cheapest sellers, and each seller's amount starts at what that buy takes from them.
-    // A stack's size leads; a map starts at the last amount typed for a map.
-    const isMap = computed(() => props.item.category === ItemCategory.Map)
-    const startBuy = () => isMap.value ? lastMapBuy : need.value
-    const buyCount = shallowRef(startBuy())
-    watch(() => props.item, () => { buyCount.value = startBuy() })
-    watch(buyCount, (n) => { if (isMap.value && Number(n) >= 1) lastMapBuy = Math.floor(Number(n)) })
-    const want = computed(() => Math.max(1, Math.floor(Number(buyCount.value) || 1)))
-    const plan = computed(() => fillPlan(listedNow.value, want.value))
-
-    // The ladder: one row per price, poe.ninja's price slotted in where it falls.
-    type Step = ReturnType<typeof ladderSteps<PricingResult>>[number] & { filled: boolean, newest: number | null, newestText: string, ninja?: false }
-    type NinjaStep = { key: string, unit: number, ninja: true }
-    const steps = computed<Array<Step | NinjaStep>>(() => {
-      const used = new Set(plan.value.picks.map(p => p.offer))
-      const now = Date.now()
-      const out: Array<Step | NinjaStep> = ladderSteps(listedNow.value).map(step => {
-        const ages = step.offers.map(o => o.indexedAt ? now - Date.parse(o.indexedAt) : NaN).filter(n => !Number.isNaN(n))
-        const newest = ages.length ? Math.max(0, Math.min(...ages)) : null
-        return { ...step, filled: step.offers.some(o => used.has(o)), newest, newestText: newest == null ? '' : shortAge(newest) }
-      })
+    // One row per offer, cheapest first, poe.ninja's price slotted in where it falls.
+    const rows = computed<Array<PricingResult | MarketRatio>>(() => {
+      const out: Array<PricingResult | MarketRatio> = [...listedNow.value]
       const ratio = marketRatio.value[selectedCurr.value]
       if (ratio) {
         const unit = ratio.exchangeAmount / ratio.itemAmount
-        const at = out.findIndex(s => s.unit >= unit)
-        out.splice(at === -1 ? out.length : at, 0, { key: bulkAmount(unit), unit, ninja: true })
+        const at = out.findIndex(r => r.exchangeAmount / r.itemAmount >= unit)
+        out.splice(at === -1 ? out.length : at, 0, ratio)
       }
       return out
     })
-    // The Seller column names the cheapest seller where the window has room for it.
-    const tableBox = shallowRef<HTMLElement | null>(null)
-    const boxWidth = useWidth(tableBox)
-    const wide = computed(() => boxWidth.value >= WIDE_PX)
-    const maxStock = computed(() => Math.max(1, ...steps.value.map(s => s.ninja ? 0 : s.stock)))
-    // Square root, so a step of 1 still shows beside one of 1400.
-    const depthWidth = (stock: number) => `${Math.max(2, Math.round(Math.sqrt(stock / maxStock.value) * 100))}%`
 
-    // The cheapest price starts open, so the sellers and their Whisper are in sight.
-    const openSteps = shallowRef(new Set<string>())
-    watch(() => [listedNow.value, selectedCurr.value] as const, () => {
-      const first = steps.value.find(s => !s.ninja)
-      openSteps.value = new Set(first ? [first.key] : [])
-    }, { immediate: true })
-    function toggleStep (key: string) {
-      const next = new Set(openSteps.value)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      openSteps.value = next
-    }
-
-    // Each seller's amount: what the buy takes from them, or one lot; typed amounts stay until the results change.
+    // Each seller's amount: one lot; typed amounts stay until the results change.
     const typed = reactive(new Map<string, number>())
-    watch(() => [listedNow.value, want.value], () => { typed.clear() })
+    watch(listedNow, () => { typed.clear() })
     const maxItems = (r: PricingResult) => Math.floor(r.stock / r.itemAmount) * r.itemAmount
-    const amountFor = (r: PricingResult) => typed.get(r.id) ?? plan.value.picks.find(p => p.offer === r)?.items ?? r.itemAmount
+    const amountFor = (r: PricingResult) => typed.get(r.id) ?? r.itemAmount
     // Snapped to the seller's lot size and their stock, and shown as snapped: the box says what Whisper asks for.
     function setAmount (r: PricingResult, input: HTMLInputElement) {
       const n = input.valueAsNumber
@@ -453,18 +375,6 @@ export default defineComponent({
       const text = whisperText(r)
       if (text) send(r, text)
     }
-    // Whisper next: down the buy's sellers, cheapest first, each for what the buy takes from them.
-    // Each for the amount on their row, which starts at what the buy takes; it stops after the last.
-    const whispers = computed(() => plan.value.picks.filter(p => canWhisper(p.offer)))
-    const nextIdx = shallowRef(0)
-    watch(plan, () => { nextIdx.value = 0 })
-    const nextPick = computed(() => whispers.value[nextIdx.value] ?? null)
-    function whisperNext () {
-      const pick = nextPick.value
-      if (!pick) return
-      whisper(pick.offer)
-      nextIdx.value += 1
-    }
     // The game didn't have focus, so the whisper never went out.
     const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
       if (topic !== 'chat-dropped' || !lastWhisper || (data as { text?: string }).text !== lastWhisper) return
@@ -472,64 +382,27 @@ export default defineComponent({
       showNote("Not sent: the game wasn't in front. Click again")
     })
     onUnmounted(() => { chatDropped.abort() })
-    const ninjaEach = computed(() => ninjaIn(selectedCurr.value))
-    // Junk asks the shown side left out, for the verdict's hover.
-    const junkDropped = computed(() => {
-      if (!slowdown.isReady.value || !result.value) return 0
-      return sideOffers(selectedCurr.value, result.value[selectedCurr.value].listedLazy.value).dropped
-    })
-    // woke: both currencies' offers, to lead with the cheaper (WOKEPOET-487).
-    const sideInsight = (curr: BulkCurr) => computed(() => {
-      const listed = result.value?.[curr].listed.value?.listed
-      return listed ? buildBulkInsight(sideOffers(curr, listed).kept, need.value) : null
-    })
-    const insights = { xchgChaos: sideInsight('xchgChaos'), xchgStable: sideInsight('xchgStable'), xchgExalt: sideInsight('xchgExalt') }
-    // woke: the first search is all there is to compare: a side it held back loads only on a click,
-    // so the cheaper side is told only when both came back; otherwise the loaded side leads.
-    const bulkInsight = computed(() => {
-      if (!slowdown.isReady.value || !result.value) return null
-      return buildBulkInsight(listedNow.value, need.value)
-    })
-    // The other sides (one in PoE 1, two in PoE 2), each as the verdict compares it.
-    function otherSide (curr: BulkCurr) {
-      const unit = CURR_UNIT[curr]
-      const side = result.value?.[curr]
-      if (side?.failed.value) return { unit, failed: true }
-      // The first search held this side back: it costs a search, so it waits for a click.
-      if (result.value?.both && side && side.listed.value == null && !side.loading.value) return { unit, unsearched: true }
-      const insight = insights[curr].value
-      return insight ? { unit, fair: insight.fair, sellers: insight.sellers } : null
-    }
-    const otherMarket = computed(() => {
-      if (!bulkInsight.value || !result.value) return null
-      if (!poe2) return otherSide(selectedCurr.value === 'xchgChaos' ? 'xchgStable' : 'xchgChaos')
-      return sides.filter(c => c !== selectedCurr.value && result.value!.asked.includes(c))
-        .map(otherSide).filter((o): o is NonNullable<typeof o> => o != null)
-    })
 
     // woke: real rows only once loaded, with placeholder rows until then.
     // Placeholder rows only while the shown side's own search runs, never for a side nobody asked to load.
     const tableLoading = computed(() => {
       if (!slowdown.isReady.value || !result.value) return true
       const side = result.value[selectedCurr.value]
-      return bulkSideWaiting({ loaded: side.listed.value != null, failed: side.failed.value, loading: side.loading.value })
+      return side.listed.value == null && !side.failed.value && side.loading.value
     })
 
     watch(result, () => {
       userPicked = false
     })
+    // The first search is all there is to compare: a side it held back loads only on a click.
     watch(() => result.value
-      ? (poe2
-          ? pickCheapestMarket(sides.filter(c => result.value!.asked.includes(c)).map(c => ({
-              market: c, insight: insights[c].value, total: result.value![c].listed.value?.total ?? null, inChaos: currInChaos(c)
-            })))
-          : pickBulkMarket(
-              { insight: insights.xchgChaos.value, total: result.value.xchgChaos.listed.value?.total ?? null },
-              { insight: insights.xchgStable.value, total: result.value.xchgStable.listed.value?.total ?? null },
-              poeninja.xchgRate.value))
+      ? cheapestSide(sides.filter(c => result.value!.asked.includes(c)).map(c => {
+          const listed = result.value![c].listed.value
+          return { curr: c, offers: listed ? sideOffers(c, listed.listed) : null, total: listed?.total ?? null, inChaos: currInChaos(c) }
+        }))
       : null,
-    (market) => {
-      if (market && !userPicked) selectedCurr.value = market
+    (cheapest) => {
+      if (cheapest && !userPicked) selectedCurr.value = cheapest
     }, { immediate: true })
 
     function makeTradeLink (_have?: string[]) {
@@ -544,55 +417,29 @@ export default defineComponent({
     return {
       coinSrc,
       t,
-      improved: computed(() => priceView.value === 'improved'),
       // woke: a listing's age, for its colour and the short time beside it.
       ageOf: (r: PricingResult) => {
         const at = r.indexedAt ? Date.parse(r.indexedAt) : NaN
         return Number.isNaN(at) ? null : Math.max(0, Date.now() - at)
       },
       shortAge,
-      verdictSlot,
-      need,
-      buyCount,
       whisperNote,
       whisperText,
       canWhisper,
       whisper,
-      whisperNext,
-      nextPick,
-      nextIdx,
-      whispers,
-      // The exchange loads its cheapest offers only: more are listed than the plan could see.
-      moreListed: computed(() => (result.value?.[selectedCurr.value].listed.value?.total ?? 0) > listedNow.value.length + junkDropped.value),
-      shownCount: computed(() => listedNow.value.length),
       thinNote: computed(() => tableLoading.value || result.value?.[selectedCurr.value].failed.value === true ? null : thinExchangeNote(listedNow.value, { poe2: isPoe2Data(), offline: !!props.filters.trade.offline })),
-      plan,
-      steps,
-      depthWidth,
-      openSteps,
-      tableBox,
-      wide,
-      toggleStep,
+      rows,
       maxItems,
       amountFor,
       setAmount,
-      lotsFor,
       sellerName,
-      amount: (v: number) => bulkAmount(v),
+      amount: bulkAmount,
+      each: (r: { exchangeAmount: number, itemAmount: number }) => bulkAmount(r.exchangeAmount / r.itemAmount),
       ageClass: (ms: number | null) => { const tone = ageTone(ms); return tone ? `w-pc-age-${tone}` : undefined },
-      ninjaEach,
-      junkDropped,
-      bulkInsight,
-      otherMarket,
       // woke: every price says its currency (WOKEPOET-487).
       unitIcon: computed(() => coinSrc(CURR_COIN[selectedCurr.value])),
       unitName: computed(() => CURR_TAG[selectedCurr.value]),
-      divineInChaos: computed(() => poeninja.xchgRate.value ?? null),
-      exaltInChaos: computed(() => poe2 ? poeninja.exaltRateRaw.value ?? null : null),
-      // The unit the player shows prices in (exalts unless they picked chaos).
-      smallIsExalt: computed(() => poe2 && poeninja.exaltRate.value != null),
       sides,
-      CURR_UNIT,
       CURR_LABEL,
       CURR_WHAT,
       CURR_COIN,
@@ -659,40 +506,11 @@ export default defineComponent({
 }
 .segIcon { width: 1.125rem; height: 1.125rem; margin: -2px 0; }
 
-.total {
-  display: flex;
-  font-family: var(--w-body);
-  font-size: var(--w-fs-sm, 12px);
-  align-items: center;
-  gap: 4px;
-  font-variant-numeric: tabular-nums;
-  color: var(--w-fg, theme('colors.gray.300'));
-
-  & b { color: var(--w-gold-hi, var(--w-accent, theme('colors.yellow.300'))); font-weight: 600; }
-}
-.nextBtn { padding: 0 8px; white-space: nowrap; }
-
-.ladder { font-variant-numeric: tabular-nums; }
-.step { cursor: pointer; }
-.step:hover td { background: var(--w-chip-ground, rgba(255, 255, 255, .06)); }
-/* Prices your Buy amount takes. */
-.filled td { background: var(--w-accent-soft, rgba(200, 163, 90, .12)); }
-.filled td:first-child { box-shadow: inset 2px 0 0 var(--w-accent, theme('colors.yellow.500')); }
-.chev { display: inline-block; width: 0.75em; color: var(--w-dim, theme('colors.gray.500')); font-size: 0.8em; }
-
-.depth {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  & span { min-width: 2.5em; text-align: right; }
-  & i { display: block; height: 5px; max-width: 8rem; flex: none; border-radius: 1px; background: var(--w-line-strong, theme('colors.gray.600')); }
-}
-
-.name { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
-
-.seller td { font-size: var(--w-fs-sm, 12px); background: var(--w-panel-2, rgba(0, 0, 0, .2)); }
-.sellerCell { padding-left: 1.5em !important; white-space: nowrap; }
+.offers { font-variant-numeric: tabular-nums; }
+/* Takes what's left of the row: a long name ends in "…", never widens the table. */
+.sellerCell { max-width: 0; }
+.seller { display: flex; align-items: baseline; white-space: nowrap; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status {
   margin-left: 4px;
   font-size: var(--w-fs-xs, 11px);
@@ -701,9 +519,9 @@ export default defineComponent({
 }
 .amountBox {
   width: 3.5em; padding: 0 3px; text-align: right; font-variant-numeric: tabular-nums;
+  margin-right: 4px;
   border: 1px solid var(--w-line-strong); border-radius: 3px; background: transparent; color: inherit;
 }
-.rowCost { display: inline-block; min-width: 3em; text-align: right; margin: 0 4px; color: var(--w-dim, theme('colors.gray.400')); }
 .whisperBtn {
   padding: 0 6px;
   border: 1px solid var(--w-line-strong);
@@ -729,10 +547,6 @@ export default defineComponent({
   color: var(--w-dim);
 }
 
-.buyBox {
-  width: 3.5em; margin-left: 4px; padding: 0 3px; text-align: right;
-  border: 1px solid var(--w-line-strong); border-radius: 3px; background: transparent; color: inherit;
-}
 .marketRatioRow {
   background: var(--w-pc-raise, theme('colors.gray.700')) !important;
   outline: 1px solid theme('colors.gray.600');
