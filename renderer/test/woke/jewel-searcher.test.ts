@@ -9,8 +9,8 @@ import type { LookupContext } from '@/web/woke/search/lookups/types'
 const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-megalo']), divine: 200, now: 0, league: null }
 
 describe('Jewel searcher tabs', () => {
-  it('PoE 1: Megalomaniac, Forbidden Flame and Flesh, Rare jewels; PoE 2: Megalomaniac, Pale Sovereign, Rare jewels', () => {
-    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare'])
+  it('PoE 1: Megalomaniac, Forbidden Flame and Flesh, Rare jewels, Timeless; PoE 2: Megalomaniac, Pale Sovereign, Rare jewels', () => {
+    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare', 'timeless'])
     expect(jewelTabs(true)).toEqual(['megalo', 'pale', 'rare'])
   })
 
@@ -40,6 +40,13 @@ describe('Jewel searcher palette card', () => {
     const [card] = megaloLookupFor(false)('megalo search', ctx)
     expect(card.actions[0]).toEqual({ label: 'Open the searcher', open: { tool: 'woke-megalo', id: 'megalo' } })
     expect(card.sections[1].rows?.map(r => r.label)).toEqual(['Megalomaniac', 'Forbidden Flame', 'Forbidden Flesh'])
+  })
+
+  it('PoE 1: "timeless" and "seed finder" open the Timeless tab; PoE 2 has no such card', () => {
+    for (const q of ['timeless seeds', 'seed finder']) {
+      expect(megaloLookupFor(false)(q, ctx)[0].actions[0]).toEqual({ label: 'Open the searcher', open: { tool: 'woke-megalo', id: 'timeless' } })
+      expect(megaloLookupFor(true)(q, ctx)).toEqual([])
+    }
   })
 
   it('nothing with the tool off', () => {
