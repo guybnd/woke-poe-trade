@@ -99,7 +99,7 @@ impl Panel {
     fn vault_name(&self, id: (&'static str, usize), f: &Facts, col: &Column, rates: &Rates) -> AnyElement {
         let Some(vault) = col.vault.map(|i| f.vaults[i].clone()) else { return div().into_any_element() };
         let (data, rates, name) = (self.data.clone(), *rates, vault.short.clone());
-        div().id(id).whitespace_nowrap().child(name).tooltip(move |_, cx| { let (data, vault) = (data.clone(), vault.clone()); cx.new(|_| VaultCard { data, rates, vault }).into() }).into_any_element()
+        div().id(id).max_w_full().truncate().child(name).tooltip(move |_, cx| { let (data, vault) = (data.clone(), vault.clone()); cx.new(|_| VaultCard { data, rates, vault }).into() }).into_any_element()
     }
 
     /// Each map's profit against the largest swing either way.
@@ -111,7 +111,7 @@ impl Panel {
                 .child(div().id(("short", i)).flex_none().w(px(49.5)).tooltip(tip(m.name)).child(m.short))
                 .child(div().flex_1().h(px(7.)).rounded(px(2.)).bg(RAISED).overflow_hidden().child(div().h_full().w(relative(share)).bg(if m.worth() >= 0. { UP } else { DOWN })))
                 .child(div().flex_none().w(px(58.)).child(worth(rates, m)))
-                .child(div().flex_none().w(px(54.)).text_color(FAINT).child(self.vault_name(("bar-vault", i), f, m, rates)))
+                .child(div().flex_none().w(px(60.)).text_color(FAINT).child(self.vault_name(("bar-vault", i), f, m, rates)))
         })).into_any_element()
     }
 

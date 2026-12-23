@@ -415,7 +415,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-nightmare-mods", false, map("map-nightmare-330"), Site::Offers, &["map=fold"]),
         ("map-nightmare-grid", false, map("map-nightmare-330"), Site::Offers, &["map=grid"]),
         ("map-nightmare-vaults", false, map("map-nightmare-330"), Site::Offers, &["map=vaults"]),
-        ("map-valdo", false, map("map-valdo"), Site::Valdo, &["map=not=Flask Charges", "map=bad=Suppress"]),
+        ("map-valdo", false, map("map-valdo"), Site::Valdo, &["map=not=Flask Charges", "map=bad=Suppress", "map=want=The Feared", "search"]),
         ("map-valdo-reward", false, map("map-valdo-void"), Site::Offers, &["map=reward=head"]),
         ("map-poe2-waystone", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &[]),
         ("map-poe2-bad", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=bad=less Recovery"]),
