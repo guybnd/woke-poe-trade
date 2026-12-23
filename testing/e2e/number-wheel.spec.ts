@@ -87,7 +87,7 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '1')
 
   // A number tile (item level, quality and the like).
-  const tile = panel.locator('[role="button"][aria-pressed] input[type="number"]:visible').first()
+  const tile = panel.locator('.w-poe-nlab ~ input[type="number"]:visible').first()
   const before = Number(await tile.inputValue())
   await wheel(overlay.page, tile, -1)
   await expect(tile).toHaveValue(String(before - 1))
