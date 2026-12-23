@@ -72,6 +72,7 @@ describe('PoE 2', () => {
     expect(r.item.mods.length).toBe(4)
     const added = r.item.mods.find(m => m.crafted)!
     expect(added.gen).toBe('prefix')
+    expect(r.item.fractured).toBe(false)
     // The old Attack Damage went: one of it on the jewel.
     expect(r.item.mods.filter(m => /increased Attack Damage$/.test(m.lines[0]))).toEqual([added])
     const n = Number(/^(\d+)% increased Attack Damage$/.exec(added.lines[0])?.[1])
@@ -95,6 +96,9 @@ describe('PoE 2', () => {
       const r = pressEssence(simItemOf(item, 0, []), pool, hold, ACTION, [], seeded(s))!
       const added = r.item.mods.find(m => m.crafted)!
       expect(added.fractured).toBe(true)
+      // The jewel is a fractured item from then on, as after a Fracturing Orb.
+      expect(item.fractured).toBe(false)
+      expect(r.item.fractured).toBe(true)
       sides.add(added.lines[0])
       const room = limitsFor(r.item)
       expect(room.prefix + room.suffix).toBe(5)
