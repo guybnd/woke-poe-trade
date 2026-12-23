@@ -106,7 +106,8 @@
 </template>
 
 <script lang="ts">
-import { computed, defineAsyncComponent, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
+import { computed, defineComponent, inject, nextTick, PropType, shallowRef, watch } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { priceCoin } from '@/web/woke/ui/coins'
 import { BaseType, DropEntry, ITEM_BY_REF, ITEM_DROP, ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { usePoeninja, CurrencyValue, displayRounding, chaosOfValue, unitText } from '@/web/background/Prices'
@@ -692,7 +693,7 @@ export default defineComponent({
     WItemRow,
     PriceArt,
     // The tier line loads with the first unique checked, not at startup.
-    UniqueTierLine: defineAsyncComponent(() => import('@/web/woke/loot-filter/UniqueTierLine.vue'))
+    UniqueTierLine: lazyPart(() => import('@/web/woke/loot-filter/UniqueTierLine.vue'))
   },
   directives: { ItemTip: vItemTip },
   props: {

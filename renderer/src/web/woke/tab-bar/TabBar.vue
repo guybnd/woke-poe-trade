@@ -210,6 +210,7 @@ import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
 import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, allowsCopies, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
 import { WIcon, WKbd, WPrice, ninjaIcon, WOKE_LOOKS, isLookPicked, pickLook, toast, vItemTip } from '../ui'
@@ -269,6 +270,9 @@ const listed = computed(() => wm.widgets.value.filter(w =>
 
 // All tools, even switched-off ones: their pins just don't show until they're on.
 migrateToRail(props.config, wm.widgets.value.filter(w => !w.wmFlags.includes('menu::skip')))
+
+const ownIcons = computed(() => namesOwnIcon(listed.value.map(w => parseWidgetTitle(w.wmTitle).icon)))
+watch(ownIcons, (own) => { if (own) loadAllIcons().catch(() => {}) }, { immediate: true })
 
 const tabs = computed<Tab[]>(() => {
   const counts = new Map<string, number>()

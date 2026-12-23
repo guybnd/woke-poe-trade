@@ -8,6 +8,7 @@ import type { FilterDoc } from './parse'
 import { recipeStep } from './currency-weights'
 import { LINE_MAX, LINE_MIN } from './currency-settings'
 import type { CStep } from './currency-settings'
+import { markOf, withMark } from './timeline'
 
 // What each covered preset is now, on the Loot tab (Presets tab's note).
 export const LOOT_COVERS: ReadonlyArray<{ key: keyof Presets, now: string, equipment?: true }> = [
@@ -76,6 +77,17 @@ export function migratedPresets (p: Presets): Presets {
       catMode: next as typeof c.catMode
     }
   }
+}
+// `now` as the last save has it when only the mark differs, so opening the Loot
+// tab for the first time doesn't read as an unsaved change. Not when the
+// carry-over would move something in the copy without the mark: the filter is
+// built from what it moves (compose.ts), so the two are different filters.
+export function markedLikeSave (now: Presets, saved: Presets): Presets {
+  const [a, b] = [markOf(now), markOf(saved)]
+  if (a === b || (a !== MIGRATED && b !== MIGRATED)) return now
+  const old = a === MIGRATED ? saved : now
+  const bare = (p: Presets) => JSON.stringify(withMark(p, undefined))
+  return bare(migratedPresets(old)) === bare(old) ? withMark(now, b) : now
 }
 export function migrateLootPresets (p: Presets) {
   const m = migratedPresets(p)

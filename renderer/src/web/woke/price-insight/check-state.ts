@@ -7,6 +7,7 @@ import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
 import { AppConfig, saveConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { requestPoeprices, poepricesWorks, RareItemPrice } from '@/web/price-check/price-prediction/poeprices'
+import { isWarmItem } from '@/web/price-check/warm-state'
 import type { ModWorth } from './mod-worth'
 
 export interface PoepricesState {
@@ -61,7 +62,7 @@ const NO_PREDICTION = new Set<ItemCategory | undefined>([
 
 /** Same rule as APT's prediction widget: identified rares in a popular English-language league, PoE 1 only. */
 export function canAskPoeprices (item: ParsedItem): boolean {
-  if (!poepricesWorks()) return false
+  if (!poepricesWorks() || isWarmItem(item)) return false
   if (item.rarity !== ItemRarity.Rare || item.isUnidentified) return false
   if (NO_PREDICTION.has(item.category) || item.info.refName === 'Expedition Logbook') return false
   if (AppConfig().language !== 'en') return false

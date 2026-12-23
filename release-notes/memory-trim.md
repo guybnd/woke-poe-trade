@@ -1,0 +1,1 @@
+- The app uses a little less memory: styles and icons it never shows are no longer loaded.

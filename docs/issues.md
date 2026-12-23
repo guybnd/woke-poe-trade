@@ -22,11 +22,11 @@ title: Common issues
 
     Launch them later one at a time to identify **conflict**.
 
-6. Restart Woke PoE Trade.
+6. Restart %NAME%.
 
     *(don't forget to quit first, otherwise launching second instance will do nothing).*
 
-7. As a last resort, [open an issue](https://github.com/guybnd/woke-poe-trade/issues). If you don't describe something specific about
+7. As a last resort, [open an issue](%REPO%/issues). If you don't describe something specific about
     your problem, **you will most likely be directed to this page**.
 
 ---

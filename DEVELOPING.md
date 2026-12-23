@@ -159,7 +159,8 @@ jobs", which sends them back to the devbox. "Windows package" needs
 Windows: it runs on the laptop below, or on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
-docker, none of its folders. This repo is public, so outsiders are kept out three
+docker, none of its folders. It can reach the internet but not the home network
+or the machine itself (`net.sh`; `devbox-runner.sh net-test` checks it). This repo is public, so outsiders are kept out three
 times over:
 
 - GitHub holds every outside contributor's run until the owner approves it
