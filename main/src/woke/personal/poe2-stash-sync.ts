@@ -525,11 +525,13 @@ export class Poe2StashSync {
 
   // Sync now's cooldown: MANUAL_GAP_MS after the last sync of any league
   // started or ended, and not before the site's "slow down" ends.
-  private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }) {
-    return Math.max(Math.max(g.at, c?.readAt ?? 0) + MANUAL_GAP_MS, g.retryAt)
+  private nextSync (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
+    // A time still to come was saved while the PC's clock was ahead: no sync is due to it.
+    const last = Math.max(0, ...[g.at, c?.readAt ?? 0].filter(t => t <= now))
+    return Math.max(last + MANUAL_GAP_MS, g.retryAt)
   }
   private nextSyncAt (c: Poe2StashCache | null, g: { at: number, retryAt: number }, now: number) {
-    const next = this.nextSync(c, g)
+    const next = this.nextSync(c, g, now)
     return next > now ? next : null
   }
 
@@ -558,9 +560,10 @@ export class Poe2StashSync {
       const now = this.deps.now()
       if (this.stopped || this.running) return null
       if (now < g.retryAt) return null
-      if (mode === 'manual' && now < this.nextSync(c, g)) return null
-      // After a restart: the hour runs from the last sync the file knows.
-      if (mode === 'auto' && !this.lastAuto && now - g.at < AUTO_EVERY_MS) return null
+      if (mode === 'manual' && now < this.nextSync(c, g, now)) return null
+      // After a restart: the hour runs from the last sync the file knows
+      // (nextSync: a time still to come doesn't count).
+      if (mode === 'auto' && !this.lastAuto && g.at <= now && now - g.at < AUTO_EVERY_MS) return null
       this.lastAuto = now
       this.cancelled = false
       this.runningLeague = league

@@ -563,6 +563,15 @@ describe("Sync now's 15-minute cooldown (enforced in main)", () => {
     expect(s2.posts.length).toBeGreaterThan(0)
   })
 
+  it("a sync saved while the PC's clock was a year ahead doesn't stop them all until then", async () => {
+    for (const mode of ['auto', 'manual'] as const) {
+      const s2 = setup(makeSite(30))
+      fs.writeFileSync(path.join(s2.dir, '_last-sync.json'), JSON.stringify({ at: s2.now() + 365 * 24 * 3_600_000, retryAt: 0 }))
+      await s2.sync.read(LEAGUE, ACCOUNT, mode)
+      expect(s2.posts.length, mode).toBeGreaterThan(0)
+    }
+  })
+
   it('holds across leagues: the site counts per account, not per league', async () => {
     const s = setup(makeSite(30))
     await s.sync.read(LEAGUE, ACCOUNT, 'manual')
