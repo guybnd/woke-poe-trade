@@ -35,22 +35,6 @@ const json = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8
 const shipped = (p: string): Stat[] => fs.readFileSync(path.join(ROOT, 'renderer/public/data', p), 'utf8').split(/\r?\n/).filter(Boolean)
   .flatMap(l => { const s = JSON.parse(l) as StatOrGroup; return 'stats' in s ? s.stats : [s] })
 
-// PoE 1 lines our own refresh added without the flag. The rule says they want it
-// too, but the live check couldn't clear them one by one, so they stay as they
-// were until it does: mostly retired enchants and "reduced Reservation" lines.
-const POE1_UNCHECKED = [
-  '#% increased Icicle Mine Throwing Speed', '#% reduced Area Damage taken from Hits', '#% reduced Ball Lightning Projectile Speed',
-  '#% reduced Earthquake Duration', '#% reduced Lightning Warp Duration', '#% reduced Mana Cost of Attacks',
-  "#% reduced Mana Cost of Skills if you've been Hit Recently", '#% reduced Reflected Damage taken', '#% reduced Spark Duration',
-  '#% reduced Spectral Throw Projectile Deceleration', '#% reduced Storm Call Duration', 'Anger has #% reduced Reservation',
-  'Arctic Armour has #% reduced Reservation', 'Berserk has #% reduced Rage loss per second', 'Clarity has #% reduced Reservation',
-  'Conductivity has #% reduced Reservation if Cast as an Aura', 'Despair has #% reduced Reservation if Cast as an Aura',
-  'Determination has #% reduced Reservation', 'Devouring Totem has #% Chance to Consume an additional corpse', 'Discipline has #% reduced Reservation',
-  'Flammability has #% reduced Reservation if Cast as an Aura', 'Flesh and Stone has #% reduced Reservation',
-  'Freeze Mine causes Enemies to lose an additional #% Cold Resistance while Frozen', 'Frostbite has #% reduced Reservation if Cast as an Aura',
-  'Grace has #% reduced Reservation', 'Haste has #% reduced Reservation'
-]
-
 // Stats whose flag isn't what the site's wording says.
 function wrongFlags (stats: Stat[], trade: Map<string, string>): string[] {
   const out = new Set<string>()
@@ -78,6 +62,13 @@ function both (text: string, ref: string, id: string, n: number, wrap: (r: Trade
   return { own: own.min ?? own.max, added: read({ ...preset.filters, addedMods: [mod] }, []) }
 }
 
+// The ends a check of the copy fills in for this trade id before anything is typed.
+function defaults (text: string, id: string) {
+  const out = createPresets(parseItem(text), OPTS)
+  const row = out.presets.find(p => p.id === out.active)!.stats.filter((s): s is StatFilter => !s.group).find(s => s.tradeId.includes(id))!
+  return { min: row.roll!.min, max: row.roll!.max }
+}
+
 // The added mod's column on a listing, and "yours".
 function column (text: string, ref: string, listing: ListingItem) {
   const item = parseItem(text)
@@ -95,7 +86,7 @@ describe('PoE 1: the number the trade site stores', () => {
 
   it('every stat is flagged by the site\'s own wording', () => {
     const trade = new Map((json('scripts/trade-baseline/stats.json') as Array<{ id: string, text: string }>).map(e => [e.id, e.text]))
-    expect(wrongFlags(shipped('en/stats.ndjson'), trade)).toEqual([...POE1_UNCHECKED].sort())
+    expect(wrongFlags(shipped('en/stats.ndjson'), trade)).toEqual([])
   })
   it('"30% reduced Effect of Shock on you": item row and added mod ask for 30', () => {
     const { own, added } = both(CATACLYSM_EYE, '#% reduced Effect of Shock on you', 'explicit.stat_3801067695', 30)
@@ -137,5 +128,37 @@ describe('PoE 2: the number the trade site stores', () => {
   it('the added mod\'s column shows a listing\'s "less" number as positive', () => {
     const listing = (json('testing/fixtures/poe2-trade2/listings-properties.json') as Array<ListingItem & { name: string }>).find(l => l.name === 'Secluded Choice')!
     expect(column(fixture(WAYSTONE), 'Players have #% less Recovery Rate of Life and Energy Shield', listing)).toEqual({ yours: 40, listing: 40 })
+  })
+
+  // Directions on purpose the other way: a "you take more" line is worse the higher it
+  // is, and PoE 2's Cold Exposure line counts up ("lowering ... by 20%").
+  const OWN_WAY = new Set(['#% increased Block chance', '#% increased Damage taken', '#% increased Duration of Bleeding on You',
+    '#% increased Duration of Curses on you', '#% increased Merchant Prices', 'Inflict Cold Exposure on Hit',
+    'Deferring Favours at Ritual Altars in Map costs #% increased Tribute', 'Rerolling Favours at Ritual Altars in Map costs #% increased Tribute',
+    'You take #% of damage from Blocked Hits'])
+  it('a stat PoE 1 has too is sought in the same direction', () => {
+    const key = (id: string) => id.split('.').pop()!
+    const one = new Map(shipped('en/stats.ndjson').flatMap(s => Object.values(s.trade.ids).flat().map(id => [key(id), s.better] as const)))
+    const other = shipped('poe2/en/stats.ndjson').filter(s => !OWN_WAY.has(s.ref) &&
+      Object.values(s.trade.ids).flat().some(id => one.has(key(id)) && one.get(key(id)) !== s.better))
+    expect(other.map(s => s.ref)).toEqual([])
+  })
+  it.each([
+    ['30(28-30)% reduced effect of Curses on you', 'explicit.stat_3407849389', 'Helmets', 'Iron Crown'],
+    ['30(30-35)% reduced effect of Shock on you', 'explicit.stat_3801067695', 'Boots', 'Rawhide Boots'],
+    ['20(18-20)% reduced Flask Charges used', 'explicit.stat_644456512', 'Belts', 'Heavy Belt'],
+    ['58(56-60)% reduced Poison Duration on you', 'explicit.stat_3301100256', 'Boots', 'Rawhide Boots'],
+    ['15(10-20)% faster Curse Activation', 'explicit.stat_1104825894', 'Rings', 'Sapphire Ring']
+  ])('"%s" is searched as at least that much', (mod, id, cls, base) => {
+    const { min, max } = defaults(boots(mod).replace('Class: Boots', `Class: ${cls}`).replace('Two-Toned Boots', base), id)
+    expect(min).toBeGreaterThan(0)
+    expect(max).toBeUndefined()
+  })
+  it('a waystone\'s "less Recovery Rate" and "reduced Flask Charges" are searched as at least that much', () => {
+    for (const id of ['explicit.stat_4181072906', 'explicit.stat_2549889921']) {
+      const { min, max } = defaults(fixture(WAYSTONE), id)
+      expect(min).toBeGreaterThan(0)
+      expect(max).toBeUndefined()
+    }
   })
 })
