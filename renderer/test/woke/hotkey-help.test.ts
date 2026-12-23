@@ -11,7 +11,7 @@ vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [] }), saveConfig:
 
 const TYPES = [...new Set(Object.keys(TOOL_KEY_HELP).map(k => k.split('.')[0]))]
 function config (): Config {
-  const widgets = ['price-check', 'item-check', 'delve-grid', 'timer', ...TYPES].map((wmType, i) => ({ wmId: i + 1, wmType, wmTitle: '', wmFlags: [] }))
+  const widgets = ['price-check', 'item-check', ...TYPES].map((wmType, i) => ({ wmId: i + 1, wmType, wmTitle: '', wmFlags: [] }))
   widgets.push({ wmId: 90, wmType: 'woke-regex-library', wmTitle: '', wmFlags: [], entries: [{ id: 1, name: 'a', text: 'a', hotkey: null }] } as never)
   widgets.push({ wmId: 91, wmType: 'woke-trade-searches', wmTitle: '', wmFlags: [], entries: [{ id: 1, name: 'a', hotkeyOverlay: null, hotkeyExternal: null }] } as never)
   return { overlayKey: 'Shift + Space', commands: [{ text: '/hideout', hotkey: 'F5', send: true }], woke: { setupDone: true, off: [] }, widgets } as unknown as Config

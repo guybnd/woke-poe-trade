@@ -30,8 +30,8 @@ function afterUpdate (text: string): WokeModulesConfig {
 
 describe("What's new hidden for good, across an update", () => {
   it('keeps the icon hidden and shows no new lines, seals or count', () => {
-    const woke = afterUpdate(oldSettings(['whats-new', 'drop-counter']))
-    expect(woke.dock?.hidden).toEqual(['whats-new', 'drop-counter'])
+    const woke = afterUpdate(oldSettings(['whats-new', 'market']))
+    expect(woke.dock?.hidden).toEqual(['whats-new', 'market'])
     expect(newsIsOff(woke)).toBe(true)
     // The update brought NEWS[0]: still nothing new.
     expect(unseenNews(woke, '0.0.0-test')).toEqual([])
@@ -39,15 +39,15 @@ describe("What's new hidden for good, across an update", () => {
   })
 
   it('with the icon showing, the update still brings its new line', () => {
-    const woke = afterUpdate(oldSettings(['drop-counter']))
+    const woke = afterUpdate(oldSettings(['market']))
     expect(newsIsOff(woke)).toBe(false)
     expect(unseenNews(woke, '0.0.0-test').map(n => n.id)).toEqual([NEWS[0].id])
   })
 
   it("switching What's new back on brings the icon back", () => {
-    const woke = afterUpdate(oldSettings(['whats-new', 'drop-counter']))
+    const woke = afterUpdate(oldSettings(['whats-new', 'market']))
     setNewsOff(woke, false)
-    expect(woke.dock?.hidden).toEqual(['drop-counter'])
+    expect(woke.dock?.hidden).toEqual(['market'])
     expect(newsIsOff(woke)).toBe(false)
   })
 })

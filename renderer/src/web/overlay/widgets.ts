@@ -23,7 +23,6 @@ export type WellKnownFlag =
   'has-browser' |
   'invisible-on-blur' |
   'hide-on-blur' |
-  'hide-on-focus' |
   'ignore-ui-visibility'
 
 export interface Anchor {
@@ -67,22 +66,4 @@ export interface PriceCheckWidget extends Widget {
   wokeNinjaFirst?: boolean
   // woke: …and as a small card by the item instead of the window (unset = on; price-insight/InstantNinjaCard.vue).
   wokeNinjaInstant?: boolean
-}
-
-export interface StopwatchWidget extends Widget {
-  anchor: Anchor
-  toggleKey: string | null
-  resetKey: string | null
-}
-
-export interface DelveGridWidget extends Widget {
-  toggleKey: string | null
-}
-
-export interface ImageStripWidget extends Widget {
-  anchor: Anchor
-  images: Array<{
-    id: number
-    url: string
-  }>
 }

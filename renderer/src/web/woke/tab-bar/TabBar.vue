@@ -177,9 +177,6 @@
             <button :class="$style.iconBtn" title="Save" @click="commitRename"><i class="fas fa-check" /></button>
           </div>
           <button v-else-if="!menuTab.iconOnly" :class="$style.item" @click="startRename"><i class="fas fa-pen" />Rename</button>
-          <button v-if="canAddCopy(menuTab.wmType)" :class="$style.item" @click="placeNew(menuTab.wmType); closePopup()">
-            <i class="fas fa-plus" />Add another copy
-          </button>
           <template v-if="menuTab.removable">
             <hr :class="$style.rule">
             <button v-if="menuTab.copies > 1" :class="[$style.item, $style.danger]" @click="removeCopies(menuTab)">
@@ -209,7 +206,7 @@ import { useI18n } from '@/web/i18n'
 import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
-import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, allowsCopies, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
 import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
@@ -291,7 +288,7 @@ const tabs = computed<Tab[]>(() => {
       iconOnly: !title && !!parsed.icon,
       open: w.wmWants === 'show',
       pinned: pinned.includes(w.wmId),
-      copies: allowsCopies(w.wmType) ? 1 : counts.get(w.wmType)!,
+      copies: counts.get(w.wmType)!,
       removable: w.wmType !== 'settings',
       hasAnchor: 'anchor' in w,
       hotkey: openKeyOf(w)
@@ -875,11 +872,6 @@ function placeNew (wmType: string) {
   props.config.pinned = (props.config.pinned ?? []).filter(id => id !== created.wmId)
   setLabel(created.wmId, '')
   afterMount(() => wm.show(created.wmId))
-}
-// Only tools that can hold different content: a second Settings can't work.
-function canAddCopy (wmType: string) {
-  if (!allowsCopies(wmType) || wmType === 'stash-search') return false
-  return registry.widgets.some(({ widget }) => widget.type === wmType && widget.instances === 'multi')
 }
 
 // Prices for what's typed. Clicking one opens the full search on it.

@@ -727,33 +727,6 @@ test('on screen: challenges, your count and what is next', async ({ overlay }) =
   await saveLow(overlay, 'hl-challenges')
 })
 
-test('on screen: the drop counter, on one small icon', async ({ overlay }) => {
-  await overlay.boot({
-    patch: lowDock,
-    widgets: [{
-      wmType: 'woke-drop-counter',
-      wmFlags: ['invisible-on-blur'],
-      wmTitle: 'Drop counter',
-      anchor: { pos: 'cc', x: 50, y: 50 },
-      items: [
-        { type: 'Currency', name: 'Divine Orb', drops: [2, 9, 21, 38] },
-        { type: 'Currency', name: 'Exalted Orb', drops: [7, 33] },
-        { type: 'Currency', name: 'Orb of Annulment', drops: [12, 25, 40] }
-      ],
-      maps: 44,
-      autoCountMaps: true,
-      layout: 'list',
-      hotkey: null
-    } as never]
-  })
-  await backdrop(overlay, 'frames/hideout.jpg')
-  await overlay.log([area('HideoutLuxurious')])
-  await expect(overlay.dockIcon('drop-counter')).toBeVisible({ timeout: 20_000 })
-  await overlay.hoverDockIcon('drop-counter')
-  await expect(overlay.dockIcon('drop-counter').getByRole('button', { name: 'Add one Divine Orb' })).toBeVisible()
-  await saveLow(overlay, 'hl-drop-counter')
-})
-
 // ---- 6. Lab gems and regex ----
 
 test('market: Divine Font gem values', async ({ overlay }) => {

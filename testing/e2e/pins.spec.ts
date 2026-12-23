@@ -7,35 +7,35 @@ const area = (id: string, seed: number) => `2026/11/12 12:00:00 3725546 1186a8a3
 const HIDEOUT = area('HideoutLuxurious', 1)
 const MAP = area('MapWorldsStrand', 2)
 
-const counter = {
-  wmType: 'woke-drop-counter',
+const challenges = {
+  wmType: 'woke-challenges',
   wmFlags: ['invisible-on-blur'],
-  wmTitle: 'Drop counter',
-  anchor: { pos: 'cc', x: 50, y: 50 },
-  items: [{ type: 'Currency', name: 'Divine Orb', drops: [4] }],
-  maps: 10,
-  autoCountMaps: true,
-  layout: 'list',
-  hotkey: null
+  wmTitle: 'Challenges',
+  anchor: { pos: 'tl', x: 10, y: 10 },
+  dockIcon: true,
+  hotkey: null,
+  url: '',
+  lastSynced: Date.now(),
+  summary: { done: 23, total: 40, next: [{ n: 24, name: 'Stacked Scarabs' }, { n: 25, name: 'Corrupted Crystals' }] }
 }
 
 test('a dock card pins off the dock, drags, fades, and keeps a spot per place', async ({ overlay }) => {
   const { page } = overlay
-  await overlay.boot({ widgets: [counter] })
+  await overlay.boot({ widgets: [challenges] })
   await overlay.log([HIDEOUT])
-  await overlay.hoverDockIcon('drop-counter')
-  const icon = overlay.dockIcon('drop-counter')
+  await overlay.hoverDockIcon('challenges')
+  const icon = overlay.dockIcon('challenges')
   const pinBtn = icon.getByRole('button', { name: 'Pin this card' })
   await expect(pinBtn).toBeVisible()
   const b = (await pinBtn.boundingBox())!
   await overlay.moveMouse(Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2))
   await pinBtn.click()
 
-  const pin = page.locator('[data-pin="dock:drop-counter"]')
-  await expect(pin).toContainText('Divine Orb')
+  const pin = page.locator('[data-pin="dock:challenges"]')
+  await expect(pin).toContainText('Stacked Scarabs')
   // The hover card makes way: the pin shows it now.
   await overlay.moveMouse(5, 5)
-  await overlay.hoverDockIcon('drop-counter')
+  await overlay.hoverDockIcon('challenges')
   await page.waitForTimeout(500)
   await expect(icon.locator('[data-dock-pin]')).toHaveCount(0)
   await overlay.moveMouse(5, 5)
@@ -107,10 +107,10 @@ test('a dock card pins off the dock, drags, fades, and keeps a spot per place', 
 
   // Survives a reload.
   await page.reload()
-  await expect(page.locator('[data-pin="dock:drop-counter"]')).toContainText('Divine Orb')
+  await expect(page.locator('[data-pin="dock:challenges"]')).toContainText('Stacked Scarabs')
 
   // Unpin: the dock card comes back on hover.
-  const again = page.locator('[data-pin="dock:drop-counter"]')
+  const again = page.locator('[data-pin="dock:challenges"]')
   const close = again.locator('[data-pin-close]')
   const c = (await close.boundingBox())!
   await overlay.moveMouse(Math.round(c.x + c.width / 2), Math.round(c.y + c.height / 2))

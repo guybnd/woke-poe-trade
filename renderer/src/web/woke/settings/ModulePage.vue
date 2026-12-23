@@ -38,7 +38,6 @@ import { computed } from 'vue'
 import type { Component } from 'vue'
 import type { Config } from '@/web/Config'
 import type { Widget } from '@/web/overlay/widgets'
-import SettingsStopwatch from '@/web/stopwatch/settings-stopwatch.vue'
 import { WButton, WEmpty, WSettingRow, WSettingSection, WToggle } from '../ui'
 import { MODULES, ensureWokeConfig, isModuleOn, setModuleOn } from '../modules'
 import type { ModuleNeed } from '../modules'
@@ -49,15 +48,8 @@ import { PAGE_BY_ID } from './pages'
 const props = defineProps<{
   config: Config
   page: SettingsPage
-  // A single widget instance (APT's stopwatch can have many).
-  widgetId?: number
 }>()
 const emit = defineEmits<{ (e: 'open' | 'add', value: string): void }>()
-
-const APT_EDITORS: Record<string, Component> = {
-  timer: SettingsStopwatch
-}
-const editorFor = (type: string) => wokeSettingsFor(type) ?? APT_EDITORS[type]
 
 const modules = computed(() => (props.page.modules ?? []).map(id => MODULES.find(m => m.id === id)!).filter(Boolean))
 // An opt-in module's switch is in Settings > Modules.
@@ -68,18 +60,14 @@ const titleFor = (type: string) => MODULES.find(m => m.widgetTypes.includes(type
 
 const blocks = computed(() => {
   const widgets = props.config.widgets as Widget[]
-  if (props.widgetId != null) {
-    const w = widgets.find(x => x.wmId === props.widgetId)
-    return w ? [{ key: `w${w.wmId}`, type: w.wmType, title: '', widget: w, editor: editorFor(w.wmType) }] : []
-  }
   const out: Array<{ key: string, type: string, title: string, widget: Widget | null, editor: Component | undefined }> = []
   const types = props.page.widgets ?? []
   for (const type of types) {
     const found = widgets.filter(w => w.wmType === type)
     const title = types.length > 1 ? titleFor(type) : ''
-    if (!found.length) out.push({ key: type, type, title: title || titleFor(type), widget: null, editor: editorFor(type) })
+    if (!found.length) out.push({ key: type, type, title: title || titleFor(type), widget: null, editor: wokeSettingsFor(type) })
     for (const w of found) {
-      out.push({ key: `w${w.wmId}`, type, title: found.length > 1 ? `${title || titleFor(type)}: ${w.wmTitle || `#${w.wmId}`}` : title, widget: w, editor: editorFor(type) })
+      out.push({ key: `w${w.wmId}`, type, title: found.length > 1 ? `${title || titleFor(type)}: ${w.wmTitle || `#${w.wmId}`}` : title, widget: w, editor: wokeSettingsFor(type) })
     }
   }
   return out

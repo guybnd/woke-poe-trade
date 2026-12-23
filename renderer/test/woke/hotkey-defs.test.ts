@@ -25,9 +25,7 @@ type AnyWidget = Record<string, unknown> & { wmId: number, wmType: string }
 const base = (wmType: string) => ({ wmId: 0, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] })
 const APT: WidgetSpec[] = [
   { type: 'price-check', instances: 'single', initInstance: () => ({ ...base('price-check'), hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' }) },
-  { type: 'item-check', instances: 'single', initInstance: () => ({ ...base('item-check'), hotkey: null, wikiKey: null, poedbKey: null, craftOfExileKey: null, stashSearchKey: null, bookmarksKey: null }) },
-  { type: 'delve-grid', instances: 'single', initInstance: () => ({ ...base('delve-grid'), toggleKey: null }) },
-  { type: 'timer', instances: 'multi' }
+  { type: 'item-check', instances: 'single', initInstance: () => ({ ...base('item-check'), hotkey: null, wikiKey: null, poedbKey: null, craftOfExileKey: null, stashSearchKey: null, bookmarksKey: null }) }
 ] as unknown as WidgetSpec[]
 
 // A fresh copy of the app's modules, started in one game as game.ts loadGame does.
@@ -57,10 +55,9 @@ async function start (game: Game) {
       'woke-map-mods': (await import('@/web/woke/map-mods/widget')).initMapModsWidget,
       'woke-loot-filter': (await import('@/web/woke/loot-filter/widget')).initLootFilterWidget,
       'woke-essence-scan': (await import('@/web/woke/essence-scan/widget')).initEssenceScanWidget,
-      'woke-runeshape-scan': (await import('@/web/woke/runeshape/widget')).initRuneshapeScanWidget,
-      'woke-drop-counter': (await import('@/web/woke/drop-counter/drop-counter')).initDropCounter
+      'woke-runeshape-scan': (await import('@/web/woke/runeshape/widget')).initRuneshapeScanWidget
     }
-    for (const type of ['timer', ...specs.map(s => s.type), 'woke-net-worth']) {
+    for (const type of [...specs.map(s => s.type), 'woke-net-worth']) {
       if (c.widgets.some(w => w.wmType === type)) continue
       const w = { ...base(type), wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1 }
       inits[type]?.(w as never)
@@ -89,7 +86,6 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-lab': ['hotkeyOverlay', 'hotkeyExternal'],
   'woke-challenges': ['hotkey'],
   'woke-map-mods': ['hotkey', 'regexHotkey'],
-  'woke-drop-counter': ['hotkey'],
   'woke-craft': ['hotkey'],
   'woke-runeshape-scan': ['hotkey', 'scanHotkey', 'carryHotkey', 'resetHotkey'],
   'woke-essence-scan': ['hotkey', 'onceHotkey'],
@@ -101,7 +97,7 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-pob-builds': ['treeHotkey']
 }
 function everyKey (): Config {
-  const widgets: AnyWidget[] = [...APT.slice(0, 3).map(s => s.initInstance!() as unknown as AnyWidget), ...Object.keys(KEY_PROPS).map(base)]
+  const widgets: AnyWidget[] = [...APT.map(s => s.initInstance!() as unknown as AnyWidget), ...Object.keys(KEY_PROPS).map(base)]
   widgets.forEach((w, i) => {
     w.wmId = i + 1
     for (const p of KEY_PROPS[w.wmType] ?? []) w[p] = `${w.wmType}.${p}`

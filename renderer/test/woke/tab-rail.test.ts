@@ -20,7 +20,7 @@ function menu (extra: Partial<TabBarConfig> = {}): TabBarConfig {
 const widgets = [
   { wmId: 5, wmType: 'settings', wmTitle: '{icon=fa-cog}' },
   { wmId: 6, wmType: 'item-search', wmTitle: '{icon=fa-search}' },
-  { wmId: 103, wmType: 'image-strip', wmTitle: 'Cheat sheets' },
+  { wmId: 103, wmType: 'woke-lab', wmTitle: 'Lab' },
   { wmId: 106, wmType: 'woke-boss-runs', wmTitle: 'Boss runs' },
   { wmId: 108, wmType: 'woke-market-tracker', wmTitle: 'Market' },
   { wmId: 110, wmType: 'woke-map-mods', wmTitle: 'Map mods' },
@@ -91,11 +91,11 @@ describe('telling an item from a search', () => {
 
 describe('launcher groups', () => {
   it('sorts tools into module groups, the rest under Overlay, and keeps empty groups', () => {
-    const groups = groupByModule([{ wmType: 'woke-boss-runs' }, { wmType: 'image-strip' }])
+    const groups = groupByModule([{ wmType: 'woke-boss-runs' }, { wmType: 'item-search' }])
     expect(groups.map(g => g.label)).toEqual(['Economy', 'Mapping', 'Campaign & lab', 'Builds & trade', 'Overlay'])
     expect(groups[0].items).toEqual([{ wmType: 'woke-boss-runs' }])
     expect(groups[1].items).toEqual([])
-    expect(groups[4].items).toEqual([{ wmType: 'image-strip' }])
+    expect(groups[4].items).toEqual([{ wmType: 'item-search' }])
   })
 
   it('puts Lab gems under Campaign & lab, Map mods under Mapping and Wickerman under Economy', () => {
@@ -107,7 +107,7 @@ describe('launcher groups', () => {
 
   it('says what a tool does, for module tools and the overlay tools', () => {
     expect(toolDescription('woke-lab-gems')).toBe('Divine Font gem values by colour')
-    expect(toolDescription('image-strip')).toMatch(/cheat sheets/)
+    expect(toolDescription('item-search')).toBe('Find any item and its price')
     expect(toolDescription('no-such-tool')).toBe('')
   })
 })
@@ -115,7 +115,7 @@ describe('launcher groups', () => {
 describe('every tool in the launcher', () => {
   const tab = (wmId: number, wmType: string, name: string) => ({ wmId, wmType, name, icon: 'fa-x', art: null })
   const specs = [
-    { type: 'image-strip', name: 'Cheat sheets' },
+    { type: 'item-search', name: 'Item search' },
     { type: 'woke-essence-scan', name: 'Essence scan' },
     { type: 'woke-scarab-flip', name: 'Flips' },
     { type: 'woke-campaign', name: 'Campaign' },
@@ -133,19 +133,19 @@ describe('every tool in the launcher', () => {
       'Essence scan': 'available',
       'Flips': 'off',
       'Campaign': 'dock',
-      'Cheat sheets': 'available'
+      'Item search': 'available'
     })
   })
 
   it('gives each copy of a tool its own row, with no extra row for the type', () => {
-    const rows = build([tab(1, 'image-strip', 'A'), tab(2, 'image-strip', 'B')]).filter(e => e.wmType === 'image-strip')
+    const rows = build([tab(1, 'woke-boss-runs', 'A'), tab(2, 'woke-boss-runs', 'B')]).filter(e => e.wmType === 'woke-boss-runs')
     expect(rows.map(e => e.tab?.wmId)).toEqual([1, 2])
   })
 
   it('keeps module order, with tools from no module last', () => {
     const names = build([]).map(e => e.wmType)
     expect(names.indexOf('woke-scarab-flip')).toBeLessThan(names.indexOf('woke-boss-runs'))
-    expect(names[names.length - 1]).toBe('image-strip')
+    expect(names[names.length - 1]).toBe('item-search')
   })
 
   it('still lists a placed tool outside the specs, like settings taken off the rail', () => {

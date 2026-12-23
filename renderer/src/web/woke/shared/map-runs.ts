@@ -1,8 +1,8 @@
 // The one map tracker: which Client.txt area lines are a new map run, a portal
 // back into one, or a side area of one. Sessions (map-log.ts), Net worth
-// (play-time.ts), Drop counter and the death log all feed it the area lines they
-// read, so a map counts the same everywhere. Pure: no Vue or IO, and no
-// imports past map-areas.ts (it's in startup JS with the Drop counter).
+// (play-time.ts) and the death log all feed it the area lines they read, so a
+// map counts the same everywhere. Pure: no Vue or IO, and no imports past
+// map-areas.ts.
 import { isFarmedMap, isMapArea, isMapSideArea } from './map-areas'
 
 // Maps remembered by instance. Going back into any of the last 16 (map A, map
@@ -92,18 +92,4 @@ export class MapRuns {
     this.inRun = false
     return { kind: 'other', key }
   }
-}
-
-// A tally that counts maps as they're entered (the Drop counter): whether this
-// entry is a new run, remembering it when it is. `lastMapInstance` is the
-// single instance kept before the recent list: it seeds the list once.
-export function countNewMap (s: { recentMaps?: string[], lastMapInstance?: string }, areaId: string, seed: string | undefined): boolean {
-  if (!s.recentMaps) {
-    s.recentMaps = s.lastMapInstance ? [s.lastMapInstance] : []
-    delete s.lastMapInstance
-  }
-  const key = mapKey(areaId, seed)
-  const isNew = isNewRun(s.recentMaps, key, seed)
-  s.recentMaps = rememberRun(s.recentMaps, key)
-  return isNew
 }

@@ -21,7 +21,7 @@ import { newItemTradeUrl } from '@/web/woke/new-item/query'
 import { orbTradeUrl } from '@/web/woke/scrying/scry'
 import { tradeUrl } from '@/web/woke/search/search'
 import { identifiedTradeUrl, unidentifiedTradeUrl } from '@/web/woke/shared/unid-prices'
-import { tradeResultUrl, tradeSearchUrl } from '@/web/woke/shared/trade-url'
+import { tradeSearchUrl } from '@/web/woke/shared/trade-url'
 /* eslint-enable import-x/first */
 
 const SITE = 'https://www.pathofexile.com'
@@ -102,15 +102,14 @@ describe('the shared builder', () => {
   it.each([
     ['PoE 1', false, `${SITE}/trade/search/${L}`],
     ['PoE 2', true, `${SITE}/trade2/search/poe2/${L}`]
-  ])('%s: a search by its body, and one by its id', (_, poe2, page) => {
+  ])('%s: a search by its body', (_, poe2, page) => {
     expect(tradeSearchUrl(LEAGUE, body, { poe2 })).toBe(`${page}?q=${q(body)}`)
-    expect(tradeResultUrl(LEAGUE, 'AbC123', { poe2 })).toBe(`${page}/AbC123`)
   })
   it('follows the game on screen and the host given', () => {
-    expect(tradeResultUrl('Standard', 'x', { host: 'ru.pathofexile.com' })).toBe('https://ru.pathofexile.com/trade/search/Standard/x')
+    expect(tradeSearchUrl('Standard', body, { host: 'ru.pathofexile.com' })).toBe(`https://ru.pathofexile.com/trade/search/Standard?q=${q(body)}`)
     Data.useGameData('poe2')
     try {
-      expect(tradeResultUrl('Standard', 'x')).toBe(`${SITE}/trade2/search/poe2/Standard/x`)
+      expect(tradeSearchUrl('Standard', body)).toBe(`${SITE}/trade2/search/poe2/Standard?q=${q(body)}`)
     } finally {
       Data.useGameData('poe1')
     }

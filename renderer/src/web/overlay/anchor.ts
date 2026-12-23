@@ -45,16 +45,9 @@ export function handleOnScreen (anchor: Anchor) {
   return { left: inside(anchor.x), top: inside(anchor.y) }
 }
 
-const HANDLE_SETS: Record<string, (pos: string) => boolean> = {
-  'center': pos => pos === 'cc',
-  'corners': pos => !pos.includes('c'),
-  'top-bottom': pos => pos[0] !== 'c'
-}
-
-/** The points a widget may be held by: its own list, a named set, or all of them. */
+/** The points a widget may be held by: its own list, the corners, none, or all of them. */
 export function allowedPoints (handles: string | string[] | undefined): readonly string[] {
   if (Array.isArray(handles)) return handles
   if (!handles) return HOLD_POINTS
-  const inSet = HANDLE_SETS[handles]
-  return inSet ? HOLD_POINTS.filter(inSet) : []
+  return handles === 'corners' ? HOLD_POINTS.filter(pos => !pos.includes('c')) : []
 }

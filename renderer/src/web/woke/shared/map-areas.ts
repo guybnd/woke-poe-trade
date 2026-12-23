@@ -1,5 +1,5 @@
 // Which areas are maps, from Client.txt area ids ("MapWorldsStrand"). Used by
-// Sessions, Map history, Net worth, Drop counter and the loot filter.
+// Sessions, Map history, Net worth and the loot filter.
 import { isBossArea } from './boss-areas'
 import { areaRules } from './area-rules'
 

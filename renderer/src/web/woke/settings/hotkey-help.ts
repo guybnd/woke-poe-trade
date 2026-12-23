@@ -19,7 +19,6 @@ const BY_ID: Record<string, string> = {
   'ic-craftOfExileKey': 'Opens the item under your mouse on Craft of Exile.',
   'ic-stashSearchKey': 'Types a search into your open stash that lights up items like the one under your mouse.',
   'ic-bookmarksKey': 'Opens the web pages you bookmarked.',
-  'delve': 'Shows or hides a grid over the Delve map, to line up hidden nodes.',
   'map-check-default': 'Shows the mods of the map under your mouse, with the ones you rated bad or good marked.'
 }
 
@@ -31,7 +30,6 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-challenges.hotkey': 'Shows or hides the challenge guide. You can scroll and tick right away.',
   'woke-map-mods.hotkey': BY_ID['map-check-default'],
   'woke-map-mods.regexHotkey': 'Types your map search into the open stash, so the maps it matches light up.',
-  'woke-drop-counter.hotkey': 'Adds one to the count of the item under your mouse. A new item gets its own line.',
   'woke-craft.hotkey': 'Opens Craft with the item under your mouse: its tiers, free slots, and what each currency can add, with chances.',
   'woke-runeshape-scan.hotkey': 'Starts or stops Expedition mode, which keeps watching the screen for rune charts and islands.',
   'woke-runeshape-scan.scanHotkey': 'Reads the rune chart or island on screen once and marks it. Any click puts the marks away.',
@@ -63,8 +61,6 @@ export const TOOL_KEY_HELP: Record<string, string> = {
 export function hotkeyHelp (f: HotkeyField, config: Config): string | null {
   if (BY_ID[f.id]) return BY_ID[f.id]
   if (f.id.startsWith('chat-')) return 'Types this line in the game chat, and sends it if its Enter switch is on. Change it under Chat commands.'
-  const sw = /^sw-\d+-([tr])$/.exec(f.id)
-  if (sw) return sw[1] === 't' ? 'Starts this stopwatch. Press it again to stop it.' : 'Sets this stopwatch back to zero.'
   const m = /^(\d+)-(.+)$/.exec(f.id)
   const type = m && config.widgets.find(w => w.wmId === Number(m[1]))?.wmType
   if (!m || !type) return null

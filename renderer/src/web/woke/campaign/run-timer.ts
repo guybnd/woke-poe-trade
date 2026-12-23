@@ -295,8 +295,6 @@ export function finishRun (run: CampaignRun, now: number) {
 // between sessions isn't run time. The next area entered resumes it. AFK ends
 // with the game (the next start never says it's off), also for a run paused by
 // hand, which stays paused. True when anything changed.
-export const LOG_OPENING = '***** LOG FILE OPENING *****'
-
 export function gameRestarted (w: Pick<RunTimerWidget, 'run'>, lastAt: number | null): boolean {
   const run = w.run
   if (!run || run.finished || lastAt == null) return false

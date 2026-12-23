@@ -57,7 +57,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   const out: HotkeyField[] = []
   const widgets = config.widgets as W[]
   const find = (type: string) => widgets.find(w => w.wmType === type)
-  const many = (type: string) => widgets.filter(w => w.wmType === type)
 
   out.push({
     id: 'overlay',
@@ -103,13 +102,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     const off = !isModuleOn(config, 'apt-item-info')
     const rows: Array<[string, string]> = [['hotkey', 'Item info'], ['wikiKey', 'Open item on the wiki'], ['poedbKey', 'Open item on poedb'], ['craftOfExileKey', 'Open item on Craft of Exile'], ['stashSearchKey', 'Search similar items in stash'], ['bookmarksKey', 'Open bookmarks']]
     for (const [prop, label] of rows) out.push({ id: `ic-${prop}`, label, group: 'Item info', page: 'item-info', off, ...field(ic, prop) })
-  }
-  const delve = find('delve-grid')
-  if (delve) out.push({ id: 'delve', label: 'Delve grid', group: 'Tools', page: null, off: false, ...field(delve, 'toggleKey') })
-  for (const sw of many('timer')) {
-    const name = sw.wmTitle || 'Stopwatch'
-    out.push({ id: `sw-${sw.wmId}-t`, label: `${name}: start / stop`, group: 'Tools', page: `widget:${sw.wmId}`, off: false, ...field(sw, 'toggleKey') })
-    out.push({ id: `sw-${sw.wmId}-r`, label: `${name}: reset`, group: 'Tools', page: `widget:${sw.wmId}`, off: false, ...field(sw, 'resetKey') })
   }
   config.commands.forEach((cmd, i) => {
     out.push({

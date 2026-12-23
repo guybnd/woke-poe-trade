@@ -71,7 +71,6 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'scarab-flip', name: 'Flips', description: 'Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more', group: 'economy', widgetTypes: ['woke-scarab-flip'], icon: { fa: 'fas fa-recycle', item: 'Harvest Scarab' }, needs: ['poll', 'network'] },
   { id: 'disenchant', name: 'Disenchant', description: 'Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant', group: 'economy', widgetTypes: ['woke-disenchant'], icon: { fa: 'fas fa-hammer', currency: 'dust' }, needs: ['prices'] },
   { id: 'soul-cores', name: 'Soul cores', description: 'Which skill gems pay most with each Soul Core', group: 'economy', widgetTypes: ['woke-soul-cores'], icon: { fa: 'fas fa-gem', item: 'Soul Core of Instability' }, needs: ['prices', 'network'] },
-  { id: 'drop-counter', name: 'Drop counter', description: 'A tally of the drops you choose, and maps run', group: 'economy', widgetTypes: ['woke-drop-counter'], icon: { fa: 'fas fa-hashtag', item: 'Expedition Logbook' }, needs: ['log', 'prices', 'hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'stacked-decks', name: 'Stacked decks', description: 'Cards from the Stacked Decks you open: profit, big hits and luck', group: 'economy', widgetTypes: ['woke-stacked-decks'], icon: { fa: 'fas fa-layer-group', item: 'Stacked Deck' }, needs: ['log', 'prices'] },
   { id: 'session-analytics', name: 'Sessions', description: 'Your play sessions and every map you ran: profit, time, deaths and what killed you', group: 'economy', widgetTypes: ['woke-session-analytics'], icon: { fa: 'fas fa-chart-bar', item: 'Chronicle of Atzoatl' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
   // 3.30 Covens of Umbra only: remove this entry and wickerman/ when the league ends.
@@ -105,14 +104,14 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] }
 ])
 
-// Tools deleted for good: Map scan, Farming, League investments and the
+// Tools deleted for good: Map scan, Drop counter, Farming, League investments and the
 // Wealthy Exile window. Their placed windows and saved data stay in config, never mounted.
 // The Forbidden pair finder (Dec 2026) is the Jewel searcher's Forbidden tab
 // now: its window is never mounted, and its config keeps that tab's state
 // (forbidden/open.ts forbiddenConfig).
 // Session story and Death recap (Dec 2026) are part of Sessions now
 // (analytics/widget.ts foldIntoSessions).
-const DELETED_TYPES = ['woke-map-scan', 'woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden', 'woke-session-story', 'woke-death-recap']
+const DELETED_TYPES = ['woke-map-scan', 'woke-drop-counter', 'woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden', 'woke-session-story', 'woke-death-recap']
 const retiredTypes = new Set(DELETED_TYPES)
 export function isRetiredWidgetType (wmType: string): boolean {
   return retiredTypes.has(wmType)

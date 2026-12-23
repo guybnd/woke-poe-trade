@@ -316,6 +316,24 @@ export function upgradedConfig (contents: string | null): Config | null {
   }
 }
 
+// woke: APT's Stopwatch, Image strip and Delve grid are gone, however many
+// copies there were, with what the rail keeps by their number: a number left
+// free goes to the next window added. The pictures stay on disk.
+const REMOVED_WIDGETS = ['timer', 'image-strip', 'delve-grid']
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function dropRemovedWidgets (config: { widgets: Array<Record<string, any>> }) {
+  const gone = new Set(config.widgets.filter(w => REMOVED_WIDGETS.includes(w.wmType)).map(w => w.wmId as number))
+  if (!gone.size) return
+  // The Delve grid's entry stays, without its key: 1.330.46 and older register
+  // no hotkeys at all when it's missing, so going back to one must find it.
+  const delve = config.widgets.find(w => w.wmType === 'delve-grid')
+  if (delve) delve.toggleKey = null
+  config.widgets = config.widgets.filter(w => w === delve || !gone.has(w.wmId))
+  const rail = config.widgets.find(w => w.wmType === 'menu') as { pinned?: number[], labels?: Record<number, string> } | undefined
+  if (rail?.pinned) rail.pinned = rail.pinned.filter(id => !gone.has(id))
+  for (const id of gone) delete rail?.labels?.[id]
+}
+
 function upgradeConfig (_config: Config): Config {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const config = _config as Omit<Config, 'widgets'> & { widgets: Array<Record<string, any>> }
@@ -323,6 +341,8 @@ function upgradeConfig (_config: Config): Config {
   // Every release of this app wrote version 18. The caller falls back to
   // defaults and leaves an older file as it is.
   if (config.configVersion < 18) throw new Error(`Settings version ${config.configVersion} is too old`)
+
+  dropRemovedWidgets(config)
 
   if (config.logKeys === undefined) {
     config.logKeys = false

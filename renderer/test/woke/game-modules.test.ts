@@ -75,8 +75,8 @@ describe('tools in PoE 2', () => {
     expect(m.isHiddenByGame('woke-atlas-strategies')).toBe(true)
     expect(m.isHiddenByGame('woke-net-worth')).toBe(true)
     expect(m.isHiddenByGame('woke-regex-library')).toBe(false)
-    // APT's own windows (stopwatch, images) work in either game.
-    expect(m.isHiddenByGame('stopwatch')).toBe(false)
+    // APT's own windows work in either game.
+    expect(m.isHiddenByGame('item-search')).toBe(false)
   })
 
   it('a fresh config starts with every tool on, in either game', async () => {

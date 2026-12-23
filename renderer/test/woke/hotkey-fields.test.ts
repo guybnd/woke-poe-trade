@@ -36,7 +36,7 @@ describe('hotkey fields', () => {
   })
 
   it('warns when another action takes the tree key', () => {
-    const c = config([{ wmType: 'woke-pob-builds' }, { wmType: 'woke-drop-counter', hotkey: 'Alt + T' }])
+    const c = config([{ wmType: 'woke-pob-builds' }, { wmType: 'woke-craft', hotkey: 'Alt + T' }])
     expect(hotkeyUses(hotkeyFields(c)).get(normalizeKey('Alt + T'))).toHaveLength(2)
   })
 

@@ -291,31 +291,6 @@ for (const game of GAMES) {
   })
 }
 
-test('poe2: the drop counter\'s card in a map', async ({ overlay }) => {
-  await routePoe2(overlay)
-  await overlay.boot({
-    game: 'poe2',
-    patch: poe2League,
-    widgets: [{
-      wmType: 'woke-drop-counter',
-      wmFlags: ['invisible-on-blur'],
-      wmTitle: 'Drop counter',
-      anchor: { pos: 'cc', x: 50, y: 50 },
-      items: [{ type: '', name: 'Divine Orb', drops: [3, 11, 26] }, { type: '', name: 'Orb of Annulment', drops: [8, 19, 24, 30] }, { type: '', name: 'Perfect Exalted Orb', drops: [21] }],
-      maps: 31,
-      autoCountMaps: true,
-      layout: 'list',
-      hotkey: null
-    } as never]
-  })
-  const icon = overlay.dockIcon('drop-counter')
-  await overlay.log([...enter('HideoutFelled', 'Felled Hideout', 65), ...enter('MapCrypt', 'Crypt', 79, 11)])
-  await expect(icon).toBeVisible(SLOW)
-  await overlay.hoverDockIcon('drop-counter')
-  await expect(icon.getByRole('button', { name: 'Add one Divine Orb' })).toBeVisible(SLOW)
-  await overlay.snap('poe2 drop counter in a map')
-})
-
 test('poe2: a build\'s loot filter rules, the build in use', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
   await overlay.boot({

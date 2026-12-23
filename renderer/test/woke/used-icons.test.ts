@@ -19,7 +19,7 @@ describe('icons in the build', () => {
     const files = (fs.readdirSync('src', { recursive: true }) as string[]).filter(f => /\.(vue|ts|css)$/.test(f))
     const text = files.map(f => fs.readFileSync(path.join('src', f), 'utf8')).join('\n')
     const named = [...new Set(text.split('fa-').slice(1).map(s => /^[a-z0-9-]*/.exec(s)![0]))].filter(n => all.has(n))
-    expect(named).toEqual(expect.arrayContaining(['images', 'file-lines']))
+    expect(named).toEqual(expect.arrayContaining(['recycle', 'file-lines']))
     expect(named.length).toBeGreaterThan(250)
     expect(named.filter(n => !kept.has(n))).toEqual([])
     expect(all.size).toBeGreaterThan(2000)

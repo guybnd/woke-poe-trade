@@ -47,7 +47,7 @@ export function kindOf (a) {
   // maps, the Recruitment Outpost) are screens like the world maps: left out.
   if (/^Conquerors_/.test(id) && a.area_level > 1) {
     // Its castles (level 80): run like a map, so they count as map runs in
-    // Sessions and Drop counter.
+    // Sessions.
     if (/^Conquerors_Castle_/.test(id)) return 'map'
     // The endgame copies of its points of interest: the ones the game tags
     // "map" are maps; the rest (defences) are league areas.

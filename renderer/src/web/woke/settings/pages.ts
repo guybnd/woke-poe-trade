@@ -307,17 +307,6 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     find: ['Session analytics', 'Session story', 'Death recap', 'Map history', 'Not counted as maps']
   },
   {
-    id: 'drop-counter',
-    name: 'Drop counter',
-    group: 'modules',
-    sub: 'Maps & atlas',
-    icon: modulePageIcon('drop-counter'),
-    description: 'A tally of the drops you choose, and maps run.',
-    modules: ['drop-counter'],
-    widgets: ['woke-drop-counter'],
-    find: ['Drop counter', 'Tally', 'Hover card', 'Maps run']
-  },
-  {
     id: 'stacked-decks',
     name: 'Stacked decks',
     group: 'modules',

@@ -71,7 +71,7 @@
               <div class="w-dim" :class="$style.small">{{ descriptionOf(current, gameProfile().id) }}</div>
             </div>
           </div>
-          <module-page :key="current.id" :config="clone" :page="current" :widget-id="currentWidgetId" @open="open" @add="addWidget" />
+          <module-page :key="current.id" :config="clone" :page="current" @open="open" @add="addWidget" />
         </template>
       </main>
     </div>
@@ -97,7 +97,6 @@ import { searchValue } from './search-values'
 import { gameProfile } from '../game'
 import { markSaved, rowLabelOf } from './saved-mark'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
-import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
 import { keepAdopted, onBasePatch } from './live-list'
@@ -302,23 +301,8 @@ function quit () {
 // ---------- pages and sidebar ----------
 const pageId = shallowRef('game')
 
-// APT's stopwatch can be placed many times: one page each. (Stash search
-// strings live in the Regex library.)
-const dynamicPages = computed<SettingsPage[]>(() => (clone.value?.widgets ?? [])
-  .filter(w => w.wmType === 'timer')
-  .map(w => ({
-    id: `widget:${w.wmId}`,
-    name: w.wmTitle || 'Stopwatch',
-    description: 'A stopwatch on the overlay.',
-    group: 'modules',
-    sub: 'Tools',
-    icon: { fa: 'fas fa-stopwatch' },
-    find: ['Stopwatch']
-  })))
-
-const allPages = computed(() => [...PAGES.filter(pageInGame), ...dynamicPages.value])
+const allPages = computed(() => PAGES.filter(pageInGame))
 const current = computed(() => allPages.value.find(p => p.id === pageId.value) ?? PAGES[0])
-const currentWidgetId = computed(() => pageId.value.startsWith('widget:') ? Number(pageId.value.slice(7)) : undefined)
 
 const pageName = (page: SettingsPage) => nameOf(page, gameProfile().id)
 
@@ -358,7 +342,7 @@ function open (id: string) {
   // A scroll-to-a-setting still waiting for its row is for the page left behind.
   clearTimeout(goTimer)
   query.value = ''
-  if (id.startsWith('widget:') || PAGE_BY_ID.has(id)) {
+  if (PAGE_BY_ID.has(id)) {
     if (pageId.value !== id) quietUntil = Date.now() + 800
     pageId.value = id
   }
@@ -392,7 +376,7 @@ watch(() => props.widget.wmFlags, (flags) => {
     if (w) {
       const page = pageForWidgetType(w.wmType) ??
         (w.wmType === 'price-check' ? PAGE_BY_ID.get('price-check') : w.wmType === 'item-check' ? PAGE_BY_ID.get('item-info') : undefined)
-      open(page ? page.id : `widget:${wmId}`)
+      open((page ?? PAGES[0]).id)
     }
     wm.setFlag(props.widget.wmId, widgetFlag, false)
   }
@@ -401,9 +385,9 @@ watch(() => props.widget.wmFlags, (flags) => {
 // ---------- adding a module's widget from its page ----------
 function addWidget (wmType: string) {
   if (!clone.value) return
-  // A woke window has one copy: one placed meanwhile (the stash reader turned
-  // on) joins this window's copy instead of a second one being added.
-  if (!allowsCopies(wmType) && AppConfig().widgets.some(w => w.wmType === wmType)) {
+  // A window has one copy: one placed meanwhile (the stash reader turned on)
+  // joins this window's copy instead of a second one being added.
+  if (AppConfig().widgets.some(w => w.wmType === wmType)) {
     adoptNewWidgets()
     return
   }
