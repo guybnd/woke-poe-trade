@@ -32,7 +32,7 @@ const tiles = [
   const at = [lo, 0.7, 2.5, 7, 40, 8000, hi]
   return { starts, own, lo, hi, tiles: t.tiles.map(x => [x.step, x.ghost, x.a, x.b]), joins: t.joins.map(j => [j.step, j.handle, j.value, j.x]), x: at.map(v => [v, t.x(v)]), v: [0, 10, 33, 71, 100].map(x => [x, t.v(x)]) }
 })
-const names = ['Hidden', 'Small', 'Normal', 'Medium', 'Big', 'Tink']
+const names = ['Hidden', 'Small', 'Normal', 'Decent', 'Big', 'Tink']
 const segs = [[[1, 5, null, null, null], [], 20], [[3, 8, 20, 40, null], [2], 40], [[null, null, null, null, null], [], 10], [[1, 1, 1, 1, 1], [], 1], [[2, 2, 7, null, null], [1, 3], 5000]].map(([stacks, off, full]) => {
   const s = stackSegs(stacks, off, full)
   return { stacks, off, full, segs: s, widths: segWidths(s), texts: s.map(x => segText(x, names)) }

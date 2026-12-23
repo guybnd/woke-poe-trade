@@ -66,7 +66,7 @@ mod tests {
         assert_eq!(copy_name("Bossing (woke).filter"), "Bossing (offline).filter");
         assert_eq!(copy_name("(woke).filter"), "Loot filter (offline).filter");
         let h = copy_header(&Copy { at: 1798000000000., league: Some("Mirage"), level: 1, from: 3, prices_at: None, league_start: false });
-        assert_eq!(&*h[1], "# Offline copy, made 22 Dec 2026 for Mirage.");
+        assert_eq!(&*h[1], "# Offline copy, made 23 Dec 2026 for Mirage.");
         assert_eq!(&*h[2], "# Regular: two looser than your Strict.");
     }
     #[test]

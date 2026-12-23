@@ -186,10 +186,11 @@ jobs:
         if: always()
         run: |
           export WOKE_NATIVE_DATA=$PWD/../../renderer/public WOKE_NATIVE_ASSETS=$PWD/out/assets WOKE_NATIVE_KEPT=$PWD/out/kept CARGO_TARGET_DIR=$PWD/target
+          mkdir -p out/items
           cargo build --release -p woke-app --bin woke-app && cp target/release/woke-app.exe out/with.exe
           git worktree add ../../../before 1aec1546
           (cd ../../../before/spike/native && cargo build --release -p woke-app --bin woke-app) && cp target/release/woke-app.exe out/without.exe
           ls -l out/*.exe
-          mkdir -p out/items && cp ../../testing/fixtures/items/rare-*.txt out/items/
+          cp ../../testing/fixtures/items/rare-*.txt out/items/
           for i in 1 2 3; do for v in without with; do echo "== $v"; ./out/$v.exe bench poe1 out/items | tail -4; done; done
           for g in poe1 poe2; do for i in 1 2 3; do ./out/with.exe loot $g --time; done; done
