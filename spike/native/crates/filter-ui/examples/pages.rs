@@ -152,7 +152,7 @@ fn some_rules(c: &mut Config) {
     c.rules = vec![
         rule(1., "Good rings", vec![cond!("Class", "==", "Rings", "Amulets"), cond!("BaseType", "==", "Sapphire Ring", "Saphire Ring"), cond!("ItemLevel", ">=", "80"), cond!("Rarity", "<=", "Rare"), cond!("Corrupted", "", "False")]),
         OwnRule { on: false, visibility: Visibility::Hide, ..rule(2., "No scrolls", vec![cond!("BaseType", "==", "Scroll of Wisdom")]) },
-        rule(3., "Not finished", vec![cond!("Class", "==")]),
+        rule(3., "Not finished", vec![cond!("Class", "==", ..Vec::<&str>::new())]),
     ];
 }
 fn some_look(c: &mut Config) {

@@ -6,6 +6,7 @@ mod leagues;
 mod place;
 use futures::StreamExt;
 use futures::channel::mpsc;
+use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -147,7 +148,7 @@ enum Shown {
 struct Open { shown: Shown, fade: Option<Duration>, _events: Vec<Subscription> }
 
 pub struct Overlay {
-    books: Option<Arc<Books>>,
+    pub(crate) books: Option<Arc<Books>>,
     market: Option<(Market, Sources)>,
     league: String,
     /// The instant card's range, as last left.
@@ -859,7 +860,7 @@ impl Render for Overlay {
                     Shown::Rule { card, right } => {
                         // Beside the game's side panel, half way down.
                         let gap = px(self.gap());
-                        div().absolute().top_0().h_full().flex().items_center().map(|d| if *right { d.right(gap) } else { d.left(gap) }).child(card.clone())
+                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(card.clone())
                     }
                     Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
                     Shown::Card { card, mouse, size, side, side_size, .. } => {

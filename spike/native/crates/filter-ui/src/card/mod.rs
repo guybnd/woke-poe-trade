@@ -198,7 +198,7 @@ impl ItemCard {
     }
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.p.filter.update(cx, |f, cx| f.save(cx));
-        if let Some(r) = self.reload.clone() { r(window, cx) }
+        if let Some(r) = self.reload.clone() { let file = self.p.filter.read(cx).file(); r(&file, cx) }
     }
     /// A one-key fix: saved at once, and its toast takes it back.
     fn fixed(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {

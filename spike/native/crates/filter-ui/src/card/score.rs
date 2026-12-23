@@ -174,17 +174,18 @@ impl ItemCard {
         let ranks = std::ptr::eq(group_of(k), &GROUPS[0]);
         let flask = v.flask.map(|s| filter.cfg.presets.weights.flasks.get(s).clone());
         let keys: Vec<Wk> = if flask.is_some() && ranks { score_card::FLASK_RANKS.to_vec() } else { group_of(k).rows.iter().copied().filter(|k| row_in_game(&ctx, *k)).collect() };
+        let keys: Vec<_> = keys.into_iter().map(|k| (k, weight_label(&ctx, k).to_string())).collect();
         let picks = ranks && on_base;
         // Flask ranks have points of their own, changed on the Flasks page.
         let edits = !on_base && !(ranks && flask.is_some());
-        let rows = keys.into_iter().map(|r| {
+        let rows = keys.into_iter().map(|(r, name)| {
             let (p, d) = flask.as_ref().filter(|_| ranks).map_or((pts(mult[r]), pts(dflt[r])), |f| { let p = pts(score_card::flask_rank(f, r)); (p, p) });
             let mine = v.rank == Some(r) || v.lines.iter().any(|l| l.key == Some(r) && l.counts);
             let arrow = |id: &'static str, sign: &'static str, up: bool, cx: &mut Context<Self>| { let can = step_to(&mult, r, up).is_some(); div().id(id).w(px(16.)).flex().justify_center().text_color(c(0xf3d48a)).child(sign).when(!can, |d| d.opacity(0.3)).when(can, |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.weights(cx, move |_, _, w| bump(&mut w.mult, r, up)) }))) };
             let (less, more) = if edits { (Some(arrow("less", "‹", false, cx)), Some(arrow("more", "›", true, cx))) } else { (None, None) };
-            let (name, b) = (weight_label(&ctx, r), v.base.clone());
+            let b = v.base.clone();
             div().id(gpui::SharedString::from(format!("opt-{}", r.as_str()))).flex().items_center().gap(px(4.)).px(px(6.)).num(XS).line_height(relative(1.6)).rounded(px(2.)).when(mine, |d| d.bg(ca(0xe0b860, 0.16)).text_color(c(0xf3d48a)))
-                .child(div().flex_1().child(name)).children(less).child(div().flex().w(px(34.)).justify_end().when(p.round() != d.round(), |x| x.text_color(GOLD_HI).semibold()).child(points_text(p))).children(more)
+                .child(div().flex_1().child(name.clone())).children(less).child(div().flex().w(px(34.)).justify_end().when(p.round() != d.round(), |x| x.text_color(GOLD_HI).semibold()).child(points_text(p))).children(more)
                 .tooltip(tip(format!("{name}: {} (default {})", points_text(p), points_text(d)))).when(picks, |d| d.cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.06))).on_click(cx.listener(move |this, _, _, cx| this.set_base_rank(b.clone(), r, cx))))
         }).collect::<Vec<_>>();
         div().flex().flex_col().ml(px(20.)).mb(px(4.)).pl(px(4.)).border_l_1().border_color(LINE_STRONG).children(rows).into_any_element()
