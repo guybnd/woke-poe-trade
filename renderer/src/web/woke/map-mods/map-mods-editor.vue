@@ -8,7 +8,8 @@
     </div>
     <WToggle v-model="stripOnPriceCheck">Show the verdict strip on price check and item info</WToggle>
 
-    <section class="flex flex-col gap-2">
+    <!-- PoE 2's window has its own ratings and goals, with no profiles. -->
+    <section v-if="poe1" class="flex flex-col gap-2">
       <div class="flex items-center gap-2 flex-wrap">
         <span class="w-group-label" style="padding: 0;">Profile</span>
         <WSelect :model-value="String(w.activeProfile)" :options="profileOptions"
@@ -28,7 +29,7 @@
       </div>
     </section>
 
-    <section class="flex flex-col gap-2">
+    <section v-if="poe1" class="flex flex-col gap-2">
       <span class="w-group-label flex items-center gap-2" style="padding: 0;">Juice weights <w-info text="How much each stat counts toward the juice score. Set a stat to 0 to ignore it." /></span>
       <div class="grid gap-x-4 gap-y-2 items-center" style="grid-template-columns: auto 1fr auto;">
         <template v-for="key in WEIGHT_KEYS" :key="key">
@@ -49,6 +50,7 @@ import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { WButton, WField, WInfo, WSelect } from '../ui'
+import { gameProfile } from '../game'
 import { everyStatLine } from './data'
 import { copyOfProfile, deadRatings } from './rules'
 import type { JuiceWeights } from './rules'
@@ -82,6 +84,7 @@ export default defineComponent({
     function nextId () { return Math.max(0, ...w.value.profiles.map(p => p.id)) + 1 }
 
     return {
+      poe1: gameProfile().id === 'poe1',
       w,
       profile,
       dead,

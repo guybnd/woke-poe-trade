@@ -267,7 +267,7 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
     game: 'poe2',
     overlayActive: true,
     patch: poe2League,
-    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }]
+    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }, { wmType: 'woke-essence-scan' }, { wmType: 'woke-map-mods' }]
   })
   const menu = overlay.widget('menu')
   await menu.getByRole('button', { name: 'All tools', exact: true }).click()
@@ -284,11 +284,27 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
   await menu.locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('Market', { exact: true }).first().click()
-  await expect(settings.getByText(/flips/i)).toHaveCount(0)
+  await expect(settings.getByText('Lowest price in Movers')).toBeVisible()
+  await expect(settings.getByText(/flips|lifeforce|sell discount|not on your overlay/i)).toHaveCount(0)
   await overlay.snap('poe2 settings market page')
   await settings.getByText('Hotkeys', { exact: true }).first().click()
   await expect(settings.locator('[data-hotkey-label]').first()).toBeVisible()
   await expect(settings.locator('[data-hotkey-label^="Flips"]')).toHaveCount(0)
+  // A PoE 1 tool's keys stay listed, with no arrow to a page this game lacks.
+  const arrow = (key: string) => settings.locator(`[data-hotkey-label="${key}"]`).getByTitle(/^Open .* settings$/)
+  await expect(arrow('Price check')).toBeVisible()
+  await expect(settings.locator('[data-hotkey-label="Essence scan on / off"]')).toBeVisible()
+  await expect(arrow('Essence scan on / off')).toHaveCount(0)
+  // Search has no module of its own: its page is in both games.
+  await settings.getByText('Search', { exact: true }).first().click()
+  await expect(settings.getByText('What search shows')).toBeVisible()
+  await settings.getByText('Map mods', { exact: true }).first().click()
+  await expect(settings.getByText('Hotkey: check hovered map')).toBeVisible()
+  await expect(settings.getByText(/How profiles work|Juice weights/)).toHaveCount(0)
+  await settings.getByText('Price check', { exact: true }).first().click()
+  await expect(settings.getByText('Mods ticked on rares')).toBeVisible()
+  await overlay.snap('poe2 settings price check page')
+  await expect(settings.getByText('Disenchant or sell')).toHaveCount(0)
   expect(overlay.savedWidget('woke-scarab-flip')).toMatchObject({ family: 'oils' })
   expect(overlay.errors).toEqual([])
 })

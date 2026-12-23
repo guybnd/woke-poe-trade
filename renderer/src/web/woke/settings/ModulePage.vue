@@ -39,7 +39,7 @@ import type { Component } from 'vue'
 import type { Config } from '@/web/Config'
 import type { Widget } from '@/web/overlay/widgets'
 import { WButton, WEmpty, WSettingRow, WSettingSection, WToggle } from '../ui'
-import { MODULES, ensureWokeConfig, isModuleOn, setModuleOn } from '../modules'
+import { MODULES, ensureWokeConfig, isModuleOn, isOtherGamesWindow, setModuleOn } from '../modules'
 import type { ModuleNeed } from '../modules'
 import { wokeSettingsFor } from '../editors'
 import type { SettingsPage } from './pages'
@@ -61,7 +61,8 @@ const titleFor = (type: string) => MODULES.find(m => m.widgetTypes.includes(type
 const blocks = computed(() => {
   const widgets = props.config.widgets as Widget[]
   const out: Array<{ key: string, type: string, title: string, widget: Widget | null, editor: Component | undefined }> = []
-  const types = props.page.widgets ?? []
+  // A tool only the other game has (PoE 1's Flips) shows no settings here.
+  const types = (props.page.widgets ?? []).filter(t => !isOtherGamesWindow(t))
   for (const type of types) {
     const found = widgets.filter(w => w.wmType === type)
     const title = types.length > 1 ? titleFor(type) : ''

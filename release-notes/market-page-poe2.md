@@ -1,0 +1,1 @@
+- PoE 2: Settings no longer offers PoE 1's settings: Flips on the Market page, Disenchant or sell on the Price check page, profiles and juice weights on the Map mods page.

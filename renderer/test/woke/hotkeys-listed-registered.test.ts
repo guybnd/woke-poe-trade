@@ -60,5 +60,6 @@ it.each(['poe1', 'poe2'] as const)('%s: the Map mods and PoB builds pages offer 
   const tree = await page(Pob, w(2, 'woke-pob-builds', {}))
   expect(tree.includes('Hotkey: draw the build')).toBe(game === 'poe1')
   expect(tree).toContain('Builds folder')
-  expect(maps).toContain('Juice weights')
+  expect(maps).toContain('check hovered map')
+  expect(maps.includes('Juice weights')).toBe(game === 'poe1')
 })
