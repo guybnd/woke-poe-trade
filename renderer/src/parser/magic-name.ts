@@ -1,25 +1,18 @@
 import { ITEM_BY_TRANSLATED } from '@/assets/data'
 
-export function magicBasetype (name: string) {
-  // Chinese and Japanese don't use spaces to separate words, so fallback to characters
-  const separator = name.includes(' ') ? ' ' : ''
-  const words = name.split(separator)
+// A magic item's one name line is its base with a prefix before it and a suffix
+// after ("Seething Divine Life Flask of Staunching"). The base is the longest
+// run of words that names one.
+export function magicBasetype (name: string): string | undefined {
+  // Chinese and Japanese names have no spaces: any run of characters.
+  const gap = name.includes(' ') ? ' ' : ''
+  const words = name.split(gap)
 
-  const perm: string[] = words.flatMap((_, start) =>
-    Array(words.length - start).fill(undefined)
-      .map((_, idx) => words
-        .slice(start, start + idx + 1)
-        .join(separator)
-      )
-  )
-
-  const result = perm
-    .map(name => {
-      const result = ITEM_BY_TRANSLATED('ITEM', name)
-      return { name, found: (result && result[0].craftable) }
-    })
-    .filter(res => res.found)
-    .sort((a, b) => b.name.length - a.name.length)
-
-  return result.length ? result[0].name : undefined
+  const runs: string[] = []
+  for (let from = 0; from < words.length; from += 1) {
+    for (let to = from + 1; to <= words.length; to += 1) runs.push(words.slice(from, to).join(gap))
+  }
+  return runs
+    .sort((a, b) => b.length - a.length)
+    .find(run => ITEM_BY_TRANSLATED('ITEM', run)?.[0]?.craftable)
 }
