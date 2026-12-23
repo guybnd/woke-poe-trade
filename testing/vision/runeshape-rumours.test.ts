@@ -28,6 +28,15 @@ function load (file: string) {
   return { width: img.width, height: img.height, data }
 }
 
+// The panel on the image with each rumour line read, as the scan does it.
+function readRumourPanel (img: ReturnType<typeof load>) {
+  for (const g of V.findRumourPanels(img, img.height)) {
+    const read = V.readRumourLines(img, g, V.ocrLine)
+    if (read) return read
+  }
+  return null
+}
+
 const CAPTURES: Array<[string, string[]]> = [
   ['rumours-2-consumes-left.png', ['Sulphite!', 'Something Fishy']],
   ['rumours-2-consumes-topleft.png', ["It's Warm", 'Nothing to drink']],
@@ -46,7 +55,7 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
   for (const [file, expected] of CAPTURES) {
     it(`names every rumour on ${file}`, () => {
       const img = load(file)
-      const panel = V.readRumourPanel(img, V.ocrLine)
+      const panel = readRumourPanel(img)
       expect(panel, 'panel found').not.toBeNull()
       const rated = rateRumourLines(panel.lines.map((l: { text: string }) => l.text))
       const read = panel.lines.map((l: { text: string }) => l.text).join(' | ')
@@ -63,7 +72,7 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
   }
 
   it('stars Cold as ice (A+) over Nothing to drink and Stardrinker (A)', () => {
-    const panel = V.readRumourPanel(load('rumours-3-consumes-centre.png'), V.ocrLine)
+    const panel = readRumourPanel(load('rumours-3-consumes-centre.png'))
     const rated = rateRumourLines(panel.lines.map((l: { text: string }) => l.text))
     expect(rated.find(r => r.best)?.rumour?.name).toBe('Cold as ice')
   })
@@ -118,7 +127,7 @@ describe.skipIf(!haveOcr)('Runeshape scan: Island Rumours', () => {
 
   it('finds no rumour panel on the Combinations panel or a map tooltip', () => {
     for (const file of ['combos-1440p-1.png', 'combos-1080p-1.png', 'map-tooltip-sloughed-gully.png']) {
-      expect(V.readRumourPanel(load(file), V.ocrLine), file).toBeNull()
+      expect(readRumourPanel(load(file)), file).toBeNull()
     }
   })
 })
