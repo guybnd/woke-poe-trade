@@ -23,12 +23,11 @@ vi.mock('../../main/native/uiohook', () => ({
 const flush = async () => { await vi.advanceTimersByTimeAsync(1) }
 const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
 
-async function setup (kind: 'MAP_SCAN' | 'ESSENCE_SCAN') {
+async function setup (kind: 'ESSENCE_SCAN') {
   const m = await import('../../main/src/woke/map-scan')
-  const states: Array<{ running: boolean, rolling: boolean }> = []
-  const server = { sendEventTo: (_: string, e: any) => { if (e.payload.data.type === 'state') states.push(e.payload.data) } }
+  const server = { sendEventTo: () => {} }
   const win = { isActive: true, bounds: { x: 0, y: 0, width: 0, height: 0 }, screenshot: () => new Uint8Array(0) }
-  return { s: new m.ScreenScanner(server as any, { write () {} } as any, win as any, m[kind]), states }
+  return { s: new m.ScreenScanner(server as any, { write () {} } as any, win as any, m[kind]) }
 }
 
 beforeEach(() => {
@@ -71,17 +70,6 @@ describe('a scan stopped while the OCR worker loads', () => {
     h.up.forEach(f => f())
     await start
     expect(s.isRunning).toBe(false)
-  })
-
-  it('map rolling: a stop during the load leaves rolling off', async () => {
-    const { s, states } = await setup('MAP_SCAN')
-    const roll = s.roll()
-    await flush()
-    s.stop()
-    h.up.forEach(f => f())
-    const res = await roll
-    expect(s.isRunning).toBe(false)
-    expect({ res, last: states.at(-1) && { running: states.at(-1)!.running, rolling: states.at(-1)!.rolling } }).toEqual({ res: { running: false, rolling: false }, last: undefined })
   })
 
   it('auto: a hotkey press in the wait is kept through the hideout', async () => {

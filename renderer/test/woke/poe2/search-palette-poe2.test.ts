@@ -21,7 +21,7 @@ const QUERIES = [
   'boots under 1 div', 'crossbow bases', 'ring mods', 'crit bonus', 'onslaught', 'spirit', 'trade ring 70 life 30 fire res', 'quality ring',
   'catalyst life', 'regex movement speed 25', 'dps 45-87 1.5', 'xp 92 t15', 'divine orb history', 'headhunter vs mageblood', 'omen',
   'omen of whittling', 'charm', 'charms', 'soul core', 'farrul', 'defences', 'armour evasion', 'sacrificial heart', 'boss', 'arbiter',
-  'run timer', 'campaign', 'build', 'update', 'bigger', 'discord', 'bug', 'loot filter', 'map scan', 'hotkey', 'overlay', 'orb', 'verisium',
+  'run timer', 'campaign', 'build', 'update', 'bigger', 'discord', 'bug', 'loot filter', 'hotkey', 'overlay', 'orb', 'verisium',
   'unique', 'staff', 'poe',
   'dictator crossbow', 'dictator', 'dictator crossbow max level 60', 'trade ring 70 life max level 30', 'breach tablet', 'breach tablet 10 uses'
 ]

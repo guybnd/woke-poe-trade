@@ -81,7 +81,7 @@ export const HEADLINES = [
     line: 'Rate mods once. Every map is then marked for your build.',
     poe2: { line: 'Rate mods once. Every waystone, tablet and trial is then marked for your build.' },
     subs: [
-      ['Check', ['map-check', 'map-scan', 'trials'], ['poe1', 'poe2']],
+      ['Check', ['map-check', 'trials'], ['poe1', 'poe2']],
       ['Find in your stash', ['map-regex'], ['poe1', 'poe2']],
       ['Plan', ['atlas', 'planner', 'juice']]
     ] },
@@ -488,8 +488,6 @@ export const FEATURES = [
   { id: 'map-check', name: 'Map check', keys: ['Alt', 'M'],
     poe1: 'Rates every mod on the map as bad, careful or wanted for your build, with what the map adds in quantity, rarity and pack size.',
     poe2: 'Rates every mod on the waystone as bad, careful or wanted for your build, with the rarity, pack size and waystones it adds.' },
-  { id: 'map-scan', name: 'Map scan', keys: ['Alt', 'S'],
-    poe1: 'Move the mouse over the maps in your stash. Each is read off the screen and marked good or bad where it lies.' },
   { id: 'trials', name: 'Trial ratings',
     poe2: 'Every Trial of Chaos modifier and Sekhemas affliction. Rate each one as mild, careful or deadly for your build.' },
   { id: 'map-regex', name: 'Map regex',

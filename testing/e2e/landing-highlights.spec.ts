@@ -844,20 +844,6 @@ test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) 
   }
 })
 
-test('maps: map scan marks what your build can\'t run', async ({ overlay }) => {
-  test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
-  await overlay.boot({ widgets: [{ wmType: 'woke-map-mods' }] })
-  await overlay.showScreen('screens/map-real-07.png')
-  await backdrop(overlay, 'landing/screenshot-0007.jpg')
-  const cursor = cursorOf('map-real-07')
-  await overlay.moveMouse(cursor.x, cursor.y)
-  await overlay.pressHotkey('Alt + S')
-  const badge = overlay.page.locator('[data-testid="map-scan-badge"]')
-  await expect(badge).toContainText('Risky', { timeout: 20_000 })
-  await overlay.page.waitForTimeout(500)
-  await saveSiteSnap(overlay.page, 'landing', 'hl-map-scan', [{ kind: 'shot', x: 0, y: 165, w: 960, h: 540 }])
-})
-
 test('maps: essence scan says whether to corrupt', async ({ overlay }) => {
   test.skip(!haveOcr, 'OCR files missing: npm run get:ocr')
   await livePrices(overlay)

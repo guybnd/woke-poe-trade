@@ -1,4 +1,5 @@
-// Map scan mode: turns OCR'd tooltip lines into map mods and properties.
+// Turns lines read off the screen (OCR) into map mods and properties, for the
+// death recap's read of the game's own mod list.
 // OCR text is noisy, so mods are matched to the known map mod list by
 // similarity rather than exactly.
 
@@ -120,9 +121,6 @@ export class TooltipMatcher {
   // Mods that show on several tooltip lines, each line normalised. OCR reads
   // them one line at a time, so they're matched against runs of lines.
   private readonly multi: Array<{ matcher: string, raw: string[], lines: string[] }> = []
-  // Mods the user rated: always compared, whatever words OCR got wrong.
-  private always: Known[] = []
-  private alwaysKey = ''
   // The same tooltip is read many times (rerolls, re-hovers).
   private readonly cache = new Map<string, { matcher: string, score: number } | null>()
 
@@ -138,15 +136,6 @@ export class TooltipMatcher {
         else this.byWord.set(w, [k])
       }
     }
-  }
-
-  // Mods with a rating in the active profile.
-  setAlwaysCheck (matchers: string[]) {
-    const key = matchers.slice().sort().join('\n')
-    if (key === this.alwaysKey) return
-    this.alwaysKey = key
-    this.always = matchers.map(m => ({ matcher: m, norm: normalize(m) }))
-    this.cache.clear()
   }
 
   private candidates (norm: string): Set<Known> {
@@ -169,7 +158,6 @@ export class TooltipMatcher {
         best = { matcher: k.matcher, score }
       }
     }
-    for (const k of this.always) consider(k)
     const near = this.candidates(norm)
     for (const k of near) consider(k)
     // OCR garbled every telling word: fall back to all mods. The cache keeps
