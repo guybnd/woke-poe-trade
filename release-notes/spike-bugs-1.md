@@ -1,4 +1,4 @@
-- Loot filter, PoE 2: your own rules on Waystone tier, Twice corrupted, Enchanted or an explicit mod are now written to the filter. They were left out without a word. The "boots with movement speed" switch works in PoE 2 too; if you had it on, those boots now stand out.
+- Loot filter, PoE 2: your own rules on Waystone tier, Twice corrupted, Enchanted or an explicit mod are now written to the filter. They were left out without a word, so look over the ones you made, Hide rules first. An explicit mod matches any mod name that contains it. The "boots with movement speed" switch works in PoE 2 too; if you had it on, those boots now stand out.
 - Loot filter: a tier you turned on and then emptied no longer blocks saving, and "Defaults" on the Gear page shows only when you changed something, and puts back the starting pin.
 - Price check, PoE 1: a Blighted or Blight-ravaged Map with no area on it gets a price check instead of an error.
 - Net worth, PoE 2: the line of item kinds you left out wraps instead of being cut off.

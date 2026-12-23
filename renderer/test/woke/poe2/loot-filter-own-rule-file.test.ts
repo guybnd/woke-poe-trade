@@ -50,10 +50,33 @@ describe('PoE 2 own rules in the written filter', () => {
   })
 
   it("PoE 1's own conditions are refused by both", () => {
-    const poe1Only = CONDITION_KINDS.filter(k => !POE2_CONDITION_KINDS.some(x => x.key === k.key))
+    const poe1Only = CONDITION_KINDS.filter(k => !gameKinds().some(x => x.key === k.key))
     expect(poe1Only.map(k => k.key)).toEqual(expect.arrayContaining(['MapTier', 'LinkedSockets', 'HasInfluence', 'SynthesisedItem']))
     const rules = poe1Only.map((kind, i) => rule(i + 1, newCondition(kind.key)))
     for (const r of rules) expect(ruleProblem(r, nameCheck(null), gameKinds()), r.conditions[0].key).toMatch(/can't read/)
     expect(live(rules)).toEqual([])
+  })
+
+  it('a Fractured rule from an older build is still written', () => {
+    expect(live([rule(1, cond('Class', '==', 'Spears'), cond('FracturedItem', '', 'True'))])).toEqual(['r1'])
+  })
+
+  it('a mod "name" that would go out bare is held back', () => {
+    for (const v of ['15', '-3', 'True', 'False']) {
+      const r = rule(1, cond('HasExplicitMod', '==', v))
+      expect(ruleProblem(r, nameCheck(null), gameKinds()), v).toMatch(/needs its name/)
+      expect(live([r]), v).toEqual([])
+    }
+  })
+
+  it('a Hide rule on nothing but a starting "No" is held back; with more to it, it is written', () => {
+    const hide = (...c: OwnRule['conditions']): OwnRule => ({ ...rule(1, ...c), visibility: 'Hide' })
+    for (const key of ['TwiceCorrupted', 'AnyEnchantment']) {
+      const no = newCondition(key, POE2_CONDITION_KINDS)
+      expect(ruleProblem(hide(no), nameCheck(null), gameKinds()), key).toMatch(/nearly every drop/)
+      expect(live([hide(no)]), key).toEqual([])
+      expect(live([hide(no, cond('Class', '==', 'Spears'))]), key).toEqual(['r1'])
+      expect(live([rule(1, no)]), key).toEqual(['r1'])
+    }
   })
 })

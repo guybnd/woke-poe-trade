@@ -154,9 +154,9 @@ export function weightsChanged (w: WeightSettings): boolean {
   const same = (a: readonly string[], b: readonly string[]) => a.join() === b.join()
   const pins = (l: readonly WeightKey[]) => l.filter(rowInGame).sort()
   const some = (l?: object) => Object.keys(l ?? {}).length > 0
-  return w.need !== d.need || !same(pins(w.always), pins(d.always)) || some(w.off) || some(w.cases) || some(w.caseOff) || some(w.caseAlways) ||
+  return w.need !== d.need || !same(pins(w.always), pins(d.always)) || some(w.off?.filter(rowInGame)) || some(w.cases) || some(w.caseOff) || some(w.caseAlways) ||
     w.loud.some((v, i) => v !== d.loud[i]) || LOOK_CHANNELS.some(ch => !same(w.look[ch.key].filter(lookInGame), d.look[ch.key].filter(lookInGame))) ||
-    some(w.ranks) || some(w.extra) || (Object.keys(d.mult) as WeightKey[]).some(k => w.mult[k] !== d.mult[k])
+    some(w.ranks) || some(w.extra) || (Object.keys(d.mult) as WeightKey[]).filter(rowInGame).some(k => w.mult[k] !== d.mult[k])
 }
 // Back to this game's defaults, in place. Weights on or off, single bases and flasks stay.
 export function resetWeights (w: WeightSettings): void {
