@@ -9,7 +9,7 @@ import * as Data from '@/assets/data'
 import { FIXTURES, fixture, parseItem } from '../../helpers/game-data'
 import { POOLS, rareMods, shownMods, wording } from '@/web/woke/megalo/rare/pool'
 import type { RareSource, JewelEmotionFile, JewelModFile } from '@/web/woke/megalo/rare/pool'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { bestTotal, mustMatch, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
 import { rareStatId as statId } from '@/web/woke/megalo/rare/trade'
 import { explicitPool, type ExplicitPoolsFile } from '@/web/woke/price-insight/explicit-pools'
 import { ItemCategory } from '@/parser'
@@ -174,6 +174,11 @@ describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
     const ruby = jewels.find(m => m.gen === 'prefix' && m.kinds.join() === 'Ruby')!
     const sapphire = jewels.find(m => m.gen === 'suffix' && m.kinds.join() === 'Sapphire')!
     expect(noJewelFits([ruby, sapphire], POOLS.poe2.jewels)).toBe(false)
+    // Time-Lost jewels have no Diamond: only a search that needs both finds none.
+    const [a, b] = ['Time-Lost_Ruby', 'Time-Lost_Sapphire'].map(k => timeLost.find(m => m.kinds.join() === k)!)
+    expect(noJewelFits(mustMatch([a, b], 'count', 2), POOLS.poe2.alt)).toBe(true)
+    expect(noJewelFits(mustMatch([a, b], 'count', 1), POOLS.poe2.alt)).toBe(false)
+    expect(noJewelFits(mustMatch([a, b], 'weight', 2), POOLS.poe2.alt)).toBe(false)
     expect(bestTotal([{ ...ruby, hi: 10, weight: 1 }, { ...sapphire, hi: 12, weight: 1 }], POOLS.poe2.jewels)).toBe(22)
   })
 })
