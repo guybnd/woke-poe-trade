@@ -301,11 +301,12 @@ impl Panel {
             });
         }
         let warnings = found.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect();
-        let table = Table {
+        let mut table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, ways,
         };
+        if self.used(&table) > TABLE { table.ways.tighten() }
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
@@ -535,12 +536,18 @@ impl Panel {
             .into_any_element()
     }
 
+    /// The width of every column, the time's at its least.
+    fn used(&self, t: &Table) -> f32 {
+        let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality(), self.six_sockets()].into_iter().filter(|on| *on).count();
+        Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + STAT * t.fit as f32
+            + if t.columns.len() > t.fit { 22. } else { 0. } + 56.
+    }
+    fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
+    fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } }
+
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
-        let price = 98. + if t.any_yours { 79. } else { 0. };
-        let mut count = 21. + t.ways.width(t.counts);
-        if t.tags { count += 62. }
-        if t.twice { count += 40. }
+        let (price, count) = (Self::price_width(t), Self::count_width(t));
         let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
         let mut d = div().flex().items_center().w_full().h(px(24.))
             .child(slot(price, first)).child(slot(count, second));
@@ -606,10 +613,11 @@ impl Panel {
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
             .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
+        let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.))
             .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
-            .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.)))
-            .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })));
+            .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.).when(covered, |d| d.invisible())))
+            .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. }).when(covered, |d| d.invisible())));
         let stats = line.cells.iter().map(|cell| {
             let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
             div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()

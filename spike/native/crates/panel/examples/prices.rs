@@ -407,7 +407,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     ]);
     for (name, poe2, text, site, steps) in whole {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
-        add(name, (500., 900.), 700, Box::new(move |w, cx| {
+        let high = if steps.contains(&"search") { 1200. } else { 900. };
+        add(name, (500., high), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();

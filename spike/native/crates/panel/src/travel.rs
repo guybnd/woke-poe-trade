@@ -42,14 +42,14 @@ pub(crate) enum Way {
 
 /// How the rows start, as one: a door anywhere makes room on every row.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Ways { needs_sign_in: bool, icons: bool, wide: bool }
+pub(crate) struct Ways { needs_sign_in: bool, icons: bool, wide: bool, tight: bool }
 impl Ways {
     pub fn read(all: &[Grouped], shown: &[Grouped], can_sign_in: bool) -> Ways {
         let needs = can_sign_in && travel::needs_sign_in(all.iter().map(|g| &g.listing));
         let rows = || shown.iter().map(|g| &g.listing);
         Ways {
             needs_sign_in: needs, icons: rows().any(|x| !x.has_fee || (!x.is_mine && (pass(x).is_some() || needs))),
-            wide: needs || rows().any(|x| !x.is_mine && pass(x).is_some()),
+            wide: needs || rows().any(|x| !x.is_mine && pass(x).is_some()), tight: false,
         }
     }
     pub fn of(&self, x: &Listing) -> Way {
@@ -65,10 +65,15 @@ impl Ways {
     pub fn sets_aside(&self, counts: bool) -> f64 {
         (if self.icons { 24. } else { 0. }) + if !self.wide { 0. } else if counts { 12. } else { 44. }
     }
+    /// No room for a word beside the tags: a door slides out over them instead.
+    pub fn tighten(&mut self) { self.tight = self.wide }
+    pub fn covers_tags(&self, way: &Way, over: bool) -> bool {
+        self.tight && over && matches!(way, Way::Door(..) | Way::SignIn)
+    }
     /// The room it takes, with the ×N after it or not.
     pub fn width(&self, counts: bool) -> f32 {
         let plain: f32 = if self.icons { 25. } else { 0. } + if counts { 24. } else { -5. };
-        plain.max(if self.wide { WIDE } else { 0. })
+        plain.max(if self.wide && !self.tight { WIDE } else { 0. })
     }
 }
 fn pass(x: &Listing) -> Option<&str> {
@@ -227,6 +232,9 @@ mod tests {
         let w = Ways::read(&all, &all, true);
         assert_eq!(all.iter().map(|g| w.of(&g.listing)).collect::<Vec<_>>(), [Way::SignIn, Way::Stash, Way::Gap]);
         assert_eq!((w.width(false), w.width(true)), (64., 64.));
+        let mut tight = w;
+        tight.tighten();
+        assert_eq!((tight.width(false), tight.covers_tags(&Way::SignIn, true), tight.covers_tags(&Way::Stash, true)), (20., true, false));
         // Never asked to sign in: an empty gap keeps the counts in line.
         let w = Ways::read(&all, &all, false);
         assert_eq!(w.of(&all[0].listing), Way::Gap);
