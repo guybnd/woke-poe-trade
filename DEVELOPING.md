@@ -156,7 +156,7 @@ WOKE_DEVBOX` does the same from any machine:
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.
 Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
 jobs", which sends them back to the devbox. "Windows package" needs
-Windows, so it always runs on GitHub's.
+Windows: it runs on the laptop below, or on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
 docker, none of its folders. It can reach the internet but not the home network
@@ -173,6 +173,40 @@ times over:
 
 A Playwright update that needs new system packages, or a change to these files,
 needs `devbox-runner.sh update`.
+
+## Runner on the laptop
+
+`scripts/windows-runner/windows-runner.ps1` keeps one GitHub Actions runner on
+a Windows machine (label `woke-windows`) for "Windows package". The owner's runs
+use it only while its heartbeat (repo variable `WOKE_WINDOWS_SEEN`) is under
+150 s old, and everything else runs on GitHub's Windows machines. The heartbeat
+beats only while the runner is online and idle, the laptop is on mains power,
+Path of Exile isn't open and 3 GB of memory are free. If the laptop goes to
+sleep with a job already sent to it, the job waits: cancel the run and start it
+again.
+
+- `install` tests the guard, downloads GitHub's runner and sets it up as a
+  service (one admin prompt). `heartbeat -AtLogon` starts taking jobs, now and
+  at every logon; `pause` stops, `status` shows it, `uninstall` removes it all.
+- Jobs run as a Windows user of their own, `woke-runner`: not an admin, no access
+  to the `-Private` folder (`C:\GitHub`), no windows on the desktop, priority
+  below normal.
+- The guard (`job-started.js`) gives the same answers as the devbox's and kills
+  the runner's worker on a refusal. `guard-test.mjs` checks it.
+- Jobs can't change the runner's own files, so it never updates itself. GitHub
+  stops giving jobs to one about a month behind: run `update`. Unlike the devbox
+  there is no container here: what a job writes in its own user's folders stays.
+
+## Stand-in game test (Windows)
+
+`npm run test:windows` in `testing/` runs the real app over a plain window with
+the game's title, for both games, with an empty data folder and no internet. It
+checks that the overlay finds the game, follows a move, a resize and a minimise,
+gives and takes focus, and that hotkeys fire and are let go. Build `main` and
+`renderer` first. It presses real keys for about a minute a game, so ask
+whoever is at the PC. `-- --hidden` runs only the start, out of sight, without
+keys. Run it for any change to `main/native`, `main/src/windowing` or
+`main/src/shortcuts`.
 
 # How to build
 
