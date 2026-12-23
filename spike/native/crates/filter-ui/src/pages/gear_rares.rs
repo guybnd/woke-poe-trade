@@ -17,7 +17,7 @@ use crate::parts::score_row::{NEG, RowDo, ScoreRow, score_row};
 use gpui::{AnyElement, AnyView, App, Context, FocusHandle, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::sync::Arc;
 use woke_loot::tables::SetRow;
-use woke_loot::weight_settings::{Channel, Look, NEED_MAX, NEED_MIN, TYPE, Weights, Wk, Wk::*, default_mult, from_pts, pts, rung, set_line, set_loud, with_line};
+use woke_loot::weight_settings::{Channel, Look, NEED_MAX, NEED_MIN, TYPE, Weights, Wk, default_mult, from_pts, pts, rung, set_line, set_loud, with_line};
 use woke_loot::weights::score::{self, Item, SAMPLES, Scorer, points_text};
 use woke_loot::weights::{BaseRow, base_rows, loud_at, step_of};
 use woke_loot::{LEVEL_NAMES, Str, js};

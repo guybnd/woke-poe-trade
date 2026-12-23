@@ -115,6 +115,31 @@ pub fn groups<S: AsRef<str>>(table: &AffixTable, seed: &[S], mult: &Mult) -> Vec
         .collect()
 }
 
+/// A copied item's mod: its text and tier (0: not in the mod data), and the
+/// row it counts on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Counted {
+    pub name: Str,
+    pub text: String,
+    pub tier: i64,
+    pub key: Option<Wk>,
+}
+/// An identified item's mods by name.
+pub fn counted<S: AsRef<str>>(table: &AffixTable, class: &str, names: &[Str], seed: &[S]) -> Vec<Counted> {
+    let none = Vec::new();
+    let rows = table.classes.iter().find(|c| c.0 == class).map_or(&none, |c| &c.1);
+    let text = |i: usize| table.texts.get(i).map_or("", |t| t);
+    let own: Vec<&str> = seed.iter().map(AsRef::as_ref).filter(|s| rows.iter().any(|r| seed_index(text(r.1), &[s]).is_some())).collect();
+    names
+        .iter()
+        // A name twice: the last, as a map keeps it.
+        .map(|name| match rows.iter().rfind(|r| r.0 == *name) {
+            Some(r) => Counted { name: name.clone(), text: text(r.1).to_string(), tier: r.2, key: mod_key(text(r.1), r.2, &own) },
+            None => Counted { name: name.clone(), text: String::new(), tier: 0, key: None },
+        })
+        .collect()
+}
+
 /// How many mods of each level at least reach `need` points, with none to spare.
 pub fn minimal_counts(levels: &[f64], need: f64, max: usize) -> Vec<Vec<usize>> {
     let k = levels.len();

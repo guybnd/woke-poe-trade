@@ -21,7 +21,7 @@ use woke_net::prices::book::PriceBook;
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a build reads from the app's own files: slow to load, then shared.
-pub struct Tables { pub game: GameTables, affixes: Option<AffixTable>, dust: Option<dust::Table> }
+pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, dust: Option<dust::Table> }
 impl Tables {
     /// `public`: the app's public folder; the filter's own tables lie beside it, in `src`.
     pub fn load(public: &Path, game: Game) -> io::Result<Tables> {

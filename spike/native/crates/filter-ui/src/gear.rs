@@ -21,7 +21,7 @@ pub const LINKS: &[Wk] = &[L4, L5, L6, Rgb];
 pub const LEGACY: &[Wk] = &[Synth, Cruc, Fated];
 pub const QUALITY: &[Wk] = &[Q21, Q22, Q23, Q24, Q25, Q26, Q27, Q28, Q29, Q30];
 pub const TIERS: [(&str, u32, [Wk; 5]); 2] = [("Rare", 0xffff77, [T1, T2, T3, T4, T5]), ("Magic", 0x8888ff, [Mt1, Mt2, Mt3, Mt4, Mt5])];
-const ORDERED: &[&[Wk]] = &[&[T1, T2, T3, T4, T5], &[Mt1, Mt2, Mt3, Mt4, Mt5], ILVL, &[Ig3, Ig2, Ig1], QUALITY];
+pub const ORDERED: &[&[Wk]] = &[&[T1, T2, T3, T4, T5], &[Mt1, Mt2, Mt3, Mt4, Mt5], ILVL, &[Ig3, Ig2, Ig1], QUALITY];
 
 /// A row's Font Awesome sign and its colour.
 pub fn sign(k: Wk) -> (char, Rgba) {

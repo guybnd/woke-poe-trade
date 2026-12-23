@@ -193,7 +193,7 @@ impl Ranks {
         let word = |k: Wk| match k { Wk::X1 => "X1", Wk::X2 => "X2", Wk::R1 => "Rank 1", Wk::R2 => "Rank 2", Wk::R3 => "Rank 3", Wk::Rj => "Don't care", _ => "Rank –" };
         let chips = self.own.iter().map(|(n, k)| {
             let name = n.clone();
-            div().id(n.as_str()).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(n.as_str()).child(div().text_color(GOLD_HI).child(word(*k)))
+            div().id(SharedString::from(n.to_string())).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(n.to_string()).child(div().text_color(GOLD_HI).child(word(*k)))
                 .tooltip(name_tip(&self.p.filter, n.to_string(), "normal", None))
                 .child(div().id("x").px(px(3.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip(format!("Back to the filter's rank for {n}")))
                     .on_click(cx.listener(move |this, _, _, cx| this.p.filter.update(cx, |f, cx| f.edit(cx, |c| c.presets.weights.ranks.retain(|r| r.0 != name))))))
@@ -307,6 +307,7 @@ impl Ranks {
                 let drag = self.with(i);
                 let words: SharedString = if drag.len() > 1 { format!("{} bases", drag.len()) } else { x.name.to_string() }.into();
                 let parts: Vec<&str> = match x.defence { None => vec![], Some("All") => vec!["AR", "EV", "ES"], Some(d) => d.split('/').collect() };
+                let note = b.note(i, lane, built, &f.cfg.presets.gear);
                 line(lane.ink()).when(*kid, |d| d.pl(px(19.)).bg(ca(0xc8a45c, 0.04))).when(self.picked.contains(&i), picked).child(art(x.icon.as_deref()))
                     .child(div().flex_1().min_w_0().truncate().num(SM).text_color(NORMAL).child(x.name.to_string()))
                     .child(div().flex().flex_none().w(px(28.)).justify_end().num(XS).text_color(FAINT).child(if x.drop > 0 { x.drop.to_string() } else { String::new() }))
@@ -314,7 +315,7 @@ impl Ranks {
                     .child(div().id("build").flex().flex_none().items_center().justify_center().size(px(22.)).border_1().border_color(if built { c(0x3a5a44) } else { NONE }).hover(|s| s.border_color(c(0x3a3026))).child(rank_glyph(None, if built { BUILD_INK } else { c(0x5a5040) })).tooltip(tip(if built { "Take out of Build" } else { "Add to Build" }))
                         .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); let l = this.with(i); this.to_build(&l, !built, cx) })))
                     .child(self.ranks(x.exotic, Some(lane), |l| l.label().into(), move |this, l, cx| { let list = this.with(i); this.rank(&list, l, false, cx) }, cx))
-                    .tooltip(name_tip(&self.p.filter, x.name.to_string(), "normal", Some(b.note(i, lane, built, &f.cfg.presets.gear))))
+                    .tooltip(name_tip(&self.p.filter, x.name.to_string(), "normal", Some(note)))
                     .when(self.brush.is_none(), |d| d.on_drag(Dragged { list: drag, words }, |d, _, _, cx| cx.new(|_| d.clone())))
                     .on_mouse_move(cx.listener(move |this, e: &gpui::MouseMoveEvent, _, cx| if let Some(l) = this.brush.filter(|l| e.pressed_button == Some(MouseButton::Left) && this.lanes[i] != *l) { this.rank(&[i], l, true, cx) }))
                     .on_click(cx.listener(move |this, e: &gpui::ClickEvent, _, cx| this.click(i, e.modifiers().shift, cx))).into_any_element()

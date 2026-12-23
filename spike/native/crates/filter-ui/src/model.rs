@@ -19,6 +19,8 @@ use woke_core::{GameData, Namespace};
 use woke_loot::compose::{Built, Config, drop_stale};
 use woke_loot::currency::{Currency, Eff, shown_level};
 use woke_loot::history::{self, Part, Timeline};
+use woke_loot::id_mods::{self, Counted};
+use woke_loot::matcher::Facts;
 use woke_loot::profiles::Profiles;
 use woke_loot::step_hold::{self, Answer, StepHold};
 use woke_loot::style::Patch;
@@ -188,7 +190,22 @@ impl Filter {
     pub fn undo_label(&self) -> Option<&str> { Some(&self.timeline.steps.get(self.timeline.at.checked_sub(1)?)?.label) }
     pub fn redo_label(&self) -> Option<&str> { Some(&self.timeline.steps.get(self.timeline.at)?.label) }
 
+    /// An identified item's mods, and which of them count.
+    pub fn mods_of(&self, f: &Facts) -> Vec<Counted> {
+        let table = self.tables.as_ref().and_then(|t| t.affixes.as_ref());
+        table.map_or_else(Vec::new, |t| id_mods::counted(t, f.item_class.as_deref().unwrap_or_default(), &f.explicit_mod_names, woke_loot::tables_gen::DEFAULT_SEED))
+    }
+
     // ---- changing ----
+
+    /// The settings a card's own Undo keeps and puts back.
+    pub fn settings_now(&self) -> Part { self.part.clone() }
+    pub fn describe(&self, before: &Part, after: &Part) -> String { history::describe(before, after, self.game, &|_, _| Patch::default()) }
+    pub fn restore(&mut self, to: &Part, cx: &mut Context<Self>) {
+        if !self.ready() { return }
+        self.put(to);
+        self.changed(cx);
+    }
 
     /// The one way a page changes the filter: undo, the settings file and a new
     /// build all follow.
