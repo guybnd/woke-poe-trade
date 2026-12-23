@@ -168,10 +168,6 @@ export function priceGlitches (points: LedgerPoint[]): Map<number, number> {
   return out
 }
 
-export function priceSpikes (points: LedgerPoint[]): Set<number> {
-  return new Set(priceGlitches(points).keys())
-}
-
 // A glitched read without the glitch, taken off the categories that rose
 // (or fell) with it since the read before. What changed and spends stay.
 export function unglitched (points: LedgerPoint[]): LedgerPoint[] {
@@ -199,7 +195,7 @@ export function unglitched (points: LedgerPoint[]): LedgerPoint[] {
 
 // Refresh points in range, with days before the first one filled from the
 // daily snapshots. Values in divines, each at its own day's rate. A read a
-// price glitch moved (priceSpikes) shows at the read before's prices.
+// price glitch moved (priceGlitches) shows at the read before's prices.
 export function seriesFor (allPoints: LedgerPoint[], days: Record<string, DaySnapshot>, range: ChartRange, now: number, divineNow: number | null): SeriesPoint[] {
   const points = unglitched(allPoints)
   const from = now - RANGE_MS[range]

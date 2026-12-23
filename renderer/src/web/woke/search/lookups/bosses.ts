@@ -135,10 +135,6 @@ for (const boss of BOSSES) {
   }
 }
 
-export function droppedBy (name: string) {
-  return DROPPED_BY.get(name) ?? []
-}
-
 // `nightmare`: Boss runs' settings, so Nightmare (T17) maps are listed too
 // (null: the Boss runs module is off).
 export function dropLookupWith (nightmare: BossPrefs | null): Lookup {
@@ -198,5 +194,3 @@ export function dropLookupWith (nightmare: BossPrefs | null): Lookup {
     return out
   }
 }
-
-export const dropLookup = dropLookupWith(null)

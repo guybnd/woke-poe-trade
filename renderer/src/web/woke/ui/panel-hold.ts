@@ -36,9 +36,6 @@ function remember (key: string, h: number) {
   try { localStorage.setItem(STORE, JSON.stringify(heights)) } catch {}
 }
 
-/** For tests: forget every held height. */
-export function forgetPanelHeights () { heights = {} }
-
 export function usePanelHold (opts: {
   root: Ref<HTMLElement | null>
   body: Ref<HTMLElement | null>

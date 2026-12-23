@@ -3,12 +3,19 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { buildTip } from '@/web/woke/ui/tooltip/tip-content'
 import type { TipLine, TipModel, TipPack } from '@/web/woke/ui/tooltip/tip-content'
-import { SPECIAL, rowTipModel, withForbiddenNotable } from '@/web/woke/ui/tooltip/ninja-row-tip'
+import { SPECIAL, ninjaRowTip, withForbiddenNotable } from '@/web/woke/ui/tooltip/ninja-row-tip'
 import { NINJA_ROW_TYPES } from '@/web/woke/ui/tooltip/ninja-row-types'
 import { CATEGORY_GROUPS } from '@/web/woke/market/browser'
 import { sampleRows } from '../helpers/ninja-rows'
 import type { SampleRow } from '../helpers/ninja-rows'
+
+// The model a row gets from the data alone (no prices, no extras): what tipFor starts from.
+function rowTipModel (pack: TipPack, ref: Parameters<typeof ninjaRowTip>[0]): TipModel | null {
+  const row = ninjaRowTip(ref)
+  return row.build ? row.build(pack) : buildTip(pack, { name: ref.name, kind: row.kind, variant: ref.variant })
+}
 
 const read = (file: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data/tips', `${file}.json`), 'utf8'))
 const pack: TipPack = { 'uniques': read('uniques'), 'unique-extras': read('unique-extras'), 'gems': read('gems'), 'items': read('items'), 'bases': read('bases'), 'base-extras': read('base-extras'), 'drops': read('drops'), 'corpses': read('corpses') }

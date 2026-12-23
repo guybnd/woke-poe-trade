@@ -6,7 +6,7 @@ import { leftOver, outsideTotals, toListing } from '@/web/woke/net-worth/faustus
 import type { Sale } from '@/web/woke/net-worth/sales'
 import { baselineOf, emptyHistory, recordRead, sinceYesterday, valueStash, withTabShift } from '@/web/woke/net-worth/valuation'
 import type { DiffLine, Priced, PriceOf, StashDiff, StashItemLike, Valuation } from '@/web/woke/net-worth/valuation'
-import { priceSpikes, seriesFor } from '@/web/woke/net-worth/ledger'
+import { priceGlitches, seriesFor } from '@/web/woke/net-worth/ledger'
 import type { LedgerPoint } from '@/web/woke/net-worth/ledger'
 
 vi.mock('@/web/woke/ui/layer', () => ({ toast: () => {} }))
@@ -127,12 +127,12 @@ describe('a divine rate swing is not a price glitch', () => {
   it('a stash of divines stays flat in divines', () => {
     const p = (at: number, chaos: number, divine: number): LedgerPoint => ({ at, chaos, divine, byCategory: cats(chaos), netChaos: 0, top: [] })
     const reads = [p(1, 15000, 150), p(2, 20000, 200), p(3, 15000, 150)]
-    expect(priceSpikes(reads).size).toBe(0)
+    expect(priceGlitches(reads).size).toBe(0)
     expect(seriesFor(reads, {}, 'league', 4, 150).map(s => Math.round(s.div))).toEqual([100, 100, 100])
   })
   it('a card glitch still is one', () => {
     const p = (at: number, chaos: number, divine: number): LedgerPoint => ({ at, chaos, divine, byCategory: cats(0, chaos), netChaos: 0, top: [] })
-    expect([...priceSpikes([p(1, 10000, 200), p(2, 20000, 205), p(3, 10000, 200)])]).toEqual([2])
+    expect([...priceGlitches([p(1, 10000, 200), p(2, 20000, 205), p(3, 10000, 200)]).keys()]).toEqual([2])
   })
 })
 

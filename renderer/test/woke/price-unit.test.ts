@@ -17,9 +17,9 @@ const { divineChaos, exaltChaos, priceUnit, setDivineRate, setExaltRate, setSmal
 const { formatChaos } = await import('@/web/woke/ui/format')
 const { displayRounding } = await import('@/web/background/Prices')
 const { priceUnitFor, priceUnitOptions, setPriceUnitFor } = await import('@/web/woke/ui/price-unit')
-const { priceUnitEntries, pickPriceUnit, offerPriceUnit } = await import('@/web/woke/ui/price-unit-menu')
+const { priceUnitEntries, pickPriceUnit } = await import('@/web/woke/ui/price-unit-menu')
 const { activeGame } = await import('@/web/woke/game')
-const { menuState, openMenu, closeMenu } = await import('@/web/woke/ui/layer')
+const { menuState, offerMenuEntries, openMenu, closeMenu } = await import('@/web/woke/ui/layer')
 
 // poe.ninja PoE 2, 2026-12-19: 1 div = 19.7 chaos = 275 exalted.
 const DIV2 = 19.7
@@ -136,7 +136,7 @@ describe('right-click on a price', () => {
   it("adds the switch under a row's own menu", () => {
     activeGame.value = 'poe2'
     const e = ev()
-    offerPriceUnit(e)
+    offerMenuEntries(e, priceUnitEntries)
     openMenu(e, [{ label: 'Copy', action: () => {} }])
     const items = menuState.value!.items
     expect(items[0]).toMatchObject({ label: 'Copy' })
@@ -147,7 +147,7 @@ describe('right-click on a price', () => {
   it('opens on its own where the row has no menu', async () => {
     vi.useFakeTimers()
     activeGame.value = 'poe1'
-    offerPriceUnit(ev())
+    offerMenuEntries(ev(), priceUnitEntries)
     expect(menuState.value).toBeNull()
     vi.runAllTimers()
     vi.useRealTimers()
@@ -157,7 +157,7 @@ describe('right-click on a price', () => {
   it('stays shut where the row took the right-click for itself (Craft lets go of an orb)', () => {
     vi.useFakeTimers()
     const e = { ...ev(), defaultPrevented: false }
-    offerPriceUnit(e as never)
+    offerMenuEntries(e as never, priceUnitEntries)
     e.defaultPrevented = true
     vi.runAllTimers()
     vi.useRealTimers()
@@ -168,7 +168,7 @@ describe('right-click on a price', () => {
     activeGame.value = 'poe2'
     setSmallUnitPick('ex')
     const e = ev()
-    offerPriceUnit(e)
+    offerMenuEntries(e, priceUnitEntries)
     openMenu(e, [])
     const sw = () => menuState.value!.items.find(i => 'switch' in i) as { options: Array<{ label: string, on: boolean, action: () => void }> }
     sw().options[2].action()

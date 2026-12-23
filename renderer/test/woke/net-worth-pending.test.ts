@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ageText, confidenceOf, glanceOfPending, mergeRead, pendingRows, pendingTotals, sortPending } from '@/web/woke/net-worth/pending'
 import type { PendingDoc } from '@/web/woke/net-worth/pending'
-import { staleCount, staleIds } from '@/web/woke/net-worth/pending-glance'
+import { staleIds } from '@/web/woke/net-worth/pending-glance'
 import type { Sale } from '@/web/woke/net-worth/sales'
 import { listedLookup } from '@/web/woke/search/lookups/listed'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
@@ -75,11 +75,10 @@ describe('pending sales', () => {
   it('the dock glance counts stale, unsold listings', () => {
     const doc: PendingDoc = mergeRead(null, 'L', { at: T0, listings: [item('a', T0 - 4 * D, 1), item('b', T0 - 5 * D, 1), item('c', T0 - H, 1)] })
     const g = glanceOfPending(doc)
-    expect(staleCount(g, [], T0, 3)).toBe(2)
-    expect(staleCount(g, [{ id: 'b', at: T0 - D }], T0, 3)).toBe(1)
-    expect(staleCount(g, [], T0, 7)).toBe(0)
-    expect(staleCount(null, [], T0)).toBe(0)
+    expect(staleIds(g, [], T0, 3)).toHaveLength(2)
     expect(staleIds(g, [{ id: 'b', at: T0 - D }], T0, 3)).toHaveLength(1)
+    expect(staleIds(g, [], T0, 7)).toHaveLength(0)
+    expect(staleIds(null, [], T0)).toHaveLength(0)
   })
 
   it('reads ages short', () => {

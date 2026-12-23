@@ -1,7 +1,7 @@
 // The family list beside a bulk price check: which items share a family.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { ITEM_BY_REF, ITEMS_ITERATOR } from '@/assets/data'
-import { familiesOf, familyOf, familyRows } from '@/web/woke/related-family/family'
+import { familiesOf, familyRows } from '@/web/woke/related-family/family'
 import { loadGameData } from '../helpers/game-data'
 
 beforeAll(loadGameData)
@@ -9,7 +9,7 @@ beforeAll(loadGameData)
 function fam (name: string) {
   const info = ITEM_BY_REF('ITEM', name)?.[0]
   if (!info) throw new Error(`no item ${name}`)
-  return familyOf(info, needle => ITEMS_ITERATOR(needle), ref => ITEM_BY_REF('ITEM', ref)?.[0])
+  return familiesOf(info, needle => ITEMS_ITERATOR(needle), ref => ITEM_BY_REF('ITEM', ref)?.[0])[0] ?? null
 }
 const names = (name: string) => fam(name)?.members.map(m => m.refName) ?? []
 

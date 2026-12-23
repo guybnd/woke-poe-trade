@@ -48,11 +48,6 @@ export function removeEntries<T extends { id: number }> (list: readonly T[], ids
   }
 }
 
-// One entry: removeEntries for one id.
-export function removeEntry<T extends { id: number }> (list: readonly T[], id: number) {
-  return removeEntries(list, [id])
-}
-
 // The rows a saved list's window "?" lists (shared/SavedTree's keys).
 export function savedListKeys (opts: { copy: boolean }): Array<{ keys: string, label: string }> {
   return [

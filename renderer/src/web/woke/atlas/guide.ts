@@ -1,7 +1,6 @@
 // Turns strategy text copied from a guide, video description or forum post
 // into a strategy: the atlas tree link, scarab lines, map device notes, a
-// map regex and the rest as notes. Also prices scarab lines.
-import type { PriceItem } from '../market/types'
+// map regex and the rest as notes.
 import type { AtlasStrategy, ThreadSlot } from './strategies'
 import { MAX_THREAD_SLOTS, MAX_THREADS, THREAD_TYPES } from './strategies'
 import { trimLinkEnd } from './tree'
@@ -11,8 +10,6 @@ const DEVICE_WORDS = /\b(map device|kirac|atlas memor|memory|sextant|omen|altar|
 // "8x Breach Thread", "Breach Threads x6", "6 Ritual Threads"
 const THREAD_LINE = new RegExp(String.raw`^(?:(\d+)\s*[x×]?\s+)?(` + THREAD_TYPES.join('|') + String.raw`)\s+Threads?(?:\s*[x×]\s*(\d+))?$`, 'i')
 const REGEX_LINE = /^"[^"]*!?[^"]*"(\s+"[^"]*")*$/
-
-export interface ScarabLine { qty: number, name: string }
 
 export function parseGuideText (text: string): Omit<AtlasStrategy, 'id'> {
   const lines = text.split(/\r?\n/).map(l => l.trim())
@@ -52,20 +49,4 @@ export function parseGuideText (text: string): Omit<AtlasStrategy, 'id'> {
     regex,
     notes: notes.join('\n')
   }
-}
-
-export interface PricedScarab extends ScarabLine { item: PriceItem | null }
-
-// Matches each line to a poe.ninja scarab: exact name first, then the
-// shortest scarab name containing it ("Ambush Scarab" → "Ambush Scarab").
-export function priceScarabs (lines: ScarabLine[], items: PriceItem[]): PricedScarab[] {
-  const scarabs = items.filter(i => i.type === 'Scarab')
-  return lines.map(l => {
-    const want = l.name.toLowerCase()
-    const exact = scarabs.find(s => s.name.toLowerCase() === want)
-    const loose = exact ?? scarabs
-      .filter(s => s.name.toLowerCase().includes(want) || want.includes(s.name.toLowerCase()))
-      .sort((a, b) => Math.abs(a.name.length - want.length) - Math.abs(b.name.length - want.length))[0]
-    return { ...l, item: loose ?? null }
-  })
 }
