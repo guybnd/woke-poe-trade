@@ -101,6 +101,7 @@ import WIcon from '../ui/WIcon.vue'
 import WPriceText from '../ui/WPriceText.vue'
 import { logMechanic } from '../ui/game-icons'
 import { isSkippedArea } from '../shared/skip-areas'
+import { isLogbookKey } from './logbook-runs'
 import { nightRateMs, nightUpTo, playedMs } from './night-rate'
 import { countedOrClock, craftTime } from '../shared/per-hour'
 import { leftOutText } from '../shared/rate-time'
@@ -231,12 +232,14 @@ onUnmounted(() => clearInterval(runPoll))
 // Out of a map, the bar stays while a run goes, or all night (the setting).
 const outside = computed(() => !props.map && glanceOutside(showWhen.value, !!run.value, !!night.value))
 
+// A strategy run's maps: device maps only, as Net worth's runs (run-store.ts).
+const deviceMaps = computed(() => recent.maps.value.filter(m => !isLogbookKey(m.key)))
 // The saved count changes only with a stash read; maps since then come from
 // the map log, so the count keeps up map by map (profit waits for a read).
 const runMaps = computed(() => {
   const r = run.value
   if (!r) return 0
-  return runMapsNow(r, recent.maps.value)
+  return runMapsNow(r, deviceMaps.value)
 })
 // Per hour over the time the Per hour setting counts, to the stash read the
 // profit is from (the clock without Client.txt), like Net worth's runs.
@@ -247,7 +250,7 @@ const runRate = computed(() => {
 })
 const runAvg = computed(() => {
   const r = run.value
-  return r ? avgMapMs(recent.maps.value.filter(m => m.leftAt > r.startAt && !isSkippedArea(m.name))) : null
+  return r ? avgMapMs(deviceMaps.value.filter(m => m.leftAt > r.startAt && !isSkippedArea(m.name))) : null
 })
 // The live night carried on to now (night-rate.ts).
 const nightNow = computed(() => night.value ? nightUpTo(night.value, clockNow.value, !!props.map) : null)

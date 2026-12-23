@@ -2,7 +2,7 @@
 // magic bases with its mods (to craft or recombine), and the chip turns amber
 // when Magic can't match the ticked prefixes and suffixes.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -30,7 +30,7 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
 
   await expect(chip.locator('span.shown')).toHaveText('Any')
   await expect(chip).toHaveAttribute('title', /Rarity filter: searching any non-unique item/)
-  await search.click()
+  await pressButton(search)
   await expect.poll(rarity).toBe('nonunique')
 
   // Guy's pick C1: Normal on a rare searches its base as a white: mods off, item level on.
@@ -40,7 +40,7 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   // The title takes the searched rarity's colour (Guy, 21 Dec).
   const title = panel.locator('.filter-name-label').first()
   await expect(title).toHaveAttribute('data-rarity', 'Normal')
-  await search.click()
+  await pressButton(search)
   await expect.poll(rarity).toBe('normal')
   const asWhite = searches.at(-1)
   expect(asWhite.query.stats.flatMap((g: any) => g.filters.filter((f: any) => !f.disabled))).toEqual([])
@@ -52,7 +52,7 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await expect(title).toHaveAttribute('data-rarity', 'Magic')
   await overlay.snap('rarity chip on magic')
   const before = searches.length
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBe(before + 1)
   expect(rarity()).toBe('magic')
   // Stepping on from Normal puts the rare's own ticks back.
@@ -60,7 +60,7 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
 
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Rare')
-  await search.click()
+  await pressButton(search)
   await expect.poll(rarity).toBe('rare')
 
   await chip.click()
@@ -114,7 +114,7 @@ test('white base: opens on Normal, few whites offers any rarity', async ({ overl
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await expect(chip).toHaveAttribute('data-step', 'normal')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (!searches.length) await search.click()
+  if (!searches.length) await pressButton(search)
   await expect.poll(rarity).toBe('normal')
   const nudge = panel.locator('[data-few-whites]')
   await expect(nudge).toContainText('No white Glorious Plate listed')
@@ -136,7 +136,7 @@ test('PoE 2 white base: opens on Normal, one white listed offers any rarity', as
   const rarity = () => trade.searches.at(-1)?.body.query.filters.type_filters?.filters.rarity?.option
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (!trade.searches.length) await search.click()
+  if (!trade.searches.length) await pressButton(search)
   await expect.poll(rarity).toBe('normal')
   const nudge = panel.locator('[data-few-whites]')
   await expect(nudge).toContainText(/Only 1 white (Superior )?Divine Crown listed\./)
@@ -159,13 +159,13 @@ test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, An
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await expect(chip).toHaveAttribute('title', /Click to change: Any, Normal, Magic, Rare\./)
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (!trade.searches.length) await search.click()
+  if (!trade.searches.length) await pressButton(search)
   await expect.poll(rarity).toBe('normal')
   await overlay.snap('poe2 normal tablet rarity chip')
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   const before = trade.searches.length
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => trade.searches.length).toBe(before + 1)
   expect(rarity()).toBe('magic')
 })
@@ -199,7 +199,7 @@ test('PoE 1 rare map: the chip is there and searches Normal', async ({ overlay }
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await overlay.snap('poe1 map rarity chip')
   const before = searches.length
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(before)
   expect(searches.at(-1)?.query.filters.type_filters?.filters.rarity?.option).toBe('normal')
 })

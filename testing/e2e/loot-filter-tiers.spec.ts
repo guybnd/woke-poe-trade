@@ -151,14 +151,15 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   expect(fakeApp.game.chat).toEqual([])
 
   // Scrolling steps at once and saves once, when it stops.
-  const before = fs.statSync(out).mtimeMs
   await level('Strict').hover()
   await page.mouse.wheel(0, 100)
   await expect(level('Very strict')).toHaveAttribute('aria-pressed', 'true')
   await page.waitForTimeout(100)
   await page.mouse.wheel(0, 100)
   await expect(level('Uber strict')).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(() => fs.statSync(out).mtimeMs, { timeout: 5000 }).toBeGreaterThan(before)
+  // The file with that level, not just a newer one: "Reload now" pressed before
+  // it's written leaves a reload waiting, rightly.
+  await expect.poll(() => saved().includes('own loot filter, Uber strict,'), { timeout: 10_000 }).toBe(true)
   expect(fakeApp.game.chat).toEqual([])
 
   await page.getByRole('button', { name: 'Reload now' }).last().click()

@@ -214,4 +214,36 @@ describe('PoE 2: review price moves', () => {
     const day = await store.moveLog.loadDay('Allflame', dayOf(Date.now()))
     expect(day).toEqual([expect.objectContaining({ n: 'Orb of Annulment', a: 1, b: 8, w: 'auto' })])
   })
+
+  it('Apply, then quit at once: the answer is still there on the next start', async () => {
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 1 })
+    const { store, config } = await opened()
+    config.presets.currency.on = true
+    config.presets.currency.review = true
+    await settled()
+    await store.save()
+    // The first hold is written (its 2 s wait).
+    await new Promise(resolve => setTimeout(resolve, 2200))
+    const before = where('Orb of Annulment')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    expect(store.reviewCount.value).toBe(1)
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    const applied = where('Orb of Annulment')
+    expect(applied).not.toBe(before)
+    // What the widget hands beforeQuitSave; then only what's on disk is left.
+    store.flushHistory()
+    const disk = new Map(host.docs)
+    expect(disk.has('loot-filter-poe2/step-hold')).toBe(true)
+    scopes.splice(0).forEach(s => { s.stop() })
+    host.docs = disk
+    const next = make(() => config)
+    await next.load()
+    for (let i = 0; i < 6; i++) await settled()
+    expect(next.reviewCount.value).toBe(0)
+    expect(where('Orb of Annulment')).toBe(applied)
+  })
 })

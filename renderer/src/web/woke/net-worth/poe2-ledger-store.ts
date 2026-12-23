@@ -10,11 +10,11 @@ import { countsHub, countsOff } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { emptyMarks, feedMarks, marksFrom, marksUntil, playRates, trimMarks } from './play-time'
 import type { PlayMarks, PlayRates } from './play-time'
-import { asSale } from './poe2-stash'
+import { asSale, scopeOf } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { poe2Stash } from './poe2-stash-store'
 import { ninjaWithGraph } from './sales-store'
-import { pointOf, poe2Ledger, readPointsOf, seriesOf, sinceLastSync } from './poe2-ledger'
+import { gainFrom, gainToday, pointOf, poe2Ledger, readPointsOf, seriesOf, sinceLastSync } from './poe2-ledger'
 import type { Poe2HistoryPoint, Poe2Ledger } from './poe2-ledger'
 import type { NetWorthWidget } from './widget'
 
@@ -97,16 +97,27 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     const r = poe2Stash.value
     const h = history.value
     if (!r || r.running || r.readAt == null || !r.items.length || ninja.updatedAt.value == null) return
+    // The saved history couldn't be read (locked): asked again with each sync.
+    if (!h && historyFor === r.league) loadPoe2History(r.league).catch(() => {})
     if (!h || h.league !== r.league || h.points.some(p => p.at === r.readAt)) return
     const key = `${r.league}|${r.readAt}`
     if (pending.has(key)) return
     pending.add(key)
-    addPoint(r.league, pointOf(r.readAt, ledger.value, rate.value)).finally(() => { pending.delete(key) })
+    const point = pointOf(r.readAt, ledger.value, rate.value, scopeOf(r))
+    const before = h.points.filter(p => p.at < point.at).at(-1)
+    if (before) point.gain = gainFrom(before, point)
+    addPoint(r.league, point).finally(() => { pending.delete(key) })
   }, { immediate: true })
 
   const points = computed(() => history.value && history.value.league === league.value ? history.value.points : [])
   const series = computed(() => seriesOf(points.value, rate.value))
   const since = computed(() => sinceLastSync(points.value, ledger.value, poe2Stash.value?.readAt ?? null))
+
+  // Chaos gained since the start of the day given (gainToday).
+  const gainSince = (startOfDay: number) => {
+    const r = poe2Stash.value
+    return gainToday(points.value, pointOf(Date.now(), ledger.value, null, r ? scopeOf(r) : undefined), startOfDay)
+  }
 
   // Per hour (pick A: PoE 1's box), over the syncs; Client.txt says what time counts.
   const clock = shallowRef(Date.now())
@@ -137,5 +148,5 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     config.poe2Ignored = all
   }
 
-  return { ledger, points, series, since, rates, marksFromLog, setPrice, setIgnored, stop: () => clearInterval(timer) }
+  return { ledger, points, series, since, gainSince, rates, marksFromLog, setPrice, setIgnored, stop: () => clearInterval(timer) }
 }

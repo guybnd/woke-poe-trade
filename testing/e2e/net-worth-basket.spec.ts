@@ -64,7 +64,7 @@ test('the inflation line says chaos fell against the basket', async ({ overlay, 
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   const page = overlay.page
   let panelId = ''
   await expect(async () => {

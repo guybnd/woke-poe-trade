@@ -33,9 +33,12 @@ export interface MapRecord {
 }
 
 // Newest first, one copy per map instance: going back into a map saved
-// already (after a long break) adds to it.
+// already (after a long break) adds to it. A visit that lies inside the time
+// saved for it is one saved before (the log read again after a restart), and
+// adds nothing: visits are saved in order, so a new one ends later.
 export function keepMap (history: MapRecord[], rec: MapRecord): MapRecord[] {
   const old = history.find(m => m.key === rec.key)
+  if (old && rec.enteredAt > old.enteredAt && rec.leftAt <= old.leftAt) return history
   const merged = !old || old.enteredAt === rec.enteredAt
     ? rec
     : {

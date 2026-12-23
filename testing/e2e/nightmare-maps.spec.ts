@@ -71,6 +71,9 @@ test('Nightmare Map price check: five maps ranked by fragment value', async ({ o
   const maps = strip.locator('[data-nightmare-map]')
   // Bars first, best first; the grid is one click further.
   await expect(strip.locator('[data-nightmare-bars]')).toContainText('Zigg', SLOW)
+  // Best first once every price is in: before that the bars still change places,
+  // and the mouse ended on another map's vault.
+  await expect(strip.locator('[data-nightmare-vault]').first()).toHaveText("Scholar's", SLOW)
   // A vault tag's hover card ends at its last reward; how "typical" is worked out
   // is in the (i) beside it, and the card stays while the mouse moves onto it.
   await strip.locator('[data-nightmare-vault]').first().hover()

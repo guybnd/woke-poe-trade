@@ -14,6 +14,8 @@ export interface WeaponBase {
   quality: number
   // Lines that stay whatever is crafted: implicits, an enchant.
   fixed: string[]
+  // The base's own fire, cold, lightning or chaos damage (44 PoE 2 bases have some), as added damage lines.
+  own: string[]
 }
 
 /** An item line without its roll range or marker: "151(135-154)% increased X (rune)" -> "151% increased X". */
@@ -38,6 +40,17 @@ export function implicitLines (text: string): string[] {
 
 const prop = (text: string, re: RegExp) => re.exec(text)
 
+// PoE 2's damage past physical: "Lightning Damage: 16-246 (lightning)", or on one
+// line "Elemental Damage: 27-36 (fire), 9-13 (cold)". (PoE 1's names no type, and
+// none of its bases has any.)
+function otherDamage (text: string): Array<[string, number, number]> {
+  const out: Array<[string, number, number]> = []
+  for (const line of text.match(/^(?:Fire|Cold|Lightning|Chaos|Elemental) Damage: .+$/gm) ?? []) {
+    for (const m of line.matchAll(new RegExp(`${NUM}-${NUM} \\((fire|cold|lightning|chaos)\\)`, 'g'))) out.push([m[3][0].toUpperCase() + m[3].slice(1), num(m[1]), num(m[2])])
+  }
+  return out
+}
+
 /**
  * The weapon's base worked out of its copy and the mod lines it has now
  * (`lines`: its prefixes, suffixes and runes, clean). null for anything that
@@ -60,12 +73,17 @@ export function weaponBaseOf (text: string, lines: string[]): WeaponBase | null 
   // Quality is its own multiplier (weapon-stats.ts).
   const more = (1 + incPhys / 100) * (1 + quality / 100)
   const ph: [number, number] = phys ? [Math.max(0, num(phys[1]) / more - added[0]), Math.max(0, num(phys[2]) / more - added[1])] : [0, 0]
+  const own = otherDamage(text).flatMap(([type, lo, hi]) => {
+    const add = [...fixed, ...lines].reduce<[number, number]>((n, l) => { const m = /^Adds (\d+) to (\d+) (\w+) Damage$/i.exec(l); return m && m[3] === type ? [n[0] + Number(m[1]), n[1] + Number(m[2])] : n }, [0, 0])
+    const [a, b] = [Math.max(0, lo - add[0]), Math.max(0, hi - add[1])]
+    return b > 0 ? [`Adds ${a} to ${b} ${type} Damage`] : []
+  })
   const rate = num(aps[1]) / (1 + incSpeed / 100)
   const cr = crit ? (num(crit[1]) / (1 + incCrit / 100) - flatCrit) * 100 : 0
-  return { base: { ph, at: 1000 / rate, cr: Math.max(0, cr) }, quality, fixed }
+  return { base: { ph, at: 1000 / rate, cr: Math.max(0, cr) }, quality, fixed, own }
 }
 
 /** The weapon's damage block with these mod lines (clean). */
 export function weaponWith (w: WeaponBase, lines: string[]): WeaponStats | null {
-  return weaponStats(w.base, [...w.fixed, ...lines], w.quality)
+  return weaponStats(w.base, [...w.fixed, ...w.own, ...lines], w.quality)
 }

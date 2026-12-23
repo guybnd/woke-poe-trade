@@ -2,9 +2,11 @@
 // "crossbow bases" and "ring mods" with their source chips.
 import fs from 'fs'
 import path from 'path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useGameData } from '@/assets/data'
 import { baseListLookup, slotModsLookup } from '@/web/woke/search/lookups/gear-lists'
 import { readUniques } from '@/web/woke/search/lookups/unique-lists'
+import { ModPool, template } from '@/web/woke/craft/pool'
 import { craftBases, poe1StatsOf, poe2StatsOf } from '@/web/woke/craft/setup'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -107,5 +109,75 @@ describe('stat sources', () => {
     expect(look('crit multi', ctx)[0].name).toBe('Where to get critical damage bonus')
     expect(look('movement speed', ctx)[0].sections[0].table!.rows.map(r => r.cells[0])).toContain('Boots')
     expect(look('life boots', ctx)).toEqual([])
+  })
+})
+
+afterEach(() => useGameData('poe1'))
+
+describe('one- and two-hand classes in one word', () => {
+  const rows = (game: 'poe1' | 'poe2', q: string, re: RegExp) =>
+    slotModsLookup(game, game === 'poe1' ? p1file : p2file)(q, ctx)[0].sections.map(s => s.table!).flatMap(t => {
+      const cell = (r: typeof t.rows[number], head: string) => String(r.cells[t.head.indexOf(head)])
+      return t.rows.filter(r => re.test(String(r.cells[0]))).map(r => ({ tiers: cell(r, 'Tiers'), weight: cell(r, 'Weight'), on: cell(r, 'On') }))
+    })
+  it('PoE 1 "mace mods": flat physical is a row per hand, each with its own 9 tiers', () => {
+    expect(rows('poe1', 'mace mods', /^Adds .* Physical Damage$/).map(r => [r.on, r.tiers]).sort()).toEqual([['One Hand Maces', '9'], ['Two Hand Maces', '9']])
+  })
+  it('PoE 2 "mace mods": flat fire too; a mod both hands share is one row, its weight counted once', () => {
+    expect(rows('poe2', 'mace mods', /^Adds .* Fire Damage$/).map(r => [r.on, r.tiers]).sort()).toEqual([['One Hand Maces', '10'], ['Two Hand Maces', '10']])
+    expect(rows('poe2', 'mace mods', /^\+\S+ to Strength$/)).toEqual([{ tiers: '8', weight: '8000', on: '' }])
+  })
+  it.each([['poe1', p1file], ['poe2', p2file]] as const)('%s: no row has more tiers than a class gives the mod', (game, file) => {
+    const most = new Map<string, number>()
+    for (const kind of Object.keys(file.classes)) {
+      const mine = new Map<string, number>()
+      for (const m of new ModPool(game, kind, file).mods) { const t = `${m.family}|${template(m.text)}`; mine.set(t, (mine.get(t) ?? 0) + 1) }
+      for (const [k, n] of mine) { const t = k.slice(k.indexOf('|') + 1); most.set(t, Math.max(most.get(t) ?? 0, n)) }
+    }
+    const over: string[] = []
+    for (const w of ['mace', 'axe', 'sword', 'weapon', 'dagger', 'staff', 'jewel']) {
+      for (const s of slotModsLookup(game, file)(`${w} mods`, ctx)[0].sections) {
+        for (const r of s.table!.rows) {
+          const text = template(String(r.cells[0]).split(' · ').join('\n'))
+          if (!(Number(r.cells[1]) <= most.get(text)!)) over.push(`${w}: ${text} ${r.cells[1]}`)
+        }
+      }
+    }
+    expect(over).toEqual([])
+  })
+  it('a word for one class has no "On" column', () => {
+    for (const w of ['ring', 'boots']) expect(slotModsLookup('poe1', p1file)(`${w} mods`, ctx)[0].sections[0].table!.head).not.toContain('On')
+  })
+})
+
+describe('the bases card\'s hint', () => {
+  const WORDS = ['helmet', 'body', 'boots', 'gloves', 'shield', 'buckler', 'focus', 'amulet', 'ring', 'belt', 'quiver', 'charm', 'flask', 'jewel', 'dagger', 'wand', 'staff', 'trap', 'spear', 'mace', 'weapon']
+  it.each([['poe1', p1bases, p1file], ['poe2', p2bases, p2file]] as const)('%s: the "... mods" it tells you to type answers', (game, bases, file) => {
+    useGameData(game)
+    const dead = WORDS.filter(w => {
+      const [card] = baseListLookup(bases, [])(`${w} bases`, ctx)
+      return card && !slotModsLookup(game, file)(/"(.+)"/.exec(card.sections.at(-1)!.text![0])![1], ctx).length
+    })
+    expect(dead).toEqual([])
+  })
+  it('PoE 2 "jewel mods" has the plain and the Time-Lost jewels\' mods', () => {
+    const [card] = slotModsLookup('poe2', p2file)('jewel mods', ctx)
+    const text = card.sections.flatMap(s => s.table!.rows.map(r => String(r.cells[0]))).join('\n')
+    expect(text).toMatch(/^\(\d+-\d+\)% increased Area of Effect$/m)
+    expect(text).toMatch(/Passive Skills in Radius also grant/)
+  })
+})
+
+describe('staves and quarterstaves', () => {
+  const names = (bases: typeof p1bases) => baseListLookup(bases, [])('staff bases', ctx)[0].sections[0].table!.rows.map(r => (r.cells[0] as { items: Array<{ name: string }> }).items[0].name)
+  it('PoE 2: "staff bases" and "staff mods" are staves only', () => {
+    useGameData('poe2')
+    expect(names(p2bases)).toContain('Ashen Staff')
+    expect(names(p2bases).filter(n => /Quarterstaff/.test(n))).toEqual([])
+    expect(slotModsLookup('poe2', p2file)('staff mods', ctx)[0].sections[0].table!.head).not.toContain('On')
+  })
+  it('PoE 1: "staff bases" keeps the warstaves', () => {
+    const war = new Set(p1bases.filter(b => b.category === 'Warstaff').map(b => b.name))
+    expect(names(p1bases).some(n => war.has(n))).toBe(true)
   })
 })
