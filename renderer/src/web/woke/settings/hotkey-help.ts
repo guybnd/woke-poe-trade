@@ -6,20 +6,20 @@ import type { HotkeyField } from './hotkey-fields'
 
 // By the field's own id.
 const BY_ID: Record<string, string> = {
-  overlay: 'Opens the overlay over the game, with the rail and your panels. Press it again to go back to the game.',
+  'overlay': 'Opens the overlay over the game, with the rail and your panels. Press it again to go back to the game.',
   'hide-all': 'Hides every toolkit panel at once. Press it again to bring them back.',
   'pc-locked': 'Prices the item under your mouse. The window stays open until you press [[Esc]] or click the game.',
-  pc: `Prices the item under your mouse. The window closes when you move the mouse away from it.
+  'pc': `Prices the item under your mouse. The window closes when you move the mouse away from it.
 - Hold the first key (Ctrl or Alt) to keep it open while you move onto it.`,
   'pc-pin': `Keeps the price check window open while you play, or lets it close again.
 - With no price check open, it brings the last one back, pinned.`,
   'ic-hotkey': 'Opens the item info window for the item under your mouse.',
-  'ic-wikiKey': "Opens the wiki page of the item under your mouse.",
-  'ic-poedbKey': "Opens the poedb page of the item under your mouse.",
+  'ic-wikiKey': 'Opens the wiki page of the item under your mouse.',
+  'ic-poedbKey': 'Opens the poedb page of the item under your mouse.',
   'ic-craftOfExileKey': 'Opens the item under your mouse on Craft of Exile.',
   'ic-stashSearchKey': 'Types a search into your open stash that lights up items like the one under your mouse.',
   'ic-bookmarksKey': 'Opens the web pages you bookmarked.',
-  delve: 'Shows or hides a grid over the Delve map, to line up hidden nodes.',
+  'delve': 'Shows or hides a grid over the Delve map, to line up hidden nodes.',
   'map-check-default': 'Shows the mods of the map under your mouse, with the ones you rated bad or good marked.'
 }
 
@@ -30,11 +30,11 @@ export const TOOL_KEY_HELP: Record<string, string> = {
   'woke-lab.hotkeyExternal': "Opens today's lab layout in your web browser.",
   'woke-challenges.hotkey': 'Shows or hides the challenge guide. You can scroll and tick right away.',
   'woke-map-mods.hotkey': BY_ID['map-check-default'],
-  'woke-map-mods.regexHotkey': "Types your map search into the open stash, so the maps it matches light up.",
+  'woke-map-mods.regexHotkey': 'Types your map search into the open stash, so the maps it matches light up.',
   'woke-map-mods.scanHotkey': 'Starts or stops map scan: hover any map and its verdict shows beside it, with no key press per map.',
   'woke-map-mods.scanRollHotkey': 'Locks map scan onto the map under your mouse and reads it again after each reroll. Press it again to stop.',
   'woke-session-story.chipKey': 'Closes the small card that sums up the map you just ran.',
-  'woke-drop-counter.hotkey': "Adds one to the count of the item under your mouse. A new item gets its own line.",
+  'woke-drop-counter.hotkey': 'Adds one to the count of the item under your mouse. A new item gets its own line.',
   'woke-craft.hotkey': 'Opens Craft with the item under your mouse: its tiers, free slots, and what each currency can add, with chances.',
   'woke-scarab-flip.stashHotkey': `Outlines the items worth flipping in the open stash tab.
 - Works on the Delirium, Delve, Essence and Blight tabs.
