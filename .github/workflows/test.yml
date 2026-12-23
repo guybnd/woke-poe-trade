@@ -207,6 +207,9 @@ jobs:
     - if: steps.files.outputs.landing != 'true' && steps.files.outputs.skip != 'true' && github.event_name != 'push'
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
+        # In a folder of its own: on a runner that keeps its workspace, the next
+        # job's full checkout of the same folder would come out sparse too.
+        path: .scope
         sparse-checkout: |
           testing/tools/ci-scope.mjs
           testing/e2e/scope.json
@@ -232,7 +235,9 @@ jobs:
             gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/testing/e2e/scope.json?ref=$BASE" > "$RUNNER_TEMP/base-scope.json"; then
             base="--base $RUNNER_TEMP/base-scope.json"
           fi
-          out=$(node testing/tools/ci-scope.mjs $base < "$RUNNER_TEMP/pr-files.txt")
+          # The landing specs' checkout above is a whole one.
+          dir=.; [ -d .scope ] && dir=.scope
+          out=$(node "$dir/testing/tools/ci-scope.mjs" $base < "$RUNNER_TEMP/pr-files.txt")
           echo "Scope: $out"
           e2e=$(node -e 'const s = JSON.parse(process.argv[1]).e2e; console.log(s === "all" ? "all" : s.length ? s.map(f => "e2e/" + f).join(" ") : "none")' "$out")
           unit=$(node -e 'const s = JSON.parse(process.argv[1]).unit; console.log(s === "all" ? "all" : s.length ? s.join(" ") : "none")' "$out")
@@ -384,7 +389,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
     runs-on: ${{ fromJSON(needs.changes.outputs.e2eOn || '"ubuntu-latest"') }}
     # A full run in one part on our own runners takes longer than a quarter of it on GitHub's.
-    timeout-minutes: 50
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
