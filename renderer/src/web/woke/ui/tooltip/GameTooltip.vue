@@ -11,7 +11,7 @@
       <header :title="tipPinned && !parked ? 'Drag to keep it on screen' : undefined" @mousedown="onHeadDown" :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon" :data-skill-icon="skillHead || undefined">
-        <span v-if="poe2 && lookup?.model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
+        <span v-if="poe2 && lookup?.model.sockets" :class="[$style.gemSockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
         <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }" :data-skill-kind="skillHead && i > 0 || undefined"><KwText v-if="skillHead && i > 0" :text="l" /><template v-else>{{ l }}</template></div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
@@ -1006,21 +1006,21 @@ onUnmounted(() => {
 }
 .gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
 .gemHead > .sub { align-self: start; }
-.gemHead > :not(.headIcon):not(.sub):not(.sockets) { align-self: end; }
+.gemHead > :not(.headIcon):not(.sub):not(.gemSockets) { align-self: end; }
 
 /* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
-.sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+.gemSockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
 .besideBadge { right: 46px; }
 
 /* The badge and rings sit in the header's corner, not in the icon's grid cell
  * (an absolute grid child is placed in its own cell otherwise). */
-.gemHead > :global([data-tip="gem-source"]), .gemHead > .sockets { grid-column: 1 / -1; grid-row: 1 / -1; }
+.gemHead > :global([data-tip="gem-source"]), .gemHead > .gemSockets { grid-column: 1 / -1; grid-row: 1 / -1; }
 .gemHead > :global([data-tip="gem-source"]) { top: 8px; transform: none; }
 /* Pinned, the X takes the corner: the badge and rings move left of it. */
 .pinned .head > :global([data-tip="gem-source"]) { right: 30px; }
-.pinned .sockets { right: 30px; }
+.pinned .gemSockets { right: 30px; }
 .pinned .besideBadge { right: 72px; }
-.sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
+.gemSockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
 .right { right: 5px; }

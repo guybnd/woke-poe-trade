@@ -44,7 +44,7 @@
                   <i :class="row.starred ? 'fas fa-star' : 'far fa-star'" />
                 </button>
                 <span class="w-trunc">{{ row.member }}</span>
-                <span class="w-trunc w-dim" :title="rewardTitle(row)">{{ row.reward }}</span>
+                <span class="w-trunc w-dim" :title="rewardTitle(row)">{{ rewardFirst(row.reward) }}</span>
                 <WPrice :chaos="row.chaos" :divine="divine" class="justify-end" :class="{ 'w-up': isHot(row.chaos) }" />
               </div>
             </template>
@@ -173,7 +173,7 @@ import MechanicPrices from './MechanicPrices.vue'
 import MechanicGlance from './MechanicGlance.vue'
 import { gameMechanics, mechanicById, priceScarabs } from './data'
 import { hiddenOf, isPoe2Mechanics, setHidden, usePoe2PriceItems, useGameMechanics } from './poe2-set'
-import { DIVISIONS, DIVISION_SHORT, MEMBERS, adviceFor, slotKey } from './betrayal'
+import { DIVISIONS, DIVISION_SHORT, MEMBERS, adviceFor, rewardFirst, slotKey } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { AdviceKind } from './betrayal'
 import { useMechanicZone } from './zone'
@@ -337,10 +337,10 @@ const hotCut = computed(() => {
   const vals = slots.value.map(s => s.chaos).filter((c): c is number => c != null).sort((a, b) => b - a)
   return vals.length ? vals[Math.max(0, Math.ceil(vals.length * 0.1) - 1)] : Infinity
 })
-function rewardTitle (row: { bestName?: string, upTo?: number, count?: number, chaos: number | null }) {
-  if (!row.bestName || row.upTo == null) return undefined
-  if ((row.count ?? 1) <= 1) return row.bestName
-  return `Typical value (median of ${row.count} possible items). Up to ${formatPrice(row.upTo)}: ${row.bestName}`
+function rewardTitle (row: { reward: string, bestName?: string, upTo?: number, count?: number, chaos: number | null }) {
+  if (!row.bestName || row.upTo == null) return row.reward
+  if ((row.count ?? 1) <= 1) return row.bestName === row.reward ? row.reward : `${row.reward}\n${row.bestName}`
+  return `${row.reward}\nTypical value (median of ${row.count} possible items). Up to ${formatPrice(row.upTo)}: ${row.bestName}`
 }
 
 function boardPrice (m: string, di: number) { return slotByKey.value.get(slotKey(m, di))?.chaos ?? null }

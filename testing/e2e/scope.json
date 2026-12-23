@@ -500,6 +500,16 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
   ],
+  "readable-headers.spec.ts": [
+   "renderer/public/data/poe2/waystone-mods.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
   "map-check-late.spec.ts": [
    "main/src/windowing/",
    "renderer/public/data/poe2/waystone-mods.json",

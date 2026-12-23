@@ -185,7 +185,8 @@ const fast = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin: 0 -1rem 8px;
+  /* Its slot already runs to the window's edges (price-table.css). */
+  margin: 0 0 8px;
   padding: 10px 1rem;
   border-top: 1px solid var(--w-line-soft);
   border-bottom: 1px solid var(--w-line);
