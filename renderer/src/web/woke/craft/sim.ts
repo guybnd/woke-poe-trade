@@ -261,7 +261,8 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       return { item: next, note: `Rolled ${added.length} new modifier${added.length === 1 ? '' : 's'}`, odds: `${lo === hi ? lo : `${lo} to ${hi}`} modifiers, each by its weight` }
     }
     case 'clear':
-      return { item: { ...item, rarity: becomes, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
+      // The rare's own name goes with its mods, as Back to white.
+      return { item: { ...item, rarity: becomes, name: item.base, mods: item.mods.filter(m => m.fractured) }, note: 'Removed every modifier', odds: 'Always' }
     case 'values':
       return {
         item: { ...item, mods: item.mods.map(m => divinable(m) ? { ...m, lines: rerolled(m, rnd) } : m) },

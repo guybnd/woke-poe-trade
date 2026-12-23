@@ -9,7 +9,8 @@ import { FIXTURES, fixture, loadGameData, parseItem } from '../helpers/game-data
 import { POOLS, mergeTiers, rareMods, searchWords, shownMods, textMatches, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { tagsFromBuild, tagsOf } from '@/web/woke/megalo/rare/tags'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { bestTotal, mustMatch, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { savedFor, savedWithBuild, withSaved, withoutSaved } from '@/web/woke/megalo/rare/saved'
 import { rareStat, rareStatId } from '@/web/woke/megalo/rare/trade'
 import { initMegaloWidget, jewelTabs } from '@/web/woke/megalo/widget'
 
@@ -169,5 +170,48 @@ describe('Rare jewels tab, PoE 1', () => {
     // A fixed duration in the text isn't a range.
     const phasing = find(abyss, '#% chance to gain Phasing for # seconds on Kill')
     expect([phasing.lo, phasing.hi]).toEqual([3, 8])
+  })
+})
+
+describe('no jewel fits: only for the mods every result must have, PoE 1', () => {
+  const fits = (musts: boolean[], mode: 'count' | 'weight', need: number) => {
+    const picks = [find(jewels, '#% increased Spell Damage'), jewels.find(m => m.kinds.join() === 'Crimson_Jewel')!].map((m, i) => ({ ...m, must: musts[i] }))
+    return !noJewelFits(mustMatch(picks, mode, need), POOLS.poe1.jewels)
+  }
+  it('Count needing every mod, or both Must: no jewel', () => {
+    expect(fits([false, false], 'count', 2)).toBe(false)
+    expect(fits([false, false], 'count', 4)).toBe(false)
+    expect(fits([true, false], 'count', 1)).toBe(false)
+    expect(fits([true, true], 'weight', 1)).toBe(false)
+  })
+  it('a lower minimum, or Weight: some jewel still matches', () => {
+    expect(fits([false, false], 'count', 1)).toBe(true)
+    expect(fits([true, false], 'weight', 2)).toBe(true)
+  })
+})
+
+describe('saved filters by build', () => {
+  const state = initMegaloWidget(1).rare.poe1
+  const names = (saved: Parameters<typeof savedFor>[0], key: string, game: 'poe1' | 'poe2' = 'poe1') => savedFor(saved, game, key).map(s => s.name)
+  it('one saved with no build in use shows for every build, in its own game', () => {
+    for (const none of ['', 'none']) {
+      const saved = withSaved(withSaved({}, 'poe1', none, 'Crit', state), 'poe1', 'pob:A.xml', 'Mine', state)
+      expect(names(saved, 'pob:A.xml')).toEqual(['Mine', 'Crit'])
+      expect(names(saved, 'pob:B.xml')).toEqual(['Crit'])
+      expect(names(saved, none)).toEqual(['Crit'])
+      expect(names(saved, 'poe2:none', 'poe2')).toEqual([])
+      expect([savedWithBuild(saved, 'poe1', 'pob:A.xml', 'Mine'), savedWithBuild(saved, 'poe1', 'pob:A.xml', 'Crit')]).toEqual([true, false])
+    }
+  })
+  it('saved again or removed under a build, it changes where it is kept', () => {
+    const saved = withSaved({}, 'poe1', '', 'Crit', state)
+    const again = withSaved(saved, 'poe1', 'pob:A.xml', 'Crit', { ...state, need: 3 })
+    expect(savedFor(again, 'poe1', 'pob:B.xml').map(s => s.state.need)).toEqual([3])
+    expect(names(withoutSaved(again, 'poe1', 'pob:A.xml', 'Crit'), 'pob:B.xml')).toEqual([])
+  })
+  it('a name both have shows once, the build\'s', () => {
+    const saved = { 'poe1|': [{ name: 'Crit', state }], 'poe1|pob:A.xml': [{ name: 'Crit', state: { ...state, need: 4 } }] }
+    expect(savedFor(saved, 'poe1', 'pob:A.xml').map(s => s.state.need)).toEqual([4])
+    expect(savedFor(withoutSaved(saved, 'poe1', 'pob:A.xml', 'Crit'), 'poe1', 'pob:A.xml').map(s => s.state.need)).toEqual([2])
   })
 })

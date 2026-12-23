@@ -206,6 +206,7 @@ import { computed, h, onBeforeUnmount, reactive, ref, useCssModule, watch } from
 import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
+import { nowMinute } from '../ui/format'
 import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
@@ -373,10 +374,11 @@ function logTip (m: LoggedMove) {
   return item ? lootTipRef(item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.n }
 }
 function dayLabel (day: string) {
-  const today = dayOf(Date.now())
+  const today = dayOf(nowMinute.value)
   if (day === today) return 'Today'
-  if (day === dayOf(Date.now() - 86_400_000)) return 'Yesterday'
   const [y, mo, d] = day.split('-').map(Number)
+  // By the calendar: a day the clocks change is 23 or 25 hours long.
+  if (dayOf(new Date(y, mo - 1, d + 1).getTime()) === today) return 'Yesterday'
   return new Date(y, mo - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 const timeText = (at: number) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

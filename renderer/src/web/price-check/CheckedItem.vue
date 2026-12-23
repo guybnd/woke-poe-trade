@@ -677,11 +677,17 @@ export default defineComponent({
     // Search glows when only a new search can help: dimmed results, or a filtered list with nothing left to load.
     const searchGlow = ref(false)
 
-    watch(() => [props.item, JSON.stringify(itemFilters.value.trade)], (curr, prev) => {
+    watch(() => [props.item, JSON.stringify(itemFilters.value.trade), presets.value.active], (curr, prev) => {
       const cItem = curr[0]; const pItem = prev[0]
       const cTrade = curr[1]; const pTrade = prev[1]
 
       if (cItem === pItem && cTrade !== pTrade) {
+        // woke: another preset's own trade options aren't a change to search for.
+        // The exchange's sellers answered the old ones, so that view closes.
+        if (curr[2] !== prev[2]) {
+          if (exchangeView.value) doSearch.value = false
+          return
+        }
         // woke: the online filter on the exchange view searches the exchange again.
         if (exchangeView.value) {
           searchExchange()
