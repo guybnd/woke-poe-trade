@@ -1,0 +1,177 @@
+//! The game's own interface art: loading, and the ways CSS draws it that gpui
+//! has no word for (border-image, tiled backgrounds).
+use gpui::{Bounds, Corners, Pixels, RenderImage, Window, bounds, point, px, size};
+use image::Frame;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+
+static ROOT: OnceLock<PathBuf> = OnceLock::new();
+static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
+
+pub fn set_root(dir: PathBuf) {
+    let _ = ROOT.set(dir);
+}
+
+/// Decodes on first use and keeps it; `None` for a missing or broken file.
+pub fn image(path: &str) -> Option<Arc<RenderImage>> {
+    if let Some(known) = LOADED.lock().unwrap().get(path) {
+        return known.clone();
+    }
+    let read = || {
+        let bytes = std::fs::read(ROOT.get()?.join("images").join(path)).ok()?;
+        let mut pixels = image::load_from_memory(&bytes).ok()?.into_rgba8();
+        // A 1px wide strip would blend with its neighbours in the texture when stretched.
+        if pixels.width() == 1 {
+            let strip = pixels;
+            pixels = image::RgbaImage::from_fn(8, strip.height(), |_, y| *strip.get_pixel(0, y));
+        }
+        // gpui draws BGRA.
+        for p in pixels.chunks_exact_mut(4) {
+            p.swap(0, 2);
+        }
+        Some(Arc::new(RenderImage::new(vec![Frame::new(pixels)])))
+    };
+    let loaded = read();
+    LOADED.lock().unwrap().insert(path.into(), loaded.clone());
+    loaded
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Set {
+    Poe1,
+    Poe2,
+}
+impl Set {
+    pub fn get(self, name: &str) -> Option<Arc<RenderImage>> {
+        image(&format!("{}/{name}.png", if self == Set::Poe1 { "poe-ui" } else { "poe2-ui" }))
+    }
+    /// How wide the window frame is drawn.
+    pub fn frame_width(self) -> f32 {
+        if self == Set::Poe1 { 30. } else { 24. }
+    }
+}
+
+pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
+    bounds(point(px(x), px(y)), size(px(w), px(h)))
+}
+
+fn natural(img: &RenderImage) -> (f32, f32) {
+    let s = img.size(0);
+    (s.width.0 as f32, s.height.0 as f32)
+}
+
+/// Draws the part `(x, y, w, h)` of the image, in its own pixels, stretched over `to`.
+pub fn part(window: &mut Window, img: &Arc<RenderImage>, (x, y, w, h): (f32, f32, f32, f32), to: Bounds<Pixels>) {
+    if w <= 0. || h <= 0. || to.size.width <= px(0.) || to.size.height <= px(0.) {
+        return;
+    }
+    let (iw, ih) = natural(img);
+    let (sx, sy) = (to.size.width / px(w), to.size.height / px(h));
+    let whole = bounds(point(to.origin.x - px(x * sx), to.origin.y - px(y * sy)), size(px(iw * sx), px(ih * sy)));
+    let _ = window.paint_image(to, whole, Corners::default(), img.clone(), 0, false);
+}
+
+pub fn whole(window: &mut Window, img: &Arc<RenderImage>, to: Bounds<Pixels>) {
+    let _ = window.paint_image(to, to, Corners::default(), img.clone(), 0, false);
+}
+
+/// Repeats the image over `area`, each copy `tile` big, the first at `from` (relative to the area).
+pub fn tile(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, tile: (f32, f32), from: (f32, f32)) {
+    let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+    let (iw, ih) = natural(img);
+    let start = |from: f32, step: f32| if from > 0. { from - (from / step).ceil() * step } else { from };
+    let mut y = start(from.1, tile.1);
+    while y < h {
+        let mut x = start(from.0, tile.0);
+        while x < w {
+            // Cut to the area by hand: a content mask would also cut what is drawn after.
+            let (l, t, r, b) = (x.max(0.), y.max(0.), (x + tile.0).min(w), (y + tile.1).min(h));
+            if r > l && b > t {
+                let (kx, ky) = (iw / tile.0, ih / tile.1);
+                let to = bounds(area.origin + point(px(l), px(t)), size(px(r - l), px(b - t)));
+                part(window, img, ((l - x) * kx, (t - y) * ky, (r - l) * kx, (b - t) * ky), to);
+            }
+            x += tile.0;
+        }
+        y += tile.1;
+    }
+}
+
+/// CSS `border-image: <img> slice / width round`: corners once, edges repeated a whole number of times.
+pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, slice: f32, width: f32) {
+    let (iw, ih) = natural(img);
+    let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+    let (mw, mh) = (iw - 2. * slice, ih - 2. * slice);
+    let at = |x: f32, y: f32, w: f32, h: f32| bounds(area.origin + point(px(x), px(y)), size(px(w), px(h)));
+    for (sx, x) in [(0., 0.), (iw - slice, w - width)] {
+        for (sy, y) in [(0., 0.), (ih - slice, h - width)] {
+            part(window, img, (sx, sy, slice, slice), at(x, y, width, width));
+        }
+    }
+    let scale = width / slice;
+    let along = |len: f32, natural: f32| {
+        let n = (len / (natural * scale)).round().max(1.);
+        (n as usize, len / n)
+    };
+    let (n, step) = along(w - 2. * width, mw);
+    for i in 0..n {
+        let x = width + i as f32 * step;
+        part(window, img, (slice, 0., mw, slice), at(x, 0., step, width));
+        part(window, img, (slice, ih - slice, mw, slice), at(x, h - width, step, width));
+    }
+    let (n, step) = along(h - 2. * width, mh);
+    for i in 0..n {
+        let y = width + i as f32 * step;
+        part(window, img, (0., slice, slice, mh), at(0., y, width, step));
+        part(window, img, (iw - slice, slice, slice, mh), at(w - width, y, width, step));
+    }
+}
+
+/// CSS `border-image: <img> 0 slice fill / 0 end stretch`: two ends and a stretched middle.
+pub fn plate(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, slice: f32, end: f32) {
+    let (iw, ih) = natural(img);
+    let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+    let at = |x: f32, w: f32| bounds(area.origin + point(px(x), px(0.)), size(px(w), px(h)));
+    part(window, img, (slice, 0., iw - 2. * slice, ih), at(end, w - 2. * end));
+    part(window, img, (0., 0., slice, ih), at(0., end));
+    part(window, img, (iw - slice, 0., slice, ih), at(w - end, end));
+}
+
+/// The carved title bar across `area` (40px high).
+pub fn title_bar(window: &mut Window, set: Set, area: Bounds<Pixels>) {
+    let (Some(left), Some(middle), Some(right)) = (set.get("titlebar-left"), set.get("titlebar-middle"), set.get("titlebar-right")) else { return };
+    let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+    let scaled = |img: &RenderImage| { let (iw, ih) = natural(img); iw * h / ih };
+    let mw = scaled(&middle);
+    tile(window, &middle, area, (mw, h), ((w - mw) / 2., 0.));
+    let (lw, rw) = (scaled(&left), scaled(&right));
+    whole(window, &left, bounds(area.origin, size(px(lw), px(h))));
+    whole(window, &right, bounds(area.origin + point(px(w - rw), px(0.)), size(px(rw), px(h))));
+}
+
+/// The banner behind a window's title: `title` is the box round its capitals.
+pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) {
+    // Each end's width, the ornament's least width, and how far up from the
+    // title's middle the 60px banner starts.
+    let (cap, min, up) = if set == Set::Poe1 { (33., 52., 38.25) } else { (85., 73., 45.) };
+    let mid = title.center();
+    let inner = (f32::from(title.size.width) + 12.).max(min);
+    let (x, y) = (f32::from(mid.x) - inner / 2. - cap, f32::from(mid.y) - up);
+    let w = inner + 2. * cap;
+    for (name, fx) in [("crest-fill-l", x + cap - 1.), ("crest-fill-r", x + w / 2.)] {
+        if let Some(img) = set.get(name) {
+            part(window, &img, (3., 0., 2., 120.), rect(fx, y, inner / 2. + 1., 60.));
+        }
+    }
+    if let Some(img) = set.get("crest-centre") {
+        let cw = natural(&img).0 / 2.;
+        whole(window, &img, rect(f32::from(mid.x) - cw / 2., y, cw, 60.));
+    }
+    if let Some(img) = set.get("crest-left") {
+        whole(window, &img, rect(x, y, cap, 60.));
+    }
+    if let Some(img) = set.get("crest-right") {
+        whole(window, &img, rect(x + w - cap, y, cap, 60.));
+    }
+}

@@ -1,0 +1,335 @@
+//! What the price check's panel edits and the trade request is built from
+//! (TypeScript's filters/interfaces.ts). The panel changes these in place.
+//!
+//! Number boxes are `Option<f64>`: `None` is an empty box (TypeScript's '' and
+//! undefined alike; goldens write both as null).
+
+use std::sync::Arc;
+use woke_core::parser::item::{ItemInfluence, ParsedItem};
+use woke_core::parser::meta::ItemCategory;
+use woke_core::parser::modifiers::{ModifierMechanic, ModifierType, StatSource};
+
+/// Names a row for the panel (undo, splits, focus), kept while the check is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct RowId(pub u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CorruptedSearch { Any, Corrupted, NotCorrupted }
+
+#[derive(Debug, Clone)]
+pub struct FilterPreset {
+    /// "filters.preset_pseudo", "filters.preset_base_item", "filters.preset_exact", "filters.preset_bulk"...
+    pub id: &'static str,
+    pub filters: ItemFilters,
+    pub stats: Vec<FilterOrGroup>,
+}
+
+/// What `createPresets` gives: the presets and which one opens.
+#[derive(Debug, Clone)]
+pub struct Presets {
+    pub active: &'static str,
+    pub presets: Vec<FilterPreset>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SearchFilter {
+    pub name: Option<String>,
+    pub name_trade: Option<String>,
+    pub base_type: Option<String>,
+    pub base_type_trade: Option<String>,
+    pub discriminator_trade: Option<String>,
+    pub category: Option<ItemCategory>,
+    /// A narrower trade category than the item category's own (a Viscera's slot).
+    pub category_trade: Option<String>,
+    pub sub: Option<Box<SubSearch>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubSearch { pub search: SearchFilter, pub disabled: bool }
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RelaxedSearch {
+    pub search: SearchFilter,
+    pub disabled: bool,
+    /// A magic item whose start follows the remembered base / category choice.
+    pub magic_group: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FilterNumeric {
+    pub value: f64,
+    pub max: Option<f64>,
+    pub disabled: bool,
+    /// A suggestion, not the item's own (a 0% quality item waits at 20): dashed while off.
+    pub suggested: bool,
+}
+
+/// A filter that is only on or off; `hidden` ones show no chip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Switch { pub disabled: bool, pub hidden: bool }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RarityFilter { pub value: String, pub disabled: bool }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapBlighted { Blighted, BlightRavaged, No }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapReward { pub name: String, pub name_trade: String, pub disabled: bool }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Collapse { Api, App }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TradeOptions {
+    pub offline: bool,
+    pub online_in_league: bool,
+    pub merchant_only: bool,
+    pub listed: Option<String>,
+    pub currency: Option<String>,
+    pub league: String,
+    pub collapse_listings: Collapse,
+    pub collapse_merchant: bool,
+}
+
+/// `None` is a filter the item has no use for, so no chip and nothing sent.
+#[derive(Debug, Clone)]
+pub struct ItemFilters {
+    pub search_exact: SearchFilter,
+    pub search_relaxed: Option<RelaxedSearch>,
+    pub rarity: Option<RarityFilter>,
+    pub linked_sockets: Option<FilterNumeric>,
+    pub white_sockets: Option<FilterNumeric>,
+    /// Red, green, blue: each "at least this many".
+    pub socket_colours: Option<[FilterNumeric; 3]>,
+    /// Jewellery: on, the search asks for no quality.
+    pub not_catalysed: Option<Switch>,
+    pub corrupted: Option<CorruptedFilter>,
+    pub fractured: Option<bool>,
+    pub imbued_gem: bool,
+    pub mirrored: Option<Switch>,
+    pub split: Option<Switch>,
+    pub foil: Option<Switch>,
+    pub foulborn: Option<FoulbornFilter>,
+    pub vestigial: Option<bool>,
+    pub influences: Vec<InfluenceFilter>,
+    pub quality: Option<FilterNumeric>,
+    pub gem_level: Option<FilterNumeric>,
+    pub map_tier: Option<FilterNumeric>,
+    pub map_blighted: Option<MapBlighted>,
+    pub map_completion_reward: Option<MapReward>,
+    pub item_level: Option<FilterNumeric>,
+    /// Searched as at most this.
+    pub required_level: Option<FilterNumeric>,
+    pub stack_size: Option<FilterNumeric>,
+    pub unidentified: Option<Switch>,
+    pub veiled: Option<VeiledFilter>,
+    pub area_level: Option<FilterNumeric>,
+    pub sentinel_charge: Option<FilterNumeric>,
+    /// PoE 2: on, only sanctified items.
+    pub sanctified: Option<Switch>,
+    /// PoE 2: the Mageblood lookup, in place of the legacy rows.
+    pub mageblood: Option<MagebloodFilter>,
+    /// An item picker in place of the rows it stands in for.
+    pub picker: Option<PickerFilter>,
+    /// Mods the item doesn't have, added from the line under the mods.
+    pub added_mods: Vec<AddedMod>,
+    /// Empty is one And group (id 0).
+    pub added_groups: Vec<AddedGroup>,
+    pub template_not: Vec<TemplateNotMod>,
+    pub trade: TradeOptions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FoulbornFilter { pub value: bool, /** Foulborn copies only. */ pub only: bool }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InfluenceFilter { pub value: ItemInfluence, pub disabled: bool }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VeiledFilter { pub stat_refs: Vec<String>, pub disabled: bool }
+
+/// picks: the trade site's legacy options. extra: at least this many extra copies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MagebloodFilter { pub picks: Vec<u32>, pub extra: u32, pub copies_of_picks: bool, pub disabled: bool }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickerKind { Ring, Radius, Keystone, Forbidden, Megalo, Cluster, Pale, Grip, Lich, Cane, Prism, Auls, Split, Imbued }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PickerFilter {
+    pub kind: PickerKind,
+    pub picks: Vec<String>,
+    pub must: Vec<String>,
+    pub need: Option<u32>,
+    pub num: Option<(Option<f64>, Option<f64>)>,
+    pub class: Option<String>,
+    pub disabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddedModKind { Pseudo, Explicit, Implicit, Crafted, Fractured, Enchant, Rune }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AddedGroupType { And, Not, If, Count, Weight, Weight2 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AddedGroup { pub id: u32, pub kind: AddedGroupType, pub min: Option<f64>, pub max: Option<f64> }
+#[derive(Debug, Clone, PartialEq)]
+pub struct AddedMod {
+    pub stat_ref: String,
+    pub group: u32,
+    pub weight: Option<f64>,
+    pub kind: AddedModKind,
+    pub trade_id: Vec<String>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub disabled: bool,
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct TemplateNotMod { pub stat_ref: String, pub trade_id: Vec<String> }
+
+#[derive(Debug, Clone)]
+pub enum FilterOrGroup { Row(StatFilter), Group(FilterGroup) }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupKind { Not, One, Mercenary }
+
+#[derive(Debug, Clone)]
+pub struct FilterGroup { pub kind: GroupKind, pub expanded: bool, pub meta: StatFilter, pub stats: Vec<StatFilter> }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum FilterTag {
+    Type(ModifierType),
+    Mechanic(ModifierMechanic),
+    Variant,
+    Property,
+    Brick,
+    MercenaryPrimary,
+    MercenarySecondary,
+    MercenaryUtility,
+    MercenarySupport,
+    FilterGroup,
+}
+impl FilterTag {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FilterTag::Type(t) => t.as_str(),
+            FilterTag::Mechanic(m) => m.as_str(),
+            FilterTag::Variant => "variant",
+            FilterTag::Property => "property",
+            FilterTag::Brick => "brick",
+            FilterTag::MercenaryPrimary => "mercenary-primary",
+            FilterTag::MercenarySecondary => "mercenary-secondary",
+            FilterTag::MercenaryUtility => "mercenary-utility",
+            FilterTag::MercenarySupport => "mercenary-support",
+            FilterTag::FilterGroup => "filter-group",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Range { pub min: f64, pub max: f64 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowRoll {
+    pub value: f64,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub default: Range,
+    pub bounds: Option<Range>,
+    /// On a catalysed row, the range an item without catalyst quality reaches.
+    pub plain: Option<Range>,
+    pub trade_invert: bool,
+    pub dp: bool,
+    pub is_negated: bool,
+    pub goodness: Option<f64>,
+    /// 1 higher is better, -1 lower is better, 0 not comparable (after negation).
+    pub better: Option<i8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fold { Item, Skill, Rune }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin { Desecrated, Crafted, Rune }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side { Front, Middle, Back }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MercenaryRow { pub icon: Option<String>, pub tier: Option<f64>, pub max_tier: bool }
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyOf { pub label: String, pub ids: Vec<String>, pub exact: Vec<String> }
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapKindRow { pub family: String, pub pick: String }
+#[derive(Debug, Clone, PartialEq)]
+pub struct SwapPick {
+    pub mode: String,
+    pub own: String,
+    /// (label, ref)
+    pub keys: Vec<(String, String)>,
+    pub trade_id: Vec<String>,
+    pub roll: Option<(Option<f64>, Option<f64>)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct StatFilter {
+    pub id: RowId,
+    pub trade_id: Vec<String>,
+    pub stat_ref: String,
+    pub text: String,
+    pub tag: FilterTag,
+    pub disabled: bool,
+    pub roll: Option<RowRoll>,
+    pub option: Option<f64>,
+    pub sources: Vec<StatSource>,
+    /// Why the price check keeps the row out of the way.
+    pub hidden: Option<&'static str>,
+    pub not: bool,
+    pub removed_mod: bool,
+    /// A local mod already counted in a property total.
+    pub in_total: bool,
+    pub frac_lead: bool,
+    pub map_mod: bool,
+    pub map_line: bool,
+    pub valdo_void: bool,
+    pub map_kind: Option<MapKindRow>,
+    pub map_extra: bool,
+    pub room_strip: bool,
+    pub any_of: Option<AnyOf>,
+    pub oils: Vec<String>,
+    pub mercenary: Option<MercenaryRow>,
+    pub reminder_text: Option<String>,
+    pub swap_pick: Option<SwapPick>,
+    pub origin: Option<Origin>,
+    pub fold: Option<Fold>,
+    pub tip: Option<String>,
+    pub item_tip: Option<String>,
+    pub cluster_spot: Option<(u32, Option<Side>)>,
+}
+
+impl StatFilter {
+    /// A ticked row with nothing else set.
+    pub fn new(trade_id: Vec<String>, stat_ref: impl Into<String>, text: impl Into<String>, tag: FilterTag) -> StatFilter {
+        StatFilter {
+            id: RowId::default(), trade_id, stat_ref: stat_ref.into(), text: text.into(), tag, disabled: false,
+            roll: None, option: None, sources: Vec::new(), hidden: None, not: false, removed_mod: false,
+            in_total: false, frac_lead: false, map_mod: false, map_line: false, valdo_void: false, map_kind: None,
+            map_extra: false, room_strip: false, any_of: None, oils: Vec::new(), mercenary: None,
+            reminder_text: None, swap_pick: None, origin: None, fold: None, tip: None, item_tip: None,
+            cluster_spot: None,
+        }
+    }
+}
+
+impl FilterOrGroup {
+    /// The row itself, or the group's own switch row.
+    pub fn head(&self) -> &StatFilter {
+        match self { FilterOrGroup::Row(r) => r, FilterOrGroup::Group(g) => &g.meta }
+    }
+    pub fn head_mut(&mut self) -> &mut StatFilter {
+        match self { FilterOrGroup::Row(r) => r, FilterOrGroup::Group(g) => &mut g.meta }
+    }
+}
+
+/// An open check: the item as read and its presets as the player has them.
+#[derive(Debug, Clone)]
+pub struct Check { pub item: Arc<ParsedItem>, pub presets: Presets }

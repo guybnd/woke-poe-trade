@@ -1,0 +1,45 @@
+//! Buttons, chips and tooltips as today's controls.css draws them.
+use super::theme::*;
+use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, SharedString, Stateful, Window, div, prelude::*, px, relative};
+
+pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
+    div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(px(24.))
+        .label(MD).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow())
+        .cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
+}
+
+/// An item chip of the header: a dark well, gold when its filter is on.
+pub fn chip(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
+    div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(8.))
+        .label(MD).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)]).cursor_pointer()
+        .map(|d| if on { d.border_color(c(0xc8a25a)).text_color(GOLD_HI) } else { d.border_color(c(0x3a2c18)).text_color(c(0x8f897e)) })
+}
+
+/// A gold line that parts groups of mods.
+pub fn separator() -> Div {
+    div().h(px(1.)).mx(px(30.)).my(px(6.)).bg(GOLD_FADE)
+}
+
+struct Tip(SharedString);
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        tip_frame().max_w(px(320.)).child(self.0.clone())
+    }
+}
+pub fn tip_frame() -> Div {
+    div().px(px(9.)).py(px(6.)).bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.))
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+        .num(px(12.)).line_height(relative(1.45)).text_color(FG)
+}
+/// For `.tooltip(tip("..."))`.
+pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| Tip(text.clone())).into()
+}
+
+pub fn picture(path: &str, size: f32) -> AnyElement {
+    match super::art::image(path) {
+        Some(img) => gpui::img(img).w(px(size)).h(px(size)).flex_none().into_any_element(),
+        None => div().size(px(size)).flex_none().into_any_element(),
+    }
+}

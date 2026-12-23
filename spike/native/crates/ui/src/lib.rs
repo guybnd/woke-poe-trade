@@ -1,0 +1,20 @@
+//! The parts every screen is built from: look, art, fields, buttons.
+pub mod art;
+pub mod text_input;
+pub mod theme;
+pub mod widgets;
+
+use gpui::App;
+use std::borrow::Cow;
+use std::path::Path;
+
+/// Loads the fonts and binds the field keys. `assets` is the packed folder (tools/assets).
+pub fn init(assets: &Path, cx: &mut App) {
+    art::set_root(assets.to_path_buf());
+    let fonts: Vec<_> = std::fs::read_dir(assets.join("fonts")).into_iter().flatten().flatten()
+        .filter_map(|f| std::fs::read(f.path()).ok()).map(Cow::Owned).collect();
+    if let Err(e) = cx.text_system().add_fonts(fonts) {
+        eprintln!("fonts: {e}");
+    }
+    text_input::bind_keys(cx);
+}
