@@ -16,7 +16,23 @@ const ITEM_LEVEL_CAP: f64 = 86.0;
 type Marks = Vec<(RowId, bool, Option<f64>, Option<f64>)>;
 
 #[derive(Debug, Clone)]
-pub struct BaseState { before: (ItemFilters, Marks), after: (ItemFilters, Marks) }
+pub struct BaseState { before: Kept, after: Kept }
+/// The filters and every row as they stood.
+pub(super) type Kept = (ItemFilters, Marks);
+
+pub(super) fn keep(filters: &ItemFilters, stats: &[FilterOrGroup]) -> Kept { (filters.clone(), marks(stats)) }
+/// How to trade isn't part of it.
+pub(super) fn same(kept: &Kept, filters: &ItemFilters, stats: &[FilterOrGroup]) -> bool {
+    ItemFilters { trade: kept.0.trade.clone(), ..filters.clone() } == kept.0 && marks(stats) == kept.1
+}
+/// Only while `same` held for what came after it: the rows are the same ones.
+pub(super) fn restore((kept, marks): Kept, filters: &mut ItemFilters, stats: &mut [FilterOrGroup]) {
+    *filters = ItemFilters { trade: filters.trade.clone(), ..kept };
+    for (f, (_, disabled, min, max)) in rows_mut(stats).zip(marks) {
+        f.disabled = disabled;
+        if let Some(r) = &mut f.roll { (r.min, r.max) = (min, max) }
+    }
+}
 
 fn marks(stats: &[FilterOrGroup]) -> Marks {
     let box_of = |f: &StatFilter| f.roll.as_ref().map_or((None, None), |r| (r.min, r.max));
@@ -37,7 +53,7 @@ pub fn keep_on_base(f: &StatFilter, item: &ParsedItem) -> bool {
     }))
 }
 
-fn apply(item: &ParsedItem, filters: &mut ItemFilters, stats: &mut [FilterOrGroup]) {
+pub(super) fn apply(item: &ParsedItem, filters: &mut ItemFilters, stats: &mut [FilterOrGroup]) {
     // The exact base, not "any gloves".
     if let Some(r) = &mut filters.search_relaxed { r.disabled = true }
     if let (Some(f), Some(level)) = (&mut filters.item_level, js::truthy(item.item_level)) {
@@ -71,26 +87,16 @@ fn apply(item: &ParsedItem, filters: &mut ItemFilters, stats: &mut [FilterOrGrou
 impl Panel<'_> {
     /// False again once an edit undid what the step changed.
     pub fn is_base_on(&self) -> bool {
-        self.edits.base.get(self.preset).is_some_and(|b| {
-            // How to trade isn't part of it.
-            let now = ItemFilters { trade: b.after.0.trade.clone(), ..self.filters.clone() };
-            now == b.after.0 && marks(self.stats) == b.after.1
-        })
+        self.edits.base.get(self.preset).is_some_and(|b| same(&b.after, self.filters, self.stats))
     }
 
     pub fn toggle_base(&mut self) {
         if self.is_base_on() && let Some(state) = self.edits.base.remove(self.preset) {
-            let (filters, marks) = state.before;
-            *self.filters = ItemFilters { trade: self.filters.trade.clone(), ..filters };
-            for (f, (_, disabled, min, max)) in rows_mut(self.stats).zip(marks) {
-                f.disabled = disabled;
-                if let Some(r) = &mut f.roll { (r.min, r.max) = (min, max) }
-            }
-            return;
+            return restore(state.before, self.filters, self.stats);
         }
-        let before = (self.filters.clone(), marks(self.stats));
+        let before = keep(self.filters, self.stats);
         apply(self.item, self.filters, self.stats);
-        let after = (self.filters.clone(), marks(self.stats));
+        let after = keep(self.filters, self.stats);
         self.edits.base.insert(self.preset, BaseState { before, after });
     }
 }

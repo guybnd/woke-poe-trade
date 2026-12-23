@@ -6,6 +6,12 @@
 //! log word (or after `ready ms` for one that prints nothing). The log word
 //! `launch` measures only the start instead: the check key is pressed every
 //! 200 ms until something shows, which asks the same of any app.
+//! The log word `measure` waits `ready ms`, checks every item `PRESS_PASSES`
+//! times and prints a line of JSON for each: ms from the key press to the first
+//! changed pixel, to the contents being readable (the picture is within a tenth
+//! of its final one) and to the last changed pixel. `PRESS_BAND=x,width` is the
+//! part of the screen it watches, top to bottom; without it, it prints where the
+//! window appeared (`band`) and measures nothing.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
@@ -24,14 +30,14 @@ use windows::core::{PCWSTR, w};
 
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// The game takes about this long to copy.
-const COPY_MS: u32 = 8;
+const COPY_MS: u64 = 8;
 
 unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         match m {
-            WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => { SetTimer(Some(h), 7, COPY_MS, None); }
-            WM_TIMER if wp.0 == 7 => {
-                let _ = KillTimer(Some(h), 7);
+            WM_KEYDOWN if wp.0 == 0x43 && GetKeyState(VK_CONTROL.0 as i32) < 0 => {
+                // Not SetTimer: that one only ticks every 16 ms.
+                std::thread::sleep(Duration::from_millis(COPY_MS));
                 let text: Vec<u16> = ITEM.lock().unwrap().encode_utf16().chain([0]).collect();
                 if OpenClipboard(Some(h)).is_ok() {
                     let _ = EmptyClipboard();
@@ -85,8 +91,8 @@ fn save(path: &str, x: i32, y: i32, w: i32, h: i32) {
     image::save_buffer(path, &p, w as u32, h as u32, image::ColorType::Rgba8).unwrap();
 }
 
-/// The app and every process it started: (working set, private) in MB.
-fn memory(root: u32) -> (u64, u64) {
+/// A process and everything it started.
+fn tree(root: u32) -> Vec<u32> {
     use windows::Win32::System::Diagnostics::ToolHelp::*;
     unsafe {
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).unwrap();
@@ -98,6 +104,13 @@ fn memory(root: u32) -> (u64, u64) {
         let mut tree = vec![root];
         let mut i = 0;
         while i < tree.len() { let p = tree[i]; tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p).map(|a| a.0)); i += 1 }
+        tree
+    }
+}
+/// The app and every process it started: (working set, private) in MB.
+fn memory(root: u32) -> (u64, u64) {
+    let tree = tree(root);
+    unsafe {
         let mut sum = (0, 0);
         for pid in &tree {
             let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, false, *pid) else { continue };
@@ -113,8 +126,78 @@ fn memory(root: u32) -> (u64, u64) {
     }
 }
 
+#[link(name = "kernel32")]
+unsafe extern "system" { fn SetThreadExecutionState(flags: u32) -> u32; }
+
+/// Whether the keys would reach the stand-in. Focus left in the app's own window
+/// goes back to it; anything else in front is somebody using the PC.
+fn in_front(h: isize, app: u32) -> bool {
+    let front = unsafe { GetForegroundWindow() };
+    if front.0 as isize == h { return true }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+    if !front.is_invalid() && !tree(app).contains(&pid) { return false }
+    unsafe { let _ = SetForegroundWindow(HWND(h as *mut _)); }
+    std::thread::sleep(Duration::from_millis(200));
+    unsafe { GetForegroundWindow() }.0 as isize == h
+}
+/// The run stops for good when the PC is in use.
+const IN_USE: i32 = 5;
+
 struct Kill(Child);
 impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
+
+/// How far two pictures are apart, summed over their pixels.
+fn apart(a: &[u8], b: &[u8]) -> u64 { a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum() }
+
+fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let band = std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse::<i32>().ok()?, w.parse::<i32>().ok()?)) });
+    let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let mut n = 0;
+    for pass in 0..passes {
+        for f in files {
+            *ITEM.lock().unwrap() = std::fs::read_to_string(f).unwrap();
+            unsafe { let _ = SetCursorPos(sw * 3 / 4 + (n % 5) * 9, sh / 2); }
+            std::thread::sleep(Duration::from_millis(300));
+            if !in_front(h, app) { return false }
+            // The window stands left of the mouse.
+            let look = || match band { Some((x, w)) => grab(x, 0, w, sh), None => grab(0, 0, sw * 2 / 3, sh) };
+            let before = look();
+            press(&[(VK_CONTROL, true)]);
+            std::thread::sleep(Duration::from_millis(30));
+            let t = Instant::now();
+            press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+            let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+            let mut looks = 0;
+            while t.elapsed() < Duration::from_millis(1000) {
+                let now = look();
+                looks += 1;
+                if now != *seen.last().map_or(&before, |s| &s.1) { seen.push((t.elapsed(), now)) }
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let name = f.file_stem().unwrap().to_string_lossy().into_owned();
+            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, sw, sh) }
+            press(&[(VK_CONTROL, false)]);
+            for _ in 0..10 { nudge(16, 16); std::thread::sleep(Duration::from_millis(8)); }
+            std::thread::sleep(Duration::from_millis(300));
+            n += 1;
+            let ms = |d: Duration| (d.as_secs_f64() * 10000.).round() / 10.;
+            let Some((last, end)) = seen.last() else { println!("{{{tag}\"item\":\"{name}\",\"pass\":{pass},\"n\":{n},\"shown\":false}}"); continue };
+            if band.is_none() {
+                let w = sw * 2 / 3;
+                // Columns where half the window's height changed: its body, not its shadow.
+                let cols: Vec<i32> = (0..w).filter(|x| (0..sh).filter(|y| { let i = ((y * w + x) * 4) as usize; apart(&before[i..i + 3], &end[i..i + 3]) > 24 }).count() as i32 > sh / 5).collect();
+                if let (Some(a), Some(b)) = (cols.first(), cols.last()) { println!("band {a} {}", b - a + 1) }
+                return true;
+            }
+            let whole = apart(&before, end).max(1);
+            let readable = seen.iter().find(|s| apart(&s.1, end) * 10 <= whole).map_or(*last, |s| s.0);
+            println!("{{{tag}\"item\":\"{name}\",\"pass\":{pass},\"n\":{n},\"shown\":true,\"first\":{},\"readable\":{},\"last\":{},\"steps\":{},\"looks\":{looks}}}", ms(seen[0].0), ms(readable), ms(*last), seen.len());
+        }
+    }
+    true
+}
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -137,6 +220,8 @@ fn main() {
         while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
     });
     let h = rx.recv().unwrap();
+    // Neither the PC nor its screen goes to sleep meanwhile.
+    unsafe { SetThreadExecutionState(0x8000_0003) };
     std::thread::sleep(Duration::from_millis(500));
     println!("screen {sw}x{sh}, stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     let start = Instant::now();
@@ -145,10 +230,23 @@ fn main() {
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    if word == "measure" {
+        std::thread::sleep(Duration::from_millis(wait));
+        println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
+        let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+        let told = |when: &str| { let (set, own) = memory(pid); println!("{{{tag}\"memory\":\"{when}\",\"working\":{set},\"private\":{own}}}") };
+        told("rest");
+        let fine = measure(&files, &shots, (sw, sh), h, pid);
+        std::thread::sleep(Duration::from_secs(5));
+        if fine { told("after") }
+        drop(app);
+        std::process::exit(if fine { 0 } else { IN_USE });
+    }
     if word == "launch" {
         *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();
         unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
         std::thread::sleep(Duration::from_millis(50));
+        if !in_front(h, pid) { drop(app); std::process::exit(IN_USE) }
         let strip = || grab(0, 60, sw * 2 / 3, 2);
         let before = strip();
         press(&[(VK_CONTROL, true)]);
@@ -157,6 +255,7 @@ fn main() {
             if strip() != before { break Some(start.elapsed()) }
             if start.elapsed() > Duration::from_millis(wait) { break None }
             if next <= Instant::now() {
+                if !in_front(h, pid) { press(&[(VK_CONTROL, false)]); drop(app); std::process::exit(IN_USE) }
                 press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
                 next = Instant::now() + Duration::from_millis(200);
             }

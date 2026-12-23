@@ -1,10 +1,10 @@
 //! poe.ninja and the bulk exchange in the window: which of them answers a check
 //! instead of a trade search, and where their parts sit.
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
-use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, coin_file, stack_value};
+use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
 use super::rate_chip::{RateChip, RateEvent};
 use super::{Panel, PanelEvent};
-use gpui::{AnyElement, Context, Entity, Pixels, Point, SharedString, Subscription, anchored, deferred, div, prelude::*, px};
+use gpui::{AnyElement, Context, Entity, Pixels, Point, Subscription, anchored, deferred, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{GameData, ParsedItem};
 use woke_net::prices::history::History;
@@ -15,7 +15,7 @@ use woke_net::prices::units::PriceUnit;
 use woke_price::actions::scope;
 use woke_price::trade::bulk::{MapExchange, map_exchange};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::tip;
 
 /// What every check's price parts share, beside the market.
 #[derive(Clone)]
@@ -81,6 +81,8 @@ impl Panel {
         ];
         self.weigh_nightmare(cx);
         self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events, sources: kept });
+        self.ask_worth(cx);
+        self.load_unknown(cx);
         self.reprice();
         self.load_chips(cx);
         self.unid_rows();
@@ -153,7 +155,8 @@ impl Panel {
 
     /// A new check: searches by itself, or shows poe.ninja's price and waits for a click.
     pub fn begin(&mut self, cx: &mut Context<Self>) {
-        if self.searches_itself() {
+        // `WOKE_NO_SEARCH`: a measurement asks the trade site nothing.
+        if self.searches_itself() && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
             let bulk = self.presets.active == "filters.preset_bulk";
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
@@ -292,25 +295,12 @@ impl Panel {
         let p = self.parts.as_ref()?;
         let at = p.unit_menu?;
         let poe2 = self.data.is_poe2();
-        let now = if !poe2 && p.about.unit == PriceUnit::Exalt { PriceUnit::Chaos } else { p.about.unit };
-        let units = [(PriceUnit::Exalt, "Exalted", "ex"), (PriceUnit::Chaos, "Chaos", "c"), (PriceUnit::Divine, "Divines", "div")];
-        let line = ca(0x6b5636, 0.8);
-        let switch = div().flex().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
-            .children(units.into_iter().filter(|u| poe2 || u.0 != PriceUnit::Exalt).enumerate().map(|(i, (unit, word, coin))| {
-                div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(8.)).cursor_pointer().text_color(DIM)
-                    .when(i > 0, |d| d.border_l_1().border_color(line)).hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
-                    .when(now == unit, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
-                    .tooltip(tip(SharedString::from(format!("Show prices in {}, in every window", word.to_lowercase()))))
-                    .child(picture(coin_file(coin, poe2), 14.)).child(word)
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_unit(unit, cx)))
-            }).collect::<Vec<_>>());
+        let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
             div().id("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))
-                .child(div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
-                    .child(icon('\u{f51e}', px(10.)).text_color(FRAME_HI)).child("Prices in"))
                 .child(switch))).with_priority(10).into_any_element())
     }
     pub(crate) fn shut_unit_menu(&mut self, cx: &mut Context<Self>) -> bool {
@@ -318,7 +308,7 @@ impl Panel {
         if open { cx.notify() }
         open
     }
-    fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+    pub fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.kit.set_unit(unit);
         self.unid_rows();
         let Some(p) = &mut self.parts else { return };

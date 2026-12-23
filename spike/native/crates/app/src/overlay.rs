@@ -8,7 +8,7 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
@@ -22,6 +22,7 @@ use woke_net::prices::history::History;
 use woke_net::prices::lookup::is_unid_variable_unique;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
+use woke_net::prices::units::PriceUnit;
 use woke_panel::bulk_table::BulkTable;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
 use woke_core::parser::meta::ItemCategory;
@@ -43,9 +44,26 @@ const LOOT: &str = "loot-filter";
 const RULE: &str = "loot-filter-item";
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
-/// The fade ends this long after the key press, unless drawing took too long.
-const DUE: Duration = Duration::from_millis(115);
-const FADE: (Duration, Duration) = (Duration::from_millis(50), Duration::from_millis(120));
+const FADE: Duration = Duration::from_millis(50);
+/// The fade starts partly there: a first picture nobody can see is a frame lost.
+const SEEN: f32 = 0.35;
+/// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
+static FADES: LazyLock<Option<Duration>> = LazyLock::new(|| {
+    let ms = std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis);
+    (!ms.is_zero()).then_some(ms)
+});
+/// What happened when since the last check opened, kept only while logging.
+static MARKS: Mutex<Option<Vec<(&'static str, Instant)>>> = Mutex::new(None);
+pub fn mark(what: &'static str) { if let Some(m) = &mut *MARKS.lock().unwrap_or_else(|e| e.into_inner()) && m.len() < 40 { m.push((what, Instant::now())) } }
+/// The frames after a check opens, then all marks in one line.
+fn frames(left: u8, pressed: Instant, window: &mut Window) {
+    window.on_next_frame(move |w, _| {
+        mark("frame");
+        if left > 0 { return frames(left - 1, pressed, w) }
+        let all = MARKS.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+        println!("steps: {}", all.iter().map(|(n, t)| format!("{n} {:.1}", ms(t.saturating_duration_since(pressed)))).collect::<Vec<_>>().join(", "));
+    });
+}
 /// How long the key again on the card's item means "live offers".
 const AGAIN: Duration = Duration::from_secs(15);
 /// The game's side panel is 986 wide at 1600 high.
@@ -374,6 +392,7 @@ impl Overlay {
     fn escape(&mut self, cx: &mut Context<Self>) {
         if let Some(Open { shown: Shown::Loot(e), .. }) = &self.open && e.clone().update(cx, |e, cx| e.back_out(cx)) { return }
         if let Some(Open { shown: Shown::Rule { card, .. }, .. }) = &self.open && card.clone().update(cx, |c, cx| c.back_out(cx)) { return }
+        if self.shut_side_menu(cx) { return }
         self.shut(cx);
     }
 
@@ -425,7 +444,22 @@ impl Overlay {
             },
             SideEvent::Open(url) => this.open_link(url, cx),
             SideEvent::Laid => cx.notify(),
+            SideEvent::Unit(unit) => this.show_in(*unit, cx),
+            SideEvent::Say(words) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say(words.clone(), cx)) },
         })
+    }
+    /// "Prices in", from the list: the window or the card, and the list with it.
+    fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        match self.open.as_ref().map(|o| &o.shown) {
+            Some(Shown::Window(Checked { view: View::Check(p), .. })) => p.clone().update(cx, |p, cx| p.pick_unit(unit, cx)),
+            Some(Shown::Card { card, side, .. }) => {
+                let (card, side) = (card.clone(), side.clone());
+                if let Some(b) = &self.books { b.kit.set_unit(unit) }
+                card.update(cx, |c, cx| c.set_unit(unit, cx));
+                side.update(cx, |s, cx| s.set_unit(unit, cx));
+            }
+            _ => {}
+        }
     }
     /// A related item in the window, with a search, where the first was checked.
     fn check_related(&mut self, item: &ParsedItem, window: &mut Window, cx: &mut Context<Self>) {
@@ -474,6 +508,8 @@ impl Overlay {
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
             PanelEvent::Close => this.shut(cx),
+            // `hear` has the window it needs.
+            PanelEvent::Check(_) => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
@@ -502,13 +538,13 @@ impl Overlay {
     }
 
     fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window) {
-        let fade = DUE.saturating_sub(pressed.elapsed()).clamp(FADE.0, FADE.1);
         self.count += 1;
-        self.open = Some(Open { shown, fade: Some(fade), _events: events });
+        self.open = Some(Open { shown, fade: *FADES, _events: events });
         let built = pressed.elapsed();
         if self.log {
-            window.on_next_frame(move |_, _| println!("check: copied {:.1} ms, built {:.1} ms, first frame {:.1} ms, shown {:.1} ms",
-                ms(copied), ms(built), ms(pressed.elapsed()), ms(pressed.elapsed() + fade)));
+            println!("check: copied {:.1} ms, built {:.1} ms", ms(copied), ms(built));
+            *MARKS.lock().unwrap_or_else(|e| e.into_inner()) = Some(vec![]);
+            frames(8, pressed, window);
         }
         platform::send(Cmd::Show(true));
     }
@@ -552,6 +588,7 @@ impl Overlay {
         let mut events = vec![self.listen(&checked.view, cx)];
         if let Some(side) = &checked.side { events.push(self.hear_side(side, window, cx)) }
         let View::Check(panel) = &checked.view else { return events };
+        events.push(cx.subscribe_in(panel, window, |this: &mut Overlay, _, e: &PanelEvent, w, cx| if let PanelEvent::Check(item) = e { this.check_related(item, w, cx) }));
         let Some(books) = self.books.clone() else { return events };
         let mut shown = panel.read(cx).item().clone();
         events.push(cx.observe_in(panel, window, move |this, panel, w, cx| {
@@ -746,6 +783,10 @@ impl Overlay {
         cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
+    fn shut_side_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let side = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.side.clone(), Some(Shown::Card { side, .. }) => Some(side.clone()), _ => None };
+        side.is_some_and(|s| s.update(cx, |s, cx| s.shut_menu(cx)))
+    }
     fn shut(&mut self, cx: &mut Context<Self>) {
         self.web.update(cx, |w, _| w.close_trade());
         self.close(cx);
@@ -789,12 +830,13 @@ impl Render for Overlay {
                 }
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
             .children(self.open.as_ref().map(|o| {
+                mark("render");
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
                         let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
                         let half = CIRCLE / 2.;
                         // On the checked item, under the window, while the overlay has the mouse.
-                        let circle = self.active.then(|| {
+                        let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
                             let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
                             div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
                                 .shadow(vec![BoxShadow { color: rgba(0x000000ff).into(), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }])
@@ -838,8 +880,10 @@ impl Render for Overlay {
                     }
                 };
                 let Some(fade) = o.fade else { return place.into_any_element() };
-                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity(t * solid)).into_any_element()
+                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
             })).children(self.drag_ears(cx))
+            // Painted last, so everything before it is drawn; the picture still has to reach the screen.
+            .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
 }
 
@@ -859,6 +903,7 @@ pub fn run(args: &[String]) {
     // Not set on its own, as in today's app: "--pin-key Ctrl + P", or kept from last time.
     let pin_key = after("--pin-key").inspect(|k| place::save("pin-key.json", k)).or_else(|| place::load::<String>("pin-key.json")).filter(|k| !k.is_empty());
     // A stand-in window's title, for tests.
+    // `--title` ending in 2 is PoE 2's stand-in.
     let titles = after("--title").map_or_else(|| vec!["Path of Exile".into(), "Path of Exile 2".into()], |t| vec![t]);
     gpui_platform::application().run(move |cx| {
         start(offline, cx);

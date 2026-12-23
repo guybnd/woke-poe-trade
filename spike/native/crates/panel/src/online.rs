@@ -1,6 +1,7 @@
 //! Which sellers, how long ago, which league and which currency a search asks
 //! for: the menu under the listings' "Merchant Only".
 use super::Panel;
+use std::time::Duration;
 use gpui::{AnyElement, Context, Pixels, Point, SharedString, anchored, deferred, div, prelude::*, px};
 use woke_price::TradeOptions;
 use woke_ui::theme::*;
@@ -15,6 +16,9 @@ const COINS_POE2: [(Option<&str>, &str); 5] = [
 ];
 
 pub(crate) struct Online { at: Point<Pixels>, bulk: bool }
+/// Where the mouse is: on the button, on the menu.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Hover { button: bool, menu: bool }
 
 impl Panel {
     /// The words on the button, and whether the search is narrower than most would want.
@@ -29,7 +33,24 @@ impl Panel {
         self.online = Some(Online { at, bulk });
         cx.notify();
     }
+    /// Pointing at the button opens the menu; leaving both shuts it.
+    pub(crate) fn hover_who(&mut self, on: bool, at: Point<Pixels>, cx: &mut Context<Self>) {
+        self.who_hover.button = on;
+        if !on { return self.leave_online(cx) }
+        if self.online.is_some() { return }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(80)).await;
+            let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(at, false, cx) });
+        }).detach();
+    }
+    fn leave_online(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(200)).await;
+            let _ = this.update(cx, |this, cx| if !this.who_hover.button && !this.who_hover.menu { this.shut_online(cx); });
+        }).detach();
+    }
     pub(crate) fn shut_online(&mut self, cx: &mut Context<Self>) -> bool {
+        self.who_hover = Hover::default();
         let open = self.online.take().is_some();
         if open { cx.notify() }
         open
@@ -83,6 +104,7 @@ impl Panel {
         Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(
             div().id("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
+                .on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } }))
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_online(cx); }))
                 .child(div().flex().flex_col().gap(px(4.)).children(left)).child(div().flex().flex_col().gap(px(4.)).children(right)))).with_priority(10).into_any_element())
     }

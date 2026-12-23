@@ -11,6 +11,7 @@ mod exclude;
 pub mod menu;
 pub mod number;
 mod pseudo;
+pub mod rarity;
 mod remove;
 pub mod rolls;
 pub mod runes;
@@ -61,6 +62,7 @@ pub struct Edits {
     /// Tiles in the order they were clicked.
     picked: Vec<RowId>,
     base: HashMap<&'static str, base::BaseState>,
+    white: HashMap<&'static str, rarity::White>,
 }
 
 impl Edits {
@@ -79,6 +81,7 @@ impl Edits {
             cleared_lookup: false,
             picked: Vec::new(),
             base: HashMap::new(),
+            white: HashMap::new(),
         }
     }
     /// For `look::order::layout`.

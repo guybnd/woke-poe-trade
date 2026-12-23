@@ -163,6 +163,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let close = if set == Set::Poe2 { 14. } else { 10. };
     div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
         .bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
+        .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(canvas(move |b, w, cx| if at.replace(b) != b { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
             if let Some(stone) = set.get("stone") {
                 let s = stone.size(0);
@@ -188,13 +189,13 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                     f.open = if f.open == Some(Open::League) { None } else { Some(Open::League) };
                     cx.notify();
                 }))))
-        .child(div().absolute().top(px(6.)).left(px(10.)).flex().items_center().occlude()
+        .child(div().absolute().top(px(6.)).left(px(58.)).flex().items_center().gap(px(4.)).occlude()
             .child(bar_button("pin", '\u{f08d}', pinned)
                 .tooltip(tip(pin_help))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Pin))))
             .when(moved, |d| d.child(bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock)))))
             .children(left))
-        .child(div().absolute().top(px(6.)).right(px(close + 24.)).flex().items_center().occlude().children(right)
+        .child(div().absolute().top(px(6.)).right(px(76.)).flex().items_center().gap(px(4.)).occlude().children(right)
             .child(bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and filter layout")).on_click(cx.listener(|this, _, _, cx| {
                 let f = this.frame();
                 f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };

@@ -1,9 +1,10 @@
 //! What stands beside the price check window and the instant card: the item's
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
 use super::Panel;
+use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::item_tip::{data_root, item_tip};
 use super::ninja::{About, coin_file, price_text as with_coins};
-use gpui::{AnyElement, Context, Div, EventEmitter, Pixels, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{AnyElement, Context, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -12,7 +13,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
-use woke_net::prices::units::CurrencyValue;
+use woke_net::prices::units::{CurrencyValue, PriceUnit};
 use woke_net::related::made::{ModLines, make, make_version, mod_lines, unique_mods};
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
@@ -58,6 +59,10 @@ pub enum SideEvent {
     Open(String),
     /// Its size may have changed.
     Laid,
+    /// Show prices in this from now on, in every window.
+    Unit(PriceUnit),
+    /// A short note for the window's foot.
+    Say(String),
 }
 
 /// The groups the player keeps open or folded.
@@ -79,11 +84,13 @@ impl Folds {
 }
 
 /// One game's files behind the list, read by the first check that shows one.
-fn tips_of(data: &GameData) -> Option<&'static Tips> {
-    static BOTH: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
+static TIPS: [OnceLock<Tips>; 2] = [OnceLock::new(), OnceLock::new()];
+pub(crate) fn read_tips(data: &GameData) -> Option<&'static Tips> {
     let root = data_root()?;
-    Some(BOTH[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
+    Some(TIPS[data.is_poe2() as usize].get_or_init(|| Tips::load(root, data)))
 }
+/// The same, if they were read already.
+pub(crate) fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
 
 #[derive(Clone)]
 enum Hover { Item(Arc<Value>), Text(SharedString) }
@@ -96,9 +103,11 @@ struct Altar { rows: Vec<AltarRow>, keep: Option<u32> }
 /// All worked out off the main thread, once per check, price update or unit.
 struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: &'static Tips }
 
-fn unique_hover(name: &str, base: &str, m: &ModLines) -> Hover {
-    Hover::Item(Arc::new(json!({ "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })))
+/// A unique as a listing would have it, for the item tooltip.
+pub(crate) fn unique_json(name: &str, base: &str, m: &ModLines) -> Value {
+    json!({ "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })
 }
+fn unique_hover(name: &str, base: &str, m: &ModLines) -> Hover { Hover::Item(Arc::new(unique_json(name, base, m))) }
 /// A unique with its mods; else the name and what the data says of it.
 fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
     if info.namespace == Namespace::Unique && let Some(m) = unique_mods(data, tips, info, None) {
@@ -110,7 +119,7 @@ fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
 
 impl Loaded {
     fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
-        let (data, tips) = (&*about.data, tips_of(&about.data)?);
+        let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
         let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack }.list();
         let mut hovers = HashMap::new();
@@ -167,13 +176,14 @@ pub struct Side {
     /// The lists' height before they reach down.
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
+    menu: Option<ItemMenu>,
 }
 impl EventEmitter<SideEvent> for Side {}
 
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None };
+        let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None };
         side.refresh(cx);
         side
     }
@@ -186,7 +196,7 @@ impl Side {
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
         }));
     }
-    pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
+    pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         if self.about.unit == unit { return }
         self.about.unit = unit;
         self.refresh(cx);
@@ -266,6 +276,37 @@ impl Side {
         self.check(info.and_then(|i| make(data, &i, false, None)), cx);
     }
 
+    /// Right-click on a row: its menu, with "Prices in" when it was on the price.
+    fn open_menu(&mut self, info: &BaseType, white: bool, price: Option<&CurrencyValue>, at: Point<Pixels>, units: bool, cx: &mut Context<Self>) {
+        let Some(l) = &self.loaded else { return };
+        let a = &self.about;
+        let mut entry = Entry::new(&a.data, &a.market.client, &a.league, info, false);
+        entry.price = price.map(|p| (price_text(p), p.currency));
+        let whole = a.data.items_by_ref(info.namespace, &info.ref_name).and_then(|l| l.into_iter().next());
+        entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, l.tips, &i, None).as_ref())).map(Box::new);
+        self.menu = Some(ItemMenu { at, item: Some(entry), units });
+        cx.notify();
+    }
+    /// The menu of the first row that has one, for a picture.
+    pub fn show_menu(&mut self, cx: &mut Context<Self>) {
+        let first = self.loaded.as_ref().and_then(|l| l.list.sections.iter().flat_map(|s| &s.rows).find(|r| r.price.is_some())).cloned();
+        if let Some(r) = first { self.open_menu(&r.info, r.white, r.price.as_ref(), gpui::point(px(40.), px(60.)), true, cx) }
+    }
+    /// Esc closes an open menu first.
+    pub fn shut_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.menu.take().is_some();
+        if open { cx.notify() }
+        open
+    }
+    /// A price that only changes what prices are shown in.
+    fn unit_price(&self, id: String, price: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+        div().id(SharedString::from(id)).child(price).on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| {
+            cx.stop_propagation();
+            this.menu = Some(ItemMenu { at: e.position, item: None, units: true });
+            cx.notify();
+        })).into_any_element()
+    }
+
     // ---- drawing ----
 
     fn k(&self) -> f32 { if self.card { BIG } else { 1. } }
@@ -332,11 +373,14 @@ impl Side {
                 .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()))
                 .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub);
         let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
-        let info = r.info.clone();
         let white = r.white;
+        let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };
+        let (on_row, on_price) = (menu(false), menu(true));
+        let price = div().id(SharedString::from(format!("price/{id}"))).flex_none().child(price).on_mouse_down(MouseButton::Right, on_price);
+        let info = r.info.clone();
         let row = div().id(SharedString::from(id)).flex().flex_none().items_center().gap(self.z(8.)).min_h(self.z(if sec.family { 30. } else { 36. })).px(self.z(12.)).py(self.z(2.))
             .when(!last, |d| d.border_b_1().border_color(LINE_SOFT)).when(r.own, |d| d.bg(ACCENT_SOFT))
-            .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price)
+            .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price).on_mouse_down(MouseButton::Right, on_row)
             .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
         self.hovered(row, hover).into_any_element()
     }
@@ -356,6 +400,7 @@ impl Side {
                     .child(format!("×{}", ratio_text(r))).tooltip(tip("Against a plain copy's price")))).into_any_element(),
             None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this kind"),
         };
+        let price = self.unit_price(format!("price/{id}"), price, cx);
         let adds = k.adds.clone();
         let row = self.lines_row(id, k.own, last, lines, price).cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| {
             let a = &this.about;
@@ -368,6 +413,7 @@ impl Side {
         let lines = [div().flex().text_color(FG).child(v.label.clone()).children(this_one).into_any_element()].into_iter()
             .chain(v.lines.iter().map(|l| div().text_color(MAGIC).child(l.clone()).into_any_element())).collect();
         let price = self.coins(&self.about.rates().auto_currency(&[v.chaos])).into_any_element();
+        let price = self.unit_price(format!("price/{id}"), price, cx);
         let (variant, tip) = (v.variant.clone(), v.tip_variant.clone());
         let row = self.lines_row(id, v.own, last, lines, price).when(!v.own, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3))
             .on_click(cx.listener(move |this, _, _, cx| this.check_version(&variant, tip.as_deref(), cx))));
@@ -482,7 +528,11 @@ impl Side {
                 let name = beast.clone();
                 needs.push(plus());
                 needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
-                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx))).into_any_element());
+                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
+                    .on_mouse_down(MouseButton::Right, cx.listener({ let name = beast.clone(); move |this, e: &MouseDownEvent, _, cx| {
+                        let info = this.about.data.items_by_ref(Namespace::CapturedBeast, &name).and_then(|l| l.into_iter().next());
+                        if let Some(i) = info { this.open_menu(&i, false, None, e.position, false, cx) }
+                    } })).into_any_element());
                 needs.push(price(cost));
             }
             if let Some(red) = r.red { needs.push(plus()); needs.push(div().child(format!("{red} red beast of any kind")).into_any_element()) }
@@ -505,6 +555,18 @@ impl Side {
     }
 }
 
+impl MenuHost for Side {
+    fn item_menu(&mut self) -> &mut Option<ItemMenu> { &mut self.menu }
+    fn act(&mut self, act: Act, item: Entry, cx: &mut Context<Self>) {
+        match act {
+            Act::Price => self.check(item.check.map(|c| *c), cx),
+            Act::Trade => cx.emit(SideEvent::Open(item.trade)),
+            _ => if let Some(words) = item_menu::copy_or_wiki(act, &item, cx) { cx.emit(SideEvent::Say(words)) },
+        }
+    }
+    fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) { cx.emit(SideEvent::Unit(unit)) }
+}
+
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(l) = self.loaded.as_ref().filter(|l| !l.empty()) else { return div() };
@@ -519,6 +581,7 @@ impl Render for Side {
         }
         if !l.altar.rows.is_empty() || l.altar.keep.is_some() { boxes.push(self.altar(&l.altar, window, cx)) }
 
+        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
         let (screen, this) = (window.viewport_size().height, cx.entity().downgrade());
         let fitted = self.fitted;
         let gap = if self.card { CARD_GAP } else { 24. };
@@ -531,7 +594,7 @@ impl Render for Side {
             boxes.push(last.when(long.is_some(), |d| d.flex_grow(1.)).child(canvas(move |b, _, _| end.set(b.top()), |_, _, _, _| ()).h(px(0.)).flex_none()));
         }
         div().relative().flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
-            .when_some(long, |d, h| d.min_h(h)).children(boxes)
+            .when_some(long, |d, h| d.min_h(h)).children(boxes).children(menu)
             .child(canvas(move |b, w, cx| {
                 let was = own.replace(end.get() - b.top());
                 // One more frame, for the reach.

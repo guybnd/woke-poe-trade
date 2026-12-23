@@ -55,7 +55,7 @@ impl Kit {
     pub(crate) fn files(&self) -> &Path { &self.files }
     pub(crate) fn kept(&self) -> &Path { self.unit.0.parent().unwrap_or(Path::new(".")) }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
-    pub(crate) fn set_unit(&self, unit: PriceUnit) {
+    pub fn set_unit(&self, unit: PriceUnit) {
         if let Ok(mut u) = self.unit.1.lock() { *u = unit }
         if let Some(dir) = self.unit.0.parent() { let _ = std::fs::create_dir_all(dir); }
         let _ = serde_json::to_vec(&unit).map(|b| std::fs::write(&self.unit.0, b));
@@ -181,6 +181,7 @@ impl Panel {
     /// A click on a row's words. An unticked line of a hybrid searches the whole
     /// mod; an open total folds back first.
     pub(crate) fn click(&mut self, id: RowId, keys: Keys, cx: &mut Context<Self>) {
+        if keys.ctrl || (keys.alt && self.row(id).is_some_and(actions::can_exclude)) { self.retire_tip() }
         let fact = self.facts.of(id);
         let off = self.row(id).is_some_and(|r| r.disabled && !r.removed_mod);
         let plain = off && !keys.ctrl && !keys.alt;
@@ -201,7 +202,7 @@ impl Panel {
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
         let mut items = self.act(|p| p.menu(id));
         if !items.is_empty() { self.price_as(id, &mut items) }
-        if !items.is_empty() { self.menu = Some(Menu::new(id, at, items)); cx.notify() }
+        if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(id, at, items)); cx.notify() }
     }
     /// Does a menu line's work and closes the menu, or opens the tiers in its place.
     pub(crate) fn pick(&mut self, id: RowId, action: &Action, cx: &mut Context<Self>) {
@@ -234,7 +235,7 @@ impl Panel {
     }
 
     /// A short note at the window's foot.
-    pub(crate) fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.note = Some(text.into());
         self.note_gone = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(2500)).await;
@@ -278,14 +279,11 @@ impl Panel {
     }
     /// Tight on the mods that carry the price, loose on the rest.
     pub(crate) fn roll_by_value(&mut self, cx: &mut Context<Self>) {
-        let worth = self.worth();
+        let worth = self.worth.mods.clone();
         self.beside_strips(|p| worth::apply(&mut p.preset_mut().stats, &worth));
         self.by_value = Some(ticks(self.stats()));
         self.changed(cx);
         self.search(false, false, cx);
-    }
-    pub(crate) fn worth(&self) -> Vec<worth::ModWorth> {
-        worth::estimate(self.stats(), &worth::WorthInput { seed: &worth::DEFAULT_SEED, ..Default::default() })
     }
     /// "By value" stays lit until a box or tick is changed by hand.
     pub(crate) fn is_by_value(&self) -> bool {

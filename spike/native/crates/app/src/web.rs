@@ -30,11 +30,14 @@ pub fn sign_out() -> std::io::Result<()> {
     match std::fs::remove_dir_all(data_folder()) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) }
 }
 
-/// The player's two switches, off by default as in today's app. There is no
+/// The player's switches, as today's app starts: the browser ones off, the circle on. There is no
 /// settings screen yet: `settings.json` in the app's own folder has them.
-#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[derive(Clone, Copy, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Settings { pub builtin_browser: bool, pub stash_reader: bool }
+pub struct Settings { pub builtin_browser: bool, pub stash_reader: bool, /** The circle on the checked item. */ pub circle: bool }
+impl Default for Settings {
+    fn default() -> Settings { Settings { builtin_browser: false, stash_reader: false, circle: true } }
+}
 impl Settings {
     pub fn read() -> Settings {
         std::fs::read(paths::kept().join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()

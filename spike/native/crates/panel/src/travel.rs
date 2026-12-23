@@ -210,7 +210,7 @@ pub(crate) fn trade_links(high: f32, builtin: bool, inside: impl Fn(&mut gpui::A
         .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT));
     let out = || Panel::icon("\u{f35d}", 10.).text_color(DIM);
     if !builtin {
-        return base("trade").rounded(px(2.)).tooltip(tip("Open this search on the trade site")).child(out()).child("Trade").on_click(move |_, _, cx| outside(cx)).into_any_element();
+        return base("trade").rounded(px(2.)).tooltip(tip("Open this search on the trade site")).child("Trade").child(out()).on_click(move |_, _, cx| outside(cx)).into_any_element();
     }
     div().flex().flex_none().gap(px(1.))
         .child(base("trade").rounded_l(px(2.)).tooltip(tip("Open this search on the trade site")).child("Trade").on_click(move |_, _, cx| inside(cx)))

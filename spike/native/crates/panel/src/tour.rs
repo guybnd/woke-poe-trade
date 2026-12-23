@@ -18,6 +18,10 @@ struct Spot {
 #[derive(Default)]
 pub(crate) struct Guide { run: Option<Tour>, spots: [Rc<Spot>; 3] }
 
+impl Guide {
+    pub fn is_up(&self) -> bool { self.run.is_some() }
+}
+
 const WIDE: f32 = 260.;
 
 impl Panel {

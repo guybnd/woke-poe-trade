@@ -10,6 +10,7 @@ permissions:
 jobs:
   # Compile errors, as soon as possible.
   check:
+    if: github.ref_name != 'native-spike-speed'
     concurrency:
       group: native-check-${{ github.ref }}
       cancel-in-progress: true
@@ -64,6 +65,8 @@ jobs:
           ls -la target/release/woke-app.exe
           ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile"
           ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile 2"
+          # Where the time goes: no fade, and the 115 ms one it had before.
+          for ms in 0 85; do for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== fade $ms"; WOKE_FADE=$ms ./target/release/examples/press.exe "$T" out/i$g out/fade$ms-$g ready 8000 -- ./target/release/woke-app.exe --log --offline --title "$T"; done; done
           for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile" | grep launch: ; done
       # The app players have today, on the same machine with the same stand-in
       # game, items and clock. Its settings are a first start's defaults.
@@ -95,6 +98,77 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+  # Both apps against the clock, and a kit to run the same on a real PC.
+  compare:
+    concurrency:
+      group: native-compare-${{ github.ref }}
+      cancel-in-progress: false
+    if: github.ref_name == 'native-spike-speed'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build --release -p woke-app --bin woke-app --example press
+      # The release is older than the code the native app was ported from, so the
+      # app is also built from that same code (this branch leaves it untouched).
+      - name: Build today's app from this branch's code
+        run: |
+          (cd ../../renderer && npx vite build > /dev/null)
+          cd ../../main && npm ci --no-audit --no-fund
+          node build/script.mjs --prod
+          # Only ever on a folder of its own: this copy never opens a player's profile.
+          cat ../spike/native/tools/compare/own-folder.js dist/main.js > dist/m.js && mv dist/m.js dist/main.js
+          node build/unpack-ocr.mjs && node build/notices.mjs
+          npx electron-builder build --win dir -p never
+          du -sm dist/win-unpacked
+      - name: Pack the kit
+        run: |
+          mkdir -p out/kit/native out/kit/items/poe1 out/kit/items/poe2
+          cp target/release/woke-app.exe target/release/examples/press.exe out/kit/native/
+          cp -r out/assets out/kit/native/assets && cp -r ../../renderer/public out/kit/native/public
+          cp -r ../../main/dist/win-unpacked out/kit/today
+          cp tools/compare/run.mjs out/kit/
+          F=../../testing/fixtures
+          for f in rare-body-armour-tiers rare-eldritch rare-sword-ele-chaos rare-belt-catalysed unique-impresence-fire map-rare-t16 rare-fractured; do cp $F/items/$f.txt out/kit/items/poe1/; done
+          for f in HighDamageRareItem RareStaffSanctified BowThreeAugments UniqueKeystone RareTrap RareWaystoneT15Corrupted RareRingResLife; do cp $F/poe2/$f.txt out/kit/items/poe2/; done
+          ls out/kit/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit
+          path: spike/native/out/kit
+      - name: The short run
+        env: { COMPARE_REST: '8000' }
+        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare-short 2 1 today,native
+      # This machine never had today's app: anything here came from the kit.
+      - name: Nothing outside its own folder
+        run: |
+          for d in "$APPDATA/woke-poe-trade" "$APPDATA/awakened-poe-trade" "$USERPROFILE/Documents/My Games"; do if [ -e "$d" ]; then echo "found $d"; exit 1; fi; done; echo clean
+      - name: Both apps, the same key presses
+        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 2 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: |
+            spike/native/out/compare-short/*.md
+            spike/native/out/compare-short/*.ndjson
+            spike/native/out/compare/*.md
+            spike/native/out/compare/*.ndjson
+            spike/native/out/compare/shots
   # Pictures of the window, drawn off screen.
   draw:
     if: "!startsWith(github.ref_name, 'native-spike-loot')"
@@ -128,7 +202,7 @@ jobs:
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # The browser window: opened on a local page, measured, and gone after.
-      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel --lib
+      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel -p woke-price --lib
       - run: |
           mkdir -p out/draws
           cargo build -p woke-web --example open
@@ -184,11 +258,11 @@ jobs:
         run: |
           for g in poe1 poe2; do
             [ -f goldens/net/net-related-$g.ndjson.gz ] || sh goldens/net/run.sh related-$g || true
-            for p in chips maps frame; do
+            for p in chips maps frame worth; do
               [ -f goldens/price/$p-$g.ndjson.gz ] || sh goldens/price/run.sh $p-$g || true
             done
           done
-          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz goldens/price/frame-*.gz out/goldens/ || true
+          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz goldens/price/frame-*.gz goldens/price/worth-*.gz out/goldens/ || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

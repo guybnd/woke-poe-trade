@@ -94,7 +94,7 @@ impl Render for RateChip {
         let spot = canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full();
         if self.fit == Fit::Hidden { return div().relative().size(px(1.)).child(spot).into_any_element() }
         let b = self.at.get();
-        div().id("divine-rate").relative().flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(8.)).num(MD).text_color(DIM).whitespace_nowrap()
+        div().id("divine-rate").relative().flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(4.)).ml(px(-4.)).num(MD).text_color(DIM).whitespace_nowrap()
             .hover(|s| s.text_color(FG)).child(spot)
             .when(self.fit == Fit::Full, |d| d.child(picture(coin_file("div", poe2), 14.3)).child(div().opacity(0.7).child("=")))
             .child(price_text(&v.text, 13., poe2))

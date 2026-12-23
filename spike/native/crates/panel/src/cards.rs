@@ -2,13 +2,13 @@
 //! a card's full set and drops, a Stacked Deck's worth, "Imbue it?" and what a
 //! Vaal Orb could make of a clean gem.
 use super::chips::{alpha, card, coined, coined_or_none, pill_at, signed, tone};
-use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
+use super::files::{CARDS, CORPSES, DROPS, IMBUED, SOUL_CORES};
 use super::ninja::{About, price_text};
 use gpui::{AnyElement, App, Context, Div, Hsla, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use woke_core::parser::meta::ItemCategory;
 use std::rc::Rc;
 use std::sync::Arc;
-use woke_core::{BaseType, Namespace};
+use woke_core::{BaseType, GameData, Namespace};
 use woke_net::prices::cards::{self, DeckCall, DropFacts, MapTip, SetSum};
 use woke_net::prices::gems::{self, GemForms, GemTarget, chance, percent};
 use woke_net::prices::imbue::{self, CoreResult, MIN_LISTINGS};
@@ -26,7 +26,7 @@ pub(crate) const ZOOM: f32 = 1.4;
 
 pub(crate) struct Imbue { skill: String, clean: Option<f64>, results: Vec<CoreResult> }
 struct Drops { facts: DropFacts, tips: Vec<MapTip> }
-struct CardSet { n: f64, lines: Vec<Vec<(String, Rgba)>>, sum: Option<SetSum>, /** What it gives, for its own price check. */ gives: Option<Arc<BaseType>> }
+struct CardSet { n: f64, lines: Vec<Vec<(String, Rgba)>>, sum: Option<SetSum>, /** What it gives, for its own price check. */ gives: Option<Arc<BaseType>>, data: Arc<GameData> }
 pub(crate) type Check = Rc<dyn Fn(&Arc<BaseType>, &mut App)>;
 
 /// Worked out when the item, the prices or a file change.
@@ -37,12 +37,18 @@ pub(crate) struct Special {
     deck: Option<(DeckCall, String, String)>,
     pub imbue: Option<Imbue>,
     targets: Vec<GemTarget>,
+    /// A corpse's name: its monster shows on the card.
+    corpse: Option<String>,
     rates: Rates,
     poe2: bool,
 }
 
 fn is_card(about: &About) -> bool {
     about.item.category == Some(ItemCategory::DivinationCard) || about.item.info.namespace == Namespace::DivinationCard
+}
+/// "Perfect Hydra", "Imperfect Warlord", "Meatsack": PoE 1's only names with no class at all in the item data.
+fn is_corpse(about: &About) -> bool {
+    !about.poe2() && about.item.category.is_none() && about.item.info.namespace == Namespace::Item
 }
 /// A Soul Core imbues a clean level 20 skill gem, in PoE 1.
 fn can_imbue(about: &About) -> bool {
@@ -58,6 +64,7 @@ impl Special {
             DROPS.want(cx, then);
             if small { CARDS.want(cx, then) }
         }
+        if small && is_corpse(about) { CORPSES.want(cx, then) }
         if can_imbue(about) {
             let (client, league, skill) = (about.market.client.clone(), about.market.prices.book().league.clone(), about.name().to_string());
             SOUL_CORES.want(cx, move |this, cx| {
@@ -89,9 +96,10 @@ impl Special {
                     about.data.items_by_ref(ns, &r.name)?.first().cloned()
                 });
                 let reward = reward.and_then(|r| cards::reward_price(&book, chances, &r).map(|(c, why)| (c * r.count, why)));
-                Some(CardSet { n, lines: markup(text), sum: cards::set_sum(n, about.found().map(|f| f.row.chaos), reward, &rates), gives })
+                Some(CardSet { n, lines: markup(text), sum: cards::set_sum(n, about.found().map(|f| f.row.chaos), reward, &rates), gives, data: about.data.clone() })
             });
         }
+        if small && is_corpse(about) { out.corpse = CORPSES.get().and_then(|c| Some(name.to_string()).filter(|n| c.contains_key(n))) }
         if name == cards::STACKED_DECK && !poe2 && let Some(chances) = chances {
             // The app keeps no deck sessions yet, so it's always by drop rates.
             out.deck = cards::deck_verdict(&book, chances, &[], &rates);
@@ -196,6 +204,11 @@ impl Special {
                 .child(div().h_full().flex_1().bg(linear_gradient(90., linear_color_stop(fade(0.), 0.), linear_color_stop(fade(0.5), 1.))))
                 .child(div().h_full().flex_1().bg(linear_gradient(90., linear_color_stop(fade(0.5), 0.), linear_color_stop(fade(0.), 1.)))));
         let mut out = vec![];
+        if let Some(m) = self.corpse.as_ref().and_then(|n| CORPSES.get()?.get(n)) {
+            out.push(block().num(px(15.)).text_center().text_color(DIM)
+                .child(div().flex().child("Raise Spectre corpse ·\u{a0}").child(div().text_color(MAGIC).child(m.c.clone())))
+                .children(m.a.iter().map(|a| div().text_color(MAGIC).child(a.clone()))).when(m.m == 1, |d| d.child("Mirage areas only")));
+        }
         if !self.targets.is_empty() {
             out.push(block().child(div().flex().flex_wrap().justify_center().gap(z(6.)).children(self.targets.iter().map(|t| {
                 let title = format!("A corrupted {} on poe.ninja: what a Vaal Orb that {} makes it worth", t.label, if t.level { "adds a level" } else { "adds quality" });
@@ -213,11 +226,10 @@ impl Special {
         const Z: f32 = 1.4;
         let z = |v: f32| px(v * Z);
         let money = |t: &str| price_text(t, 15. * Z, self.poe2);
-        // ITEM TIP: the reward needs a tooltip by its name.
         div().flex().flex_col().items_center().gap(z(2.)).label(z(15.)).text_center()
             .child(div().text_color(DIM).child(format!("Full set of {} gives", s.n)))
             .children(s.lines.iter().enumerate().map(|(i, l)| div().id(("gives", i))
-                .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); d.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, cx)) })
+                .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); d.tooltip(super::by_name::name_tip(&s.data, item.ref_name.clone())).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, cx)) })
                 .flex().flex_wrap().justify_center().text_size(z(17.)).line_height(relative(1.3)).children(l.iter().map(|(t, ink)| div().text_color(*ink).child(t.clone())))))
             .children(s.sum.as_ref().map(|sum| div().mt(z(2.)).flex().flex_wrap().justify_center().gap_x(z(6.)).text_color(DIM)
                 .child(div().flex().items_center().child(format!("{} cards\u{a0}", s.n)).child(money(&sum.set)))
@@ -228,7 +240,7 @@ impl Special {
 }
 
 /// The game's markup as coloured pieces, a line each.
-fn markup(text: &str) -> Vec<Vec<(String, Rgba)>> {
+pub(crate) fn markup(text: &str) -> Vec<Vec<(String, Rgba)>> {
     let tone = |tag: &str| Some(match tag {
         "default" => FAINT,
         "normal" | "whiteitem" | "fractured" => NORMAL,

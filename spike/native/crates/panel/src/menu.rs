@@ -130,7 +130,7 @@ impl Panel {
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
-        let id = self.stats().iter().map(|s| s.head()).find(|r| r.text.contains(text)).map(|r| r.id);
+        let id = woke_price::actions::rows(self.stats()).find(|r| r.text.contains(text)).map(|r| r.id);
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
@@ -143,6 +143,9 @@ impl Panel {
             ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
+            ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
+            ("keep", _) => self.toggle_keep(cx),
+            ("colours", _) => self.toggle_colour_tiles(cx),
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("look" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
