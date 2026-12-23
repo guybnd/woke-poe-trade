@@ -283,12 +283,6 @@ export class Overlay {
       await this.page.goto('about:blank')
       await this.app.settled(300, 5000)
     }
-    // The fake app's files last for the whole worker: poe.ninja prices an earlier
-    // test routed would be this one's until its own are in (the essence outlines flake).
-    if (!this.config) {
-      const data = path.dirname(path.dirname(this.app.configPath()))
-      for (const dir of ['woke-market', 'woke-market-poe2']) fs.rmSync(path.join(data, dir), { recursive: true, force: true, maxRetries: 3 })
-    }
     await this.app.writeConfig(config)
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
@@ -530,6 +524,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    // The fake app lives for the whole worker: poe.ninja prices an earlier test
+    // routed would be this one's until its own are in (the essence outlines
+    // flake). Here, not in boot(): a test may write its own prices before it.
+    await fakeApp.clearMarket()
     const overlay = new Overlay(page, fakeApp, testInfo)
     await use(overlay)
     const unmocked = fakeApp.unmockedRequests()
