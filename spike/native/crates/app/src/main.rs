@@ -1,0 +1,2 @@
+mod platform;
+fn main() {}
