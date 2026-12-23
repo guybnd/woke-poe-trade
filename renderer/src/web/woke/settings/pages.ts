@@ -3,7 +3,7 @@
 // it holds so search can find them without rendering every page.
 import { defineAsyncComponent, shallowReactive, type Component } from 'vue'
 import { CURRENCY_ICONS, MECHANIC_ICONS } from '../ui/game-icons'
-import { MODULES } from '../modules'
+import { MODULES, isModuleAllowed } from '../modules'
 import { CREDIT_NAMES } from './credits'
 import type { Game } from '../game-profile'
 
@@ -421,6 +421,9 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
 ])
 
 export const PAGE_BY_ID = shallowReactive(new Map(PAGES.map(p => [p.id, p])))
+
+/** False for a page whose tools the current game doesn't have (Essence scan in PoE 2). */
+export const pageInGame = (page: SettingsPage): boolean => !page.modules?.length || page.modules.some(isModuleAllowed)
 
 /** The setting labels search offers on a page, in this game. */
 export const labelsOf = (page: SettingsPage, game: Game): string[] =>

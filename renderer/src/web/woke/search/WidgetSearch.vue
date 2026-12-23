@@ -217,7 +217,7 @@ import { MODULES, isModuleOn, isWidgetTypeOn } from '../modules'
 import { pressedKeys, sortKeys, isHotkeyTail, isModifierCode } from '../loot-filter/hotkey-match'
 import { whenIdle } from '../shared/perf'
 import { nudgeUiSize, uiSize } from '../ui/ui-size'
-import { PAGES } from '../settings/pages'
+import { PAGES, pageInGame } from '../settings/pages'
 import { settingsHits } from './settings-index'
 import { runUpdateCheck } from '../settings/update-check'
 import { ICON_TOOL_NAMES, iconFor, parseWidgetTitle } from '../tab-bar/tools'
@@ -823,7 +823,7 @@ function commandEntries (): ActionEntry[] {
 }
 
 function settingEntries (q: string): ActionEntry[] {
-  return settingsHits(PAGES, q, isPoe2Data() ? 'poe2' : 'poe1').map(hit => ({
+  return settingsHits(PAGES.filter(pageInGame), q, isPoe2Data() ? 'poe2' : 'poe1').map(hit => ({
     kind: 'setting' as const,
     id: hit.id,
     name: hit.name,

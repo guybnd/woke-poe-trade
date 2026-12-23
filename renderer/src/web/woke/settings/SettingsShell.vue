@@ -101,7 +101,7 @@ import { allowsCopies } from '../tab-bar/tools'
 import { hotkeyFields, hotkeyUses } from './hotkey-fields'
 import { mergeConfigs, placedHere } from './merge-live'
 import { keepAdopted, onBasePatch } from './live-list'
-import { PAGES, PAGE_BY_ID, labelsOf, pageByName, pageForWidgetType } from './pages'
+import { PAGES, PAGE_BY_ID, labelsOf, pageByName, pageForWidgetType, pageInGame } from './pages'
 import type { SettingsPage } from './pages'
 import ModulePage from './ModulePage.vue'
 import { followPointer } from '../ui/pointer-drag'
@@ -316,7 +316,7 @@ const dynamicPages = computed<SettingsPage[]>(() => (clone.value?.widgets ?? [])
     find: ['Stopwatch']
   })))
 
-const allPages = computed(() => [...PAGES, ...dynamicPages.value])
+const allPages = computed(() => [...PAGES.filter(pageInGame), ...dynamicPages.value])
 const current = computed(() => allPages.value.find(p => p.id === pageId.value) ?? PAGES[0])
 const currentWidgetId = computed(() => pageId.value.startsWith('widget:') ? Number(pageId.value.slice(7)) : undefined)
 
