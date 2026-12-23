@@ -185,7 +185,7 @@ export function carryMods (mods: ItemMod[], pool: ModPool, cannotRoll: readonly 
     // An essence's own mod: kept where an essence gives it on this base too.
     const next = all.find(x => same(x) && x.tier === m.mod!.tier) ?? all.find(same) ??
       (pool.essences.some(e => sidesOf(e).some(gen => same({ gen, text: e.text }))) ? m.mod : undefined)
-    if (next) keep.push({ ...m, mod: next }); else gone.push(m)
+    if (next) keep.push({ ...m, mod: next, ...(next === m.mod ? {} : { tier: next.tier }) }); else gone.push(m)
   }
   return { keep, gone }
 }
