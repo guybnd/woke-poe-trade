@@ -189,7 +189,8 @@ describe('PoE 2', () => {
       expect(runesFor(item.itemClass).length, cls).toBeGreaterThan(20)
       const rare: SimItem = { ...item, rarity: 'rare', corrupted: false, mods: [] }
       expect(outcomeOf(rare, pool, a2('bone:preserved-rib')).why, cls).toBeUndefined()
-      expect(outcomeOf({ ...rare, corrupted: true, enchant: '25% increased Block chance' }, pool, a2('sacrifice-kopec')).why, cls).toBeUndefined()
+      const vaaled: SimItem = { ...rare, corrupted: true, enchant: '25% increased Block chance' }
+      expect(outcomeOf(vaaled, pool, a2('sacrifice-kopec')).why, cls).toBeUndefined()
       expect(upgradeOf(special2, '(10-15)% increased Block chance', item.itemClass), cls).toBe('(20-30)% increased Block chance')
     }
   })
