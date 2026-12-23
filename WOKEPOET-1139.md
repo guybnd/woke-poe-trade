@@ -1,7 +1,7 @@
 ---
 id: WOKEPOET-1139
 title: 'Bug hunt 23 Dec: whole app, everything since 13 Dec'
-status: In Progress
+status: Ready
 priority: High
 effort: None
 assignee: unassigned
@@ -24,6 +24,31 @@ history:
     date: '2026-12-23T02:27:04.879Z'
     selfAttested: true
     id: c-2026-12-23t02-27-04-879z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T05:28:10.356Z'
+    comment: Updated implementation link.
+    id: a-2026-12-23t05-28-10-356z
+  - type: comment
+    user: Agent
+    comment: >-
+      Whole-app bug hunt shipped in three PRs:
+      https://github.com/guybnd/woke-poe-trade/pull/1845 (sure bugs, both
+      games), https://github.com/guybnd/woke-poe-trade/pull/1854 (installed
+      1.330.46 apps searched hand-added "reduced" mods with the wrong sign on
+      1845's data) and https://github.com/guybnd/woke-poe-trade/pull/1860 (Guy's
+      ten picks, all A, and the leftovers). Nothing was checked in the real
+      game; open points are listed in PR 1860.
+    date: '2026-12-23T05:28:12.075Z'
+    completionComment: true
+    id: c-2026-12-23t05-28-12-075z
+  - type: status_change
+    from: In Progress
+    to: Ready
+    user: Agent
+    date: '2026-12-23T05:28:12.076Z'
+implementationLink: 'https://github.com/guybnd/woke-poe-trade/pull/1860'
+needsAction: null
 ---
 Guy picked this on the Big tasks page (https://claude.ai/artifact/TxbQDTY7pmn886HBkoxGkH, section 1).
 
