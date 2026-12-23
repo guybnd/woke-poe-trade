@@ -237,13 +237,3 @@ export function finishGuess (candidates: Candidate[], scores: number[], cells: {
     (rival == null || best.score - rival.score >= SURE_MARGIN)
   return { ranked: ranked.map(({ name, score }) => ({ name, score: Math.round(score * 1000) / 1000 })), sure }
 }
-
-/**
- * Ranks the candidates against the square around the mouse, in one go.
- * @param shot BGRA pixels of the square.
- * @param cellPx A normal inventory cell's size in the square's pixels.
- */
-export function rankByArt (shot: Rgba, cellPx: number, candidates: Candidate[], cells: { w: number, h: number } = { w: 1, h: 1 }): ArtGuess {
-  const prepared = prepareShot(shot, cellPx, cellPxFor(cells.w, cells.h))
-  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)), cells)
-}

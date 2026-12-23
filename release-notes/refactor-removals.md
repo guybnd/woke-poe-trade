@@ -1,0 +1,1 @@
+- PoE 2 loot filter: the switches under PoB builds › Filter work again (your uniques, your rare bases, hide other weapons while levelling), and Ctrl+Space says which filter step shows or hides an item.

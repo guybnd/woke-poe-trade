@@ -27,11 +27,6 @@ function dropFractured (filters: ItemFilters, stats: FilterOrGroup[]) {
   return { fractured, fracRows: before }
 }
 
-/** True while a magic or rare item's chip holds it as a white base search. */
-export function isWhiteRoute (filters: ItemFilters): boolean {
-  return held.has(toRaw(filters))
-}
-
 export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[]) {
   if (!filters.rarity) return
   const from = rarityStep(filters.rarity)

@@ -82,11 +82,6 @@ export function toSmall (chaos: number, exalt = exaltChaos.value): number {
   return exalt ? chaos / exalt : chaos
 }
 
-/** An amount typed in the small unit back in chaos, as it's saved. */
-export function fromSmall (n: number, exalt = exaltChaos.value): number {
-  return exalt ? n * exalt : n
-}
-
 /** What follows a small-unit number written tight: "40c", or "40 ex" in PoE 2. */
 export function smallSuffix (exalt = exaltChaos.value): string {
   return exalt ? ' ex' : 'c'

@@ -149,7 +149,7 @@ import {
   allFolders, claimRegexFolders, setPointsAt, takePointsAt, dropDraft, isDirty, saveDraft, setDraft, strategyBack, takeDrafts, workingTree, cleanFolder, emptyStrategy, regexFolderOf, isStrategyCode,
   strategyMatches, useAtlasData, retryAtlasData, atlasDataState
 } from './widget'
-import { isUnder } from './list-order'
+import { isUnder } from '../shared/saved-tree'
 import { useWidgetVisible } from '../shared/visible-clock'
 import { parseGuideText } from './guide'
 import { usePriceIndex } from '../market/price-index'

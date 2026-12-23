@@ -274,7 +274,7 @@ By hand, once the league is out (one Event Horizon ticket each):
 
 - [ ] Item tooltips: in `renderer/`, after the patch is out, `npm run gem-tips` and `npm run base-tips` (gems, currency, cards, tattoos and bases, read from the game's own files), then `npm run tip-data -- <League>` once poe.ninja lists the league's uniques.
 - [ ] Passive tree: `npm run tree-data -- "<PoB folder>/TreeData/<version>/tree.lua"` in `renderer/`, once Path of Building has the tree.
-- [ ] Spare copies, used only when a download fails: `npm run spare-tree` in `renderer/` after the passive tree and once GGG's atlas export has the league (a test fails until the passive tree's art is in), and `npm run spare-filter2` now and then for PoE 2's filter.
+- [ ] Spare copies, used only when a download fails: `npm run spare-tree` in `renderer/` after the passive tree and once GGG's atlas export has the league (a test fails until the passive tree's art is in).
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.
 - [ ] Gem vendors (`renderer/src/web/woke/pob-builds/gem-sources.json`) when the league adds gems.

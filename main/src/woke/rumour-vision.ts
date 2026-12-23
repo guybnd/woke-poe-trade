@@ -271,15 +271,6 @@ export function readRumourLines (img: ImageData, g: RumourPanelGeometry, readLin
   }
 }
 
-// The panel on the image, its button's text checked, with each rumour line read.
-export function readRumourPanel (img: ImageData, readLine: (l: LineImage) => string, refH = img.height): RumourPanelReading | null {
-  for (const g of findRumourPanels(img, refH)) {
-    const read = readRumourLines(img, g, readLine)
-    if (read) return read
-  }
-  return null
-}
-
 // A charted island's tooltip (hovering a node on the Uncharted Waters map):
 // the map's name, then "Biome: …", then its blue mods. Once charted, the
 // rumour's wording is gone, but the map's name says which rumour it was
@@ -318,15 +309,6 @@ function bands (y0: number, y1: number, x0: number, x1: number, min: number, gap
     else out.push([y, y])
   }
   return out
-}
-
-function inkExtent (x0: number, x1: number, y0: number, y1: number, test: (x: number, y: number) => boolean): Rect | null {
-  let lx = x1
-  let rx = x0 - 1
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x < x1; x++) if (test(x, y)) { if (x < lx) lx = x; if (x > rx) rx = x }
-  }
-  return rx < lx ? null : { x: lx, y: y0, width: rx - lx + 1, height: y1 - y0 + 1 }
 }
 
 // The widest stretch of columns holding `test` ink, gaps up to `gap` bridged.

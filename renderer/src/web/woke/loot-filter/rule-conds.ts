@@ -1,6 +1,6 @@
 // The Alt+F card's "why": a rule's conditions, each with a tick, a cross or a
-// "?" for what the item's copy can't tell. Game-neutral: PoE 1's card
-// (SampleCard.vue) and PoE 2's (poe2/Loot2Card.vue) list them the same way.
+// "?" for what the item's copy can't tell. Both games'
+// (SampleCard.vue).
 import { conditionWords } from './ladder'
 import { formatCondition } from './parse'
 import type { FilterCondition } from './parse'

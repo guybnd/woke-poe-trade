@@ -3,12 +3,6 @@
 // with those passives missing until PoB 2 opens it and updates it.
 import type { PobTreeSpec } from '../widget'
 
-// "0_5" -> 0.5, "1.0.0 preview" -> 1; null when unsaid.
-export function treeVersionNumber (v: string | undefined): number | null {
-  const m = /^(\d+)[._](\d+)/.exec(v ?? '')
-  return m ? Number(m[1]) + Number(m[2]) / (m[2].length > 1 ? 100 : 10) : null
-}
-
 // [major, minor] compared as numbers, so "0_10" is newer than "0_5".
 function versionParts (v: string | undefined): [number, number] | null {
   const m = /^(\d+)[._](\d+)/.exec(v ?? '')

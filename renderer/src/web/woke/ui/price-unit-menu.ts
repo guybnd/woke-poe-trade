@@ -4,7 +4,7 @@
 import { AppConfig, saveConfig, saveConfigQuietly } from '@/web/Config'
 import { activeGame } from '../game'
 import { coinSrc } from './coins'
-import { menuState, offerMenuEntries, refreshMenu, setPriceMenu, type MenuEntry } from './layer'
+import { menuState, refreshMenu, setPriceMenu, type MenuEntry } from './layer'
 import { priceUnitOptions, setPriceUnitFor } from './price-unit'
 import { priceUnit, setSmallUnitPick, type PriceUnit } from './small-unit'
 
@@ -47,8 +47,3 @@ export function priceUnitEntries (): MenuEntry[] {
 }
 
 setPriceMenu(priceUnitEntries)
-
-/** A right-click that offers the switch (WPrice goes through layer.ts). */
-export function offerPriceUnit (e: MouseEvent): void {
-  offerMenuEntries(e, priceUnitEntries)
-}

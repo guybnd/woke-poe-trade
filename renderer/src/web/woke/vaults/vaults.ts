@@ -99,16 +99,6 @@ export function typicalPick (v: Vault, price: PriceOf): number | null {
   return ev
 }
 
-// The best-priced reward, rare or not.
-export function topReward (v: Vault, price: PriceOf): { reward: VaultReward, chaos: number } | null {
-  let best: { reward: VaultReward, chaos: number } | null = null
-  for (const reward of v.rewards) {
-    const chaos = rewardPrice(reward, price)
-    if (chaos != null && (!best || chaos > best.chaos)) best = { reward, chaos }
-  }
-  return best
-}
-
 // "The Maven", "Sirus, Awakener of Worlds", "Uber Sirus" -> "maven", "sirus".
 function bossKey (name: string): string {
   return name.replace(/^Uber (?!Elder$)/, '').replace(/^The /, '').replace(/,.*$/, '').trim().toLowerCase()

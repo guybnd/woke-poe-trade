@@ -172,14 +172,6 @@ export function doubtLabel (d: NinjaDoubt): string {
   return 'doubtful'
 }
 
-export function doubtTitle (d: NinjaDoubt): string {
-  if (d.kind === 'thin') return d.vol != null ? 'Thin market: little traded on poe.ninja, so one listing can set this price.' : `Thin market: poe.ninja had no price on ${d.gaps} of the last 7 days, so one listing can set this price.`
-  if (d.kind === 'spike') return 'A sudden step from its usual price that hasn\'t held 3 days yet: often a few fake listings.'
-  if (d.kind === 'one-day') return 'poe.ninja priced it today and on none of the days before.'
-  if (d.kind === 'estimate') return 'Not a poe.ninja price yet: a stand-in for a new league\'s first days.'
-  return 'This price may not be real.'
-}
-
 // A 64x18 line through the week's prices, as SVG points.
 export function sparkPoints (week: readonly number[], w = 64, h = 18): string {
   if (week.length < 2) return ''

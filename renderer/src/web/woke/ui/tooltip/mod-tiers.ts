@@ -221,59 +221,6 @@ export function essenceOnlyLines (data: TierData, key: string, mods: string[]): 
   return mods.map(m => wordings.size > 0 && wordings.has(valuesOf(m).template))
 }
 
-// whole: the line is the mod's only line (not one half of a hybrid).
-interface Entry { template: string, ranges: Array<[number, number]>, family: string, gen: number, level: number, whole: boolean }
-
-const prepared = new WeakMap<TierData, Map<string, Map<string, Entry[]>>>()
-
-// Per class: every mod line by its template, with the mods that have that
-// line (a two-line mod is listed under both of its lines).
-function linesFor (data: TierData, key: string): Map<string, Entry[]> | null {
-  let byClass = prepared.get(data)
-  if (!byClass) { byClass = new Map(); prepared.set(data, byClass) }
-  const hit = byClass.get(key)
-  if (hit) return hit
-  // Plain mods only, as tiersOfMods reads them.
-  const rows = data.classes[key]
-  if (!rows) return null
-  const out = new Map<string, Entry[]>()
-  for (const [t, family, gen, level] of rows) {
-    const lines = data.texts[t].split('\n')
-    lines.forEach((text) => {
-      const { template, ranges } = rangesOf(text)
-      const list = out.get(template) ?? []
-      list.push({ template, ranges: ranges.map(([a, b]) => [Math.abs(a), Math.abs(b)].sort((x, y) => x - y) as [number, number]), family, gen, level, whole: lines.length === 1 })
-      out.set(template, list)
-    })
-  }
-  byClass.set(key, out)
-  return out
-}
-
-// A mod line's tier among the mods of its family that roll the same line on
-// this class: 1 is the highest level.
-export function tierOfLine (data: TierData, key: string, line: string): ModTier | null {
-  const lines = linesFor(data, key)
-  if (!lines) return null
-  const { template, values } = valuesOf(line)
-  const options = lines.get(template) ?? []
-  if (!options.length) return null
-  const fits = options.filter(e => e.ranges.length === values.length && e.ranges.every(([a, b], i) => values[i] >= a && values[i] <= b))
-  if (!fits.length) return null
-  // A line a plain mod rolls reads as that mod before one half of a hybrid;
-  // two tiers can share a value at their edge, and the higher reads truer.
-  const hit = fits.sort((a, b) => Number(b.whole) - Number(a.whole) || plainFirst(a, b) || b.level - a.level)[0]
-  const family = options.filter(e => e.family === hit.family && e.gen === hit.gen)
-  const tier = 1 + new Set(family.filter(e => e.level > hit.level).map(e => e.level)).size
-  const rolls = hit.ranges.map(([a, b], i) => b > a ? (values[i] - a) / (b - a) : null).filter((r): r is number => r != null)
-  return {
-    tier,
-    roll: rolls.length ? Math.round(rolls.reduce((s, r) => s + r, 0) / rolls.length * 100) : null,
-    ranges: hit.ranges,
-    gen: hit.gen === 1 ? 'prefix' : 'suffix'
-  }
-}
-
 export interface LadderStep {
   tier: number
   // A pair's ("Adds # to #") are the averages of its two ranges, the number
@@ -313,7 +260,7 @@ export function lineLadder (data: TierData, key: string, template: string, value
     const steps: LadderStep[] = []
     let mine = 0
     family.forEach((e, i) => {
-      // Two mods at one level share a tier, as tierOfLine counts them.
+      // Two mods at one level share a tier, as tiersOfMods counts them.
       if (i > 0 && family[i - 1].level === e.level) return
       const { ranges } = lineOf(e)!
       steps.push({
@@ -338,10 +285,4 @@ export function lineLadder (data: TierData, key: string, template: string, value
     first ??= ladder
   }
   return first
-}
-
-/** Every tier of a one-number mod line on this class, best first, and which of
- *  them the value sits in. Only plain mods (not one half of a hybrid). */
-export function tierLadder (data: TierData, key: string, template: string, value: number, gen: 'prefix' | 'suffix' | undefined): { steps: LadderStep[], mine: number } | null {
-  return lineLadder(data, key, template, [value], gen)
 }

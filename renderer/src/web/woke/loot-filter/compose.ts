@@ -244,7 +244,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Build rules go in first, so edits to them (restyles) apply on top.
   let buildCount = 0
   if (input) {
-    // PoE 2: gems drop uncut and sockets have no colours (build-rules2.ts).
+    // PoE 2: gems drop uncut and sockets have no colours (build-rules.ts).
     const blocks = poe2
       ? buildRuleBlocks({ ...input, gems: [], linkColours: [] }, { ...cfg.buildRules, gems: false, links: false }, POE2_BUILD_RULES)
       : buildRuleBlocks(input, cfg.buildRules)

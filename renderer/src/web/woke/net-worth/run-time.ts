@@ -62,8 +62,3 @@ export function timeOrKept (read: RunTime | null, kept: Record<PlayState, number
   const readPlay = read ? played(read.ms) : 0
   return readPlay === 0 || (stopped && played(kept) > readPlay) ? { ms: kept, fights: read?.fights ?? 0, maps: read?.maps ?? 0 } : read
 }
-
-// Boss fights only (0 without Client.txt).
-export async function fightsIn (startAt: number, now: number): Promise<number> {
-  return (await runTimeIn(startAt, now).catch(() => null))?.fights ?? 0
-}

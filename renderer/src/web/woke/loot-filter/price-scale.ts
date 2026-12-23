@@ -11,19 +11,6 @@ export function scaleOf (starts: readonly number[]): PriceScale {
   return { lo: s0 / 8, hi: Math.max(top * 4, s0 * 2) }
 }
 
-// Where a price sits, 0 to 100.
-export function xOf (sc: PriceScale, v: number): number {
-  if (!(v > sc.lo)) return 0
-  if (v >= sc.hi) return 100
-  return Math.log(v / sc.lo) / Math.log(sc.hi / sc.lo) * 100
-}
-
-// The price at a spot, the other way round.
-export function vOf (sc: PriceScale, x: number): number {
-  const t = Math.min(100, Math.max(0, x)) / 100
-  return sc.lo * (sc.hi / sc.lo) ** t
-}
-
 export interface RulerSeg {
   key: number
   a: number
@@ -45,14 +32,6 @@ export interface RulerSeg {
   tagAttrs?: Record<string, unknown>
   nameAttrs?: Record<string, unknown>
   stretchAttrs?: Record<string, unknown>
-}
-
-// The steps' segments: Faint (under Small), then Small to Tink, each from its
-// start to the next one's.
-export function segsOf (sc: PriceScale, starts: readonly number[], name: (s: number) => string, css: (s: number) => Record<string, string>): RulerSeg[] {
-  const out: RulerSeg[] = [{ key: 0, a: 0, b: xOf(sc, starts[0]), name: name(0), css: css(0) }]
-  for (let s = 1; s <= 5; s++) out.push({ key: s, a: xOf(sc, starts[s - 1]), b: s < 5 ? xOf(sc, starts[s]) : 100, name: name(s), css: css(s) })
-  return out
 }
 
 // The rulers as tiles (Guy 2026-11-30: "buggy as hell" at Uber plus, steps

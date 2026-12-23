@@ -70,16 +70,6 @@ export function cacheCovers (box: CacheBox | null, v: View, width: number, heigh
   return Math.abs(dx) <= pad && Math.abs(dy) <= pad && box.w >= width + 2 * pad && box.h >= height + 2 * pad
 }
 
-// Whether the cache, scaled to view `v`, still fills the whole panel (and
-// was drawn at this pixel ratio).
-export function scaledCovers (box: CacheBox, v: View, width: number, height: number, px: number): boolean {
-  if (box.px !== px) return false
-  const s = v.zoom / box.zoom
-  const x = v.ox - box.ox * s
-  const y = v.oy - box.oy * s
-  return x <= 0 && y <= 0 && x + box.w * s >= width && y + box.h * s >= height
-}
-
 export interface DrawState {
   box: CacheBox | null
   // The cache shows what the tree shows now.
