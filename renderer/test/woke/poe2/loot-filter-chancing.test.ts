@@ -115,14 +115,12 @@ describe('chancing bases (PoE 2, real data)', () => {
       edits: [],
       buildRules: { ...DEFAULT_BUILD_RULES },
       build: null,
-      moves: [],
       safetyNet: { on: false, minChaos: 20 },
-      prices: { lookup: null, loot: null, safety: null, breakdown: null, chance: chanceBases(l, own.bases!().keys()), divine },
+      prices: { lookup: null, loot: null, safety: null, chance: chanceBases(l, own.bases!().keys()), divine },
       dustList: null,
       heldBack: () => false,
       stackHeld: () => false,
       own,
-      ownBase: true,
       game: 'poe2',
       gameNames: d => keepGameNames(d, NAMES)
     })

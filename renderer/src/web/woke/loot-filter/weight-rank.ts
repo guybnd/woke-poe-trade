@@ -3,8 +3,7 @@ import { EXTRA_MAX } from './weight-settings'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import type { ItemFacts } from './item-facts'
-import { RANK_KEYS, baseRanks, filterBases, ilvlSteps } from './weights'
-import type { FilterDoc } from './parse'
+import { baseRanks, filterBases, ilvlSteps } from './weights'
 import type { BaseRow, RankKey, WeightItem } from './weights'
 import { pastedRare } from './weight-samples'
 
@@ -21,8 +20,7 @@ export function weightRow (store: LootFilterStore, config: LootFilterWidget, fac
 
 // One rank list (Guy's pick, 2026-11-28): a move on Loot filter › Base ranks
 // sets the base's rank on Equipment › Rare gear too. Exotic bases keep
-// theirs (Base ranks' Exotic lane is NeverSink's own rules), and Never only
-// hides on the Drop tiers table.
+// theirs, and Never has no rank there.
 export function moveWeightRanks (store: LootFilterStore, config: LootFilterWidget, bases: readonly string[], lane: string) {
   const to = lane === 'none' ? 'r0' : lane
   const doc = store.doc.value
@@ -64,8 +62,6 @@ function writeExtra (config: LootFilterWidget, names: readonly string[], to: (no
   w.extra = next.size ? Object.fromEntries(next) : undefined
 }
 
-export const rankStep = (r: RankKey, dir: 1 | -1): RankKey | null => RANK_KEYS[RANK_KEYS.indexOf(r) + dir] ?? null
-
 // Valuable exotic bases (Guy, 2026-11-28): Base ranks splits its Exotic lane
 // into the ones worth about a divine or more (rank x1: NeverSink's top two
 // exotic tiers, which it sets from trade prices) and the rest (x2). A move
@@ -74,7 +70,7 @@ export const rankStep = (r: RankKey, dir: 1 | -1): RankKey | null => RANK_KEYS[R
 export type ExoticLane = 'exotichi' | 'exotic'
 export const isExoticLane = (lane: string): lane is ExoticLane => lane === 'exotichi' || lane === 'exotic'
 
-export function valuableExotics (doc: FilterDoc, own: Record<string, RankKey>, exotics: Iterable<string>): Set<string> {
+export function valuableExotics (own: Record<string, RankKey>, exotics: Iterable<string>): Set<string> {
   const top = new Set(baseRanks().x1)
   return new Set([...exotics].filter(b => (own[b] ?? (top.has(b) ? 'x1' : 'x2')) === 'x1'))
 }

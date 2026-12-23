@@ -1,6 +1,6 @@
 // The Loot tab's rows and the filter file they stand for, built from the same
 // frozen prices, for tests that hold one against the other. Both games: PoE 1
-// on our own skeleton or the reference filter's text, PoE 2 on its own.
+// and PoE 2, each on its own skeleton.
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import type { ComposeInput } from '@/web/woke/loot-filter/compose'
@@ -19,13 +19,12 @@ import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { loadGameData } from './game-data'
-import { neverSink } from './neversink'
 import { fixedPrices } from './drop-corpus'
 import { useFilterPrices } from './fixed-prices-mock'
 import { NAMES, poe2Prices, poe2, setupPoe2Filter, teardownPoe2Filter } from './poe2/poe2-filter'
 import { keepGameNames } from '@/web/woke/loot-filter/poe2/filter-names'
 
-export const BASES = ['poe1', 'poe1-ref', 'poe2'] as const
+export const BASES = ['poe1', 'poe2'] as const
 export type Base = typeof BASES[number]
 export const LEVEL_TEXT = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT'] as const
 
@@ -62,7 +61,7 @@ export function rowsCase (base: Base, { level = 3, items = {}, tweak, hold }: Ro
   presets.weights.on = true
   presets.currency.items = items
   tweak?.(presets.currency)
-  const p1 = two ? null : useFilterPrices(() => 'max')
+  const p1 = two ? null : useFilterPrices()
   const p2 = two ? poe2Prices() : null
   const league = two ? 'Test' : p1!.currentLeague.value
   const input = {
@@ -71,9 +70,8 @@ export function rowsCase (base: Base, { level = 3, items = {}, tweak, hold }: Ro
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: two ? { lookup: p2!.lookup, loot: p2!.loot, safety: null, breakdown: null } : { lookup: p1!.lookup.value, loot: p1!.lootLookup.value, safety: p1!.safety.value, breakdown: null, pricedTypes: p1!.pricedTypes.value },
+    prices: two ? { lookup: p2!.lookup, loot: p2!.loot, safety: null } : { lookup: p1!.lookup.value, loot: p1!.lootLookup.value, safety: p1!.safety.value, pricedTypes: p1!.pricedTypes.value },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
@@ -81,17 +79,16 @@ export function rowsCase (base: Base, { level = 3, items = {}, tweak, hold }: Ro
     cards: cardFacts.value,
     gems: two ? null : gemLinesOf(p1!.items.value),
     clusterPrices: two ? null : clusterPrices.value!.prices,
-    ownBase: base !== 'poe1-ref',
     ...(hold !== undefined ? { stepHold: { hold, league, now: 1_800_000_000_000, review: false } } : {}),
     ...(two ? { game: 'poe2', gameNames: (d: Parameters<typeof keepGameNames>[0]) => keepGameNames(d, NAMES) } : {})
   } as unknown as ComposeInput
-  const out = composeFilter(base === 'poe1-ref' ? neverSink(LEVEL_TEXT[level]) : `#TYPE: ${LEVEL_TEXT[level]}`, input)
+  const out = composeFilter(`#TYPE: ${LEVEL_TEXT[level]}`, input)
   const config = reactive({ presets: input.presets, safetyNet: input.safetyNet }) as unknown as LootFilterWidget
   const store = {
     doc: shallowRef(out.doc),
-    prices: { lootLookup: shallowRef(two ? p2!.loot : p1!.lootLookup.value), items: shallowRef(two ? [] : p1!.items.value), currentLeague: ref(league), doubt: () => false, breakdown: shallowRef(null) },
+    prices: { lootLookup: shallowRef(two ? p2!.loot : p1!.lootLookup.value), items: shallowRef(two ? [] : p1!.items.value), currentLeague: ref(league), doubt: () => false, breakdown: shallowRef(two ? null : p1!.breakdown.value) },
     stepHold: shallowRef(out.stepHold ?? null),
     liveCurrency: computed(() => config.presets.currency)
   } as unknown as LootFilterStore
-  return { out, store, config }
+  return { out, store, config, input }
 }

@@ -7,7 +7,6 @@ import fs from 'fs'
 import path from 'path'
 import { computed, shallowRef } from 'vue'
 import * as economy from '@/web/woke/loot-filter/economy'
-import type { UniqueRule } from '@/web/woke/loot-filter/economy'
 import * as random from '@/web/woke/loot-filter/random-drops'
 import { uniquesOnBase } from '@/web/woke/shared/uniques-on-base'
 import { fixedPrices } from './drop-corpus'
@@ -19,12 +18,12 @@ const tiers = tips('unique-drop-tiers')
 const onBase = random.randomDropsOnBase(drops)
 const boss = random.bossDrop(drops)
 
-export const useFilterPrices = (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) => ({
-  lookup: computed(() => economy.priceLookup(p.items, onBase, rule())),
+export const useFilterPrices = (notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) => ({
+  lookup: computed(() => economy.priceLookup(p.items, onBase)),
   lootLookup: computed(() => economy.dropLookup(p.items, onBase, tiers, new Set(notAvg()), uniquesOnBase, boss, new Set(bossIn()))),
   safety: computed(() => economy.safetyLookup(p.items, onBase)),
-  pricedTypes: computed(() => new Set(p.items.map(i => i.type))),
   breakdown: computed(() => economy.priceBreakdown(p.items, uniquesOnBase)),
+  pricedTypes: computed(() => new Set(p.items.map(i => i.type))),
   items: computed(() => p.items),
   currentLeague: shallowRef(p.league),
   // Fresh, as a new install's are: the store's "prices too old" never kicks in.

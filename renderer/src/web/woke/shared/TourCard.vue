@@ -47,7 +47,7 @@ const props = defineProps<{
   replay?: boolean
   // A gold ring round what the card is about, the rest shaded.
   spot?: boolean
-  // Starts only once the first step is on screen (the Alt+F card with no rule path is no place for it).
+  // Starts only once the first step is on screen (an Alt+F card with nothing to say is no place for it).
   needFirst?: boolean
 }>()
 const emit = defineEmits<{ (e: 'shown' | 'end'): void }>()

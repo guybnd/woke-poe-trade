@@ -1,8 +1,7 @@
 // Window keys: Esc closes Settings, and the loot filter editor's Ctrl + Z /
 // Ctrl + Y step its changes back and forth while it's up.
-import fs from 'fs'
-import path from 'path'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, tempDir } from './harness'
+import { lootFilter } from './loot-filter-kit'
 
 test('Esc closes Settings', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true })
@@ -38,28 +37,25 @@ for (const game of ['poe1', 'poe2'] as const) {
 }
 
 test('loot filter: Ctrl + Z and Ctrl + Y step a change back and forth', async ({ overlay, fakeApp }) => {
-  const folder = tempDir('woke-filters-')
-  fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(folder, 'NeverSink.filter'))
-  await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(tempDir('woke-filters-')), presets: { currency: { on: true } } }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
   await overlay.pressHotkey('Alt + Shift + F')
   const page = overlay.page
-  await page.getByRole('tab', { name: 'Rules' }).click()
-  await page.getByRole('button', { name: /Tier 1/ }).first().click()
-  const slider = page.locator('input[type="range"][min="18"]').first()
-  const start = await slider.inputValue()
-  await slider.fill('20')
-  await slider.dispatchEvent('change')
+  await page.locator('[data-loot-class="gold"]').click()
+  const small = page.locator('[data-gold-ruler]').getByRole('switch', { name: 'Gold: Show Small' })
+  const shown = async (on: boolean) => { await expect(small).toHaveAttribute('aria-checked', String(on)) }
+  await shown(true)
+  await small.click()
+  await shown(false)
   await page.waitForTimeout(700)
-  await page.getByRole('tab', { name: 'Rules' }).click()
   await page.keyboard.press('Control+z')
-  await expect(slider).toHaveValue(start)
+  await shown(true)
   await page.keyboard.press('Control+Shift+z')
-  await expect(slider).toHaveValue('20')
+  await shown(false)
   await page.keyboard.press('Control+z')
-  await expect(slider).toHaveValue(start)
+  await shown(true)
   await page.keyboard.press('Control+y')
-  await expect(slider).toHaveValue('20')
+  await shown(false)
 
   // The window's ? lists its keys.
   await page.getByRole('img', { name: /Keys and mouse in this window/ }).first().hover()

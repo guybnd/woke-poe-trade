@@ -10,7 +10,9 @@
       </button>
     </nav>
     <WeightsTab v-if="sel === 'rares'" :store="store" :config="config" :class="$style.main" @open-ranks="sel = 'ranks'" />
-    <GearTab v-else-if="sel === 'ranks'" :store="store" :config="config" view="ranks" :class="$style.main" data-equip-ranks @open-rule="r => emit('open-rule', r)" />
+    <div v-else-if="sel === 'ranks'" :class="[$style.main, $style.ranks]" class="w-scroll" data-w-switches data-equip-ranks>
+      <BaseRanks :store="store" :config="config" />
+    </div>
     <FlasksTab v-else :key="sel" :store="store" :config="config" :set="sel" :class="$style.main" />
   </div>
 </template>
@@ -20,13 +22,12 @@ import { computed, ref, watch } from 'vue'
 import WeightsTab from './WeightsTab.vue'
 import { isPoe2Loot } from './loot-game'
 import { WIcon } from '../ui'
-import GearTab from './GearTab.vue'
+import BaseRanks from './BaseRanks.vue'
 import FlasksTab from './FlasksTab.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget, focus?: string | null }>()
-const emit = defineEmits<{ 'open-rule': [r: { type: string, tier: string | null, base?: string }] }>()
 // Base ranks (Guy's pick, 2026-11-28): one place to rank a base, here while
 // Equipment shows; the Base ranks top tab otherwise.
 type ClassId = 'rares' | 'ranks' | 'flasks' | 'tinctures' | 'charms' | 'lifemana'
@@ -65,4 +66,6 @@ const movedText = computed(() => { const n = Object.keys(props.config.presets.ge
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .state { font-size: var(--w-fs-xs); color: var(--w-dim); }
 .main { flex: 1 1 auto; min-width: 0; }
+.ranks { max-height: min(40rem, calc(76vh / var(--w-ui-scale, 1))); min-height: 0; padding: 8px var(--w-pad) 12px; display: flex; flex-direction: column; gap: 8px; }
+:global([data-w-sized]) .ranks { max-height: none; }
 </style>

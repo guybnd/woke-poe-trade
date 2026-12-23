@@ -9,7 +9,6 @@ import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { loadGameData } from '../helpers/game-data'
-import { neverSink } from '../helpers/neversink'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 
@@ -53,15 +52,6 @@ async function fromGitHub (level = 1) {
   return { store, config }
 }
 
-// NeverSink's text as a filter file: what the safety net and profiles work on.
-async function fromFile () {
-  host.files.set('NeverSink.filter', neverSink('1-REGULAR'))
-  const config = widget({ sourceName: 'NeverSink.filter' })
-  const store = useLootFilter(() => config)
-  await store.load()
-  return { store, config }
-}
-
 describe('strictness switches that can\'t save (L3)', () => {
   it('a key press that can\'t save goes back, says why, and can be tried again', async () => {
     const { store, config } = await fromGitHub()
@@ -92,19 +82,19 @@ describe('strictness switches that can\'t save (L3)', () => {
 })
 
 describe('the safety net without prices', () => {
-  const netStacks = (store: Awaited<ReturnType<typeof fromFile>>['store']) =>
+  const netStacks = (store: Awaited<ReturnType<typeof fromGitHub>>['store']) =>
     store.doc.value!.blocks.filter(b => b.type === SAFETY_RULE_TYPE && b.tier?.startsWith('stacks'))
 
   async function withRemembered (line: number) {
-    const { store, config } = await fromFile()
-    config.safetyNet = { on: true, minChaos: 20, last: { plain: [], unique: [], line, stacks: { 10: ['Orb of Alchemy', 'Chaos Orb'] } } }
+    const { store, config } = await fromGitHub()
+    config.safetyNet = { on: true, minChaos: 20, last: { plain: [], unique: [], line, stacks: { 10: ['Whispering Essence of Greed', 'Whispering Essence of Hatred'] } } }
     await store.load()
     return { store, config }
   }
 
   it('keeps remembered stacks at the line they were worked out for (L8)', async () => {
     const { store } = await withRemembered(20)
-    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Orb of Alchemy', 'Chaos Orb'])
+    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Whispering Essence of Greed', 'Whispering Essence of Hatred'])
   })
 
   it('drops remembered stacks once the line is raised (L8)', async () => {
@@ -116,9 +106,9 @@ describe('the safety net without prices', () => {
 
   it('leaves out a remembered stack you said isn\'t for you (L8)', async () => {
     const { store, config } = await withRemembered(20)
-    config.netDismissed = { 'currency|Chaos Orb': Date.now() }
+    config.netDismissed = { 'currency|Whispering Essence of Hatred': Date.now() }
     await store.load()
-    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Orb of Alchemy'])
+    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Whispering Essence of Greed'])
   })
 
   it('the drop sound volume preset turns the net\'s sound down too (M5)', async () => {
@@ -134,12 +124,12 @@ describe('filter profiles', () => {
   it('switching keeps your unsaved changes in the one you leave, then saves and loads the other in its own file', async () => {
     const { normalizeLootFilterWidget } = await import('@/web/woke/loot-filter/widget')
     const { addProfile } = await import('@/web/woke/loot-filter/profiles')
-    const { store, config } = await fromFile()
+    const { store, config } = await fromGitHub()
     normalizeLootFilterWidget(config)
     await store.save()
     const boss = addProfile(config, 'Bossing', 'copy')
     // A change on the first profile, not saved yet.
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1', visibility: 'Hide' } as never)
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' } as never)
     const edited = config.edits.length
     const before = host.writes.length
     expect(await store.switchProfile(boss.id)).toBe(true)
@@ -246,7 +236,8 @@ describe('the Loot tab opened for the first time after a save', () => {
     await nextTick()
     expect(await store.save()).toBeTruthy()
     expect(store.dirty.value).toBe(false)
-    store.goToStep(1)
+    store.undoStep()
+    while (store.timeline.value.at > 1) store.undoStep()
     expect((config.presets.currency.catMode as Record<string, unknown>).rcmig).toBeUndefined()
     expect(config.presets.currency.mapFrom).toBe(1)
     expect(store.dirty.value).toBe(true)

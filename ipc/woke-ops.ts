@@ -186,7 +186,7 @@ export interface WokeOps {
 
   // Loot filter files and sounds
   'filter-list': Op<FilterDir, { dir: string, files: Json[] }>
-  'filter-read': Op<FilterDir & { name: string, online?: boolean }, { text: string, mtime: number }>
+  'filter-read': Op<FilterDir & { name: string }, { text: string, mtime: number }>
   'filter-write': Op<FilterDir & { name: string, text: string }, { path: string, created: boolean }>
   // The running game can't list this file yet; listed: it can now.
   'filter-unlisted': Op<FilterDir & { name: string, listed?: boolean }, { unlisted: boolean }>

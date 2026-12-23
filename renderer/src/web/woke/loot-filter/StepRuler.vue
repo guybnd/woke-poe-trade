@@ -18,9 +18,9 @@
     </LootRuler>
     <!-- A step's settings: a popover under its tag (Guy's pick A, 2026-11-30). -->
     <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? shownRaw(vals[open - 1]) : undefined" :built-in="open && builtIn ? shownIn(builtIn[open - 1], vals[open - 1]) : undefined" :built-in-name="builtInName ?? 'Built-in'"
-      :unit="gold ? 'gold' : lootUnit(open ? vals[open - 1] : undefined)" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
+      :unit="gold ? 'gold' : lootUnit(open ? vals[open - 1] : undefined)" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
       :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
-      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, fromShownNum(n, vals[open! - 1]))" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
+      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, fromShownNum(n, vals[open! - 1]))" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" />
   </div>
 </template>
 
@@ -68,9 +68,8 @@ const props = defineProps<{
   // and what that is called ("Built-in", "All loot's").
   builtIn?: number[]
   builtInName?: string
-  // A section's ruler: its price bias, and the popover edits its icon colours.
+  // A section's ruler: its price bias.
   bias?: number
-  ownCat?: boolean
   // Other sections, for the popover's samples.
   others?: string[]
   // Faint shows at the Strictness now.
@@ -79,7 +78,7 @@ const props = defineProps<{
 // Prices come back as shown (after Strictness); the tab turns them into yours.
 // `strictness`: back to Strictness's line for this ruler (a step you turned on, off again).
 // The popover's: `look` a step's loudness (null: back to built-in), `bias`
-// the section's, `faint` Faint's switch, `catIcon` the section's icon colours.
+// the section's, `faint` Faint's switch.
 const emit = defineEmits<{
   set: [step: number, chaos: number]
   toggle: [step: number]
@@ -88,7 +87,6 @@ const emit = defineEmits<{
   look: [step: CStep, p: StylePatch | null]
   bias: [n: number]
   faint: [p: Partial<CurrencySettings['faint']>]
-  catIcon: [p: { shape?: string, color?: string }]
 }>()
 const StepPopover = defineAsyncComponent(() => import('./StepPopover.vue'))
 // The open popover's step, and the tag it hangs under.

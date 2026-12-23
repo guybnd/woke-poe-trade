@@ -341,10 +341,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('loot-filter'),
-    description: 'Edit the NeverSink rule for an item you hover.',
+    description: 'Your own filter, and the rule for an item you hover.',
     modules: ['loot-filter'],
     widgets: ['woke-loot-filter'],
-    find: ['Save mode', 'Reload filter via chat', 'Area level']
+    find: ['Reload filter via chat', 'Area level']
   },
   {
     id: 'regex-library',

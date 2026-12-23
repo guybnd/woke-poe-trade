@@ -1,12 +1,9 @@
 // The mouse wheel steps number boxes without clicking into them first: price
-// check's roll boxes (min and max), a loot filter number, and boxes with a
-// wheel of their own still step once a notch, never twice. Over a box the
-// wheel doesn't scroll the panel behind it.
+// check's roll boxes (min and max), and boxes with a wheel of their own still
+// step once a notch, never twice. Over a box the wheel doesn't scroll the
+// panel behind it. (The loot filter's: loot-filter-wheel.spec.ts.)
 import type { Locator, Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir, pressSearch } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -95,33 +92,4 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   const before = Number(await tile.inputValue())
   await wheel(overlay.page, tile, -1)
   await expect(tile).toHaveValue(String(before - 1))
-})
-
-test('loot filter: the wheel steps a rule\'s number box without a click', async ({ overlay, fakeApp }) => {
-  const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'),
-    zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
-  await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }] })
-  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
-  await overlay.pressHotkey('Alt + Shift + F')
-  const page = overlay.page
-  await watchScroll(page)
-  await page.getByRole('tab', { name: 'Rules' }).click()
-  await page.getByPlaceholder('Filter groups').fill('cluster')
-  await page.getByText('Jewels › Cluster', { exact: true }).click()
-
-  const box = page.getByRole('spinbutton', { name: 'High large: highest passives', exact: true })
-  await expect(box).toHaveValue('8')
-
-  // A scroll that drifts onto the box carries on: the box doesn't take it.
-  await page.locator('[data-tiers="highlarge"]').getByText('Large Cluster Jewel').hover()
-  await page.mouse.wheel(0, 100)
-  await box.hover()
-  await page.mouse.wheel(0, 100)
-  await expect(box).toHaveValue('8')
-  expect(await page.evaluate(() => (window as any).__wheelStopped)).toBe(false)
-  await page.waitForTimeout(600)
-  await wheel(page, box, -1)
-  await expect(page.getByRole('spinbutton', { name: 'High large: highest passives', exact: true })).toHaveValue('7')
-  expect(await page.evaluate(() => (window as any).__wheelStopped)).toBe(true)
 })

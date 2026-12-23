@@ -632,7 +632,7 @@ test('poe2: why a rare base shows, from Alt+F', async ({ overlay, fakeApp }) => 
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [LOOT] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem(['Item Class: Rings', 'Rarity: Rare', 'Sapphire Ring', '--------', 'Requires: Level 12', '--------', 'Item Level: 82', '--------', 'Unidentified'].join('\n'), 'Alt + F')
-  await expect(overlay.page.locator('[data-score-card]')).toBeVisible(SLOW)
+  await expect(overlay.page.locator('[data-altf-card]')).toBeVisible(SLOW)
   await overlay.page.waitForTimeout(1500)
   await away(overlay)
   await overlay.snap('poe2 score card')

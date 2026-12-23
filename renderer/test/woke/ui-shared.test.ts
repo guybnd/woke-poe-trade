@@ -157,7 +157,7 @@ describe('search and no match (WSearchField, WNoMatch)', () => {
   it('has one look: no funnel in filter boxes, no hand-made no-match lines', () => {
     expect(offenders(/<WField[^>]*icon="fas fa-filter"/)).toEqual([])
     // Finders' small dropdowns (an item picker, Valdo's pickers) say it in one dim line under the box.
-    const finders = ['ui/WNoMatch.vue', 'loot-filter/AddItemField.vue', 'loot-filter/ItemSearchField.vue', 'valdo/ValdoStrip.vue']
+    const finders = ['ui/WNoMatch.vue', 'loot-filter/ItemSearchField.vue', 'valdo/ValdoStrip.vue']
     expect(offenders(/Nothing matches "\{\{|No \w+ matches? "\{\{|>No mods match\.<|>Nothing matches\.<|>No tag matches\.</, finders)).toEqual([])
   })
 

@@ -1,46 +1,16 @@
-// Presets the Loot tab covers (Guy's pick, 2026-11-28: migrate them). While
-// the Loot tab's rules are in the filter, the maps side of these presets
-// is the Loot tab's: maps-only ones stop, the rest keep working while
-// levelling (area level under 68), so they never fight the Loot tab.
+// Presets from before the Loot tab (Guy's pick, 2026-11-28: migrate them).
+// While the Loot tab's rules are in the filter, maps are its business: a
+// preset that works everywhere keeps to levelling (area level under 68).
 import type { Presets } from './presets'
 import { PRESET_TYPE } from './preset-rules'
 import type { FilterDoc } from './parse'
-import { recipeStep } from './loot-recipes'
 import { LINE_MAX, LINE_MIN } from './currency-settings'
-import type { CStep } from './currency-settings'
 import { inOrderOf, markOf, withMark } from './timeline'
 import { normalizeWeights } from './weight-settings'
 
-// What each covered preset is now, on the Loot tab (Presets tab's note).
-export const LOOT_COVERS: ReadonlyArray<{ key: keyof Presets, now: string, equipment?: true }> = [
-  { key: 'cheapCurrency', now: 'Loot › the line (Strictness and each step)' },
-  { key: 'cheapSplinters', now: 'Loot › Currency and Fragments' },
-  { key: 'cheapCards', now: 'Loot › Divination cards' },
-  { key: 'cheapUniques', now: 'Loot › Uniques' },
-  { key: 'lowMaps', now: 'Loot › Maps (the tier slider)' },
-  { key: 'hideRgb', now: 'Loot › Recipes (R-G-B linked)' },
-  { key: 'sixSockets', now: 'Loot › Recipes (6 sockets)' },
-  { key: 'vendorQuality', now: 'Loot › Recipes (20% quality gems and flasks)' }
-]
-
-const OFF_IN_MAPS = ['cheapCurrency', 'cheapSplinters', 'cheapUniques', 'lowMaps', 'hideRgb']
-
-// The presets as compose should use them. `loot`: the Loot tab's rules are
-// in. (Hide flasks keeps working with Equipment on: Equipment › Flasks
-// scores utility flasks only, and its rules come first anyway.)
-// `rgb`: the R-G-B recipe's step as it applies (its price's, unless picked).
-export function lootPresets (p: Presets, loot: boolean, rgb: CStep = recipeStep(p.currency, 'rgb')): Presets {
-  if (!loot) return p
-  const out = { ...p } as Record<string, unknown>
-  for (const k of OFF_IN_MAPS) out[k] = { ...(p[k as keyof Presets] as object), on: false }
-  // R-G-B at 0 on Recipes: NeverSink's chromatic rules stop in maps.
-  out.hideRgb = { on: rgb === 0 }
-  return out as unknown as Presets
-}
-
-// The levelling side of the covered presets that work everywhere (cheap
-// cards, 6 sockets, the vendor quality rules): only under area level 68.
-const LEVELLING = /^(cheapcards|sixsockets|vendorflasks|vendorgems)/
+// The levelling side of the presets that work everywhere (6 sockets, vendor
+// flasks): only under area level 68.
+const LEVELLING = /^(sixsockets|vendorflasks)/
 export function levellingOnly (doc: FilterDoc) {
   for (const b of doc.blocks) {
     if (b.type !== PRESET_TYPE || !LEVELLING.test(b.tier ?? '')) continue

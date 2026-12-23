@@ -135,7 +135,7 @@ const areaOptions = computed(() => {
 const compareOptions = computed(() => {
   const list = [
     { value: 'off', label: 'No comparison' },
-    { value: 'untouched', label: props.config.ownBase ? 'vs our base, no rules on it' : 'vs NeverSink as it came' }
+    { value: 'untouched', label: 'vs our base, no rules on it' }
   ]
   const ns = props.config.neversink
   if (levelsOn(props.config)) {
@@ -330,17 +330,9 @@ async function play (id: string, volume: number) {
 }
 
 function dropMenu (e: MouseEvent, d: ShownDrop) {
-  const base = d.drop.facts.baseType
-  const canOwn = Boolean(base && d.type && d.tier && !d.type.startsWith('woke->'))
-  const own = (visibility: 'Show' | 'Hide', text: string) => () => {
-    const undo = props.store.editWithUndo({ kind: 'item', type: d.type!, tier: d.tier!, base: base!, visibility, patch: {}, anchor: d.anchor, pin: visibility === 'Show' })
-    toast(text, { anchor: props.anchor, undo })
-  }
   openMenu(e, [
     ...(d.type ? [{ label: `Open ${ruleName(d)}`, icon: 'fas fa-external-link-alt', action: () => clickDrop(d) }] : []),
-    ...(d.look.sound && canPreview(d.look.sound.id) ? [{ label: `Play ${soundLabel(d.look.sound.id)}`, icon: 'fas fa-play', action: () => { play(d.look.sound!.id, d.look.sound!.volume) } }] : []),
-    ...(canOwn && d.visibility === 'Hide' ? [{ label: `Always show ${base}`, icon: 'fas fa-eye', action: own('Show', `${base} now shows`) }] : []),
-    ...(canOwn && d.visibility !== 'Hide' ? [{ label: `Hide ${base}`, icon: 'fas fa-eye-slash', action: own('Hide', `${base} is hidden`) }] : [])
+    ...(d.look.sound && canPreview(d.look.sound.id) ? [{ label: `Play ${soundLabel(d.look.sound.id)}`, icon: 'fas fa-play', action: () => { play(d.look.sound!.id, d.look.sound!.volume) } }] : [])
   ])
 }
 </script>
@@ -388,7 +380,7 @@ function dropMenu (e: MouseEvent, d: ShownDrop) {
     linear-gradient(160deg, #24221d, #191814 60%, #1f1d18);
 }
 .lvNote { font-size: var(--w-fs-xs); color: #b8d48a; }
-.lvBadge { position: absolute; top: -6px; right: -6px; font-size: 0.7em; font-style: normal; pointer-events: none; }
+.lvBadge { position: absolute; top: -6px; right: -6px; font-size: max(0.7em, 11px); font-style: normal; pointer-events: none; }
 .drop {
   position: absolute;
   /* Flex, so no line box makes it taller than the label it was laid out for. */

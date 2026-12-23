@@ -12,7 +12,7 @@
 - Boss, league and recipe uniques are left out: a Chance Orb can't make them.
 - Runemastered and Runeforged bases are left out: they only come as uniques.
 - Untick a base to leave it out; tick one under the line to add it.
-- Replaces NeverSink's fixed chancing list. Without prices, NeverSink's list stays." />
+- Without prices, no chancing rules are written." />
     </div>
     <div v-if="c.on" class="w-faint text-xs" data-chancing-note>{{ note }}</div>
     <ul v-if="c.on && above.length" :class="$style.list" data-chancing-list>

@@ -2,8 +2,7 @@
   <!-- Under the Jewels page's Abyss and Jewels folds (Guy's Jewels A + U1,
        2026-11-28): the unique jewels, read only (the Uniques page owns them,
        so two settings never fight over one jewel). Cluster jewels are a
-       section of their own above, folded by size (WOKEPOET-726); NeverSink's
-       cluster price rules stay on the Rules tab's Cluster page. -->
+       section of their own above, folded by size (WOKEPOET-726). -->
   <div :class="$style.wrap" data-loot-jewels>
     <div v-if="uniques.length" :class="$style.cat" data-loot-unique-jewels>
       <div :class="$style.head" role="button" tabindex="0" :aria-expanded="open" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open">

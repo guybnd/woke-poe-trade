@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import type { Presets } from '@/web/woke/loot-filter/presets'
-import { ALL_PARTS, mergeParts, partCounts, partOfKey } from '@/web/woke/loot-filter/share-parts'
+import { ALL_PARTS, mergeParts, partOfKey } from '@/web/woke/loot-filter/share-parts'
 import { decodeChanges, encodeChanges } from '@/web/woke/loot-filter/share'
 
 const CATS: Record<string, string> = { 'Divine Orb': 'orbs', 'The Doctor': 'carduniq' }
@@ -91,18 +91,19 @@ describe('share parts', () => {
     expect(mergeParts(defaultPresets(), mine(), ALL_PARTS, catOf)).toEqual(mergeParts(mine(), mine(), [], catOf))
   })
 
-  it('counts what each page has set', () => {
-    const n = partCounts(mine(), catOf, 2)
-    expect(n.cards).toBe(3)
-    expect(n.maps).toBe(1)
-    expect(n.presets).toBe(1)
-    expect(n.changes).toBe(2)
-    expect(n.jewels).toBe(0)
-    expect(partCounts(defaultPresets(), catOf).loot).toBe(0)
+  it('a code of the whole filter puts all of it in another profile, and nothing of the old one stays', async () => {
+    // As ShareBox.vue sends it.
+    const code = await encodeChanges({ edits: [], rules: [], presets: mergeParts(defaultPresets(), mine(), ALL_PARTS, () => undefined), name: 'Mine' })
+    const s = await decodeChanges(code)
+    expect(s.parts).toBeUndefined()
+    const theirs = defaultPresets()
+    theirs.currency.items = { 'Mirror of Kalandra': { step: 1 } }
+    theirs.currency.bias = { essences: 150 }
+    expect(mergeParts(theirs, s.presets, ALL_PARTS, () => undefined)).toEqual(mergeParts(defaultPresets(), mine(), ALL_PARTS, catOf))
   })
 
-  it('a code keeps its parts and name, and an old code means all of it', async () => {
-    const code = await encodeChanges({ edits: [], rules: [], presets: defaultPresets(), locks: [], parts: ['cards', 'bogus' as never], name: 'Juicer\n"x' })
+  it('an older code keeps its parts and name, and a code without parts is all of it', async () => {
+    const code = await encodeChanges({ edits: [], rules: [], presets: defaultPresets(), parts: ['cards', 'bogus' as never], name: 'Juicer\n"x' })
     const back = await decodeChanges(code)
     expect(back.parts).toEqual(['cards'])
     expect(back.name).toBe('Juicer x')
@@ -110,7 +111,7 @@ describe('share parts', () => {
     expect(old.parts).toBeUndefined()
     const p = defaultPresets()
     p.currency.items = { 'The Doctor': { min: 2 } }
-    const withCats = await decodeChanges(await encodeChanges({ edits: [], rules: [], presets: p, locks: [], itemCats: { 'The Doctor': 'carduniq', 'Not There': 'orbs', 'Bad': 'X"' } }))
+    const withCats = await decodeChanges(await encodeChanges({ edits: [], rules: [], presets: p, itemCats: { 'The Doctor': 'carduniq', 'Not There': 'orbs', 'Bad': 'X"' } }))
     expect(withCats.itemCats).toEqual({ 'The Doctor': 'carduniq' })
   })
 })

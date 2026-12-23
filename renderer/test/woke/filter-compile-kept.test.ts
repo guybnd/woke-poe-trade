@@ -47,15 +47,13 @@ function input (): ComposeInput {
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: priceLookup(priceItems, random, 'max'), safety: safetyLookup(priceItems, random), breakdown: null, loot: dropLookup(priceItems, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(priceItems.map(i => i.type)) },
+    prices: { lookup: priceLookup(priceItems, random), safety: safetyLookup(priceItems, random), loot: dropLookup(priceItems, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(priceItems.map(i => i.type)) },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     gems: gemLinesOf(priceItems),
-    own: ownTables.value,
-    ownBase: true
+    own: ownTables.value
   } as ComposeInput
 }
 
@@ -84,7 +82,7 @@ describe('the Loot tab compiles kept between rebuilds', () => {
   it('hands out a copy each time, kept apart from what later steps change', () => {
     const cfg = defaultCurrency()
     const doc = parseFilterCopy(ownBaseText(LEVEL))
-    const items = currencyItems(doc, priceLookup(priceItems, randomDropsOnBase(drops), 'max'), {}, null, null, ownTables.value)
+    const items = currencyItems(doc, priceLookup(priceItems, randomDropsOnBase(drops)), {}, null, null, ownTables.value)
     forgetCompiled()
     const a = compileCurrencyKept(cfg, items)
     const b = compileCurrencyKept(cfg, items)

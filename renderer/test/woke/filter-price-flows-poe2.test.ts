@@ -16,8 +16,7 @@ import type { NetList } from '@/web/woke/loot-filter/safety'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { activeGame } from '@/web/woke/game'
-import { ECONOMY_GROUPS, applyPriceMoves, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
-import type { PriceLookup, PriceMove } from '@/web/woke/loot-filter/economy'
+import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
@@ -56,25 +55,7 @@ const P = {
 }
 
 const OUTPUT = 'NeverSink (woke).filter'
-const SOURCE = [
-  'Show # $type->divination $tier->t1',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "House of Mirrors" "The Doctor"',
-  '\tSetFontSize 45',
-  '',
-  'Show # $type->divination $tier->t2',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "The Hermit" "The Lover"',
-  '\tSetFontSize 40',
-  '',
-  'Hide # $type->divination $tier->t3',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "Rain of Chaos" "The Carrion Crow"',
-  ''
-].join('\n')
-
 const prices = (list: Record<string, number>): PriceLookup => (_, base) => list[base] != null ? { chaos: list[base], thin: false } : null
-const VALUABLE = prices({ 'House of Mirrors': 1000, 'The Doctor': 900, 'The Hermit': 50, 'The Lover': 40, 'Rain of Chaos': 300, 'The Carrion Crow': 0.01 })
 
 let host: FakeHost
 import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
@@ -115,8 +96,7 @@ function widget (over: Partial<LootFilterWidget> = {}): LootFilterWidget {
 }
 
 async function opened (over: Partial<LootFilterWidget> = {}) {
-  host.files.set('NeverSink.filter', SOURCE)
-  const config = widget({ sourceName: 'NeverSink.filter', ...over })
+  const config = widget({ ownBase: true, sourceName: OUTPUT, ...over })
   const store = make(() => config)
   await store.listFiles()
   await store.load()

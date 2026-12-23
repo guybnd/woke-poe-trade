@@ -17,7 +17,7 @@ import type { Presets } from './presets'
 import { gameWeaponClasses } from './build-rules'
 import { isPoe2Loot } from './loot-game'
 import { allGearBases, baseInfo } from './gear-bases'
-import { lvConds, lvGate, lvLast } from './levelling'
+import { lvConds, lvLast } from './levelling'
 import { baseRankTable } from './base-ranks'
 import { LEVEL_NAMES } from './strictness'
 
@@ -66,9 +66,6 @@ export function clearLvDefences (c: Mode) {
 }
 
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
-const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Wands']
-// This game's one-handed weapon classes (a shield goes with them).
-export const oneHandedClasses = (): string[] => isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED
 // Off-hands while levelling (Guy 2026-12-12: "we should also be able to set
 // offhands"): one chip per kind, kept by your weapons unless picked by hand.
 // PoE 1: shields with a one-hander, quivers with a bow. PoE 2: shields and
@@ -434,23 +431,4 @@ export function questlikeBlocks (): FilterBlock[] {
     a('SetFontSize', 45), a('SetTextColor', ...QUEST_RGB, 255), a('SetBorderColor', ...QUEST_RGB, 255), a('SetBackgroundColor', 20, 20, 0, 255),
     a('PlayAlertSound', 3, 300), a('PlayEffect', 'Green'), a('MinimapIcon', 0, 'Green', 'Moon')
   ])]
-}
-
-// NeverSink's own levelling sections, which the rules above replace (M5,
-// milestone 707). Its last layers (hide every known item, show the unknown)
-// stay. With the Loot rules from the hideout, they keep acts 1 to 8.
-const NS_LEVELLING = new Set(['Hide outdated leveling flasks', 'Leveling - Utility Flasks and Tinctures', 'Leveling - Life, Mana, Hybrid', 'Leveling - Rules', 'Leveling - Useful magic and normal items'])
-const NS_LAST_LAYERS = /^(Hide All known|Show All unknown)/i
-export function retireNeverSinkLevelling (doc: { blocks: FilterBlock[] }, cfg: CurrencySettings): number {
-  if (!lvConds(cfg)) return 0
-  const fromHideout = lvGate(cfg) === 1
-  let n = 0
-  for (const b of doc.blocks) {
-    if (b.added || b.disabled || !NS_LEVELLING.has(b.section.replace(/^\[\[\d+\]\]\s*/, '')) || NS_LAST_LAYERS.test(b.subsection)) continue
-    if (fromHideout) b.conditions = [...b.conditions, cond('AreaLevel', '<', [60])]
-    else b.disabled = true
-    b.dirty = true
-    n++
-  }
-  return n
 }

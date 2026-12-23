@@ -26,7 +26,6 @@ const DYNAMIC: Record<string, string> = {
   'session-story/MapHistory.vue tip($event, readTip(line.read))': 'one sentence: the stash read\'s time and change',
   'session-story/NightCard.vue tip($event, partTitle(p))': 'a map name, clock and deaths',
   'session-story/NightCard.vue tip($event, tileTip(t))': 'a tile\'s one line: the profit\'s source, the Per hour line, OUT_TIPS',
-  'loot-filter/SafetyNetControl.vue :text="info"': 'passes the info its page gives (PricesTab): a lead line and bullets',
   'map-mods/PlannerSide.vue :text="info"': 'passes the info its planner gives (MapPlanner tokenInfo): what the stash text can hold'
 }
 
