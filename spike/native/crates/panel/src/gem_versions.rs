@@ -141,7 +141,7 @@ impl Panel {
         let price = |c: Option<f64>| coined_or_none(&rates, c, 11.5, 16., poe2);
         let small = |t: String| div().text_size(XS).text_color(FAINT).child(t);
         let line = |a: AnyElement, b: String, p: AnyElement, d: AnyElement| div().flex().items_center()
-            .child(div().flex_1().min_w_0().px(px(4.)).py(px(2.)).child(a)).child(div().w(px(48.)).flex_none().text_right().px(px(4.)).num(SM).child(b))
+            .child(div().flex_1().min_w_0().px(px(4.)).py(px(2.)).child(a)).child(div().w(px(50.)).flex_none().whitespace_nowrap().text_right().px(px(4.)).num(SM).child(b))
             .child(div().w(px(52.)).flex_none().flex().justify_end().px(px(4.)).child(p)).child(div().w(px(60.)).flex_none().whitespace_nowrap().text_right().px(px(4.)).num(SM).child(d));
         let delta = |d: f64| div().text_color(tone(d)).child(signed(&rates, d)).into_any_element();
         let word = |t: &'static str| div().child(t).into_any_element();
