@@ -5,6 +5,7 @@
 //     and for uniques their mod lines, the ones they share lined up.
 // Plain functions over the saved prices and a unique's lines.
 import { changeSince } from '../search'
+import { withoutRunicBases } from '../../shared/price-row'
 import type { PriceItem } from '../../market/types'
 import type { Lookup, LookupContext, LookupRow, LookupTableRow } from './types'
 
@@ -78,9 +79,10 @@ export function lineUp (a: readonly string[], b: readonly string[]): Array<[stri
 // A unique poe.ninja prices by version (Mageblood's flasks) reads as the range
 // its result row shows, not as its cheapest version.
 function priceSpan (ctx: LookupContext, name: string): { chaos: number | null, high?: number } {
-  const all = ctx.items.filter(i => i.name === name && i.chaos > 0 && !i.held).map(i => i.chaos)
+  const all = withoutRunicBases(ctx.items.filter(i => i.name === name && i.chaos > 0 && !i.held)).map(i => i.chaos)
+  if (!all.length) return { chaos: ctx.price(name) }
   const [low, high] = [Math.min(...all), Math.max(...all)]
-  return all.length > 1 && high > low ? { chaos: low, high } : { chaos: ctx.price(name) }
+  return high > low ? { chaos: low, high } : { chaos: low }
 }
 
 export function compareLookup (factsOf: (name: string) => CompareFacts | null, namesOf: (typed: string) => string | null): Lookup {

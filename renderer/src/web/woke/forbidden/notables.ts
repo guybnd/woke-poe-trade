@@ -5,6 +5,7 @@
 // both jewels must name the same notable; the notable comes from the jewels'
 // class (any of its three ascendancies, plus one notable that only these
 // jewels give); each jewel is Limited to 1, so a build has one pair.
+import { statLines } from '../shared/stat-lines'
 import { ASCENDANCY_CLASS } from '../pob-builds/ascendancy'
 import type { ClassName } from '../pob-builds/ascendancy'
 
@@ -112,7 +113,7 @@ export function forbiddenNotables (stats: Iterable<StatLike>, tree: (id: number)
       node,
       cls,
       group: t.asc ? (ASC_SHOWN[t.asc] ?? t.asc) : ONLY_HERE,
-      stats: t.stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean),
+      stats: t.stats.flatMap(statLines),
       flameStat: h.flame,
       fleshStat: h.flesh
     })

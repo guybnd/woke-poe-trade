@@ -7,7 +7,7 @@ export function statLines (stat: string): string[] {
   const out: string[] = []
   for (const line of stat.split('\n').map(l => l.trim()).filter(Boolean)) {
     const last = out.at(-1)
-    if (last != null && (/^[a-z]/.test(line) || /^Recently\b/.test(line) || CARRIES_ON.test(last))) out[out.length - 1] = `${last} ${line}`
+    if (last != null && !line.startsWith('•') && (/^[a-z]/.test(line) || /^Recently\b/.test(line) || CARRIES_ON.test(last))) out[out.length - 1] = `${last} ${line}`
     else out.push(line)
   }
   return out

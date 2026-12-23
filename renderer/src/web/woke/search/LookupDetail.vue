@@ -21,7 +21,7 @@
           <WIcon v-if="row.item || hasItems(section)" :src="row.item ? rowIcon(row.item.name) : undefined" />
           <span class="w-trunc" :class="row.dim ? 'w-dim' : undefined">{{ row.label }}</span>
         </span>
-        <span v-if="row.note" class="w-dim w-num" :class="$style.note" :title="wordy(row) ? row.note : undefined">{{ row.note }}</span>
+        <span v-if="row.note" class="w-dim w-num" :class="$style.note" :title="wordy(row) ? row.note : undefined" :data-tip-now="wordy(row) ? '' : undefined">{{ row.note }}</span>
         <span v-if="row.chaos !== undefined && row.high != null && row.high !== row.chaos" :class="$style.range"><WPrice :chaos="row.chaos" :divine="divine" /> to <WPrice :chaos="row.high" :divine="divine" /></span>
         <WPrice v-else-if="row.chaos !== undefined" :bulk="!!row.bulk" :chaos="row.chaos" :divine="divine" />
         <span v-else-if="row.value" :class="[$style.value, row.dim ? 'w-dim' : undefined]">{{ row.value }}</span>

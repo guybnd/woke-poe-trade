@@ -1,5 +1,6 @@
 // Reads a build's tags, scores Megalomaniac's notables against them and
 // writes the trade search. No app imports: the tests load it on its own.
+import { statLines } from '../shared/stat-lines'
 import { TAGS, TAG_BY_ID, MINION_LINE, DEFENCE_LINE, MOVEMENT_GEM } from './tags'
 import type { TagDef } from './tags'
 
@@ -29,7 +30,7 @@ export interface Notable { name: string, stats: string[] }
 export function notablePool (named: Record<string, { stats: string[], key?: number }> | null | undefined): Notable[] {
   return Object.entries(named ?? {})
     .filter(([, n]) => !n.key)
-    .map(([name, n]) => ({ name, stats: n.stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean) }))
+    .map(([name, n]) => ({ name, stats: n.stats.flatMap(statLines) }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 

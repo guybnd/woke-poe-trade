@@ -63,6 +63,11 @@ describe('arrangeSections', () => {
     // Items the words start still come first, and so do ones found by a mod.
     expect(first('the ledge', [], [price('The Ledger')])!.name).toBe('The Ledger')
     expect(first('the ledge', [], [price('Goldrim')])!.name).toBe('Goldrim')
+    // PoE 2's items come as cards too: the map typed in full goes ahead of them.
+    const order = (query: string, cards: string[][]) => arrangeSections<E>(query, { answer: [], items: [], cards: cards.map((names, i) => ({ label: `${i}`, entries: names.map(price) })), tools: [], rest: [], web: [] }).map(s => s.entries[0].name)
+    expect(order('hive', [['Heatshiver', "Taryn's Shiver"], ['Hive']])).toEqual(['Hive', 'Heatshiver'])
+    expect(order('blood mage', [['Mageblood'], ['Blood Mage']])).toEqual(['Blood Mage', 'Mageblood'])
+    expect(order('prism weave', [['Prismweave'], ['Prism Weave']])).toEqual(['Prismweave', 'Prism Weave'])
   })
   it('leaves out empty groups', () => {
     expect(arrangeSections<E>('x', { answer: [], items: [{ label: 'Prices', entries: [] }], cards: [], tools: [], rest: [], web: [] })).toEqual([])

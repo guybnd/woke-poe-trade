@@ -24,6 +24,7 @@ describe('statLines', () => {
   it('keeps two stats apart', () => {
     expect(statLines('Removes all mana\n10% more maximum Life\nSkills Cost Life instead of Mana')).toEqual(['Removes all mana', '10% more maximum Life', 'Skills Cost Life instead of Mana'])
     expect(statLines('Auras from your Skills can only affect you\nAura Skills have 1% more Aura Effect')).toHaveLength(2)
+    expect(statLines('Storm and Plant Spells:\n• deal 50% more damage\n• cost 50% less\n• have 75% less duration')).toHaveLength(4)
     expect(statLines('Every 10 seconds:\nTake 50% less Damage from Hits for 5 seconds')).toHaveLength(2)
   })
   it('no line of either tree starts mid-sentence', () => {
