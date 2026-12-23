@@ -220,7 +220,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     // The key works over the game, the strip shows only with the overlay open.
     const note = overlay.page.getByText('Toolkit panels hidden')
     const pressOverGame = async () => {
-      await overlay.pressHotkey(overlay.config.overlayKey)
+      overlay.app.focusGame(true)
       await expect(strip).toBeHidden()
       await overlay.pressHotkey('Alt + H')
     }
