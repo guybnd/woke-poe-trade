@@ -8,7 +8,7 @@ assignee: unassigned
 tags:
   - ci
 createdBy: Agent
-updatedBy: User
+updatedBy: Agent
 history:
   - type: activity
     user: Agent
@@ -82,22 +82,35 @@ history:
       put off. Close the ticket, or install the runner now?": check if still
       relevant
     id: a-2026-12-23t08-39-28-331z
+  - type: activity
+    user: Agent
+    date: '2026-12-23T08:42:39.821Z'
+    comment: >-
+      Asked the user: Close the CI speed-up ticket and remove the unused
+      PC-runner code once PR 1867 lands?
+    id: a-2026-12-23t08-42-39-821z
 swimlane: require-input
 needsAction: null
 promptReraised: 'require-input:In Progress'
-prompt: null
-promptAnswer:
+prompt:
+  kind: decision
   ask: >-
-    The CI speed-up has merged apart from the PC runner, which you put off.
-    Close the ticket, or install the runner now?
-  choice: check if still relevant
-  at: '2026-12-23T08:39:28.331Z'
-  passive: false
-  route: orchestrator
-  message: >-
-    The user answered the prompt on WOKEPOET-815 ("The CI speed-up has merged
-    apart from the PC runner, which you put off. Close the ticket, or install
-    the runner now?"): check if still relevant. Act on it.
+    Close the CI speed-up ticket and remove the unused PC-runner code once PR
+    1867 lands?
+  why: You asked whether the PC runner is still relevant. It isn't.
+  recommendation: 'Close it, and file a small cleanup ticket that runs after PR 1867 merges.'
+  tldr: >-
+    CI jobs now wait a median of 13 s before starting, down from 3.5 min. PR
+    1867 moves Tests onto the Linux devbox, so the gaming PC isn't needed, and a
+    runner on it would break the no-stutter rule.
+  options:
+    - Close + clean up after PR 1867
+    - Just close it
+    - Keep it open
+  raisedBy: orchestrator
+  raisedAt: '2026-12-23T08:42:39.821Z'
+  raisedAtStatus: In Progress
+promptAnswer: null
 ---
 Measured 2026-11-30: ~100 Tests runs in 2 h, jobs wait ~3.5 min median for one of GitHub Free's 20 runners at each of 3 steps; PRs run 3-5 times, ~1.4 of them master merges from release-next-notes.md conflicts. PR open to merge median 24 min.
 

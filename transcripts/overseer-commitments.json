@@ -18,7 +18,9 @@
       "until": "probe",
       "probeId": "W2",
       "probeStartedAt": "2026-12-23T08:39:38.083Z",
-      "createdAt": "2026-12-23T08:39:38.099Z"
+      "createdAt": "2026-12-23T08:39:38.099Z",
+      "closedAt": "2026-12-23T08:42:34.979Z",
+      "closedReason": "Probe report delivered"
     }
   ]
 }
