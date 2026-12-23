@@ -567,7 +567,7 @@ import { usePrice } from '../shared/price'
 import type { CraftWidget } from './widget'
 import type { CraftPress } from './early'
 import { ModPool, loadCraftModFile, sidesOf, template, familyParts, type CraftGame, type CraftMod, type CraftModFile, type EssenceMod, type Gen } from './pool'
-import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, type KindOf } from './item'
+import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, stillFractured, type KindOf } from './item'
 import { upgradeOf, type SpecialData } from './special'
 import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
@@ -792,7 +792,7 @@ function setBase (b: CraftBase) {
   if (!white) return
   const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
   const sameClass = white.itemClass === i.itemClass
-  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
   remember(b.name, i.itemLevel)
   push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
 }
@@ -1222,7 +1222,7 @@ function editMod (how: 'remove' | 'fracture' | 'reroll' | 'max' | 'tier', tier?:
   let note = ''
   if (how === 'remove') { next = null; note = `Removed ${text(m)}` } else if (how === 'fracture') { next = { ...m, fractured: !m.fractured }; note = `${m.fractured ? 'Unfractured' : 'Fractured'} ${text(m)}` } else if (how === 'reroll') { next = { ...m, lines: rerolled(m, Math.random) }; note = `Rerolled ${text(next)}` } else if (how === 'max') { next = { ...m, lines: rerolled(m, () => 0.999999) }; note = `Best roll: ${text(next)}` } else if (tier) { next = rolledMod(tier, Math.random, { fractured: m.fractured, crafted: m.crafted, desecrated: m.desecrated }); note = `Set to T${tier.tier}: ${text(next)}` }
   const mods = next ? i.mods.map(x => x === m ? next! : x) : i.mods.filter(x => x !== m)
-  push({ item: { ...i, mods, fractured: i.fractured || mods.some(x => x.fractured) }, label: 'Edit', note, odds: 'Your change, not a currency' })
+  push({ item: { ...i, mods, fractured: stillFractured(i, mods) }, label: 'Edit', note, odds: 'Your change, not a currency' })
 }
 // An essence-only mod row: pick the essence that adds it, the best one this
 // item takes (a Perfect one on a PoE 2 rare, a lower one on a magic item).
@@ -1497,10 +1497,12 @@ function setRoll (m: ItemMod, j: number, k: number, value: number) {
   if (next === line) return
   const mod: ItemMod = { ...m, lines: m.lines.map((l, x) => x === j ? next : l) }
   const last = steps.value[pos.value]
-  const again = pos.value > 0 && pos.value === steps.value.length - 1 && last.label === 'Roll' && last.rollOf === m.mod && last.rollLine === j
+  // By its place on the item: a unique's mods have no data entry to tell them apart.
+  const at = i.mods.indexOf(m)
+  const again = pos.value > 0 && pos.value === steps.value.length - 1 && last.label === 'Roll' && last.rollAt === at && last.rollLine === j
   const base = again ? steps.value[pos.value - 1].item : i
-  const target = again ? base.mods.find(x => x.mod === m.mod && x.gen === m.gen) ?? m : m
-  const step: Step = { item: { ...i, mods: i.mods.map(x => x === m ? mod : x) }, label: 'Roll', note: `Set ${cleanLine(target.lines[j])} → ${cleanLine(next)}`, odds: 'Your change, not a currency', rollOf: m.mod, rollLine: j }
+  const target = again ? base.mods[at] ?? m : m
+  const step: Step = { item: { ...i, mods: i.mods.map(x => x === m ? mod : x) }, label: 'Roll', note: `Set ${cleanLine(target.lines[j])} → ${cleanLine(next)}`, odds: 'Your change, not a currency', rollAt: at, rollLine: j }
   if (again) steps.value = [...steps.value.slice(0, pos.value), step]
   else push(step)
 }

@@ -42,8 +42,8 @@ export interface Step {
   used?: string
   // Every currency it took, when more than one (an anoint's three oils); spent counts these.
   uses?: string[]
-  // A roll set from the card's bar: which mod and line, so moves in a row are one step.
-  rollOf?: CraftMod | null
+  // A roll set from the card's bar: which mod (its place on the item) and line, so moves in a row are one step.
+  rollAt?: number
   rollLine?: number
 }
 

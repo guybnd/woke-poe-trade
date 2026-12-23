@@ -114,6 +114,11 @@ export function enchantLines (text: string): string[] {
     .map(l => l.replace(/ \(enchant\)$/, ''))
 }
 
+/** Whether the item is still a fractured one with these mods: one of them is, or
+ *  its copy says "Fractured Item" without marking which mod. */
+export const stillFractured = (item: Pick<CraftItem, 'fractured' | 'mods'>, mods: readonly ItemMod[]) =>
+  mods.some(m => m.fractured) || (item.fractured && !item.mods.some(m => m.fractured))
+
 /** An item's kind of gear in the data ("Helmets_str_int"), or null. PoE 2's
  *  is poe2/kind.ts, loaded on demand. */
 export type KindOf = (item: ParsedItem, file: CraftModFile) => string | null
