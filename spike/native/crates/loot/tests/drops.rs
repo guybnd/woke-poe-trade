@@ -25,7 +25,8 @@ struct Filter {
 /// Every item in the text today's app wrote: the same rule decides.
 fn drops(game: Game, name: &str) {
     let d: Drops = golden(&format!("drops-{name}"));
-    let mut texts = each(&format!("compose-fresh-{name}"));
+    let file = format!("compose-fresh-{name}");
+    let mut texts = each(&file);
     let (mut n, mut bad) = (0, Vec::new());
     for f in d.filters {
         let t = texts.next().expect("a text for every filter");
@@ -74,8 +75,9 @@ fn fresh_poe1() {
             let i: In = serde_json::from_value(c.input).unwrap();
             let mut raw = i.config;
             raw["neversink"] = json!({ "level": i.level });
+            let cfg = Config::read(&raw, Game::Poe1);
             let x = Input { prices: Some(&snap), mods: Some(Mods { table: &affixes, seed: None }), ..Input::default() };
-            (c.id, compose::build(&t, &Config::read(&raw, Game::Poe1), &x).text(), c.text)
+            (c.id, compose::build(&t, &cfg, &x).text(), c.text)
         }),
     );
 }
