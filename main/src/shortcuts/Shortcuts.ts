@@ -28,6 +28,10 @@ export class Shortcuts {
   // woke: last key press anywhere, for whenKeysIdle.
   private lastKeyAt = 0
   private rescueWarned = false
+  // woke: the stay-open price check's key leaves Ctrl held at the press, so a second
+  // D isn't a plain D in the game. It's let go as the overlay opens, for plain
+  // clicks and keys there.
+  private ctrlKept = false
 
   private whenKeysIdle (run: () => void, idleMs = 1500, maxWaitMs = 30000) {
     const started = Date.now()
@@ -137,6 +141,15 @@ export class Shortcuts {
       }
     })
 
+    // The check just read, or the last one back after a press on empty space.
+    this.overlay.beforeOpen = () => {
+      if (!this.ctrlKept) return
+      this.ctrlKept = false
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'up')
+    }
+    uIOhook.on('keyup', (e) => {
+      if (e.keycode === UiohookKey.Ctrl || e.keycode === UiohookKey.CtrlRight) this.ctrlKept = false
+    })
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
@@ -238,6 +251,7 @@ export class Shortcuts {
           stashSearch(entry.action.text, this.clipboard, this.overlay)
         } else if (entry.action.type === 'copy-item') {
           const { action } = entry
+          this.ctrlKept = Boolean(entry.keepModKeys && action.focusOverlay && action.target === 'price-check' && entry.shortcut.startsWith('Ctrl + '))
 
           const pressPosition = screen.getCursorScreenPoint()
           // woke: in screen pixels, for the art square (unid-art.ts).

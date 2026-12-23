@@ -20,16 +20,9 @@
 </template>
 
 <script lang="ts">
-import type { WidgetSpec } from '@/web/overlay/interfaces'
-import { NET_WORTH_TYPE } from './widget'
+import { NET_WORTH_SPEC } from './widget'
 
-export default {
-  widget: {
-    type: NET_WORTH_TYPE,
-    instances: 'multi',
-    trNameKey: 'Net worth'
-  } satisfies WidgetSpec
-}
+export default { widget: NET_WORTH_SPEC }
 </script>
 
 <script setup lang="ts">

@@ -1,4 +1,5 @@
 import type { ShortcutAction } from '@ipc/types'
+import type { WidgetSpec } from '@/web/overlay/interfaces'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { hotkeyShortcuts, toolHotkeys } from '../shared/hotkey-def'
 import type { GlanceShows } from './glance'
@@ -8,6 +9,7 @@ import type { SaleRange, SaleSort } from './sales'
 
 export const NET_WORTH_TYPE = 'woke-net-worth'
 export const NET_WORTH_MODULE = 'net-worth'
+export const NET_WORTH_SPEC: WidgetSpec = { type: NET_WORTH_TYPE, instances: 'multi', trNameKey: 'Net worth' }
 
 export interface NetWorthWidget extends Widget {
   anchor: Anchor

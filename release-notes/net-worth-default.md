@@ -1,0 +1,1 @@
+- Net worth is in All tools from the start, in PoE 1 and PoE 2. It reads nothing and sends nothing to pathofexile.com until you sign in from its window. If you turned it off before, it stays off, and PoE 2 stash sync is still off until you turn it on.

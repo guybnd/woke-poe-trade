@@ -34,6 +34,11 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     await overlay.copyItem(ITEM[game])
     await expect(overlay.widget('price-check')).toBeVisible()
+    // Ctrl stays held at the press, so a second D isn't a plain D in the game.
+    // It's let go as the window opens, for plain clicks and keys there.
+    expect(fakeApp.game.heldAfterHotkey).toEqual(['Ctrl'])
+    expect(fakeApp.game.keyTaps).toEqual([{ key: 'C', mods: ['Ctrl'] }])
+    await expect.poll(() => fakeApp.game.letGo).toEqual(['D', 'Ctrl'])
     // The overlay has the mouse, and nothing watches for it leaving.
     await expect.poll(() => fakeApp.overlayTakesClicks()).toBe(true)
     await overlay.moveMouse(40, 700)
@@ -41,6 +46,22 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(fakeApp.received.filter(r => r.name === 'OVERLAY->MAIN::track-area')).toHaveLength(0)
     await expect(overlay.widget('price-check')).toBeVisible()
     await overlay.snap(`price check stays ${game}`)
+  })
+
+  test(`${game}: Ctrl + D on empty space brings the last check back, and lets go of Ctrl as it opens`, async ({ overlay, fakeApp }) => {
+    await start(overlay, false)
+    await overlay.copyItem(ITEM[game])
+    await expect(overlay.widget('price-check')).toBeVisible()
+    await expect.poll(() => fakeApp.overlayTakesClicks()).toBe(true)
+    fakeApp.focusGame(true)
+    await expect(overlay.widget('price-check')).toBeHidden()
+
+    fakeApp.hoverItem(null)
+    fakeApp.game.resetInputLog()
+    await overlay.pressHotkey('Ctrl + D')
+    expect(fakeApp.game.heldAfterHotkey).toEqual(['Ctrl'])
+    await expect(overlay.widget('price-check')).toBeVisible()
+    await expect.poll(() => fakeApp.game.letGo).toEqual(['D', 'Ctrl'])
   })
 
   test(`${game}: the icon row is bottom middle, and stays where it's dragged`, async ({ overlay, fakeApp }) => {
@@ -68,7 +89,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(fakeApp.readConfig()?.woke.dock.centred).toBeUndefined()
   })
 
-  test(`${game}: notes and pinned cards stand above the icon row, on screen`, async ({ overlay }) => {
+  test(`${game}: notes and pinned cards stand above the icon row, on screen`, async ({ overlay, fakeApp }) => {
     await start(overlay, false, [COUNTER])
     await overlay.log([AREA[game]])
     const page = overlay.page
@@ -79,6 +100,9 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.pressHotkey('Ctrl + D')
     const note = page.getByText(/No item under the mouse/)
     await expect(note).toBeVisible()
+    // The game keeps the keyboard, so Ctrl is left as the player has it.
+    expect(fakeApp.game.heldAfterHotkey).toEqual(['Ctrl'])
+    expect(fakeApp.game.letGo).toEqual(['D'])
     const top = (await row.boundingBox())!.y
     const n = (await note.boundingBox())!
     expect(n.y + n.height).toBeLessThanOrEqual(top)

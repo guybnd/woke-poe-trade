@@ -60,7 +60,7 @@ export async function checkCheapest (league: string, l: Listing, rates: Rates): 
     const { requestResults, requestTradeResultList } = await import('@/web/price-check/trade/pathofexile-trade')
     // Without it your own listings would count as other sellers'.
     const account = await ownAccount()
-    if (!account) throw new Error('Sign in to the stash reader, or set your account name in Settings')
+    if (!account) throw new Error('Sign in to pathofexile.com, or set your account name in Settings')
     const search = await requestTradeResultList(body as unknown as Parameters<typeof requestTradeResultList>[0], league, true)
     const ids = search.result.slice(0, FETCH)
     const got = ids.length ? await requestResults(search.id, ids, { accountName: account, fresh: true }) : []
