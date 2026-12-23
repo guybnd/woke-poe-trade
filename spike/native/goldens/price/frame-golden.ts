@@ -34,8 +34,8 @@ export function writeFrame (game: 'poe1' | 'poe2') {
   }
 
   for (const q of JSON.parse(fs.readFileSync(path.join(data, 'quest-items.json'), 'utf-8')).items) {
-    // Only what the card draws: a row's label and value, a part's label and lines.
-    say('quest', q.name, questSections(q).map((s: any) => ({
+    // Only what the card draws: a row's label and value, a part's label and lines. The item's own tooltip is drawn apart.
+    say('quest', q.name, questSections(q).filter((s: any) => !s.tip).map((s: any) => ({
       label: s.label ?? null, rows: (s.rows ?? []).map((r: any) => [r.label, r.value]), text: [s.text ?? []].flat()
     })))
   }
