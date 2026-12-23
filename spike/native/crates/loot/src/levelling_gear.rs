@@ -92,6 +92,12 @@ pub fn template(cx: &Ctx, c: &Currency, w: &Weapons, build: &Build) -> Template 
     Template { defences: defences(cx, c, w, build.rare_bases), picked: picked.is_some(), off_hands: picked.unwrap_or_else(auto), weapons: kept }
 }
 
+/// The off-hands kept with one of them flipped, picked by hand from then on.
+pub fn toggle_off_hand(cx: &Ctx, c: &Currency, w: &mut Weapons, build: &Build, key: &str) {
+    let now = template(cx, c, w, build).off_hands;
+    w.off_hands = Some(off_hands(cx).iter().map(|k| k.key.clone()).filter(|k| now.contains(k) != (k == key)).collect());
+}
+
 fn rgb(key: Str, c: &Rgb) -> Action {
     Action::new(key, [c[0], c[1], c[2], 255.0])
 }

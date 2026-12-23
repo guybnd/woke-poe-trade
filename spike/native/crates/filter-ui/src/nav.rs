@@ -8,14 +8,19 @@ pub enum Tab { Loot, Gear, Style, Prices, Preview, Legend, History }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loot { OwnRules, AlwaysOn, Priced(Kind), Chancing, Recipes, Levelling, Waystones, Charms, Flasks }
 
-pub struct Nav { pub tab: Tab, pub loot: Loot, pub query: SharedString, trail: Vec<(Tab, Loot)> }
+/// A page of the Gear tab's rail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Gear { Rares, Ranks, Flasks, Tinctures, Charms, LifeMana }
+
+pub struct Nav { pub tab: Tab, pub loot: Loot, pub gear: Gear, pub query: SharedString, trail: Vec<(Tab, Loot)> }
 impl Default for Nav {
-    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), query: "".into(), trail: vec![] } }
+    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), gear: Gear::Rares, query: "".into(), trail: vec![] } }
 }
 impl Nav {
     /// A tab or page you picked yourself: no way back needed.
     pub fn pick_tab(&mut self, tab: Tab, cx: &mut Context<Self>) { self.trail.clear(); self.tab = tab; cx.notify() }
     pub fn pick(&mut self, loot: Loot, cx: &mut Context<Self>) { self.trail.clear(); (self.tab, self.loot) = (Tab::Loot, loot); cx.notify() }
+    pub fn pick_gear(&mut self, gear: Gear, cx: &mut Context<Self>) { self.gear = gear; cx.notify() }
     /// A link on a page: Back returns here.
     pub fn go(&mut self, tab: Tab, loot: Option<Loot>, cx: &mut Context<Self>) {
         self.trail.push((self.tab, self.loot));

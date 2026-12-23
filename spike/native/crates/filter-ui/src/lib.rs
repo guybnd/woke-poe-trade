@@ -4,6 +4,9 @@
 //! plain Rust with tests of its own.
 pub mod edit;
 pub mod facts;
+pub mod build_art;
+pub mod gear;
+pub mod item_facts;
 pub mod level;
 pub mod look;
 pub mod model;

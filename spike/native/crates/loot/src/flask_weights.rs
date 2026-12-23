@@ -4,7 +4,7 @@ use crate::doc::{Block, Cond, Visibility};
 use crate::tables::get;
 use crate::weight_settings::{self as ws, FlaskSet, FlaskSettings, Weights, Wk};
 use crate::weights::{Step, step_actions, step_of};
-use crate::{Ctx, Str, cond, l, tables_gen as t};
+use crate::{Ctx, Str, cond, js, l, tables_gen as t};
 
 pub struct Set {
     pub id: FlaskSet,
@@ -102,7 +102,35 @@ pub fn compile(cx: &Ctx, w: &Weights, classic: bool, level: usize) -> Vec<Block>
     out
 }
 
-fn block(tier: &str, step: Step, conds: Vec<Cond>, note: String, classic: bool) -> Block {
+// ---- what the Flasks pages change ----
+
+/// Where the line, Normal, Big and Beam start, in points.
+pub fn starts(f: &FlaskSettings, level: usize) -> [f64; 4] {
+    let line = ws::pts(ws::line_at(f.need, level));
+    let at = |i: usize| (line + ws::pts(f.loud[i])).round();
+    [line.round(), at(0), at(1), at(2)]
+}
+/// Moves a handle of the ruler at one level: 0 is the line.
+pub fn set_handle(f: &mut FlaskSettings, i: usize, p: f64, level: usize) {
+    if i == 0 {
+        f.need = ws::flask_need_at(ws::from_pts(p).clamp(ws::NEED_MIN, ws::NEED_MAX), level);
+        return;
+    }
+    let lo = if i > 1 { f.loud[i - 2] } else { 1.0 };
+    let hi = if i < 3 { f.loud[i] } else { 4096.0 };
+    f.loud[i - 1] = js::precision(ws::from_pts(p - ws::pts(ws::line_at(f.need, level))), 4).max(lo).min(hi);
+}
+/// Quality's points never fall from one % to the next.
+pub fn set_quality(f: &mut FlaskSettings, i: usize, p: f64) {
+    let floor = if i > 0 { f.q[i - 1].max(1.0) } else { 1.0 };
+    f.q[i] = js::precision(ws::from_pts(p), 4).max(floor);
+    for j in i + 1..f.q.len() {
+        f.q[j] = f.q[j].max(f.q[i]);
+    }
+}
+
+/// A step's look: the gear one, or a pink raindrop.
+pub fn actions(step: Step, classic: bool) -> Vec<crate::doc::Action> {
     let mut actions = step_actions(step);
     if classic {
         for a in &mut actions {
@@ -113,6 +141,10 @@ fn block(tier: &str, step: Step, conds: Vec<Cond>, note: String, classic: bool) 
             }
         }
     }
+    actions
+}
+fn block(tier: &str, step: Step, conds: Vec<Cond>, note: String, classic: bool) -> Block {
+    let actions = actions(step, classic);
     let visibility = if step == 0 { Visibility::Hide } else { Visibility::Show };
     let comment = Str::from(format!("$type->{} $tier->{tier}{step} woke: rare weights, {note}", ws::TYPE));
     Block { section: crate::weights::SECTION, ..Block::made(visibility, comment, l!("woke->weights"), Str::from(format!("{tier}{step}")), conds, actions) }

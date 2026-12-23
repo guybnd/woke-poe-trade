@@ -308,7 +308,7 @@ impl Overlay {
         };
         window.focus(&editor.focus_handle(cx), cx);
         let events = cx.subscribe(&editor, |this: &mut Overlay, _, e, cx| match e { EditorEvent::Close => this.shut(cx) });
-        self.show(Shown::Loot(editor), events, pressed, Duration::ZERO, window);
+        self.show(Shown::Loot(editor), vec![events], pressed, Duration::ZERO, window);
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }

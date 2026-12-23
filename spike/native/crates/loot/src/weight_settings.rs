@@ -429,6 +429,10 @@ pub fn loud_default() -> Vec<f64> {
 pub fn line_at(need: f64, level: usize) -> f64 {
     clamp_line(need * STAGE_NEED[level.min(6)] / STAGE_NEED[REF_LEVEL])
 }
+/// The saved need that puts a flask line there at this level.
+pub fn flask_need_at(line: f64, level: usize) -> f64 {
+    clamp_saved(line * STAGE_NEED[REF_LEVEL] / STAGE_NEED[level.min(6)])
+}
 pub fn rung(cx: &Ctx, level: usize) -> &'static Rung {
     if cx.poe2() { &POE2_LADDER[level.min(6)] } else { &cx.tuning.gear_ladder[level.min(6)] }
 }

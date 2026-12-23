@@ -213,6 +213,10 @@ impl<'a> Scorer<'a> {
         let mult = live_mult(&cx, w);
         Scorer { pins: pinned(&cx, w, &w.mult), mult, need: w.need, loud: w.loud.clone(), level: w.level, cx }
     }
+    /// The rows this level always shows, yours and its own.
+    pub fn pins(&self) -> &[Wk] {
+        &self.pins
+    }
     /// The rows that count: of the marks only the biggest, and none on a
     /// corrupted or mirrored item.
     pub fn counted(&self, it: &Item) -> Vec<Wk> {
