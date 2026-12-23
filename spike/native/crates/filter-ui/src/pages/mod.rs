@@ -17,6 +17,7 @@ mod priced;
 mod prices;
 mod recipes;
 mod style;
+mod uniques;
 mod waystones;
 
 use crate::model::Filter;

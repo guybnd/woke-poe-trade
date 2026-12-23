@@ -338,3 +338,30 @@ fn leagues_of_both_games() {
     site.answers(|_| ok(json!([])));
     assert!(client.leagues().wait().is_err());
 }
+
+#[test]
+fn cluster_prices_at_most_hourly() {
+    let (client, site, clock) = rig(false);
+    site.answers(|_| ok(json!({ "lines": [] })));
+    let told = Arc::new(AtomicU64::new(0));
+    let heard = told.clone();
+    let c = woke_net::prices::clusters::Clusters::new(&client, move || { heard.fetch_add(1, Ordering::SeqCst); });
+    assert!(c.page("Covens").is_none());
+    let page = until("the page", || c.page("Covens"));
+    assert_eq!(&*page, r#"{"lines":[]}"#);
+    until("word of it", || (told.load(Ordering::SeqCst) == 1).then_some(()));
+    clock.forward(30 * 60 * 1000);
+    assert!(c.page("Covens").is_some());
+    assert_eq!(site.asked(), ["poe.ninja/poe1/api/economy/stash/current/item/overview?league=Covens&type=ClusterJewel"]);
+    // An hour on it's asked for again, the old page staying meanwhile.
+    clock.forward(31 * 60 * 1000);
+    assert!(c.page("Covens").is_some());
+    until("a second page", || (told.load(Ordering::SeqCst) == 2).then_some(()));
+    // Another league never shows this one's.
+    site.answers(|_| refused("60"));
+    assert!(c.page("Standard").is_none());
+    until("a third request", || (site.count("Standard") == 1).then_some(()));
+    std::thread::sleep(Duration::from_millis(20));
+    assert!(c.page("Standard").is_none());
+    assert_eq!(site.count("Standard"), 1, "a failed try waits");
+}

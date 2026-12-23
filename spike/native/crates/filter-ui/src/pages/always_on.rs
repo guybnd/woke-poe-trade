@@ -2,7 +2,7 @@
 use super::{PageCx, priced};
 use crate::always::{self, Is, Line, Lists, Reason};
 use crate::look::*;
-use crate::nav::{Loot, Tab};
+use crate::nav::{Focus, Loot, Tab};
 use crate::parts::bits::{NAME, NONE, STEP_CSS, empty, icon_button, info};
 use crate::parts::item::{frame_of, name_tip};
 use crate::parts::on;
@@ -57,8 +57,8 @@ impl Always {
     }
     fn edit(&self, cx: &mut Context<Self>, f: impl FnOnce(&mut Currency)) { self.p.filter.update(cx, |x, cx| x.edit_currency(cx, f)) }
     fn go(&self, l: &Line, cx: &mut Context<Self>) {
-        let item = l.item.then(|| l.name.clone());
-        self.p.nav.update(cx, |n, cx| { n.seek = item; n.go(Tab::Loot, Some(Loot::Priced(l.kind)), cx) });
+        let to = if l.item { Some(Focus::Item(l.name.clone())) } else { l.cat.map(Focus::Section) };
+        self.p.nav.update(cx, |n, cx| match to { Some(at) => n.open(l.kind, at, cx), None => n.go(Tab::Loot, Some(Loot::Priced(l.kind)), cx) });
     }
     /// The chip's choices, then its page and Reset.
     fn menu(&self, l: &Line, e: &MouseDownEvent, cx: &mut Context<Self>) {

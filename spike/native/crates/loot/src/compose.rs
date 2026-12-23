@@ -1,6 +1,7 @@
 //! The whole filter: a saved config, prices and the game's tables give the
 //! file (compose.ts, and what store.ts does around it).
 
+use crate::chancing::ChanceBase;
 use crate::build_rules::{self, BuildInput, Switches};
 use crate::cats::{Cat, Mode};
 use crate::clusters::ClusterPrice;
@@ -168,6 +169,10 @@ pub struct Built {
     pub review: Vec<PriceReview>,
     pub moved: Vec<StepMove>,
     pub soon: Vec<StepMove>,
+    /// White bases by what a Chance Orb's unique is worth, dearest first; none without prices.
+    pub chances: Vec<ChanceBase>,
+    /// PoE 1: each of `loot::RECIPES`' step, and what its reward is worth.
+    pub recipes: Vec<(u8, Option<f64>)>,
     pub game: Game,
 }
 impl Built {
@@ -303,10 +308,15 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         };
         d.insert_top(presets::blocks(cx, p, &list, &b.weapon_classes));
     }
+    let mut chances = vec![];
     if let Some(divine) = snap.and_then(|s| s.divine).filter(|v| p.chancing.on && *v > 0.0) {
-        let all = chancing::bases(look, cx.uniques.list.iter().map(|b| b.base.clone()));
-        d.insert_top(chancing::blocks(chancing::shown(&all, p.chancing.div * divine, &p.chancing), &format!("{} div", js::num(p.chancing.div))));
+        chances = chancing::bases(look, cx.uniques.list.iter().map(|b| b.base.clone()));
+        d.insert_top(chancing::blocks(chancing::shown(&chances, p.chancing.div * divine, &p.chancing), &format!("{} div", js::num(p.chancing.div))));
     }
+    let recipes = if poe2 { vec![] } else {
+        let eff = currency::Eff::new(*cx, &c, &edits_, base_level, x.start);
+        loot::RECIPES.iter().map(|r| (loot::recipe_step(&eff, r.id, look), loot::recipe_worth(&eff, r, look))).collect()
+    };
     let own = own_rules::blocks(cx, &cfg.rules, &d);
     d.insert_top(own);
 
@@ -374,6 +384,8 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         review: held.review,
         moved: held.moved,
         soon: held.soon,
+        chances,
+        recipes,
         game: cx.tables.game,
     }
 }

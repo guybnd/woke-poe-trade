@@ -1,7 +1,7 @@
 //! Where you are in the editor, and the way back.
 use gpui::{Context, SharedString};
 use woke_loot::Str;
-use woke_loot::cats::Kind;
+use woke_loot::cats::{Cat, Kind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tab { Loot, Gear, Style, Prices, Preview, Legend, History }
@@ -9,18 +9,17 @@ pub enum Tab { Loot, Gear, Style, Prices, Preview, Legend, History }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Loot { OwnRules, AlwaysOn, Priced(Kind), Chancing, Recipes, Levelling, Waystones, Charms, Flasks }
 
-/// `seek`: an item the page you go to opens at.
-pub struct Nav { pub tab: Tab, pub loot: Loot, pub query: SharedString, pub seek: Option<Str>, trail: Vec<(Tab, Loot)> }
-impl Default for Nav {
-    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), query: "".into(), seek: None, trail: vec![] } }
 /// A page of the Gear tab's rail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Gear { Rares, Ranks, Flasks, Tinctures, Charms, LifeMana }
 
-/// `seek`: an item the page you go to opens at.
-pub struct Nav { pub tab: Tab, pub loot: Loot, pub gear: Gear, pub query: SharedString, pub seek: Option<Str>, trail: Vec<(Tab, Loot)> }
+/// What a page opens and scrolls to when a link brings you there.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Focus { Item(Str), Section(Cat) }
+
+pub struct Nav { pub tab: Tab, pub loot: Loot, pub gear: Gear, pub query: SharedString, pub focus: Option<Focus>, trail: Vec<(Tab, Loot)> }
 impl Default for Nav {
-    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), gear: Gear::Rares, query: "".into(), seek: None, trail: vec![] } }
+    fn default() -> Nav { Nav { tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), gear: Gear::Rares, query: "".into(), focus: None, trail: vec![] } }
 }
 impl Nav {
     /// A tab or page you picked yourself: no way back needed.
@@ -34,6 +33,13 @@ impl Nav {
         self.tab = tab;
         if let Some(l) = loot { self.loot = l }
         cx.notify();
+    }
+    /// Opens an item's row on its page.
+    pub fn open_item(&mut self, kind: Kind, name: Str, cx: &mut Context<Self>) { self.open(kind, Focus::Item(name), cx) }
+    pub fn open(&mut self, kind: Kind, at: Focus, cx: &mut Context<Self>) {
+        (self.focus, self.query) = (Some(at), "".into());
+        let to = Loot::Priced(kind);
+        if (self.tab, self.loot) == (Tab::Loot, to) { cx.notify() } else { self.go(Tab::Loot, Some(to), cx) }
     }
     pub fn back(&mut self, cx: &mut Context<Self>) { if let Some(t) = self.trail.pop() { (self.tab, self.loot) = t; cx.notify() } }
     pub fn behind(&self) -> Option<(Tab, Loot)> { self.trail.last().copied() }

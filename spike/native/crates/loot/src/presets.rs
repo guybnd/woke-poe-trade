@@ -142,7 +142,8 @@ pub struct Presets {
     pub cluster_prices: Value,
 }
 
-const SLOTS: [(&str, &str, &[Str], Rgb); 8] = [
+/// The chaos recipe's: key, name, classes and colour.
+pub const SLOTS: [(&str, &str, &[Str], Rgb); 8] = [
     ("body", "body armours", &[l!("Body Armours")], [255.0, 80.0, 80.0]),
     ("helmet", "helmets", &[l!("Helmets")], [255.0, 170.0, 60.0]),
     ("gloves", "gloves", &[l!("Gloves")], [240.0, 230.0, 80.0]),

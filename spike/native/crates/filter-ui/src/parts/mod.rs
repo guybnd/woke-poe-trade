@@ -19,6 +19,7 @@ pub mod slider;
 pub mod state_chip;
 pub mod step_pop;
 pub mod style_editor;
+pub mod tick;
 
 use gpui::{App, Window};
 use std::rc::Rc;
