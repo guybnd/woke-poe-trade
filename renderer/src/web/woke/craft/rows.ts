@@ -3,7 +3,7 @@
 // essence's or a bone's only) and blocked, with why it's blocked and each
 // tier's chance for the picked currency. Pure, both games.
 import { essenceActionFor, type CraftAction } from './actions'
-import { essenceOutcome, linesOf, outcomeOf, type Outcome } from './engine'
+import { essenceOutcome, linesOf, outcomeOf, rarityFor, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import { blockedBy, blocksOn, isBlock, typesText } from './metamods'
@@ -107,12 +107,12 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       row.state = 'on'
       row.onMod = on
       row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'
-    } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
+    } else if (min && fit.length && fit.every(t => t.mod.level < min) && (l.tiers.some(t => possible.has(t.mod)) || (action?.op === 'desecrate' && free[side] <= 0))) {
       // Rolls here, just not with this grade of orb.
       row.state = 'blocked'
       row.lock = 'grade'
       row.badge = `Below level ${min}`
-      row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
+      row.why = `Every tier that fits item level ${item.itemLevel} is under this ${action?.op === 'desecrate' ? 'bone' : 'orb'}'s level ${min}: a lower grade can roll it`
     } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
       // Which tiers this press can give: "T4-T7", or "T3".
       row.badge = span(fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)) || 'Can roll'
@@ -123,7 +123,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       if (!fit.length) { row.lock = 'level'; row.needLevel = l.tiers[l.tiers.length - 1].mod.level; row.badge = `Level ${row.needLevel}`; row.why = `Needs item level ${row.needLevel} (this one is ${item.itemLevel})` } else if (by) { row.lock = 'group'; row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (l.tiers.every(t => blockedBy(t.mod, blocks))) { row.lock = 'other'; row.badge = 'Blocked'; row.why = `The item can't roll ${typesText([blockedBy(best, blocks)!])}` } else if (free[side] <= 0) {
         row.lock = 'full'
         row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'
-        row.why = `Room opens if a ${side} is removed`
+        row.why = !item.corrupted && rarityFor(item, side) ? 'Adding it by hand makes the item Rare' : `Room opens if a ${side} is removed`
         if (!hasChances(outcome)) {
           row.open = l.tiers.reduce<number | null>((n, t) => opened.has(t.mod) ? (n ?? 0) + opened.get(t.mod)! : n, null)
           if (row.open == null && !row.weight) row.unknown = true
@@ -249,7 +249,7 @@ export interface PoolSection {
  *  fits the item level is as likely as the next. */
 export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSection[] {
   const out: PoolSection[] = []
-  const free = freeOf(item)
+  const room = rarityFor(item, side)
   for (const name of [...new Set(pool.unlocked.map(m => m.pool!))]) {
     const mods = pool.unlocked.filter(m => m.pool === name && m.gen === side)
     if (!mods.length) continue
@@ -263,7 +263,7 @@ export function poolRows (item: CraftItem, pool: ModPool, side: Gen): PoolSectio
       const row: ModRow = {
         key: `${side}|pool|${name}|${template(l.text)}`,
         gen: side,
-        state: on ? 'on' : !fit.length || by || free[side] <= 0 ? 'blocked' : 'can',
+        state: on ? 'on' : !fit.length || by || !room ? 'blocked' : 'can',
         text: on ? shown(on) : rangeText(fit.length ? fit.map(t => t.mod) : [l.tiers[l.tiers.length - 1].mod]),
         badge: on ? 'On item' : span(fit.map(t => t.mod.tier)) || `Level ${l.tiers[l.tiers.length - 1].mod.level}`,
         why: on ? '' : !fit.length ? `Needs item level ${l.tiers[l.tiers.length - 1].mod.level} (this one is ${item.itemLevel})` : by ? `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` : '',

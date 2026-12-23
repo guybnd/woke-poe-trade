@@ -9,7 +9,8 @@ import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { GEAR_TYPE, applyGear, gearDefaults, magicOff, normalizeGear, readTiered, shiftAll, sourceShowFrom } from '@/web/woke/loot-filter/gear'
 import type { GearSettings } from '@/web/woke/loot-filter/gear'
-import { applyPresetChanges, defaultPresets } from '@/web/woke/loot-filter/presets'
+import { applyPresetChanges } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { LEVELS, neverSink } from '../helpers/neversink'
 
 function item (f: Partial<ItemFacts>): ItemFacts {

@@ -1,165 +1,100 @@
+// One rule of the trade site: at most `max` requests within `window` seconds.
+// Every request sent holds a place until its window has passed; a request that
+// finds no place free waits for one.
 import { shallowReactive, shallowRef } from 'vue'
 
-export class RateLimiter {
-  stack = shallowReactive<ResourceHandle[]>([])
-  queue = shallowRef(0)
+interface Place {
+  /** When it comes free, by performance.now(): the PC's clock can be put back or forward meanwhile. */
+  until: number
+  timer: ReturnType<typeof setTimeout>
+}
 
-  private _destroyed = false
+export class RateLimiter {
+  /** The places taken, oldest first. */
+  readonly stack = shallowReactive<Place[]>([])
+  /** How many requests are waiting for a place. */
+  readonly queue = shallowRef(0)
+
+  private waiting: Array<() => void> = []
 
   constructor (
-    public max: number,
-    public window: number
+    readonly max: number,
+    readonly window: number
   ) {}
 
-  wait (borrow = true) {
-    return this._wait(borrow)
-  }
-
-  private async _wait (borrow: boolean): Promise<void> {
-    if (this._destroyed) throw new Error('RateLimiter is no longer active')
-
-    if (this.isFullyUtilized) {
-      this.queue.value++
-      await this.stack[0].promise
-      this.queue.value--
-      return this._wait(borrow)
-    } else {
-      if (borrow) {
-        this.push()
-      }
-    }
-  }
-
-  private push () {
-    const handle = new ResourceHandle(this.window * 1000, () => {
-      const idx = this.stack.indexOf(handle)
-      if (idx !== -1) {
-        this.stack.splice(idx, 1)
-      }
-    })
-    this.stack.push(handle)
-  }
-
-  static async waitMulti (limiters: Iterable<RateLimiter>): Promise<void> {
-    const _limiters = Array.from(limiters)
-
-    try {
-      await Promise.all(_limiters.map(rl => rl.wait(false)))
-    } catch (e) {
-      if (e instanceof Error && e.message === 'RateLimiter is no longer active') {
-        return this.waitMulti(limiters)
-      } else {
-        throw e
-      }
-    }
-
-    // The server's new limits can replace or add one while another was waited for:
-    // a replaced one's wait() would throw with nobody to catch it, and a new one go uncounted.
-    const now = Array.from(limiters)
-    if (now.length === _limiters.length && now.every(rl => _limiters.includes(rl) && !rl.isFullyUtilized)) {
-      _limiters.forEach(rl => { rl.wait() })
-    } else {
-      return this.waitMulti(limiters)
-    }
-  }
-
-  static estimateTime (count: number, limiters: Iterable<RateLimiter>, ignoreState = false): number {
-    // NOTE: Cannot handle existing queue in simulation, because
-    //       entries in queue can depend on other limiters in `waitMulti` call.
-    //       It means that time returned by `estimateTime` will be increased
-    //       multiple times between calls until queue is cleared.
-
-    let simulation: Array<{ max: number, window: number, stack: number[] }>
-    {
-      const now = Date.now()
-      simulation = Array.from(limiters).map(l => ({
-        max: l.max,
-        window: l.window,
-        stack: ignoreState
-          ? []
-          : l.stack
-              // Never longer than its window: the PC's clock can be put back.
-              .map(entry => Math.min(entry.releasedAt - now, l.window * 1000))
-              .sort((a, b) => a - b)
-      }))
-    }
-
-    let total = 0
-    while (count--) {
-      while (simulation.some(limit => limit.stack.length >= limit.max)) {
-        const waitTime = simulation.reduce((ms, limit) =>
-          (limit.stack.length >= limit.max)
-            ? Math.max(limit.stack[0] - total, ms) : ms, 0)
-
-        total += waitTime
-
-        for (const limit of simulation) {
-          limit.stack = limit.stack.filter(time => time > total)
-        }
-      }
-
-      for (const limit of simulation) {
-        limit.stack.push(total + limit.window * 1000)
-      }
-    }
-
-    return total
-  }
-
-  isEqualLimit (other: { max: number, window: number }) {
-    return this.max === other.max &&
-      this.window === other.window
-  }
-
-  get isFullyUtilized () {
-    return !this.available
-  }
-
-  get available () {
+  get available (): number {
     return Math.max(this.max - this.stack.length, 0)
   }
 
-  destroy () {
-    this._destroyed = true
-    if (this.queue.value) {
-      // shortcircuit awaiters in queue
-      this.stack[0].cancel(new Error('RateLimiter is no longer active'))
+  /** Counts one request against the rule. Look at `available` first. */
+  take (): void {
+    const ms = this.window * 1000
+    const place: Place = {
+      until: performance.now() + ms,
+      timer: setTimeout(() => {
+        this.stack.splice(this.stack.indexOf(place), 1)
+        this.wakeAll()
+      }, ms)
     }
+    this.stack.push(place)
   }
 
-  toString () {
-    return `RateLimiter<max=${this.max}:window=${this.window}>: (stack=${this.stack.length},queue=${this.queue.value})`
-  }
-}
-
-class ResourceHandle {
-  public borrowedAt: number
-  public releasedAt: number
-  public promise: Promise<void>
-
-  private _tmid!: ReturnType<typeof setTimeout>
-  private _cb: () => void
-  private _resolve!: () => void
-  private _reject!: (reason?: unknown) => void
-
-  constructor (millis: number, cb: () => void) {
-    this.borrowedAt = Date.now()
-    this.releasedAt = this.borrowedAt + millis
-    this._cb = cb
-    this.promise = new Promise((resolve, reject) => {
-      this._resolve = resolve
-      this._reject = reject
-
-      this._tmid = setTimeout(() => {
-        this._cb()
-        this._resolve()
-      }, millis)
-    })
+  /** The site replaced this rule: its places are let go, and whoever waits looks at the new rules. */
+  destroy (): void {
+    for (const place of this.stack) clearTimeout(place.timer)
+    this.stack.length = 0
+    this.wakeAll()
   }
 
-  public cancel (reason?: unknown) {
-    clearTimeout(this._tmid)
-    this._cb()
-    this._reject(reason)
+  private wakeAll (): void {
+    const waiting = this.waiting
+    this.waiting = []
+    for (const wake of waiting) wake()
+  }
+
+  private async nextFreed (): Promise<void> {
+    this.queue.value += 1
+    await new Promise<void>(resolve => { this.waiting.push(resolve) })
+    this.queue.value -= 1
+  }
+
+  /**
+   * Waits until every rule has a place free, then takes one of each. The rules
+   * are read again after each wait, as the site can replace or add one
+   * meanwhile; nothing can come between the last look and the taking.
+   */
+  static async waitMulti (limiters: Iterable<RateLimiter>): Promise<void> {
+    for (;;) {
+      const full = Array.from(limiters).filter(rule => !rule.available)
+      if (!full.length) break
+      await Promise.all(full.map(async rule => { await rule.nextFreed() }))
+    }
+    for (const rule of limiters) rule.take()
+  }
+
+  /**
+   * How many milliseconds from now the last of `count` requests could go out.
+   * Requests already waiting aren't counted: they may be waiting for another
+   * rule, so the time is too short while there are any.
+   */
+  static estimateTime (count: number, limiters: Iterable<RateLimiter>, asIfUnused = false): number {
+    const now = performance.now()
+    const rules = Array.from(limiters, rule => ({
+      max: rule.max,
+      ms: rule.window * 1000,
+      taken: asIfUnused ? [] : rule.stack.map(place => place.until - now)
+    }))
+
+    let at = 0
+    for (let sent = 0; sent < count; sent++) {
+      for (;;) {
+        const full = rules.filter(rule => rule.taken.length >= rule.max)
+        if (!full.length) break
+        at = Math.max(at, ...full.map(rule => rule.taken[0]))
+        for (const rule of rules) rule.taken = rule.taken.filter(until => until > at)
+      }
+      for (const rule of rules) rule.taken.push(at + rule.ms)
+    }
+    return at
   }
 }

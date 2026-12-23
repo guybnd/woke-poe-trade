@@ -4,7 +4,7 @@ import type { ParsedItem } from '@/parser'
 import { ANOINT_CLASS, anointLines } from './anoint'
 import { defenceBaseOf } from './defence'
 import { enchantLines, matchMods, readCraftItem, type KindOf } from './item'
-import { modLines, type BaseNumbers } from './numbers'
+import { statLines, type BaseNumbers } from './numbers'
 import { ModPool, type CraftGame, type CraftModFile } from './pool'
 import { simItemOf, type SimItem } from './sim'
 import { implicitLines, weaponBaseOf } from './weapon'
@@ -28,8 +28,11 @@ export function readCopy (game: CraftGame, text: string, parsed: ParsedItem, fil
     item.enchant = e1 ?? null
     item.enchant2 = e2 ?? null
   }
-  const lines = [...modLines(item), ...item.runeLines]
+  // PoE 1: a Vaal Orb's implicits show and count like its own.
+  const vaaled = implicitLines(text, true)
+  if (vaaled.length) item.implicits = [...implicitLines(text), ...vaaled]
+  const lines = statLines(item, [])
   const weapon = weaponBaseOf(text, lines)
-  const defence = weapon ? null : defenceBaseOf(text, lines, implicitLines(text))
+  const defence = weapon ? null : defenceBaseOf(text, lines, item.implicits ?? implicitLines(text))
   return { item, ctx: { pool, copy: text, weapon, defence, itemClass: raw.itemClass } }
 }

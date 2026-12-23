@@ -1,1 +1,0 @@
-- PoE 2: price checking a unique from Ctrl+Space (or any list, menu or build) now lists its mods as rows you can tick and tighten, as PoE 1 already did. They start unticked at the lowest roll, so the first search still finds every copy. Random and hidden lines are left out, and rolled uniques (Mageblood, Megalomaniac, Voices...) are still priced unidentified.

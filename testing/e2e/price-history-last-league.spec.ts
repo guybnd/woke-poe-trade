@@ -7,6 +7,7 @@ import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { siteDir } from './site-snap'
 
 const DAY = 24 * 3600e3
 // The check searches Covens, which GGG's league list says opened 8½ days ago
@@ -182,16 +183,16 @@ async function routeConquerors (overlay: Parameters<typeof routePoe2>[0]): Promi
   }))
   await page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', (route) => {
     if (new URL(route.request().url()).searchParams.get('type') !== 'Fragments') return route.fallback()
-    return route.fulfill({ json: { core, items: [{ id: 'the-triskelion-reforged', name: 'The Triskelion Reforged', category: 'Fragments', detailsId: 'the-triskelion-reforged' }], lines: [{ id: 'the-triskelion-reforged', primaryValue: 3.6, volumePrimaryValue: 20 }] } })
+    return route.fulfill({ json: { core, items: [{ id: 'the-triskelion-reforged', name: 'The Triskelion Reforged', category: 'Fragments', detailsId: 'the-triskelion-reforged' }], lines: [{ id: 'the-triskelion-reforged', primaryValue: siteDir ? 1.42 : 3.6, volumePrimaryValue: 20 }] } })
   })
-  // Details: Forbidden Rites' real answer; Conquerors' own first days (a stand-in, priced in divines).
+  // Details: Forbidden Rites' real answer; Conquerors' own first days (a stand-in, priced in divines; near Forbidden Rites' for the website's picture).
   const asked: string[] = []
   const rites = JSON.parse(fs.readFileSync(TRISK_RITES, 'utf8'))
   const opened = Date.parse('2026-12-12T00:00:00Z')
   const days = Math.floor((CONQ_NOW - opened) / DAY) + 1
   const conq = {
     core,
-    pairs: [{ id: 'divine', history: Array.from({ length: days }, (_, i) => ({ timestamp: new Date(opened + i * DAY).toISOString().slice(0, 19) + 'Z', rate: Number((6 - 2.4 * Math.min(1, i / 6)).toFixed(2)), volumePrimaryValue: 30 })) }]
+    pairs: [{ id: 'divine', history: Array.from({ length: days }, (_, i) => ({ timestamp: new Date(opened + i * DAY).toISOString().slice(0, 19) + 'Z', rate: siteDir ? [2.1, 1.75, 1.6, 1.72, 1.5, 1.42][Math.min(i, 5)] : Number((6 - 2.4 * Math.min(1, i / 6)).toFixed(2)), volumePrimaryValue: 30 })) }]
   }
   await page.route('**/poe.ninja/poe2/api/economy/exchange/current/details*', (route) => {
     const q = new URL(route.request().url()).searchParams

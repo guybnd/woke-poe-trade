@@ -2,9 +2,11 @@
 // 2026-12-23: "uber should hide 'small' currency"). Louder currency, other
 // sections and an item you set yourself stay.
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultCurrency, rulerSmallMult, scaled, stacksFor, stepOfPile } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import { stacksFor, stepOfPile } from '@/web/woke/loot-filter/loot-steps'
+import { rulerSmallMult, scaled } from '@/web/woke/loot-filter/loot-strictness'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { setTuning, TUNING_IDS } from '@/web/woke/loot-filter/tuning'
 

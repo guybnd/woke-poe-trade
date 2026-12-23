@@ -65,7 +65,7 @@ export interface AtlasWidget extends Widget {
   // The loadout's Tree totals folded to one line.
   totalsFolded?: boolean
   // The points slider per strategy: how many of its points, in the order
-  // taken, the tree (and a pinned tree) shows. Missing: all of them.
+  // taken, the tree shows. Missing: all of them.
   pointsAt?: Record<string, number>
   // Tree edits not saved yet: strategy id -> the edited tree link. Kept with
   // the config, so closing the overlay loses nothing.

@@ -1,7 +1,7 @@
 // Panel window buttons and minimize: where the widget sits while collapsed,
 // which panel carries the buttons, and what a minimized panel renders.
 import { createSSRApp, h } from 'vue'
-import { createI18n } from 'vue-i18n'
+import { setMessages } from '@/web/i18n'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { minimizeAnchor, onRestoreRequest, requestRestore, restoreAnchor } from '@/web/woke/ui/window-anchor'
@@ -118,7 +118,7 @@ describe('Widget title bar', () => {
         default: () => h(WPanel, { title: 'Panel' }, { default: () => 'BODY' })
       })
     })
-    app.use(createI18n({ legacy: false, locale: 'en', messages: { en: { widget: { hide: 'hide', edit: 'edit', move: 'move', delete: 'delete' } } } }))
+    setMessages('en', { widget: { hide: 'hide', edit: 'edit', move: 'move', delete: 'delete' } })
     app.provide('wm', {})
     const html = await renderToString(app)
     for (const label of ['Edit', 'Minimize', 'Hide']) expect(html).toContain(`aria-label="${label}"`)

@@ -1,0 +1,1 @@
+- Craft: set any item, uniques and corrupted ones too, to Normal, Magic or Rare, and uncorrupt it in one click. Clicking a mod in the lists turns a Normal item Magic, then Rare, as it fills up. PoE 2: add and take off sockets, put runes in and take them out again. PoE 1: a held Vaal Orb lists every corrupted implicit the item can get, with its chance.

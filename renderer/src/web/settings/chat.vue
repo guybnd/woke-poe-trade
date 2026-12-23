@@ -1,47 +1,30 @@
 <template>
   <div class="max-w-md p-2">
     <div class="flex flex-col gap-y-4 mb-4">
-      <div class="flex flex-col gap-y-1" v-for="(command, idx) in commands" :key="idx">
-        <input v-model.trim="command.text" class="rounded bg-gray-900 px-1 block w-full font-poe" />
+      <div v-for="(command, i) of config.commands" :key="i" class="flex flex-col gap-y-1">
+        <input v-model.trim="command.text" class="block w-full px-1 rounded bg-gray-900 font-poe" />
         <div class="flex gap-x-2">
-          <ui-toggle v-model="command.send" class="ml-1">{{ t('settings.chat_cmd_send') }}</ui-toggle>
-          <button @click="removeCommand(idx)" class="ml-auto text-gray-500">{{ t('Remove') }}</button>
-          <hotkey-input v-model="command.hotkey" class="w-48" />
+          <UiToggle v-model="command.send" class="ml-1">{{ t('settings.chat_cmd_send') }}</UiToggle>
+          <button class="ml-auto text-gray-500" @click="config.commands.splice(i, 1)">{{ t('Remove') }}</button>
+          <HotkeyInput v-model="command.hotkey" class="w-48" />
         </div>
       </div>
     </div>
-    <button @click="addComand" class="bg-gray-900 rounded flex items-baseline px-2 py-1 leading-none"><i class="fas fa-plus mr-1"></i> {{ t('settings.chat_cmd_add') }}</button>
+    <button class="flex items-baseline px-2 py-1 rounded bg-gray-900 leading-none"
+      @click="config.commands.push({ text: '', hotkey: null, send: true })"><i class="fas fa-plus mr-1"></i> {{ t('settings.chat_cmd_add') }}</button>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+export default { name: 'settings.chat' }
+</script>
+
+<script setup lang="ts">
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
-import { configProp } from './utils'
 import HotkeyInput from './HotkeyInput.vue'
+import { configProp } from './utils'
 
-export default defineComponent({
-  name: 'settings.chat',
-  components: { HotkeyInput, UiToggle },
-  props: configProp(),
-  setup (props) {
-    const { t } = useI18n()
-
-    return {
-      t,
-      commands: computed(() => props.config.commands),
-      addComand () {
-        props.config.commands.push({
-          text: '',
-          hotkey: null,
-          send: true
-        })
-      },
-      removeCommand (idx: number) {
-        props.config.commands.splice(idx, 1)
-      }
-    }
-  }
-})
+defineProps(configProp())
+const { t } = useI18n()
 </script>

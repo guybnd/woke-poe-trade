@@ -14,7 +14,7 @@ export interface PersonalState {
   on: boolean
   // personal.flag: always on, the switch can't turn it off.
   forced: boolean
-  // The experimental rows (the AI link) are shown.
+  // The Economy heading was clicked 5 times (experimental.ts).
   unlocked: boolean
   // The player has signed in to pathofexile.com here (an expired login counts).
   signedIn: boolean

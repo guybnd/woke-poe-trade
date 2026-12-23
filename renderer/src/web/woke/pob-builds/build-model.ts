@@ -226,6 +226,12 @@ function activeGems (group: PobSkillGroup): PobGem[] {
   return group.gems.filter(g => g.enabled && g.name)
 }
 
+// A chain by where it sits and its label, with a count for twins.
+export function groupKey (groups: PobSkillGroup[], g: PobSkillGroup): string {
+  const same = groups.filter(x => x.slot === g.slot && x.label === g.label)
+  return `${g.slot}|${g.label}|${Math.max(0, same.indexOf(g))}`
+}
+
 // The group the build is about: PoB's main group, else the biggest group
 // with an active skill in it.
 export function mainGroupOf (groups: PobSkillGroup[]): PobSkillGroup | null {
@@ -488,9 +494,9 @@ export function itemBase (item: PobItem): string {
 }
 
 export interface BuildFacts {
-  uniques: Array<{ name: string, base: string, slot: string }>
+  uniques: Array<{ name: string, base: string }>
   // Bases of rare (and normal) items in the item set for your stage.
-  bases: Array<{ base: string, slot: string }>
+  bases: Array<{ base: string }>
   // Item names, as filters and the trade site spell them.
   gems: string[]
   // Bases of items in weapon slots.
@@ -505,7 +511,7 @@ export function buildFacts (d: PobDetails, level: number | null, act: number | n
     for (const { slot, item } of set.slots) {
       if (!isGearSlot(slot)) continue
       if ((item.rarity === 'UNIQUE' || item.rarity === 'RELIC') && !facts.uniques.some(u => u.name === item.name)) {
-        facts.uniques.push({ name: item.name, base: item.base, slot: slotLabel(slot) })
+        facts.uniques.push({ name: item.name, base: item.base })
       }
     }
   }
@@ -515,7 +521,7 @@ export function buildFacts (d: PobDetails, level: number | null, act: number | n
     const base = itemBase(item)
     if (/^Weapon [12]$/.test(slot) && base) facts.weaponBases.push(base)
     if (item.rarity === 'UNIQUE' || item.rarity === 'RELIC' || !base) continue
-    if (!facts.bases.some(b => b.base === base)) facts.bases.push({ base, slot: slotLabel(slot) })
+    if (!facts.bases.some(b => b.base === base)) facts.bases.push({ base })
   }
   for (const name of gemsOf(skillSetsOf(d))) {
     const data = gemData(name)

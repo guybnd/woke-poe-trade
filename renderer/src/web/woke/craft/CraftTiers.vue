@@ -4,9 +4,9 @@
     <div
       v-for="t in row.tiers" :key="t.tier"
       :class="[css.tier, { [$style.tierOn]: t.onItem, [css.dimRow]: t.tooHigh || t.belowGrade, [$style.addTier]: addable(t) }]"
-      :title="!runePool && addable(t) ? 'Click to add this tier to the item' : undefined"
+      :title="addable(t) ? 'Click to add this tier to the item' : undefined"
       data-craft-tier
-      :data-craft-tier-add="!runePool && addable(t) ? '' : undefined"
+      :data-craft-tier-add="addable(t) ? '' : undefined"
       @click="addable(t) && emit('add', t.mod)">
       <span class="w-num">T{{ t.tier }}</span>
       <span class="w-num w-dim">lvl {{ t.level }}</span>

@@ -3,7 +3,7 @@
 // day"), and the Prices tab's week line turns amber when it runs against
 // the move. PoE 1 card rows and a PoE 2 unique base.
 import { describe, it, expect } from 'vitest'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { heldTitle, holdKey, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { weekRunsAgainst } from '@/web/woke/loot-filter/price-review'

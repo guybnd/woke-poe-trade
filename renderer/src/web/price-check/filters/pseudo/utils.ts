@@ -1,108 +1,65 @@
-import { Stat, STAT_BY_REF_V2 } from '@/assets/data'
-import { ItemCategory } from '@/parser'
-import { ModifierType } from '@/parser/modifiers'
-import { _resolveTranslation } from '@/parser/stat-translations'
-import { StatFilter, FilterTag } from '../interfaces'
+import { STAT_BY_REF_V2, type Stat } from '@/assets/data'
+import type { ItemCategory } from '@/parser'
+import type { ModifierType } from '@/parser/modifiers'
+import { resolveStatGroup } from '@/parser/stat-translations'
+import { FilterTag, type InternalTradeId, type StatFilter } from '../interfaces'
 
+/** Which of the stats that share a ref: "100%" and a flag are written as stats of their own. */
 type ResolveHint =
   | { expected: 'percent-merge', pick: 'percent' | 'value' }
   | { expected: 'flag-merge', pick: 'flag' | 'value' }
 
-function _findAndResolveByRef (
-  name: string,
+/** The stat with this ref that an item of the category can have as such a mod. */
+export function tryFindAndResolveByRef (
+  ref: string,
   modType: ModifierType,
   itemCategory: ItemCategory | undefined,
   hint?: ResolveHint
 ): Stat | undefined {
-  const statOrGroup = STAT_BY_REF_V2(name)
-  if (!statOrGroup) return undefined
+  const found = STAT_BY_REF_V2(ref)
+  if (!found) return undefined
 
   let stat: Stat | undefined
-  if (!('stats' in statOrGroup)) {
-    stat = statOrGroup
-  } else {
-    const { resolve, stats } = statOrGroup
-    if (resolve.strat === 'select' || resolve.strat === 'trivial-merge') {
-      stat = _resolveTranslation(statOrGroup, { matchStr: '', itemCategory, modType, roll: undefined })
-    } else {
-      if (!hint || hint.expected !== resolve.strat) return undefined
-      if (resolve.strat === 'percent-merge') {
-        // NOTE 'value' stat can actually be a flag
-        stat = stats[resolve.kind.indexOf(hint.pick === 'percent' ? 'percent' : 'value')]
-      } else if (resolve.strat === 'flag-merge') {
-        stat = stats[resolve.kind.indexOf(hint.pick === 'flag' ? 'flag' : 'value')]
-      }
-    }
+  if (!('stats' in found)) {
+    stat = found
+  } else if (found.resolve.strat === 'select' || found.resolve.strat === 'trivial-merge') {
+    stat = resolveStatGroup(found, { matchStr: '', itemCategory, modType, roll: undefined })
+  } else if (hint?.expected === found.resolve.strat) {
+    stat = found.stats[(found.resolve.kind as string[]).indexOf(hint.pick)]
   }
-  if (stat && (modType in stat.trade.ids)) {
-    return stat
-  }
-  return undefined
+  return stat && modType in stat.trade.ids ? stat : undefined
 }
 
-export function tryFindAndResolveByRef (
-  name: string,
-  modType: ModifierType,
-  itemCategory: ItemCategory | undefined,
-  hint?: ResolveHint
-): Stat | undefined {
-  return _findAndResolveByRef(name, modType, itemCategory, hint)
-}
-
-export function findAndResolveByRef (
-  name: string,
-  modType: ModifierType,
-  itemCategory: ItemCategory | undefined,
-  hint?: ResolveHint
-): Stat {
-  const stat = _findAndResolveByRef(name, modType, itemCategory, hint)
-  if (!stat) {
-    throw new Error(`Unexpected stat shape: ${name}`)
-  }
+export function findAndResolveByRef (...args: Parameters<typeof tryFindAndResolveByRef>): Stat {
+  const stat = tryFindAndResolveByRef(...args)
+  if (!stat) throw new Error(`Unexpected stat shape: ${args[0]}`)
   return stat
 }
 
-export function statToNotFilter (opts: {
+/** A row that asks for items without the stat. */
+export function statToNotFilter ({ stat, type, negateString = false, disabled }: {
   stat: Stat
   type: ModifierType
+  /** Worded as its opposite ("less" for "more"). */
   negateString?: boolean
-  disabled: StatFilter['disabled']
+  disabled: boolean
 }): StatFilter {
+  const wording = stat.matchers.find(({ negate = false }) => negate === negateString) ?? stat.matchers[0]
   return {
-    tradeId: opts.stat.trade.ids[opts.type],
-    statRef: opts.stat.ref,
-    text: (opts.stat.matchers.find(
-      matcher => Boolean(matcher.negate) === Boolean(opts.negateString)
-    ) ?? opts.stat.matchers[0]).string,
-    tag: opts.type,
+    tradeId: stat.trade.ids[type],
+    statRef: stat.ref,
+    text: wording.string,
+    tag: type,
     sources: [],
-    disabled: opts.disabled,
+    disabled,
     not: true
   }
 }
 
-export function metaNotFilter (opts: {
-  disabled: StatFilter['disabled']
-}): StatFilter {
-  return {
-    tradeId: ['item.not_group'],
-    statRef: 'Not',
-    text: 'Not',
-    tag: FilterTag.FilterGroup,
-    sources: [],
-    disabled: opts.disabled
-  }
-}
+const groupHead = (id: InternalTradeId, text: string) => ({ disabled }: { disabled: boolean }): StatFilter =>
+  ({ tradeId: [id], statRef: text, text, tag: FilterTag.FilterGroup, sources: [], disabled })
 
-export function metaCountOneFilter (opts: {
-  disabled: StatFilter['disabled']
-}): StatFilter {
-  return {
-    tradeId: ['item.count_one_group'],
-    statRef: 'Count (1)',
-    text: 'Count (1)',
-    tag: FilterTag.FilterGroup,
-    sources: [],
-    disabled: opts.disabled
-  }
-}
+/** The head of a group that asks for none of its rows. */
+export const metaNotFilter = groupHead('item.not_group', 'Not')
+/** The head of a group that asks for at least one of its rows. */
+export const metaCountOneFilter = groupHead('item.count_one_group', 'Count (1)')

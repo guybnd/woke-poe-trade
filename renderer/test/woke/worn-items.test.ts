@@ -1,11 +1,10 @@
-// Worn gear from pathofexile.com's get-items reply, compared like a PoB set.
+// Worn items from pathofexile.com's character window, read like a PoB build's.
 import { beforeAll, describe, expect, it } from 'vitest'
-import { parseClipboard } from '@/parser'
+import { parseClipboard, type ParsedItem } from '@/parser'
 import { pobItemText } from '@/web/woke/pob-builds/item-text'
-import { swapCheck } from '@/web/woke/pob-builds/swap-check'
 import fs from 'fs'
 import path from 'path'
-import { cleanMod, parseWornItems, pickCharacter, wornItem, WornReader } from '../../../main/src/woke/personal/worn-items'
+import { characterEntry, cleanMod, wornItem } from '../../../main/src/woke/personal/worn-items'
 import { loadGameData } from '../helpers/game-data'
 
 beforeAll(loadGameData)
@@ -75,38 +74,35 @@ And the moments in-between, like falling grains of sand,
 gather up and comprise the shape of your life.
 `
 
-describe('worn items', () => {
-  it('takes the equipment slots and leaves the rest', () => {
-    const slots = parseWornItems(JSON.stringify({ items: [TIMEPIECE, RING, { ...RING, inventoryId: 'MainInventory' }, { ...RING, inventoryId: 'Flask' }] }))!
-    expect(slots.map(s => s.slot)).toEqual(['Amulet', 'Ring 2'])
-    expect(parseWornItems('<html>')).toBeNull()
-    expect(parseWornItems('{"error":{"code":6}}')).toBeNull()
-  })
+// What the price check reads off an item: each stat's total, and its defences.
+function numbers (item: ParsedItem) {
+  const stats = item.statsByType.map(c => [c.stat.ref, c.sources.reduce((sum, s) => sum + (s.contributes?.value ?? s.stat.roll?.value ?? 0), 0)])
+  return { stats: Object.fromEntries(stats), armour: item.armourAR, evasion: item.armourEV, energyShield: item.armourES }
+}
 
+describe('worn items', () => {
   it('strips the site markup from mods', () => {
     expect(cleanMod('23% increased [AttackSpeed|Attack Speed]')).toBe('23% increased Attack Speed')
     expect(cleanMod('Adds [Fire] Damage')).toBe('Adds Fire Damage')
   })
 
   it('keeps fractured, crafted, influence and corruption', () => {
-    const ring = parseWornItems(JSON.stringify({ items: [RING] }))![0].item
+    const ring = wornItem(RING)
     expect(ring).toMatchObject({ rarity: 'RARE', name: 'Gale Knuckle', base: 'Prismatic Ring', mods: ['+70 to maximum Life', '+40% to Fire Resistance', '+25 to Strength'], modKinds: ['fractured', '', 'crafted'], influences: ['Hunter'], corrupted: true })
     expect(parseClipboard(pobItemText(ring)).isOk()).toBe(true)
   })
 
-  it('the amulet you wear, checked against itself, shows no differences', () => {
-    const worn = parseWornItems(JSON.stringify({ items: [TIMEPIECE] }))![0].item
-    const yours = parseClipboard(pobItemText(worn))._unsafeUnwrap()
-    const checked = parseClipboard(COPIED)._unsafeUnwrap()
-    const r = swapCheck(yours, checked, null)
-    expect(r.rows).toEqual([])
-    expect(r.verdict).toBe('same')
+  it('the amulet you wear reads the same as its copy from the game', () => {
+    const yours = parseClipboard(pobItemText(wornItem(TIMEPIECE)))._unsafeUnwrap()
+    const copied = numbers(parseClipboard(COPIED)._unsafeUnwrap())
+    expect(Object.keys(copied.stats).length).toBeGreaterThan(5)
+    expect(numbers(yours)).toEqual(copied)
   })
 
-  it('an armour with two increased Energy Shield mods, against itself, shows no differences', () => {
+  it('an armour with two increased Energy Shield mods reads the same as its copy', () => {
     const copied = fs.readFileSync(path.resolve(__dirname, '../../../testing/fixtures/items/rare-body-armour-es.txt'), 'utf8').replace(/\r\n/g, '\n')
     const checked = parseClipboard(copied)._unsafeUnwrap()
-    const worn = parseWornItems(JSON.stringify({ items: [{
+    const worn = wornItem({
       inventoryId: 'BodyArmour',
       frameType: 2,
       name: 'Doom Shell',
@@ -116,11 +112,9 @@ describe('worn items', () => {
       properties: [{ name: 'Quality', values: [['+20%', 1]] }, { name: 'Energy Shield', values: [['1210', 1]] }],
       sockets: [0, 0, 0, 0, 0, 0].map(() => ({ group: 0, sColour: 'B' })),
       explicitMods: ['120% increased Energy Shield', '42% increased Energy Shield', '18% increased Stun and Block Recovery', '+120 to maximum Life', '+34% to Fire Resistance', '+34% to Cold Resistance', '+31% to Chaos Resistance']
-    }] }))![0].item
+    })
     const yours = parseClipboard(pobItemText(worn))._unsafeUnwrap()
-    const r = swapCheck(yours, checked, null)
-    expect(r.rows).toEqual([])
-    expect(r.verdict).toBe('same')
+    expect(numbers(yours)).toEqual(numbers(checked))
   })
 
   it('keeps a jewel\'s radius', () => {
@@ -130,71 +124,28 @@ describe('worn items', () => {
   })
 
   it('reads foil uniques, normal bases by their base and Foulborn mods', () => {
-    const items = parseWornItems(JSON.stringify({ items: [
+    const items = [
       { ...TIMEPIECE, frameType: 10 },
       { inventoryId: 'Belt', frameType: 0, typeLine: 'Synthesised Leather Belt', baseType: 'Leather Belt', implicitMods: ['+30 to maximum Life'] },
       { ...TIMEPIECE, inventoryId: 'Ring', frameType: 42, name: '<<set:MS>>Odd', typeLine: 'Gold Ring' },
       { ...TIMEPIECE, inventoryId: 'Ring2', mutatedMods: ['+1 to Level of all Skill Gems'] }
-    ] }))!
-    expect(items.map(x => x.item.rarity)).toEqual(['UNIQUE', 'NORMAL', 'UNIQUE', 'UNIQUE'])
-    expect(items[1].item.name).toBe('Leather Belt')
-    expect(items[2].item.name).toBe('Odd')
-    expect(items[3].item.mods).toContain('+1 to Level of all Skill Gems')
-    expect(parseClipboard(pobItemText(items[1].item)).isOk()).toBe(true)
+    ].map(wornItem)
+    expect(items.map(x => x.rarity)).toEqual(['UNIQUE', 'NORMAL', 'UNIQUE', 'UNIQUE'])
+    expect(items[1].name).toBe('Leather Belt')
+    expect(items[2].name).toBe('Odd')
+    expect(items[3].mods).toContain('+1 to Level of all Skill Gems')
+    expect(parseClipboard(pobItemText(items[1])).isOk()).toBe(true)
   })
 })
 
-describe('worn reader', () => {
-  const reply = (status: number, body: string) => ({ status, headers: {}, body })
-  function setup () {
-    const calls: string[] = []
-    let now = 1_000_000
-    let signedOut = 0
-    const answers: Record<string, ReturnType<typeof reply>> = {
-      'get-characters': reply(200, JSON.stringify([{ name: 'Old' }, { name: 'Played', lastActive: true }])),
-      'get-items': reply(200, JSON.stringify({ items: [TIMEPIECE] }))
-    }
-    const r = new WornReader({
-      fetch: async (url) => { calls.push(url); return answers[/(get-\w+)/.exec(url)![1]] },
-      now: () => now,
-      sleep: async (ms) => { now += ms },
-      account: () => 'Me#1234',
-      signedOut: () => { signedOut++ }
-    })
-    return { r, calls, answers, tick: (ms: number) => { now += ms }, signedOuts: () => signedOut }
-  }
-
-  it('reads the character you last played, then answers from its cache for a minute', async () => {
-    const t = setup()
-    const g = await t.r.read('SomeoneInParty')
-    expect('character' in g && g.character).toBe('Played')
-    expect(t.calls.map(u => /get-\w+/.exec(u)![0])).toEqual(['get-characters', 'get-items'])
-    expect(t.calls[1]).toContain('character=Played')
-    t.tick(10_000)
-    await t.r.read('SomeoneInParty')
-    expect(t.calls.length).toBe(2)
-    t.tick(60_000)
-    await t.r.read('SomeoneInParty')
-    expect(t.calls.length).toBe(3)
-  })
-
-  it('keeps a failure for a minute and passes a sign-out on', async () => {
-    const t = setup()
-    t.answers['get-characters'] = reply(401, '')
-    expect(await t.r.read('X')).toEqual({ error: 'Signed out of pathofexile.com.' })
-    expect(t.signedOuts()).toBe(1)
-    t.tick(5_000)
-    await t.r.read('X')
-    expect(t.calls.length).toBe(1)
-  })
-
+describe('the character to read', () => {
   it('picks the last played character, else the log name, else your highest in the league', () => {
     const list = [{ name: 'Std', league: 'Standard', level: 98 }, { name: 'Low', league: 'Keepers', level: 40 }, { name: 'Main', league: 'Keepers', level: 92 }]
-    expect(pickCharacter(JSON.stringify([...list, { name: 'Now', league: 'Keepers', level: 1, lastActive: true }]), '', 'Keepers')).toBe('Now')
-    expect(pickCharacter(JSON.stringify({ characters: list }), 'Low', 'Keepers')).toBe('Low')
-    expect(pickCharacter(JSON.stringify(list), 'Stranger', 'Keepers')).toBe('Main')
-    expect(pickCharacter(JSON.stringify(list), '', null)).toBe('Std')
-    expect(pickCharacter('nope', 'X', null)).toBeNull()
+    expect(characterEntry(JSON.stringify([...list, { name: 'Now', league: 'Keepers', level: 1, lastActive: true }]), '', 'Keepers')?.name).toBe('Now')
+    expect(characterEntry(JSON.stringify({ characters: list }), 'Low', 'Keepers')?.name).toBe('Low')
+    expect(characterEntry(JSON.stringify(list), 'Stranger', 'Keepers')?.name).toBe('Main')
+    expect(characterEntry(JSON.stringify(list), '', null)?.name).toBe('Std')
+    expect(characterEntry('nope', 'X', null)).toBeNull()
   })
 })
 

@@ -4,6 +4,7 @@
 //
 // `type` is the poe.ninja row type; leave it out and it's worked out from the
 // name. The text loads from public/data/tips on the first hover.
+import { statLines } from '../../shared/stat-lines'
 import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { focusGear } from './gear-focus'
@@ -313,7 +314,7 @@ async function forbiddenNotable (name: string): Promise<{ cls: string, group: st
       if (n.name !== name) continue
       const cls = notableClass(n.name, n.asc)
       if (!cls) continue
-      return { cls, group: ascendancyShown(n.asc), stats: n.stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean) }
+      return { cls, group: ascendancyShown(n.asc), stats: n.stats.flatMap(statLines) }
     }
   } catch {}
   return null
@@ -691,13 +692,6 @@ function menuOwner (target: EventTarget | null): HTMLElement | null {
 // (testing/e2e/tip-audit.ts): a row naming an item must be inside one.
 /** The tooltip v-item-tip would show for `ref`, for a row whose hover is its own
  *  (a trade listing's): shown at `el` once loaded, if the pointer is still on it. */
-// The item a row's tooltip is for (v-item-tip), for code that acts on the row
-// as a whole, such as dragging it out to pin it (pins/drag-pin.ts).
-export function itemTipRefOf (el: Element | null): ItemTipRef | null {
-  const row = el?.closest<HTMLElement>('[data-item-tip]')
-  return (row && refs.get(row)) ?? null
-}
-
 export async function showRefTipAt (el: HTMLElement, ref: ItemTipRef): Promise<void> {
   const { model, market } = await tipFor(ref)
   if (!model || !el.isConnected || !el.matches(':hover')) return

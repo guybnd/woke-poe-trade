@@ -1,9 +1,7 @@
 <template>
   <div class="max-w-xl p-2 flex flex-col gap-3">
     <input class="w-input rounded px-1 w-48" placeholder="Widget title" v-model="title" />
-    <dnd-container tag="div" class="flex flex-col gap-y-4"
-      v-model="strategies" item-key="id"
-      handle="[data-qa=drag-handle]" :animation="200" :force-fallback="true">
+    <drag-list class="flex flex-col gap-y-4" v-model="strategies">
       <template #item="{ element: s }">
         <div class="grid gap-1" style="grid-template-columns: auto 1fr 1fr auto;">
           <button class="leading-none cursor-move w-btn-soft rounded w-6 h-6" data-qa="drag-handle">
@@ -27,7 +25,7 @@
           <textarea v-model="s.notes" rows="2" placeholder="Notes" class="w-input rounded px-1 col-start-2 col-span-2" />
         </div>
       </template>
-    </dnd-container>
+    </drag-list>
     <div class="flex gap-x-2">
       <button class="btn" style="min-width: 6rem;" @click="add">Add</button>
       <button class="btn" @click="openExport">Export</button>
@@ -53,7 +51,7 @@
 
 <script lang="ts">
 import { defineComponent, shallowRef } from 'vue'
-import DndContainer from 'vuedraggable'
+import DragList from '@/web/ui/DragList.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { parseTags } from '../shared/library'
 import { dropDraft, emptyStrategy, exportStrategies, parseStrategiesImport, takeDrafts } from './widget'
@@ -63,7 +61,7 @@ import { claimNewRegexFolder } from './strategy-ops'
 
 export default defineComponent({
   name: 'Atlas strategies',
-  components: { DndContainer },
+  components: { DragList },
   props: configProp<AtlasWidget>(),
   setup (props) {
     const ioMode = shallowRef<'import' | 'export' | null>(null)

@@ -52,12 +52,12 @@ withDefaults(defineProps<{
 /* In the page's left margin, so labels line up whether changed or not. */
 .mark {
   position: absolute; left: calc(-1 * var(--w-s3)); top: calc(var(--w-s2) + 0.45em); width: 7px; height: 7px; padding: 0;
-  transform: rotate(45deg); background: var(--w-accent); border: 0; cursor: pointer;
+  transform: rotate(45deg); border: 0; cursor: pointer;
 }
 .mark::before { content: ""; position: absolute; inset: -6px; }
 .mark:hover, .mark:focus-visible { background: var(--w-fg); outline: none; box-shadow: 0 0 0 2px var(--w-accent-soft); }
 .stack .mark { top: calc(var(--w-s2) + 0.45em); }
-:global([data-woke-look="game"]) .mark { background: var(--w-gold-hi); box-shadow: 0 0 4px var(--w-gold); }
+:global([data-woke-art]) .mark { background: var(--w-gold-hi); box-shadow: 0 0 4px var(--w-gold); }
 .restart {
   font-size: var(--w-fs-xs); color: var(--w-warn); border: 1px solid currentColor;
   border-radius: var(--w-r-pill); padding: 0 6px; line-height: calc(16px * var(--w-text-scale, 1));

@@ -4,6 +4,7 @@ import { shallowRef } from 'vue'
 import type { WokeUpdateCheck } from '@ipc/woke-ops'
 import type { UpdateInfo } from '@ipc/types'
 import { hostRequest } from '../shared/host'
+import { agoLong } from '../ui/format'
 
 export interface CheckLine {
   text: string
@@ -66,7 +67,7 @@ export function hostLine (info: UpdateInfo, now = Date.now()): HostLine | null {
   switch (info.state) {
     case 'initial': return null
     case 'checking-for-update': return { text: 'Checking…', link: null, tone: 'busy', installNow: false }
-    case 'update-not-available': return { text: `Up to date · checked ${agoShort(now - info.checkedAt)}`, link: null, tone: 'ok', installNow: false }
+    case 'update-not-available': return { text: `Up to date · checked ${agoLong(info.checkedAt, now)}`, link: null, tone: 'ok', installNow: false }
     case 'error': return { text: 'Couldn\'t check for updates', link: { label: 'Releases', url: RELEASES_URL }, tone: 'error', installNow: false }
     case 'update-available': return info.noDownloadReason
       ? { text: `${info.version} available`, link: { label: 'Download', url: RELEASES_URL }, tone: 'new', installNow: false }
@@ -81,12 +82,3 @@ export function hostLine (info: UpdateInfo, now = Date.now()): HostLine | null {
 }
 
 const RELEASES_URL = 'https://github.com/guybnd/woke-poe-trade/releases/latest'
-
-function agoShort (ms: number): string {
-  const min = Math.max(0, Math.round(ms / 60_000))
-  if (min < 1) return 'just now'
-  if (min < 60) return `${min} min ago`
-  const h = Math.round(min / 60)
-  if (h < 24) return `${h} h ago`
-  return `${Math.round(h / 24)} d ago`
-}

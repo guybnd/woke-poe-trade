@@ -72,7 +72,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRef, watch } from 'vue'
 import { WButton, WSelect } from '../../ui'
 import { pobApi } from '../widget'
-import { readAgo } from '../character'
+import { agoLong } from '../../ui/format'
 import type { LoadoutPick, PobBuildsWidget, PobDetails } from '../widget'
 import CharDiffRows from '../CharDiffRows.vue'
 import GemName from '../GemName.vue'
@@ -115,7 +115,7 @@ function pickBuild (relPath: string) {
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => clearInterval(tick))
-const ago = computed(() => char.value ? readAgo(char.value.entry.mtime, now.value) : '')
+const ago = computed(() => char.value ? agoLong(char.value.entry.mtime, now.value) : '')
 
 const openError = shallowRef('')
 function openImport () {

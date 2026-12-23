@@ -6,8 +6,11 @@
 // a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { defaultCurrency, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_MS, OTHER_LEAGUES, SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, lastUndo, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'

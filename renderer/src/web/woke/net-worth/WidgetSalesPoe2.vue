@@ -90,10 +90,11 @@ import { hideWhilePlaying, openSettingsPage } from '../dock/dock'
 import { popupAnchor } from '../ui/window-anchor'
 import { WBanner, WButton, WEmpty, WPanel, WTabs } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
-import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
+import { agoPhrase, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
-import { exaltChaos, toSmall } from '../ui/small-unit'
+import { exaltChaos } from '../ui/small-unit'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import SalesView from './SalesView.vue'
 import { inRange, totals } from './sales'
 import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from './sales-store'
@@ -163,10 +164,7 @@ onUnmounted(() => { signIns.abort() })
 const ninja = usePoeninja()
 // The divine rate from poe.ninja's PoE 2 prices; the ex switch shows exalts.
 const divine = computed(() => unit.value === 'd' ? (ninja.xchgRate.value || null) : null)
-const amount = (chaos: number) => {
-  const d = divine.value ? chaos / divine.value : toSmall(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
+const { div: amount } = useMoney(() => divine.value)
 // Sales you left out stay out of the card, as in the window's totals.
 const { isOut } = useSaleLines()
 const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), rates.value))

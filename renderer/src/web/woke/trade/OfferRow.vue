@@ -217,7 +217,7 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .grid i { background: color-mix(in srgb, var(--w-fg) 9%, transparent); border-radius: 0.5px; }
 .grid i.on { background: var(--w-accent); box-shadow: 0 0 4px var(--w-accent); }
 .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 2px; }
-/* Colours here are the plain look's; the game look reskins .w-skin-btn (ui/controls.css). */
+/* ui/controls.css draws .w-skin-btn over these. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-height: calc(22px * var(--w-text-scale, 1)); font-size: calc(11.5px * var(--w-text-scale, 1)); line-height: calc(20px * var(--w-text-scale, 1)); padding: 0 8px; border-radius: var(--w-r-sm, 3px);
   border: 1px solid var(--w-line-strong, var(--w-line)); background: var(--w-panel-solid, transparent); color: var(--w-fg); cursor: pointer; white-space: nowrap; }
 .btn:hover { background: color-mix(in srgb, var(--w-fg) 12%, var(--w-panel-solid, transparent)); }

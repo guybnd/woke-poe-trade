@@ -3,9 +3,7 @@
     <input class="w-input rounded px-1 w-48 mb-2" placeholder="Widget title"
       v-model="title" />
     <w-toggle v-model="enableHotkeys" class="mb-2">Use each entry's hotkey</w-toggle>
-    <dnd-container tag="div" class="flex flex-col gap-y-3"
-      v-model="entries" item-key="id"
-      handle="[data-qa=drag-handle]" :animation="200" :force-fallback="true">
+    <drag-list class="flex flex-col gap-y-3" v-model="entries">
       <template #item="{ element: entry }">
         <div class="grid gap-0.5" style="grid-template-columns: auto 1fr 1fr auto;">
           <button class="leading-none cursor-move w-btn-soft rounded-l w-6 h-6" data-qa="drag-handle">
@@ -37,7 +35,7 @@
           </div>
         </div>
       </template>
-    </dnd-container>
+    </drag-list>
     <div class="flex gap-x-2 mt-3">
       <button class="btn" style="min-width: 6rem;" @click="addEntry">Add</button>
       <button class="btn" @click="openExport">Export</button>
@@ -60,7 +58,7 @@
 
 <script lang="ts">
 import { computed, defineComponent, shallowRef } from 'vue'
-import DndContainer from 'vuedraggable'
+import DragList from '@/web/ui/DragList.vue'
 import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
@@ -74,7 +72,7 @@ import { adoptLiveList } from '../settings/live-list'
 
 export default defineComponent({
   name: 'Regex library',
-  components: { DndContainer, WHotkeyCell, WToggle },
+  components: { DragList, WHotkeyCell, WToggle },
   props: configProp<RegexLibraryWidget>(),
   setup (props) {
     const ioMode = shallowRef<'import' | 'export' | null>(null)

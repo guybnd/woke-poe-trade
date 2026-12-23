@@ -7,14 +7,13 @@ const RELOAD = 'Load the league list again'
 // --w-frame in the game look (theme.css): the bronze line every panel wears.
 const FRAME = 'rgb(107, 86, 54)'
 
-// The card wears the panels' frame in the game look (Hybrid, the default), in
-// both games: bronze line, lit corner marks. In the plain look, a neutral line.
+// The card wears the panels' frame in both games: bronze line, lit corner marks.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the title card wears the game look's bronze frame`, async ({ overlay }) => {
     await overlay.boot({ overlayActive: true, widgets: [], titleTips: true, ...(game === 'poe2' ? { game, patch: poe2League } : {}) })
     await overlay.widget('menu').locator('.fa-cog').click()
     const page = overlay.page
-    expect(await page.evaluate(() => document.documentElement.dataset.wokeLook)).toBe('game')
+    expect(await page.evaluate(() => document.documentElement.dataset.wokeArt)).toBe(game)
     await page.getByTitle(RELOAD).hover()
     const card = page.getByRole('tooltip')
     await expect(card).toHaveText(RELOAD)

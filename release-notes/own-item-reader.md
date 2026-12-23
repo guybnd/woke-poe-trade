@@ -1,0 +1,1 @@
+- Reading items: the part that reads a copied item is written anew. It reads every item as before.

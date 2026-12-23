@@ -1,1 +1,0 @@
-- Loot filter: the first time you save a filter while the game is open, a pop-up now gives the three steps the game needs before it can load it: Options, Game tab, Reload next to Item Filter, then pick your filter. "I've done it" loads it for you; "Later" brings the pop-up back at your next save. Works in PoE 1 and PoE 2.

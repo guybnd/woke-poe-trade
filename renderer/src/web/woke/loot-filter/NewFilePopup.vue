@@ -1,7 +1,7 @@
 <template>
   <div v-if="newFilePopup && wm.active.value" :class="$style.place">
     <div data-w-popup data-filter-new-popup role="dialog" aria-labelledby="new-filter-title" :class="$style.dialog">
-      <div id="new-filter-title" :class="$style.head">One step left in game</div>
+      <div id="new-filter-title" :class="$style.head">Finish this in game</div>
       <div :class="$style.body">
         <p>Your filter is saved, but {{ gameProfile().name }} can't see a new filter until you reload its list. You do this once for each new filter.</p>
         <ol :class="$style.steps">

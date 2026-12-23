@@ -30,7 +30,7 @@ import type { NightDraft } from '@/web/woke/session-story/story'
 import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import type { DeathRecord, MapEntry } from '@/web/woke/death-recap/death-log'
 import { poe2AreaRules as deathRules } from '@/web/woke/death-recap/poe2/rules'
-import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
+import { isFarmedMap } from '@/web/woke/shared/map-areas'
 import { POE2_PINNACLES, poe2ArenaIndex } from '@/web/woke/boss-runs/poe2/bosses'
 /* eslint-enable import-x/first */
 
@@ -57,7 +57,7 @@ function dropCounterMaps (lines: string[]) {
   const out: string[] = []
   for (const line of lines) {
     const ev = parseLogLine(line)
-    if (ev?.kind !== 'area' || !isPoe2Map(AREAS, ev.areaId)) continue
+    if (ev?.kind !== 'area' || !isFarmedMap(ev.areaId)) continue
     if (countNewMap(s, ev.areaId, ev.seed)) out.push(ev.areaId)
   }
   return out
