@@ -1,1 +1,1 @@
-- App: item and stat data is loaded by our own code.
+- App: the settings file, prices, leagues, hotkeys and the overlay's windows run on our own code, and item data is loaded by it too. Everything looks and works as before.
