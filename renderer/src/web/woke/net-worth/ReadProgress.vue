@@ -23,7 +23,7 @@ const pct = computed(() => props.total ? Math.max(4, Math.min(100, (props.done ?
 <style module>
 .read { display: flex; flex-direction: column; gap: 4px; }
 .full { padding: var(--w-s3) var(--w-pad); }
-.thin { padding: 3px var(--w-pad) 0; border-bottom: 1px solid var(--w-line); }
+.thin { padding: 3px var(--w-pad) 0; text-align: right; border-bottom: 1px solid var(--w-line); }
 .head { display: flex; justify-content: space-between; gap: var(--w-s2); align-items: baseline; }
 .thin .head { justify-content: flex-end; }
 .caps { font-family: var(--w-caps-face); text-transform: var(--w-caps-case); font-size: var(--w-fs-caps); color: var(--w-dim); }

@@ -8,7 +8,7 @@ import type { Sale } from '@/web/woke/net-worth/sales'
 
 vi.stubGlobal('Element', Object)
 const stub = vi.hoisted(() => ({ default: { render: () => null } }))
-for (const f of ['ReadProgress', 'FootCue', 'HideChip', 'ItemTable', 'LedgerChart']) vi.doMock(`@/web/woke/net-worth/${f}.vue`, () => stub)
+for (const f of ['FootCue', 'HideChip', 'ItemTable', 'LedgerChart']) vi.doMock(`@/web/woke/net-worth/${f}.vue`, () => stub)
 for (const f of ['WSegmented', 'WSearchField']) vi.doMock(`@/web/woke/ui/${f}.vue`, () => stub)
 vi.mock('@/web/woke/ui', () => ({ WButton: stub.default, WChip: stub.default, WEmpty: stub.default, vItemTip: {}, lineKeys: () => {}, lineMenu: () => [], lineToast: () => {}, openMenu: () => {}, toast: () => {} }))
 vi.mock('@/web/woke/ui/tooltip/item-menu', () => ({ itemMenuHead: () => null }))
@@ -24,10 +24,10 @@ vi.mock('@/web/woke/net-worth/sales-store', () => ({ sales: computed(() => [sale
 vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async (op: string) => op === 'doc-get-strict' ? { league: 'L', sale: ['b'], listed: [] } : null }))
 
 // The Holdings page over a Per hour with these price moves in its windows.
-async function holdings (movedChaos: number, since: unknown = null, items: unknown[] = []) {
+async function holdings (movedChaos: number, since: unknown = null, items: unknown[] = [], reply: object = {}) {
   const { loadLineOut } = await import('@/web/woke/net-worth/line-out-store')
   await loadLineOut('L')
-  stash.value = { items }
+  stash.value = { items, ...reply }
   const { default: View } = await import('@/web/woke/net-worth/Poe2StashView.vue')
   const { poe2Ledger } = await import('@/web/woke/net-worth/poe2-ledger')
   const { playRates } = await import('@/web/woke/net-worth/play-time')
@@ -39,6 +39,11 @@ async function holdings (movedChaos: number, since: unknown = null, items: unkno
 
 it('leaves out the sales you left out', async () => {
   expect(await holdings(0)).toMatch(/title="1 sale today[^>]*>Sold 2\.0</)
+})
+it('a sync paused for its share says when it carries on', async () => {
+  const paused = { running: true, phase: 'items', progress: { done: 314, total: 400 }, resumeAt: Date.now() + 210_000 }
+  expect(await holdings(0, null, [], paused)).toMatch(/314 \/ 400[\s\S]*data-read-note[^>]*>Carries on in 3:(30|29)</)
+  expect(await holdings(0, null, [], { ...paused, resumeAt: null })).not.toContain('data-read-note')
 })
 it('price moves have their own row under Per hour, and none when nothing moved', async () => {
   const ring = [{ id: 'r', name: 'Honour Grasp', typeLine: 'Gold Ring', baseType: 'Gold Ring', frameType: 2, icon: '', stack: 1, tab: '1', ask: null }]
