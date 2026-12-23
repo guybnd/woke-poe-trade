@@ -614,7 +614,7 @@ export function applyPresetChanges (doc: FilterDoc, p: Presets): number {
   for (const b of doc.blocks) {
     // NeverSink ships its dust tiers commented out.
     let touched = false
-    if (p.dust.on && b.disabled && isNeverSinkDustTier(b)) {
+    if (p.dust.on && b.disabled && isNeverSinkDustTier(b) && !b.conditions.some(c => c.key === 'BaseType' && !c.values.length)) {
       b.disabled = false
       touched = true
     }

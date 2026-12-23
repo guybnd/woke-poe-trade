@@ -306,7 +306,7 @@ const xTicks = computed(() => {
       : d.toLocaleDateString([], long ? { month: 'short', day: 'numeric' } : { weekday: 'short' })
     return { at: t.at, x: xOf(t.at) / W * 100, text }
   // Not under the edges, where a label would hang off the chart.
-  }).filter(t => t.x >= 4 && t.x <= 96)
+  }).filter(t => t.x >= 4 && t.x <= 92)
 })
 
 const runLine = computed(() => {

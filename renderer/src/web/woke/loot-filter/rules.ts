@@ -188,11 +188,28 @@ function inGameData (value: string): boolean {
 // Classes a rule may want that NeverSink's file doesn't name.
 const KNOWN_CLASSES = new Set([...WEAPON_CLASSES, 'Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts', 'Jewels', 'Abyss Jewels'])
 
+// Whether the game reads these values for this kind of condition.
+function kindTakes (input: ConditionInput | undefined, { op, count, values }: FilterCondition): boolean {
+  const ordered = input === 'number' || input === 'tier' || input === 'rarity'
+  if (!(ordered ? /^(|=|==|!|!=|>=|<=|>|<)$/ : /^(|=|==|!|!=)$/).test(op ?? '')) return false
+  if (count != null && !Number.isInteger(count)) return false
+  const among = (names: string[]) => values.every(v => names.some(n => n.toLowerCase() === v.toLowerCase()))
+  switch (input) {
+    case 'number': case 'tier': return values.length === 1
+    case 'bool': return values.length === 1 && among(['True', 'False'])
+    case 'rarity': return among(RARITIES)
+    case 'influence': return among([...INFLUENCES, 'None'])
+    default: return true
+  }
+}
+
 export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: ConditionKind[] = CONDITION_KINDS): string | null {
   if (r.conditions.some(c => !conditionKind(c.key, kinds) || c.values.some(v => v !== cleanValue(v) || !v))) return 'A condition has a value the game can\'t read'
   for (const c of r.conditions) {
     if (!c.values.length) return `${conditionKind(c.key, kinds)?.label ?? c.key} is empty`
     const kind = conditionKind(c.key, kinds)
+    // Only a share code or an edited config can hold these; the game refuses the whole filter over them.
+    if (!kindTakes(kind?.input, c)) return `${kind?.label ?? c.key} has a value the game can't read`
     if (kind?.input === 'number' || kind?.input === 'tier') {
       const n = Number(c.values[0])
       if (!Number.isInteger(n) || (kind.min != null && n < kind.min) || (kind.max != null && n > kind.max)) {
