@@ -1,15 +1,19 @@
-import { BrowserWindow, shell, Menu, WebContents, screen } from 'electron'
-import type { Point } from 'electron'
-import { OverlayController, OVERLAY_WINDOW_OPTS } from '../../native/overlay-window'
+// The overlay over the game, and who has the clicks and the keyboard: the game,
+// the overlay (open), or one dock icon or card while the overlay stays closed.
+// The window is made in overlay-window-create.ts, its keys are in overlay-keys.ts.
+import { screen } from 'electron'
+import type { BrowserWindow, Point } from 'electron'
+import { OverlayController } from '../../native/overlay-window'
 import type { ServerEvents } from '../server'
 import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from './GameWindow'
 import { appIconFile } from '../woke/app-icon'
-import { openWebLink } from '../woke/web-guard'
 import { showNeedsAdmin } from '../woke/run-as-admin'
 import { SnipHold } from './snip-hold'
 import { startForegroundWatch } from './foreground-watch'
 import { noteOverlayUse } from '../woke/overlay-use'
+import { createOverlayWindow, loadOverlayPage } from './overlay-window-create'
+import { OverlayKeys } from './overlay-keys'
 
 // The failsafe: while the window takes clicks for a dock icon or card, check the
 // cursor this often, and give the clicks back to the game once it has been off
@@ -18,7 +22,10 @@ export const WATCH_MS = 500
 export const RELEASE_AFTER_MS = 1500
 
 export class OverlayWindow {
+  // The window has the clicks and the keyboard, for the open overlay or a card.
   public isInteractable = false
+  // The page used last is the overlay's, not one in a browser tab.
+  public wasUsedRecently = true
   // Interactable only so a hover card can be clicked: the overlay itself stays
   // closed, so the renderer isn't told about it (see assertCardActive).
   public isCardActive = false
@@ -27,7 +34,7 @@ export class OverlayWindow {
   // The game got focus: the hover tracker takes the mouse again if it's resting
   // on an icon, so the next click doesn't need the mouse to move first.
   public onGameActive?: () => void
-  // woke: is this point (DIP) over a dock icon or card that takes clicks?
+  // Is this point (DIP) over a dock icon or card that takes clicks?
   // Set by the hover tracker, for the failsafe.
   public isOverClickZone: (p: Point) => boolean = () => false
   // The rescue hotkey forced click-through: zones may be stale, so forget them.
@@ -36,122 +43,70 @@ export class OverlayWindow {
   public describeZones: () => string = () => 'no hover tracker'
   // A mouse button is held (a drag): the failsafe waits for it to come up.
   public isButtonHeld: () => boolean = () => false
+  // The overlay page loaded again (a reload): what it registered is gone.
+  public onPageReload?: () => void
   // Whether the window lets clicks through to the game, as last set.
   private clickThrough = true
   private lastState = ''
   private why = ''
   private watchTimer?: NodeJS.Timeout
   private offZoneSince = 0
-  public wasUsedRecently = true
-  // woke: the overlay page loaded again (a reload): what it registered is gone.
-  public onPageReload?: () => void
-  private window?: BrowserWindow
-  private overlayKey: string = 'Shift + Space'
-  private isOverlayKeyUsed = false
-  // woke: keys an open panel handles while the overlay has focus.
-  private panelKeys = new Set<string>()
-  // woke: keeps the overlay on screen for a screen snip (snip-hold.ts).
+  // Keeps the overlay on screen for a screen snip (snip-hold.ts).
   private snipHold?: SnipHold
+  // The overlay key was pressed: the next focus-change says so.
+  private byKey = false
+  private readonly window?: BrowserWindow // none with --no-overlay
+  private readonly keys: OverlayKeys
 
   constructor (
-    private server: ServerEvents,
-    private logger: Logger,
-    private poeWindow: GameWindow,
+    private readonly server: ServerEvents,
+    private readonly logger: Logger,
+    private readonly poeWindow: GameWindow
   ) {
-    this.server.onEventAnyClient('OVERLAY->MAIN::focus-game', this.assertGameActive)
-    this.server.onEventAnyClient('OVERLAY->MAIN::woke-panel-keys', ({ keys }) => {
-      this.panelKeys = new Set(keys)
+    this.keys = new OverlayKeys({
+      toGame: () => { this.assertGameActive() },
+      toggle: () => { this.toggleActiveState() },
+      panel: (key) => {
+        this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::woke-panel-key', payload: { key } })
+      }
     })
-    this.poeWindow.on('active-change', this.handlePoeWindowActiveChange)
-    this.poeWindow.onAttach(this.handleOverlayAttached)
+
+    this.server.onEventAnyClient('OVERLAY->MAIN::focus-game', () => { this.assertGameActive() })
+    this.server.onEventAnyClient('OVERLAY->MAIN::woke-panel-keys', ({ keys }) => { this.keys.setPanelKeys(keys) })
+    this.server.onEventAnyClient('CLIENT->MAIN::used-recently', ({ isOverlay }) => { this.wasUsedRecently = isOverlay })
+    this.poeWindow.on('active-change', this.onActiveChange)
+    this.poeWindow.onAttach(this.onAttach)
     // The library goes click-through whenever the game gets focus, which can
     // arrive just after the mouse moved onto an icon.
     OverlayController.events.on('focus', () => {
       if (this.isMouseTaken) this.setClickThrough(false, 'game focus, mouse still taken')
     })
 
-    this.server.onEventAnyClient('CLIENT->MAIN::used-recently', (e) => {
-      this.wasUsedRecently = e.isOverlay
-    })
-
     if (process.argv.includes('--no-overlay')) return
-
-    this.window = new BrowserWindow({
-      icon: appIconFile('png'),
-      ...OVERLAY_WINDOW_OPTS,
-      width: 800,
-      height: 600,
-      webPreferences: {
-        allowRunningInsecureContent: false,
-        webviewTag: true,
-        spellcheck: false
-      }
-    })
-
+    this.window = createOverlayWindow()
     this.adoptWindow(this.window)
     this.holdHideForSnips(this.window)
-
-    this.window.setMenu(Menu.buildFromTemplate([
-      { role: 'editMenu' },
-      { role: 'reload' },
-      { role: 'toggleDevTools' }
-    ]))
-
-    // Nothing asked for focus, so Windows gave it for a click on an icon or card.
-    this.window.on('focus', () => {
-      if (!this.isInteractable) this.assertCardActive()
-    })
-
-    this.window.webContents.on('before-input-event', this.handleExtraCommands)
-    // woke: a reload takes any open panel with it, without it saying so, and
-    // its hover zones (the tracker drops them through onPageReload).
-    this.window.webContents.on('did-navigate', () => {
-      this.panelKeys.clear()
-      this.onPageReload?.()
-    })
-    // woke: a crashed page can't let go of the mouse it had taken.
-    this.window.webContents.on('render-process-gone', () => {
-      this.forceClickThrough('overlay page crashed')
-    })
-    this.window.webContents.on('did-attach-webview', (_, webviewWebContents) => {
-      webviewWebContents.on('before-input-event', this.handleExtraCommands)
-    })
-
-    this.window.webContents.setWindowOpenHandler((details) => {
-      openWebLink((url) => shell.openExternal(url), details.url)
-      return { action: 'deny' }
-    })
+    this.followPage(this.window)
   }
 
-  loadAppPage (port: number) {
-    const url = process.env.VITE_DEV_SERVER_URL ||
-      `http://localhost:${port}/index.html`
+  loadAppPage (port: number) { loadOverlayPage(this.window, port) }
 
-    if (!this.window) {
-      shell.openExternal(url)
-      return
-    }
+  // The title only counts the first time (GameWindow.attach).
+  updateOpts (overlayKey: string, windowTitle: string) {
+    this.keys.overlayKey = overlayKey
+    this.poeWindow.attach(this.window, windowTitle)
+  }
 
-    if (process.env.VITE_DEV_SERVER_URL) {
-      // woke: Vite may not be answering yet; don't sit on an error page.
-      let retries = 20
-      const ERR_ABORTED = -3 // A newer load replaced this one: nothing failed.
-      this.window.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
-        if (!isMainFrame || code === ERR_ABORTED || retries-- <= 0) return
-        setTimeout(() => { this.window?.loadURL(url).catch(() => {}) }, 1000)
-      })
-      this.window.loadURL(url)
-      // A detached DevTools window only when asked for (WOKE_DEVTOOLS=1): on its own it
-      // sat over the game. The debug port (127.0.0.1:9333) works without it.
-      if (process.env.WOKE_DEVTOOLS === '1') this.window.webContents.openDevTools({ mode: 'detach', activate: false })
-    } else {
-      this.window.loadURL(url)
-    }
+  // The player picked another icon.
+  refreshIcon () {
+    if (process.platform !== 'darwin') this.window?.setIcon(appIconFile('png'))
   }
 
   get isGameActive () { return this.poeWindow.isActive }
 
   get isFocused () { return this.window?.isFocused() ?? true }
+
+  // ---- who has the clicks and the keyboard ----
 
   // The mouse is over a dock icon or card: the window takes clicks while the
   // game keeps focus, so keys still reach the game.
@@ -178,10 +133,7 @@ export class OverlayWindow {
       this.isCardActive = false
       this.sendFocusChange(false)
     } else if (!this.isInteractable) {
-      this.isInteractable = true
-      OverlayController.activateOverlay()
-      this.mirrorLibrary(false)
-      this.poeWindow.isActive = false
+      this.takeFocus()
     }
     this.noteState('overlay opened')
   }
@@ -194,10 +146,7 @@ export class OverlayWindow {
     if (!this.isInteractable) {
       this.isMouseTaken = false
       this.isCardActive = true
-      this.isInteractable = true
-      OverlayController.activateOverlay()
-      this.mirrorLibrary(false)
-      this.poeWindow.isActive = false
+      this.takeFocus()
     }
     this.noteState('dock card clicked')
   }
@@ -227,7 +176,14 @@ export class OverlayWindow {
     this.noteState(this.why)
   }
 
-  // woke: the rescue hotkey. Whatever state the window is in, clicks go back to
+  // The overlay key. A clicked card isn't the open overlay, so the key opens it.
+  toggleActiveState = () => {
+    this.byKey = true
+    if (this.isInteractable && !this.isCardActive) this.assertGameActive()
+    else this.assertOverlayActive()
+  }
+
+  // The rescue hotkey. Whatever state the window is in, clicks go back to
   // the game, and the hover zones are sent again from scratch.
   forceClickThrough = (why = 'rescue hotkey') => {
     this.logger.write(`warn [Overlay] Forcing click-through (${why}); state was ${this.describeState()}; ${this.describeZones()}`)
@@ -244,7 +200,72 @@ export class OverlayWindow {
     this.onRescue?.()
   }
 
-  // woke: every way the window starts or stops taking clicks goes through here,
+  // The order counts: marking the game inactive tells the page, which has to
+  // hear the new state.
+  private takeFocus () {
+    this.isInteractable = true
+    OverlayController.activateOverlay()
+    this.mirrorLibrary(false)
+    this.poeWindow.isActive = false
+  }
+
+  // Said by us above, or by Windows: the player clicked the game, or another
+  // program came in front.
+  private readonly onActiveChange = (isActive: boolean) => {
+    if (!isActive) this.giveMouse('game lost focus')
+    if (isActive) {
+      this.isCardActive = false
+      this.isInteractable = false
+    }
+    this.noteState(isActive ? 'game focused' : 'game lost focus')
+    this.sendFocusChange(isActive)
+    if (isActive) this.onGameActive?.()
+  }
+
+  private sendFocusChange (game: boolean) {
+    this.server.sendEventTo('broadcast', {
+      name: 'MAIN->OVERLAY::focus-change',
+      payload: {
+        game,
+        overlay: this.isInteractable && !this.isCardActive,
+        usingHotkey: this.byKey
+      }
+    })
+    this.byKey = false
+  }
+
+  private readonly onAttach = (hasAccess: boolean | undefined) => {
+    // Only a plain no: undefined means the system can't tell.
+    if (hasAccess === false) {
+      this.logger.write('error [Overlay] PoE is running with administrator rights')
+      // Offers to restart as admin (run-as-admin.ts).
+      showNeedsAdmin()
+    } else {
+      this.server.sendEventTo('broadcast', { name: 'MAIN->OVERLAY::overlay-attached', payload: undefined })
+    }
+  }
+
+  // ---- the window ----
+
+  private followPage (window: BrowserWindow) {
+    // Nothing asked for focus, so Windows gave it for a click on an icon or card.
+    window.on('focus', () => {
+      if (!this.isInteractable) this.assertCardActive()
+    })
+    this.keys.watch(window.webContents)
+    // A reload takes any open panel with it, without it saying so, and
+    // its hover zones (the tracker drops them through onPageReload).
+    window.webContents.on('did-navigate', () => {
+      this.keys.setPanelKeys([])
+      this.onPageReload?.()
+    })
+    // A crashed page can't let go of the mouse it had taken.
+    window.webContents.on('render-process-gone', () => {
+      this.forceClickThrough('overlay page crashed')
+    })
+  }
+
+  // Every way the window starts or stops taking clicks goes through here,
   // the library's own calls included (adoptWindow), so the log has them all.
   private setClickThrough (ignore: boolean, why: string) {
     this.why = why
@@ -292,6 +313,8 @@ export class OverlayWindow {
     if (this.poeWindow.hasFocus || this.isFocused) this.snipHold?.arm()
   }
 
+  // ---- the log and the failsafe ----
+
   private describeState () {
     const onOff = (b: boolean) => b ? 'on' : 'off'
     return `overlay=${onOff(this.isInteractable && !this.isCardActive)} card=${onOff(this.isCardActive)} mouseTaken=${onOff(this.isMouseTaken)} clickThrough=${onOff(this.clickThrough)}`
@@ -325,8 +348,8 @@ export class OverlayWindow {
   }
 
   private readonly checkCursor = () => {
-    // The hook reports no moves during a drag, and a drag (a slider, a resize
-    // grip) can leave the zone: let go only once the button is up.
+    // A drag (a slider, a resize grip) can leave the zone it started on: let go
+    // only once the button is up.
     if (this.isButtonHeld() || this.isOverClickZone(screen.getCursorScreenPoint())) {
       this.offZoneSince = 0
       return
@@ -345,105 +368,5 @@ export class OverlayWindow {
     if (!this.clickThrough && !(this.isInteractable && !this.isCardActive)) {
       this.setClickThrough(true, why)
     }
-  }
-
-  toggleActiveState = () => {
-    this.isOverlayKeyUsed = true
-    if (this.isInteractable && !this.isCardActive) {
-      this.assertGameActive()
-    } else {
-      this.assertOverlayActive()
-    }
-  }
-
-  // woke: the player picked another icon.
-  refreshIcon () {
-    if (process.platform !== 'darwin') this.window?.setIcon(appIconFile('png'))
-  }
-
-  updateOpts (overlayKey: string, windowTitle: string) {
-    this.overlayKey = overlayKey
-    this.poeWindow.attach(this.window, windowTitle)
-  }
-
-  private handleExtraCommands = (event: Electron.Event, input: Electron.Input) => {
-    if (input.type !== 'keyDown') return
-
-    let { code, control: ctrlKey, shift: shiftKey, alt: altKey } = input
-
-    if (code.startsWith('Key')) {
-      code = code.slice('Key'.length)
-    } else if (code.startsWith('Digit')) {
-      code = code.slice('Digit'.length)
-    }
-
-    if (ctrlKey && shiftKey && altKey) code = `Ctrl + Shift + Alt + ${code}`
-    else if (shiftKey && altKey) code = `Shift + Alt + ${code}`
-    else if (ctrlKey && shiftKey) code = `Ctrl + Shift + ${code}`
-    else if (ctrlKey && altKey) code = `Ctrl + Alt + ${code}`
-    else if (altKey) code = `Alt + ${code}`
-    else if (ctrlKey) code = `Ctrl + ${code}`
-    else if (shiftKey) code = `Shift + ${code}`
-
-    switch (code) {
-      case 'Escape':
-      case 'Ctrl + W': {
-        event.preventDefault()
-        process.nextTick(this.assertGameActive)
-        break
-      }
-      case this.overlayKey: {
-        event.preventDefault()
-        process.nextTick(this.toggleActiveState)
-        break
-      }
-      default: {
-        if (!this.panelKeys.has(code)) break
-        event.preventDefault()
-        if (!input.isAutoRepeat) {
-          this.server.sendEventTo('broadcast', {
-            name: 'MAIN->OVERLAY::woke-panel-key',
-            payload: { key: code }
-          })
-        }
-      }
-    }
-  }
-
-  private handleOverlayAttached = (hasAccess?: boolean) => {
-    if (hasAccess === false) {
-      this.logger.write('error [Overlay] PoE is running with administrator rights')
-
-      // woke: offers to restart as admin (run-as-admin.ts).
-      void showNeedsAdmin()
-    } else {
-      this.server.sendEventTo('broadcast', {
-        name: 'MAIN->OVERLAY::overlay-attached',
-        payload: undefined
-      })
-    }
-  }
-
-  private handlePoeWindowActiveChange = (isActive: boolean) => {
-    if (!isActive) this.giveMouse('game lost focus')
-    if (isActive && this.isInteractable) {
-      this.isCardActive = false
-      this.isInteractable = false
-    }
-    this.noteState(isActive ? 'game focused' : 'game lost focus')
-    this.sendFocusChange(isActive)
-    if (isActive) this.onGameActive?.()
-  }
-
-  private sendFocusChange (game: boolean) {
-    this.server.sendEventTo('broadcast', {
-      name: 'MAIN->OVERLAY::focus-change',
-      payload: {
-        game,
-        overlay: this.isInteractable && !this.isCardActive,
-        usingHotkey: this.isOverlayKeyUsed
-      }
-    })
-    this.isOverlayKeyUsed = false
   }
 }

@@ -6,8 +6,8 @@ import { nextTick, on, pin } from './pin'
 import { W } from './world'
 
 vi.mock('electron', async (orig) => ({ ...await orig<object>(), ...(await import('./world')).electronParts }))
-vi.mock('../../../main/node_modules/uiohook-napi/dist/index.js', async () => (await import('./world')).uiohookModule)
-vi.mock('../../../main/node_modules/electron-overlay-window/dist/index.js', async () => (await import('./world')).overlayModule)
+vi.mock('../../../main/native/uiohook', async () => (await import('./world')).uiohookModule)
+vi.mock('../../../main/native/overlay-window', async () => (await import('./world')).overlayModule)
 vi.mock('../../../main/src/woke/run-as-admin', async () => {
   const { W } = await import('./world')
   return { showNeedsAdmin: async () => { W.rec('offer restart as admin') } }
@@ -196,6 +196,19 @@ describe('OverlayWindow: keys while it has focus', () => {
     all['panel key after a reload'] = await press({ code: 'KeyQ', alt: true })
     pin('overlay-keys', all)
   })
+
+  it('Shift + Space toggles until the settings bring another key', async () => {
+    const t = make()
+    const press = async () => {
+      W.window!.webContents.emit('before-input-event', { preventDefault () {} }, { type: 'keyDown', code: 'Space', control: false, shift: true, alt: false, isAutoRepeat: false })
+      await nextTick()
+      return t.overlay.isInteractable
+    }
+    expect(await press()).toBe(true)
+    expect(await press()).toBe(false)
+    t.overlay.updateOpts('F5', 'Path of Exile')
+    expect(await press()).toBe(false)
+  })
 })
 
 describe('OverlayVisibility: hold Alt to hide the overlay', () => {
@@ -269,5 +282,19 @@ describe('WidgetAreaTracker: a price check follows the mouse', () => {
     })
     pin(`area-tracker-${platform}`, all)
     expect(Object.keys(all)).toHaveLength(9)
+  })
+
+  it('over the window but near the item, only the held key or a click opens the overlay', () => {
+    const opened: string[] = []
+    const overlay = { isInteractable: false, assertOverlayActive () { opened.push('open') }, assertGameActive () { opened.push('game') } }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    new WidgetAreaTracker(W.server as any, overlay as any)
+    W.server.page('OVERLAY->MAIN::track-area', { holdKey: 'Ctrl', closeThreshold: 40, dpr: 1, from: { x: 100, y: 100 }, area: { x: 90, y: 90, width: 200, height: 200 } })
+    W.take()
+    W.hook.emit('mousemove', { x: 110, y: 110 })
+    W.hook.emit('mousemove', { x: 110, y: 110, altKey: true })
+    expect([opened, W.take()]).toEqual([[], []])
+    W.hook.emit('mousemove', { x: 110, y: 110, ctrlKey: true })
+    expect(opened).toEqual(['open'])
   })
 })
