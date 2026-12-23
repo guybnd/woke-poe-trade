@@ -1,5 +1,5 @@
 //! Harvest swaps and a Chronicle's rooms against today's app. The answers come from
-//! `goldens/price/run.sh chips-poe1` (and `chips-poe2`), which has not been run yet.
+//! `goldens/price/run.sh chips-poe1` (and `chips-poe2`).
 use woke_price as price;
 #[allow(dead_code)]
 mod saved;
@@ -68,8 +68,6 @@ fn compare(game: Game, name: &str) {
 }
 
 #[test]
-#[ignore = "goldens/price/chips-poe1.ndjson.gz is not written yet"]
 fn poe1() { compare(Game::Poe1, "chips-poe1") }
 #[test]
-#[ignore = "goldens/price/chips-poe2.ndjson.gz is not written yet"]
 fn poe2() { compare(Game::Poe2, "chips-poe2") }
