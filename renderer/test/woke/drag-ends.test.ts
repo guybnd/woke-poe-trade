@@ -110,3 +110,38 @@ describe('a pop-up dragged by its handle (dragSpot)', () => {
     expect(live()).toBe(0)
   })
 })
+
+// Let go where the window never heard it: focus lost, or a move with no button held.
+describe.each([['focus lost', () => { fire('blur') }], ['a move with no button', () => { moveTo(1500, 900, 0) }]])('ends on %s', (_name, end) => {
+  it('a window resize', async () => {
+    const p = await panel()
+    moveTo(742, 300)
+    end()
+    expect(p.ended()).toBe(1)
+    moveTo(900, 300)
+    expect(p.width()).toBe(550)
+  })
+  it('a map toast move and resize', async () => {
+    const { t, moves, sizes, handle } = await toast()
+    t.startMove(press(960, 310, handle))
+    moveTo(864, 418)
+    end()
+    expect(moves.map(m => m[1])).toEqual([false, true])
+    t.startResize(press(1160, 500, handle))
+    moveTo(1185, 500)
+    end()
+    expect(sizes.map(m => m[1])).toEqual([false, true])
+    expect(live()).toBe(0)
+  })
+})
+
+describe('the map toast at the screen edge', () => {
+  it('stays whole on screen, both sides', async () => {
+    const { t, moves, handle } = await toast()
+    t.startMove(press(960, 310, handle))
+    moveTo(5000, 310)
+    moveTo(-5000, 310)
+    expect(moves[0][0].x).toBeCloseTo(1 - 200 / W)
+    expect(moves[1][0].x).toBeCloseTo(200 / W)
+  })
+})
