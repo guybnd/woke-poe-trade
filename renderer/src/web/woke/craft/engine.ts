@@ -3,7 +3,7 @@
 // spawn weights. Pure: the item, the data and the action in, the outcome out.
 // Same rules in both games; the differences live in actions.ts.
 import type { CraftAction, CraftOmen } from './actions'
-import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { familyParts, itemLineWording, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import type { CraftItem, ItemMod, Rarity } from './item'
 
 export interface Limits { prefix: number, suffix: number }
@@ -436,15 +436,23 @@ const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Ins
 // PoE 1's essences that only take a Normal item.
 const POE1_LOW_ESSENCE = /^(?:Whispering|Muttering|Weeping|Wailing) /
 
+// An emotion's mod by its wording, its Prefix and Suffix versions as one: they
+// share a family ("(40-60)% increased Effect of Suffixes" / "of Prefixes").
+const eitherSide = (wording: string) => wording.replace(/\b(?:Prefix|Suffix)(?:es)?\b/g, 'side')
+/** Whether a copied mod the jewel's own list doesn't have is this emotion's. */
+const isEmotionMod = (m: ItemMod, add: EssenceMod) =>
+  !m.mod && m.lines.length > 0 && eitherSide(m.lines.map(itemLineWording).join('\n')) === eitherSide(template(add.text))
+
 /** The (removed, added) pairs a Liquid Emotion can make: the added mod needs
  *  room on its side once the removed one is gone, and no mod of its family left. */
 export function emotionPairs (item: CraftItem, emotion: EssenceMod): Array<{ gone: ItemMod, add: EssenceMod }> {
   const limits = limitsFor(item, 'rare')
   const out: Array<{ gone: ItemMod, add: EssenceMod }> = []
   for (const gone of removable(item, [])) {
-    const s = stateOf(item.mods.filter(m => m !== gone), limits)
+    const rest = item.mods.filter(m => m !== gone)
+    const s = stateOf(rest, limits)
     for (const add of [emotion, ...(emotion.emotion?.alts ?? [])]) {
-      if (s.free[add.gen] > 0 && !familyParts(add.family).some(x => s.families.has(x))) out.push({ gone, add })
+      if (s.free[add.gen] > 0 && !rest.some(m => isEmotionMod(m, add)) && !familyParts(add.family).some(x => s.families.has(x))) out.push({ gone, add })
     }
   }
   return out

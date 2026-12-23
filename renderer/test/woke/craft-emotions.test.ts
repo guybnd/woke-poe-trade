@@ -103,6 +103,18 @@ describe('PoE 2', () => {
     expect(sides.size).toBe(2)
   })
 
+  it('a copied jewel with an emotion\'s mod can\'t get a second of it, on either side', () => {
+    const text = fixture('poe2/RareRubyInstilled.txt')
+    const raw = readCraftItem('poe2', text, parseItem(text), poe2File, poe2KindOf)
+    const pool = new ModPool('poe2', raw.kind!, poe2File)
+    const item = matchMods(raw, pool)
+    const had = item.mods.find(m => m.crafted)!
+    expect(had.lines).toEqual(['51(40-60)% increased Effect of Suffixes'])
+    const hold = emotionHold(emotionRows(emotions, item.kind, pool).find(r => r.name === 'Potent Liquid Ferocity')!)!
+    // Only taking that one off leaves room for Ferocity's.
+    expect(essenceOutcome(item, pool, hold, ACTION).removes.map(r => r.mod)).toEqual([had])
+  })
+
   it('two Delirium mods that share a name don\'t block a third: each keeps the game\'s own family', () => {
     const { item, pool } = ruby()
     const rows = emotionRows(emotions, item.kind, pool)
