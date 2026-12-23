@@ -190,7 +190,7 @@ const MORE: &[Shot] = &[
     ("cards-open", &[Sec(Kind::Cards, Cat::Cardcur)]),
     ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
     ("uniques-item", &[Item(Kind::Uniques, "Onyx Amulet")]),
-    ("gems-item", &[Item(Kind::Gems, "Empower Support 3/20c")]),
+    ("gems-item", &[Item(Kind::Gems, "Empower Support 3c")]),
     ("maps-open", &[Sec(Kind::Maps, Cat::Mapnormal), Sec(Kind::Maps, Cat::Maporig)]),
     ("maps-item", &[Item(Kind::Maps, "Map (Tier 16)")]),
     ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewclus)]),
