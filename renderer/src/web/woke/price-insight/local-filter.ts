@@ -74,7 +74,7 @@ export function compareToSearched (
     changed.push(i)
     return reverted(row, old)
   })
-  // Anything else that differs (another filter, a group, a swap pick) needs a search.
+  // Anything else that differs (another filter, a group) needs a search.
   if (!changed.length || query(filters, hybrid) !== searchedQuery) return STALE
 
   const checks: LocalCheck[] = []
