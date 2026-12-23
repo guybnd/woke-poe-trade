@@ -17,15 +17,14 @@ import { hostRequest } from '../shared/host'
 import { COPY } from '../switchboard/stash-switch'
 
 defineProps<{ text: string }>()
-const emit = defineEmits<{ (e: 'signed-in'): void }>()
 const opening = shallowRef(false)
 
 async function signIn () {
   opening.value = true
   try {
-    // Waits until the sign-in window closes.
-    const auth = await hostRequest('stash-sign-in', null, 30 * 60_000)
-    if (auth.signedIn) emit('signed-in')
+    // Waits until the sign-in window closes. The windows hear of the sign-in
+    // from main's stash-reader event, which also takes this prompt away.
+    await hostRequest('stash-sign-in', null, 30 * 60_000)
   } catch {} finally {
     opening.value = false
   }

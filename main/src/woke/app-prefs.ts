@@ -89,12 +89,12 @@ export function onAppPrefsChange (fn: (p: AppPrefs) => void) { listeners.push(fn
 
 // Turning the stash reader on put Net worth's window in config.json, and
 // turning it off left it there: a file from before stashReaderChosen that says
-// off beside that window was a choice.
-function offOnPurpose (): boolean {
+// off beside that window was a choice. unknown: config.json can't be read now.
+function offOnPurpose (): boolean | 'unknown' {
   try {
     return /"wmType":\s*"woke-net-worth"/.test(fs.readFileSync(path.join(path.dirname(file()), 'config.json'), 'utf8'))
-  } catch {
-    return false
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? false : 'unknown'
   }
 }
 
@@ -121,7 +121,10 @@ function readPrefs (waits?: number[]): AppPrefs {
   if (oldReaderPref) {
     // On was never the default before, and those players could already be read.
     prefs.stashSignedIn = saved.stashReader === true
-    prefs.stashReaderChosen = saved.stashReader === true || (saved.stashReader === false && offOnPurpose())
+    const off = saved.stashReader === false && offOnPurpose()
+    prefs.stashReaderChosen = saved.stashReader === true || off !== false
+    // Off for this run, and asked again at the next start.
+    if (off === 'unknown') oldReaderPref = false
   }
   if (!prefs.stashReaderChosen) prefs.stashReader = DEFAULTS.stashReader
   // PoE 2 was never the default, so a saved 'poe2' is a pick.

@@ -29,7 +29,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     // An Account name is set, which the reader falls back on once you've signed in.
     await overlay.boot({ game, overlayActive: true, patch: c => { if (game === 'poe2') poe2League(c); c.accountName = 'Tester#1234' } })
     await fakeApp.logWatcherReady
-    fakeApp.appendClientLog(HIDEOUT[game])
 
     await openNetWorth(overlay)
     const prompt = overlay.page.locator('[data-nw-sign-in]')
@@ -45,13 +44,21 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(settings.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
     await overlay.snap(`${game} net worth in settings signed out`)
     await settings.getByTitle('Close').first().click()
-    // The log is read every 450 ms: the hideout line has gone by.
+    // The window has told the reader its league by now, so only the missing
+    // sign-in keeps a hideout quiet. The log is read every 450 ms.
+    fakeApp.appendClientLog(HIDEOUT[game])
     await overlay.page.waitForTimeout(1500)
     expect(fakeApp.site.requests).toEqual([])
+    // Nobody signed out: no "sign in again" above the prompt.
+    await expect(overlay.page.getByText('Signed out of pathofexile.com')).toHaveCount(0)
+    // PoE 1 opens on Holdings; Sales asks the same way, then reads your sales.
+    if (game === 'poe1') await overlay.page.getByRole('tab', { name: 'Sales' }).click()
+    await expect(prompt).toContainText('see your sales')
 
     await prompt.getByRole('button', { name: 'Sign in' }).click()
     await expect(prompt).toHaveCount(0)
     expect(fakeApp.site.requests.some(u => u.endsWith('/my-account'))).toBe(true)
+    await expect.poll(() => fakeApp.site.requests.filter(u => u.includes('/history')).length).toBe(1)
   })
 
   test(`${game}: turned off, it stays off, and signs you out`, async ({ overlay, fakeApp }) => {
@@ -67,7 +74,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const reader = settings.getByRole('switch', { name: 'Net worth' })
     await reader.click()
     await expect(reader).toHaveAttribute('aria-checked', 'false')
-    // The next start.
+    // The page again; app-prefs.test.ts covers the next start of the app.
     await overlay.boot({ game, overlayActive: true, patch: c => { if (game === 'poe2') poe2League(c) } })
     await openNetWorth(overlay)
     await expect(overlay.page.locator('[data-nw-sign-in]')).toHaveCount(0)

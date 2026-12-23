@@ -188,6 +188,16 @@ describe('reads', () => {
     expect(signedOut()).toBe(1)
   })
 
+  it('signing in again reads at once, though Refresh was just turned away', async () => {
+    const { th, calls } = setup([{ status: 401, headers: {}, body: '' }, ok()])
+    await th.read('Covens', 'manual')
+    th.signedIn()
+    const r = await th.read('Covens', 'manual')
+    expect(calls).toHaveLength(2)
+    expect(r.error).toBeNull()
+    expect(r.sales).toHaveLength(3)
+  })
+
   it('a 429 is rate-limited, a 400 names the league', async () => {
     const a = setup([{ status: 429, headers: { 'retry-after': '120' }, body: '' }])
     expect((await a.th.read('Covens', 'manual')).error?.kind).toBe('rate-limited')

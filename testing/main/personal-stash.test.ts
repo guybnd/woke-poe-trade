@@ -104,13 +104,15 @@ describe('stash reader gate', () => {
       await op('stash-tab-choice', { league: 'Mercenaries', template: 'league', ids: [] })
       await op('character-sync', { character: 'Someone', auto: true })
       expect(await op('stash-auth-status', { verify: true })).toEqual({ signedIn: false, account: null })
-      expect(await op('stash-reader-read')).toMatchObject({ error: { kind: 'signed-out' } })
+      // No "signed out, sign in again" for someone who never signed in.
+      expect(await op('stash-reader-read')).toMatchObject({ error: null, running: false })
       expect(await op('stash-tab-list')).toHaveProperty('error')
       expect(await op('worn-items', { character: 'Someone' })).toHaveProperty('error')
       await op('character-sync', { read: 'now' })
-      await op('trade-history', { league: 'Mercenaries', read: 'manual' })
+      expect(await op('trade-history', { league: 'Mercenaries', read: 'manual' })).toMatchObject({ error: null })
       await op('poe2-stash', { league: 'Mercenaries', read: 'manual' })
-      gameLog.onLines!(['2026/12/23 10:00:00 1 a [INFO Client 1] : You have entered Luxurious Hideout.'])
+      const hideout = ['2026/12/23 10:00:00 1 a [DEBUG Client 1] Generating level 60 area "HideoutLuxurious" with seed 1']
+      gameLog.onLines!(hideout)
       await new Promise(resolve => setTimeout(resolve, 50))
       expect(request).not.toHaveBeenCalled()
       expect(control.state().signedIn).toBe(false)
@@ -119,8 +121,11 @@ describe('stash reader gate', () => {
       await control.setOn(false)
       const signed = fakeContext({ experimental: false, stashReader: true, stashSignedIn: true })
       initPersonal(signed.ctx)
-      await (signed.handlers.get('stash-auth-status') as (a: unknown) => Promise<unknown>)({ verify: true })
-      expect(request).toHaveBeenCalled()
+      const signedOp = async (name: string, args: unknown) => await (signed.handlers.get(name) as (a: unknown) => Promise<unknown>)(args)
+      await signedOp('stash-reader-config', { league: 'Mercenaries', accountName: 'Guy#1234' })
+      await signedOp('stash-tab-choice', { league: 'Mercenaries', template: 'league', ids: [] })
+      signed.gameLog.onLines!(hideout)
+      await vi.waitFor(() => { expect(request).toHaveBeenCalled() })
       request.mockRestore()
     })
   }
@@ -135,6 +140,53 @@ describe('stash reader gate', () => {
     prefs.stashSignedIn = true
     await control.setOn(false)
     expect(prefs.stashSignedIn).toBe(false)
+  })
+
+  it('closing the sign-in window without a login leaves you signed out, even when the site is down', async () => {
+    const request = vi.spyOn(net, 'request').mockImplementation((() => {
+      const on = new Map<string, (x: unknown) => void>()
+      return {
+        on: (e: string, fn: (x: unknown) => void) => { on.set(e, fn) },
+        end: () => { on.get('response')?.({ statusCode: 503, headers: {}, on: (e: string, fn: () => void) => { if (e === 'end') fn() } }) },
+        abort () {},
+        write () {}
+      }
+    }) as never)
+    const { handlers, prefs, ctx } = fakeContext({ experimental: false, stashReader: true })
+    const control = initPersonal(ctx)
+    const signIn = handlers.get('stash-sign-in') as (a: unknown) => Promise<unknown>
+    // Asked twice, from Settings and from Net worth: one window answers both.
+    expect(await Promise.all([signIn(null), signIn(null)])).toEqual([{ signedIn: false, account: null }, { signedIn: false, account: null }])
+    expect(request).toHaveBeenCalled()
+    expect(prefs.stashSignedIn).not.toBe(true)
+    expect(control.state().signedIn).toBe(false)
+    request.mockRestore()
+  })
+
+  it('a login check still on its way does not undo a sign-out', async () => {
+    let answer: ((r: unknown) => void) | null = null
+    const request = vi.spyOn(net, 'request').mockImplementation((() => {
+      const on = new Map<string, (x: unknown) => void>()
+      answer = () => {
+        const res = { statusCode: 200, headers: {}, on: (e: string, fn: (x?: unknown) => void) => {
+          if (e === 'data') fn(Buffer.from('<title>View Profile - Path of Exile - Tester#1234</title>'))
+          if (e === 'end') fn()
+        } }
+        on.get('response')?.(res)
+      }
+      return { on: (e: string, fn: (x: unknown) => void) => { on.set(e, fn) }, end () {}, abort () {}, write () {} }
+    }) as never)
+    const { handlers, prefs, ctx } = fakeContext({ experimental: false, stashReader: true, stashSignedIn: true })
+    initPersonal(ctx)
+    const op = async (name: string, args: unknown = null) => await (handlers.get(name) as (a: unknown) => Promise<unknown>)(args)
+    const check = op('stash-auth-status', { verify: true })
+    await vi.waitFor(() => { expect(answer).not.toBeNull() })
+    await op('stash-sign-out')
+    answer!(null)
+    expect(await check).toEqual({ signedIn: false, account: null })
+    expect(await op('stash-auth-status')).toEqual({ signedIn: false, account: null })
+    expect(prefs.stashSignedIn).toBe(false)
+    request.mockRestore()
   })
 
   it('never takes the OCR stash read op name', () => {

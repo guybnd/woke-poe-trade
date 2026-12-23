@@ -78,6 +78,16 @@ describe('stash reader (Net worth) default', () => {
     expect((await load()).appPrefs().stashReader).toBe(true)
   })
 
+  it("off stays off while config.json can't be read, and is asked again at the next start", async () => {
+    write({ autoUpdate: true, stashReader: false })
+    const at = path.join(process.env.WOKE_FAKE_USER_DATA!, 'apt-data', 'config.json')
+    fs.mkdirSync(at)
+    expect((await load()).appPrefs().stashReader).toBe(false)
+    fs.rmdirSync(at)
+    config(['woke-search'])
+    expect((await load()).appPrefs().stashReader).toBe(true)
+  })
+
   it('off stays off across starts', async () => {
     (await load()).setAppPrefs({ stashReader: false })
     const again = await load()

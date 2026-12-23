@@ -52,5 +52,5 @@ export const COPY = {
   confirmTitle: 'Turn on the stash reader?',
   confirmBody: "It uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.",
   descOff: 'Reads your stash tabs. Unofficial, see the note when you turn it on.',
-  descOn: 'Reads your stash tabs once you sign in. Unofficial.'
+  descOn: 'Reads your stash tabs (PoE 1) and sales once you sign in. Unofficial.'
 }

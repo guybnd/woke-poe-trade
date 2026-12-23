@@ -113,7 +113,7 @@ function openLive () {
   if (!s) return
   openError.value = ''
   pobApi.open(props.config, liveBuildPath(s.character.name)).catch((e: Error) => {
-    openError.value = /no .* in the builds folder yet/.test(e.message) ? 'Not saved as a PoB build yet: press Read now (with the stash reader on).' : e.message
+    openError.value = /no .* in the builds folder yet/.test(e.message) ? 'Not saved as a PoB build yet: sign in under Net worth, then press Read now.' : e.message
   })
 }
 
