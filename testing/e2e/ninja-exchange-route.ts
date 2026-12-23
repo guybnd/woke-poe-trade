@@ -7,8 +7,6 @@ import { siteDir } from './site-snap'
 
 const page = (name: string) => JSON.parse(fixtureText(`ninja-exchange/${name}.json`))
 
-// The overview's busiest currencies, with the divine's price as poe.ninja
-// sends it (PoE 1: divines a chaos; PoE 2: exalts and chaos a divine).
 // The website's pictures (site-snap.ts): poe.ninja's own replies, today's league.
 export async function liveExchange (p: Page, game: 'poe1' | 'poe2') {
   await p.route(`**/poe.ninja/${game}/api/economy/exchange/**`, async route => {
@@ -19,6 +17,8 @@ export async function liveExchange (p: Page, game: 'poe1' | 'poe2') {
   })
 }
 
+// The overview's busiest currencies, with the divine's price as poe.ninja
+// sends it (PoE 1: divines a chaos; PoE 2: exalts and chaos a divine).
 export async function routeExchange (p: Page, game: 'poe1' | 'poe2') {
   if (siteDir) return await liveExchange(p, game)
   const files: Record<string, string> = game === 'poe1'
