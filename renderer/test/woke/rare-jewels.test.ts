@@ -23,7 +23,7 @@ beforeAll(loadGameData)
 
 describe('Rare jewels tab, PoE 1', () => {
   it('is the third tab in both games, starting on plain jewels with Weight', () => {
-    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare'])
+    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare', 'timeless'])
     expect(jewelTabs(true)).toEqual(['megalo', 'pale', 'rare'])
     const w = initMegaloWidget(1)
     expect(w.rare.poe1).toEqual({ pool: 'jewels', tags: null, picks: {}, mode: 'weight', need: 2, minWeight: null, maxDiv: null })
