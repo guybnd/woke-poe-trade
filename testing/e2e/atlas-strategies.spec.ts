@@ -61,8 +61,9 @@ async function serveExportFromCache (overlay: Overlay) {
   })
 }
 
-async function bootAtlas (overlay: Overlay, treeUrl: string, more: { selectedId?: number, whatsNew?: string[] } = {}) {
-  await serveExportFromCache(overlay)
+async function bootAtlas (overlay: Overlay, treeUrl: string, more: { selectedId?: number, whatsNew?: string[], gone?: boolean } = {}) {
+  if (more.gone) await overlay.page.route(`${EXPORT}**`, async route => { await route.abort() })
+  else await serveExportFromCache(overlay)
   await overlay.boot({
     overlayActive: true,
     widgets: [{
@@ -87,6 +88,17 @@ function savedAtlas (contents: string) {
   const config = JSON.parse(contents)
   return config.widgets.find((w: { wmType: string }) => w.wmType === 'woke-atlas-strategies')
 }
+
+test("GGG's export gone, nothing cached: the tree the app ships, with its art", async ({ overlay }) => {
+  const own: string[] = []
+  overlay.page.on('response', res => { if (res.url().includes('/spare-tree/') && res.ok()) own.push(res.url().split('/spare-tree/')[1]) })
+  const atlas = await bootAtlas(overlay, 'https://www.pathofexile.com/fullscreen-atlas-skill-tree/AAAABgAAAAAA', { gone: true })
+  await expect(atlas.getByText(/\d+ \/ 150 points/)).toBeVisible({ timeout: 30_000 })
+  await expect(atlas.getByText("Atlas tree data didn't load")).toHaveCount(0)
+  await expect.poll(() => own.filter(f => f.startsWith('assets/')).length).toBeGreaterThanOrEqual(6)
+  await overlay.page.waitForTimeout(500)
+  await overlay.snap('atlas tree from the spare copy')
+})
 
 test('the tree edits the strategy: hover shows the path, a click takes it', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
