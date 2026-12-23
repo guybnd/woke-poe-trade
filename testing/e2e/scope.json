@@ -518,7 +518,9 @@
    "renderer/src/web/overlay/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/index.ts",
-   "renderer/src/web/woke/map-mods/"
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
   ],
   "map-mods-rewards.spec.ts": [
    "renderer/src/parser/",
