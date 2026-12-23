@@ -185,14 +185,25 @@ export function heldLeft (run: OutsideRun, listings: readonly Sale[], sales: rea
   const stashUsed = new Map<string, number>()
   const others = [...listings, ...sales].sort((a, b) => a.at - b.at)
   const all = [...(run.carried ?? []).map(item => ({ item, carried: true })), ...(run.held ?? []).map(item => ({ item, carried: false }))]
-  const rows = all.map(({ item, carried }) => {
-    let left = item.count
+  const stashedOf = new Map<HeldItem, number>()
+  // Taken by holds that know their kind, by the key without it.
+  const kindsTook = new Map<string, number>()
+  // One held without its kind takes any kind's, so the others take theirs first.
+  const anyKind = (i: HeldItem) => kindlessKey(i.key) === i.key
+  for (const { item, carried } of [...all.filter(a => !anyKind(a.item)), ...all.filter(a => anyKind(a.item))]) {
     // What came in after it was added, less what earlier holds of the key took.
     const prior = stashUsed.get(item.key) ?? 0
-    const came = Math.max(0, tallied(run, item.key) - (carried ? prior : Math.max(item.tallyAdded, prior)))
-    const stashed = Math.min(left, came)
-    stashUsed.set(item.key, (carried ? prior : Math.max(item.tallyAdded, prior)) + stashed)
-    left -= stashed
+    const from = carried ? prior : Math.max(item.tallyAdded, prior)
+    const took = anyKind(item) ? kindsTook.get(item.key) ?? 0 : 0
+    const stashed = Math.min(item.count, Math.max(0, tallied(run, item.key) - took - from))
+    stashUsed.set(item.key, from + stashed)
+    stashedOf.set(item, stashed)
+    const family = kindlessKey(item.key)
+    if (family != null && !anyKind(item)) kindsTook.set(family, (kindsTook.get(family) ?? 0) + stashed)
+  }
+  const rows = all.map(({ item, carried }) => {
+    const stashed = stashedOf.get(item) ?? 0
+    let left = item.count - stashed
     for (const o of others) {
       if (left <= 0) break
       if (used.has(o.id) || !isHeld(o, item) || (!carried && o.at <= item.at)) continue

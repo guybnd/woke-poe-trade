@@ -203,6 +203,16 @@ describe('sales, runs and tooltips of a unique priced by a mod', () => {
     const run = { startAt: 0, held: [held], tally: { [itemKey(flame('Chieftain'))]: { added: 1 } } }
     expect(heldLeft(run, [], []).rows[0]).toMatchObject({ left: 0, stashed: 1 })
   })
+  it('one held before the update and one after: a single arrival takes only its own', async () => {
+    const { heldLeft } = await import('@/web/woke/net-worth/faustus')
+    const held = (id: string, key: string) => ({ id, key, name: 'Forbidden Flame', icon: '', count: 1, unitChaos: 97.5, at: 1, tallyAdded: 0 })
+    const before = held('before', 'Forbidden Flame Crimson Jewel')
+    const after = held('after', itemKey(flame('Unnatural Strength')))
+    const left = (tally: Record<string, { added: number }>) => heldLeft({ startAt: 0, held: [before, after], tally }, [], []).rows.map(r => [r.item.id, r.left])
+    expect(left({ [after.key]: { added: 1 } })).toEqual([['before', 1], ['after', 0]])
+    expect(left({ [itemKey(flame('Chieftain'))]: { added: 1 } })).toEqual([['before', 0], ['after', 1]])
+    expect(left({ [after.key]: { added: 2 } })).toEqual([['before', 0], ['after', 0]])
+  })
   it('a copied one is keyed as the stash keys it', async () => {
     const { parseClipboard } = await import('@/parser')
     const { stashLike } = await import('@/web/woke/net-worth/run-hold')
