@@ -21,6 +21,7 @@ const tasks = execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8'
 if (tasks.includes('"pathofexile')) throw new Error('Path of Exile is running: close it first.')
 if (tasks.includes(`"${path.basename(today).toLowerCase()}"`)) throw new Error("Today's app is running: close it first.")
 if (tasks.includes('"logonui.exe"')) throw new Error('The screen is locked.')
+if (tasks.includes('"electron.exe"') || tasks.includes('"other-copy.exe"')) console.log("Another copy of today's app is open. It has its own port, folder and game title.")
 const began = Date.now()
 fs.mkdirSync(out, { recursive: true })
 // Not the games' own titles: another copy of today's app waits for those.

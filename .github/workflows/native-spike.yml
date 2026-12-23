@@ -152,7 +152,18 @@ jobs:
           path: spike/native/out/kit
       - name: The short run
         env: { COMPARE_REST: '8000' }
-        run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare-short 2 1 today,native
+        # Another copy stays open meanwhile, as a player's own would, on the usual port.
+        run: |
+          cp -r out/kit/today out/other && mv out/other/*.exe out/other/other-copy.exe
+          mkdir -p out/other-data/appdata/woke-poe-trade/apt-data
+          echo '{"wizardShown":true,"autoUpdate":false,"crashPrompt":false,"game":"poe1","gameChosen":true}' > out/other-data/appdata/woke-poe-trade/apt-data/woke-app.json
+          WOKE_TEST_PORT=8585 WOKE_USER_DATA="$(cygpath -w "$PWD/out/other-data")" ./out/other/other-copy.exe --no-updates > /dev/null 2>&1 &
+          sleep 30
+          netstat -ano | grep -E ":8585 .*LISTENING"
+          node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare-short 2 1 today,native
+          netstat -ano | grep -E ":8585 .*LISTENING"
+          tasklist | grep -q other-copy.exe
+          taskkill //F //T //IM other-copy.exe
       # This machine never had today's app: anything here came from the kit.
       - name: Nothing outside its own folder
         run: |
