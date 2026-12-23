@@ -27,6 +27,8 @@ for (const [game, title, n] of [['poe2', 'Path of Exile 2', 2], ['poe1', 'Path o
   if (!fs.existsSync(file)) { console.log(`${game}: no settings written; the folder has ${fs.readdirSync(dir).join(', ')}`); continue }
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
   console.log(`${game}: league ${config.leagueId}, poe2 ${JSON.stringify(config.woke?.poe2?.leagueId)}, leagues ${JSON.stringify(config.woke?.leagues?.list)} ${JSON.stringify(config.woke?.poe2?.leagues?.list)}`)
+  const maps = config.widgets?.find(w => w.wmType === 'woke-map-mods')
+  console.log(`${game}: tools off ${JSON.stringify(config.woke?.off)}, map mods ${maps ? JSON.stringify({ flags: maps.wmFlags, strip: maps.stripOnPriceCheck, profiles: maps.profiles?.length }) : 'not there'}`)
   // The league list can be refused to a GitHub machine: Standard is always there.
   config.woke ??= {}
   if (game === 'poe1' && !config.woke.leagues?.list?.length) { config.woke.leagues = { list: ['Standard'], known: ['Standard'] }; config.leagueId = 'Standard' }
