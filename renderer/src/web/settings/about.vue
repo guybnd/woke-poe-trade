@@ -26,7 +26,7 @@
 
 <script lang="ts">
 import { defineComponent, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 import { openReportDialog, openCrashFolder, DISCORD_URL } from '@/web/woke/app/report'
 import { AppConfig } from '@/web/Config'

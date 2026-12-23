@@ -6,9 +6,7 @@
         class="leading-4 rounded text-gray-100 p-1 bg-gray-700 w-full mb-1"
         :placeholder="t('widget.title')"
         v-model="config.wmTitle">
-      <DndContainer tag="div" class="flex gap-x-1"
-        v-model="config.images" item-key="id"
-        handle="[data-qa=drag-handle]" :animation="200" :force-fallback="true">
+      <DragList sideways class="flex gap-x-1" v-model="config.images">
         <template #item="{ element: img }">
           <div :class="$style.card">
             <FullscreenImage
@@ -27,7 +25,7 @@
             <label class="text-gray-400 hover:bg-gray-700 py-1 px-2 rounded cursor-pointer" for="file"><i class="fas fa-file-import"></i> {{ t('choose_file') }}</label>
           </div>
         </template>
-      </DndContainer>
+      </DragList>
     </div>
   </Widget>
 </template>
@@ -63,17 +61,14 @@ export default {
 </script>
 
 <script setup lang="ts">
-import { defineAsyncComponent, inject, nextTick } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { inject, nextTick } from 'vue'
+import { useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 import { WidgetManager } from './interfaces'
 
 import Widget from './Widget.vue'
 import FullscreenImage from '@/web/ui/FullscreenImage.vue'
-
-// woke: loaded when the strip shows, not at startup (sortablejs + vuedraggable
-// were ~95 KB of startup JS).
-const DndContainer = defineAsyncComponent(() => import('vuedraggable'))
+import DragList from '@/web/ui/DragList.vue'
 
 const props = defineProps<{
   config: ImageStripWidget

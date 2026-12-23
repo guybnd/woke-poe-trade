@@ -138,7 +138,7 @@
 <script lang="ts">
 import { defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import type { CorruptedSearch, ItemFilters } from './interfaces'

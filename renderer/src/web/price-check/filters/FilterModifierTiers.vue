@@ -8,7 +8,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemCategory, ParsedItem } from '@/parser'
 import { FilterTag, StatFilter } from './interfaces'
 

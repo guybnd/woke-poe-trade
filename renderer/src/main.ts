@@ -45,7 +45,7 @@ const isSetupWindow = window.location.hash === '#setup'
     setSmallUnitPick(priceUnitFor(config, activeGame.value))
   })
   // woke: these two don't depend on each other, so load them side by side.
-  const [i18nPlugin] = await Promise.all([
+  await Promise.all([
     perfTimeAsync('Startup: load translations', I18n.init(AppConfig().language)),
     isSetupWindow ? Promise.resolve() : perfTimeAsync('Startup: load item + stat data', Data.init(AppConfig().language))
   ])
@@ -71,6 +71,6 @@ const isSetupWindow = window.location.hash === '#setup'
   import('./web/woke/ui/page-hooks').catch(() => {})
   const app = createApp(App)
   app.config.errorHandler = captureVueError
-  app.use(i18nPlugin).mount('#app')
+  app.mount('#app')
   perfMark('App mounted')
 })()

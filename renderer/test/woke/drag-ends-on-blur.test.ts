@@ -12,7 +12,7 @@ vi.stubGlobal('Element', class {})
 vi.stubGlobal('document', doc)
 vi.stubGlobal('window', win)
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '1' }))
-vi.mock('vue-i18n', async (orig) => ({ ...(await orig() as object), useI18n: () => ({ t: (s: string) => s }) }))
+vi.mock('@/web/i18n', async (orig) => ({ ...(await orig() as object), useI18n: () => ({ t: (s: string) => s }) }))
 vi.mock('@/web/Config', async () => {
   const { reactive } = await import('vue')
   const config = reactive({ widgets: [], commands: [], woke: { setupDone: true, off: [] } })
