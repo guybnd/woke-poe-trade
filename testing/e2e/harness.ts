@@ -21,7 +21,9 @@ import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
-import { saveSiteSnap, siteDir, siteWorld } from './site-snap'
+import { liveNinjaPoe2, saveSiteSnap, siteDir, siteWorld } from './site-snap'
+import { OWN_PRICES, dressRoutes, dressState, SITE_ITEMS } from './site-dress'
+import type { DressState } from './site-dress'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -120,7 +122,12 @@ export class Overlay {
   private firstCheck = true
   private slowCpu?: CDPSession
 
+  // The website's pictures only: the item checked last, and what was searched (site-dress.ts).
+  private readonly siteItem: DressState
+
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
+    this.siteItem = dressState(OWN_PRICES.test(`${path.basename(testInfo.file)} ${testInfo.title}`))
+    if (siteDir) dressRoutes(page, this.siteItem, liveNinjaPoe2)
     page.on('pageerror', (e) => {
       if (IGNORED_ERRORS.some(re => re.test(e.message))) return
       this.errors.push(`${e.message}\n${e.stack ?? ''}`)
@@ -279,7 +286,7 @@ export class Overlay {
     if (priceCheck && !this.appDefaults) Object.assign(priceCheck, { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' })
     opts.patch?.(config)
     // The website's pictures: real PoE 2 prices, a search window that fits a card.
-    await siteWorld(this.page, opts.game ?? 'poe1', config)
+    await siteWorld(this.page, opts.game ?? 'poe1', config, this.siteItem)
     // Leave the page that's open (the default config capture, or an earlier
     // boot) first: it can still save its own settings on the way out, which
     // would land over the config written here.
@@ -391,8 +398,9 @@ export class Overlay {
 
   // Hover an item in game and press a hotkey, e.g. price check (Ctrl + D).
   async copyItem (fixture: string, hotkey = 'Ctrl + D') {
-    const text = fixture.includes('\n') ? fixture : fixtureText(fixture)
+    const text = fixture.includes('\n') ? fixture : fixtureText((siteDir && SITE_ITEMS[fixture]) || fixture)
     this.app.hoverItem(text)
+    this.siteItem.item = text
     // The price check picks the instant card or the window when the key is
     // pressed, from the poe.ninja prices it has then. Pressed while the boot's
     // download is still running, it opens the window (the instant card flakes

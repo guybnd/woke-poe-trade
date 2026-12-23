@@ -14,6 +14,10 @@ export const POE2_LEAGUE = 'Dawn of the Hunt'
 // Item text as PoE 2 copies it (Ctrl+Alt+C), from fixtures/poe2 or inline.
 export const poe2Item = (name: string) => fs.readFileSync(path.join(FIXTURES, 'poe2', `${name}.txt`), 'utf8').replace(/\r\n/g, '\n')
 
+// A ring whose Mana an 18% catalyst raised. The game writes a raised mod as
+// "— 51% Increased" (RareRubyInstilled); the saved ring's copy lacks it.
+export const CATALYSED_RING = poe2Item('RareRingResLife').replace('(Tier: 1) — Mana }', '(Tier: 1) — Mana — 18% Increased }')
+
 export const DIVINE = `Item Class: Stackable Currency
 Rarity: Currency
 Divine Orb
@@ -80,6 +84,9 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
     { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }, { amount: 5, currency: 'exalted' },
     { amount: 8, currency: 'exalted' }, { amount: 1, currency: 'divine' }
   ]
+  // The website's pictures: a list like a real one, priced as poe.ninja has the item (site-dress.ts).
+  const siteDefault = Boolean(siteDir) && !opts.listings
+  if (siteDefault) listings.splice(0, listings.length, ...[45, 50, 50, 60, 65, 70, 80, 90, 100, 120].map((amount, ageDays) => ({ amount, currency: 'exalted', ageDays })))
   await page.route('**/api/trade2/data/leagues', route => route.fulfill({
     json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }, { id: POE2_LEAGUE, realm: 'poe2', text: POE2_LEAGUE }, { id: 'Hardcore', realm: 'poe2', text: 'Hardcore' }] }
   }))
@@ -111,6 +118,7 @@ export async function routePoe2 (overlay: Overlay, opts: { listings?: Poe2Listin
       contentType: 'application/json',
       headers: LIMITS,
       body: JSON.stringify({
+        ...(siteDefault ? { siteDefault } : {}),
         result: ids.map(id => {
           const i = Number(id.replace('p2r', ''))
           const l = listings[i]
