@@ -426,6 +426,21 @@ describe('a sync', () => {
     expect(await s.sync.read(LEAGUE, ACCOUNT, 'manual')).toMatchObject({ error: null, waiting: 0 })
   })
 
+  it('quitting during a pause keeps what was read: the next start reads only the rest', async () => {
+    let quit = false
+    const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (!quit && s.gets.length === 33 && s.statuses.at(-1)?.resumeAt != null) { quit = true; s.sync.stop() } return 0 } })
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(quit).toBe(true)
+    const next = setup(makeSite(400))
+    fs.cpSync(s.dir, next.dir, { recursive: true })
+    next.advance(s.now() - next.now() + AUTO_EVERY_MS)
+    // Not a finished sync: no time, and its rest won't read as gained.
+    expect(await next.sync.read(LEAGUE, ACCOUNT, 'none')).toMatchObject({ readAt: null, readOnce: null, listedAt: null })
+    const r = await next.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r.items).toHaveLength(400)
+    expect(next.gets.length).toBeLessThanOrEqual(15)
+  })
+
   it("its own pacing isn't called the trade site asking to slow down", async () => {
     let busy = true
     const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (busy && s.gets.length >= 20) s.sync.onTrade('fetch', 200, FULL); return 0 } })

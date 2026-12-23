@@ -607,13 +607,19 @@ export class Poe2StashSync {
 
   get busy () { return this.running != null || this.starting }
 
+  // Writes what the sync under way has read so far: a pause takes minutes, and
+  // quitting during one would lose it all.
+  private keepRead: (() => void) | null = null
+
   // Waits for the limiter and for the overlay's trade calls, then asks.
   private async call (limiter: RateLimiter, send: () => Promise<HttpReply>, category?: string): Promise<HttpReply> {
     let busySince: number | null = null
     let pausedSince: number | null = null
     const tellResume = (at: number | null) => {
       const league = this.runningLeague
-      if (league != null && at !== (this.status.resumeAt ?? null)) this.progress(league, { resumeAt: at })
+      if (league == null || at === (this.status.resumeAt ?? null)) return
+      this.progress(league, { resumeAt: at })
+      if (at != null) this.keepRead?.()
     }
     for (;;) {
       if (this.pausedUntil != null) throw new Stop(PAUSED)
@@ -724,6 +730,14 @@ export class Poe2StashSync {
       if (changedDone) cache.changedFrom = startedAt
       cache.readOnce = listingDone && waiting() === 0 ? excluded : cache.readOnce ?? null
       await queued(async () => { await writeAtomic(this.file(league), JSON.stringify(cache)) })
+    }
+    let kept = 0
+    this.keepRead = () => {
+      if (saved || this.stopped || fresh.size === kept) return
+      kept = fresh.size
+      // Read, not done: the last sync's time and what it covered stay.
+      const part: Poe2StashCache = { ...cache, items: mergeItems(cache.items, fresh, null), ...(old ? {} : { readOnce: null }) }
+      queued(async () => { await writeAtomic(this.file(league), JSON.stringify(part)) }).catch((e) => { this.deps.log?.(`warn [poe2-stash] couldn't save: ${String(e)}`) })
     }
     const wholeCategories = () => {
       const out = new Set<string>()
@@ -851,6 +865,7 @@ export class Poe2StashSync {
       error = e instanceof Stop ? e.error : { kind: 'failed', message: e instanceof Error ? e.message : String(e) }
       if (error.kind === 'signed-out') this.deps.signedOut?.()
     }
+    this.keepRead = null
     try {
       await save()
     } catch (e) {
