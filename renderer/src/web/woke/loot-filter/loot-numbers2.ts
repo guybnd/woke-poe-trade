@@ -17,8 +17,9 @@ export const POE2_LOOT = {
   // Currency's own steps (Guy 2026-12-19): Small, Normal, Decent, Big, Tink.
   currency: [0.1, 0.25, 1, 2.5, 10] as const,
   // What Strictness multiplies currency's Small by, by level: as set until
-  // Uber, then up, so Normal is squeezed out at Uber plus.
-  currencyStrict: [1, 1, 1, 1, 1, 2, 4] as const,
+  // Uber, where it reaches Normal's price, so no currency shows Small (Guy
+  // 2026-12-23: "uber should hide 'small' currency"), then up.
+  currencyStrict: [1, 1, 1, 1, 1, 2.5, 4] as const,
 
   // Big starts at least here, by level (Guy 2026-12-18: "25 ex from strict
   // and up, on uber to 50").

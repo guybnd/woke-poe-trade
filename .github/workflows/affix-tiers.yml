@@ -44,9 +44,21 @@ jobs:
         node-version: 22
     - name: Install the game data reader
       run: npm ci --prefix scripts/game-data
+    - name: Pick the patch to read
+      id: game
+      run: node scripts/game-data/check-layouts.mjs poe1 --pick --write
+    # On a patch day our column layouts may not read the new tables yet, and GGG
+    # keeps no old patch: a scheduled run then says so in a warning and stops here.
+    - name: Stop, no patch to read
+      if: steps.game.outputs.ready != 'true' && github.event_name != 'schedule'
+      run: exit 1
     - name: Read the game data
+      if: steps.game.outputs.ready == 'true'
+      env:
+        GAME_DATA_VERSION: ${{ steps.game.outputs.version }}
       run: node scripts/gen-affix-tiers.mjs
     - name: Commit the table
+      if: steps.game.outputs.ready == 'true'
       env:
         GH_TOKEN: ${{ github.token }}
         BRANCH: ${{ github.head_ref || github.ref_name }}
@@ -57,7 +69,8 @@ jobs:
         FILE=renderer/public/data/affix-tiers.json
         # The date alone changed: nothing to commit.
         if git diff --quiet -I '"made"' -- "$FILE"; then echo "No change."; exit 0; fi
-        git add "$FILE"
+        # The patch it was read from goes along, as the last one our layouts read.
+        git add "$FILE" scripts/game-data/layouts/poe1.json
         if [ "$BRANCH" = "$DEFAULT" ]; then
           NEW="affix-tiers-$(date -u +%Y%m%d)"
           git checkout -b "$NEW"

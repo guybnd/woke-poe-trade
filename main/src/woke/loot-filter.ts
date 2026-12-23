@@ -4,9 +4,8 @@
 import { promises as fs } from 'fs'
 import path from 'path'
 import { app, shell } from 'electron'
-import { gameInfo } from './game'
-import { writeAtomic } from './data-files'
-import { runningGames } from './game'
+import { activeGameStart, gameInfo, runningGames } from './game'
+import { dataDir, readJson, readJsonStrict, writeAtomic, writeQueue } from './data-files'
 
 export interface FilterFileEntry {
   name: string
@@ -110,7 +109,36 @@ export async function writeFilter (args: { dir?: string, name: string, text: str
   const isNew = await fs.access(full).then(() => false, () => true)
   await writeAtomic(full, args.text, { makeDir: false })
   const created = isNew && (await runningGames(3000).catch(() => [])).length > 0
+  if (created) await changeNewFiles(files => { files[full.toLowerCase()] = Date.now() }).catch(() => {})
   return { path: full, created }
+}
+
+// Filter files made while the game ran, by path, with when: kept on disk, as
+// a first setup ends with an app restart while the game stays open.
+const newFilesPath = () => path.join(dataDir('apt-data'), 'woke-new-filters.json')
+const newFilesQueue = writeQueue()
+async function changeNewFiles (change: (files: Record<string, number>) => void): Promise<void> {
+  await newFilesQueue(async () => {
+    const files = await readJsonStrict<Record<string, number>>(newFilesPath(), {})
+    const before = JSON.stringify(files)
+    change(files)
+    if (JSON.stringify(files) !== before) await writeAtomic(newFilesPath(), JSON.stringify(files))
+  })
+}
+
+// Whether the running game started before this file was made, so it can't have
+// it in its list. listed: it has it now, forget the file.
+export async function filterUnlisted (args: { dir?: string, name: string, listed?: boolean }, gameStart = activeGameStart): Promise<{ unlisted: boolean }> {
+  const key = resolveFile(args?.dir, args?.name).toLowerCase()
+  if (!args.listed) {
+    const madeAt = (await readJson<Record<string, number>>(newFilesPath()))?.[key]
+    if (madeAt == null) return { unlisted: false }
+    // Unknown (the list can't be read, a game run as admin): keep the reminder.
+    const startedAt = await gameStart().catch(() => NaN)
+    if (startedAt != null && !(startedAt > madeAt)) return { unlisted: true }
+  }
+  await changeNewFiles(files => { delete files[key] })
+  return { unlisted: false }
 }
 
 export async function showFilterFolder (args: { dir?: string }): Promise<void> {

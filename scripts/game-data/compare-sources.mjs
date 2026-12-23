@@ -1,7 +1,7 @@
 // Proof that launch-day mode reads the same data as the patch CDN: opens one
 // game from its Steam install and from the CDN at the same patch, then checks
 //  1. _.index.bin is byte-identical,
-//  2. every dat-schema table the game has decodes to identical rows,
+//  2. every table the builds read decodes to identical rows,
 //  3. the text files the builds read are identical,
 //  4. every bundle those reads touched is byte-identical.
 //
@@ -12,8 +12,8 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { ValidFor } from 'pathofexile-dat-schema'
-import { openGame, CACHE } from './game-data.mjs'
+import { cacheDir, openGame } from './game-data.mjs'
+import { loadLayouts, TABLE_DIR } from './layouts.mjs'
 
 const args = process.argv.slice(2)
 const game = args[0]
@@ -52,42 +52,32 @@ const TEXT = {
 
 const sha = (b) => createHash('sha1').update(b).digest('hex')
 
-// Records the bundles a source reads, to compare their raw bytes afterwards.
-function recordBundles (g) {
-  const seen = new Set()
-  const inner = g.loader.bundleLoader
-  const fetchFile = inner.fetchFile.bind(inner)
-  inner.fetchFile = (name) => { seen.add(name); return fetchFile(name) }
-  return seen
-}
-
 if (!steamDir) throw new Error('--steam needs the install folder after it')
 const steam = await openGame(game, { steam: steamDir })
 if (steam.source !== 'steam') throw new Error('the Steam side did not open the install')
 if (steam.version.startsWith('steam-')) throw new Error(`${game}: the install isn't the live patch (${steam.version}); nothing to compare it with on the CDN`)
 const cdn = await openGame(game, { version: steam.version, steam: undefined })
 if (cdn.source !== 'cdn') throw new Error('unset GAME_DATA_SOURCE for this check')
-const seen = recordBundles(steam)
-recordBundles(cdn)
+// The files read, for the bundles behind them.
+const read = []
 
 let diffs = 0
 const out = { game, version: steam.version, index: {}, tables: { same: 0, bothFail: 0, rows: 0, differ: [] }, text: { same: 0, missing: [], differ: [] }, bundles: { same: 0, bytes: 0, differ: [] } }
 
 // 1. The index: every file's place in every bundle.
 const indexSteam = await fs.readFile(path.join(steam.steamDir ?? '', 'Bundles2', '_.index.bin')).catch(() => null)
-const indexCdn = await fs.readFile(path.join(CACHE, game, steam.version, '_.index.bin')).catch(() => null)
+const indexCdn = await fs.readFile(path.join(cacheDir(game, steam.version), '_.index.bin')).catch(() => null)
 out.index = { steam: indexSteam && sha(indexSteam), cdn: indexCdn && sha(indexCdn) }
 if (!indexSteam || !indexCdn || out.index.steam !== out.index.cdn) { diffs++; console.log('index differs', out.index) }
 
-// 2. Every table the schema knows for this game, decoded through the schema.
-const schema = JSON.parse(await fs.readFile(path.join(CACHE, 'schema.min.json'), 'utf8'))
-const validFor = game === 'poe2' ? ValidFor.PoE2 : ValidFor.PoE1
-const names = [...new Set(schema.tables.filter(t => t.validFor & validFor).map(t => t.name))].sort()
+// 2. Every table we have a layout for, decoded.
+const names = Object.keys((await loadLayouts(game)).tables)
 const rowsHash = async (g, name) => {
-  try { const rows = await g.table(name); return { hash: sha(JSON.stringify(rows, (k, v) => typeof v === 'bigint' ? `${v}n` : v)), rows: rows.length } } catch (e) { return { error: e.message.replace(/^poe\d: /, '') } }
+  try { const rows = await g.table(name); return { hash: sha(JSON.stringify(rows)), rows: rows.length } } catch (e) { return { error: e.message.replace(/^poe\d: /, '') } }
 }
 for (const name of names) {
   const [a, b] = [await rowsHash(steam, name), await rowsHash(cdn, name)]
+  read.push(`${TABLE_DIR[game]}/${name}.datc64`)
   if (a.error || b.error) {
     if (a.error === b.error) { out.tables.bothFail++; continue }
     diffs++; out.tables.differ.push({ name, steam: a, cdn: b }); continue
@@ -99,7 +89,8 @@ for (const name of names) {
 
 // 3. Text files.
 for (const file of TEXT[game]) {
-  const [a, b] = [await steam.loader.tryGetFileContents(file), await cdn.loader.tryGetFileContents(file)]
+  const [a, b] = [await steam.files.tryRead(file), await cdn.files.tryRead(file)]
+  read.push(file)
   // A file the list names must exist: a check that reads nothing proves nothing.
   if (!a && !b) { diffs++; out.text.missing.push(file); continue }
   if (!a || !b || Buffer.compare(Buffer.from(a), Buffer.from(b)) !== 0) { diffs++; out.text.differ.push(file); continue }
@@ -107,9 +98,9 @@ for (const file of TEXT[game]) {
 }
 
 // 4. The raw bundles behind all of the above.
-for (const name of [...seen].filter(n => n !== '_.index.bin').sort()) {
-  const a = Buffer.from(await steam.loader.bundleLoader.fetchFile(name))
-  const b = Buffer.from(await cdn.loader.bundleLoader.fetchFile(name))
+for (const name of [...new Set(read.map(p => steam.files.index.find(p)?.bundle).filter(Boolean))].sort()) {
+  const a = Buffer.from(await steam.files.fetchBundle(name))
+  const b = Buffer.from(await cdn.files.fetchBundle(name))
   if (Buffer.compare(a, b) !== 0) { diffs++; out.bundles.differ.push(name); continue }
   out.bundles.same++
   out.bundles.bytes += a.length

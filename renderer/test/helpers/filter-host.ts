@@ -12,6 +12,8 @@ export interface FakeHost {
   writeFails: number
   // Say whether a write made a new file, as the app does.
   reportCreated: boolean
+  // New files the app noted on disk, which outlive a restart.
+  unlisted: Set<string>
   // The app's keyed documents (doc-get / doc-put), by "collection/key".
   docs: Map<string, unknown>
   request: (name: string, args: Record<string, unknown>) => Promise<unknown>
@@ -26,6 +28,7 @@ export function fakeHost (): FakeHost {
     writeGate: null,
     writeFails: 0,
     reportCreated: false,
+    unlisted: new Set(),
     docs: new Map(),
     async request (name, args) {
       switch (name) {
@@ -50,8 +53,12 @@ export function fakeHost (): FakeHost {
           const created = !host.files.has(String(args.name))
           host.files.set(String(args.name), String(args.text))
           host.writes.push({ name: String(args.name), text: String(args.text) })
+          if (host.reportCreated && created) host.unlisted.add(String(args.name).toLowerCase())
           return host.reportCreated ? { path: String(args.name), created } : { path: String(args.name) }
         }
+        case 'filter-unlisted':
+          if (args.listed) host.unlisted.delete(String(args.name).toLowerCase())
+          return { unlisted: host.unlisted.has(String(args.name).toLowerCase()) }
         case 'game-filter': return host.gameFilter
         case 'doc-get': case 'doc-get-strict': return host.docs.get(`${String(args.collection)}/${String(args.key)}`) ?? null
         case 'doc-exists': return host.docs.has(`${String(args.collection)}/${String(args.key)}`)

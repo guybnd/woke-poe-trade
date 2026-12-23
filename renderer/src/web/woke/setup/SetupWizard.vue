@@ -192,7 +192,7 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { DateTime } from 'luxon'
+import { relativeTime } from '@/util/relative-time'
 import { AppConfig, saveConfig, pushHostConfig, updateConfig, upgradedConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
@@ -372,7 +372,7 @@ watch(() => AppConfig(), (c) => {
 watch(() => JSON.stringify(AppConfig().woke?.off ?? []), () => { persist() })
 
 function ago (ms: number) {
-  return DateTime.fromMillis(ms).toRelative() ?? 'a while ago'
+  return relativeTime(ms) ?? 'a while ago'
 }
 
 // ── League ─────────────────────────────────────────────

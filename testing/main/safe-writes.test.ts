@@ -8,7 +8,7 @@ import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
 import { site } from '../fake-host/stubs/electron'
-import { defaultFilterDir, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
+import { defaultFilterDir, filterUnlisted, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
 import { LIVE_FOLDER, saveLiveBuild } from '../../main/src/woke/pob-builds'
 import { pointPobAtBuild } from '../../main/src/woke/pob-launch'
 import { pobFlavour } from '../../main/src/woke/pob-game'
@@ -55,6 +55,29 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect((await readFilter({ name: 'Woke.filter' })).text).toBe(text)
       expect((await listFilters({})).files.map(f => f.name)).toEqual(['Woke.filter'])
       expect(fs.readdirSync(dir)).toEqual(['Woke.filter'])
+    })
+
+    it('remembers a file made while the game ran, until that game closes or lists it', async () => {
+      const file = path.join(userData(), 'apt-data', 'woke-new-filters.json')
+      const madeAt = 1_000_000
+      const note = () => {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(file, JSON.stringify({ [path.join(defaultFilterDir(), 'Woke.filter').toLowerCase()]: madeAt }))
+      }
+      const ask = async (start: number | null, listed?: boolean) => (await filterUnlisted({ name: 'Woke.filter', listed }, async () => start)).unlisted
+      note()
+      expect(await ask(madeAt - 1)).toBe(true)
+      // Windows won't say when it started: keep the reminder.
+      expect(await ask(NaN)).toBe(true)
+      expect((await filterUnlisted({ name: 'Other.filter' }, async () => 0)).unlisted).toBe(false)
+      // Started after the file was made, or not running: it lists it.
+      expect(await ask(madeAt + 1)).toBe(false)
+      expect(await ask(madeAt - 1)).toBe(false)
+      note()
+      expect(await ask(null)).toBe(false)
+      note()
+      expect(await ask(madeAt - 1, true)).toBe(false)
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({})
     })
 
     // A folder that isn't there is a wrong folder: the game would never see a

@@ -1282,6 +1282,16 @@
    "renderer/src/web/woke/search/poe2/socketables.ts",
    "renderer/src/web/woke/search/poe2/cards.ts"
   ],
+  "smarter-search.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/pob-builds/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/shared/",
+   "renderer/src/web/woke/trade-searches/"
+  ],
   "search-ideas.spec.ts": [
    "renderer/src/web/woke/search/"
   ],

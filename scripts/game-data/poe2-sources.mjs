@@ -150,7 +150,7 @@ export async function poe2Sources (game, statFiles) {
 
 /**
  * The stat description files asked for that the game has, parsed. These are
- * text files, so they read even when the community dat-schema doesn't match
+ * text files, so they read even when our layouts don't match
  * a patched table yet (refresh-poe2-data.mjs --stats-only on launch day).
  */
 export async function poe2StatFiles (game, statFiles) {

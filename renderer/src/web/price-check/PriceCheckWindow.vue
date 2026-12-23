@@ -112,7 +112,7 @@
 <script lang="ts">
 import { defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, onUnmounted, provide } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { Result, ok, err } from 'neverthrow'
+import { Result, ok, err } from '@/util/result'
 import { useI18n } from 'vue-i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import CheckedItem from './CheckedItem.vue'

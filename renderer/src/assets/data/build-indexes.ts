@@ -1,10 +1,8 @@
 // Lookup tables for item and stat data the app downloaded. Bundled data gets the
 // same tables as files at build time, from make-index-files.mjs; a test checks
 // that the two agree.
-import fnv1a from '@sindresorhus/fnv1a'
+import { fnv1a } from '../fnv1a.mjs'
 import type { BaseType, StatOrGroup } from './interfaces'
-
-const hash = (text: string) => Number(fnv1a(text, { size: 32 }))
 
 function toIndex (rows: Array<{ hash: number, start: number }>): Uint32Array {
   const sorted = [...rows].sort((a, b) => a.hash - b.hash)
@@ -31,7 +29,7 @@ export function buildItemIndexes (ndjson: string) {
   forEachLine<BaseType>(ndjson, (item, start) => {
     const key = `${item.namespace}::${item.refName}`
     if (byKey.has(key)) return
-    byKey.set(key, { name: hash(`${item.namespace}::${item.name}`), ref: hash(key), start })
+    byKey.set(key, { name: fnv1a(`${item.namespace}::${item.name}`), ref: fnv1a(key), start })
   })
   const rows = [...byKey.values()]
   return {
@@ -51,11 +49,11 @@ export function buildStatIndexes (ndjson: string) {
   forEachLine<StatOrGroup>(ndjson, (statOrGroup, start) => {
     const stats = ('stats' in statOrGroup) ? statOrGroup.stats : [statOrGroup]
     for (const stat of stats) {
-      refs.push({ hash: hash(stat.ref), start })
+      refs.push({ hash: fnv1a(stat.ref), start })
       for (const matcher of stat.matchers) {
-        matchers.push({ hash: hash(matcher.advanced ? matcher.advanced : matcher.string), start })
+        matchers.push({ hash: fnv1a(matcher.advanced ? matcher.advanced : matcher.string), start })
         if (matcher.advanced && matcher.advanced !== matcher.string) {
-          const h = hash(matcher.string)
+          const h = fnv1a(matcher.string)
           const seen = plain.get(h)
           plain.set(h, (seen === undefined || seen === start) ? start : null)
         }
