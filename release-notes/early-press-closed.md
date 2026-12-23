@@ -1,0 +1,1 @@
+- Craft (Alt+C) and Ctrl+Space, pressed right after start: if you go back to the game before they have loaded, they stay closed instead of opening over the game. A pinned Craft still opens.
