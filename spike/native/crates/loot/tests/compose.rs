@@ -119,8 +119,6 @@ fn run(game: Game, name: &str) {
             hold: i.now.map(|now| HoldInput { hold: hold.as_ref(), league: "Test", now, doubt: None }),
             start: i.start,
             dust: Some(&dust),
-            // As compose.golden.ts captured them.
-            keep_listed: true,
         };
         let from = std::time::Instant::now();
         let out = compose::build(&t, &cfg, &x);
