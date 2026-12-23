@@ -32,7 +32,7 @@
       </div>
       <button v-else type="button" :role="item.checked !== undefined ? 'menuitemcheckbox' : 'menuitem'" :aria-checked="item.checked" :disabled="item.disabled"
         :class="[$style.item, { [$style.danger]: item.danger, [$style.hl]: i === hl, [$style.tall]: item.wrap, [$style.lit]: item.checked }]"
-        :title="item.title" @mouseenter="hl = i" @click="pick(item)">
+        :title="item.title" :data-hl="i === hl ? '' : undefined" @mouseenter="hl = i" @click="pick(item)">
         <!-- Drawing only: the row's name stays its label. Its own art or icon keeps its
              place when the row is on, with a small ✓ on the square's corner. -->
         <span :class="$style.sq" data-menu-icon aria-hidden="true">
@@ -101,7 +101,7 @@ watch(toasts, readScale)
 watch(menu, async (m) => {
   // A switch redrew it (refreshMenu): keep highlight, focus and the anchor timer.
   if (menuRefreshing) { menuRefreshed(); return }
-  hl.value = -1
+  hl.value = m?.choice ? m.items.findIndex(it => 'checked' in it && it.checked) : -1
   watchAnchor(m?.anchor)
   if (!m) return
   readScale()
@@ -111,6 +111,7 @@ watch(menu, async (m) => {
   const r = el.getBoundingClientRect()
   size.value = { w: r.width, h: r.height }
   el.focus({ preventScroll: true })
+  if (hl.value >= 0) showLine()
 })
 
 // Keep the menu inside the window.
@@ -134,6 +135,12 @@ function pickAction (a: MenuItemAction) {
   a.action()
 }
 
+// A list longer than the window scrolls: keep the highlighted line in it.
+async function showLine () {
+  await nextTick()
+  menuEl.value?.querySelector('[data-hl]')?.scrollIntoView({ block: 'nearest' })
+}
+
 function move (dir: 1 | -1) {
   const items = menu.value?.items ?? []
   // Nothing highlighted yet: Down starts at the top, Up at the bottom (it
@@ -142,7 +149,7 @@ function move (dir: 1 | -1) {
   for (let n = 0, i = start; n < items.length; n++) {
     i = (i + dir + items.length) % items.length
     const it = items[i]
-    if (!('separator' in it) && !('switch' in it) && !it.disabled) { hl.value = i; return }
+    if (!('separator' in it) && !('switch' in it) && !it.disabled) { hl.value = i; showLine(); return }
   }
 }
 
@@ -166,7 +173,7 @@ function onMenuKey (e: KeyboardEvent) {
   if (stripKey(e)) return
   // Enter or Space on a switch button is that button's, not the highlighted row's.
   if ((e.target as Element | null)?.closest?.('[data-menu-switch]') && e.key !== 'Escape') return
-  if (e.key === 'ArrowDown') { e.preventDefault(); move(1) } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) } else if (e.key === 'Escape') { e.preventDefault(); closeMenu() } else if (e.key === 'Enter' && hl.value >= 0) {
+  if (e.key === 'ArrowDown') { e.preventDefault(); move(1) } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1) } else if (e.key === 'Escape') { e.preventDefault(); closeMenu() } else if ((e.key === 'Enter' || (e.key === ' ' && menu.value?.choice)) && hl.value >= 0) {
     e.preventDefault()
     pick(menu.value!.items[hl.value])
   }
@@ -200,6 +207,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg);
   outline: none;
+  max-height: calc((100vh - 16px) / var(--w-ui-scale, 1)); overflow-y: auto;
   zoom: var(--w-ui-scale, 1);
 }
 .item {
