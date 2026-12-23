@@ -18,6 +18,9 @@ export const POE1_CLASSES: Array<{ name: string, ascendancies: string[] }> = [
   { name: 'Scion', ascendancies: ['Ascendant', 'Reliquarian'] }
 ]
 
+// What an ascendancy was called before (Raider became Warden in 3.25).
+const OLD_NAMES: Record<string, string> = { raider: 'warden' }
+
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 const first = (stats: readonly string[]) => stats[0] ?? ''
 
@@ -51,7 +54,8 @@ export function passiveListLookup (passives: readonly Passive[] | null, classes:
         actions: []
       }]
     }
-    const owner = [...new Set(passives.map(p => p.owner).filter((o): o is string => !!o))].find(o => norm(o) === q)
+    const owners = [...new Set(passives.map(p => p.owner).filter((o): o is string => !!o))]
+    const owner = owners.find(o => norm(o) === q) ?? owners.find(o => norm(o) === OLD_NAMES[q])
     if (!owner) return []
     const notables = passives.filter(p => p.owner === owner && p.kind === 'Ascendancy notable')
     if (!notables.length) return []
