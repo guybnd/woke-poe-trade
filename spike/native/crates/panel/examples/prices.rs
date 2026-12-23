@@ -375,11 +375,11 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     // The whole window, with its price parts: (picture, PoE 2, item, answers, steps)
     type Whole = (&'static str, bool, String, Site, &'static [&'static str]);
     let whole: Vec<Whole> = vec![
-        ("window-held", false, own("Orb of Annulment", "14/20"), Site::Offers, &[]), ("window-bulk", false, own("Orb of Annulment", "14/20"), Site::Offers, &["search"]),
+        ("window-held", false, own("Orb of Annulment", "14/20"), Site::Offers, &[]),
         ("window-chaos", false, one.item("currency-chaos"), Site::Offers, &[]), ("window-retired", false, one.item("fragment-sacrifice-at-dawn"), Site::Offers, &[]),
         ("window-map", false, one.item("map-rare-t16"), Site::Offers, &["online"]), ("window-map-exchange", false, one.item("map-rare-t16"), Site::Offers, &["exchange"]),
         ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
-        ("window-poe2-held", true, rune, Site::Offers, &["online"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &["search"]),
+        ("window-poe2-held", true, rune, Site::Offers, &["online"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &[]),
     ];
     for (name, poe2, text, site, steps) in whole {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());

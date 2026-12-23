@@ -53,7 +53,12 @@ fn ground() -> gpui::Background {
 impl Panel {
     fn on_map(&self) -> bool { self.item.category == Some(woke_core::parser::meta::ItemCategory::Map) }
 
+    /// Anything with a rarity has mods the trade site can search for.
+    fn can_add(&self) -> bool {
+        self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
+    }
     pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if !self.can_add() { return div().into_any_element() }
         let groups = add::groups_of(&self.preset().filters);
         let shown = add::is_shown(&self.preset().filters, self.adding.opened);
         let one = groups.len() == 1;

@@ -410,10 +410,12 @@ impl Panel {
             None => {}
         }, cx);
     }
+    /// The search on the trade site: the answer on screen, or the filters as they are.
     pub(crate) fn trade_link(&self) -> Option<String> {
-        let (market, l) = (self.market.as_ref()?, self.listings.as_ref()?);
-        let id = l.table.view.result.as_ref().map(|r| r.id.as_str());
-        Some(woke_net::client::trade_link(&market.client.options(), &l.query.search.league, &l.query.search.body, id))
+        let market = self.market.as_ref()?;
+        let shown = self.listings.as_ref().filter(|_| !self.is_old());
+        let id = shown.and_then(|l| l.table.view.result.as_ref()).map(|r| r.id.as_str());
+        Some(woke_net::client::trade_link(&market.client.options(), &self.preset().filters.trade.league, &self.body()?, id))
     }
     /// The check changed since its search.
     pub(crate) fn is_old(&self) -> bool {
@@ -479,6 +481,11 @@ impl Panel {
         div().font_family(ICONS).font_weight(FontWeight(900.)).text_size(px(size)).child(text)
     }
 
+    pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        div().id("trade").flex().flex_none().items_center().gap(px(5.)).h(px(24.)).px(px(6.)).rounded(px(2.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
+            .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).tooltip(tip("Open this search on the trade site")).child(Self::icon("\u{f35d}", 10.).text_color(DIM)).child("Trade")
+            .on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) })).into_any_element()
+    }
     fn bar(&self, l: &Listings, cx: &mut Context<Self>) -> AnyElement {
         let v = &l.table.view;
         let shown = v.listings.len() as f64;
@@ -514,9 +521,7 @@ impl Panel {
             .child(div().id("again").size(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                 .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.))
                 .on_click(cx.listener(|this, _, _, cx| { let bulk = this.listings.as_ref().is_some_and(|l| l.bulk); this.search(bulk, true, cx) })))
-            .child(div().id("trade").flex().items_center().gap(px(5.)).h(px(24.)).px(px(6.)).rounded(px(2.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
-                .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT)).tooltip(tip("Open this search on the trade site")).child(Self::icon("\u{f35d}", 10.).text_color(DIM)).child("Trade")
-                .on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) })))
+            .child(self.trade_button(cx))
             .into_any_element()
     }
 

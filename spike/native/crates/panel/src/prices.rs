@@ -205,6 +205,10 @@ impl Panel {
     // ---- what is drawn ----
 
     /// The first thing in the window: what poe.ninja or the exchange says.
+    /// poe.ninja answers it, so only a click spends a search.
+    pub(crate) fn ninja_holds(&self) -> bool {
+        self.parts.as_ref().is_some_and(|p| p.about.found().is_some()) && (self.by_exchange() || is_priced_as_is(&self.item, self.data.is_poe2()))
+    }
     pub(crate) fn price_verdict(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let p = self.parts.as_ref()?;
         if let Some((bulk, _)) = &p.bulk { return Some(bulk.read(cx).verdict().into_any_element()) }

@@ -42,8 +42,10 @@ impl Render for Panel {
                 }
             }).absolute().size_full())
             .child(div().id("scroll").absolute().top(px(TITLE)).bottom(px(11.)).left(px(11.)).right(px(11.)).overflow_y_scroll().track_scroll(&self.scroll)
-                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note()).child(head).children(chart)
-                    .child(div().pt(px(4.)).child(mods)).child(added).children(search).children(results).children(self.bulk()).children(self.stack_line())))
+                .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict).children(self.retired_note())
+                    .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+                        .child(head).children(chart).child(div().pt(px(4.)).child(mods)).child(added))
+                   .children(search).children(results).children(self.bulk()).children(self.stack_line())))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(TITLE)));

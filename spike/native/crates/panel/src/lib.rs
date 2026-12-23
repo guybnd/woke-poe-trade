@@ -91,6 +91,9 @@ pub struct Panel {
     parts: Option<prices::Parts>,
     pinned: bool,
     online: Option<online::Online>,
+    /// When the mouse last left the filters, and whether it is on Search.
+    left: Option<std::time::Instant>,
+    on_search: bool,
     /// The leagues a search can ask, the game's own order.
     leagues: Arc<[String]>,
     adding: add::Adding,
@@ -104,7 +107,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, leagues: Arc::new([]), adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
