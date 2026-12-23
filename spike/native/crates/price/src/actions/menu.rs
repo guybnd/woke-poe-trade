@@ -1,5 +1,5 @@
 //! The right-click menu of a row: its lines, and what each does. "Price as"
-//! (the Harvest swap searches) is not here.
+//! (the Harvest swap searches) is added by the window, which knows the swaps.
 
 use super::{Panel, can_exclude, fractured_only_ids, is_fractured_only, sole_mod, tier_bound};
 use super::split::{bound_at, is_hybrid, share_scale};
@@ -28,6 +28,8 @@ pub enum Action {
     ClearRange,
     /// The window opens [`Panel::tiers_menu`].
     AllTiers,
+    /// The window runs this Harvest swap search.
+    PriceAs(crate::swap::Mode),
     /// The window copies this.
     Copy(String),
 }
@@ -52,7 +54,7 @@ pub struct Entry {
     pub checked: bool,
 }
 impl Entry {
-    fn new(label: impl Into<String>, action: Action) -> Entry {
+    pub fn new(label: impl Into<String>, action: Action) -> Entry {
         Entry { label: label.into(), action, keys: "", value: String::new(), note: String::new(), checked: false }
     }
     fn bound(label: impl Into<String>, v: f64) -> Entry {

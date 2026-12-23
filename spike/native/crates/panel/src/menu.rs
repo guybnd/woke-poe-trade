@@ -39,7 +39,7 @@ fn glyph(label: &str) -> char {
     BY_WORD.iter().find(|w| label.starts_with(w.0)).map_or('\u{f111}', |w| w.1)
 }
 fn heading_glyph(words: &str) -> char {
-    match words { "Search" => '\u{f002}', "Min" | "Max" => '\u{f1de}', "Copy" => '\u{f0c5}', _ => '\u{f2f9}' }
+    match words { "Search" => '\u{f002}', "Min" | "Max" => '\u{f1de}', "Copy" => '\u{f0c5}', "Price as" => '\u{f362}', _ => '\u{f2f9}' }
 }
 
 impl Panel {
@@ -150,6 +150,7 @@ impl Panel {
             ("any", _) => self.roll_all(RollPreset::Any, cx),
             ("near", _) => self.roll_all(RollPreset::Near, cx),
             ("top", _) => self.roll_all(RollPreset::Top, cx),
+            _ if self.chip_step(what, text, cx) => {}
             _ => self.say(format!("no such step: {step}"), cx),
         }
     }

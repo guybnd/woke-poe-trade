@@ -2,9 +2,13 @@
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
 pub mod bulk_table;
+mod cards;
 pub mod chart;
+mod chips;
 mod details;
 mod edits;
+mod files;
+mod gem_versions;
 mod header;
 pub mod item_tip;
 mod list;
@@ -23,6 +27,8 @@ pub mod related;
 mod row;
 mod slider;
 mod valdo_strip;
+mod strips;
+mod swap;
 mod window;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
@@ -104,6 +110,8 @@ pub struct Panel {
     leagues: Arc<[String]>,
     adding: add::Adding,
     maps: maps::Maps,
+    extras: chips::Extras,
+    swaps: swap::Swaps,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -114,10 +122,11 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
+        panel.reroll();
         panel
     }
 
