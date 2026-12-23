@@ -6,8 +6,6 @@ import { shallowRef } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { ModWorth } from './mod-worth'
 
-/** Measured drivers for the checked item, from "What drives the price". */
-export const measuredDrivers = shallowRef<{ item: ParsedItem, list: Array<{ statRef: string, share: number | null }> } | null>(null)
 /** The verdict's headline price for the checked item, in chaos. */
 export const checkedFair = shallowRef<{ item: ParsedItem, chaos: number } | null>(null)
 /** Worth per mod (by statRef) for the checked item. */

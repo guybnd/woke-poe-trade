@@ -119,20 +119,16 @@ const opts = { divine: 180, now: NOW }
     stat('+#% to Cold Resistance', '+#% to Cold Resistance', 44, 42, 45),
     stat('+# to Strength', '+# to Strength', 31, 28, 32)
   ]
-  const w = estimateWorth(stats, { measured: [{ statRef: '+# to maximum Life', share: 0.6 }, { statRef: '+#% to Cold Resistance', share: 0.15 }, { statRef: '+# to Strength', share: 0 }], seed: [], fair: 50 })
+  // The mod on the valuable list carries the price: its min stays near the roll. The rest drop to their tier's bottom.
+  const w = estimateWorth(stats, { seed: ['to maximum Life'], fair: 50 })
   assert.equal(worthBand(w.get('+# to maximum Life')!), 'carry')
-  assert.equal(worthBand(w.get('+#% to Cold Resistance')!), 'adds')
-  assert.equal(worthBand(w.get('+# to Strength')!), 'nothing')
-  assert.ok(Math.abs(w.get('+# to maximum Life')!.chaos! - 30) < 1e-9)
+  assert.equal(worthBand(w.get('+# to Strength')!), 'adds')
+  // 2 of the 2.3 points: 87% of 50c.
+  assert.ok(Math.abs(w.get('+# to maximum Life')!.chaos! - 50 * 2 / 2.3) < 1e-9)
   const ch = valueChanges(stats, w)
   const life = ch.find(c => c.statRef === '+# to maximum Life')!
   assert.equal(life.min, 75); assert.equal(life.max, undefined)
   assert.equal(ch.find(c => c.statRef === '+#% to Cold Resistance')!.min, 42)
-  assert.equal(ch.find(c => c.statRef === '+# to Strength')!.disabled, true)
-  // nothing measured -> guesses, which never untick
-  const g = estimateWorth(stats, { seed: ['to maximum Life'] })
-  assert.ok([...g.values()].every(v => v.source === 'guess'))
-  assert.ok(valueChanges(stats, g).every(c => !c.disabled))
-  assert.equal(worthBand(g.get('+# to maximum Life')!), 'carry')
+  assert.equal(estimateWorth(stats, { seed: [] }).get('+# to Strength')!.chaos, null)
 }
 })

@@ -1,1 +1,1 @@
-- Price check: removed the poeprices.info guess for rares and its switch in Settings. "By value" stays, and says when a mod's worth is a rough guess.
+- Price check: removed the poeprices.info guess for rares and its switch in Settings. "By value" stays, as a rough guess from each mod and its roll.

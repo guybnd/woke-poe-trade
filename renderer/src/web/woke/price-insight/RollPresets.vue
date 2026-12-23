@@ -11,10 +11,10 @@ import { ItemRarity, ParsedItem } from '@/parser'
 import { WSegmented } from '../ui'
 import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/interfaces'
 import { applyRollPreset, activeRollPreset, canUseHighRolls, canUseRollPresets, RollPreset } from './roll-presets'
-import { estimateWorth, valueChanges, applyValueChanges, WORTH_SOURCE_LABEL } from './mod-worth'
+import { estimateWorth, valueChanges, applyValueChanges } from './mod-worth'
 import { driverSeed } from './drivers'
 import { priceView } from './view'
-import { measuredDrivers, checkedFair, modWorth } from './check-state'
+import { checkedFair, modWorth } from './check-state'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import type { BaseState } from './base-preset'
 
@@ -27,13 +27,15 @@ const showValue = computed(() => priceView.value === 'improved' && props.item.ra
 const showBase = computed(() => props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
 const BASE_TITLE = 'Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo.'
 
+const VALUE_TITLE = 'Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.'
+
 // One short title per button, for every ticked mod; each runs the search.
 const options = computed(() => [
   ...(showBase.value ? [{ value: 'base', label: 'Base', title: BASE_TITLE, attrs: { 'data-base-preset': '' } }] : []),
   { value: 'low', label: 'Any', title: 'Any roll of each ticked mod. Runs the search.' },
   { value: 'current', label: 'Near', title: 'Close to this item\'s rolls (map stats: this roll or better). Runs the search.' },
   ...(canUseHighRolls(props.stats) ? [{ value: 'high', label: 'Top', title: 'The best quarter of each ticked mod\'s range. Runs the search.' }] : []),
-  ...(showValue.value ? [{ value: 'value', label: sourceText.value === 'measured' ? 'By value\u00a0\u00a0' : 'By value ≈', title: valueTitle.value }] : [])
+  ...(showValue.value ? [{ value: 'value', label: 'By value ≈', title: VALUE_TITLE }] : [])
 ])
 
 const show = computed(() => showBase.value || canUseRollPresets(props.stats))
@@ -41,10 +43,8 @@ const show = computed(() => showBase.value || canUseRollPresets(props.stats))
 const worth = computed(() => {
   if (!showValue.value) return null
   const it = props.item
-  const md = measuredDrivers.value
   const fair = checkedFair.value
   return estimateWorth(props.stats, {
-    measured: md?.item === it ? md.list : undefined,
     seed: driverSeed.value,
     fair: fair?.item === it ? fair.chaos : null
   })
@@ -55,14 +55,6 @@ watch(worth, (map) => {
 }, { immediate: true })
 onUnmounted(() => {
   if (modWorth.value?.item === props.item) modWorth.value = null
-})
-
-const sources = computed(() => new Set(Array.from(worth.value?.values() ?? []).map(w => w.source)))
-const sourceText = computed(() => sources.value.has('measured') ? 'measured' : 'rough guess')
-// A ≈ on By value marks worth that isn't measured; the source is on hover.
-const valueTitle = computed(() => {
-  const known = Array.from(sources.value).map(s => WORTH_SOURCE_LABEL[s]).join(', ')
-  return 'Tight on mods that carry the price, loose on the rest, worthless ones unticked. Worth: ' + (known || sourceText.value) + '.'
 })
 
 // "By value" stays highlighted until a box or tick is changed by hand.

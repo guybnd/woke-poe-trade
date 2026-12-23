@@ -1,14 +1,9 @@
 // How much each mod on a rare is worth, and the "By value" roll ranges built
-// from it. Pure functions, no Vue or IO.
-//
-// Worth comes from the best source available per mod:
-//   measured - the price drivers search (exact, one trade search per mod)
-//   guess    - the known-valuable mod list plus how well the mod rolled
+// from it: a rough guess from the known-valuable mod list and how well the mod
+// rolled, so it never unticks a mod. Pure functions, no Vue or IO.
 
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { isOpenBound } from './roll-presets'
-
-export type WorthSource = 'measured' | 'guess'
 
 export interface ModWorth {
   statRef: string
@@ -16,25 +11,15 @@ export interface ModWorth {
   share: number
   /** share × the item's price, when the price is known. */
   chaos: number | null
-  source: WorthSource
 }
 
-export type WorthBand = 'carry' | 'adds' | 'nothing'
+export type WorthBand = 'carry' | 'adds'
 
-// Thresholds on share.
+// Threshold on share.
 export const CARRY_SHARE = 0.25
-export const NOTHING_SHARE = 0.05
-
-export const WORTH_SOURCE_LABEL: Record<WorthSource, string> = {
-  measured: 'measured with trade searches',
-  guess: 'rough guess from the mod and its roll'
-}
 
 export function worthBand (w: ModWorth): WorthBand {
-  if (w.share >= CARRY_SHARE) return 'carry'
-  // A guess is never confident enough to drop a mod from the search.
-  if (w.share < NOTHING_SHARE && w.source !== 'guess') return 'nothing'
-  return 'adds'
+  return w.share >= CARRY_SHARE ? 'carry' : 'adds'
 }
 
 function statList (stats: FilterOrGroup[]): StatFilter[] {
@@ -49,7 +34,6 @@ function seedRank (statRef: string, seed: string[]): number {
 }
 
 export interface WorthInput {
-  measured?: Array<{ statRef: string, share: number | null }>
   seed: string[]
   /** The item's price in chaos, to turn shares into chaos. */
   fair?: number | null
@@ -59,27 +43,16 @@ export function estimateWorth (stats: FilterOrGroup[], input: WorthInput): Map<s
   const list = statList(stats)
   const out = new Map<string, ModWorth>()
   const fair = input.fair ?? null
-  const put = (statRef: string, share: number, source: WorthSource) => {
-    const s = Math.min(Math.max(share, 0), 1)
-    out.set(statRef, { statRef, share: s, chaos: fair != null ? s * fair : null, source })
-  }
-
-  for (const m of input.measured ?? []) {
-    if (m.share != null && list.some(s => s.statRef === m.statRef)) put(m.statRef, m.share, 'measured')
-  }
-
-  const rest = list.filter(s => !out.has(s.statRef))
-  if (rest.length) {
-    const used = Array.from(out.values()).reduce((a, w) => a + w.share, 0)
-    const left = Math.max(1 - used, 0)
-    const scores = rest.map(s => {
-      const rank = seedRank(s.statRef, input.seed)
-      const roll = s.roll?.goodness ?? 0.5
-      return rank >= 0 ? (1 + rank / input.seed.length) * (0.5 + roll) : 0.15 * (0.5 + roll)
-    })
-    const total = scores.reduce((a, b) => a + b, 0) || 1
-    rest.forEach((s, i) => put(s.statRef, left * scores[i] / total, 'guess'))
-  }
+  const scores = list.map(s => {
+    const rank = seedRank(s.statRef, input.seed)
+    const roll = s.roll?.goodness ?? 0.5
+    return rank >= 0 ? (1 + rank / input.seed.length) * (0.5 + roll) : 0.15 * (0.5 + roll)
+  })
+  const total = scores.reduce((a, b) => a + b, 0) || 1
+  list.forEach((s, i) => {
+    const share = scores[i] / total
+    out.set(s.statRef, { statRef: s.statRef, share, chaos: fair != null ? share * fair : null })
+  })
   return out
 }
 
@@ -95,7 +68,6 @@ function round (value: number, dp: boolean, method: (n: number) => number) {
 export interface ValueChange {
   statRef: string
   band: WorthBand
-  disabled: boolean
   min: number | undefined
   max: number | undefined
 }
@@ -111,10 +83,6 @@ export function valueChanges (stats: FilterOrGroup[], worth: Map<string, ModWort
     const roll = s.roll
     let min = roll && typeof roll.min === 'number' ? roll.min : undefined
     let max = roll && typeof roll.max === 'number' ? roll.max : undefined
-    if (band === 'nothing') {
-      out.push({ statRef: s.statRef, band, disabled: true, min, max })
-      continue
-    }
     if (roll?.bounds && roll.better) {
       const b = roll.bounds
       if (band === 'carry' && (isOpenBound(b.min) || isOpenBound(b.max))) {
@@ -134,7 +102,7 @@ export function valueChanges (stats: FilterOrGroup[], worth: Map<string, ModWort
         min = undefined; max = isOpenBound(b.max) ? undefined : b.max
       }
     }
-    out.push({ statRef: s.statRef, band, disabled: false, min, max })
+    out.push({ statRef: s.statRef, band, min, max })
   }
   return out
 }
@@ -143,9 +111,7 @@ export function applyValueChanges (stats: FilterOrGroup[], changes: ValueChange[
   const byRef = new Map(changes.map(c => [c.statRef, c]))
   for (const s of statList(stats)) {
     const c = byRef.get(s.statRef)
-    if (!c) continue
-    if (c.disabled) { s.disabled = true; continue }
-    if (s.roll) {
+    if (c && s.roll) {
       s.roll.min = c.min
       s.roll.max = c.max
     }
