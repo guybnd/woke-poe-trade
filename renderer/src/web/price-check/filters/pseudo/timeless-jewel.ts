@@ -25,46 +25,37 @@ function resolveFamilyStats (ref: string, family: readonly string[], modType: Mo
   return found
 }
 
+// A timeless jewel's line names one of its conquerors, which decides the
+// keystone. Beside it go the jewel's other conquerors with the same seed, off,
+// to widen the search with.
 export function filterTimelessJewelKeystones (ctx: FiltersCreationContext) {
-  const treeSeedStat = ctx.statsByType.find(calc =>
-    calc.stat.better === StatBetter.NotComparable &&
-    calc.stat.modFamily != null)
-  if (!treeSeedStat) return
+  const own = ctx.statsByType.find(({ stat }) => stat.modFamily != null && stat.better === StatBetter.NotComparable)
+  if (!own) return
+  const [{ modifier, stat: { roll } }] = own.sources
+  const family = own.stat.modFamily!
+  const row = (calc: StatCalculated) => calculatedStatToFilter(calc, ctx.searchInRange, ctx.item)
 
-  const group: FilterGroup = {
-    group: 'one',
-    expanded: true,
-    meta: metaCountOneFilter({ disabled: false }),
-    stats: []
+  // The same line, had it named another conqueror.
+  const asOther = (stat: Stat) => {
+    const [calc] = sumStatsByModType([{ info: modifier.info, stats: [{ stat, translation: stat.matchers[0], roll }] }])
+    return Object.assign(row(calc), { tag: FilterTag.Pseudo, disabled: true })
   }
 
-  const seen = new Set<string>([treeSeedStat.stat.ref])
-  const family = treeSeedStat.stat.modFamily!.includes(treeSeedStat.stat.ref)
-    ? treeSeedStat.stat.modFamily!
-    : [treeSeedStat.stat.ref, ...treeSeedStat.stat.modFamily!]
-  for (const familyStatRef of family) {
-    if (familyStatRef !== treeSeedStat.stat.ref) {
-      for (const familyStat of resolveFamilyStats(familyStatRef, treeSeedStat.stat.modFamily!, treeSeedStat.type, ctx.item.category)) {
-        if (seen.has(familyStat.ref)) continue
-        seen.add(familyStat.ref)
-        const calc: StatCalculated = sumStatsByModType([{
-          info: treeSeedStat.sources[0].modifier.info,
-          stats: [{
-            stat: familyStat,
-            translation: familyStat.matchers[0],
-            roll: treeSeedStat.sources[0].stat.roll
-          }]
-        }])[0]
-        const filter = calculatedStatToFilter(calc, ctx.searchInRange, ctx.item)
-        filter.tag = FilterTag.Pseudo
-        filter.disabled = true
-        group.stats.push(filter)
-      }
+  const stats: FilterGroup['stats'] = []
+  const seen = new Set([own.stat.ref])
+  // In the family's order, its own line first when the family leaves it out.
+  for (const ref of family.includes(own.stat.ref) ? family : [own.stat.ref, ...family]) {
+    if (ref === own.stat.ref) {
+      stats.push(row(own))
       continue
     }
-    group.stats.push(calculatedStatToFilter(treeSeedStat, ctx.searchInRange, ctx.item))
+    for (const stat of resolveFamilyStats(ref, family, own.type, ctx.item.category)) {
+      if (seen.has(stat.ref)) continue
+      seen.add(stat.ref)
+      stats.push(asOther(stat))
+    }
   }
 
-  ctx.statsByType = ctx.statsByType.filter(stat => stat !== treeSeedStat)
-  ctx.groups.push(group)
+  ctx.statsByType = ctx.statsByType.filter(calc => calc !== own)
+  ctx.groups.push({ group: 'one', expanded: true, meta: metaCountOneFilter({ disabled: false }), stats })
 }
