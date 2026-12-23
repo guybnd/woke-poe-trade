@@ -470,7 +470,7 @@ function review () {
       c.type === 'size' ? el('p', {}, `${SIZES[c.from]} → ${SIZES[c.to]}`) : '',
       clashes.includes(`${c.kind}.${c.id}.${c.field}`) && el('p', { class: 'clash' }, 'The site changed this too, after your edit.')),
     el('button', { type: 'button', class: 'back', 'aria-label': `Undo: ${c.name}`, onclick: () => { undoOne(c); review() } }, 'Undo'))
-  const send = el('button', { type: 'button', class: 'btn', id: 'send', disabled: !all.length || !!long.length, onclick: sendAll }, 'Put it live')
+  const send = el('button', { type: 'button', class: 'btn', id: 'send', disabled: !all.length || !!long.length, onclick: sendAll }, 'Send')
   $('review').replaceChildren(
     el('h2', { id: 'review-title' }, all.length ? `${all.length} ${all.length === 1 ? 'change' : 'changes'}` : 'Nothing changed'),
     el('div', { class: 'list' }, GROUPS.map(([type, title]) => {
@@ -483,7 +483,7 @@ function review () {
       send))
   if (!$('review').open) $('review').showModal()
 }
-const sentNote = () => sent && sent.state !== 'live' ? `Sent ${new Date(sent.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Not live yet.` : ''
+const sentNote = () => sent && sent.state !== 'live' ? `Sent ${new Date(sent.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Write "go" in the thread to put it live.` : ''
 
 async function sendAll () {
   const note = (words, bad) => { $('send-note').textContent = words; $('send-note').className = bad ? 'bad' : '' }
@@ -502,7 +502,7 @@ async function sendAll () {
     $('send').disabled = false
     return
   }
-  note('Sent. It starts within the hour, or at once if you write "go" in the thread.')
+  note('Sent. Now write "go" in the thread to put it live.')
 }
 
 // ---- Start ----
