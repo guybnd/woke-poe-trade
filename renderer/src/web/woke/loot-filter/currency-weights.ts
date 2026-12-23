@@ -2323,6 +2323,24 @@ function insertBlocks (doc: FilterDoc, at: number, blocks: FilterBlock[]) {
   doc.blocks.forEach((b, k) => { b.index = k })
 }
 
+// Just above the rule given, else above our own skeleton's catch-all rules
+// (-1: neither).
+const placeAbove = (doc: FilterDoc, b: FilterBlock | undefined): number => b ? doc.chunks.indexOf(b) : ownBottom(doc)
+// Shown at a step: not hidden, not Faint.
+const shows = (b: FilterBlock): boolean => b.visibility === 'Show' && b.tier !== 'faint'
+
+// Compiled rows go in at `at`, loudest first and then the rest, so rows that
+// overlap get the louder step (`asIs`: in the order they come). Nowhere to
+// go (-1): at the top with the currency, or not at all.
+function placeRows (doc: FilterDoc, parts: CurrencyCompiled[], at: number, { noAnchor, asIs }: { noAnchor: 'top' | 'skip', asIs?: boolean }): CurrencyCompiled | null {
+  if (at < 0 && noAnchor === 'skip') return null
+  const all = parts.flatMap(x => x.blocks)
+  const blocks = asIs ? all : [...all.filter(shows).sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0)), ...all.filter(b => !shows(b))]
+  const first = at < 0 ? doc.chunks.findIndex(ch => ch.kind === 'block') : at
+  insertBlocks(doc, first < 0 ? doc.chunks.length : first, blocks)
+  return { blocks, items: parts.flatMap(x => x.items), chars: parts.reduce((n, x) => n + x.chars, 0) }
+}
+
 // Blighted and blight-ravaged maps go where NeverSink's blighted maps start,
 // one compile per kind so each rule, the line's too, keeps its BlightedMap or
 // UberBlightedMap condition and never touches plain maps of those tiers.
@@ -2378,22 +2396,15 @@ const charsOf = (blocks: FilterBlock[]) => blocks.reduce((n, b) => n + 160 + b.c
 function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
   const out: CurrencyCompiled[] = []
-  const anchor = doc.blocks.find(b => b.type === BLIGHT_TYPE)
-  const blightAt = anchor ? doc.chunks.indexOf(anchor) : ownBottom(doc)
-  if (blightAt >= 0) {
-    const parts = MAP_KINDS.map(k => items.filter(it => it.cat === k.cat)).filter(l => l.length).map(l => compileCurrency(cfg, l, { faint }))
-    insertBlocks(doc, blightAt, parts.flatMap(x => x.blocks))
-    out.push(...parts)
-  }
+  const kinds = MAP_KINDS.map(k => items.filter(it => it.cat === k.cat)).filter(l => l.length).map(l => compileCurrency(cfg, l, { faint }))
+  if (placeRows(doc, kinds, placeAbove(doc, doc.blocks.find(b => b.type === BLIGHT_TYPE)), { noAnchor: 'skip', asIs: true })) out.push(...kinds)
   // The special map folds go above NeverSink's first map rule (its
   // Originator and influenced maps). One compile per item, so each rule, the
   // line's and Faint's too, keeps that item's own conditions and never
   // touches plain maps. Loudest first: a map that is two kinds at once (an
   // Originator map with a Mirage) gets the louder one.
   const special = items.filter(it => SPECIAL_MAP_CATS.has(it.cat))
-  const first = doc.blocks.find(b => b.type?.startsWith('maps'))
-  const firstAt = first ? doc.chunks.indexOf(first) : ownBottom(doc)
-  if (special.length && firstAt >= 0) {
+  if (special.length) {
     // A guessed price never hides a map. Under the line it shows Small in
     // its kind's tint from the tier normal maps show from (Guy 2026-11-28:
     // they fell to NeverSink's purple and all looked alike); lower tiers
@@ -2409,11 +2420,7 @@ function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: Currenc
       if (under) rest.push(block(1, [...under.conditions, ...floor], `${it.cat}, guessed, under the line`, currencyLook(1, it.cat, cfg)))
       return { ...x, blocks: rest }
     }).map((x, i) => withPlainMapFloor(x, special[i], cfg))
-    const blocks = parts.flatMap(x => x.blocks)
-    const shown = blocks.filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
-    const rest = blocks.filter(b => !shown.includes(b))
-    insertBlocks(doc, firstAt, [...shown, ...rest])
-    out.push(...parts)
+    if (placeRows(doc, parts, placeAbove(doc, doc.blocks.find(b => b.type?.startsWith('maps'))), { noAnchor: 'skip' })) out.push(...parts)
   }
   if (!out.length) return null
   return { blocks: out.flatMap(x => x.blocks), items, chars: out.reduce((n, x) => n + x.chars, 0) }
@@ -2426,14 +2433,7 @@ function applySpecialMaps (doc: FilterDoc, cfg: CurrencySettings, items: Currenc
 function applyJewels (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
   const first = doc.blocks.find(b => b.type != null && JEWEL_TYPE.test(b.type))
-  const at = first ? doc.chunks.indexOf(first) : ownBottom(doc)
-  if (at < 0) return null
-  const parts = items.map(it => compileCurrency(cfg, [it], { faint }))
-  const blocks = parts.flatMap(x => x.blocks)
-  const shown = blocks.filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
-  const rest = blocks.filter(b => !shown.includes(b))
-  insertBlocks(doc, at, [...shown, ...rest])
-  return { blocks: [...shown, ...rest], items, chars: parts.reduce((n, x) => n + x.chars, 0) }
+  return placeRows(doc, items.map(it => compileCurrency(cfg, [it], { faint })), placeAbove(doc, first), { noAnchor: 'skip' })
 }
 
 // Rows (each compiled on its own, `rows`) or one list go above the first
@@ -2444,17 +2444,9 @@ const CLUSTER_PRICE_RULES = 'jewels->clustereco'
 function applyAt (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean, at: (b: FilterBlock) => boolean, rows = false, after?: (b: FilterBlock) => boolean): CurrencyCompiled | null {
   if (!items.length) return null
   const parts = rows ? items.map(it => compileCurrency(cfg, [it], { faint })) : [compileCurrency(cfg, items, { faint })]
-  const blocks = parts.flatMap(x => x.blocks)
-  const shown = blocks.filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
-  const ordered = rows ? [...shown, ...blocks.filter(b => !shown.includes(b))] : blocks
   const anchor = doc.blocks.find(at)
-  const tail = anchor ? null : after ? [...doc.blocks].reverse().find(after) : undefined
-  // On our own skeleton (no NeverSink anchor) above its catch-all rules.
-  const own = ownBottom(doc)
-  const top = own >= 0 ? own : doc.chunks.findIndex(ch => ch.kind === 'block')
-  const pos = anchor ? doc.chunks.indexOf(anchor) : tail ? doc.chunks.indexOf(tail) + 1 : top < 0 ? doc.chunks.length : top
-  insertBlocks(doc, pos, ordered)
-  return { blocks: ordered, items, chars: parts.reduce((n, x) => n + x.chars, 0) }
+  const tail = anchor || !after ? undefined : [...doc.blocks].reverse().find(after)
+  return placeRows(doc, parts, tail ? doc.chunks.indexOf(tail) + 1 : placeAbove(doc, anchor), { noAnchor: 'top', asIs: !rows })
 }
 
 // League items go at the top with the currency: each row compiled on its own
@@ -2466,12 +2458,8 @@ function applyLeague (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem
   const lists = new Map<string, CurrencyItem[]>()
   for (const it of items) if (!it.conds) pushTo(lists, it.cat, it)
   const parts = [...rows.map(it => compileCurrency(cfg, [it], { faint })), ...[...lists.values()].map(l => compileCurrency(cfg, l, { faint }))]
-  const blocks = parts.flatMap(x => x.blocks)
-  const shown = blocks.filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
-  const rest = blocks.filter(b => !shown.includes(b))
-  const first = doc.chunks.findIndex(ch => ch.kind === 'block')
-  insertBlocks(doc, first < 0 ? doc.chunks.length : first, [...shown, ...rest])
-  return { blocks: [...shown, ...rest], items, chars: parts.reduce((n, x) => n + x.chars, 0) }
+  const placed = placeRows(doc, parts, -1, { noAnchor: 'top' })
+  return placed && { ...placed, items }
 }
 
 // Special gear (special-gear.ts) goes where NeverSink's influenced rules
@@ -2481,9 +2469,8 @@ function applyLeague (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem
 // of these rules stop.
 function applySpecial (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[]): CurrencyCompiled | null {
   if (!items.length) return null
-  const parts = items.map(it => compileCurrency(cfg, [it]))
-  const shown = parts.flatMap(x => x.blocks).filter(b => b.visibility === 'Show' && b.tier !== 'faint').sort((x, y) => Number(y.tier?.slice(1) ?? 0) - Number(x.tier?.slice(1) ?? 0))
-  insertBlocks(doc, specialAnchor(doc), shown)
+  const parts = items.map(it => compileCurrency(cfg, [it])).map(x => ({ ...x, blocks: x.blocks.filter(shows) }))
+  const shown = placeRows(doc, parts, specialAnchor(doc), { noAnchor: 'top' })?.blocks ?? []
   floorOverWeights(doc, shown)
   retireSpecial(doc, gateConds(cfg))
   return { blocks: shown, items, chars: shown.length * 400 }
@@ -2529,14 +2516,10 @@ function floorOverWeights (doc: FilterDoc, shown: FilterBlock[]) {
 function applySpecialRolls (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
   const anchor = doc.blocks.find(b => b.type === 'uniques' && b.tier != null && b.tier in SPECIAL_ROLLS)
-  const at = anchor ? doc.chunks.indexOf(anchor) : ownBottom(doc)
-  if (at < 0) return null
   const byTier = new Map<string, CurrencyItem[]>()
   for (const it of items) for (const x of splitPer(it, cfg)) pushTo(byTier, x.tier ?? '', x)
-  const parts = [...byTier.values()].map(l => compileCurrency(cfg, l, { faint }))
-  const blocks = parts.flatMap(x => x.blocks)
-  insertBlocks(doc, at, blocks)
-  return { blocks, items, chars: parts.reduce((n, x) => n + x.chars, 0) }
+  const placed = placeRows(doc, [...byTier.values()].map(l => compileCurrency(cfg, l, { faint })), placeAbove(doc, anchor), { noAnchor: 'skip', asIs: true })
+  return placed && { ...placed, items }
 }
 
 // The row as the filter writes it for one base: a base the row splits off
@@ -2569,12 +2552,7 @@ function splitPer (it: CurrencyItem, cfg: CurrencySettings): CurrencyItem[] {
 // unique rules below never see them. Every rule matches `Foulborn True`.
 function applyFoulborn (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
-  const anchor = doc.blocks.find(b => b.type === FOULBORN_TYPE)
-  const at = anchor ? doc.chunks.indexOf(anchor) : ownBottom(doc)
-  if (at < 0) return null
-  const compiled = compileCurrency(cfg, items, { faint })
-  insertBlocks(doc, at, compiled.blocks)
-  return compiled
+  return placeRows(doc, [compileCurrency(cfg, items, { faint })], placeAbove(doc, doc.blocks.find(b => b.type === FOULBORN_TYPE)), { noAnchor: 'skip', asIs: true })
 }
 
 // PoE 2's exceptional uniques (Guy 2026-12-16): one counts as the priciest
