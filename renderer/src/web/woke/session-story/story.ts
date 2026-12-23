@@ -10,14 +10,16 @@
 // ends it, and a shorter AFK is left out of the night's time.
 import { lineTime } from '../campaign/log-tail'
 import { actFromAreaId, isTownLike, parseLogLine } from '../campaign/log-parse'
+import type { LogEvent } from '../campaign/log-parse'
 import { isBossArea } from '../shared/boss-areas'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
+import { PlayLog, QUIET_GAP_MS } from '../shared/play-log'
 import { STORY_RULES } from './logbook-runs'
 import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { MyChar, isGameStart } from './my-char'
 
-export const NIGHT_GAP_MS = 15 * 60_000
+export const NIGHT_GAP_MS = QUIET_GAP_MS
 // Nights kept on disk.
 export const MAX_NIGHTS = 20
 
@@ -108,9 +110,10 @@ export class NightTracker {
   draft: NightDraft | null = null
   // The last line before the game closed, while nothing has come since.
   private openedAt: number | null = null
-  // Each side area ("areaId:seed") and its map's key: a portal back into one
-  // from the hideout is back in that map.
-  private sides = new Map<string, string>()
+  // Where you are, and the draft it reads into: another one (a night read back
+  // from disk) carries on from where that stopped.
+  private log = new PlayLog(STORY_RULES)
+  private logOf: NightDraft | null = null
 
   // Your character, carried into the next night until the game starts again.
   private me: string | undefined
@@ -131,6 +134,7 @@ export class NightTracker {
       const d = this.draft
       if (d) {
         this.openedAt = d.lastAt
+        this.read(d, line, at, ev)
         // Not a hub either: hideout time is time you were there.
         d.segs.push({ at: d.lastAt, map: false, key: '', name: '', named: true, level: 0 })
       }
@@ -138,49 +142,49 @@ export class NightTracker {
     }
     if (this.draft && at - this.draft.lastAt >= NIGHT_GAP_MS) this.finish()
     this.openedAt = null
+    if (ev?.kind === 'area') this.draft ??= { startedAt: at, lastAt: at, segs: [], deaths: [], ...(this.me ? { me: this.me } : {}) }
     const d = this.draft
-    if (d && ev?.kind === 'afk' && ev.on) {
-      if (d.afkAt == null) {
-        d.afkAt = at
-        d.lastAt = Math.max(d.lastAt, at)
-      }
-      return
-    }
-    // AFK ends with its OFF line or a zone change; other lines (chat) don't
-    // keep the night going meanwhile.
-    let away = false
-    if (d?.afkAt != null) {
-      if (ev?.kind === 'afk' || ev?.kind === 'area') {
-        if (at > d.afkAt) (d.afk ??= []).push([d.afkAt, at])
-        d.afkAt = undefined
-      } else away = true
-    }
-    if (ev?.kind === 'area') {
-      this.draft ??= { startedAt: at, lastAt: at, segs: [], deaths: [], ...(this.me ? { me: this.me } : {}) }
-      const prev = this.draft.segs[this.draft.segs.length - 1]
+    if (!d) return
+    const wasAfk = d.afkAt != null
+    this.read(d, line, at, ev)
+    const step = this.log.entered
+    if (ev?.kind === 'area' && step) {
       // Side areas, encounters and towers inside a map stay part of it.
-      const areaKey = `${ev.areaId}:${ev.seed ?? ''}`
-      const runKey = STORY_RULES.staysInRun(ev.areaId) ? (prev?.map ? prev.key : this.sides.get(areaKey)) : undefined
-      const side = runKey != null
-      if (side) this.sides.set(areaKey, runKey)
-      const map = STORY_RULES.isMap(ev.areaId) || side
-      const key = runKey ?? areaKey
+      const runKey = this.log.current?.runKey ?? null
+      const map = runKey != null
+      const side = map && step.kind === 'side'
+      const key = runKey ?? step.key
       const known = map && !side ? knownAreaName(ev.areaId) : null
-      this.draft.segs.push({ at, map, key, name: map && !side ? known ?? mapNameFromArea(ev.areaId) : '', named: side || !!known, level: ev.areaLevel, ...(isTownLike(ev.areaId) ? { hub: true } : !map && isEndgameArea(ev.areaId, ev.areaLevel) ? { end: true } : {}) })
+      d.segs.push({ at, map, key, name: map && !side ? known ?? mapNameFromArea(ev.areaId) : '', named: side || !!known, level: ev.areaLevel, ...(this.log.current?.state === 'hub' ? { hub: true } : !map && isEndgameArea(ev.areaId, ev.areaLevel) ? { end: true } : {}) })
     } else if (ev?.kind === 'zone') {
-      const seg = this.draft?.segs[this.draft.segs.length - 1]
+      const seg = d.segs[d.segs.length - 1]
       // "You have entered Strand." names the map it follows.
       if (seg?.map && !seg.named) {
         seg.name = ev.name
         seg.named = true
       }
-    } else if (ev?.kind === 'level' && this.draft) {
-      if (this.isMe(this.draft, ev.charName)) (this.draft.levels ??= []).push({ char: ev.charName, level: ev.level, mine: true })
-    } else if (ev?.kind === 'death' && this.draft) {
-      const seg = this.draft.segs[this.draft.segs.length - 1]
-      if (seg && this.isMe(this.draft, ev.charName)) this.draft.deaths.push({ at, key: seg.key })
+    } else if (ev?.kind === 'level') {
+      if (this.isMe(d, ev.charName)) (d.levels ??= []).push({ char: ev.charName, level: ev.level, mine: true })
+    } else if (ev?.kind === 'death') {
+      const seg = d.segs[d.segs.length - 1]
+      if (seg && this.isMe(d, ev.charName)) d.deaths.push({ at, key: seg.key })
     }
-    if (this.draft && !away) this.draft.lastAt = Math.max(this.draft.lastAt, at)
+    // While AFK other lines (chat) don't keep the night going.
+    if (!wasAfk || d.afkAt == null) d.lastAt = Math.max(d.lastAt, at)
+  }
+
+  // Reads the line into the play log, and its AFK stretches into the draft.
+  private read (d: NightDraft, line: string, at: number, ev: LogEvent | null): void {
+    if (this.logOf !== d) {
+      const s = d.segs[d.segs.length - 1]
+      this.log = new PlayLog(STORY_RULES, s && {
+        current: { from: d.afkAt ?? s.at, state: s.hub ? 'hub' : s.map ? 'map' : s.key ? 'play' : 'off', afk: d.afkAt != null, runKey: s.map ? s.key : null },
+        lastAt: d.lastAt
+      })
+      this.logOf = d
+    }
+    for (const s of this.log.feed(line, at, ev)) if (s.afk) (d.afk ??= []).push([s.from, s.to])
+    d.afkAt = this.log.current?.afk ? this.log.current.from : undefined
   }
 
   // A death or level-up of `name`: yours, or a party member's (my-char.ts).
@@ -198,7 +202,7 @@ export class NightTracker {
   finish (): void {
     const d = this.draft
     this.draft = null
-    this.sides.clear()
+    this.logOf = null
     if (d && this.openedAt != null && this.openedAt >= d.lastAt) d.endedByOpening = true
     this.openedAt = null
     if (d && hasPlay(d)) this.onFinished(d)

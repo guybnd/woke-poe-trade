@@ -21,7 +21,7 @@ describe('PoE 2 maps', () => {
     }
   })
 
-  it("the league portal and the reliquary vault are no map before the table is in either", () => {
+  it('the league portal and the reliquary vault are no map before the table is in either', () => {
     for (const id of ['MapLeaguePortal', 'MapVoidReliquary']) {
       expect(poe2AreaRules(AREAS).isMap(id), id).toBe(false)
       expect(poe2AreaRules(null).isMap(id), id).toBe(false)

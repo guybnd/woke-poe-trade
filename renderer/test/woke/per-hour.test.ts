@@ -33,7 +33,7 @@ describe('per hour needs enough time', () => {
     expect(perHourOf(null, 60 * MIN)).toBeNull()
   })
 
-  it("the session card: 15 min, per hour and maps per hour", () => {
+  it('the session card: 15 min, per hour and maps per hour', () => {
     const s = { maps: [{ name: 'Strand', level: 83, enteredAt: 0, mapMs: 9 * MIN, otherMs: 0, deaths: 0 }], mapMs: 9 * MIN, otherMs: 0, hubMs: 0, afkMs: 0, longestBreakMs: 0, deathsAt: [] }
     const tile = (hours: number, key: string) => nightTiles(s, 100, hours).find(t => t.key === key)!.value
     expect(tile(0.25, 'perHour')).toBe(400)
@@ -43,8 +43,8 @@ describe('per hour needs enough time', () => {
   })
 
   it('Session analytics: over a minute', () => {
-    expect(perHour([{ profit: 1, ms: MIN }])).toBeNull()
-    expect(perHour([{ profit: 1, ms: MIN + 1 }])).toBeCloseTo(60, 1)
+    expect(perHour([{ profit: 1, ms: MIN, ts: 0, name: 'Strand' }])).toBeNull()
+    expect(perHour([{ profit: 1, ms: MIN + 1, ts: 0, name: 'Strand' }])).toBeCloseTo(60, 1)
   })
 
   it('one stash read in Map history: 5 min', () => {

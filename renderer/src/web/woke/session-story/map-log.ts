@@ -8,7 +8,7 @@ import { lineTime } from '../campaign/log-tail'
 import { parseLogLine, speakerOf } from '../campaign/log-parse'
 import { mapNameFromArea } from '../shared/map-areas'
 import { areaRules } from '../shared/area-rules'
-import { MapRuns } from '../shared/map-runs'
+import { PlayLog, runMs } from '../shared/play-log'
 import { LOGBOOK_ITEM, STORY_RULES, isLogbookKey } from './logbook-runs'
 import { isSkippedArea, knownAreaName } from '../shared/skip-areas'
 import { NIGHT_GAP_MS } from './story'
@@ -92,15 +92,13 @@ export interface MapLogEvents {
 export class MapLog {
   current: MapRecord | null = null
   char: CharInfo | null = null
-  // Time of the last line read.
-  lastAt = 0
   private inMap = false
   private since = 0
   // The next "You have entered" names the map just generated.
   private naming = false
-  // Which map run each area line is (shared/map-runs.ts): side areas of the
-  // current map, a portal back into one from the hideout.
-  private runs = new MapRuns([], STORY_RULES)
+  // Where you are and for how long; which map run each area is (side areas of
+  // the current map, a portal back into one from the hideout).
+  private readonly log = new PlayLog(STORY_RULES)
   // Whether `char` is decided since the game started.
   private who = new MyChar()
 
@@ -110,6 +108,17 @@ export class MapLog {
   // (this time through the portal). Read by the glance bar.
   get inCountedMap (): boolean { return this.inMap && !!this.current && !this.skipped }
   get enteredThisTime (): number { return this.since }
+  // The map's time before that. It counts the AFK since as time you didn't
+  // have, so this plus the time since is the map's time so far.
+  get timeBefore (): number {
+    return this.current ? this.current.mapMs - Math.max(0, (this.log.current?.from ?? 0) - this.since) : 0
+  }
+
+  // AFK right now, since then: the map's time stands still.
+  get afkSince (): number | null { return this.log.current?.afk ? this.log.current.from : null }
+
+  // Time of the last line read.
+  get lastAt (): number { return this.log.lastAt ?? 0 }
 
   feed (line: string, fallbackAt: number): void {
     const at = lineTime(line) ?? fallbackAt
@@ -118,18 +127,19 @@ export class MapLog {
     if (this.lastAt && at - this.lastAt >= NIGHT_GAP_MS) this.finish(this.lastAt)
     if (isGameStart(line)) this.who.start()
     const ev = parseLogLine(line)
+    const last = this.lastAt
+    const ended = this.log.feed(line, at, ev)
+    if (this.current) this.current.mapMs += runMs(ended, this.current.key)
     if (ev?.kind === 'opening') {
       // The game closed (a crash, a restart): the stretch inside ends with the
       // last line, but the map goes on if you're back in it soon (the same
       // instance is the same run; a long gap or another map ends it).
-      this.pause(this.lastAt || at)
-      this.lastAt = Math.max(this.lastAt, at)
+      this.pause(last || at)
       return
     }
-    this.lastAt = Math.max(this.lastAt, at)
-    if (ev?.kind === 'area') {
+    const step = this.log.entered
+    if (ev?.kind === 'area' && step) {
       this.naming = false
-      const step = this.runs.enter(ev.areaId, ev.seed)
       if (step.kind === 'side' && step.runKey != null && step.runKey === this.current?.key) {
         if (isStarfallArea(ev.areaId)) this.mark(STARFALL)
         if (!this.inMap) this.enter(at)
@@ -238,7 +248,6 @@ export class MapLog {
 
   private leave (at: number): void {
     if (!this.inMap || !this.current) return
-    this.current.mapMs += Math.max(0, at - this.since)
     this.current.leftAt = at
     this.inMap = false
     if (!this.skipped) this.events.onLeave(this.current)
@@ -247,15 +256,15 @@ export class MapLog {
   // Out of the map without leaving it (the game closed): no toast.
   private pause (at: number): void {
     if (!this.inMap || !this.current) return
-    this.current.mapMs += Math.max(0, at - this.since)
     this.current.leftAt = at
     this.inMap = false
   }
 
   // Ends the current map (the night is over, or another map started).
   finish (at: number): void {
+    const open = this.log.current
     if (this.inMap && this.current) {
-      this.current.mapMs += Math.max(0, at - this.since)
+      if (open && at > open.from) this.current.mapMs += runMs([{ ...open, to: at }], this.current.key)
       this.current.leftAt = at
       this.inMap = false
     }

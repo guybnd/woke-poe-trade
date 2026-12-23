@@ -15,7 +15,7 @@
         </TonightBand>
       </template>
     </DockItem>
-    <GlanceBar v-if="glanceOn(config)" :map="glanceMap" :after="barLine" :since="glanceSince" :before="glanceBefore" :editing="placingGlance" :movable="wm.active.value" :pos="config.glancePos ?? null"
+    <GlanceBar v-if="glanceOn(config)" :map="glanceMap" :after="barLine" :since="glanceSince" :before="glanceBefore" :afk-at="glanceAfk" :editing="placingGlance" :movable="wm.active.value" :pos="config.glancePos ?? null"
       :fields="config.glanceFields" :show="config.glanceShow" :last="lastMap" :config="config" @move="moveGlance" />
     <MapToast :chip="chip" :close-key="config.chipKey || null" :size="toastSize" @close="closeChip" @hold="holdChip" @resize="resizeChip"
       :pos="config.chipPos ?? null" @move="moveChip" />
@@ -176,6 +176,7 @@ function moveGlance (pos: { x: number, y: number }, done: boolean) {
 }
 const glanceSince = shallowRef(0)
 const glanceBefore = shallowRef(0)
+const glanceAfk = shallowRef<number | null>(null)
 const glanceMap = shallowRef<{ name: string, areaLevel: number, deaths: number, npcs: readonly string[] } | null>(null)
 // The map you just left, for the bar between maps (when it stays out of maps).
 const lastMap = shallowRef<LastMap | null>(null)
@@ -184,7 +185,8 @@ function syncGlance (replayed = false) {
   const cur = (live || replayed) && glanceOn(props.config) && mapLog.inCountedMap ? mapLog.current : null
   if (!cur) { glanceMap.value = null; return }
   glanceSince.value = mapLog.enteredThisTime
-  glanceBefore.value = cur.mapMs
+  glanceBefore.value = mapLog.timeBefore
+  glanceAfk.value = mapLog.afkSince
   // The name comes a line after the area starts, deaths and mechanics as they
   // happen: a new object only when one of them changes.
   const g = glanceMap.value

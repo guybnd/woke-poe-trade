@@ -113,6 +113,8 @@ const props = defineProps<{
   // When you went in this time through the portal, and the map's time before that.
   since: number
   before: number
+  // AFK since then: the map's time stands still.
+  afkAt?: number | null
   // Settings is open: the bar shows even outside a map, outlined, to be placed.
   editing?: boolean
   // The overlay is open: the bar takes the mouse and can be dragged by any part.
@@ -169,7 +171,7 @@ function startDrag (e: PointerEvent) {
 // nothing ticks faster than the shared minute clock.
 const now = shallowRef(Date.now())
 onUnmounted(tickWhile(() => !!props.map && on.value.time, () => { now.value = Date.now() }, 1000))
-const elapsed = computed(() => props.before + Math.max(0, now.value - props.since))
+const elapsed = computed(() => props.before + Math.max(0, (props.afkAt ?? now.value) - props.since))
 const clockNow = computed(() => props.map && on.value.time ? now.value : Math.max(now.value, nowMinute.value))
 const nights = useNightList()
 const night = computed(() => nights.shown.value?.live ? nights.shown.value.story : null)
