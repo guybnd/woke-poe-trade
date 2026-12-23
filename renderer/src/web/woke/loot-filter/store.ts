@@ -39,7 +39,7 @@ import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
 import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
-import { markedLikeSave } from './loot-presets'
+import { markedLikeSave, movedLikeSave } from './loot-presets'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
 import { ownBaseText2 } from './own-base2'
@@ -230,7 +230,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
     const mine = withoutPriceMode(cfg().presets)
     // The Loot tab marking the old presets as carried over isn't a change.
-    const now = saved ? markedLikeSave(mine, saved) : mine
+    // Nor is what an app update moved by itself in the saved settings.
+    const now = saved ? movedLikeSave(markedLikeSave(mine, saved), saved) : mine
     const review = as === 'old' ? saved?.currency?.review : undefined
     const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
@@ -240,18 +241,23 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
-  const extraSig = (as: SigAs = 'now') => {
+  const extraSig = (as: SigAs = 'now', list = presetList.value) => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), presetList.value)
+    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), list)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
-  const signature = (as: SigAs = 'now') => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as)])
+  const signature = (as: SigAs = 'now', list?: string) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as, list)])
+  // PoE 2's presets added no rules up to 1.330.46. Boots with movement speed
+  // does now: a save from before, with that switch on, differs only by the rule
+  // the update brought, which isn't a change of yours. 'old': one that also
+  // counted how prices update (adoptOldSave).
+  const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && (signature('now', '[]') === savedEdits.value || signature('old', '[]') === savedEdits.value)
   // Everything you changed, leaving out what follows prices by itself.
   const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
@@ -1755,7 +1761,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!d || busy || baseText.value == null) return
     if (!baseRankTable().r1.length || defaultsSig() === cfg().savedDefaultsSig) return
     if (cfg().presets.currency.on && (!lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value)) return
-    if (!outputSaved.value || dirty.value || !mayAutoSave()) return
+    if (!outputSaved.value || (dirty.value && !onlyNewPresetRule()) || !mayAutoSave()) return
     save({ noReload: true, follow: true, why: 'update' }).catch(() => {})
   }, { flush: 'post' })
 

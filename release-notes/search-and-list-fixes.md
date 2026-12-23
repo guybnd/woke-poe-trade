@@ -1,1 +1,0 @@
-- Quick search: "a vs b" shows a unique's whole price range, a zone typed in full comes first, item names in keyword and skill lists stay readable, and passives no longer break a line mid-sentence. Boss runs, Betrayal and the Expedition card no longer wrap prices or cut names and rewards.
