@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { gameAfterSetup, gameOfPath, gameOfTitle, gamesInProcessList, PROCESS_LIST_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
+import { gameAfterSetup, gameOfPath, gameOfTitle, gamesInProcessList, gameStartIn, PROCESS_LIST_COMMAND, PROCESS_START_COMMAND, pathForActiveGame, pickGame, setActiveGame, windowTitleFor } from '../../main/src/woke/game'
 
 describe('game of a window title or path', () => {
   it('tells the two windows apart by their exact titles', () => {
@@ -47,6 +47,14 @@ describe('running games', () => {
 
   it('asks PowerShell without double quotes (they break on the way through execFile)', () => {
     expect(PROCESS_LIST_COMMAND).not.toContain('"')
+  })
+
+  it('reads when each game started', () => {
+    const out = 'D:\\Steam\\Path of Exile 2\\PathOfExileSteam.exe\tPath of Exile 2\t2026-12-23T10:44:38.0000000Z\r\nC:\\GGG\\Path of Exile\\PathOfExile.exe\t\t\r\n'
+    expect(gameStartIn(out, 'poe2')).toBe(Date.UTC(2026, 11, 23, 10, 44, 38))
+    expect(gameStartIn(out, 'poe1')).toBeNaN()
+    expect(gameStartIn('', 'poe1')).toBeNull()
+    expect(PROCESS_START_COMMAND).not.toContain('"')
   })
 })
 describe('picking the game for a start', () => {
