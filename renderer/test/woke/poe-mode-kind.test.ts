@@ -1,4 +1,4 @@
-// PoE mode: each stat row's colour, section and tier, and "Fractured only"
+// Each stat row's colour, section and tier, and "Fractured only"
 // swapping a row to the fractured copy of its mod.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadGameData, parseItem } from '../helpers/game-data'
@@ -46,7 +46,7 @@ function rows (text: string) {
   return { preset, stats }
 }
 
-describe('PoE mode stat rows', () => {
+describe('stat rows', () => {
   beforeAll(loadGameData)
 
   it('gives each row its kind, section and tier', () => {

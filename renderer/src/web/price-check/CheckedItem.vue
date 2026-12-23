@@ -4,8 +4,8 @@
   <div v-if="show && !poeKit && poeKitFailed" class="p-4">
     <div :class="$style.retired" data-price-load-failed>
       <span :class="$style.retiredHead">The price check didn't load</span>
-      If this keeps happening, restart the app.
-      <button type="button" class="btn mt-2 block" @click="retryKit">Try again</button>
+      Reload the overlay, then check the item again. If this keeps happening, restart the app.
+      <button type="button" class="btn mt-2 block" @click="reloadPage">Reload</button>
     </div>
   </div>
   <div v-else-if="show && poeKit" class="p-4 layout-column min-h-0">
@@ -198,7 +198,7 @@ import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
 type LocalFilter = typeof import('@/web/woke/price-insight/local-filter')
 const loadLocalFilter = () => import('@/web/woke/price-insight/local-filter')
-import { AppConfig } from '@/web/Config'
+import { AppConfig, saveConfig } from '@/web/Config'
 import { poe2DefaultCurrency } from './trade/poe2-currency'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { FilterOrGroup, FilterPreset, ItemFilters } from './filters/interfaces'
@@ -360,8 +360,12 @@ export default defineComponent({
     }
     document.addEventListener('keydown', searchOnEnter)
     onUnmounted(() => document.removeEventListener('keydown', searchOnEnter))
-    function retryKit () { loadPoeKit().catch(() => {}) }
-    retryKit()
+    loadPoeKit().catch(() => {})
+    // The page keeps a chunk that failed as failed, so only a fresh page is sure to load it.
+    function reloadPage () {
+      saveConfig()
+      window.location.reload()
+    }
     // woke: what the listings on screen were searched with. A copy, so ticking a mod
     // can't reach them before the next search. Trade options are shared: the listing's
     // own controls change them, and that searches again (see the watcher below).
@@ -749,7 +753,7 @@ export default defineComponent({
       proposeSearchName,
       poeKit,
       poeKitFailed,
-      retryKit,
+      reloadPage,
       swap,
       showFlipTab,
       verdictSlot,

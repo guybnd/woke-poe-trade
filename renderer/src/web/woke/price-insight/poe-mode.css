@@ -110,7 +110,7 @@
 #price-window .w-poe-qtag:hover { box-shadow: inset 0 0 0 1px var(--w-r-magic); }
 #price-window .w-poe-qtag.on { color: var(--w-fg); background: color-mix(in srgb, var(--w-r-magic) 45%, transparent); box-shadow: inset 0 0 0 1px var(--w-r-magic); }
 
-/* ---- Header: the same three lines as Standard (name | poe.ninja, switches | numbers, facts), framed ---- */
+/* ---- Header: three lines (name | poe.ninja, switches | numbers, facts), framed ---- */
 #price-window.w-poe .w-poe-head {
   gap: 8px;
   padding-bottom: 10px;

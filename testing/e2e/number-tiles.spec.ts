@@ -1,4 +1,4 @@
-// The number tiles above the mods in the price check: limits, dragging from the number, typing.
+// The number chips above the mods in the price check: limits, dragging from the number, typing.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 
@@ -11,12 +11,12 @@ async function press (page: Page, input: Locator) {
   return { x, y }
 }
 
-test('number tiles stop at game limits, drag from the number, and a click still types', async ({ overlay }) => {
+test('number chips stop at game limits, drag from the number, and a click still types', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const page = overlay.page
   const panel = overlay.widget('price-check')
-  const tile = panel.locator('div[title^="Click to turn"]').filter({ hasText: 'Links' })
+  const tile = panel.locator('[data-numeric-chip="Links"]')
   const links = tile.locator('input').first()
   await expect(links).toHaveValue('6')
 
@@ -41,16 +41,16 @@ test('number tiles stop at game limits, drag from the number, and a click still 
   await expect(links).toHaveValue('4')
 
   // Dragging from the number itself changes the value and doesn't start typing.
-  // Slow: 20 px a step, so 15 px does nothing yet.
+  // Sideways, 8 px a step, so 6 px does nothing yet.
   let at = await press(page, links)
-  await page.mouse.move(at.x, at.y - 15, { steps: 3 })
+  await page.mouse.move(at.x + 6, at.y, { steps: 3 })
   await expect(links).toHaveValue('4')
   await expect(links).not.toBeFocused()
-  await page.mouse.move(at.x, at.y - 25, { steps: 3 })
+  await page.mouse.move(at.x + 10, at.y, { steps: 3 })
   await expect(links).toHaveValue('5')
-  await page.mouse.move(at.x, at.y - 400, { steps: 10 })
+  await page.mouse.move(at.x + 160, at.y, { steps: 10 })
   await expect(links).toHaveValue('6')
-  await page.mouse.move(at.x, at.y - 400 + 20, { steps: 2 })
+  await page.mouse.move(at.x + 160 - 8, at.y, { steps: 2 })
   await expect(links).toHaveValue('5')
   await page.mouse.up()
   await expect(links).not.toBeFocused()
@@ -59,7 +59,7 @@ test('number tiles stop at game limits, drag from the number, and a click still 
   await links.click()
   await expect(links).toBeFocused()
   at = await press(page, links)
-  await page.mouse.move(at.x, at.y + 45, { steps: 6 })
+  await page.mouse.move(at.x - 18, at.y, { steps: 6 })
   await expect(links).toHaveValue('3')
   await page.mouse.up()
   await expect(links).not.toBeFocused()
@@ -70,7 +70,7 @@ test('number tiles stop at game limits, drag from the number, and a click still 
   await expect(links).toHaveValue('2')
 
   // Pressing another number takes the focus away from this one, even if that press becomes a drag.
-  const other = panel.locator('div[title^="Click to turn"]').filter({ hasNotText: 'Links' }).first().locator('input').first()
+  const other = panel.locator('[data-numeric-chip]:not([data-numeric-chip="Links"])').first().locator('input').first()
   at = await press(page, other)
   await expect(links).not.toBeFocused()
   await page.mouse.up()
@@ -78,31 +78,31 @@ test('number tiles stop at game limits, drag from the number, and a click still 
   await other.blur()
 })
 
-test('scrolling a switched-off tile already at its limit leaves it off', async ({ overlay }) => {
+test('scrolling a switched-off chip already at its limit leaves it off', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  const tile = panel.locator('div[title^="Click to turn"]').filter({ hasText: 'Links' })
-  const on = await tile.getAttribute('class')
-  await tile.getByText('Links', { exact: true }).click()
-  await expect(tile).not.toHaveAttribute('class', on!)
-  const off = await tile.getAttribute('class')
+  const tile = panel.locator('[data-numeric-chip="Links"]')
+  const label = tile.locator('.w-poe-nlab')
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
+  await label.click()
+  await expect(label).toHaveAttribute('aria-pressed', 'false')
 
   await tile.hover()
   await overlay.page.mouse.wheel(0, -100)
   await overlay.page.waitForTimeout(100)
-  await expect(tile).toHaveAttribute('class', off!)
+  await expect(label).toHaveAttribute('aria-pressed', 'false')
 
   // A value that does change is one you want searched.
   await overlay.page.mouse.wheel(0, 100)
-  await expect(tile).toHaveAttribute('class', on!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('scrolling down on an empty max leaves it empty, and up gives one', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-cluster-large.txt')
   const page = overlay.page
-  const tile = overlay.widget('price-check').locator('div[title^="Click to turn"]').filter({ has: page.locator('input[data-bound="max"]') })
+  const tile = overlay.widget('price-check').locator('[data-numeric-chip]').filter({ has: page.locator('input[data-bound="max"]') })
   const min = tile.locator('input').first()
   const max = tile.locator('input[data-bound="max"]')
   await expect(min).toHaveValue('84')
