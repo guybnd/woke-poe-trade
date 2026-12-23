@@ -1,0 +1,1 @@
+- PoE 2 loot filter: new default numbers for rare and magic gear. Rank 1 bases count +24, Rank 2 +15, item level 65 to 74 -8, 75 to 80 -5 and 82 +10, and Very strict shows gear from +25, so plain rares on good bases show less often and quieter. Numbers already saved in your filter stay as they are.
