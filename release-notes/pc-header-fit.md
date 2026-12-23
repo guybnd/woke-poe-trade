@@ -1,0 +1,3 @@
+- Price check: the league in the title bar is one word (hover for the full name), and the pin, divine rate, Craft and poe.ninja's mark no longer touch it. When the league's name is long, the rate shortens or steps aside.
+- Price check: one or two number boxes keep the normal chip size, level with the name and the switches.
+- Price check: with the socket colours out, the influence keeps its name; the colours sit in the name's line.

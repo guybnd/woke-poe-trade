@@ -150,8 +150,8 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
   const panel = overlay.widget('price-check')
   const win = overlay.page.locator('#price-window')
   await expect(win).toBeVisible(SLOW)
-  // The title bar names the PoE 2 league, and a divine in exalts.
-  await expect(win).toContainText(POE2_LEAGUE, SLOW)
+  // The title bar names the PoE 2 league (one word, the whole name on hover), and a divine in exalts.
+  await expect(win.locator('[data-price-title-text]')).toHaveAttribute('title', POE2_LEAGUE, SLOW)
   await expect(win.getByTestId('price-window-div-rate')).toHaveText('=404 ex', SLOW)
   await search(panel)
   await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, SLOW)

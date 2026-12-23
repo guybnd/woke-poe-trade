@@ -5,7 +5,7 @@
 // No price row: no price, Thin/OK/Solid, histogram, "N used" or "Search for listing prices".
 // PoE 1 and PoE 2, in both filter layouts (Rows and Tooltip lines).
 import { readFileSync } from 'fs'
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -32,12 +32,14 @@ const num = (panel: Locator, label: string) => panel.locator('.filter-name-tiles
 // Slim boxes in one column, right of the name and switches, inside the height of those two
 // lines: no third row (Guy: "3 high, filling the two row height").
 async function numbersBesideLines (panel: Locator, count: number) {
-  const { title, boxes, colours, lines } = await panel.locator('.filter-name').evaluate(head => {
+  const { title, boxes, colours, build, chip, lines } = await panel.locator('.filter-name').evaluate(head => {
     const rect = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom } }
     return {
       title: rect(head.querySelector('.filter-name-title')!),
-      boxes: [...head.querySelectorAll('.filter-name-tiles > :not(.filter-name-scol)')].map(rect),
-      colours: [...head.querySelectorAll('.filter-name-tiles > .filter-name-scol')].map(rect),
+      boxes: [...head.querySelectorAll('.filter-name-tiles > *')].map(rect),
+      colours: [...head.querySelectorAll('.filter-name-colours > .filter-name-scol')].map(rect),
+      build: [...head.querySelectorAll('.filter-name-build > *')].map(rect),
+      chip: rect(head.querySelector('.filter-name-chips > *')!),
       lines: ['.filter-name-line1', '.filter-name-line2'].map(s => rect(head.querySelector(s)!))
     }
   })
@@ -47,19 +49,47 @@ async function numbersBesideLines (panel: Locator, count: number) {
     if (i) expect(b.y).toBeGreaterThanOrEqual(boxes[i - 1].bottom)
     for (const l of lines) expect(b.x).toBeGreaterThanOrEqual(l.right)
   }
-  // The colour tiles, when out, sit two by two between the lines and the column.
-  for (const c of colours) {
+  // The colour tiles, when out, end the name's line, clear of the name, the marks and the column.
+  for (const [i, c] of [...colours, ...build].entries()) {
     expect(c.right).toBeLessThanOrEqual(boxes[0].x)
-    expect(c.x).toBeGreaterThanOrEqual(lines[1].right)
+    if (i < colours.length) expect(c.x).toBeGreaterThanOrEqual(title.right - 0.5)
+    if (i >= colours.length && colours.length) expect(c.x).toBeGreaterThanOrEqual(colours.at(-1)!.right)
   }
   // The switches stay on one line, so the header is two rows high.
   const tops = await panel.locator('.filter-name-chips').evaluate(el => [...el.children].map(c => { const r = c.getBoundingClientRect(); return r.y + r.height / 2 }))
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(4)
   // They fit in the lines' own height: taller boxes would stretch the name's line.
   expect((lines[0].bottom - lines[0].y) - (title.bottom - title.y)).toBeLessThanOrEqual(2)
-  if (count < 3) return
+  if (count < 3) {
+    // One or two keep the switches' size (Guy, 23 Dec: "a normal chip size"), the last level with them.
+    for (const b of boxes) expect(Math.abs((b.bottom - b.y) - (chip.bottom - chip.y))).toBeLessThanOrEqual(1)
+    expect(Math.abs(boxes[count - 1].bottom - chip.bottom)).toBeLessThanOrEqual(1)
+    return
+  }
   expect(Math.abs(boxes[0].y - lines[0].y)).toBeLessThanOrEqual(3)
   expect(Math.abs(boxes[count - 1].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
+}
+
+// The rate at the left of the title bar, against the league's plaque: whole with a short name,
+// shorter or gone with a long one, never under it. The names are typed into the bar here.
+async function rateClearsPlaque (page: Page) {
+  const bar = page.locator('#price-window [data-price-title]')
+  const chip = bar.getByTestId('price-window-div-rate')
+  await expect(chip).toBeVisible(SLOW)
+  const say = (name: string) => bar.locator('[data-price-title-text]').evaluate((el, n) => { el.textContent = n }, name)
+  const room = () => bar.evaluate(el => {
+    const text = document.createRange()
+    text.selectNodeContents(el.querySelector('[data-price-title-text]')!)
+    const cap = Math.min(parseFloat(getComputedStyle(el).getPropertyValue('--w-crest-cap')) || 0, 30)
+    const rate = el.querySelector('[data-testid="price-window-div-rate"]')!.getBoundingClientRect()
+    return rate.width ? text.getBoundingClientRect().left - cap - rate.right : Infinity
+  })
+  for (const [name, fit] of [['Dawn', null], ['HC Conquerors', /short|none/], ['Hardcore Conquerors League', 'none'], ['Dawn', null]] as const) {
+    await say(name)
+    if (fit) await expect(bar).toHaveAttribute('data-rate-fit', fit)
+    else await expect(bar).not.toHaveAttribute('data-rate-fit', /./)
+    expect(await room(), name).toBeGreaterThanOrEqual(0)
+  }
 }
 
 // Each group sits on its own line, in order, and a line holds only its own group.
@@ -140,11 +170,14 @@ for (const style of ['standard', 'poe'] as const) {
     const at = (await mark.boundingBox())!
     expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
     expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
-    // Clear of the league's name and of Craft, which keeps only its icon beside the mark.
+    // The league is one word (Guy, 23 Dec), its full name on hover.
+    await expect(panel.locator('[data-price-title-text]')).toHaveText('Dawn')
+    await expect(panel.locator('[data-price-title-text]')).toHaveAttribute('title', 'Dawn of the Hunt')
+    // Clear of the league's name and of Craft.
     const word = await panel.locator('[data-price-title-text]').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
     const craft = (await panel.getByTestId('price-window-craft').boundingBox())!
     expect(at.x).toBeGreaterThanOrEqual(craft.x + craft.width - 0.5)
-    expect(craft.x).toBeGreaterThanOrEqual(word - 8)
+    expect(craft.x).toBeGreaterThanOrEqual(word + 8)
     // Icon only: poe.ninja's face, nothing else; the price is in the hover.
     await expect(mark).toHaveText('')
     await expect(mark.locator('[data-ninja-face]')).toBeVisible()
@@ -160,6 +193,45 @@ for (const style of ['standard', 'poe'] as const) {
     expect(overlay.errors).toEqual([])
   })
 
+  test(`PoE 1 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
+    await overlay.boot({ patch: layout(style) })
+    await overlay.copyItem('items/rare-sword-ele-chaos.txt')
+    await rateClearsPlaque(overlay.page)
+    expect(overlay.errors).toEqual([])
+  })
+
+  test(`PoE 2 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
+    await routePoe2(overlay)
+    await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
+    await overlay.copyItem(poe2Item('RareRingResLife'))
+    await rateClearsPlaque(overlay.page)
+    expect(overlay.errors).toEqual([])
+  })
+
+  test(`PoE 1 (${style}): two numbers keep the switches' size; the colour tiles leave the influence its word`, async ({ overlay }) => {
+    await overlay.boot({ patch: layout(style) })
+    await overlay.copyItem('items/rare-sword-ele-chaos.txt')
+    const panel = overlay.widget('price-check')
+    await expect(num(panel, 'iLvl ≥')).toBeVisible(SLOW)
+    await numbersBesideLines(panel, 2)
+    await overlay.snap(`top lines ${style} two numbers`)
+    await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
+    await expect(panel.locator('.filter-name-influence')).toBeVisible(SLOW)
+    if (!await panel.locator('[data-socket-colour]').count()) await panel.locator('[data-links-tile]').click({ button: 'right' })
+    await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+    await expect(panel.locator('.filter-name-influence').getByText('Crusader', { exact: true })).toBeVisible()
+    const cut = await panel.locator('.filter-name-influence > button').evaluate(el => {
+      const word = [...el.querySelectorAll('span')].at(-1)!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return { below: word.bottom - box.bottom, right: word.right - box.right }
+    })
+    expect(cut.below).toBeLessThanOrEqual(0)
+    expect(cut.right).toBeLessThanOrEqual(0)
+    await numbersBesideLines(panel, 3)
+    await overlay.snap(`top lines ${style} colours with influence`)
+    expect(overlay.errors).toEqual([])
+  })
+
   test(`PoE 2 (${style}): a waystone: Corrupted on the left, Waystone Tier as a small chip on the right`, async ({ overlay }) => {
     await routePoe2(overlay)
     await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -167,7 +239,7 @@ for (const style of ['standard', 'poe'] as const) {
     const panel = overlay.widget('price-check')
     const { l2 } = await linesInOrder(panel)
     await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
-    const tier = panel.locator('.filter-name-tiles')
+    const tier = panel.locator('.filter-name-tiles > *')
     await expect(num(panel, 'Waystone Tier')).toHaveValue('15')
     // A small chip, not the old 50px box.
     expect((await tier.boundingBox())!.height).toBeLessThan(34)

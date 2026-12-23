@@ -3,21 +3,27 @@ import { describe, it, expect } from 'vitest'
 import { shortLeagueName } from '@/web/background/league-name'
 
 describe('short league name', () => {
-  it('drops the "of <place>" part in PoE 2', () => {
-    expect(shortLeagueName('Conquerors of Wraeclast')).toBe('Conquerors')
+  it.each([
+    ['Conquerors of Wraeclast', 'Conquerors'],
+    ['Rise of the Abyssal', 'Rise'],
+    ['Dawn of the Hunt', 'Dawn'],
+    ['Settlers of Kalguur', 'Settlers'],
+    ['The Forbidden Sanctum', 'Forbidden'],
+    ['Masters of Chaos (PL12345)', 'Masters'],
+    ['A New Dawn (PL123)', 'New'],
+    ['My Guild (PL2)', 'Guild'],
+    ['Standard', 'Standard'],
+    ['Hardcore', 'Hardcore'],
+    ['Ruthless', 'Ruthless']
+  ])('%s is one word', (id, short) => {
+    expect(shortLeagueName(id)).toBe(short)
+  })
+
+  it('keeps the mode in front, short', () => {
     expect(shortLeagueName('HC Conquerors of Wraeclast')).toBe('HC Conquerors')
-  })
-
-  it('does the same for PoE 1 leagues', () => {
-    expect(shortLeagueName('Settlers of Kalguur')).toBe('Settlers')
-    expect(shortLeagueName('Hardcore Settlers of Kalguur')).toBe('Hardcore Settlers')
-    expect(shortLeagueName('Standard')).toBe('Standard')
-    expect(shortLeagueName('Hardcore')).toBe('Hardcore')
-  })
-
-  it('keeps names that would lose their meaning, and private leagues', () => {
-    expect(shortLeagueName('Rise of the Abyssal')).toBe('Rise of the Abyssal')
-    expect(shortLeagueName('Dawn of the Hunt')).toBe('Dawn of the Hunt')
-    expect(shortLeagueName('Masters of Chaos (PL12345)')).toBe('Masters of Chaos (PL12345)')
+    expect(shortLeagueName('Hardcore Settlers of Kalguur')).toBe('HC Settlers')
+    expect(shortLeagueName('SSF Standard')).toBe('SSF Standard')
+    expect(shortLeagueName('HC SSF Settlers of Kalguur')).toBe('HC SSF Settlers')
+    expect(shortLeagueName('Ruthless Settlers of Kalguur')).toBe('R Settlers')
   })
 })

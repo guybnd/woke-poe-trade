@@ -45,7 +45,7 @@
         <template #end>
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
           <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
-          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" aria-label="Craft" @click="craftIt"><i class="fas fa-hammer" /><span data-craft-word> Craft</span></button>
+          <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" aria-label="Craft" @click="craftIt"><i class="fas fa-hammer" /></button>
           <!-- woke (Guy, 22 Dec): poe.ninja's mark for the checked item (FilterName teleports it here). -->
           <span data-pc-title-ninja class="flex items-center" :class="{ 'ml-auto': !craftText }" />
           <price-style-menu :style="{ marginLeft: '0' }" />
@@ -136,6 +136,7 @@ import { poeOn } from '@/web/woke/price-insight/window-style'
 import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
+import { watchTitleBar } from './title-bar-fit'
 import { floatingArea, floatingLayout, movedPosition, resizedPosition } from './window-position'
 import { dispatchPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
 import { craftKey, craftOn, craftsCopy, openCraft } from '@/web/woke/craft/open'
@@ -473,6 +474,11 @@ export default defineComponent({
     })
 
     const windowEl = shallowRef<HTMLElement | null>(null)
+    // woke: the divine rate makes way for the league's plaque when the two would touch.
+    watch(windowEl, (el, _old, onCleanup) => {
+      const bar = el?.querySelector<HTMLElement>('[data-price-title]')
+      if (bar) onCleanup(watchTitleBar(bar))
+    }, { flush: 'post' })
 
     // woke: pinned (WOKEPOET-1092, pick A). It stops hiding when the game takes
     // focus, and stops being the exclusive window, so your other panels and pins

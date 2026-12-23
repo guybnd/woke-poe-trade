@@ -84,6 +84,9 @@ onUnmounted(() => {
 .chip { display: inline-flex; align-items: center; gap: 4px; }
 .orb { width: 1.1em; height: 1.1em; }
 .eq { opacity: 0.7; }
+/* Short of room beside the league's plaque (price-check/title-bar-fit.ts). */
+:global([data-rate-fit]) .orb, :global([data-rate-fit]) .eq { display: none; }
+:global([data-rate-fit="none"]) .chip { display: none; }
 .num { font-family: var(--w-num); font-variant-numeric: tabular-nums; }
 
 .card {
