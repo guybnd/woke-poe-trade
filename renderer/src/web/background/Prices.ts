@@ -1,5 +1,5 @@
 import { shallowRef, watch, readonly } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from './Leagues'
 import { isPoe2Data } from '@/assets/data'

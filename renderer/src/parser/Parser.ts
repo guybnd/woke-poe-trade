@@ -1,4 +1,4 @@
-import { Result, ok, err } from 'neverthrow'
+import { Result, ok, err } from '@/util/result'
 import {
   CLIENT_STRINGS as _$,
   ITEM_BY_TRANSLATED,

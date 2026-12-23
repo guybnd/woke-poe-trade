@@ -6,7 +6,7 @@
 // between maps where PoE 1 shows its stash reads. Loaded with import() only
 // when gameProfile().income is 'sales'.
 import { computed, watch } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { useLeagues } from '@/web/background/Leagues'
 import { loadSales, rates, salesReply } from '../../net-worth/sales-store'
 import { saleChaos } from '../../net-worth/sales'
