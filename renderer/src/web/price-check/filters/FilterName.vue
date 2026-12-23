@@ -149,7 +149,7 @@ import { magicBasePrefs, startsOnBase } from '@/web/woke/price-insight/magic-bas
 import ClusterTypePick from '@/web/woke/cluster-type/ClusterTypePick.vue'
 import { socketBoxFilter, socketBoxRow, socketMin } from './socket-box'
 
-const SOCKET_COLOURS = ['r', 'g', 'b', 'w'] as const
+const SOCKET_COLOURS = ['r', 'g', 'b'] as const
 
 export default defineComponent({
   name: 'FilterName',
@@ -482,7 +482,7 @@ export default defineComponent({
 .filter-name-influence ~ .filter-name-influence { flex: none; }
 .filter-name-influence:has(~ .filter-name-influence) > button > span,
 .filter-name-influence ~ .filter-name-influence > button > span { display: none; }
-/* Four small tiles joined in a strip, right against the Links box. */
+/* Three small tiles joined in a strip, right against the Links box. */
 .filter-name-colours { display: flex; flex: none; margin-left: auto; }
 .filter-name-colours > .filter-name-scol + .filter-name-scol { margin-left: -1px; }
 .filter-name-colours + .filter-name-build { margin-left: 0; }
@@ -629,11 +629,9 @@ export default defineComponent({
 .filter-name-scol.r :is(.w-poe-nlab, [class*="label"]) { color: #e0645c; }
 .filter-name-scol.g :is(.w-poe-nlab, [class*="label"]) { color: #7fc94f; }
 .filter-name-scol.b :is(.w-poe-nlab, [class*="label"]) { color: #6f9cf0; }
-.filter-name-scol.w :is(.w-poe-nlab, [class*="label"]) { color: #ece8de; }
 #price-window.w-poe .filter-name-scol.r .w-poe-nlab { color: #e0645c; }
 #price-window.w-poe .filter-name-scol.g .w-poe-nlab { color: #7fc94f; }
 #price-window.w-poe .filter-name-scol.b .w-poe-nlab { color: #6f9cf0; }
-#price-window.w-poe .filter-name-scol.w .w-poe-nlab { color: #ece8de; }
 .filter-name-tiles {
   grid-column: 2;
   grid-row: 1 / span 2;

@@ -218,7 +218,7 @@ for (const style of ['standard', 'poe'] as const) {
     await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
     await expect(panel.locator('.filter-name-influence')).toBeVisible(SLOW)
     if (!await panel.locator('[data-socket-colour]').count()) await panel.locator('[data-links-tile]').click({ button: 'right' })
-    await expect(panel.locator('[data-socket-colour]')).toHaveCount(4)
+    await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
     await expect(panel.locator('.filter-name-influence').getByText('Crusader', { exact: true })).toBeVisible()
     const cut = await panel.locator('.filter-name-influence > button').evaluate(el => {
       const word = [...el.querySelectorAll('span')].at(-1)!.getBoundingClientRect()
