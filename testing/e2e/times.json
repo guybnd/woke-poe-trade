@@ -162,6 +162,7 @@
  "price-check-poe-first.spec.ts": 4,
  "price-check-poe-mode.spec.ts": 59,
  "price-check-poekit-fallback.spec.ts": 6,
+ "price-check-ready.spec.ts": 25,
  "price-check-retired.spec.ts": 9,
  "price-check-rows-error.spec.ts": 9,
  "price-check-seller-hover.spec.ts": 17,

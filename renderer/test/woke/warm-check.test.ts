@@ -8,7 +8,6 @@ vi.mock('@/web/price-check/one-piece', () => ({ picturesRead: () => true }))
 
 /* eslint-disable import-x/first */
 import { useGameReader } from '@/parser/Parser'
-import { POE2_READER } from '@/parser/poe2/steps'
 import { ItemCategory, ItemRarity } from '@/parser'
 import { warmItems } from '@/web/price-check/warm-check'
 import { isWarmItem } from '@/web/price-check/warm-state'
@@ -40,7 +39,7 @@ describe('PoE 2 warm-up samples', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
     await Data.init('en')
-    useGameReader(POE2_READER)
+    useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   })
 
   it('read as a waystone, a unique and a rare, the rare last', () => {
