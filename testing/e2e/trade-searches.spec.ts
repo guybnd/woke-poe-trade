@@ -189,7 +189,7 @@ test('the rail picks a view; folders with icons are in the list, and a drag move
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game === 'poe1' ? 'PoE 1' : 'PoE 2'}: the list's rows are drawn only while it's on screen, and come back as you left them`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
-    const entries = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, name: `Search ${i + 1}`, url: url(`s${i + 1}`), category: i < 5 ? 'Boots' : 'Rings', pinned: false }))
+    const entries = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, name: `Search ${i + 1}`, url: url(`s${i + 1}`), category: i < 5 ? 'Boots' : 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }))
     const list = { entries, levelling: true, closedFolders: ['Boots'] }
     await overlay.boot({
       game,
