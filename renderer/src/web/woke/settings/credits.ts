@@ -57,7 +57,6 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     credits: [
       { name: 'Path of Exile website', url: 'https://www.pathofexile.com/trade', use: 'Listings for price checks, saved and live searches, and the Atlas tree page.' },
       { name: 'poe.ninja', url: 'https://poe.ninja/', use: 'Prices, market trackers, league investment history and unique listing counts.' },
-      { name: 'poeprices.info', url: 'https://www.poeprices.info/', use: 'Price predictions for rare items.' },
       { name: 'PoELab', url: 'https://www.poelab.com/', use: 'The daily Labyrinth layouts in the Lab panel, for your lab runs.' },
       { name: "CraniumCarnage's challenge guide", url: 'https://craniumviolence.github.io/', use: 'The guide for the achievements window we are building.' },
       { name: 'poe.how', url: 'https://poe.how/economy/bosses/', use: 'Boss drop lists and community drop rates.' },

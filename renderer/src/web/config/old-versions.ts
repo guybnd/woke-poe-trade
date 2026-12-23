@@ -99,9 +99,6 @@ const STEPS: Step[] = [
     check.showCursor = config.priceCheckShowCursor
     if (check.chaosPriceThreshold === 0.05) check.chaosPriceThreshold = 0
   }],
-  [11, (config) => {
-    one(config, 'price-check').requestPricePrediction = false
-  }],
   [12, (config, fresh) => {
     const settingsAt = config.widgets.findIndex(w => w.wmType === 'settings')
     addFresh(config, fresh, 'item-search', { wmWants: 'show' }, settingsAt + 1)

@@ -1,6 +1,5 @@
 <template>
   <div>
-    <!-- The roll presets stay mounted without stats: they ask poeprices for the item. -->
     <div :class="hasStats ? [$style.statHead, { [$style.open]: !statsVisibility.disabled }] : 'hidden'">
       <w-segmented v-if="presets.length > 1" data-trade-presets
         :model-value="activePreset" :options="presetOptions"
