@@ -1,0 +1,1 @@
+- The AI link and its Suggestions card are gone. They were a hidden experiment, off unless you switched them on; nothing else changes.
