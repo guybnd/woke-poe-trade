@@ -129,7 +129,7 @@
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
             <template v-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
-            <template v-if="store.pendingReload.value && !unsaved"> · press Reload now to use it</template>
+            <template v-if="store.pendingReload.value && !unsaved"> · {{ store.newInGame.value ? 'refresh the filter list in Options › Game, then press Reload now' : 'press Reload now to use it' }}</template>
           </template>
         </span>
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
@@ -315,7 +315,7 @@ function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerActi
   if (failed) return { tone: 'warn', actions: [review], text: `${failed} change${failed > 1 ? 's need' : ' needs'} a new home in this filter version. See Changes.` }
   if (s.problems.value.length) return { tone: 'warn', actions: [review], text: 'The game would reject this filter as it is. See Changes for the rule to fix.' }
   if (s.gameFilter.value.loaded === false) {
-    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. Save again; the syntax check will name the rule if one is broken.' }
+    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Save again; the syntax check will name the rule if one is broken.' }
   }
   if (s.wrongFilterInGame.value) {
     return {
