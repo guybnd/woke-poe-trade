@@ -7,9 +7,12 @@ import type { OwnRule } from '@/web/woke/loot-filter/rules'
 const rule = (key: string, op: string, ...values: string[]): OwnRule =>
   ({ id: 1, name: 'x', on: true, visibility: 'Show', patch: {}, conditions: [{ key, op, count: null, values }] })
 
+const badCount = rule('ItemLevel', '==', '80')
+badCount.conditions[0].count = 'abc' as unknown as number
+
 describe.each([['PoE 1', CONDITION_KINDS], ['PoE 2', POE2_CONDITION_KINDS]])('%s own rules', (_game, kinds) => {
   it('are held back over a value or compare the game refuses', () => {
-    for (const r of [rule('Corrupted', '', 'Yes'), rule('Corrupted', '', 'True', 'False'), rule('Rarity', '==', 'Epic'), rule('ItemLevel', '=>', '80'), rule('Class', 'is', 'Rings')]) {
+    for (const r of [rule('Corrupted', '', 'Yes'), rule('Corrupted', '', 'True', 'False'), rule('Rarity', '==', 'Epic'), rule('ItemLevel', '=>', '80'), rule('Class', 'is', 'Rings'), rule('BaseType', '>=', 'Gold Ring'), rule('ItemLevel', '>=', '80', 'junk'), badCount]) {
       expect(ruleProblem(r, undefined, kinds)).toMatch(/can't read/)
     }
   })

@@ -22,13 +22,38 @@ describe('a quote from listings', () => {
   })
 })
 
-async function quotesIn (poe2: boolean) {
+async function quotesIn (poe2: boolean, exalt?: number) {
   vi.resetModules()
   vi.doMock('@/assets/data', () => ({ isPoe2Data: () => poe2, ITEM_BY_REF: () => undefined }))
   vi.doMock('@/web/background/Leagues', () => ({ useLeagues: () => ({ selectedId: { value: null }, startedAt: { value: null } }) }))
+  vi.doMock('@/web/price-check/trade/pathofexile-trade', () => ({
+    requestTradeResultList: async () => ({ id: 'q', total: 3, result: ['a', 'b', 'c'] }),
+    requestResults: async () => [ask(10, 'exalted'), ask(20, 'exalted'), ask(1, 'divine')]
+  }))
+  ;(await import('@/web/woke/ui/small-unit')).setExaltRate(exalt)
   return (await import('@/web/woke/shared/unid-prices')).useTradePrices()
 }
 const saved = (chaos: number) => ({ chaos, listings: 5, ts: Date.now() })
+
+describe('a PoE 2 lookup', () => {
+  const look = async (exalt?: number) => {
+    const q = await quotesIn(true, exalt)
+    q.ask('Standard', 100, 'Grand Spectrum')
+    await new Promise(resolve => setTimeout(resolve, 200))
+    return q
+  }
+
+  it('prices exalted listings', async () => {
+    expect((await look(0.5)).get('Standard', 'Grand Spectrum')?.chaos).toBe(10)
+  })
+
+  it('saves nothing while the exalt rate is unknown', async () => {
+    const q = await look()
+    expect(q.get('Standard', 'Grand Spectrum')).toBeNull()
+    expect(q.noneListed('Standard', 'Grand Spectrum')).toBe(false)
+    expect(store.size).toBe(0)
+  })
+})
 
 describe('saved quotes', () => {
   it("one game's Standard price is not the other's", async () => {

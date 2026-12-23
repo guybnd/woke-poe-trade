@@ -34,7 +34,30 @@ describe.each([
     const { state, unmount } = mountSetup(Strip, { item: parseItem(fixture(map)) })
     await settle(30)
     expect(state.result).toBeTruthy()
+    // Looking at a map saves nothing and turns no hotkey on.
+    expect(mapMods()).toHaveLength(0)
+    unmount()
+  })
+
+  it('keeps a rating made on it: the click sets Map mods up first', async () => {
+    const { state, unmount } = mountSetup(Strip, { item: parseItem(fixture(map)) })
+    await settle(30)
+    state.ensureMapModsConfig()
     expect(mapMods()).toHaveLength(1)
+    const ratings = () => JSON.stringify(game === 'poe2' ? mapMods()[0].poe2?.waystone.ratings : mapMods()[0].profiles[0].ratings)
+    await settle(5)
+    const before = ratings()
+    if (game === 'poe2') state.rate(state.result.mods.find((m: any) => m.mod && m.rating !== 'bad'), 'bad')
+    else state.rate(state.result.verdict.mods.find((m: any) => m.rating === 'ok').matcher, 'bad')
+    expect(ratings()).not.toBe(before)
+    unmount()
+  })
+
+  it('stays hidden with the module off', async () => {
+    C.AppConfig().woke = { setupDone: true, off: ['map-mods'] }
+    const { state, unmount } = mountSetup(Strip, { item: parseItem(fixture(map)) })
+    await settle(30)
+    expect(state.result).toBeNull()
     unmount()
   })
 

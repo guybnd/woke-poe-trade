@@ -189,9 +189,13 @@ function inGameData (value: string): boolean {
 const KNOWN_CLASSES = new Set([...WEAPON_CLASSES, 'Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts', 'Jewels', 'Abyss Jewels'])
 
 // Whether the game reads these values for this kind of condition.
-function kindTakes (input: ConditionInput | undefined, values: string[]): boolean {
+function kindTakes (input: ConditionInput | undefined, { op, count, values }: FilterCondition): boolean {
+  const ordered = input === 'number' || input === 'tier' || input === 'rarity'
+  if (!(ordered ? /^(|=|==|!|!=|>=|<=|>|<)$/ : /^(|=|==|!|!=)$/).test(op ?? '')) return false
+  if (count != null && !Number.isInteger(count)) return false
   const among = (names: string[]) => values.every(v => names.some(n => n.toLowerCase() === v.toLowerCase()))
   switch (input) {
+    case 'number': case 'tier': return values.length === 1
     case 'bool': return values.length === 1 && among(['True', 'False'])
     case 'rarity': return among(RARITIES)
     case 'influence': return among([...INFLUENCES, 'None'])
@@ -205,7 +209,7 @@ export function ruleProblem (r: OwnRule, knownNames?: NameCheck, kinds: Conditio
     if (!c.values.length) return `${conditionKind(c.key, kinds)?.label ?? c.key} is empty`
     const kind = conditionKind(c.key, kinds)
     // Only a share code or an edited config can hold these; the game refuses the whole filter over them.
-    if (!/^(|=|==|!|!=|>=|<=|>|<)$/.test(c.op ?? '') || !kindTakes(kind?.input, c.values)) return `${kind?.label ?? c.key} has a value the game can't read`
+    if (!kindTakes(kind?.input, c)) return `${kind?.label ?? c.key} has a value the game can't read`
     if (kind?.input === 'number' || kind?.input === 'tier') {
       const n = Number(c.values[0])
       if (!Number.isInteger(n) || (kind.min != null && n < kind.min) || (kind.max != null && n > kind.max)) {

@@ -91,11 +91,16 @@ const MIN_UNIDENTIFIED = 3
 async function lookup (league: string, name: string, divine: number) {
   const { requestResults, requestTradeResultList } = await import('@/web/price-check/trade/pathofexile-trade')
   const unidentified = VARIABLE_ITEMS.has(name)
+  // Read before the requests: a league switch during them changes the rate.
+  const exalt = exaltRateRaw.value
   const body = tradeQuery(name, unidentified) as unknown as TradeRequest
   const search = await requestTradeResultList(body, league)
   if (!search.result.length) return { chaos: null, listings: 0 }
   const listings = await requestResults(search.id, search.result.slice(0, SAMPLE), { accountName: '' })
-  return { chaos: quoteFromListings(listings, divine, unidentified ? MIN_UNIDENTIFIED : 1, exaltRateRaw.value), listings: search.total }
+  // PoE 2 before poe.ninja's prices load: tried again later, rather than keeping
+  // a price that leaves the exalted listings out.
+  if (isPoe2Data() && !exalt && listings.some(l => l.priceCurrency === 'exalted')) throw new Error('No exalt rate yet')
+  return { chaos: quoteFromListings(listings, divine, unidentified ? MIN_UNIDENTIFIED : 1, exalt), listings: search.total }
 }
 
 function pruned (data: Stored): Stored {

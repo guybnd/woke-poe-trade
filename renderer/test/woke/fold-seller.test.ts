@@ -1,7 +1,8 @@
 // A seller's repeated listings folded into one row: the stack size read NaN when
 // one of them had none, and copies at different prices shared a row.
 import { describe, expect, it } from 'vitest'
-import { foldSellerListings } from '@/web/woke/price-insight/fold-seller'
+import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
+import { buildInsight } from '@/web/woke/price-insight/insight'
 import type { FoldListing } from '@/web/woke/price-insight/fold-seller'
 
 const l = (id: string, priceAmount: number, more: Partial<FoldListing> = {}): FoldListing =>
@@ -36,5 +37,23 @@ describe("a seller's repeated listings", () => {
     const first = l('a', 5, { stackSize: 10 })
     fold([first, l('b', 5, { stackSize: 2 })])
     expect(first.stackSize).toBe(10)
+  })
+})
+
+describe("one seller's ladder of prices (10, 11, 12c...)", () => {
+  const ladder = [10, 11, 12, 13, 14].map((p, i) => l(`w${i}`, p))
+  const market = [50, 52, 55, 58, 60].map((p, i) => l(`m${i}`, p, { accountName: `m${i}` }))
+  const rows = fold([...ladder, ...market])
+
+  it('is still a wall for the verdict, far under what the others ask', () => {
+    const now = Date.now()
+    const r = buildInsight(rows.map(x => ({ ...x, hasNote: true, isMine: false, accountStatus: 'online' as const, indexedAt: new Date(now - 5 * 3.6e6).toISOString() })), { divine: 200, now })
+    expect(ladder.map(x => r.dropped.get(x.id))).toEqual(Array(5).fill('wall'))
+    expect(r.range).toMatchObject({ low: 50, high: 60 })
+  })
+
+  it('counts once when deciding whether to load more', () => {
+    expect(sellerRuns(rows)).toEqual([5, 1, 1, 1, 1, 1])
+    expect(sellerRuns([rows[0], rows[5], rows[1]])).toEqual([2, 1])
   })
 })

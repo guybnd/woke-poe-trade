@@ -345,15 +345,18 @@ function capPerSeller (rows: KeptRow[], keepBuyouts: boolean): KeptRow[] {
 function dropWalls (kept: KeptRow[], dropped: Map<string, DropReason>): KeptRow[] {
   const bottom = kept.slice(0, WINDOW)
   const walls = new Set<string>()
-  // A seller's copies can be on separate rows when their stats differ.
-  const pile = (row: KeptRow) => kept
-    .filter(k => !k.instant && k.account === row.account && k.chaos === row.chaos)
+  // A seller's copies can be on separate rows when their stats differ, or when
+  // each asks a little more than the last (10, 11, 12c...): all of them under
+  // the line are one pile.
+  const pile = (row: KeptRow, line: number) => kept
+    .filter(k => !k.instant && k.account === row.account && k.chaos < line)
     .reduce((copies, k) => copies + k.copies, 0)
   for (const row of bottom) {
-    if (row.instant || pile(row) < WALL_COPIES) continue
+    if (row.instant) continue
     const others = kept.filter(k => k.account !== row.account).slice(0, WINDOW).map(k => k.chaos)
     if (others.length < 3) continue
-    if (row.chaos < median(others) * WALL_RATIO) walls.add(row.account)
+    const line = median(others) * WALL_RATIO
+    if (row.chaos < line && pile(row, line) >= WALL_COPIES) walls.add(row.account)
   }
   if (!walls.size) return kept
   return kept.filter(k => {

@@ -42,3 +42,16 @@ export function foldSellerListings<T extends FoldListing> (listings: ReadonlyArr
   }
   return out
 }
+
+// How many copies each seller's run of listings has, whatever they ask: one
+// seller's ladder of prices counts once, so the opening fetch keeps loading
+// until enough sellers are in. A run may have one other seller's row inside.
+export function sellerRuns (rows: ReadonlyArray<{ accountName: string, listedTimes: number }>): number[] {
+  const runs: Array<{ seller: string, copies: number }> = []
+  for (const r of rows) {
+    const run = runs.slice(-2).find(x => x.seller === r.accountName)
+    if (run) run.copies += r.listedTimes
+    else runs.push({ seller: r.accountName, copies: r.listedTimes })
+  }
+  return runs.map(r => r.copies)
+}

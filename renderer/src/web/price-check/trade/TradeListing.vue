@@ -368,7 +368,7 @@ import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
-import { foldSellerListings } from '@/web/woke/price-insight/fold-seller'
+import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
@@ -550,9 +550,10 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
       async function fetchMore (): Promise<void> {
         if (_searchId !== searchId) return
-        const totalGrouped = groupedResults.value.length
-        const totalNotGrouped = groupedResults.value.reduce((len, res) =>
-          res.listedTimes <= 2 ? len + 1 : len, 0)
+        // woke: by seller, so one seller's many prices don't end the loading.
+        const runs = sellerRuns(groupedResults.value)
+        const totalGrouped = runs.length
+        const totalNotGrouped = runs.filter(copies => copies <= 2).length
         if (
           (totalNotGrouped < MIN_NOT_GROUPED || totalGrouped < MIN_GROUPED) &&
           canFetchMore(_searchResult)
