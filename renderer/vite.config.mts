@@ -31,8 +31,25 @@ function badUrlsPlugin (): Plugin {
   }
 }
 
+// After the minifier. An escape means the same letter in a string, a template and a regular expression.
+function escapeLettersPlugin (): Plugin {
+  return {
+    name: 'woke-escape-letters',
+    apply: 'build',
+    enforce: 'post',
+    renderChunk (code) {
+      const out = code.replace(/[^\x00-\xff]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) // eslint-disable-line no-control-regex
+      return out === code ? null : { code: out, map: null }
+    }
+  }
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Letters outside Latin written as escapes: one such letter makes the browser keep the
+  // whole file at two bytes a letter (the startup script and style sheet: 2 MB more).
+  // esbuild leaves the ones in regular expressions: escapeLettersPlugin.
+  esbuild: { charset: 'ascii' },
   build: {
     target: 'esnext',
     assetsInlineLimit: 0
@@ -49,7 +66,8 @@ export default defineConfig({
       }
     }),
     makeIndexFilesPlugin(),
-    badUrlsPlugin()
+    badUrlsPlugin(),
+    escapeLettersPlugin()
   ],
   resolve: {
     alias: {
