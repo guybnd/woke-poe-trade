@@ -29,8 +29,8 @@ describe('PoE 1 warm-up samples', () => {
     expect(items.map(i => [i.info.refName, i.rarity, i.unknownModifiers.length])).toEqual([
       ['Map', ItemRarity.Rare, 0], ["Watcher's Eye", ItemRarity.Unique, 0], ['Twilight Regalia', ItemRarity.Rare, 0]])
     expect(items[0].category).toBe(ItemCategory.Map)
-    // Only the one drawn now is a sample: the next real item never is.
-    expect(items.map(isWarmItem)).toEqual([false, false, true])
+    // Each stays a sample as the next one replaces it; a real item never is one.
+    expect(items.map(isWarmItem)).toEqual([true, true, true])
     expect(isWarmItem({ ...items[2] })).toBe(false)
   })
 })

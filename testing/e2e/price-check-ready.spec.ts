@@ -64,6 +64,33 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(page.locator(`${ROOT} [data-pc-mod]`), 'no sample left behind').toHaveCount(0)
   })
 
+  // The samples' parts closed whatever tooltip was up as they were taken down.
+  test(`${game}: waits while you use the overlay, and leaves the tooltip you're reading alone`, async ({ overlay }) => {
+    if (game === 'poe2') {
+      await routePoe2(overlay)
+      await overlay.boot({ game: 'poe2', patch: poe2League })
+    } else {
+      await overlay.boot()
+    }
+    const page = overlay.page
+    await overlay.pressHotkey('Ctrl + Space')
+    const search = overlay.widget('woke-search')
+    await search.getByRole('textbox', { name: 'Search', exact: true }).fill('headhunter')
+    const row = search.getByRole('button', { name: /Headhunter/ }).first()
+    await expect(row).toBeVisible({ timeout: 20_000 })
+    await overlay.motionDone()
+    await row.hover()
+    const tip = page.getByRole('tooltip')
+    await expect(tip).toContainText('Headhunter')
+    // Longer than it takes the samples to draw after launch. Prices landing may redraw the row under it once.
+    await page.waitForTimeout(5000)
+    await expect(tip).toContainText('Headhunter')
+    await expect(page.locator(`${ROOT}[data-price-ready], ${ROOT} [data-price-ready]`)).toHaveCount(0)
+    // Back in the game, the price check readies itself.
+    overlay.app.focusGame(true)
+    await overlay.priceCheckReady()
+  })
+
   for (const fixture of fixtures) {
     test(`${game}: the first check has no code left to load and fades in: ${fixture.slice(0, 40).replace(/\s+/g, ' ')}`, async ({ overlay }) => {
       const page = overlay.page

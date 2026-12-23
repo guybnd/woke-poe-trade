@@ -325,12 +325,19 @@ export default defineComponent({
     let warmTimer: ReturnType<typeof setTimeout> | undefined
     // A real check came first (or is up): nothing left to ready.
     const warmOver = () => props.config.wmWants === 'show' || (item.value != null && !warming.value)
+    function warmDown () {
+      if (warming.value) item.value = null
+      warming.value = warmDraw.value = false
+    }
     async function warmUp () {
-      if (warmOver() || AppConfig().language !== 'en') return
+      if (warmed.value || warmOver() || AppConfig().language !== 'en') return
+      // Not while you use the overlay: it would take time from what you're doing.
+      if (wm.active.value) { warmLater(); return }
       const { warmItems, warmParts, warmPause } = await import('./warm-check')
       warmParts(questGame)
       for (const sample of warmItems(questGame)) {
         if (warmOver()) return
+        if (wm.active.value) { warmDown(); warmLater(); return }
         warming.value = warmDraw.value = true
         item.value = ok(sample())
         await warmPause(pieceEl)
@@ -338,9 +345,19 @@ export default defineComponent({
       if (warmOver()) return
       // Taken down again: a sample left in the hidden window would keep its memory and its
       // timers (one asks the app every 5 s) while you play.
-      item.value = null
-      warming.value = warmDraw.value = false
+      warmDown()
       warmed.value = true
+    }
+    // Once you're back in the game.
+    function warmLater () {
+      warmStop?.()
+      warmStop = watch(wm.active, (on) => { if (!on) warmSoon() })
+    }
+    function warmSoon () {
+      warmStop?.()
+      warmStop = null
+      clearTimeout(warmTimer)
+      warmTimer = setTimeout(() => { whenIdle(() => { warmUp().catch(warmDown) }) }, WARM_AFTER_MS)
     }
 
     // woke: CheckedItem couldn't build the item's rows: the error box with the
@@ -462,11 +479,8 @@ export default defineComponent({
 
     const leagues = useLeagues()
     // The rows need a league. A moment after it's known, so launch work goes first.
-    warmStop = watch(() => leagues.selectedId.value, (id) => {
-      if (!id) return
-      nextTick(() => { warmStop?.(); warmStop = null })
-      warmTimer = setTimeout(() => { whenIdle(() => { warmUp().catch(() => { warmDraw.value = false }) }) }, WARM_AFTER_MS)
-    }, { immediate: true })
+    if (leagues.selectedId.value) warmSoon()
+    else warmStop = watch(() => leagues.selectedId.value, (id) => { if (id) warmSoon() })
     onUnmounted(() => { clearTimeout(warmTimer) })
     // woke: the league's short name ("Conquerors"), the full one on hover.
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')

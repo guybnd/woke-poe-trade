@@ -165,7 +165,8 @@ function showSwap (el: HTMLElement) {
   if (swap.value) showTipAt(el, { kind: 'swap', title: swap.value.title, source: swap.value.source, result: swap.value.result })
 }
 
-onBeforeUnmount(hideTip)
+// Only its own tooltip: another window's may be up.
+onBeforeUnmount(() => { if (hovered) leave() })
 </script>
 
 <style module>

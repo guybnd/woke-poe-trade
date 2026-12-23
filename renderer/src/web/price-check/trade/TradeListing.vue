@@ -381,6 +381,7 @@ import { personalOn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
+import { isWarmItem } from '@/web/price-check/warm-state'
 
 const SIX_SOCKETS = new Set<string>([ItemCategory.BodyArmour, ItemCategory.Bow, ItemCategory.Staff, ItemCategory.Warstaff, ItemCategory.TwoHandedAxe, ItemCategory.TwoHandedMace, ItemCategory.TwoHandedSword])
 
@@ -775,7 +776,8 @@ export default defineComponent({
         : `The search found ${found} ${list.total === 1 ? 'listing' : 'listings'}`
     })
     // A tooltip must not outlive the listings it came from.
-    onUnmounted(hideTip)
+    // The warm-up sample (warm-check.ts) has none: a tooltip up then is another window's.
+    onUnmounted(() => { if (!isWarmItem(props.item)) hideTip() })
     watch(searchResult, () => { hideTip() })
 
     // woke: a swap pick's search prices the Flip tab from these same listings.

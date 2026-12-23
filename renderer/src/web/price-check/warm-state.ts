@@ -1,6 +1,6 @@
-// The warm-up item (warm-check.ts), marked so nothing asks a website about it.
+// The warm-up items (warm-check.ts), marked so nothing asks a website about them.
 import { toRaw } from 'vue'
 
-let sample: object | null = null
-export function markWarmItem (item: object): void { sample = toRaw(item) }
-export const isWarmItem = (item: object | null | undefined): boolean => item != null && sample === toRaw(item)
+const samples = new WeakSet<object>()
+export function markWarmItem (item: object): void { samples.add(toRaw(item)) }
+export const isWarmItem = (item: object | null | undefined): boolean => item != null && samples.has(toRaw(item))
