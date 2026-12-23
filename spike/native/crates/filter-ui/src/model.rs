@@ -50,6 +50,8 @@ pub struct Filter {
     pub error: Option<SharedString>,
     /// Tooltip words; empty until they're in.
     pub texts: Arc<Texts>,
+    /// Cards and panels you folded, by name; all else is open.
+    shut: Vec<String>,
     icons: RefCell<HashMap<SharedString, Option<SharedString>>>,
     disk: Disk,
     tables: Option<Arc<Tables>>,
@@ -72,12 +74,13 @@ impl Filter {
                 let t = words.await;
                 let _ = this.update(cx, |f: &mut Filter, _| f.texts = Arc::new(t));
             }).detach();
-            let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&from, &t); (Arc::new(t), s) }) });
+            let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&from, &t); (Arc::new(t), s, serde_json::from_value(from.read("folds.json")).unwrap_or_default()) }) });
             cx.spawn(async move |this, cx| {
                 let done = load.await;
                 let _ = this.update(cx, |f: &mut Filter, cx| {
                     match done {
-                        Ok((t, s)) => {
+                        Ok((t, s, shut)) => {
+                            f.shut = shut;
                             f.tables = Some(t);
                             (f.cfg, f.profiles, f.timeline, f.hold) = (s.cfg, s.profiles, s.timeline, s.hold);
                             f.market = f.market.clone().heeding(&f.cfg);
@@ -92,7 +95,7 @@ impl Filter {
             let cfg = Config::fresh(game);
             Filter {
                 game, market, disk, data, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), hold: None,
-                saving: false, copied: None, error: None, texts: Arc::default(), icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
             }
         })
     }
@@ -100,6 +103,14 @@ impl Filter {
     // ---- reading ----
 
     pub fn ready(&self) -> bool { self.tables.is_some() }
+    /// A card or panel every page shares: open until you fold it, and remembered.
+    pub fn is_open(&self, key: &str) -> bool { !self.shut.iter().any(|k| k == key) }
+    pub fn fold(&mut self, key: &str, cx: &mut Context<Self>) {
+        if self.is_open(key) { self.shut.push(key.into()) } else { self.shut.retain(|k| k != key) }
+        let shut = serde_json::json!(self.shut);
+        self.write_later("folds.json", move || shut.to_string(), cx);
+        cx.notify();
+    }
     /// Changes with every edit, price and finished build: work a page's facts
     /// out again only when this has.
     pub fn stamp(&self) -> (u64, usize) { (self.generation, self.built.as_ref().map_or(0, |b| Arc::as_ptr(b) as usize)) }

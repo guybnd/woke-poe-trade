@@ -50,7 +50,7 @@ type Shot = (&'static str, &'static [Do]);
 const CURRENCY: Loot = Loot::Priced(Kind::Currency);
 const ONE: &[Shot] = &[
     ("currency", &[Go(Tab::Loot, CURRENCY)]),
-    ("state-menu", &[Click(700., 338.)]),
+    ("state-menu", &[Click(60., 142.), Click(700., 338.)]),
     ("look-panel", &[Click(700., 338.), Click(334., 338.), Hover(5., 400.)]),
     ("steps-panel", &[Click(356., 338.), Hover(5., 400.)]),
     ("step", &[Click(356., 338.), Click(480., 215.)]),

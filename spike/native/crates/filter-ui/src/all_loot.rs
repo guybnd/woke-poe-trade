@@ -8,7 +8,7 @@ use crate::parts::bits::{NAME, icon_button};
 use crate::parts::drag::{Held, follow, held};
 use crate::parts::on;
 use crate::parts::ruler::{RulerOpts, first_cat, ruler};
-use gpui::{AnyElement, App, Entity, MouseButton, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, MouseButton, Window, div, prelude::*, px};
 use std::rc::Rc;
 use woke_loot::LEVEL_NAMES;
 use woke_loot::cats::Kind;
@@ -87,20 +87,19 @@ fn by_hand(f: &crate::model::Filter) -> usize {
 }
 
 pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
-    let open: Entity<bool> = window.use_keyed_state("all-loot", cx, |_, _| false);
-    let is_open = *open.read(cx);
     let f = p.filter.read(cx);
+    let is_open = f.is_open("all-loot");
     let c = f.currency();
     let cat = first_cat(Kind::Currency, f.poe2());
     let vivid = c.vivid();
     let customs: usize = { let mut keys: Vec<&str> = c.rulers.keys().map(|k| k.as_str()).chain(c.off_by.keys().map(|k| k.as_str()).filter(|k| *k != "all")).collect(); keys.sort(); keys.dedup(); keys.len() };
     let starts = f.eff().map(|e| { let r = crate::edit::Ruler::new(&e, Scope::All); let rates = f.rates(); (1..=5).map(|s| format!("{} {}", STEP_NAMES[s], rates.text(r.shown[s - 1], None))).collect::<Vec<_>>().join(", ") }).unwrap_or_default();
     let title = format!("All loot: every page and section, unless it has custom steps{}. Steps start at {starts}. Click to {} the step prices", if customs > 0 { format!(" ({customs} have)") } else { String::new() }, if is_open { "fold" } else { "open" });
-    let fold = open.clone();
+    let fold = p.filter.clone();
     let filter = p.filter.clone();
     let row = div().flex().flex_wrap().items_center().gap(px(10.))
         .child(div().id("all").flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().num(MD).bold().text_color(FG).child("All loot"))
-            .tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |o, cx| { *o = !*o; cx.notify() })))
+            .tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |f, cx| f.fold("all-loot", cx))))
         .child(strictness(p, true, window, cx)).child(div().flex_1())
         .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge" })
             .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))

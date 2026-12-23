@@ -59,7 +59,6 @@ pub struct Priced {
     open: HashSet<(Cat, &'static str)>,
     panel: Option<(Cat, Panel)>,
     picked: Option<Str>,
-    ground: bool,
     seed: u32,
     ghosts: bool,
     pile: Option<Pile>,
@@ -69,7 +68,7 @@ impl Priced {
     fn new(p: PageCx, kind: Kind, cx: &mut Context<Self>) -> Priced {
         cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
         cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
-        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), only: Only::All, open: HashSet::new(), panel: None, picked: None, ground: true, seed: 1, ghosts: true, pile: None };
+        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), only: Only::All, open: HashSet::new(), panel: None, picked: None, seed: 1, ghosts: true, pile: None };
         out.read(cx);
         out
     }
@@ -399,10 +398,10 @@ impl Priced {
     }
     fn side(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let side = div().flex().h_full().border_l_1().border_color(LINE).bg(PANEL);
-        if !self.ground {
+        if !self.p.filter.read(cx).is_open("ground") {
             return side.flex_none().child(div().id("strip").flex().flex_col().items_center().gap(px(2.)).w(px(24.)).py(px(10.)).label(MD).text_color(ACCENT).cursor_pointer().hover(|s| s.bg(PANEL_2))
                 .child(icon('\u{f053}', XS)).children("Drops preview".chars().map(|c| div().line_height(px(12.)).child(c.to_string())))
-                .tooltip(tip("Open the drops preview: how this page's loot drops as it is now")).on_click(cx.listener(|this, _, _, cx| { this.ground = true; cx.notify() }))).into_any_element();
+                .tooltip(tip("Open the drops preview: how this page's loot drops as it is now")).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx))))).into_any_element();
         }
         let (width, sizer) = measured("ground", SIDE - 18., window, cx);
         self.drop_pile(width, window, cx);
@@ -412,7 +411,7 @@ impl Priced {
         let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
         let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
-            .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| { this.ground = false; cx.notify() })))
+            .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
             .child(div().label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview"))
             .child(icon_button("legend", '\u{f518}', "Legend: every class from Small to Tink, with its map icon").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Legend, None, cx))))
             .child(icon_button("dice", '\u{f522}', "Drop a new pile").on_click(cx.listener(|this, _, _, cx| { this.seed += 1; cx.notify() })))
