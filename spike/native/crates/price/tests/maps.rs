@@ -1,5 +1,5 @@
 //! The map strips against today's app, on every saved map, waystone and tablet.
-//! The goldens aren't made yet: `goldens/price/run.sh maps-poe1` and `maps-poe2`.
+//! The goldens come from `goldens/price/run.sh maps-poe1` and `maps-poe2`.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use woke_core::{Game, GameData};
