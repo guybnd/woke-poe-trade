@@ -129,10 +129,10 @@ export function useCharacterDefences (details: Ref<PobDetails | null>, level: Re
     if (buildGear.length) {
       const bySlot = new Map(worn.map(x => [x.slot, x.item]))
       for (const b of buildGear) bySlot.set(b.slot, b.item)
-      // Your off-hand can't stay beside the build's two-handed weapon.
-      const main = buildGear.find(b => b.slot === 'Weapon 1')?.item
-      if (main && bySlot.has('Weapon 2') && !buildGear.some(b => b.slot === 'Weapon 2') &&
-        fillsBothHands(pobCategory(main), pobCategory(bySlot.get('Weapon 2')))) bySlot.delete('Weapon 2')
+      // Your off-hand can't stay beside the build's two-handed weapon, nor your
+      // two-handed weapon beside the build's off-hand.
+      const [main, off] = ['Weapon 1', 'Weapon 2'].map(slot => buildGear.some(b => b.slot === slot))
+      if (main !== off && fillsBothHands(pobCategory(bySlot.get('Weapon 1')), pobCategory(bySlot.get('Weapon 2')))) bySlot.delete(main ? 'Weapon 2' : 'Weapon 1')
       withBuild = sumDefences(s.character.class, [...[...bySlot.values()].flatMap(itemLines), ...shared], penalty)
     }
 

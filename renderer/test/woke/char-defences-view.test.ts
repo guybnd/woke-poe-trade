@@ -41,7 +41,7 @@ const view = async (details: any = null) => {
   await new Promise(resolve => setTimeout(resolve, 20))
   return v.value!
 }
-const holding = (base: string) => ({ className: 'Templar', skills: [], skillSets: [], trees: [], itemSets: [{ title: 'D', isActive: true, slots: [{ slot: 'Weapon 1', item: item({ base }) }] }] })
+const holding = (base: string, slot = 'Weapon 1') => ({ className: 'Templar', skills: [], skillSets: [], trees: [], itemSets: [{ title: 'D', isActive: true, slots: [{ slot, item: item({ base }) }] }] })
 beforeAll(async () => {
   await loadGameData()
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => file }))
@@ -86,6 +86,12 @@ it('a build with a staff doesn\'t keep your shield', async () => {
   const v = await view(holding('Maelström Staff'))
   expect(v.now.res.Fire).toBe(-20)
   expect(v.withBuild!.res.Fire).toBe(-60)
+})
+it('a build with only a shield doesn\'t keep your staff', async () => {
+  read({ readAt: 6, gear: [{ slot: 'Weapon 1', item: item({ base: 'Maelström Staff', mods: ['+40% to Fire Resistance'] }) }] })
+  expect((await view(holding('Titanium Spirit Shield', 'Weapon 2'))).withBuild!.res.Fire).toBe(-60)
+  read({ readAt: 7, gear: [{ slot: 'Weapon 1', item: item({ base: 'Imbued Wand', mods: ['+40% to Fire Resistance'] }) }] })
+  expect((await view(holding('Titanium Spirit Shield', 'Weapon 2'))).withBuild!.res.Fire).toBe(-20)
 })
 it('it keeps the shield beside a one-handed weapon, and a quiver beside a bow', async () => {
   const worn = (base: string) => read({ readAt: 4, gear: [{ slot: 'Weapon 2', item: item({ base, mods: ['+40% to Fire Resistance'] }) }] })
