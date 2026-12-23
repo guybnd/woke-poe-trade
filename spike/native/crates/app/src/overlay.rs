@@ -41,6 +41,8 @@ const LOOT: &str = "loot-filter";
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
 const FADE: Duration = Duration::from_millis(50);
+/// The fade starts partly there: a first picture nobody can see is a frame lost.
+const SEEN: f32 = 0.35;
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 static FADES: LazyLock<Option<Duration>> = LazyLock::new(|| {
     let ms = std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis);
@@ -788,7 +790,7 @@ impl Render for Overlay {
                     }
                 };
                 let Some(fade) = o.fade else { return place.into_any_element() };
-                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity(t * solid)).into_any_element()
+                place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
             })).children(self.drag_ears(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
