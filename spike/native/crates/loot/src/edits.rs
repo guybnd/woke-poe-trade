@@ -172,6 +172,25 @@ fn unlist(b: &mut Block, base: &str) {
         b.disabled |= empty;
     }
 }
+/// Changes a rule's list, and the rules that hold the same one.
+fn relist(doc: &mut Doc, at: &[usize], mut f: impl FnMut(&mut Block)) {
+    for i in at {
+        let b = doc.chunks[*i].block_mut().unwrap();
+        f(b);
+        let twin = b.twin;
+        if twin == 0 {
+            continue;
+        }
+        let Some(values) = list(b).map(|c| c.values.clone()) else { continue };
+        for (n, chunk) in doc.chunks.iter_mut().enumerate() {
+            if n != *i
+                && let Some(c) = chunk.block_mut().filter(|b| b.twin == twin).and_then(list_mut)
+            {
+                c.values.clone_from(&values);
+            }
+        }
+    }
+}
 /// Its own text is a rule turned off that lists bases.
 fn off_with_bases(b: &Block) -> bool {
     let bases = |l: &Str| l.find("BaseType").is_some_and(|i| l[i + 8..].trim_start().strip_prefix("==").is_some_and(|r| r.trim_start().starts_with('"')));
@@ -249,7 +268,8 @@ fn one(doc: &mut Doc, e: &Edit) -> Result<usize, Str> {
                 of(doc, &|b| b.tier != *to && has_base(b, base))
             };
             if to.is_empty() {
-                return Ok(each(doc, &sources, |b| unlist(b, base)));
+                relist(doc, &sources, |b| unlist(b, base));
+                return Ok(sources.len());
             }
             let live = of(doc, &|b| b.tier == *to && list(b).is_some() && !b.disabled);
             let targets = if live.is_empty() { of(doc, &|b| b.tier == *to && list(b).is_some()) } else { live };
@@ -259,8 +279,8 @@ fn one(doc: &mut Doc, e: &Edit) -> Result<usize, Str> {
             if !from.is_empty() && sources.is_empty() && !targets.iter().any(|i| has_base(doc.chunks[*i].block().unwrap(), base)) {
                 return Err(Str::from(format!("{base} is no longer in this group")));
             }
-            each(doc, &sources, |b| unlist(b, base));
-            each(doc, &targets, |b| {
+            relist(doc, &sources, |b| unlist(b, base));
+            relist(doc, &targets, |b| {
                 if b.disabled && list(b).is_some_and(|c| c.values.is_empty()) && !off_with_bases(b) {
                     b.disabled = false;
                     b.dirty = true;
@@ -304,6 +324,7 @@ fn one(doc: &mut Doc, e: &Edit) -> Result<usize, Str> {
             b.added = true;
             b.inherited = true;
             b.edit_id = Some(e.id);
+            b.twin = 0;
             style::apply(&mut b, patch);
             set_visibility(&mut b, *visibility);
             if *visibility == Visibility::Hide {

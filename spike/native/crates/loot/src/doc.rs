@@ -144,6 +144,9 @@ pub struct Block {
     /// The Loot section a rule was made for, and whether its text colour is your own.
     pub cat: Option<crate::cats::Cat>,
     pub own_text: bool,
+    /// Rules with the same number (not 0) hold one BaseType list, as in today's
+    /// app: moving an item in or out of one does it to all of them.
+    pub twin: u32,
 }
 
 impl Block {
@@ -171,6 +174,7 @@ impl Block {
             muted: None,
             cat: None,
             own_text: false,
+            twin: 0,
         }
     }
     pub fn cond(&self, key: &str) -> Option<&Cond> {

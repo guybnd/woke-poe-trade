@@ -444,7 +444,7 @@ fn normal_maps(eff: &Eff, doc: &mut Doc, items: &[&Row], faint: bool) {
 }
 
 /// A special map shows at least as well as the plain map it is.
-fn with_plain_floor(blocks: Vec<Block>, r: &Row, eff: &Eff) -> Vec<Block> {
+fn with_plain_floor(blocks: Vec<Block>, r: &Row, eff: &Eff, twins: &mut u32) -> Vec<Block> {
     let e = eff.edit(&r.name);
     if e.is_some_and(|e| e.step.is_some() || e.look.is_some()) || eff.forced_hidden(r) {
         return blocks;
@@ -457,7 +457,7 @@ fn with_plain_floor(blocks: Vec<Block>, r: &Row, eff: &Eff) -> Vec<Block> {
         .map(|(i, b)| step(b) == 0 || !blocks.iter().enumerate().any(|(j, x)| j != i && x.conditions == b.conditions && (step(x) > step(b) || (step(x) == step(b) && j < i))))
         .collect();
     let mut out = vec![];
-    for (b, _) in blocks.into_iter().zip(keep).filter(|x| x.1) {
+    for (mut b, _) in blocks.into_iter().zip(keep).filter(|x| x.1) {
         let s = step(&b);
         if (1..4).contains(&s) {
             let named: Vec<i64> = b.cond("BaseType").into_iter().flat_map(|c| &c.values).filter_map(|v| map_tier(v)).filter(|t| *t > 0).collect();
@@ -466,12 +466,16 @@ fn with_plain_floor(blocks: Vec<Block>, r: &Row, eff: &Eff) -> Vec<Block> {
                 if s >= plain || to.is_some_and(|to| from >= to) || (!named.is_empty() && !named.iter().any(|t| *t >= from && to.is_none_or(|to| *t < to))) {
                     continue;
                 }
+                if b.twin == 0 {
+                    *twins += 1;
+                    b.twin = *twins;
+                }
                 let mut conds = b.conditions.clone();
                 conds.push(cond!("MapTier", ">=", from));
                 if let Some(to) = to {
                     conds.push(cond!("MapTier", "<", to));
                 }
-                out.push(block(plain, conds, &format!("{}, as a plain tier {start}+ map", r.cat.as_str()), Some(&look(plain, r.cat, eff.c, None)), Some(r.cat)));
+                out.push(Block { twin: b.twin, ..block(plain, conds, &format!("{}, as a plain tier {start}+ map", r.cat.as_str()), Some(&look(plain, r.cat, eff.c, None)), Some(r.cat)) });
             }
         }
         out.push(b);
@@ -480,6 +484,7 @@ fn with_plain_floor(blocks: Vec<Block>, r: &Row, eff: &Eff) -> Vec<Block> {
 }
 fn special_maps(eff: &Eff, items: &[&Row], faint: bool) -> Vec<Block> {
     let mut all = vec![];
+    let mut twins = 0;
     for r in items.iter().filter(|r| r.cat != Cat::Mapnormal) {
         let mut blocks = compile(eff, &[r], Opts { faint, ..Opts::default() });
         if r.est && !r.own && !eff.forced_hidden(r) {
@@ -494,7 +499,7 @@ fn special_maps(eff: &Eff, items: &[&Row], faint: bool) -> Vec<Block> {
                 blocks.push(block(1, conds, &format!("{}, guessed, under the line", r.cat.as_str()), Some(&look(1, r.cat, eff.c, None)), None));
             }
         }
-        all.extend(with_plain_floor(blocks, r, eff));
+        all.extend(with_plain_floor(blocks, r, eff, &mut twins));
     }
     loudest_first(all)
 }
