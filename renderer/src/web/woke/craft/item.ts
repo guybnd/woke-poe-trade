@@ -153,13 +153,17 @@ const nameOf = (text: string) => /^Rarity: .+\r?\n(.+)$/m.exec(text)?.[1]?.trim(
 // A unique's base: the line under its name ("Edyrn's Tusks" / "Ironclad Vestments").
 const uniqueBaseOf = (text: string) => /^Rarity: Unique\r?\n.+\r?\n(.+)$/m.exec(text)?.[1]?.trim()
 const itemClassOf = (text: string) => /^Item Class: (.+)$/m.exec(text)?.[1]?.trim() ?? ''
+// PoE 2 1.0 names three kinds of shield on a copy; the data's runes,
+// corruptions, bones and orbs all list them as one class, Shields.
+const SHIELDS_2 = /^(?:Tower Shields|Targes|Crest Shields)$/
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
+  const itemClass = itemClassOf(text) || (item.category ?? '')
   return {
     game,
     name: nameOf(text) || item.info.refName,
     base: (item.rarity === ItemRarity.Unique ? uniqueBaseOf(text) : undefined) ?? item.info.refName,
-    itemClass: itemClassOf(text) || (item.category ?? ''),
+    itemClass: game === 'poe2' && SHIELDS_2.test(itemClass) ? 'Shields' : itemClass,
     rarity: (item.rarity && RARITY[item.rarity]) ?? 'normal',
     itemLevel: item.itemLevel ?? 1,
     corrupted: item.isCorrupted,
