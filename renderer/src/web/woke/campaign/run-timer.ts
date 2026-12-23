@@ -580,9 +580,10 @@ export function runStats (shape: RunShape) {
     return total
   }
 
-  // The same with the current run's finished chapters in: a gold split counts at once.
+  // The same with the running run's finished chapters in: a gold split counts at once.
+  // An ended run is in the history already, or was deleted from it.
   const sumOfBestNow = (w: Pick<RunTimerWidget, 'history' | 'run'>): number | null =>
-    sumOfBest(w.run ? [...w.history, w.run] : w.history)
+    sumOfBest(w.run && !w.run.finished ? [...w.history, w.run] : w.history)
 
   // The oldest runs drop off, but never the personal best, nor the best of the
   // runs that can't be it (PoE 2's Early Access).

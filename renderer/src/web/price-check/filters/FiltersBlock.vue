@@ -272,8 +272,9 @@ export default defineComponent({
     const isMap = computed(() => props.item.category === ItemCategory.Map)
     const canAddMods = computed(() =>
       !isBeast.value &&
-      // Sold on the currency exchange (a scarab, a rune): no mods to search by.
-      tradeTag(props.item) == null &&
+      // Sold on the currency exchange (a scarab, a rune): no mods to search by. An old
+      // Logbook has its areas' mods.
+      (tradeTag(props.item) == null || Boolean(props.item.logbookAreaMods?.length)) &&
       (Object.values(ItemRarity) as string[]).includes(props.item.rarity as string) &&
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 
@@ -560,8 +561,9 @@ export default defineComponent({
       hasAnySources: computed(() => sourcesFound.value.size > 0),
       // "Mods 0 of 2": the lines on show, never the hidden ones (Guy's compact pick A, Dec 12).
       // The Mageblood lookup and an item picker are one more line each, as for the All box.
+      // A picker with nothing picked counts only when it's all there is.
       totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length + lookups().filter(l => !l.disabled).length),
-      countedRows: computed(() => countedStats.value.length + [props.filters.mageblood, props.filters.picker].filter(l => l != null).length),
+      countedRows: computed(() => (countedStats.value.length + lookups().length) || Number(props.filters.picker != null)),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
       presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),

@@ -280,5 +280,8 @@ describe('sum of best during a run', () => {
     expect(sumOfBestNow({ history, run: null })).toBe(300 * MIN)
     expect(sumOfBestNow({ history, run })).toBe(290 * MIN)
     expect(sumOfBestNow({ history: [], run })).toBeNull()
+    // Ended, then deleted from the past runs: gone from here too.
+    run.finished = true
+    expect(sumOfBestNow({ history, run })).toBe(300 * MIN)
   })
 })

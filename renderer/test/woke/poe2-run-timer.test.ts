@@ -217,7 +217,7 @@ describe('PoE 2 run timer', () => {
     expect(sumOfBest(history)).toBe((5 + 18 + 30 + 40 + 5 + 6) * MIN)
     expect(isComplete(quit.run!)).toBe(false)
     // The same split counts while that run is still the current one.
-    expect(sumOfBestNow({ history: [a.run!, b.run!], run: quit.run! })).toBe(sumOfBest(history))
+    expect(sumOfBestNow({ history: [a.run!, b.run!], run: { ...quit.run!, finished: false } })).toBe(sumOfBest(history))
   })
 
   it('shows the zone name without the trailing space PoE 2 can log', () => {
