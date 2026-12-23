@@ -5,7 +5,7 @@
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { openEditor } from './loot-filter-kit'
-import { DIVINE, POE2_LEAGUE, poe2League } from './poe2-world'
+import { DIVINE, POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
 test.skip(!siteDir, 'Takes the website\'s pictures')
@@ -65,6 +65,11 @@ for (const game of GAMES) {
     await page.locator('[data-profile-chip]').click()
     await page.waitForTimeout(600)
     await overlay.snap(`${game} filter profiles`)
+    // Its backdrop takes the click, and the menu closes.
+    await page.locator('[data-profile-chip]').click({ force: true })
+    await page.getByRole('button', { name: 'Offline copy' }).first().click()
+    await page.waitForTimeout(600)
+    await overlay.snap(`${game} filter offline copy`)
   })
 
   // Every answer Quick search gives, one query each. With a second part, that
@@ -151,20 +156,23 @@ test('poe2: windows other specs only show in PoE 1', async ({ overlay, fakeApp }
   await overlay.snap('poe2 trade searches')
 
   const menu = overlay.widget('menu')
-  await menu.getByRole('button', { name: 'All tools' }).click()
-  await page.waitForTimeout(600)
-  await overlay.snap('poe2 all tools')
-  await page.keyboard.press('Escape')
-
   await menu.locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('Look & icon row', { exact: true }).first().click()
   await expect(settings.getByRole('radio', { name: 'Eternal Orb' })).toBeVisible()
+  await settings.getByText('Eternal Orb', { exact: true }).last().scrollIntoViewIfNeeded()
   await overlay.snap('poe2 app icon')
   await settings.locator('[data-setting="Own colours for the app"]').getByRole('switch').click()
   await settings.getByLabel('Accent', { exact: true }).fill('#3fa7ff')
   await settings.getByLabel('Background', { exact: true }).fill('#101820')
   await overlay.snap('poe2 app colours')
+})
+
+test('poe2: All tools', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', patch: poe2League, overlayActive: true })
+  await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+  await overlay.page.waitForTimeout(600)
+  await overlay.snap('poe2 all tools')
 })
 
 test('poe2: a currency\'s own look, from Alt+F', async ({ overlay, fakeApp }) => {
@@ -177,15 +185,24 @@ test('poe2: a currency\'s own look, from Alt+F', async ({ overlay, fakeApp }) =>
   await overlay.snap('poe2 look box')
 })
 
-test('poe2: right-click an item in the Market', async ({ overlay }) => {
+test('poe2: the Market, its map and an item\'s menu', async ({ overlay }) => {
+  await routePoe2(overlay)
   await overlay.boot({
     game: 'poe2',
     patch: poe2League,
     overlayActive: true,
-    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: [], wmTitle: 'Market', anchor: { pos: 'tl', x: 15, y: 15 }, view: 'browse', period: '24h', minChaos: 5, typeFilter: '', watchlist: [] } as never]
+    widgets: [{ wmType: 'woke-market-tracker', wmWants: 'show', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 15, y: 15 } }]
   })
-  const row = overlay.widget('woke-market-tracker').locator('.w-row', { hasText: 'Divine Orb' }).first()
+  const panel = overlay.widget('woke-market-tracker')
+  const row = panel.locator('.w-row', { hasText: 'Orb of Annulment' }).first()
   await expect(row).toBeVisible({ timeout: 30_000 })
+  await away(overlay)
+  await overlay.snap('poe2 market')
+  await panel.getByRole('tab', { name: 'Map' }).click()
+  await expect(panel.getByRole('group', { name: 'Market map' }).getByRole('button').first()).toBeVisible({ timeout: 20_000 })
+  await away(overlay)
+  await overlay.snap('poe2 market map')
+  await panel.getByRole('tab', { name: 'Prices' }).click()
   await row.click({ button: 'right' })
   await expect(overlay.page.getByRole('menu').first()).toBeVisible()
   await overlay.snap('poe2 item menu')

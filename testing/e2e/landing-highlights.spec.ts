@@ -1673,6 +1673,13 @@ test('poe2: a ring against its listings, a listing\'s tooltip and the mod menu',
   await expect(overlay.page.getByRole('tooltip').last()).toContainText('Rune Grip')
   await overlay.snap('hl-poe2-listing-tooltip')
   await overlay.page.mouse.move(1900, 1060)
+  // A higher life minimum narrows the listings already loaded.
+  const lifeMin = panel.locator('[data-stat-row]').filter({ hasText: 'total maximum Life' }).first().locator('input.w-roll-input').first()
+  await lifeMin.fill('97')
+  await expect(rows).toHaveCount(3)
+  await overlay.snap('hl-poe2-narrowed')
+  await lifeMin.fill('85')
+  await expect(rows).toHaveCount(6)
   await panel.getByRole('button', { name: /maximum Life$/ }).first().click({ button: 'right' })
   await expect(overlay.page.getByRole('menu').first()).toBeVisible()
   await overlay.snap('hl-poe2-mod-menu')
@@ -1686,7 +1693,6 @@ test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
   await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'), 'Alt + M')
   const card = overlay.page.locator('[data-w-panel]').filter({ hasText: 'more Monster Life' }).first()
   await expect(card).toBeVisible({ timeout: 20_000 })
-  await overlay.page.mouse.move(1900, 1060)
   await saveAround(overlay, 'hl-poe2-waystone', [card])
 })
 
