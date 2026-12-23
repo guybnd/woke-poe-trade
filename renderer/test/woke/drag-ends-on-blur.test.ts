@@ -21,6 +21,7 @@ vi.mock('@/web/Config', async () => {
 const { default: WPanel } = await import('@/web/woke/ui/WPanel.vue')
 const { default: Widget } = await import('@/web/overlay/Widget.vue')
 const { default: TabBar } = await import('@/web/woke/tab-bar/TabBar.vue')
+const { default: BaseRanks } = await import('@/web/woke/loot-filter/BaseRanks.vue')
 
 const mouse = (type: string, x: number, y: number) => Object.assign(new Event(type), { clientX: x, clientY: y, button: 0 })
 const press = (x: number, y: number) => ({ button: 0, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, target: { closest: () => null } })
@@ -84,4 +85,26 @@ it('the rail: a later click by a screen edge does not turn it', () => {
   blur()
   doc.dispatchEvent(mouse('mouseup', 960, 2))
   expect(config.railFlat).toBe(false)
+})
+
+// Loot filter's Base ranks: a brush sweep went on painting whatever row the
+// mouse passed, with no button held.
+it('a brush sweep and a box over the base ranks', () => {
+  const config: any = reactive({ presets: { gear: { on: false, moves: {}, build: { extra: [], removed: [] } }, weights: { on: false, ranks: {} } } })
+  const s = mount(BaseRanks, { config, store: { doc: ref(null), buildInput: ref(null) } })
+  const row = { button: 0, clientX: 0, clientY: 0, preventDefault () {}, target: { closest: () => ({}) } }
+  s.onBrush('never')
+  s.onBoxStart(row)
+  s.onSweep('Vaal Regalia', { buttons: 1 })
+  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+  s.onSweep('Hubris Circlet', { buttons: 0 })
+  s.onSweep('Titan Plate', { buttons: 1 })
+  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+
+  s.onBrush('never')
+  s.onBoxStart({ ...row, target: { closest: () => null } })
+  s.onMove({ buttons: 1, clientX: 50, clientY: 50 })
+  expect(s.box).not.toBeNull()
+  s.onMove({ buttons: 0, clientX: 90, clientY: 90 })
+  expect(s.box).toBeNull()
 })
