@@ -1,0 +1,1 @@
+- Tools: a change made in the Jewel searcher, Forbidden pair finder, Watcher's Eye finder or Scrying window no longer goes missing after a restart when you changed a setting while the app was running. A setting changed and changed back is also saved as you left it.

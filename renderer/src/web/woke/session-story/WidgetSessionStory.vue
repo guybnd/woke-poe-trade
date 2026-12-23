@@ -50,6 +50,7 @@ import type { DockMenuAction } from '../dock/dock'
 import { hideWhilePlaying, openOverlay, openSettingsPage } from '../dock/dock'
 import { lineTime } from '../campaign/log-tail'
 import { followGameLog } from '../shared/game-log'
+import { configTaken } from '../shared/apply-config'
 import TonightBand from './TonightBand.vue'
 import { NIGHT_GAP_MS, NightTracker } from './story'
 import type { NightStory } from './story'
@@ -192,7 +193,7 @@ function syncGlance (replayed = false) {
     glanceMap.value = { name: cur.name, areaLevel: cur.areaLevel, deaths: cur.deaths, npcs: [...cur.npcs] }
   }
 }
-watch(() => props.config.glance, () => syncGlance(true))
+watch([() => props.config.glance, configTaken], () => syncGlance(true))
 // Each map, for the chip and Session analytics' Map history.
 const mapLog = new MapLog({
   onLeave: (rec) => {

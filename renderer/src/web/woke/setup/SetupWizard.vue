@@ -196,6 +196,7 @@ import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WKbd, WToggle } from '../ui'
 import LeagueChips from '../settings/LeagueChips.vue'
 import { hostRequest } from '../shared/host'
+import { configTaken } from '../shared/apply-config'
 import { appIconUrl } from '../ui/app-icon'
 import { ensureWokeConfig, WOKE_CONFIG_VERSION } from '../modules'
 import PresetBar from '../switchboard/PresetBar.vue'
@@ -259,7 +260,7 @@ const LANGUAGES: Array<{ id: Config['language'], label: string }> = [
 ]
 
 // Always read through AppConfig(): another window's save comes back as
-// config-changed, which swaps in a fresh config object.
+// config-changed, and is written into it.
 const config = computed(() => AppConfig())
 const wokeConfig = computed(() => ensureWokeConfig(AppConfig()))
 // The settings as this window last saved, loaded or was sent them. The overlay
@@ -347,7 +348,8 @@ watch(logChoice, (choice) => {
 })
 // Another window's save swaps this window's settings: that is the new
 // starting point, and the log shown follows it.
-watch(() => AppConfig(), (c) => {
+watch(configTaken, () => {
+  const c = AppConfig()
   ensureWokeConfig(c)
   base = JSON.stringify(c)
   logChoice.value = gamePath(c, 'clientLog', game) ?? ''

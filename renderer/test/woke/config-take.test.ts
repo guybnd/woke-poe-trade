@@ -28,7 +28,7 @@ vi.mock('@/web/background/IPC', () => ({
 vi.mock('@/web/overlay/widget-registry.js', () => ({ registry: { widgets: [] } }))
 
 /* eslint-disable import-x/first */
-import { AppConfig, defaultConfig, initConfig, onConfigTaken, saveConfig, updateConfig } from '@/web/Config'
+import { AppConfig, defaultConfig, initConfig, onConfigTaken, saveConfig, saveConfigQuietly, updateConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import { swapPobGameFields } from '@/web/woke/pob-builds/game-fields'
 import { swapLootFilterGameFields } from '@/web/woke/loot-filter/game-fields'
@@ -99,6 +99,38 @@ for (const g of ['poe1', 'poe2'] as const) {
     })
   })
 }
+
+describe('a quiet save, then a normal one', () => {
+  beforeEach(() => {
+    game = 'poe1'
+    updateConfig(base())
+    AppConfig().fontSize = 16
+    saveConfig()
+    sent.length = 0
+  })
+
+  it('a change put back after a quiet save still goes out', () => {
+    AppConfig().fontSize = 20
+    saveConfigQuietly()
+    AppConfig().fontSize = 16
+    saveConfig()
+    expect(saves().map(s => [JSON.parse(s.contents).fontSize, s.quiet ?? false])).toEqual([[20, true], [16, false]])
+  })
+
+  it('the other pages hear of a change saved quietly, once', () => {
+    AppConfig().fontSize = 20
+    saveConfigQuietly()
+    saveConfig()
+    saveConfig()
+    expect(saves().map(s => s.quiet ?? false)).toEqual([true, false])
+  })
+
+  it('nothing changed: a quiet save makes no extra one', () => {
+    saveConfigQuietly()
+    saveConfig()
+    expect(saves().map(s => s.quiet ?? false)).toEqual([true])
+  })
+})
 
 describe("each game's own fields", () => {
   it('PoE 2 takes a file PoE 1 wrote: its own on top, PoE 1\'s kept', () => {

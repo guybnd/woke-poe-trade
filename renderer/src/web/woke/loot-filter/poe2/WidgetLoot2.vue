@@ -72,6 +72,7 @@ import DockItem from '../../dock/DockItem.vue'
 import { dockPinId } from '../../dock/dock'
 import type { DockMenuAction } from '../../dock/dock'
 import { isPinned } from '../../pins/pins'
+import { configTaken } from '../../shared/apply-config'
 import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from '../widget'
 import type { LootFilterWidget } from '../widget'
 import Loot2Card from './Loot2Card.vue'
@@ -120,12 +121,12 @@ props.config.poe2Shadow = normalizeShadow(props.config.poe2Shadow)
 normalizeStartOff(props.config)
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
-watch(() => props.config, (c) => {
+watch([() => props.config, configTaken], ([c]) => {
   normalizeLootFilterWidget(c)
   c.poe2Loot = normalizePoe2Loot(c.poe2Loot)
   c.poe2Shadow = normalizeShadow(c.poe2Shadow)
   normalizeStartOff(c)
-})
+}, { flush: 'sync' })
 
 const state = computed(() => props.config.poe2Loot!)
 // Rules from the active PoB build (PoB builds › Filter) go at the top.

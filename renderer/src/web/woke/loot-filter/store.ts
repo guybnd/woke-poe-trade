@@ -10,6 +10,7 @@ import { activeGame, gameCollection } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { configTaken } from '../shared/apply-config'
 import { customSoundsIn, installPackSounds } from './sounds'
 import { DUST_ILVL, applyPresetChanges, defaultPresets, normalizePresets, presetsOn, priceGuard } from './presets'
 import { normalizeClusterPrices } from './cluster-prices'
@@ -758,7 +759,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
 
   // Settings swapped in a whole new config: that's not a change of yours.
-  watch(cfg, () => {
+  watch([cfg, configTaken], () => {
     clearTimeout(settleTimer)
     settled = copySettings()
   }, { flush: 'sync' })

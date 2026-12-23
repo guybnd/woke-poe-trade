@@ -131,6 +131,7 @@
 
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
+import { isTakingConfig } from '../shared/apply-config'
 // The Atlas strategies window: the list with folders, the tree, the loadout.
 // Loads the first time the window opens (WidgetAtlas.vue is the shell).
 import { computed, defineAsyncComponent, inject, nextTick, shallowRef, watch } from 'vue'
@@ -279,7 +280,7 @@ let watched: AtlasWidget | null = null
 watch(() => [props.config, props.config.wmWants] as const, ([config, now], [, was]) => {
   const same = watched === config
   watched = config
-  if (!same || closing || now !== 'hide' || was !== 'show') return
+  if (!same || isTakingConfig() || closing || now !== 'hide' || was !== 'show') return
   if (!wm.active.value || !unsavedTrees.value.length) return
   config.wmWants = 'show'
   ask('window')
