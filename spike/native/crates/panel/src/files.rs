@@ -1,6 +1,6 @@
 //! Data files some items need, each read once off the window's thread.
 use super::item_tip::data_file;
-use gpui::Context;
+use gpui::{AppContext as _, Context};
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
 use std::sync::OnceLock;

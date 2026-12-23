@@ -368,7 +368,7 @@ impl FilterGroup {
     }
 }
 impl StatFilter {
-    pub(crate) fn is_kind(&self, kind: ModifierType) -> bool {
+    pub fn is_kind(&self, kind: ModifierType) -> bool {
         self.tag == FilterTag::Type(kind)
     }
 }
