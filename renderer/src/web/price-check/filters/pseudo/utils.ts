@@ -1,7 +1,7 @@
 import { Stat, STAT_BY_REF_V2 } from '@/assets/data'
 import { ItemCategory } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
-import { _resolveTranslation } from '@/parser/stat-translations'
+import { resolveStatGroup } from '@/parser/stat-translations'
 import { StatFilter, FilterTag } from '../interfaces'
 
 type ResolveHint =
@@ -23,7 +23,7 @@ function _findAndResolveByRef (
   } else {
     const { resolve, stats } = statOrGroup
     if (resolve.strat === 'select' || resolve.strat === 'trivial-merge') {
-      stat = _resolveTranslation(statOrGroup, { matchStr: '', itemCategory, modType, roll: undefined })
+      stat = resolveStatGroup(statOrGroup, { matchStr: '', itemCategory, modType, roll: undefined })
     } else {
       if (!hint || hint.expected !== resolve.strat) return undefined
       if (resolve.strat === 'percent-merge') {

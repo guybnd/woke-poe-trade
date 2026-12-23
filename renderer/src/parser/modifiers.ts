@@ -3,134 +3,7 @@ import type { Stat, StatMatcher } from '@/assets/data'
 import type { ParsedModifier } from './advanced-mod-desc'
 import type { ParsedStat } from './stat-translations'
 
-export interface StatCalculated {
-  stat: Stat
-  type: ModifierType
-  sources: StatSource[]
-}
-
-export interface StatSource {
-  modifier: ParsedModifier
-  stat: ParsedStat
-  contributes?: StatRoll
-}
-
-export interface StatRoll {
-  value: number
-  min: number
-  max: number
-}
-
-export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalculated[] {
-  const out: StatCalculated[] = []
-
-  for (const modA of mods) {
-    for (const statA of modA.stats) {
-      // woke: an option stat (every wording is one fixed value, PoE 2's
-      // Mageblood "Legacy of Gold/Granite/...") is a choice, not a number:
-      // each choice is its own line, never summed into a value with no wording.
-      const option = isOptionStat(statA.stat)
-      // Same choice = same wording (PoE 2's "+# to Level of all # Skills"
-      // has a choice per skill and its number is the level, not the choice).
-      const sameLine = (s: ParsedStat) =>
-        s.stat.ref === statA.stat.ref &&
-        (!option || s.translation.string === statA.translation.string)
-      if (out.some(merged =>
-        merged.type === modA.info.type &&
-        merged.stat.ref === statA.stat.ref &&
-        (!option || merged.sources[0]?.stat.translation.string === statA.translation.string)
-      )) {
-        continue
-      }
-
-      const sources = mods
-        .reduce((filtered, modB) => {
-          if (modB.info.type === modA.info.type) {
-            const targetStat = modB.stats.find(sameLine)
-            if (targetStat) {
-              const roll = (applyIncr(modB.info, targetStat) ?? targetStat).roll
-              filtered.push({
-                modifier: modB,
-                stat: targetStat,
-                contributes: roll && {
-                  value: roll.value,
-                  min: roll.min,
-                  max: roll.max
-                }
-              })
-            }
-          }
-          return filtered
-        }, [] as StatCalculated['sources'])
-
-      out.push({ stat: statA.stat, type: modA.info.type, sources })
-    }
-  }
-
-  return out
-}
-
-function isOptionStat (stat: Stat): boolean {
-  return stat.matchers.length > 0 && stat.matchers.every(m => m.value != null)
-}
-
-export function statSourcesTotal (
-  sources: StatSource[],
-  mode: 'sum' | 'max' = 'sum'
-): StatRoll | undefined {
-  if (sources.every(source => !source.contributes)) {
-    return undefined
-  }
-
-  const fn = (mode === 'sum')
-    ? (a: number, b: number) => a + b
-    : (a: number, b: number) => Math.max(a, b)
-  return (sources.length === 1)
-    ? (sources[0].contributes)
-    : (sources.reduce((sum, { contributes }) => {
-        // NOTE: this also sums up stats that have "flag" semantics
-        contributes = contributes ?? { value: 1, min: 1, max: 1 }
-        sum.value = fn(sum.value, contributes.value)
-        sum.min = fn(sum.min, contributes.min)
-        sum.max = fn(sum.max, contributes.max)
-        return sum
-      }, { value: 0, min: 0, max: 0 }))
-}
-
-export function translateStatWithRoll (
-  calc: StatCalculated,
-  roll: StatRoll | undefined
-) {
-  const { matchers } = calc.stat
-  let translation: StatMatcher | undefined
-  if (!roll) {
-    translation = matchers.find(m => m.value == null) ?? matchers[0]
-  } else {
-    translation = matchers.find(m => m.value === roll.value)
-    if (!translation) {
-      // TODO: for some stats reduced is better (m.negate === true)
-      const sameSign = (Math.sign(roll.min) === Math.sign(roll.max))
-      translation = (sameSign)
-        ? matchers.find(m => m.value == null && Boolean(m.negate) === (roll.value < 0))
-        : matchers.find(m => m.value == null && !m.negate)
-    }
-    if (!translation) {
-      // woke: some stats have only fixed-value wordings in the data, as PoE 2's
-      // Wind Skills lines on The Taming ("value": 0 on every one). A roll none
-      // of them fits shows in the first wording, rather than throwing and
-      // leaving the price check on the previous item.
-      translation = matchers.find(m => m.value == null) ?? matchers[0]
-    }
-  }
-
-  const dp = (roll)
-    ? calc.stat.dp ||
-      calc.sources.some(s => s.stat.stat.ref === calc.stat.ref && s.stat.roll?.dp)
-    : undefined
-
-  return { string: translation.string, negate: translation.negate || false, dp: dp }
-}
-
+// The keys the trade site files a stat's ids under.
 export enum ModifierType {
   Pseudo = 'pseudo',
   Explicit = 'explicit',
@@ -144,6 +17,7 @@ export enum ModifierType {
   Imbued = 'imbued'
 }
 
+// Where a mod comes from, when that is worth showing.
 export enum ModifierMechanic {
   Synthesised = 'synthesised',
   Corruption = 'corrupted',
@@ -162,4 +36,91 @@ export enum ModifierMechanic {
   Incursion = 'explicit-incursion',
   Infamous = 'explicit-infamous',
   Essence = 'explicit-essence'
+}
+
+export interface StatRoll {
+  value: number
+  min: number
+  max: number
+}
+
+/** One mod's part in a stat's total. */
+export interface StatSource {
+  modifier: ParsedModifier
+  stat: ParsedStat
+  /** None for a line with no number. */
+  contributes?: StatRoll
+}
+
+/** A stat an item has, with every mod of one kind that gives it. */
+export interface StatCalculated {
+  stat: Stat
+  type: ModifierType
+  sources: StatSource[]
+}
+
+// Every wording is one fixed value (PoE 2's Mageblood: "Legacy of
+// Gold/Granite/..."): a choice, not a number.
+const isChoice = (stat: Stat) => stat.matchers.length > 0 && stat.matchers.every(m => m.value != null)
+
+/** The item's stats: lines of the same stat and kind go together, in the order they first show. */
+export function sumStatsByModType (mods: readonly ParsedModifier[]): StatCalculated[] {
+  const totals = new Map<string, StatCalculated>()
+  for (const modifier of mods) {
+    const { type } = modifier.info
+    for (const stat of modifier.stats) {
+      // Each choice is its own line, told apart by its wording. (PoE 2's "+# to
+      // Level of all # Skills" has a choice per skill; its number is the level.)
+      const key = [type, stat.stat.ref, ...isChoice(stat.stat) ? [stat.translation.string] : []].join('\0')
+      let total = totals.get(key)
+      if (!total) totals.set(key, total = { stat: stat.stat, type, sources: [] })
+      // A mod gives a stat once.
+      if (total.sources.some(s => s.modifier === modifier)) continue
+      const roll = (applyIncr(modifier.info, stat) ?? stat).roll
+      total.sources.push({
+        modifier,
+        stat,
+        contributes: roll && { value: roll.value, min: roll.min, max: roll.max }
+      })
+    }
+  }
+  return [...totals.values()]
+}
+
+/** What the sources come to together; undefined when none has a number. */
+export function statSourcesTotal (sources: StatSource[], mode: 'sum' | 'max' = 'sum'): StatRoll | undefined {
+  if (!sources.some(s => s.contributes)) return undefined
+  if (sources.length === 1) return sources[0].contributes
+
+  const join = mode === 'sum' ? (a: number, b: number) => a + b : Math.max
+  const total: StatRoll = { value: 0, min: 0, max: 0 }
+  for (const { contributes } of sources) {
+    // A line with no number among ones with a number counts as 1.
+    total.value = join(total.value, contributes?.value ?? 1)
+    total.min = join(total.min, contributes?.min ?? 1)
+    total.max = join(total.max, contributes?.max ?? 1)
+  }
+  return total
+}
+
+/** The wording that fits a stat's roll: "#% increased ..." or "#% reduced ...". */
+export function translateStatWithRoll (calc: StatCalculated, roll: StatRoll | undefined) {
+  const { matchers } = calc.stat
+  // Without one, the first: PoE 2's Wind Skills lines on The Taming have only
+  // fixed-value wordings, and a roll none of them fits must still show.
+  const open = matchers.filter(m => m.value == null)
+  let wording: StatMatcher | undefined
+  if (roll) {
+    // A range on both sides of zero reads the plain way.
+    const negative = Math.sign(roll.min) === Math.sign(roll.max) && roll.value < 0
+    wording = matchers.find(m => m.value === roll.value) ??
+      open.find(m => Boolean(m.negate) === negative)
+  }
+  wording ??= open[0] ?? matchers[0]
+
+  return {
+    string: wording.string,
+    negate: wording.negate ?? false,
+    dp: roll && (calc.stat.dp || calc.sources.some(s => s.stat.stat.ref === calc.stat.ref && s.stat.roll?.dp))
+  }
 }

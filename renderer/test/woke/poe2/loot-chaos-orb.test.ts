@@ -52,7 +52,8 @@ describe('PoE 2 Loot tab in chaos', () => {
   it('Verisium stacks to 1000 in PoE 2, so its steps reach big piles', () => {
     lootGame.value = 'poe2'
     expect(fullStack('Verisium')).toBe(1000)
-    expect(fullStack('Exalted Orb')).toBe(10)
+    // The two games' sizes differ, so PoE 2 never reads PoE 1's.
+    expect(['Exalted Orb', 'Divine Orb', 'Omen of Refreshment', 'Greater Chaos Orb', 'Orb of Chance'].map(fullStack)).toEqual([20, 10, 10, 20, 10])
     lootGame.value = 'poe1'
     expect(fullStack('Verisium')).toBe(10)
   })
