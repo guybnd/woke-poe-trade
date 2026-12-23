@@ -247,9 +247,11 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
     description: 'Danger strip for map mods, profiles and weights.',
+    poe2Description: 'Danger strip for waystone and tablet mods, and its hotkeys.',
     modules: ['map-mods'],
     widgets: ['woke-map-mods'],
     find: ['Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
+    poe1Only: ['Map mod weights', 'Profiles', 'Heist', 'Charts', 'T17', 'Nightmare'],
     aliases: ['map_check.name']
   },
   {

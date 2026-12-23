@@ -267,7 +267,7 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
     game: 'poe2',
     overlayActive: true,
     patch: poe2League,
-    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }, { wmType: 'woke-essence-scan' }]
+    widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'oils' } as never, { wmType: 'woke-market-tracker' }, { wmType: 'woke-essence-scan' }, { wmType: 'woke-map-mods' }]
   })
   const menu = overlay.widget('menu')
   await menu.getByRole('button', { name: 'All tools', exact: true }).click()
@@ -298,6 +298,9 @@ test('flips: PoE 2 has no Flips anywhere, and the PoE 1 setup is kept', async ({
   // Search has no module of its own: its page is in both games.
   await settings.getByText('Search', { exact: true }).first().click()
   await expect(settings.getByText('What search shows')).toBeVisible()
+  await settings.getByText('Map mods', { exact: true }).first().click()
+  await expect(settings.getByText('Hotkey: check hovered map')).toBeVisible()
+  await expect(settings.getByText(/How profiles work|Juice weights/)).toHaveCount(0)
   await settings.getByText('Price check', { exact: true }).first().click()
   await expect(settings.getByText('Mods ticked on rares')).toBeVisible()
   await overlay.snap('poe2 settings price check page')

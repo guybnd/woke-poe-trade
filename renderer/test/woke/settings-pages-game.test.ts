@@ -54,6 +54,8 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     const found = (q: string) => { shell.query = q; return shell.results.map((r: any) => r.page.id) }
     expect(found('Dust per chaos').includes('price-check')).toBe(game === 'poe1')
     expect(found('Betrayal rewards').includes('mechanics')).toBe(game === 'poe1')
+    expect(found('Map mod weights').includes('map-mods')).toBe(game === 'poe1')
+    expect(found('Map regex')).toContain('map-mods')
     expect(found('Ritual')).toContain('mechanics')
     expect(found('Ultimatum')).toContain('mechanics')
   })
