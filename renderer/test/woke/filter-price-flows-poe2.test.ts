@@ -411,7 +411,7 @@ describe('a filter file the game has not listed yet', () => {
     beforeEach(() => { setOverlayOpen(true) })
     afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })
 
-    it('shows at each save of yours until "I\'ve done it", which loads the filter', async () => {
+    it('shows at each Save + reload until "I\'ve done it", which loads the filter', async () => {
       host.reportCreated = true
       const { store } = await opened()
       await store.save()
@@ -440,6 +440,19 @@ describe('a filter file the game has not listed yet', () => {
       host.reportCreated = false
       // Reloaded and picked in the game's options, without telling us.
       host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('is not shown again after the game started anew, which lists the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save({ reloadNow: true })
+      newFilePopup.value = null
+      host.reportCreated = false
+      // What the app answers then: the game is younger than the file.
+      host.unlisted.clear()
       await store.save({ reloadNow: true })
       expect(newFilePopup.value).toBeNull()
       expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])

@@ -6,6 +6,8 @@ import { shallowRef } from 'vue'
 export interface NewFile {
   // As the game's list shows it, without ".filter".
   name: string
+  // The loot filter icon keeps the steps while the reload waits.
+  onDock: boolean
   // "I've done it": the game lists it now, so load it.
   done: () => void
 }

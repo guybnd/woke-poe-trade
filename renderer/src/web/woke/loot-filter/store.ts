@@ -1003,7 +1003,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       await levelNotSwitched(before, wasPaused, next)
       return
     }
-    toast(`Loot filter: ${LEVEL_NAMES[next]}${cfg().strictAuto.on && !wasPaused ? ' · auto strictness paused' : ''}${hadEdits ? '. Your unsaved edits were saved with it.' : ''}`, {
+    toast(`Loot filter: ${LEVEL_NAMES[next]}${cfg().strictAuto.on && !wasPaused ? ' · auto strictness paused' : ''}${hadEdits ? '. Your unsaved edits were saved with it.' : ''}${newInGame.value && !hadEdits ? '.' : ''}${newFileHint()}`, {
       undo: () => { cfg().strictAuto.paused = wasPaused; undo() }
     })
   }
@@ -1525,13 +1525,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         if (add.length) autoWhy.value = [...autoWhy.value, ...add]
       } else {
         netWaitsForReload.value = false
-        // Reloaded and picked in game since the last save: nothing to ask.
-        if (newInGame.value && !res?.created) await readGameFilter()
+        if (newInGame.value && !res?.created) await listedSince(name)
         if (newInGame.value) {
           // Saving again isn't a sign that the game's list was reloaded: the
           // command waits for your word, and the dock card keeps the steps.
           if (cfg().reloadViaChat) holdReload()
-          if (res?.created || !opts.auto) tellNewFile()
+          if (res?.created || opts.reloadNow) tellNewFile()
         } else if (cfg().reloadViaChat) {
           if (opts.auto) holdReload()
           else reloadInGame(opts.reloadNow === true)
@@ -1564,6 +1563,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   function notListed (name: string) {
     unlisted.value = [...unlisted.value.filter(u => u.file !== name.toLowerCase()), { file: name.toLowerCase(), told: false }]
   }
+  // The game may have it by now, and then there's nothing to ask: reloaded and
+  // picked in its options, or started again since.
+  async function listedSince (name: string) {
+    await readGameFilter()
+    if (!unlistedFile(name)) return
+    const res = await hostRequest('filter-unlisted', { dir: cfg().folder, name }).catch(() => null)
+    if (res?.unlisted === false) listed(name)
+  }
   // Made before the app restarted, with the same game still open: the Reload
   // card comes back with its steps.
   async function recallNewFile () {
@@ -1586,18 +1593,20 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     popupFile = null
     newFilePopup.value = null
   }
-  onUnmounted(closePopup)
+  let gone = false
+  onUnmounted(() => { gone = true; closePopup() })
   // The steps the game needs first (Guy, 2026-12-23): a pop-up while the
   // overlay is open, a short note when it can't be clicked.
   function tellNewFile () {
     const name = outputName(cfg())
     const file = unlistedFile(name)
-    if (!file) return
+    if (!file || gone) return
     if (!overlayOpen.value) { noteNewFile(); return }
     file.told = true
     popupFile = file.file
     newFilePopup.value = {
       name: stem(name),
+      onDock: cfg().reloadViaChat,
       done: () => {
         closePopup()
         // Another profile since: only this file is known to the game now.
@@ -1606,6 +1615,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       }
     }
   }
+  // The steps on the end of a toast that takes the note's place.
+  const newFileHint = () => newInGame.value && !newFilePopup.value ? ` To use it, ${RELOAD_STEPS}.` : ''
   function noteNewFile () {
     const file = unlistedFile(outputName(cfg()))
     if (file) file.told = true
@@ -1792,6 +1803,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       settled = copySettings()
       lastSaved.value = null
       sourceChanged.value = false
+      closePopup()
       pendingReload.value = false
       netWaitsForReload.value = false
       problems.value = []
@@ -1930,6 +1942,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     inSafeZone,
     pendingReload,
     newInGame,
+    newFileHint,
     outputSaved,
     gameFileDoc,
     gameFileOld,

@@ -479,7 +479,7 @@ async function rebuild () {
     return
   }
   const priced = store.prices.lookup.value != null
-  if (await store.save()) toast(priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.')
+  if (await store.save()) toast((priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.') + store.newFileHint())
 }
 
 function otherLeague () {

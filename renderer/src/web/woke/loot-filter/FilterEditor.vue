@@ -641,7 +641,7 @@ async function exportNoApp (level?: number) {
   if (!got) return
   noAppDone.value = got
   // The game lists a new filter file only after its Reload: Use it now would fail.
-  if (got.created) toast(`Saved as a new filter file. To use it in game, ${RELOAD_STEPS}, then pick it there.`, { ms: 12000 })
+  if (got.created) toast(`Saved as a new filter file. To use it, ${RELOAD_STEPS}, then pick it there.`, { ms: 12000 })
   clearTimeout(noAppTimer)
   noAppTimer = setTimeout(() => { noAppDone.value = null }, 20000)
 }

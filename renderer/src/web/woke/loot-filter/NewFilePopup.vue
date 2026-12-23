@@ -1,7 +1,6 @@
 <template>
   <div v-if="newFilePopup && wm.active.value" :class="$style.place">
-    <!-- Esc closes only the pop-up, not the window behind it. -->
-    <div ref="box" data-w-popup data-filter-new-popup role="dialog" aria-labelledby="new-filter-title" tabindex="-1" :class="$style.dialog" @keydown.stop="onKey">
+    <div data-w-popup data-filter-new-popup role="dialog" aria-labelledby="new-filter-title" :class="$style.dialog">
       <div id="new-filter-title" :class="$style.head">One step left in game</div>
       <div :class="$style.body">
         <p>Your filter is saved, but {{ gameProfile().name }} can't see a new filter until you reload its list. You do this once for each new filter.</p>
@@ -19,7 +18,7 @@
         </div>
       </div>
       <div :class="$style.foot">
-        <w-button size="sm" variant="ghost" title="Your filter stays saved. The loot filter icon keeps these steps." @click="later">Later</w-button>
+        <w-button size="sm" variant="ghost" :title="`Your filter stays saved. ${newFilePopup.onDock ? 'The loot filter icon keeps these steps.' : 'These steps come back at your next save.'}`" @click="newFilePopup = null">Later</w-button>
         <w-button size="sm" variant="primary" @click="newFilePopup.done()">I've done it</w-button>
       </div>
     </div>
@@ -29,22 +28,15 @@
 <script setup lang="ts">
 // Shown over the overlay after saving a filter the game can't load yet
 // (new-file.ts). Closing the overlay to follow the steps keeps it: it's back,
-// with "I've done it", when the overlay opens again.
-import { inject, shallowRef, watch } from 'vue'
+// with "I've done it", when the overlay opens again (Esc closes the overlay, so
+// it does that too). Never takes the keys: the window behind keeps its own.
+import { inject } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'
 import { gameProfile } from '../game'
 import { newFilePopup } from './new-file'
 
 const wm = inject<WidgetManager>('wm')!
-const box = shallowRef<HTMLElement | null>(null)
-// Focus the pop-up, not a button: Enter must not answer it by accident.
-watch(box, el => { el?.focus() })
-
-function later () { newFilePopup.value = null }
-function onKey (e: KeyboardEvent) {
-  if (e.key === 'Escape') later()
-}
 </script>
 
 <style module>
@@ -69,7 +61,6 @@ function onKey (e: KeyboardEvent) {
   border-radius: var(--w-r-md, 6px);
   box-shadow: var(--w-shadow);
   zoom: var(--w-ui-scale, 1);
-  outline: none;
 }
 .head { padding: var(--w-s2) var(--w-s3); font-family: var(--w-title, inherit); color: var(--w-accent); }
 .body { display: flex; flex-direction: column; gap: var(--w-s3); padding: var(--w-s3); }
