@@ -1487,6 +1487,9 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
+  "window-first-open.spec.ts": [
+   "renderer/src/web/woke/market/"
+  ],
   "window-keys.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
