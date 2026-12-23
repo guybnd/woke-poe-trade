@@ -5,7 +5,7 @@
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { openEditor } from './loot-filter-kit'
-import { POE2_LEAGUE, poe2League } from './poe2-world'
+import { DIVINE, POE2_LEAGUE, poe2League } from './poe2-world'
 import { siteDir } from './site-snap'
 
 test.skip(!siteDir, 'Takes the website\'s pictures')
@@ -35,6 +35,16 @@ for (const game of GAMES) {
     const loot = await page.locator('[data-loot-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.lootClass!))
     for (const id of loot) {
       await page.locator(`[data-loot-class="${id}"]`).click()
+      if (id === 'own') {
+        await page.getByRole('button', { name: 'New rule' }).click()
+        const add = page.getByLabel('Add Item class')
+        await add.fill('Rings')
+        await add.press('Enter')
+        await page.getByLabel('Add a condition').selectOption('Rarity')
+        await page.getByRole('button', { name: /^Beam/ }).last().click()
+        await page.getByRole('button', { name: 'Purple beam' }).click()
+        await page.waitForTimeout(600)
+      }
       await away(overlay)
       await overlay.snap(`${game} loot ${id}`)
     }
@@ -52,21 +62,24 @@ for (const game of GAMES) {
       await away(overlay)
       await overlay.snap(`${game} filter ${tab}`)
     }
+    await page.locator('[data-profile-chip]').click()
+    await page.waitForTimeout(600)
+    await overlay.snap(`${game} filter profiles`)
   })
 
   // Every answer Quick search gives, one query each. With a second part, that
   // result is picked: it isn't the first one.
   const QUERIES: Record<Game, Array<[query: string, pick?: RegExp]>> = {
     poe1: [
-      ['mageblood'], ['mageblood vs headhunter'], ['item rarity 50'], ['ring mods', /^Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /^Anoints: /], ['2 div + 30c'],
-      ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /skills/i],
-      ['where to get headhunter', /Where to get/], ['the shaper', /^The Shaper/], ['life leech', /keystone|notable/i], ['necromancer', /^Necromancer/], ['recipe quality'], ['bench life', /bench/i], ['harvest fire', /harvest/i],
+      ['mageblood'], ['mageblood vs headhunter'], ['item rarity 50'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
+      ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /Bow skills\s*\d/],
+      ['awakened enlighten', /drops from/], ['uber maven', /Uber Maven/], ['life leech', /keystone|notable/i], ['necromancer', /ascendancy/i], ['rustic sash', /Vendor: /], ['life ring', /to maximum Life/], ['cold to fire', /Cold Damage mod/],
       ['aisling'], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
     ],
     poe2: [
-      ['mageblood'], ['headhunter vs ingenuity'], ['item rarity'], ['ring mods', /^Mods: ring/], ['freeze', /keyword|what it means/i], ['anoint life', /^Anoints: /], ['2 div + 30 ex'],
-      ['dps 45-87 1.5 + 10-20'], ['xp 92 t15'], ['divine orb history'], ['unique crossbow', /Unique crossbows/i], ['bow under 5 div'], ['fireball', /^Fireball/], ['crossbow skills', /skills/i], ['boots runes'], ['soul cores'],
-      ['omens for exalted orb'], ['uncut'], ['life boots', /essence/i], ['vaal boots'], ['trial of chaos'], ['atlas'], ['flip'], ['the arbiter of ash'], ['unique maps'], ['spirit', /spirit/i], ['charms'], ['life leech', /keystone|notable/i],
+      ['mageblood'], ['headhunter vs ingenuity'], ['item rarity'], ['ring mods', /Mods: ring/], ['freeze', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30 ex'],
+      ['dps 45-87 1.5 + 10-20'], ['xp 92 t15'], ['divine orb history'], ['unique crossbow', /Unique crossbows/i], ['bow under 5 div'], ['fireball', /^Fireball/], ['crossbow skills', /Crossbow skills\s*\d/], ['boots runes'], ['soul cores', /Soul cores\s*\d/],
+      ['omens for exalted orb'], ['uncut gems', /Uncut gems/], ['life boots', /essence/i], ['vaal boots'], ['trial of chaos'], ['atlas'], ['flip'], ['the arbiter of ash', /Boss · /], ['unique maps'], ['spirit', /spirit/i], ['charms', /Charms\s*\d/], ['life leech', /keystone|notable/i],
       ['chronomancer', /^Chronomancer/], ['gold ring', /^Gold Ring/], ['juice rarity'], ['reload filter'], ['league'], ['crossbow bases'], ['dangerous waystone mods'], ['afflictions']
     ]
   }
@@ -122,14 +135,14 @@ test('poe2: windows other specs only show in PoE 1', async ({ overlay, fakeApp }
       wmTitle: 'Trade searches',
       enableHotkeys: false,
       anchor: { pos: 'tl', x: 14, y: 12 },
-      folders: [{ name: 'Rings', icon: 'item:Divine Orb' }, { name: 'Gems', icon: 'item:Exalted Orb' }],
-      entries: [
+      entries: [],
+      poe2: { folders: [{ name: 'Rings', icon: 'item:Divine Orb' }, { name: 'Gems', icon: 'item:Exalted Orb' }], entries: [
         entry(1, 'Gold Ring: rarity, life, two resistances', 'Rings', { lastOpened: now - 60_000, openCount: 7 }),
         entry(2, 'Sapphire Ring: Cold Resistance, mana', 'Rings', { lastOpened: now - 3 * DAY, openCount: 4 }),
         entry(3, 'Headhunter live search', 'Uniques', { live: true, pinned: true, lastOpened: now - 2 * 3600_000, openCount: 12 }),
-        entry(4, 'Spark 21/20', 'Gems', { lastOpened: now - DAY, openCount: 1 }),
+        entry(4, 'Uncut Skill Gem, level 19', 'Gems', { lastOpened: now - DAY, openCount: 1 }),
         entry(5, 'Grenadier crossbow, 400+ DPS', 'Saved from price check', {})
-      ]
+      ] }
     } as never]
   })
   const { page } = overlay
@@ -152,6 +165,16 @@ test('poe2: windows other specs only show in PoE 1', async ({ overlay, fakeApp }
   await settings.getByLabel('Accent', { exact: true }).fill('#3fa7ff')
   await settings.getByLabel('Background', { exact: true }).fill('#101820')
   await overlay.snap('poe2 app colours')
+})
+
+test('poe2: a currency\'s own look, from Alt+F', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [FILTER] })
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem(DIVINE, 'Alt + F')
+  const card = overlay.page.locator('[data-currency-card]')
+  await card.locator('[data-currency-card-look]').click()
+  await card.locator('[data-look-box] [data-look-box-size]').fill('24')
+  await overlay.snap('poe2 look box')
 })
 
 test('poe2: right-click an item in the Market', async ({ overlay }) => {
