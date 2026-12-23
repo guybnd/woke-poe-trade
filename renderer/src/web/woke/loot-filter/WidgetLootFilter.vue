@@ -96,6 +96,7 @@ import { WPanel, WEmpty, WButton, WBanner, WSkeleton, WKbd, WInfo, gameIcon, toa
 import DockItem from '../dock/DockItem.vue'
 import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
+import { configTaken } from '../shared/apply-config'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
 import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices } from './notices'
@@ -152,8 +153,9 @@ if (props.config.lootFresh) {
 // Left over if the app closed while the sample card was open.
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
-// Settings can swap in a whole new config object; fill in any new fields.
-watch(() => props.config, (c) => normalizeLootFilterWidget(c))
+// Settings can bring in a whole new config; fill in any new fields, before
+// anything reads them.
+watch([() => props.config, configTaken], ([c]) => { normalizeLootFilterWidget(c) }, { flush: 'sync' })
 
 const store = useLootFilter(() => props.config)
 // Undo steps still waiting to be written go out before the app quits.

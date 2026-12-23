@@ -73,9 +73,10 @@ import { vTableKeys } from '../ui/table-keys'
 import { saleTip } from './sale-tip'
 import { useSaleLines } from './sale-lines'
 import { formatAmount, nowMinute, formatTimeOfDay } from '../ui/format'
-import { exaltChaos, toSmall } from '../ui/small-unit'
+import { exaltChaos } from '../ui/small-unit'
 import WSegmented from '../ui/WSegmented.vue'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
@@ -133,15 +134,7 @@ const fmt = (n: number) => formatAmount(n)
 // Without a divine rate amounts read in the small unit: exalts in PoE 2
 // (exaltChaos is set only there), chaos in PoE 1.
 const smallEx = computed(() => !props.divine && !!exaltChaos.value)
-const inChaos = (chaos: number) => exaltChaos.value
-  ? `${formatAmount(Math.round(toSmall(chaos) * 10) / 10)} exalted`
-  : `${formatAmount(Math.round(chaos))} chaos`
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : toSmall(chaos)
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const unit = computed(() => props.divine ? 'd' : smallEx.value ? 'ex' : 'c')
+const { div, unit, inChaos } = useMoney(() => props.divine)
 function typeTip (t: TypeRow) {
   const priced = t.count - t.unpriced
   const lines = [`${t.label}: ${div(t.chaos)} ${unit.value} from ${t.count} ${t.count === 1 ? 'sale' : 'sales'}`]

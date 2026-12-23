@@ -31,6 +31,7 @@ import type { CurrencyItem } from './currency-weights'
 import type { CurrencySettings, ItemEdit } from './currency-settings'
 import { lootPriceText } from './loot-game'
 import { CRAFTED_CATS } from './crafted2'
+import { formatTimeOfDay } from '../ui/format'
 
 // The steps an item gets at a price (currency-weights.ts stacksFor), passed
 // in so this file stays out of that one's imports.
@@ -484,7 +485,7 @@ export function heldTitle (h: HeldInfo, at = new Date()): string {
   if (h.review) return `Waiting for you: poe.ninja says ${c(h.live)} now. Apply or Keep it on the Prices tab.`
   if (h.snoozed != null) {
     const when = new Date(h.snoozed)
-    const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    const time = formatTimeOfDay(when)
     return `You said ask me later: poe.ninja says ${c(h.live)} now. It asks again on the Prices tab ${when.getDate() === at.getDate() ? 'at' : 'tomorrow at'} ${time}.`
   }
   if (h.kept) return `You kept it here: poe.ninja says ${c(h.live)} now. A price that moves it to other steps asks again.`
@@ -494,7 +495,7 @@ export function heldTitle (h: HeldInfo, at = new Date()): string {
   const span = h.doubt ? '3 days' : 'a day'
   if (h.since == null) return `${lead} It moves once the price clears the step's line by 20% (50% going down) for ${span}.`
   const when = new Date(h.since + (h.doubt ? DOUBT_MS : HOLD_MS))
-  const time = when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const time = formatTimeOfDay(when)
   const day = when.toDateString() === at.toDateString() ? 'at' : h.doubt ? `${when.toLocaleDateString('en-US', { weekday: 'short' })} at` : 'tomorrow at'
-  return `${lead} Past the step's line since ${new Date(h.since).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}: it moves ${day} ${time} if it stays there.`
+  return `${lead} Past the step's line since ${formatTimeOfDay(h.since)}: it moves ${day} ${time} if it stays there.`
 }
