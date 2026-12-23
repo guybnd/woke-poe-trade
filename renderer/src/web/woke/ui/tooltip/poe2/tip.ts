@@ -20,10 +20,16 @@ import { topTierLinesOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
 import { poe2GemTip } from './gem-tip'
 import { poe2SlotLine, poe2SlotLines } from '../gear-groups'
+import { variesParts } from './varies'
 // The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
 export { poe2GemTip }
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
+// Text with no copy behind it: the word for a number only a copy has, dim, else as `lines` makes it.
+function orVaries (text: string, tone: TipTone, lines: TipLine[]): TipLine[] {
+  const v = variesParts(text)
+  return v ? [[{ text: v[0], tone }, { text: v[1], tone: 'dim' }]] : lines
+}
 const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 // The wiki keeps a random mod's placeholder in angle brackets: "<Random ... modifier>".
 const modText = (m: string) => m.replace(/^<(.+)>$/, '$1')
@@ -58,7 +64,7 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo, base?: Poe2BaseN
     sections: present([
       classLines(u.base),
       need ? [need] : [],
-      (u.implicit ?? []).map(m => line(modText(m), 'mod')),
+      (u.implicit ?? []).flatMap(m => orVaries(m, 'mod', [line(modText(m), 'mod')])),
       (u.explicit ?? []).map(m => line(modText(m), 'mod')),
       (u.flavour ?? []).map(f => line(f, 'flavour')),
       dropLines(u)
@@ -75,11 +81,11 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
     frame: 'currency',
     sections: present([
       // A gear group before a line ("Daggers: ...") as a tag (gear-groups.ts, Guy's pick 5C).
-      (s.stats ?? []).map(t => poe2SlotLine(t, 'mod')),
+      (s.stats ?? []).flatMap(t => orVaries(t, 'mod', [poe2SlotLine(t, 'mod')])),
       augment ? augment.stats.map(t => poe2SlotLine(t, 'mod')) : [],
       augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => poe2SlotLine(t, 'mod'))] : [],
       // An essence's groups run into one paragraph: one line per group.
-      s.text ? poe2SlotLines(s.text, 'text') : [],
+      s.text ? orVaries(s.text, 'text', poe2SlotLines(s.text, 'text')) : [],
       s.help ? [line(s.help, 'help')] : []
     ])
   }

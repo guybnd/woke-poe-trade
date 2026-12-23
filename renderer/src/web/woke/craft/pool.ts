@@ -7,7 +7,7 @@ import { liveJson } from '@/web/woke/app/live-json'
 export type Gen = 'prefix' | 'suffix'
 export type CraftGame = 'poe1' | 'poe2'
 
-type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 1]
+type ModRow = [gen: number, family: number, level: number, text: number, name: number, weight: number, tier: number, tiers: number, guessed?: 0 | 1, tags?: number]
 type EssenceRow = [gen: number, family: number, level: number, text: number, essence: number]
 type DesecratedRow = [gen: number, family: number, level: number, text: number, name: number, tier: number, tiers: number]
 // A mod a rune unlocks (PoE 2's "Can roll Soul modifiers"); pool: its name ("Soul").
@@ -48,6 +48,10 @@ export interface CraftMod {
   tiers: number
   // Only with a rune that unlocks its pool ("Soul").
   pool?: string
+  // PoE 1: the mod has the game's Attack or Caster tag (what the bench's
+  // "Cannot roll Attack / Caster Modifiers" go by).
+  attack?: true
+  caster?: true
 }
 
 export interface EssenceMod {
@@ -113,6 +117,8 @@ export class ModPool {
       text: texts[m[3]],
       weight: m[5],
       ...(m[8] ? { guessed: true } : {}),
+      ...((m[9] ?? 0) & 1 ? { attack: true as const } : {}),
+      ...((m[9] ?? 0) & 2 ? { caster: true as const } : {}),
       tier: m[6],
       tiers: m[7]
     }))

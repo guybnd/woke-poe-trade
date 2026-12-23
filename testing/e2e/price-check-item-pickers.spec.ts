@@ -77,6 +77,27 @@ test("PoE 1: a cluster jewel's box offers only its enchant's other notables", as
   await overlay.snap('poe1 cluster notable picker')
 })
 
+test('PoE 2: Megalomaniac asks for at least 2 of its picks, or 3 with the switch', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2' })
+  const panel = await openWindow(overlay, 'pickers/poe2/megalomaniac.txt')
+  const box = panel.locator('[data-item-picker][data-picker="megalo"]')
+  await expect(box.locator('[data-picked]')).toHaveCount(2)
+  await expect(box.locator('[data-picker-match]')).toHaveCount(0)
+  for (const name of ['Ruin', 'Grit']) {
+    await box.locator('[data-picker-add]').fill(name)
+    await box.locator('[data-pick-option]').first().click()
+  }
+  // Four picks, the first three Musts: turned into Wants, the switch shows on 2.
+  while (await box.locator('[data-picker-must]', { hasText: 'Must' }).count()) await box.locator('[data-picker-must]', { hasText: 'Must' }).first().click()
+  const match = box.locator('[data-picker-match]')
+  await expect(match).toContainText('of these 4')
+  await expect(match.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await overlay.snap('poe2 megalomaniac at least 2 of the wants')
+  await match.getByRole('button', { name: '3', exact: true }).click()
+  await expect(match.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('PoE 2: Prism of Belief picks its skill, at its level', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2' })

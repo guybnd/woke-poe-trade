@@ -42,7 +42,7 @@
     <div v-if="kind !== 'gold' && !onlyCat" :class="$style.pageCard" data-currency-page-ruler>
       <!-- The page's name sits on its bar's line, the how-to in its hover (Guy 2026-11-30). -->
       <span :class="$style.ownHead" :data-currency-page-own="pageCustom ? 'custom' : 'all'">
-        <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${KIND_NAME[kind]} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" role="img" aria-label="custom" /></b>
+        <b :title="pageCustom ? `${PAGE_LABEL}: custom steps, instead of All loot's${c.rulers[kind] ? '. Strictness still moves its prices' : ''}` : `${PAGE_LABEL}: same as All loot. Drag a handle or click a dot to give ${pageInText(kind)} custom steps`">{{ PAGE_LABEL }}<i v-if="pageCustom" :class="$style.customDot" role="img" aria-label="custom" /></b>
         <span :class="$style.pageActs">
         <button v-if="c.offBy[kind] != null" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} steps back to All loot's`" :aria-label="`${PAGE_LABEL} steps back to All loot's`" @click="setOff(kind, null)"><i class="fas fa-undo" /></button>
         <button v-if="c.rulers[kind]" type="button" class="w-icon-btn" :title="`${PAGE_LABEL} back to All loot's step prices`" :aria-label="`${PAGE_LABEL} back to All loot's step prices`" data-currency-page-undo @click="setRuler(kind, null)"><i class="fas fa-sliders-h" /></button>
@@ -275,12 +275,14 @@ import { cssColour } from './label-style'
 import { askLegend } from './legend-ask'
 import type { MapStyle, Palette } from './currency-weights'
 import { alwaysOf } from './always-on'
+import * as write from './currency-edit'
+import { PAGE_LABEL_FULL, pageInText } from './page-names'
 import { lootPage } from './loot-page'
 import type { LootRow as Row } from './loot-page'
 import { grouped, segText } from './stack-bar'
 import { tuning } from './tuning'
 import { rulerSmallMult, stepDown, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, LINE_MAX, LINE_MIN, catMult, defaultCurrency, levelOf, strictMult, scaled, faintLook, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
-import type { CStep, CurrencyItem, ItemEdit, LootKind, SectionMode } from './currency-weights'
+import type { CStep, CurrencyItem, ItemEdit, LootKind } from './currency-weights'
 import { gemBand } from './gem-classes'
 // Normal maps' Show it help (kept in this file: help-format reads it here).
 const NORMAL_MAP_HELP = `Normal maps' Show it:
@@ -302,7 +304,6 @@ const props = withDefaults(defineProps<{
   // Only this section, unfolded, with no page bar or side panel (Always on).
   onlyCat?: string
 }>(), { kind: 'currency', focusItem: null, topTo: undefined, onlyCat: undefined })
-const KIND_NAME: Record<LootKind, string> = { currency: 'currency', gold: 'gold', fragments: 'fragments', cards: 'divination cards', uniques: 'uniques', gems: 'gems', maps: 'special maps', jewels: 'jewels', league: 'league items', special: 'special gear', flasks: 'life and mana flasks' }
 const CATS = computed(() => ALL_CATEGORIES.filter(x => props.onlyCat ? x.id === props.onlyCat : kindOf(x.id) === props.kind))
 // The "?" (help format A: a lead line and bullets, checked by help-format.test.ts).
 const BY = 'poe.ninja price'
@@ -314,7 +315,7 @@ const INFO = props.kind === 'gold'
 - The section's chip sets **Hide**, **By price** or **Always**.
 
 Only this profile. Your own rules, build rules and presets still win.`
-  : `In maps (area level 68+), ${KIND_NAME[props.kind]} show by ${BY}, in place of NeverSink's tiers.
+  : `In maps (area level 68+), ${pageInText(props.kind)} show by ${BY}, in place of NeverSink's tiers.
 ${props.kind === 'currency' || props.kind === 'fragments' || props.kind === 'cards' ? '- A stack counts at its whole price. Big stacks of cheap items count less.' : ''}
 - Under the **line** it hides. Above it, each step starts at the price you set.
 - A step's dot on the ruler hides it everywhere. A section can set its own.
@@ -394,15 +395,8 @@ function rowName (it: CurrencyItem): string {
 }
 
 // Every section: Hide / By price / Always (Guy 2026-11-27; words W1 2026-11-28).
-function setMapNormal (v: string) {
-  if (v === 'auto' || v === 'always' || v === 'off') c.value.mapNormal = v
-  else delete c.value.mapNormal
-}
-function setCatMode (cat: string, v: string) {
-  const next = Object.fromEntries(Object.entries(c.value.catMode).filter(([k]) => k !== cat))
-  if (v !== sectionMode({ catMode: {} }, cat)) next[cat] = v as SectionMode
-  c.value.catMode = next
-}
+const setMapNormal = (v: string) => { write.setMapNormal(c.value, v) }
+const setCatMode = (cat: string, v: string) => { write.setSectionMode(c.value, cat, v) }
 // Faint (Guy's T1): on below a Strictness you choose.
 const faintActive = computed(() => page.value.faintActive.value)
 const faintSample = computed(() => faintLook(catColour(sampleCat.value, c.value).rgb))
@@ -489,12 +483,7 @@ function wholeStep (list: Row[]): string {
 // Sets Show it on every item of a sub-group; their other edits stay.
 function setSubMode (list: Row[], v: string) {
   if (v === 'mixed') return
-  const next = { ...c.value.items }
-  for (const r of list) {
-    const rest = Object.fromEntries(Object.entries(next[r.it.name] ?? {}).filter(([k, x]) => k !== 'step' && !(k === 'supply' && x === 1))) as ItemEdit
-    next[r.it.name] = v === 'off' ? { ...rest, step: 0 } : v === 'always' ? { ...rest, supply: 1 } : rest
-  }
-  c.value.items = Object.fromEntries(Object.entries(next).filter(([, e]) => Object.keys(e).length))
+  write.setItemsMode(c.value, list.map(r => r.it.name), v)
 }
 
 // Folded by default; a search or a filter chip opens what it finds.
@@ -605,11 +594,7 @@ function loudOnly (p: StylePatch): StylePatch {
 }
 // A section's own ruler (Guy's pick A): starts where its steps are now
 // (main ruler × its bias), before Strictness; undo returns to the main one.
-function setRuler (cat: string, r: number[] | null) {
-  const next = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== cat))
-  if (r) next[cat] = r
-  c.value.rulers = next
-}
+const setRuler = (cat: string, r: number[] | null) => { write.setRuler(c.value, cat, r) }
 // The Strictness level's name, for the rulers' hover on a step it puts off.
 const levelName = computed(() => LEVEL_NAMES[liveLevel.value])
 // A step turned on under Strictness (its ruler's line lowered to it), off
@@ -622,7 +607,7 @@ function backToStrictness (key: string | null) {
   // What this ruler falls back to without its own (a section: its page's
   // ruler, else All loot's with its bias); its line is Strictness's.
   const page = key === props.kind
-  const rest = Object.fromEntries(Object.entries(c.value.rulers).filter(([k]) => k !== key))
+  const rest = write.withKey(c.value.rulers, key, null)
   const plain = stepStarts({ ...c.value, line: d, rulers: rest }, page ? '' : key)
   const line = plain[0]
   const next = [line, ...r.slice(1).map(v => Math.max(v, line))]
@@ -657,7 +642,7 @@ function toggleAll (s: number) {
 }
 // The page's own steps (Guy 2026-11-28 brought the page bar back): All
 // loot's until you change them; back to the same as All loot follows it again.
-const PAGE_LABEL = KIND_NAME[props.kind].replace(/^./, x => x.toUpperCase())
+const PAGE_LABEL = PAGE_LABEL_FULL[props.kind]
 const pageOff = computed(() => c.value.offBy[props.kind] ?? allOff.value)
 function togglePageOff (s: number) {
   const next = stepDown({ ...c.value.offBy, [props.kind]: [...pageOff.value] }, props.kind, s, !pageOff.value.includes(s))
@@ -665,11 +650,7 @@ function togglePageOff (s: number) {
 }
 const ownCount = computed(() => CATS.value.filter(x => c.value.offBy[x.id] != null || c.value.rulers[x.id]).length)
 const flip = (list: readonly number[], s: number) => list.includes(s) ? list.filter(x => x !== s) : [...list, s].sort((a, b) => a - b)
-function setOff (key: string, list: number[] | null) {
-  const next = Object.fromEntries(Object.entries(c.value.offBy).filter(([k]) => k !== key))
-  if (list) next[key] = list
-  c.value.offBy = next
-}
+const setOff = (key: string, list: number[] | null) => { write.setStepsOff(c.value, key, list) }
 // Back to the same steps as All loot: follows it again.
 // Gold's steps on and off: its own list, or All loot's when it's the same.
 // Gold's Small squeezed out by Strictness: turned on again, or back to Strictness.
@@ -702,24 +683,16 @@ const builtInAll = computed(() => {
 })
 const builtInPage = computed(() => stepStarts({ ...eff.value, rulers: {} }, props.kind))
 function builtInSec (cat: string) {
-  return stepStarts({ ...eff.value, rulers: Object.fromEntries(Object.entries(eff.value.rulers).filter(([k]) => k !== cat)) }, cat)
+  return stepStarts({ ...eff.value, rulers: write.withKey(eff.value.rulers, cat, null) }, cat)
 }
-function setStepLook (s: number, p: StylePatch | null) {
-  const next = Object.fromEntries(Object.entries(c.value.steps).filter(([k]) => k !== String(s)))
-  if (p && Object.keys(p).length) next[String(s)] = p
-  c.value.steps = next
-}
+const setStepLook = (s: number, p: StylePatch | null) => { write.setStepLook(c.value, s, p) }
 // Category colours: the colour, the map icon's shape and the icon and beam colour.
 // A section's look without its own patch (the look box's "before").
 function secLookBase (id: string, conds?: FilterCondition[]): StylePatch {
-  const cats = Object.fromEntries(Object.entries(c.value.cats).filter(([k]) => k !== id))
+  const cats = write.withKey(c.value.cats, id, null)
   return currencyFullLook(2, id, { ...c.value, cats }, { conds })
 }
-function setCatLook (id: string, p: StylePatch | null) {
-  const next = Object.fromEntries(Object.entries(c.value.cats).filter(([k]) => k !== id))
-  if (p) next[id] = { ...c.value.cats[id], ...p }
-  c.value.cats = next
-}
+const setCatLook = (id: string, p: StylePatch | null) => { write.patchSectionLook(c.value, id, p) }
 const SIZE_CUTS = [
   { value: 'auto', label: 'Auto', desc: 'On from Strict (×1.25) up.', dot: 'var(--w-gold)' },
   { value: 'on', label: 'On', desc: 'Big uniques always count part of their price.', dot: 'var(--w-gold-hi)' },
@@ -781,17 +754,10 @@ function segLook (s: CStep, cat: string) {
 function lookOf (l: ReturnType<typeof currencyFullLook>) {
   return { background: l.background ? cssColour(l.background) : 'transparent', borderColor: l.border ? cssColour(l.border) : 'transparent', color: l.text ? cssColour(l.text) : 'inherit' }
 }
-function setBias (cat: string, v: number) {
-  const next = Object.fromEntries(Object.entries(c.value.bias).filter(([k]) => k !== cat))
-  if (v !== 100) next[cat] = v
-  c.value.bias = next
-}
+const setBias = (cat: string, v: number) => { write.setBias(c.value, cat, v) }
 
 // Collecting (Guy's star N): the card shows at least Normal, at any stack.
-function toggleCollect (name: string) {
-  const { min, ...rest } = c.value.items[name] ?? {}
-  setEdit(name, min ? (Object.keys(rest).length ? rest : null) : { ...rest, min: 2 })
-}
+const toggleCollect = (name: string) => { write.toggleCollect(c.value, name) }
 // Always show (Guy's pin, 2026-12-15, WOKEPOET-1004): every stack shows, at
 // least Small, whatever its price or Strictness. The same as the editor's
 // stack of 1. Pinning a row you'd unticked shows it again (row-pin.ts).
@@ -823,14 +789,10 @@ function cycleRow (r: { it: CurrencyItem, pinnable: boolean }) {
   if (rowLocked(r.it)) return
   setEdit(r.it.name, cycleEdit(c.value.items[r.it.name], r.pinnable))
 }
-function setEdit (name: string, e: ItemEdit | null) {
-  const next = Object.fromEntries(Object.entries(c.value.items).filter(([k]) => k !== name))
-  if (e) next[name] = e
-  c.value.items = next
-}
+const setEdit = (name: string, e: ItemEdit | null) => { write.setItemEdit(c.value, name, e) }
 
 const emptyText = computed(() => {
-  const what = props.kind === 'currency' ? 'currency' : KIND_NAME[props.kind]
+  const what = props.kind === 'currency' ? 'currency' : pageInText(props.kind)
   if (!props.store.doc.value) return `Load a NeverSink filter to see its ${what}.`
   if (!props.store.prices.lookup.value) return 'Waiting for prices from poe.ninja.'
   // Gem rows come from poe.ninja's gem prices, not from the filter.
@@ -847,7 +809,7 @@ const statusText = computed(() => {
 })
 // Rules written: the count moves into the toggle's hover. Off or waiting stays on the line.
 const statusOk = computed(() => c.value.on && props.store.currencyRules.value > 0)
-const TOGGLE_NAME = props.kind === 'currency' ? 'Prices decide endgame currency' : `Prices decide endgame currency and ${KIND_NAME[props.kind]}`
+const TOGGLE_NAME = props.kind === 'currency' ? 'Prices decide endgame currency' : `Prices decide endgame currency and ${pageInText(props.kind)}`
 // The page has custom steps (a step turned off here, or custom step prices).
 const pageCustom = computed(() => !!c.value.rulers[props.kind] || c.value.offBy[props.kind] != null)
 

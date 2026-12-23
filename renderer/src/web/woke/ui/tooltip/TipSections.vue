@@ -23,7 +23,7 @@
 // A tooltip model's sections, as the game draws them: tones, the game's
 // keywords underlined (KwText.vue), and a skill's stat sets as tabs. Shared by
 // the hover tooltip (GameTooltip.vue) and the one drawn in place (TipInline.vue).
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import type { TipLine, TipModel } from './tip-content'
 import KwText from './KwText.vue'
 import WIcon from '../WIcon.vue'
@@ -40,7 +40,8 @@ const props = defineProps<{
 }>()
 
 // The tab shown: the first, until one is picked; another item starts again.
-const tabAt = ref(0)
+// The hover tooltip hands it on to the copy it keeps (v-model:tab).
+const tabAt = defineModel<number>('tab', { default: 0 })
 watch(() => props.model.name, () => { tabAt.value = 0 })
 
 // A line that starts with its gear groups (gear-groups.ts): drawn as a row of the section's table.

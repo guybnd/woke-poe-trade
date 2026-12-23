@@ -51,7 +51,8 @@ export function charmLookup (flasks: Record<string, Pick<Poe2Flask, 'kind' | 'le
 
 const flasks = shallowRef<Record<string, Poe2Flask> | null>(null)
 let asked = false
-onSharedDataChange(() => { flasks.value = null; asked = false })
+let generation = 0
+onSharedDataChange(() => { generation++; flasks.value = null; asked = false })
 
 export const provider: Poe2SearchProvider = {
   id: 'charms',
@@ -59,7 +60,8 @@ export const provider: Poe2SearchProvider = {
   lookup: () => {
     if (!asked) {
       asked = true
-      loadPoe2ItemText().then(t => { flasks.value = t.file.flasks ?? {} }, e => { asked = false; console.warn('[search] PoE 2 charms', e) })
+      const mine = generation
+      loadPoe2ItemText().then(t => { if (mine === generation) flasks.value = t.file.flasks ?? {} }, e => { if (mine === generation) asked = false; console.warn('[search] PoE 2 charms', e) })
     }
     return flasks.value ? charmLookup(flasks.value, loadUniques()) : () => []
   }

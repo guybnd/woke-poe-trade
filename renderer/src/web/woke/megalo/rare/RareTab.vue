@@ -111,9 +111,10 @@ import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMat
 import type { JewelEmotionFile, JewelModFile, RareGame, RareMod, RarePoolId, RareSource } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, META_TAG, tagsFromBuild } from './tags'
 import TagIcon from '../../ui/TagIcon.vue'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
+import { bestTotal, mustMatch, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
 import { rareStat } from './trade'
+import { savedFor, savedWithBuild, withSaved, withoutSaved } from './saved'
 import { ItemCategory } from '@/parser/meta'
 import { explicitPool, loadExplicitPools } from '../../price-insight/explicit-pools'
 import { initRareState } from '../widget'
@@ -259,19 +260,18 @@ function setWeight (m: RareMod, raw: string) {
 }
 const ticked = computed(() => Object.entries(state.value.picks).filter(([, p]) => p.on).map(([k]) => byKey.value.get(k)).filter((m): m is RareMod => m != null))
 
-// ---- saved filters, kept with the build ----
+// ---- saved filters, kept with the build (those saved with none show for all) ----
 const savedKey = computed(() => `${game.value}|${props.buildKey}`)
-const savedHere = computed(() => rare.saved[savedKey.value] ?? [])
+const savedHere = computed(() => savedFor(rare.saved, game.value, props.buildKey))
 const current = shallowRef('')
 watch(savedKey, () => { current.value = '' })
 function copy (s: RareState): RareState { return JSON.parse(JSON.stringify(s)) as RareState }
 function saveFilter (raw: string) {
   const name = raw.trim()
   if (!name || !ticked.value.length) return
-  const list = savedHere.value.filter(s => s.name !== name)
-  rare.saved = { ...rare.saved, [savedKey.value]: [...list, { name, state: copy(state.value) }] }
+  rare.saved = withSaved(rare.saved, game.value, props.buildKey, name, copy(state.value))
   current.value = name
-  toast(`Saved "${name}" with this build`, { anchor: props.anchor() })
+  toast(`Saved "${name}"${savedWithBuild(rare.saved, game.value, props.buildKey, name) ? ' with this build' : ''}`, { anchor: props.anchor() })
 }
 // Saved to Trade searches: kept in the tab's Saved list too, under that name.
 function onTradeSaved (name: string) { saveFilter(name) }
@@ -285,7 +285,7 @@ function load (name: string) {
   rare[game.value] = copy(s.state)
 }
 function deleteFilter (name: string) {
-  rare.saved = { ...rare.saved, [savedKey.value]: savedHere.value.filter(s => s.name !== name) }
+  rare.saved = withoutSaved(rare.saved, game.value, props.buildKey, name)
   if (current.value === name) current.value = ''
 }
 
@@ -302,7 +302,7 @@ function tipFor (m: RareMod): ModLine {
 }
 
 // ---- search ----
-const noFit = computed(() => noJewelFits(ticked.value, pool.value))
+const noFit = computed(() => noJewelFits(mustMatch(ticked.value.map(m => ({ ...m, must: pickOf(m)?.must })), state.value.mode, state.value.need), pool.value))
 const only = computed(() => onlyJewel(ticked.value, pool.value))
 const suggested = computed(() => bestTotal(ticked.value.map(m => ({ ...m, weight: weightOf(m), must: pickOf(m)?.must })), pool.value) / 2 | 0)
 function setTotal (raw: string) { const v = Number(raw); state.value.minWeight = raw.trim() === '' || !(v >= 0) ? null : v }

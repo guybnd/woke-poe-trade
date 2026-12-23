@@ -1,0 +1,1 @@
+- Loot filter: the Changes tab now names the Special gear and Flasks pages properly in its history.

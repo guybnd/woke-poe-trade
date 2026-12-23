@@ -5,12 +5,15 @@ import path from 'path'
 import { beforeAll, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseClipboard } from '@/parser'
-import { parseItem } from '../../helpers/game-data'
+import { fixture, parseItem } from '../../helpers/game-data'
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
+import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
+import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { createPresets } from '@/web/price-check/filters/create-presets'
-import { parseBuild } from '../../../../main/src/woke/pob-parse'
+import { parseBuild, parseItemText } from '../../../../main/src/woke/pob-parse'
 import { pobItemText } from '@/web/woke/pob-builds/item-text'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
 vi.mock('@/web/Config', () => ({
   AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
@@ -89,4 +92,53 @@ it('every item of every build reads its runes, enchants and granted skill as tho
   expect(seen.rune).toBeGreaterThan(10)
   expect(seen.enchant).toBeGreaterThan(0)
   expect(seen.skill).toBeGreaterThan(0)
+})
+
+// PoB 2 writes these numbers right under the base, above "Implicits:".
+const rowOf = (text: string, id: string) => {
+  usePoe2PriceRows(POE2_PRICE_ROWS)
+  const { presets, active } = createPresets(parseItem(text), OPTS)
+  usePoe2PriceRows(null)
+  return presets.find(p => p.id === active)!.stats.find(f => 'tradeId' in f && f.tradeId[0] === id) as StatFilter | undefined
+}
+it("a build shield's Runic Ward is in its price check, as on the copied one", () => {
+  const item = parseItemText(`Rarity: RARE
+Rune Guard
+Ornate Buckler
+Evasion: 412
+Runic Ward: 36
+Item Level: 82
+LevelReq: 70
+Implicits: 0
+120% increased Evasion Rating
++120 to maximum Life
++34% to Cold Resistance`)
+  expect(item).toMatchObject({ base: 'Ornate Buckler', evasion: 412, ward: 36 })
+  expect(item.mods).toHaveLength(3)
+  // Both at 20% quality, as the price check shows defences.
+  const copied = rowOf(fixture('poe2/RareBucklerRunicWard.txt'), 'item.ward')
+  expect(copied?.roll?.value).toBe(43)
+  expect(rowOf(pobItemText(item), 'item.ward')?.roll).toEqual(copied!.roll)
+})
+it("a build sceptre's Spirit is in its price check", () => {
+  // From a PoB 2 build file.
+  const item = parseItemText(`Rarity: RARE
+Empyrean Blow
+Clasped Sceptre
+Spirit: 134
+Item Level: 81
+Quality: 20
+Sockets: S
+Rune: Idol of the Martyr
+LevelReq: 50
+Implicits: 2
+{enchant}{rune}Aura Skills have 25% increased Magnitudes
+Grants Skill: Level 18 Heart of Ice
+34% increased Spirit
++38 to maximum Mana
+Allies in your Presence deal 24 to 37 added Attack Cold Damage`)
+  expect(item).toMatchObject({ base: 'Clasped Sceptre', spirit: 134 })
+  expect(item.mods).toHaveLength(3)
+  const row = rowOf(pobItemText(item), 'item.spirit')
+  expect(row).toMatchObject({ disabled: false, roll: { value: 134 } })
 })

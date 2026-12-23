@@ -12,16 +12,18 @@ import type { CompareData, Poe1Unique } from './price-compare'
 const poe2Uniques = liveJson('poe2/uniques.json', (j: { uniques?: Parameters<typeof compareData>[1] }) => compareData(null, j.uniques ?? {}))
 const data = shallowRef<CompareData | null>(null)
 let asked = false
-onSharedDataChange(() => { data.value = null; asked = false })
+let generation = 0
+onSharedDataChange(() => { generation++; data.value = null; asked = false })
 
 /** The loaded facts, or null while they load (asking starts the load). */
 export function loadCompareData (): CompareData | null {
   if (!data.value && !asked) {
     asked = true
+    const mine = generation
     const job = isPoe2Data()
       ? poe2Uniques.load()
       : loadTipUniques().then(u => compareData((u ?? {}) as Record<string, Poe1Unique>, null))
-    job.then(d => { data.value = d }, e => { asked = false; console.warn('[search] compare data', e) })
+    job.then(d => { if (mine === generation) data.value = d }, e => { if (mine === generation) asked = false; console.warn('[search] compare data', e) })
   }
   return data.value
 }

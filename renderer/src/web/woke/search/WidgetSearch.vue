@@ -217,7 +217,7 @@ import { MODULES, isModuleOn, isWidgetTypeOn } from '../modules'
 import { pressedKeys, sortKeys, isHotkeyTail, isModifierCode } from '../loot-filter/hotkey-match'
 import { whenIdle } from '../shared/perf'
 import { nudgeUiSize, uiSize } from '../ui/ui-size'
-import { PAGES } from '../settings/pages'
+import { PAGES, descriptionOf, pageInGame } from '../settings/pages'
 import { settingsHits } from './settings-index'
 import { runUpdateCheck } from '../settings/update-check'
 import { ICON_TOOL_NAMES, iconFor, parseWidgetTitle } from '../tab-bar/tools'
@@ -824,7 +824,8 @@ function commandEntries (): ActionEntry[] {
 }
 
 function settingEntries (q: string): ActionEntry[] {
-  return settingsHits(PAGES, q).map(hit => ({
+  const game = isPoe2Data() ? 'poe2' : 'poe1'
+  return settingsHits(PAGES.filter(pageInGame), q, game).map(hit => ({
     kind: 'setting' as const,
     id: hit.id,
     name: hit.name,
@@ -832,7 +833,7 @@ function settingEntries (q: string): ActionEntry[] {
     icon: hit.label ? 'fas fa-sliders' : 'fas fa-cog',
     about: hit.label
       ? `${hit.label}, on the ${hit.page!.name} page in Settings.`
-      : hit.page ? `The ${hit.page.name} page in Settings. ${hit.page.description}` : 'The settings window, where you left it.',
+      : hit.page ? `The ${hit.page.name} page in Settings. ${descriptionOf(hit.page, game)}` : 'The settings window, where you left it.',
     verb: hit.label ? 'Go to the setting' : 'Open settings',
     action: () => {
       const settings = wm.widgets.value.find(w => w.wmType === 'settings')
@@ -1105,6 +1106,7 @@ function betrayalOverrides (): Record<string, string> {
 }
 // New tooltip files after a data update: read them on the next open.
 const stopDataWatch = onSharedDataChange(() => {
+  allItems = null
   forgetUniques()
   forgetNames()
   detailPack.value = null
