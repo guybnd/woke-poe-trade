@@ -1,0 +1,1 @@
+- Price check: a weapon's or armour's numbers, runes and granted skills are now one compact set of tiles, each with its roll bar along the bottom, and DPS sits together with its damage types. Point at a number you're searching to open its slider over the list; the list no longer repeats it, so there's more room for the mods.

@@ -1,7 +1,6 @@
 // Guy's picks (2026-12-16/17): a shorter mod list in Tooltip lines, so the listings
-// get the room. The item's numbers sit on one header line, sockets, runes and a
-// granted skill are chips beside them, a picked number or chip is a one-line row,
-// every picked row's slider and Any / Near / Top open on hover, only the
+// get the room. The item's numbers, runes and a granted skill are tiles at the top, a
+// picked one's row opens over the list on hover (23 Dec), every picked row's slider and Any / Near / Top open on hover, only the
 // Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
 // Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
@@ -49,8 +48,9 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
-  // The chips' words in full: on the number's line when they fit, else under it, never squeezed.
-  await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
+  // Its art and number; the words are on hover (Guy's pick B, 23 Dec).
+  await expect(rune).toHaveText('54%')
+  await expect(rune).toHaveAttribute('aria-label', '54% increased Armour, Evasion and Energy Shield')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
   // A third socket is one past the base, so it starts picked: the box lit, and no row in the list.
@@ -89,7 +89,7 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
   expect(overlay.errors).toEqual([])
 })
 
-test('PoE 1 rare armour: a picked number is lit in the header and a one-line row in the list', async ({ overlay }) => {
+test('PoE 1 rare armour: a picked number is lit in the header and its row opens on hover', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
   await overlay.boot({ patch: lines })
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -99,12 +99,14 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
   if (!/sel/.test(await es.getAttribute('class') ?? '')) await es.click()
   await expect(es).toHaveClass(/sel/)
 
-  // One line: the number, its low, bar and high. No Item section; its row is one line in the list.
+  // One line. No Item section; its row opens over the list.
   expect((await es.boundingBox())!.height).toBeLessThan(36)
   await expect(win.locator('[data-fold]')).toHaveCount(0)
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
   await overlay.page.mouse.move(0, 0)
-  const row = win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })
+  const row = win.locator('[data-tile-pop] [data-pc-mod]', { hasText: 'Energy Shield:' })
+  await expect(row).toHaveCount(0)
+  await es.hover()
   await expect(row).toBeVisible()
   // Its slider and Any / Near / Top on its second line, like any picked row.
   await expect(row.locator('.w-rollpick')).toBeVisible()

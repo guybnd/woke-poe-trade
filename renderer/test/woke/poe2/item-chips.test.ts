@@ -57,6 +57,7 @@ describe('PoE 2: sockets, runes and skills are chips', () => {
     expect(got.map(c => c.text)).toEqual(['3 sockets', '54% inc Armour, Evasion, ES'])
     expect(got[1].full).toBe('54% increased Armour, Evasion and Energy Shield')
     expect(got[1].kind).toBe('Rune')
+    expect(got[1].num).toBe('54%')
     expect(got.map(c => c.filter.disabled)).toEqual([false, true])
   })
 
@@ -65,5 +66,6 @@ describe('PoE 2: sockets, runes and skills are chips', () => {
     expect(got.length).toBe(2)
     expect(got[0].text).toMatch(/^Lv \d+ /)
     expect(got.every(c => c.itemTip)).toBe(true)
+    expect(got.every(c => /^\d+$/.test(c.num))).toBe(true)
   })
 })

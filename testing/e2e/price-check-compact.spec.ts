@@ -2,7 +2,7 @@
 // - the facts (loot filter mark, dust, premiums) ride the switches' row: two lines under the name, not three;
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
-// - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit bars show their low/high;
+// - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit name their low/high on hover;
 // - the bar over the listings uses the window's label font, and each price says its coin (ex, c, div).
 import { test, expect } from './harness'
 import type { Page } from '@playwright/test'
@@ -63,17 +63,18 @@ for (const c of CASES) {
     await expect(name.locator('.filter-name-line2 > .filter-name-facts')).toHaveCount(1)
 
     // One damage type: DPS once, no phys legend line. APS keeps its bar, with its low and high
-    // under it when a mod rolls it (the PoE 2 flail's 26% attack speed, the PoE 1 sword's 26%).
+    // on hover when a mod rolls it (the PoE 2 flail's 26% attack speed, the PoE 1 sword's 26%).
     await expect(head.locator('[data-cell="dps"]')).toBeVisible()
     await expect(head.locator('[data-cell="phys"]')).toHaveCount(0)
     const aps = head.locator('[data-cell="aps"]')
     await expect(aps).toBeVisible()
-    await expect(aps.locator('[data-range]')).toHaveCount(1)
+    await expect(aps).toHaveAttribute('title', /from [\d.]+ to [\d.]+|is at its max/)
 
-    // The count matches the mod lines on show; one collapse, no bar under the list.
+    // The count is the mod lines on show and the tiles that search; one collapse, no bar under the list.
     const rows = win.locator('form [data-stat-row]')
     const shown = await rows.count()
-    await expect(win.getByText(new RegExp(`^(Mods )?\\d+ of ${shown}$`))).toBeVisible()
+    const tiles = await win.locator('[data-pc-top] [aria-pressed="true"]').count()
+    await expect(win.getByText(new RegExp(`^(Mods )?\\d+ of ${shown + tiles}$`))).toBeVisible()
     await expect(win.locator('[data-all-box]')).toContainText('All')
     await expect(win.getByRole('button', { name: /^Collapse/ })).toHaveCount(0)
     const hidden = win.locator('[data-hidden-toggle]')

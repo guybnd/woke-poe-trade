@@ -38,24 +38,28 @@
       <!-- woke: paint to tick (paint-tick.ts) listens on the form: a wrapper would break `form > row` rules. -->
       <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
         @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
-        <!-- woke: weapon/armour numbers (stat-header.ts) with sockets, runes and a granted skill as
-             chips beside them (item-chips.ts). A picked number or chip is a one-line row at the top of
-             the list, like any picked mod (Guy's picks 2026-12-16 and 17). -->
+        <!-- woke: weapon/armour numbers (stat-header.ts), a granted skill and runes (item-chips.ts)
+             as tiles. A picked one's row opens over the list from its tile, so the list never
+             repeats it (Guy's picks D and B, 23 Dec). -->
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
-          <component :is="poeKit!.StatHeader" v-if="statHeader" :model="statHeader">
-            <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
-              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not && !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
-              :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
-              data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
-              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
+          <component :is="poeKit!.StatHeader" :model="statHeader" :chips="chips" :item="item" :local-row="isLocalRow"
+            @chip="chipClick" @menu="tileMenu">
+            <template #row="{ filter }">
+              <filter-modifier :key="`${filter.tag}_${filter.text}`" :class="{ 'w-pc-local-row': isLocalRow(filter) }"
+                :filter="filter" :item="item" poe @contextmenu="tileMenu($event, filter)" />
+            </template>
+            <template #chip="{ chip }">
+              <div :class="$style.chipPop" @contextmenu="tileMenu($event, chip.filter)">
+                <div :class="$style.chipLine">{{ chip.full }}</div>
+                <template v-if="chip.filter.not && !chip.filter.disabled">
+                  <div>Leaves out listings with this line from a rune or soul core.</div>
+                  <div v-if="notRunes(chip).length">Given by <template v-for="(r, k) of notRunes(chip)" :key="r">{{ k ? ', ' : '' }}<span v-item-tip="{ name: r }" :class="$style.runeName">{{ r }}</span></template>.</div>
+                  <div>Click or Alt + Click to search with it again.</div>
+                </template>
+                <div v-else>{{ chipHint(chip) }}</div>
+              </div>
+            </template>
           </component>
-          <div v-else :class="$style.chipStrip">
-            <button v-for="(c, k) of chips" :key="c.key" type="button" data-item-chip :data-chip="c.key" :data-goto-spot="k === 0 ? 'item-chips' : undefined"
-              :class="['w-poe-chip', $style.itemChip, { on: !c.filter.disabled && !c.filter.not, [$style.chipNot]: c.filter.not && !c.filter.disabled }]" :aria-pressed="!c.filter.disabled"
-              :title="c.itemTip ? undefined : chipTitle(c)" v-item-tip="c.itemTip ? { name: c.itemTip } : null"
-              data-layout-ok="a rune's chip is cut short by design; its whole line shows on hover"
-              @click="chipClick($event, c)" @contextmenu="chipMenu($event, c)"><span v-if="c.kind" :class="$style.chipKind">{{ c.kind }}</span><span :class="{ [$style.chipStruck]: c.filter.not && !c.filter.disabled }">{{ c.text }}</span></button>
-          </div>
         </div>
         <!-- woke (PoE 2): the Mageblood lookup in place of its legacy rows (poe2/mageblood.ts). -->
         <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
@@ -150,7 +154,7 @@ import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
 import { isSocketBoxRow } from './socket-box'
-import { augmentTip } from '@/web/woke/price-insight/augment-runes'
+import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
 export default defineComponent({
@@ -302,7 +306,6 @@ export default defineComponent({
       : null)
     const headerOwned = computed(() => poeKit.value?.headerFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPicks = computed(() => poeKit.value?.headerCellFilters(statHeader.value) ?? new Set<StatFilter>())
-    const headerPickOrder = (s: FilterOrGroup) => (!s.group && headerOwned.value.has(s)) ? poeKit.value!.pickOrder(s) : 0
     // Tooltip lines: sockets, runes and a granted skill are chips (item-chips.ts), not rows.
     const isChip = (s: FilterOrGroup): s is StatFilter => poeMode.value && isChipRow(s)
     const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChip(s))
@@ -346,23 +349,20 @@ export default defineComponent({
         return { filter, i, section }
       })
       if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
-      // The header and its chips stand for their unpicked rows; picked ones are rows at the top,
-      // those picked by default first, then the clicked ones in the order they were clicked.
+      // The header's tiles stand for their rows, picked or not.
       const sorted = rows
-        .filter(r => !(atTop(r.filter) && (r.filter as StatFilter).disabled))
-        .sort((a, b) => Number(atTop(b.filter)) - Number(atTop(a.filter)) ||
-          SECTION_ORDER[a.section] - SECTION_ORDER[b.section] ||
-          headerPickOrder(a.filter) - headerPickOrder(b.filter) || a.i - b.i)
+        .filter(r => !atTop(r.filter))
+        .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.i - b.i)
       return groupBySide(sorted, Boolean(slots.value))
     })
-    // The chips beside the header.
+    // The chips beside the header's numbers.
     const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
-    function chipTitle (c: ItemChip): string {
-      // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
-      if (c.filter.not && !c.filter.disabled) return `${c.full}\n${augmentTip(c.filter.statRef, props.item, true)}\nClick or Alt + Click to search with it again.`
+    function chipHint (c: ItemChip): string {
       const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: exclude it.' : ''
-      return `${c.full}. ${c.filter.disabled ? 'Click to search for it' : 'Click to stop searching for it'}. Searches when you press Search.${more}`
+      return `Click to search for it. Searches when you press Search.${more}`
     }
+    // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
+    const notRunes = (c: ItemChip) => runesGiving(c.filter.statRef, props.item).slice(0, 8)
     // A left click turns the chip on or off; on an excluded one it ends the Not.
     // Alt + Click and the right-click menu's Exclude it, as on mod rows.
     function chipClick (e: MouseEvent, c: ItemChip) {
@@ -382,11 +382,13 @@ export default defineComponent({
       }
       f.disabled = !f.disabled
     }
-    function chipMenu (e: MouseEvent, c: ItemChip) {
-      if (!actions || !actions.canExclude(c.filter)) return
+    // Right-click on a tile or its open row: the row menu. A chip that can't be excluded has nothing in it.
+    function tileMenu (e: MouseEvent, f: StatFilter) {
+      if (!actions || (isChip(f) && !actions.canExclude(f))) return
+      if ((e.target as HTMLElement).closest('input, [data-roll-slider]')) return
       e.preventDefault()
       e.stopPropagation()
-      actions.menu(e, c.filter).catch(() => {})
+      actions.menu(e, f).catch(() => {})
     }
     // "Mod details": each mod once, under the first line it feeds, so a hybrid
     // or a mod in a total isn't listed again under every line it adds to.
@@ -516,9 +518,10 @@ export default defineComponent({
       poeKit,
       statHeader,
       chips,
-      chipTitle,
+      chipHint,
+      notRunes,
       chipClick,
-      chipMenu,
+      tileMenu,
       shownStats,
       foldRows,
       isOpen,
@@ -656,26 +659,10 @@ export default defineComponent({
 .emptyChip.emptyOn { border-style: solid; color: var(--w-gold-hi, var(--w-fg)); background: var(--w-chip-on, var(--w-accent-soft)); }
 /* The header with its chips. */
 .top { position: relative; }
-.chipStrip { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 2px 6px 4px; padding-bottom: 6px; border-bottom: 1px solid var(--w-gold-fade, var(--w-line)); }
-.itemChip {
-  min-width: 3em;
-  flex-shrink: 1;
-  /* Sockets and a skill keep their words; only a long rune line gives way. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 1px 7px;
-  border: 1px solid var(--w-chip-line);
-  border-radius: 2px;
-  font-family: var(--w-caps-face, inherit);
-  font-size: var(--w-fs-sm, .85em);
-  color: var(--w-dim);
-}
-.itemChip:hover { color: var(--w-fg); }
-.chipKind { margin-right: 4px; opacity: .75; }
-/* An excluded rune line (right-click Exclude it): the "not" colours, struck through. */
-.itemChip.chipNot { color: var(--w-bad-fg); border-color: var(--w-bad-line); background: var(--w-bad-ground); }
-.chipStruck { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* What a chip's icon stands for, on hover. */
+.chipPop { padding: 6px 10px 7px; border: 1px solid var(--w-frame, var(--w-line)); border-radius: 2px; text-align: center; font-size: var(--w-fs-sm, .85em); color: var(--w-dim); }
+.chipLine { font-family: var(--w-label, inherit); font-size: var(--w-fs-lg, 1em); color: var(--w-mod-enchant, var(--w-fg)); }
+.runeName { color: var(--w-fg); }
 /* A row "Hidden filters" brought back: faded until pointed at. */
 .hiddenRow { opacity: .5; transition: opacity .1s; }
 .hiddenRow:hover { opacity: .85; }

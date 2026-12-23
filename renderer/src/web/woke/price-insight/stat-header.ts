@@ -1,12 +1,13 @@
 // woke: the weapon/armour stat header at the top of PoE mode's filter well
 // (Guy's pick F1). StatHeader.vue draws this model; FiltersBlock.vue leaves the
-// header's unpicked property lines out of the list and shows its picked ones
-// as their usual rows under it.
+// header's property lines out of the list: a picked one's row opens over the list
+// from its tile (Guy's pick D, 23 Dec).
 import { ARMOUR, WEAPON } from '@/parser/meta'
 import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'
 import { FilterTag } from '@/web/price-check/filters/interfaces'
 import { ModifierType } from '@/parser/modifiers'
+import { isOpenBound } from './roll-presets'
 import { getTradeMaxQuality } from '@/parser/calc-q20'
 import { ADDS_CHAOS, rollFill, weaponDps } from './weapon-dps'
 
@@ -46,6 +47,56 @@ export interface HeaderModel {
   /** Weapon only: the damage split bar and its legend. */
   split?: Array<{ key: string, share: number, color: string }>
   legend?: HeaderCell[]
+  /** Weapon with two or more damage types: the DPS bar's colours, by share. */
+  splitBar?: string
+}
+
+/** The tiles in order: DPS with its damage types as one strip, then each other number on its own. */
+export function tileGroups (m: HeaderModel): HeaderCell[][] {
+  const alone = (cs: HeaderCell[]) => cs.map(c => [c])
+  if (m.kind !== 'weapon') return alone([...m.bigs, ...m.chips])
+  return [[...m.bigs, ...(m.legend ?? [])], ...alone(m.chips)]
+}
+
+/** What a picked number searches, short enough for its tile: "≥402". */
+export function searchText (c: HeaderCell): string {
+  const f = c.filter
+  // The chaos tile's mod line searches the mod's own number, not chaos DPS: its row says it.
+  if (!f || f.disabled || !isHeaderFilter(f)) return ''
+  const num = (v: unknown) => typeof v === 'number' && !isOpenBound(v) ? String(v) : ''
+  const min = num(f.roll?.min)
+  const max = num(f.roll?.max)
+  if (min && max) return `${min}–${max}`
+  return min ? `≥${min}` : max ? `≤${max}` : ''
+}
+
+/** Where the searched min sits on the tile's bar, 0 to 100; null draws no mark. */
+export function minMark (c: HeaderCell): number | null {
+  const f = c.filter
+  const b = f?.roll?.bounds
+  const min = f?.roll?.min
+  if (!f || f.disabled || !isHeaderFilter(f) || !b || b.max <= b.min || typeof min !== 'number') return null
+  return Math.round(Math.min(1, Math.max(0, (min - b.min) / (b.max - b.min))) * 100)
+}
+
+/** The ele bar in the elements it really has: a lightning weapon's isn't half red. */
+function eleColor (split: Record<'fire' | 'cold' | 'lightning', number>): string {
+  const has = (['fire', 'cold', 'lightning'] as const).filter(k => split[k] > 0).map(k => COLORS[k])
+  return has.length > 1 ? `linear-gradient(90deg, ${has.join(', ')})` : has[0] ?? COLORS.ele
+}
+
+function splitGradient (split: NonNullable<HeaderModel['split']>): string | undefined {
+  if (split.length < 2) return undefined
+  const total = split.reduce((n, s) => n + s.share, 0)
+  let at = 0
+  const stops = split.map((s) => {
+    const from = at
+    at += s.share / total * 100
+    // 'ele' (types not told apart) is a gradient itself: its first colour stands for it here.
+    const color = s.color.startsWith('#') ? s.color : COLORS.fire
+    return `${color} ${from.toFixed(1)}% ${at.toFixed(1)}%`
+  })
+  return `linear-gradient(90deg, ${stops.join(', ')})`
 }
 
 export const COLORS = {
@@ -155,7 +206,7 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
       label: p.label,
       text: fixed(shown(p.roll.value, p.filter), 0),
       fill: rollFill(p.roll),
-      color: COLORS[p.key],
+      color: p.key === 'ele' ? eleColor(d.split) : COLORS[p.key],
       filter: p.filter
     }, p.roll, p.filter, 0, p.key === 'phys' ? NOTE_Q : NOTE, p.key === 'phys'))
     // The big number searches Total DPS; a weapon with one damage type has none, so its part's filter.
@@ -179,7 +230,7 @@ export function buildStatHeader (item: ParsedItem, stats: readonly FilterOrGroup
       .filter(x => x.share > 0)
     // One damage type: its line would repeat the big number (which then picks that type's filter,
     // as Total DPS only exists for two or more types), so only mixed weapons get the legend.
-    return finish({ kind: 'weapon', bigs, chips, split, legend: legend.length > 1 ? legend : [] }, item)
+    return finish({ kind: 'weapon', bigs, chips, split, splitBar: splitGradient(split), legend: legend.length > 1 ? legend : [] }, item)
   }
 
   if (ARMOUR.has(cat)) {
@@ -270,15 +321,4 @@ export function headerCellFilters (model: HeaderModel | null): Set<StatFilter> {
  *  The chaos legend entry is a mod line, which stays in the mod list. */
 export function headerFilters (model: HeaderModel | null): Set<StatFilter> {
   return new Set([...headerCellFilters(model)].filter(isHeaderFilter))
-}
-
-// The order the header's numbers were picked in, so their rows open under it in that order.
-let pickCounter = 0
-const pickSeq = new WeakMap<StatFilter, number>()
-export function notePick (f: StatFilter) {
-  pickSeq.set(f, ++pickCounter)
-}
-/** 0 for a filter picked by default (it keeps the list's order), else its click's turn. */
-export function pickOrder (f: StatFilter): number {
-  return pickSeq.get(f) ?? 0
 }
