@@ -129,7 +129,7 @@
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
             <template v-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
-            <template v-if="store.pendingReload.value && !unsaved"> · {{ store.newInGame.value ? 'refresh the filter list in Options › Game, then press Reload now' : 'press Reload now to use it' }}</template>
+            <template v-if="store.pendingReload.value && !unsaved"> · {{ store.newInGame.value ? `${RELOAD_STEPS}, then press Reload now` : 'press Reload now to use it' }}</template>
           </template>
         </span>
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
@@ -198,6 +198,7 @@ import type { LootFilterStore } from './store'
 import { countOf } from './store'
 import { levelsOn, outputName } from './widget'
 import type { LootFilterWidget } from './widget'
+import { RELOAD_STEPS } from './new-file'
 import { OWN_RULE_TYPE, describeEdit, rehome, rehomeOptions } from './edits'
 import { livePriceMoves } from './economy'
 import type { RehomeOption } from './edits'
@@ -317,7 +318,7 @@ function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerActi
   if (failed) return { tone: 'warn', actions: [review], text: `${failed} change${failed > 1 ? 's need' : ' needs'} a new home in this filter version. See Changes.` }
   if (s.problems.value.length) return { tone: 'warn', actions: [review], text: 'The game would reject this filter as it is. See Changes for the rule to fix.' }
   if (s.gameFilter.value.loaded === false) {
-    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Save again; the syntax check will name the rule if one is broken.' }
+    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.' }
   }
   if (s.wrongFilterInGame.value) {
     return {
@@ -641,8 +642,8 @@ async function exportNoApp (level?: number) {
   const got = await props.store.exportNoApp(level)
   if (!got) return
   noAppDone.value = got
-  // The game lists a new filter file only after a refresh: Use it now would fail.
-  if (got.created) toast('Saved as a new filter file. To use it in game, press the refresh button by the item filter list in Options › Game, then pick it there.', { ms: 12000 })
+  // The game lists a new filter file only after its Reload: Use it now would fail.
+  if (got.created) toast(`Saved as a new filter file. To use it, ${RELOAD_STEPS}, then pick it there.`, { ms: 12000 })
   clearTimeout(noAppTimer)
   noAppTimer = setTimeout(() => { noAppDone.value = null }, 20000)
 }

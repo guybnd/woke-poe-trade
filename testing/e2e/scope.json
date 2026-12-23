@@ -410,6 +410,11 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/"
   ],
+  "loot-filter-new-file.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/web/woke/WokeOverlay.vue",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-noapp.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "renderer/src/web/woke/loot-filter/"
@@ -715,6 +720,16 @@
    "renderer/src/web/woke/net-worth/",
    "renderer/src/web/woke/personal.ts",
    "renderer/src/web/woke/switchboard/"
+   ],
+  "new-defaults.spec.ts": [
+   "main/src/shortcuts/",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/hotkey-defs.ts",
+   "renderer/src/web/woke/loot-filter/widget.ts",
+   "renderer/src/web/woke/runeshape/widget.ts",
+   "renderer/src/web/woke/settings/"
   ],
   "net-worth.spec.ts": [
    "main/src/woke/personal/",

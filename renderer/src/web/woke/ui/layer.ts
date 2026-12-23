@@ -137,7 +137,7 @@ export interface Toast {
   // note fits itself to the window once it knows its size (see ToastRow).
   x: number
   y: number
-  // A dock icon's top and bottom: the note stands above it if there's room,
+  // A dock icon's (or the icon row's) top and bottom: the note stands above it if there's room,
   // else hangs below it.
   beside?: { top: number, bottom: number }
   // Takes the mouse while it's over it, so Undo can be clicked in game.
@@ -156,6 +156,9 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
   const box = opts.anchor?.getBoundingClientRect()
   // A hidden panel has no size: its corner would put the note off screen.
   const r = box && box.width > 0 && box.height > 0 ? box : undefined
+  // At the bottom of the screen, a note stands above an icon row kept there.
+  const row = r || opts.center ? undefined : window.document?.querySelector('[data-dock-row]')?.getBoundingClientRect()
+  const over = row && row.height > 0 && row.bottom > window.innerHeight - 140 ? row : undefined
   const t: Toast = {
     id: nextId++,
     text,
@@ -163,7 +166,7 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
     clickOnly: opts.clickOnly,
     x: r ? r.left + r.width / 2 : window.innerWidth / 2,
     y: r ? r.bottom - 10 : opts.center ? Math.round(window.innerHeight * 0.3) : window.innerHeight - 80,
-    beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : undefined,
+    beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : over && { top: over.top, bottom: over.bottom },
     clickable: opts.dock === true && opts.undo != null
   }
   toasts.value = [...toasts.value.filter(o => Math.abs(o.y - t.y) > 4 || Math.abs(o.x - t.x) > 4), t]

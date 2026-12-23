@@ -85,9 +85,10 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   const pc = find('price-check')
   if (pc) {
     const off = !isModuleOn(config, 'apt-price-check')
+    out.push({ id: 'pc-locked', label: 'Price check', group: 'Price check', page: 'price-check', off, ...field(pc, 'hotkeyLocked') })
     out.push({
       id: 'pc',
-      label: 'Price check',
+      label: 'Price check (closes when the mouse moves away)',
       group: 'Price check',
       page: 'price-check',
       off,
@@ -95,7 +96,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
       ...field(pc, 'hotkey'),
       hold: { get: () => (pc.hotkeyHold as string) || 'Ctrl', set: (v) => { pc.hotkeyHold = v } }
     })
-    out.push({ id: 'pc-locked', label: 'Price check (stays open)', group: 'Price check', page: 'price-check', off, ...field(pc, 'hotkeyLocked') })
     out.push({ id: 'pc-pin', label: 'Price check: pin open / unpin', group: 'Price check', page: 'price-check', off, ...field(pc, 'wokePinKey') })
   }
   const ic = find('item-check')
@@ -224,4 +224,16 @@ export function hotkeyUses (fields: HotkeyField[]): Map<string, string[]> {
     map.set(norm, [...(map.get(norm) ?? []), f.label])
   }
   return map
+}
+
+// The tools right after the price check on the Hotkeys page (Guy, 2026-12-23).
+// One this game doesn't have, or that's switched off, keeps its place further down.
+const LIFTED = ['Toolkit', 'Craft', 'Loot filter editor', 'Expedition Solver']
+export function liftGroups<G extends { name: string, fields: HotkeyField[] }> (groups: G[]): G[] {
+  const up = LIFTED.flatMap(name => groups.filter(g => g.name === name && g.fields.some(f => !f.off)))
+  if (!up.length) return groups
+  const rest = groups.filter(g => !up.includes(g))
+  // Searching or with the price check out of the list: after what comes before it.
+  const at = rest.reduce((n, g, i) => ['Clashes', 'Overlay', 'Price check'].includes(g.name) ? i + 1 : n, 0)
+  return [...rest.slice(0, at), ...up, ...rest.slice(at)]
 }

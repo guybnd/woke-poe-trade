@@ -69,7 +69,7 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
   w.anchor = { pos: 'tr', x: 98, y: 30 }
   w.hotkey = null
   w.scanHotkey = READ_KEY
-  w.carryHotkey = 'Alt + G'
+  w.carryHotkey = 'Alt + U'
   w.resetHotkey = 'Ctrl + Alt + G'
   w.weights = {}
   w.carried = []

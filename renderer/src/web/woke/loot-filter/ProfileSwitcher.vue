@@ -112,10 +112,10 @@ async function swap (id: number) {
   } finally {
     switchingTo.value = null
   }
-  const game = props.store.pendingReload.value
+  const game = props.store.newInGame.value ? props.store.newFileHint() : props.store.pendingReload.value
     ? 'It loads in game once you\'re in town or your hideout.'
     : props.config.reloadViaChat && props.store.lastSaved.value != null ? 'The game is on it now.' : ''
-  toast(`Switched to ${current.value.name}. ${game}`.trim(), { anchor: anchor() })
+  toast(`Switched to ${current.value.name}. ${game.trim()}`.trim(), { anchor: anchor() })
 }
 
 async function commit () {

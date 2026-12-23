@@ -32,7 +32,7 @@ Your gear, gem links and gems by level, from your PoB folder. See what your next
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-gear"><img src="docs/public/f/pob-gear-1.webp" width="49%" alt="A build's gear tab with an item tooltip"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-costs"><img src="docs/public/f/pob-costs-1.webp" width="49%" alt="What each stage of a build costs, with its uniques"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#tree"><img src="docs/public/f/tree-1.webp" width="49%" alt="Passive tree panel with new points and respecs"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#build-fit"><img src="docs/public/f/build-fit-1.webp" width="49%" alt="Price check comparing a body armour to the build's"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-compare"><img src="docs/public/f/pob-compare-1.webp" width="49%" alt="Two builds side by side: damage, life, resistances and gear"></a>
 </p>
 
 ### Market
@@ -61,7 +61,7 @@ Small icons that open when they matter: trades, league mechanics, campaign, chal
 Make a map stash search from the mods you pick, and keep your saved strings a click away.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#map-regex"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#regex-library"><img src="docs/public/f/regex-library-1.webp" width="49%" alt="Regex library with saved stash searches"></a>
 </p>
 
