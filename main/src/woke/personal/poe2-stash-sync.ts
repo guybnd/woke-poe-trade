@@ -661,6 +661,9 @@ export class Poe2StashSync {
     let saved = false
     const startedAt = this.deps.now()
     let changedDone = false
+    // The listing ran to its end. A stop after it (reading priced items and
+    // stacks again) leaves nothing new unread.
+    let listingDone = false
     const searchUrl = `${POE_SITE}/api/trade2/search/poe2/${encodeURIComponent(league)}`
     const excluded = cleanExclusions(this.deps.exclude?.())
     const requests: Record<string, { searches: number, fetches: number }> = {}
@@ -689,7 +692,7 @@ export class Poe2StashSync {
       if (rootTotal != null && complete) cache.listed = rootTotal
       cache.readAt = this.deps.now()
       if (changedDone) cache.changedFrom = startedAt
-      cache.readOnce = !error && waiting() === 0 ? excluded : cache.readOnce ?? null
+      cache.readOnce = listingDone && waiting() === 0 ? excluded : cache.readOnce ?? null
       await queued(async () => { await writeAtomic(this.file(league), JSON.stringify(cache)) })
     }
     const wholeCategories = () => {
@@ -777,6 +780,7 @@ export class Poe2StashSync {
         for (const category of LIST_ORDER) if (!excluded.includes(category)) total += await visit(startBucket(category, excluded))
         rootTotal = complete ? total : null
       }
+      listingDone = true
       // Items read before that changed since the last sync (a stack spent or
       // added to keeps its id): a search for what the site indexed again
       // since then, in each category you have items in, read first.

@@ -373,6 +373,20 @@ describe('a sync', () => {
     expect(next).toMatchObject({ waiting: 0, error: null, readOnce: [] })
   })
 
+  it('a file from before the app kept that, over a stash whose every sync ends paused, still counts as read once', async () => {
+    // Priced items are read again every sync: 400 are 40 calls, over the 33
+    // the sync allows itself, so each one ends paused with nothing new unread.
+    const s = setup({ items: makeSite(400).items.map((i, n) => ({ ...i, sale: 'buyout', price: 1 + n % 50 })) })
+    await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    const file = path.join(s.dir, `${LEAGUE}.json`)
+    const { readOnce: _, ...old } = JSON.parse(fs.readFileSync(file, 'utf8'))
+    expect(old.items).toHaveLength(400)
+    fs.writeFileSync(file, JSON.stringify(old))
+    s.advance(AUTO_EVERY_MS)
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(r).toMatchObject({ waiting: 0, error: { kind: 'busy' }, readOnce: [] })
+  })
+
   it('stops when signed out', async () => {
     const out = setup(makeSite(5), { failAt: 1, status: 401 })
     const r = await out.sync.read(LEAGUE, ACCOUNT, 'manual')
