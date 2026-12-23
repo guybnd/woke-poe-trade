@@ -8,6 +8,7 @@ pub mod http;
 pub mod job;
 pub mod js;
 pub mod prices;
+pub mod related;
 pub mod table;
 pub mod trade;
 

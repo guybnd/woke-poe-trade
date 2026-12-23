@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use woke_core::{Game, GameData, parse};
+use woke_core::{Game, GameData, Namespace, parse};
 use woke_net::client::Clock;
 use woke_net::http::{Headers, Request, Response, Transport};
 use woke_net::prices::history::{ChartRange, History, Point as Reading};
@@ -19,6 +19,7 @@ use woke_net::{Client, ClientOptions};
 use woke_panel::bulk_table::{Ask, BulkTable};
 use woke_panel::ninja::{About, InstantCard, Kept, NinjaMark, NinjaVerdict, Span, stack_value};
 use woke_panel::rate_chip::{Fit, RateChip};
+use woke_panel::related::{CARD_GAP, Folds, Side as SideList};
 use woke_panel::{Kit, Market, Panel, Sources};
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
@@ -61,6 +62,38 @@ fn in_order(v: &Value) -> String {
         Value::Array(a) => format!("[{}]", a.iter().map(in_order).collect::<Vec<_>>().join(",")),
         _ => v.to_string(),
     }
+}
+
+/// Prices for what the side lists name, which the stand-in feed has too few of.
+fn add_rows(all: &mut Value) {
+    let rows: &[(&str, &str, Option<&str>, f64)] = &[
+        ("Fragment", "Sacrifice at Dawn", None, 2.4), ("Fragment", "Sacrifice at Noon", None, 3.1), ("Fragment", "Sacrifice at Dusk", None, 1.9), ("Fragment", "Timeless Karui Emblem", None, 5.),
+        ("Fragment", "Timeless Vaal Emblem", None, 9.), ("Fossil", "Pristine Fossil", None, 3.), ("Fossil", "Faceted Fossil", None, 160.), ("Fossil", "Bloodstained Fossil", None, 75.), ("Fossil", "Dense Fossil", None, 6.),
+        ("Scarab", "Ambush Scarab", None, 1.2), ("Scarab", "Ambush Scarab of Hidden Compartments", None, 0.4), ("Scarab", "Ambush Scarab of Potency", None, 2.),
+        ("UniqueAccessory", "Lost Unity", None, 700.), ("UniqueWeapon", "Atziri's Disfavour", None, 90.), ("DivinationCard", "The Fiend", None, 2100.), ("UniqueArmour", "Foulborn Kaom's Heart", None, 260.),
+        ("UniqueJewel", "Lethal Pride", None, 20.), ("UniqueJewel", "Brutal Restraint", None, 35.), ("UniqueJewel", "Glorious Vanity", None, 12.),
+        ("UniqueAccessory", "Impresence", Some("Cold, Onyx Amulet"), 14.), ("UniqueAccessory", "Impresence", Some("Physical, Onyx Amulet"), 9.), ("UniqueAccessory", "Impresence", Some("Lightning, Onyx Amulet"), 11.),
+        ("SkillGem", "Greater Multistrike Support", Some("1"), 140.), ("SkillGem", "Invention Support", Some("1"), 60.),
+    ];
+    for (kind, name, variant, chaos) in rows {
+        // As in the real feed, a row with no variant doesn't name one.
+        let mut line = json!({ "name": name, "chaos": chaos, "graph": [] });
+        if let Some(v) = variant { line["variant"] = json!(v) }
+        // Beside the feed's own rows of that kind, in place of one with the same name.
+        let at = ["currencyOverviews", "itemOverviews"].into_iter().find_map(|k| Some((k, all[k].as_array()?.iter().position(|b| b["type"] == *kind)?)));
+        match at {
+            Some((k, i)) => if let Some(lines) = all[k][i]["lines"].as_array_mut() {
+                lines.retain(|l| l["name"] != *name || l["variant"].as_str() != *variant);
+                lines.push(line);
+            },
+            None => if let Some(blocks) = all["itemOverviews"].as_array_mut() { blocks.push(json!({ "type": kind, "lines": [line] })) },
+        }
+    }
+}
+
+thread_local! {
+    /// The side lists of the picture being drawn, saved as text beside it.
+    static LISTS: std::cell::RefCell<Vec<Entity<SideList>>> = const { std::cell::RefCell::new(vec![]) };
 }
 
 /// Answers from testing/fixtures; anything else is a 404.
@@ -120,6 +153,7 @@ impl Saved {
                 };
                 *line = json!({ "name": name, "variant": base, "chaos": line["chaos"], "graph": graph });
             }
+            add_rows(&mut all);
             return Some(in_order(&all).into_bytes());
         }
         let kind = path.split("type=").nth(1)?.split('&').next()?;
@@ -174,11 +208,12 @@ impl Shop {
 
 /// The window's inside, or bare ground for what floats beside it.
 struct Stage { parts: Vec<Part>, inside: bool }
-enum Part { View(AnyView), Window(AnyView), Stack(About, f64), Text(String) }
+enum Part { Row(f32, Vec<AnyView>), View(AnyView), Window(AnyView), Stack(About, f64), Text(String) }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let parts: Vec<AnyElement> = self.parts.iter().map(|p| match p {
             Part::View(v) => v.clone().into_any_element(),
+            Part::Row(gap, of) => div().flex().items_start().h_full().gap(px(*gap)).children(of.iter().cloned()).into_any_element(),
             Part::Window(v) => div().w(px(woke_panel::WIDTH)).h_full().child(v.clone()).into_any_element(),
             Part::Stack(a, n) => stack_value(a, *n).unwrap_or_else(|| div().child("no stack line").into_any_element()),
             Part::Text(t) => div().num(XS).text_color(FAINT).my(px(6.)).children(t.lines().map(|l| div().child(l.to_string()))).into_any_element(),
@@ -189,6 +224,14 @@ impl Render for Stage {
         } else {
             ground.p(px(20.)).flex().flex_wrap().items_start().content_start().gap(px(24.)).children(parts)
         }
+    }
+}
+
+/// A panel in the window's own size.
+struct Boxed(Entity<Panel>);
+impl Render for Boxed {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().flex_none().w(px(woke_panel::WIDTH)).h_full().child(self.0.clone())
     }
 }
 
@@ -236,6 +279,10 @@ fn main() {
                 let file = out.join(format!("{}.png", shot.name));
                 img.save(&file).unwrap();
                 println!("{} {}x{}", file.display(), img.width(), img.height());
+                for (i, list) in LISTS.take().into_iter().enumerate() {
+                    let text = win.update(cx, |_, _, cx| list.read(cx).dump()).unwrap();
+                    std::fs::write(out.join(format!("{}-{i}.txt", shot.name)), text).unwrap();
+                }
             }
             cx.update(|cx| cx.quit());
         }).detach();
@@ -394,6 +441,73 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let panel = cx.new(|cx| Panel::new(kit, Check { item, presets }, league, cx).with_market(market).with_prices(sources, cx));
             panel.update(cx, |p, cx| { p.begin(cx); for s in steps { p.show(s, w, cx) } });
             (vec![Part::Window(panel.into())], false)
+        }));
+    }
+
+    // What stands beside the window and the instant card.
+    woke_panel::item_tip::set_data_root(one.public.clone());
+    let side = |about: About, kept: &Path, card: bool, cx: &mut App| {
+        let list = cx.new(|cx| SideList::new(about, Arc::new(Folds::open(&kept.join("none"))), card, cx));
+        LISTS.with_borrow_mut(|l| l.push(list.clone()));
+        list
+    };
+    // A fixture's name, or an item made from its name as a click on a related one makes it.
+    let made = |shop: &Shop, name: &str| {
+        let Some((ns, name)) = name.split_once("::") else { return shop.about(Site::Empty, &shop.item(name)) };
+        let about = shop.about(Site::Empty, "Item Class: Stackable Currency\r\nRarity: Currency\r\nDivine Orb");
+        let ns = [Namespace::Unique, Namespace::Item, Namespace::Gem].into_iter().find(|n| n.as_str() == ns).unwrap();
+        let info = shop.data.items_by_ref(ns, name).unwrap().remove(0);
+        let item = woke_net::related::made::make(&shop.data, &info, false, None).unwrap();
+        About { item: Arc::new(item), ..about }
+    };
+    // Whole windows with their list, as the overlay lays them: the list towards the screen's middle.
+    let windows: [(&'static str, bool, &'static str, bool); 9] = [
+        ("side-unique", false, "unique-kaoms-heart", false), ("side-foulborn", false, "unique-kaoms-heart-foulborn", true), ("side-beast", false, "beast-craicic-vassal", false),
+        ("side-beast-keep", false, "beast-wild-hellion-alpha-keep", false), ("side-timeless", false, "unique-brutal-restraint-330", false), ("side-version", false, "unique-impresence-fire", false),
+        ("side-base", false, "normal-glorious-plate", false), ("side-jewel", false, "rare-jewel-cobalt", false), ("side-poe2-exalted", true, "ITEM::Exalted Orb", false),
+    ];
+    for (name, poe2, item, right) in windows {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        add(name, (800., 900.), 2500, Box::new(move |_, cx| {
+            let about = made(&shop, item);
+            let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
+            let presets = create_presets(&about.data, &tables, &about.item, &Options::new(&about.league)).unwrap();
+            let kit = Arc::new(Kit::new(about.data.clone(), tables, &shop.public.join("data"), &kept.join("kit")));
+            let sources = Sources {
+                history: History::new(&about.market.client, &kept), unid: Arc::new(UnidPrices::new(&about.market.client, kept.join("none"), || {})), chances: about.chances.clone(), league_start: None,
+            };
+            let check = Check { item: about.item.clone(), presets };
+            let panel = cx.new(|cx| Panel::new(kit, check, about.league.clone(), cx).with_market(about.market.clone()).with_prices(sources, cx));
+            let window: AnyView = cx.new(|_| Boxed(panel)).into();
+            let list: AnyView = side(about, &kept, false, cx).into();
+            (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
+        }));
+    }
+    // The instant card with its lists.
+    for (name, poe2, item) in [("side-card-doctor", false, "card-the-doctor"), ("side-card-scarab", false, "scarab-ambush-containment-329"), ("side-card-gem", false, "GEM::Greater Multistrike Support"),
+        ("side-card-beast", false, "beast-black-morrigan"), ("side-card-poe2", true, "ITEM::Greater Exalted Orb")] {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        add(name, (960., 900.), 2500, Box::new(move |_, cx| {
+            let about = made(&shop, item);
+            let list = side(about.clone(), &kept, true, cx);
+            let card: AnyView = cx.new(|_| InstantCard::new(about, Span::Week, vec![])).into();
+            (vec![Part::Row(CARD_GAP, vec![card, list.into()])], false)
+        }));
+    }
+    // The lists alone: sets, recipes, drops, families, emblems.
+    let lone: [(&'static str, bool, f32, &[&'static str]); 5] = [
+        ("side-lists", false, 1000., &["fragment-sacrifice-at-dawn", "UNIQUE::The Will of Xoph", "UNIQUE::Lethal Pride"]),
+        ("side-lists-more", false, 1000., &["unique-headhunter", "gem-transfigured", "UNIQUE::Atziri's Disfavour"]),
+        ("side-lists-last", false, 1000., &["ITEM::Pristine Fossil", "unique-baleful-dominion", "unique-kaoms-heart-foulborn"]),
+        ("side-lists-poe2", true, 1000., &["ITEM::Exalted Orb", "ITEM::Body Rune", "UNIQUE::Headhunter"]),
+        // Too little room: the last groups fold.
+        ("side-folded", false, 440., &["fragment-sacrifice-at-dawn", "unique-headhunter", "unique-baleful-dominion"]),
+    ];
+    for (name, poe2, height, items) in lone {
+        let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
+        add(name, (960., height), 2500, Box::new(move |_, cx| {
+            let lists = items.iter().map(|i| side(made(&shop, i), &kept, false, cx).into()).collect();
+            (vec![Part::Row(20., lists)], false)
         }));
     }
 
