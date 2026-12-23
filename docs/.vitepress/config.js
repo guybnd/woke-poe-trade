@@ -6,11 +6,11 @@ import { NAME, TAGLINE, DESCRIPTION, REPO, RELEASES, DISCORD, BASE, SITE_URL } f
 const APP_VERSION = JSON.parse(readFileSync(new URL('../../main/package.json', import.meta.url), 'utf8')).version
 export default defineConfig({
   title: NAME,
-  // The landing page's sticky bars.
-  scrollOffset: 112,
+  // The landing page's sticky bar.
+  scrollOffset: 64,
   description: DESCRIPTION,
   base: BASE,
-  // Not MPA: the landing page's game picker and Strictness need Vue running in the browser.
+  // Not MPA: the landing page's game picker and headlines need Vue running in the browser.
   mpa: false,
   // The landing page reads the app's fonts and credits (renderer/).
   vite: {
