@@ -49,7 +49,7 @@
           </template>
         </div>
         <div v-if="!r.changes.length" :class="$style.line">{{ fallback(r) }}</div>
-        <div v-if="r.count > 1" class="w-faint text-xs" :class="$style.line">{{ r.count }} changes from {{ clock(r.firstTs) }} to {{ clock(r.ts) }}. Back to here goes to after the last one.</div>
+        <div v-if="r.count > 1" class="w-faint text-xs" :class="$style.line">{{ r.count }} changes from {{ formatTimeOfDay(r.firstTs) }} to {{ formatTimeOfDay(r.ts) }}. Back to here goes to after the last one.</div>
       </div>
     </template>
     <div v-if="!shown.length" class="w-faint text-sm" :class="$style.empty">{{ rows.length ? 'No changes on this tab yet.' : 'No changes yet. Each change you make shows here, with what it moved.' }}</div>
