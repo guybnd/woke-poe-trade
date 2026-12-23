@@ -157,6 +157,21 @@ describe.each(CASES.filter(c => ['map-bonuses.json', 'poe2/expedition-mods.json'
   })
 })
 
+// A save or a list waiting for the first read finds the ref filled after it.
+describe.each(CASES.filter(c => c.newer === 'now' && c.file !== 'runeshape-combinations.json' && c.file !== 'poe2/trials.json'))('$game $file', ({ game, open }) => {
+  it('a first read an update overtook is done only once the newer one is', async () => {
+    await useGame(game)
+    const { load, value } = await open()
+    const wait = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms) })
+    hold = wait(5)
+    const first = load() as Promise<unknown>
+    hold = wait(60)
+    newerData()
+    await first
+    expect(value!()).toBeTruthy()
+  })
+})
+
 describe('what a module gives instead of reading', () => {
   it('PoE 2 has no vault table, and PoE 1 no PoE 2 filter names', async () => {
     await useGame('poe2')
@@ -348,6 +363,29 @@ describe('readers that kept the old file when newer data arrived', () => {
     await vi.waitFor(() => { expect(ownTables.value).not.toBe(old) }, 5000)
     expect(ownTables.value!.guesses.get(name)).toBeCloseTo(price * 2, 5)
     expect(reads()).toEqual(['/data/poe2/day1-prices.json', '/new/poe2/day1-prices.json'])
+  })
+
+  it('PoE 2 day-one prices stay when the newer file fails to read, and it is tried again', async () => {
+    await useGame('poe2')
+    await (await import('@/assets/data')).init('en')
+    ;(await import('@/web/woke/loot-filter/loot-game')).lootGame.value = 'poe2'
+    const { loadOwnTables, ownTables } = await import('@/web/woke/loot-filter/own-lists')
+    await loadOwnTables()
+    const old = ownTables.value!
+    expect(old.guesses.size).toBeGreaterThan(50)
+    const own = globalThis.fetch
+    let broken = true
+    vi.stubGlobal('fetch', async (url: string) => {
+      const res = await own(url)
+      return broken && url === '/new/poe2/day1-prices.json' ? new Response('', { status: 500 }) : res
+    })
+    newerData()
+    await loadOwnTables()
+    expect(ownTables.value!.guesses.size).toBe(old.guesses.size)
+    broken = false
+    await vi.waitFor(async () => { await loadOwnTables(); expect(ownTables.value).not.toBe(old) }, 5000)
+    expect(ownTables.value!.guesses).toEqual(old.guesses)
+    expect(asked.filter(u => u === '/new/poe2/day1-prices.json')).toHaveLength(2)
   })
 
   it('PoE 1 loot filter lists come with the app: newer data reads nothing', async () => {

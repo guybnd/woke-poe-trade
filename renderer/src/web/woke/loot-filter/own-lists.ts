@@ -92,6 +92,10 @@ function loadOwnTables2 (): Promise<void> {
     const text = await import('@/assets/data/poe2/wiki').then(w => w.loadPoe2ItemText()).catch(() => null)
     // Newer data since: that read makes the tables.
     if (loading !== mine) return
+    // The prices didn't read: tried again next time, and the PoE 2 tables in
+    // use (typeOf: not PoE 1's) stay till then.
+    if (!day1) loading = null
+    if (!day1 && ownTables.value?.typeOf) return
     ownTables.value = l2.ownTables2(items, day1?.items ?? [], o, day1?.divineChaos ?? null, text ? name => text.gem(name) : undefined)
     // The item data wasn't in yet, or the gem lines didn't load (lineage
     // supports then go by their art alone): try again next time.

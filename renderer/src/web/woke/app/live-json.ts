@@ -4,7 +4,8 @@
 import { dataFileUrl, onSharedDataChange } from './live-data'
 
 export interface LiveJson<T> {
-  /** The file's data. The same promise for every caller until it's dropped. */
+  /** The file's data. The same promise for every caller until it's dropped;
+   *  overtaken by a newer read, it follows that one. */
   load: () => Promise<T>
   /** Drops what was read; a read still running no longer counts. */
   forget: () => void
@@ -48,9 +49,15 @@ export function liveJson<F, T = F> (file: string | (() => string), parse?: (data
       let job = jobs.get(name)
       if (!job) {
         const mine: Promise<T | null> = job = read(name)
-          .then(value => { if (jobs.get(name) === mine) use?.(value); return value })
+          .then(value => {
+            const now = jobs.get(name)
+            if (now === mine) use?.(value)
+            return now && now !== mine ? now : value
+          })
           .catch((e: unknown) => {
-            if (jobs.get(name) === mine) { jobs.delete(name); failed?.(e) }
+            const now = jobs.get(name)
+            if (now && now !== mine) return now
+            if (now) { jobs.delete(name); failed?.(e) }
             if (orNull) return null
             throw e
           })

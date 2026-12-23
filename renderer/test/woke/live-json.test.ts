@@ -68,7 +68,7 @@ describe('liveJson', () => {
     expect(requests).toHaveLength(2)
   })
 
-  it('newer data drops the read; one it overtook, done or failed, counts for nothing', async () => {
+  it('newer data drops the read; one it overtook, done or failed, follows the newest', async () => {
     const use = vi.fn()
     const failed = vi.fn()
     const changed = vi.fn()
@@ -85,11 +85,39 @@ describe('liveJson', () => {
     expect(await now).toBe('new')
     requests[0].answer('old')
     requests[1].answer('', 500)
-    expect(await old).toBe('old')
-    await expect(older).rejects.toThrow('500')
+    expect(await old).toBe('new')
+    expect(await older).toBe('new')
     expect(use.mock.calls).toEqual([['new']])
     expect(failed).not.toHaveBeenCalled()
     expect(file.load()).toBe(now)
+  })
+
+  it('an overtaken read waits for the newer one, and fails only if that does', async () => {
+    const seen: string[] = []
+    const file = liveJson<string>('a.json', undefined, { use: v => { seen.push(v) }, changed: was => { if (was) file.load().catch(() => {}) } })
+    const first = file.load().then(() => [...seen])
+    newerData()
+    requests[0].answer('old')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    requests[1].answer('new')
+    expect(await first).toEqual(['new'])
+    newerData()
+    const second = file.load()
+    newerData()
+    requests[2].answer('older')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    requests[3].answer('', 500)
+    await expect(second).rejects.toThrow('500')
+  })
+
+  it('overtaken with nobody asking again: its own data', async () => {
+    const use = vi.fn()
+    const file = liveJson<string>('a.json', undefined, { use })
+    const old = file.load()
+    newerData()
+    requests[0].answer('old')
+    expect(await old).toBe('old')
+    expect(use).not.toHaveBeenCalled()
   })
 
   it('a bundled file is kept through newer data, a read still running too', async () => {
