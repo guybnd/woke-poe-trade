@@ -11,7 +11,7 @@
           @keydown.enter.prevent="tree.finishEdit" @keydown.esc.prevent="tree.cancelEdit" @blur="tree.finishEdit">
       </div>
       <button v-else-if="row.kind === 'folder'" type="button" :class="[$style.folder, $style.row, mark(row.key), { [$style.nested]: row.depth > 0 }]" class="w-focusable" :style="rowStyle(row.depth)"
-        :data-row="row.key" :aria-expanded="row.open" :draggable="true">
+        :data-row="row.key" :aria-expanded="row.open" :draggable="true" :data-goto-spot="row.node.path === 'Levelling' ? 'levelling' : undefined">
         <i class="fas text-xs" :class="row.open ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <img v-if="folderIcon?.(row.node.path)" :src="folderIcon(row.node.path)!" class="w-game-icon" :class="$style.art" alt="">
         <span class="w-trunc">{{ row.node.name }}</span>

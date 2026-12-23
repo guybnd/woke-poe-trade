@@ -291,6 +291,7 @@ function save () {
     existing.name = label
     existing.category = category
     existing.url = url.value
+    delete existing.preset
   } else {
     widget.entries.push({ ...emptyEntry(widget.entries), name: label, url: url.value, category })
   }
