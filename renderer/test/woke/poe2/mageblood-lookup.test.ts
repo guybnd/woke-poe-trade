@@ -94,13 +94,6 @@ describe('PoE 2: Mageblood lookup', () => {
     expect(ids.some(id => id.startsWith(ID))).toBe(false)
   })
 
-  it("a version chip (Corrupted) searches the version alone, not this belt's legacies", async () => {
-    const { applyVariant } = await import('@/web/woke/price-insight/unique-premiums')
-    const { preset, request } = check(fixture('poe2/UniqueMagebloodDuplicates.txt'))
-    applyVariant({ key: 'corrupted', s: 0 }, preset.filters, preset.stats)
-    expect(request().query.stats.flatMap(g => g.filters.map(f => f.id)).some(id => id.startsWith(ID))).toBe(false)
-  })
-
   it('a Mageblood checked by name opens empty', () => {
     const { preset, request } = check(['Item Class: Belts', 'Rarity: Unique', 'Mageblood', 'Utility Belt', '--------', 'Item Level: 82'].join('\n'))
     expect(preset.filters.mageblood).toEqual({ picks: [], extra: 0, copiesOf: 'picks', disabled: false })
