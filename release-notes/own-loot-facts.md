@@ -1,0 +1,2 @@
+- Loot filter (PoE 1): stack sizes match the game again. A full stack of Chaos, Divine, Exalted, Vaal or Regal Orbs, catalysts or newer scarabs counts as 20, not 10, so small piles of cheap currency are judged by their real full stack.
+- Loot filter (PoE 1): Stygian Vises, Cord Belts and four quivers have their right drop levels.

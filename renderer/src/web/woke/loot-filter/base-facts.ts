@@ -1,6 +1,6 @@
 // Facts about gear bases the copied text doesn't show: [DropLevel, width, height].
-// From RePoE (MIT, https://repoe-fork.github.io/base_items.min.json); regenerate
-// when a league adds bases. Anything missing stays "unknown" in the matcher.
+// From the game's own files (scripts/build-base-facts.mjs): rerun when a league
+// adds bases. Anything missing stays "unknown" in the matcher.
 
 import { isPoe2Loot } from './loot-game'
 
@@ -209,7 +209,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Copper Tower Shield': [24, 2, 4],
   'Coral Amulet': [3, 1, 1],
   'Coral Ring': [4, 1, 1],
-  'Cord Belt': [1, 2, 1],
+  'Cord Belt': [75, 2, 1],
   'Coronal Leather': [49, 2, 3],
   'Coronal Maul': [69, 2, 4],
   'Corroded Blade': [3, 1, 4],
@@ -346,7 +346,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Fiend Dagger': [53, 1, 3],
   'Fingerless Silk Gloves': [70, 2, 2],
   'Fir Round Shield': [12, 2, 3],
-  'Fire Arrow Quiver': [22, 2, 3],
+  'Fire Arrow Quiver': [9, 2, 3],
   'Fishing Rod': [1, 1, 4],
   'Fishscale Gauntlets': [4, 2, 2],
   'Flame Hellion Talisman': [28, 1, 1],
@@ -672,7 +672,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Paua Ring': [5, 1, 1],
   'Pearlescent Amulet': [10, 1, 1],
   'Pecoraro': [62, 1, 4],
-  'Penetrating Arrow Quiver': [36, 2, 3],
+  'Penetrating Arrow Quiver': [25, 2, 3],
   'Penitent Mask': [75, 2, 2],
   'Penumbra Ring': [25, 1, 1],
   'Pernach': [64, 2, 3],
@@ -833,7 +833,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Serpentine Staff': [49, 2, 4],
   'Serpentscale Boots': [42, 2, 2],
   'Serpentscale Gauntlets': [43, 2, 2],
-  'Serrated Arrow Quiver': [5, 2, 3],
+  'Serrated Arrow Quiver': [4, 2, 3],
   'Serrated Foil': [46, 1, 4],
   'Shabby Jerkin': [2, 2, 3],
   'Shackled Boots': [34, 2, 2],
@@ -894,7 +894,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Spectral Sword': [32, 2, 4],
   'Spider Crab Talisman': [36, 1, 1],
   'Spidersilk Robe': [49, 2, 3],
-  'Spike-Point Arrow Quiver': [45, 2, 3],
+  'Spike-Point Arrow Quiver': [40, 2, 3],
   'Spiked Bundle': [5, 2, 2],
   'Spiked Club': [10, 1, 3],
   'Spiked Gloves': [70, 2, 2],
@@ -933,7 +933,7 @@ export const BASE_FACTS: Readonly<Record<string, readonly [number, number, numbe
   'Strapped Mitts': [16, 2, 2],
   'Studded Belt': [20, 2, 1],
   'Studded Round Shield': [20, 2, 3],
-  'Stygian Vise': [1, 2, 1],
+  'Stygian Vise': [75, 2, 1],
   'Subsuming Spirit Shield': [50, 2, 3],
   'Sulphur Flask': [27, 1, 2],
   'Sun Leather': [32, 2, 3],
