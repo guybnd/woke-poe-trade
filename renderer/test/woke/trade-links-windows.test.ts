@@ -64,9 +64,12 @@ async function setupOf (comp: unknown, props: Record<string, unknown>): Promise<
   await renderToString(createSSRApp({ render: () => h(bare as Component, props) }))
   return held
 }
-// The address as the browser reads it.
+// The address as the browser reads it. League and search are encoded once, whole.
 function read (link: string) {
   const url = new URL(link)
+  const [path, q] = link.split('?q=')
+  expect(path.endsWith('/' + encodeURIComponent(LEAGUE))).toBe(true)
+  expect(q).toBe(encodeURIComponent(decodeURIComponent(q)))
   return { at: url.origin + decodeURIComponent(url.pathname), body: JSON.parse(url.searchParams.get('q')!) }
 }
 
