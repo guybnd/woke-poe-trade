@@ -3,8 +3,11 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
-import { ALL_CATEGORIES, CURRENCY_TYPE, applyCurrency, categoryOf, currencyLook, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CStep, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, categoryOf } from '@/web/woke/loot-filter/loot-sections'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import type { CStep, CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { GemLine } from '@/web/woke/loot-filter/gem-classes'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { renameBases } from '@/web/woke/loot-filter/gem-bases'
@@ -216,7 +219,8 @@ describe('the Loot tab prices a unique base by its best unique', () => {
 
 describe('quiet mode and fewer beams reach the Loot and Equipment tabs', () => {
   it('drops sounds and beams below the kept tiers, Tink and Big keep theirs', async () => {
-    const { applyPresetChanges, normalizePresets, tierNumber: wokeTier } = await import('@/web/woke/loot-filter/presets')
+    const { applyPresetChanges, tierNumber: wokeTier } = await import('@/web/woke/loot-filter/preset-rules')
+    const { normalizePresets } = await import('@/web/woke/loot-filter/presets')
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(), (_g, base) => ({ chaos: base === 'Divine Orb' ? 160 : base === 'Chaos Orb' ? 1 : 0.2, thin: false }))
     const ours = () => doc.blocks.filter(b => b.type === CURRENCY_TYPE && b.visibility === 'Show' && /^s\d$/.test(b.tier ?? ''))
@@ -262,7 +266,7 @@ describe('one rank list for Base ranks and Equipment', () => {
 describe('Recipes and the presets the Loot tab covers', () => {
   const rare = (extra: Partial<ItemFacts>): ItemFacts => ({ name: 'x', baseType: 'Vaal Regalia', itemClass: 'Body Armours', rarity: 'Rare', itemLevel: 84, areaLevel: 83, influences: [], explicitModNames: [], identified: true, ...extra } as ItemFacts)
   it('shows 6-links, 6 sockets and 20% flasks at their steps in maps, and Off leaves them', async () => {
-    const { setRecipeStep } = await import('@/web/woke/loot-filter/currency-weights')
+    const { setRecipeStep } = await import('@/web/woke/loot-filter/loot-recipes')
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(c => setRecipeStep(c, 'rgb', 1)), lookup)
     const tier = (f: ItemFacts) => matchItem(doc, f).final?.block.tier
@@ -276,7 +280,7 @@ describe('Recipes and the presets the Loot tab covers', () => {
     expect(matchItem(off, gem('Fireball', 5, 20)).final?.block.comment ?? '').not.toContain('20% quality')
   })
   it('puts the recipes where NeverSink\'s own recipes are, below its valuable rules', async () => {
-    const { setRecipeStep } = await import('@/web/woke/loot-filter/currency-weights')
+    const { setRecipeStep } = await import('@/web/woke/loot-filter/loot-recipes')
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(c => setRecipeStep(c, 'rgb', 1)), lookup)
     const at = (re: RegExp) => doc.blocks.findIndex(b => re.test(b.comment))
@@ -290,7 +294,8 @@ describe('Recipes and the presets the Loot tab covers', () => {
   })
   it('turns maps-only covered presets off and keeps the rest for levelling', async () => {
     const { lootPresets, levellingOnly } = await import('@/web/woke/loot-filter/loot-presets')
-    const { normalizePresets, presetBlocks, PRESET_TYPE } = await import('@/web/woke/loot-filter/presets')
+    const { presetBlocks, PRESET_TYPE } = await import('@/web/woke/loot-filter/preset-rules')
+    const { normalizePresets } = await import('@/web/woke/loot-filter/presets')
     const p = normalizePresets({ cheapCurrency: { on: true, chaos: 1 }, lowMaps: { on: true, tier: 10 }, sixSockets: { on: true }, hideFlasks: { on: true } })
     const lp = lootPresets(p, true)
     expect(lp.cheapCurrency.on).toBe(false)
@@ -309,7 +314,7 @@ describe('Recipes and the presets the Loot tab covers', () => {
   it('carries the old preset settings over the first time', async () => {
     const { migrateLootPresets } = await import('@/web/woke/loot-filter/loot-presets')
     const { normalizePresets } = await import('@/web/woke/loot-filter/presets')
-    const { recipePicked } = await import('@/web/woke/loot-filter/currency-weights')
+    const { recipePicked } = await import('@/web/woke/loot-filter/loot-recipes')
     const p = normalizePresets({ cheapCurrency: { on: true, chaos: 2 }, lowMaps: { on: true, tier: 12 } })
     p.currency.on = true
     migrateLootPresets(p)
@@ -325,7 +330,7 @@ describe('Recipes and the presets the Loot tab covers', () => {
   it('keeps a line and maps tier you set, and carries over before the Loot tab opens', async () => {
     const { migratedPresets } = await import('@/web/woke/loot-filter/loot-presets')
     const { normalizePresets } = await import('@/web/woke/loot-filter/presets')
-    const { recipeStep } = await import('@/web/woke/loot-filter/currency-weights')
+    const { recipeStep } = await import('@/web/woke/loot-filter/loot-recipes')
     const p = normalizePresets({ cheapCurrency: { on: true, chaos: 2 }, lowMaps: { on: true, tier: 12 }, hideRgb: { on: true } })
     p.currency.on = true
     p.currency.line = 0.7

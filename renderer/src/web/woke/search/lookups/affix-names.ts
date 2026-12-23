@@ -9,9 +9,9 @@ import { ITEMS_ITERATOR, STATS_ITERATOR, STAT_BY_REF_V2, isPoe2Data } from '@/as
 import type { BaseType } from '@/assets/data/interfaces'
 import type { ItemCategory } from '@/parser/meta'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { ModPool } from '../../craft/pool'
 import type { CraftGame, CraftMod, CraftModFile } from '../../craft/pool'
-import { entriesByText, idsForItem, sharedAddIndex, statKey } from '../../price-insight/add-mod-search'
+import { buildAddIndex, entriesByText, idsForItem, statKey } from '../../price-insight/add-mod-search'
+import type { AddEntry } from '../../price-insight/add-mod-search'
 import { tierClassKey } from '../../ui/tooltip/mod-tiers'
 import { foldAccents } from '../search'
 import { gearData } from './gear-data'
@@ -37,9 +37,10 @@ export interface AffixSource {
   isName: (letters: string) => boolean
 }
 
-type Affix = Pick<CraftMod, 'name' | 'gen' | 'text'> & { tiers?: string }
-// A name's mod, and which tier it is on each list of mods that has it.
-interface Named { mod: CraftMod, kinds: Map<string, string> }
+type NamedMod = Pick<CraftMod, 'name' | 'gen' | 'text'>
+type Affix = NamedMod & { tiers?: string }
+// A name's mod, and which tier it is ("tier 1 of 8": [1, 8]) on each list of mods that has it.
+interface Named { mod: NamedMod, kinds: Map<string, readonly [tier: number, tiers: number]> }
 interface Tables { names: Map<string, Named[]>, nameKeys: string[], bases: Map<string, AffixBase>, baseKeys: string[] }
 
 const tables = new WeakMap<AffixSource, Tables>()
@@ -47,16 +48,25 @@ function tablesOf (src: AffixSource): Tables {
   let t = tables.get(src)
   if (t) return t
   const names = new Map<string, Named[]>()
-  for (const kind of Object.keys(src.file.classes)) {
-    for (const mod of new ModPool(src.game, kind, src.file).mods) {
-      if (!mod.name) continue
-      const key = bareName(mod.name)
-      const list = names.get(key) ?? []
-      const had = list.find(n => n.mod.text === mod.text && n.mod.gen === mod.gen && n.mod.name === mod.name)
-      const tier = `tier ${mod.tier} of ${mod.tiers}`
-      if (had) had.kinds.set(kind, tier)
-      else list.push({ mod, kinds: new Map([[kind, tier]]) })
-      names.set(key, list)
+  // The file's rows as they are (craft/pool.ts): a ModPool per class built
+  // every mod in full, essences too, and took a tenth of a second.
+  const { classes, texts, words } = src.file
+  const seen = new Map<number, Named>()
+  for (const kind of Object.keys(classes)) {
+    for (const row of classes[kind].mods) {
+      const [gen, , , text, name] = row
+      if (!words[name]) continue
+      const id = (text * words.length + name) * 2 + (gen === 1 ? 1 : 0)
+      let had = seen.get(id)
+      if (!had) {
+        had = { mod: { name: words[name], gen: gen === 1 ? 'prefix' : 'suffix', text: texts[text] }, kinds: new Map() }
+        seen.set(id, had)
+        const key = bareName(words[name])
+        const list = names.get(key)
+        if (list) list.push(had)
+        else names.set(key, [had])
+      }
+      had.kinds.set(kind, [row[6], row[7]])
     }
   }
   const bases = new Map(src.bases.map(b => [lettersOf(b.name), b]))
@@ -88,7 +98,7 @@ function modsNamed (t: Tables, typed: string, typos = true): Named[] {
 
 // The tier on the lists it's for; none when they number it differently.
 function affixOf (n: Named, kinds: ReadonlySet<string> | null): Affix {
-  const tiers = new Set([...n.kinds].filter(([k]) => !kinds || kinds.has(k)).map(([, t]) => t))
+  const tiers = new Set([...n.kinds].filter(([k]) => !kinds || kinds.has(k)).map(([, [tier, of]]) => `tier ${tier} of ${of}`))
   return { name: n.mod.name, gen: n.mod.gen, text: n.mod.text, ...tiers.size === 1 ? { tiers: [...tiers][0] } : {} }
 }
 
@@ -216,9 +226,27 @@ export function affixNamesLookup (source: () => AffixSource, urlOf: (q: Record<s
 }
 
 // ---- the app's data ----
+// The stat a mod line is, as "Add a mod"'s index of every stat has it. Only the
+// stats with the line's longest run of words are read: the whole index took a
+// third of a second at the first search.
+const lineStats = new Map<string, AddEntry | null>()
+let lineStatsFrom: unknown = null
+function statOfLine (line: string): AddEntry | null {
+  // A new function after a data reload.
+  if (lineStatsFrom !== STATS_ITERATOR) { lineStats.clear(); lineStatsFrom = STATS_ITERATOR }
+  const key = statKey(line)
+  let entry = lineStats.get(key)
+  if (entry === undefined) {
+    const words = line.split(/[^\p{L} ',%]+/u).reduce((a, b) => b.length > a.length ? b : a, '').trim()
+    entry = words ? entriesByText(buildAddIndex(STATS_ITERATOR(words))).get(key) ?? null : null
+    lineStats.set(key, entry)
+  }
+  return entry
+}
+
 /** A mod line's explicit trade ids on an item class, as "Add a mod" picks them. */
 export function lineTradeIds (line: string, cls?: ItemCategory): string[] {
-  const entry = entriesByText(sharedAddIndex(STATS_ITERATOR)).get(statKey(line))
+  const entry = statOfLine(line)
   if (!entry) return []
   const group = STAT_BY_REF_V2(entry.ref)
   if (cls) return idsForItem(entry, 'explicit', group, cls)
@@ -240,16 +268,28 @@ export function affixBases (file: CraftModFile, items: Iterable<BaseType>, kindO
 
 const poe1Kind = (b: BaseType) => tierClassKey(b.craftable!.category, b.armour ? { ar: b.armour.ar, ev: b.armour.ev, es: b.armour.es, wd: b.armour.ward } as never : undefined, b.refName)
 
-// Read at the first search that finds an affix, once.
-function nameTest (): (letters: string) => boolean {
-  let all: Set<string> | null = null
-  return (letters) => (all ??= new Set([...ITEMS_ITERATOR('"namespace":"')].flatMap(i => [lettersOf(i.name), lettersOf(i.refName)]))).has(letters)
+/** Whether letters are an item's whole name: reads the items that start with the
+ *  first of them, once per letter, not every item in the game. */
+export function nameTest (): (letters: string) => boolean {
+  const starting = new Map<string, Set<string>>()
+  return (letters) => {
+    const first = letters.charAt(0)
+    let names = starting.get(first)
+    if (!names) {
+      names = new Set()
+      for (const key of ['name', 'refName'] as const) {
+        for (const i of ITEMS_ITERATOR(`"${key}":"${first.toUpperCase()}`)) names.add(lettersOf(i[key]))
+      }
+      starting.set(first, names)
+    }
+    return names.has(letters)
+  }
 }
 
 let made: { file: CraftModFile, src: AffixSource } | null = null
 /** The source for the game's data, made once per data. */
 export function affixSource (game: CraftGame, file: CraftModFile, kinds: () => (b: BaseType) => string | null, idsOf: AffixSource['idsOf'] = lineTradeIds): AffixSource {
-  if (made?.file !== file) made = { file, src: { game, file, bases: affixBases(file, ITEMS_ITERATOR('"craftable"'), kinds()), idsOf, isName: nameTest() } }
+  if (made?.file !== file) made = { file, src: { game, file, bases: affixBases(file, ITEMS_ITERATOR('"namespace":"ITEM"', ['"craftable"']), kinds()), idsOf, isName: nameTest() } }
   return made.src
 }
 

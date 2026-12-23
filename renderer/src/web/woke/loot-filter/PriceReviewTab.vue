@@ -207,7 +207,7 @@ import { computed, h, onBeforeUnmount, reactive, ref, useCssModule, watch } from
 import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
-import { nowMinute } from '../ui/format'
+import { formatTimeOfDay, nowMinute } from '../ui/format'
 import { usePoeninja } from '@/web/background/Prices'
 import { saveConfigQuietly } from '@/web/Config'
 import type { LootFilterStore } from './store'
@@ -216,7 +216,8 @@ import { holdKey } from './step-hold'
 import type { PriceReview, ReviewAnswer, StepMove } from './step-hold'
 import { dayOf } from './move-log'
 import type { DayCount, LoggedMove } from './move-log'
-import { ALL_CATEGORIES, currencyFullLook } from './currency-weights'
+import { ALL_CATEGORIES } from './loot-sections'
+import { currencyFullLook } from './loot-looks'
 import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings } from './currency-settings'
 import type { FilterCondition } from './parse'
@@ -387,7 +388,7 @@ function dayLabel (day: string) {
   if (dayOf(new Date(y, mo - 1, d + 1).getTime()) === today) return 'Yesterday'
   return new Date(y, mo - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
-const timeText = (at: number) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const timeText = formatTimeOfDay
 const isOpen = (id: string) => folds[id] !== false
 const toggle = (id: string) => { folds[id] = !isOpen(id) }
 // Every row listed, folded or not: what the ticked count, Apply and a fold's
@@ -514,7 +515,7 @@ const logWeek = (m: LoggedMove) => { const item = lootItems.value.get(m.k); retu
 const weekUp = (w: readonly number[]) => w[w.length - 1] >= w[0]
 const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {
-  return new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  return `${new Date(at).toLocaleDateString('en-US', { weekday: 'short' })} ${formatTimeOfDay(at)}`
 }
 
 // A step as a small label in its real drop look at full strength, named by

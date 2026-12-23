@@ -2,7 +2,8 @@
 // PoE 1 showed "Precursor tablets", PoE 2 showed Replicas and Awakened gems.
 import { afterEach, describe, expect, it } from 'vitest'
 import { alwaysLists } from '@/web/woke/loot-filter/always-on'
-import { ALL_CATEGORIES, defaultCurrency, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame, sectionInGame } from '@/web/woke/loot-filter/loot-game'
 
 afterEach(() => { lootGame.value = 'poe1' })

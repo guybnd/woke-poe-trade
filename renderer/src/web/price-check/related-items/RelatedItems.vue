@@ -142,8 +142,13 @@ import { Host } from '@/web/background/IPC'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import { storedPref } from '@/web/woke/ui/stored-pref'
 
-const { findPriceByQuery, findPricesByName, autoCurrency, xchgRate } = usePoeninja()
-const { rewardOf: rewardOfPrice } = usePrice()
+// Asked for on each call, never as this file loads: the settings file loads every
+// window, so this one can come in before the prices are ready to be used.
+type Prices = ReturnType<typeof usePoeninja>
+const findPriceByQuery: Prices['findPriceByQuery'] = (...args) => usePoeninja().findPriceByQuery(...args)
+const findPricesByName: Prices['findPricesByName'] = (...args) => usePoeninja().findPricesByName(...args)
+const autoCurrency: Prices['autoCurrency'] = (...args) => usePoeninja().autoCurrency(...args)
+const rewardOfPrice: ReturnType<typeof usePrice>['rewardOf'] = (...args) => usePrice().rewardOf(...args)
 
 function findItemByQueryId (queryId: string): BaseType | undefined {
   const [ns, encodedName] = queryId.split('::')
@@ -481,7 +486,7 @@ function getBossDrops (item: ParsedItem) {
 
 // A row's price in chaos, for sorting: unpriced last.
 function chaosOfPrice (price?: CurrencyValue) {
-  return !price ? -1 : chaosOfValue(price, xchgRate.value)
+  return !price ? -1 : chaosOfValue(price, usePoeninja().xchgRate.value)
 }
 
 // woke: a keystone's tooltip, framed as the passive tree frames keystones.
@@ -674,7 +679,7 @@ function getItemPrices (queryId: string) {
 
     out.related.push(sideRow(dbItem, findPriceByQueryId(itemId), itemId === queryId, itemId))
   }
-  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, xchgRate.value)
+  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, usePoeninja().xchgRate.value)
   // A recipe group's items are what it makes, which the recipe list shows.
   for (const itemId of book().used.has(dropEntry) ? [] : realDrops(dropEntry)) {
     const dbItem = findItemByQueryId(itemId)
@@ -1081,7 +1086,8 @@ export default defineComponent({
 .fold:hover { filter: brightness(1.15); }
 .chev { flex: none; width: 10px; font-size: var(--w-fs-xs); color: var(--w-faint); transition: transform .12s; }
 .fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Uniques on Runemastered Knight Armour" wraps rather than losing the base. */
+.title { min-width: 0; overflow-wrap: anywhere; }
 .top { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
 .more { display: block; width: 100%; padding: 3px 12px 4px 48px; text-align: left; font-size: var(--w-fs-sm); color: var(--w-faint); cursor: pointer; }
 .more:hover { color: var(--w-fg); }

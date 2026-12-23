@@ -1,42 +1,20 @@
 <template>
-  <button
-    @click="updateInput"
-    :class="[$style['checkbox'], 'w-apt-choice', { on: modelValue === values[0] }]">
-    <i v-if="modelValue !== values[0]" class="far fa-square"></i>
-    <i v-else class="fas fa-check-square"></i>
+  <button class="w-apt-choice flex gap-x-1 items-baseline text-left" :class="{ on: checked }"
+    @click="emit('update:modelValue', checked ? values[1] : values[0])">
+    <i v-if="checked" class="fas fa-check-square"></i>
+    <i v-else class="far fa-square"></i>
     <slot />
   </button>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue'
+<script setup lang="ts">
+import { computed } from 'vue'
 
-export default defineComponent({
-  name: 'UiCheckbox',
-  emits: ['update:modelValue'],
-  props: {
-    modelValue: {},
-    values: {
-      type: Array,
-      default: [true, false]
-    }
-  },
-  setup (props, ctx) {
-    return {
-      updateInput () {
-        const [on, off] = props.values
-        ctx.emit('update:modelValue', (props.modelValue === on) ? off : on)
-      }
-    }
-  }
+const props = defineProps({
+  modelValue: { type: null, default: undefined },
+  /** What ticked and unticked stand for. */
+  values: { type: Array, default: () => [true, false] }
 })
+const emit = defineEmits<{ 'update:modelValue': [value: any] }>() // eslint-disable-line @typescript-eslint/no-explicit-any
+const checked = computed(() => props.modelValue === props.values[0])
 </script>
-
-<style lang="postcss" module>
-.checkbox {
-  display: flex;
-  @apply gap-x-1;
-  align-items: baseline;
-  text-align: left;
-}
-</style>

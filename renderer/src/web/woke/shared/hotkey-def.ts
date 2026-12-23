@@ -25,7 +25,7 @@ export interface HotkeyDef<W extends Widget = Widget> {
   action: (w: W) => ShortcutAction['action']
   keepModKeys?: true
   // Its name in Ctrl + Space, for one that can be run from there. Read by
-  // Ctrl + Space once it moves over (WidgetSearch.vue still keeps its own list).
+  // Ctrl + Space once it moves over (search/rows/commands.ts still keeps its own list).
   command?: string
   // It opens the tool's own window: the tab bar shows it on the tool's tab.
   opensWindow?: boolean

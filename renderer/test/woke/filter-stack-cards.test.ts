@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
-import { STACK_CARDS, STACK_SINGLES } from '@/web/woke/loot-filter/currency-weights'
+import { STACK_CARDS, STACK_SINGLES } from '@/web/woke/loot-filter/priced-rows'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { loadGameData } from '../helpers/game-data'

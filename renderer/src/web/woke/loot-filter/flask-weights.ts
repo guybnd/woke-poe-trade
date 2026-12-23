@@ -4,6 +4,7 @@
 // because 20% is worth crafting on, item level because 85+ rolls the top
 // mods. Tinctures score the same way (Guy 2026-11-28), on the same line.
 // Life and mana flasks are Loot's; levelling stays the levelling rules'.
+import { cond as c } from './filter-parts'
 import type { FilterBlock, FilterCondition, FilterDoc } from './parse'
 import { stepActions, stepOf } from './weights'
 import type { Step } from './weights'
@@ -119,8 +120,6 @@ export function flaskStep (w: Pick<WeightSettings, 'ranks' | 'flasks'>, base: st
   return stepOf(flaskWeight(w, base, quality, ilvl), line, flaskLoud(f, line))
 }
 
-const c = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) } as FilterCondition)
-
 // Quality bands (under 20, each % to 29, 30 and up) by item level (under 85,
 // 85 and up): one rule per band and step for the bases that land there; then
 // the rest hide. Maps only.
@@ -193,7 +192,7 @@ function block (tier: string, step: Step, conds: FilterCondition[], note: string
 }
 
 // Above everything NeverSink has, with the rare weights; only while they're on.
-// `classic`: the Loot palette is Classic (currency-weights.ts PALETTES).
+// `classic`: the Loot palette is Classic (loot-looks.ts PALETTES).
 export function applyFlasks (doc: FilterDoc, w: WeightSettings, classic = true, level = REF_LEVEL): FilterBlock[] {
   if (!w.on) return []
   const blocks = compileFlasks(w, classic, level)

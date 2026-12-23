@@ -11,13 +11,12 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { formatChaos } from '../ui/format'
 import { VARIABLE_ITEMS, useTradePrices } from './unid-prices'
-import { pickRow, divineRate, withoutRunicBases } from './price-row'
+import { pickRow, divineRate, itemChaos, withoutRunicBases } from './price-row'
 import { rewardPrice } from './reward-price'
 import type { RewardPrice } from './reward-price'
 import { categoryOfNs, heldPrice } from './price-trust'
 import { STACKED_DECK, cardChance, withDropRate } from './card-cap'
-import { lastWokePrices } from '../market/hook'
-import { feedDays } from '../market/parse'
+import { loadedDays } from '../market/parse'
 
 export { pickRow, divineRate }
 export type { PriceRowLike } from './price-row'
@@ -59,11 +58,10 @@ export function usePrice () {
     if (!row) return null
     // A price that looks fake (price-trust.ts) counts at the usual price, or
     // as none; `row` keeps poe.ninja's, for the tooltip's line about it.
-    const loaded = lastWokePrices()
-    let held = heldPrice(row.chaos, row.graph, loaded ? feedDays(loaded.chunks) : undefined, categoryOfNs(opts.ns))
+    let held = heldPrice(row.chaos, row.graph, loadedDays(), categoryOfNs(opts.ns))
     // A card priced far over what its drop rate allows (card-cap.ts).
     if (opts.ns === 'DIVINATION_CARD') {
-      held = withDropRate(row.chaos, held, cardChance(name), ninja.findPriceByQuery({ ns: 'ITEM', name: STACKED_DECK, variant: undefined })?.chaos ?? null)
+      held = withDropRate(row.chaos, held, cardChance(name), itemChaos(ninja, STACKED_DECK))
     }
     return { row, chaos: held ? held.chaos : row.chaos, held, unid: opts.ns === 'UNIQUE' ? unidOf(name) : null }
   }
@@ -77,8 +75,7 @@ export function usePrice () {
     // A rolled unique (Watcher's Eye) is priced unidentified, which a card's isn't.
     if (VARIABLE_ITEMS.has(name)) return null
     ninja.queuePricesFetch()
-    const loaded = lastWokePrices()
-    const days = loaded ? feedDays(loaded.chunks) : undefined
+    const days = loadedDays()
     // The plain row (findPricesByName only finds rows with a variant) and every variant.
     const plain = ninja.findPriceByQuery({ ns, name, variant: undefined })
     const rows: Array<{ variant?: string | null, chaos: number }> = []

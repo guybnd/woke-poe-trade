@@ -20,16 +20,8 @@ export interface ScarabFlipWidget extends Widget {
   lifeforcePerItem?: number
   // Your own drop weights, kept through updates to the measured ones.
   weights?: WeightOverrides
-  // Shows or clears the outlines on the open stash tab.
-  stashHotkey?: string | null
-  // Adds the whole stack's profit under each outline's per item figure. Off when unset.
-  stashTotals?: boolean
   // The buy list's order; profit each when unset.
   sort?: FlipSort
   // The Sell for tab's order; biggest gap first when unset.
   sellSort?: GapSort
-}
-
-export function stashHotkeyTarget (wmId: number): string {
-  return `woke-flips-stash:${wmId}`
 }

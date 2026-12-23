@@ -43,8 +43,11 @@ import type { Rect } from './shower'
 import { poeColour } from './colours'
 import { droppable } from './crafted2'
 import { onceFontIn } from './fonts-in'
-import { CSTEP_NAMES, catColour, currencyFullLook, faintLook, forcedHidden, offSteps, stacksFor, stepOfPile } from './currency-weights'
-import type { CStep, CurrencyItem, CurrencySettings } from './currency-weights'
+import { CSTEP_NAMES } from './currency-settings'
+import { catColour, currencyFullLook, faintLook } from './loot-looks'
+import { forcedHidden, offSteps, stacksFor, stepOfPile } from './loot-steps'
+import type { CStep, CurrencySettings } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
 
 const props = defineProps<{
   items: CurrencyItem[]

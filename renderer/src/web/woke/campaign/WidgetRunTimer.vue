@@ -22,9 +22,9 @@
       </template>
     </DockItem>
     <!-- Docked with the panel shut there is nothing to show: no empty framed box. -->
-    <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1" data-w-panel>
+    <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1">
       <!-- HUD strip: with the campaign tracker placed, its card has the run time. -->
-      <div v-if="!docked" data-widget-drag :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
+      <div v-if="!docked" data-widget-drag data-w-strip :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
         <template v-if="run">
           <span :class="$style.where" class="w-head-font w-accent w-trunc">
             {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
@@ -225,7 +225,6 @@ import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
-import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
 import { openMenu } from '../ui/layer'
@@ -237,8 +236,8 @@ import type { StepChange } from './step-bus'
 import { deleteTimelines, loadTimeline, rebuildFromLog, timelineMissing, timelineRecorder } from './run-timeline-store'
 import { backfillAway } from './run-timeline'
 import {
-  POE1_TIMELINE, adjustedStore, afkLine, applyAfk, hasAway, isApprox, leaveOutOf,
-  gameRestarted, LOG_OPENING, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
+  POE1_TIMELINE, adjustedStore, applyAfk, hasAway, isApprox, leaveOutOf,
+  gameRestarted, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
   runRules, timerStore, townElapsed
 } from './run-timer'
 import { CAMPAIGN_TYPE } from './widget'
@@ -560,7 +559,7 @@ function eventHolder (st: RunTimerStore) {
 }
 
 // Adds a line to the run's timeline, after the run timer applied it.
-function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: number | null) {
+function recordLine (ev: LogEvent | null, at: number, prevLevel: number | null) {
   const r = S.value.run
   if (!r || r.finished) return
   const runMs = runElapsed(r, at)
@@ -571,7 +570,7 @@ function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: n
     if (r.charName === ev.charName && r.level === ev.level && prevLevel !== ev.level) {
       recorder.record(r.id, { kind: 'level', level: ev.level }, runMs, at)
     }
-  } else if (!ev && r.charName && slainName(line) === r.charName) {
+  } else if (ev?.kind === 'death' && r.charName && ev.charName === r.charName) {
     recorder.record(r.id, { kind: 'death' }, runMs, at)
   }
 }
@@ -587,7 +586,7 @@ function applyLines (lines: LogLine[]) {
   for (const { ev, at, line } of lines) {
     const prevAt = lastAt
     lastAt = at
-    if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) {
+    if (ev?.kind === 'opening' && gameRestarted(st, prevAt)) {
       // The timeline's AFK ends with the game too.
       const r = st.run
       if (r) recorder.record(r.id, { kind: 'afk', on: false }, r.elapsedMs, at)
@@ -595,11 +594,10 @@ function applyLines (lines: LogLine[]) {
       continue
     }
     // AFK on and off: kept so the Splits tab can leave it out.
-    const afk = ev ? null : afkLine(line)
-    if (afk != null) {
-      if (applyAfk(st, afk, at)) changed = true
+    if (ev?.kind === 'afk') {
+      if (applyAfk(st, ev.on, at)) changed = true
       const r = st.run
-      if (r && !r.finished) recorder.record(r.id, { kind: 'afk', on: afk }, runElapsed(r, at), at)
+      if (r && !r.finished) recorder.record(r.id, { kind: 'afk', on: ev.on }, runElapsed(r, at), at)
       continue
     }
     const before = st.run
@@ -609,7 +607,7 @@ function applyLines (lines: LogLine[]) {
     if (ev ? rules.applyRunEvent(w, ev, at) : rules.applyBossSpeech(w, line, at)) changed = true
     // A run that just ended (Epilogue, or a new run replacing it) is written now.
     if (wasOpen && (st.run?.id !== prevId || st.run?.finished)) recorder.flush()
-    recordLine(ev, line, at, st.run?.id === prevId ? prevLevel : null)
+    recordLine(ev, at, st.run?.id === prevId ? prevLevel : null)
   }
   if (lines.length) st.lastLogAt = lines[lines.length - 1].at
   if (changed) {
@@ -674,7 +672,7 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
   text-transform: var(--w-caps-case);
   letter-spacing: 0.08em;
   color: var(--w-faint);
-  /* No face of its own: the HUD strip is small caps in every theme. */
+  /* No face of its own: the HUD strip is always small caps. */
 }
 .time { font-size: var(--w-fs-lg); }
 .hero {

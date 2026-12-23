@@ -10,7 +10,7 @@ import { rollDrops } from '@/web/woke/loot-filter/drops'
 import { STEP_QUOTA, realPile2, stepCounts, stepOf, stepPile } from '@/web/woke/loot-filter/step-pile'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { ShownDrop } from '@/web/woke/loot-filter/shower'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 
 const DOC = parseFilter(fs.readFileSync(path.join(FIXTURES, 'filters/neversink-sample.filter'), 'utf8'))
 

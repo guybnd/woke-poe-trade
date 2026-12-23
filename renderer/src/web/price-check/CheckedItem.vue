@@ -31,7 +31,6 @@
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
-      <template #build><woke-build-fit-chip :item="item" /></template>
       <woke-filter-verdict-chip :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
       <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
@@ -40,12 +39,6 @@
       <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
       <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
-      <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
-           copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <template v-if="item.rarity === 'Unique'" #versions>
-        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
-          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
-      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
@@ -162,8 +155,9 @@
 import { defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
 import { isWarmItem } from '@/web/price-check/warm-state'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
+import { failureReason } from '@/parser/Parser'
 import { uiTrace } from '../woke/app/ui-trace'
 import TradeListing from './trade/TradeListing.vue'
 import TradeLinks from './trade/TradeLinks.vue'
@@ -236,9 +230,6 @@ export default defineComponent({
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
-    // Loaded on the first check: out of startup (it brings the build model).
-    WokeBuildFitChip: lazyPart(() => import('@/web/woke/pob-builds/BuildFitChip.vue')),
-    WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
     WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
@@ -429,7 +420,7 @@ export default defineComponent({
     // woke: a rolled unique priced by name opens unidentified; a click on its
     // Unidentified chip (FilterName) swaps in an identified copy with its mods
     // and picker, another swaps back (price-insight/rolled-unique-swap.ts).
-    // Only the click: other code sets the chip too (a premium chip's variant).
+    // Only the click: other code can set the chip too.
     const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
     let swapHold = false
     provide('price-check-unid-clicked', () => {
@@ -470,7 +461,7 @@ export default defineComponent({
           presets.value = { active: 'filters.preset_exact', presets: [{ id: 'filters.preset_exact', filters, stats: [] }] }
         }
         const why = e instanceof Error ? e.message : String(e)
-        uiTrace(`price check: rows failed for ${item.info.refName}: ${why}`)
+        uiTrace(`price check: rows failed: ${failureReason(e)}`)
         emit('build-error', why)
       }
     }, { immediate: true })

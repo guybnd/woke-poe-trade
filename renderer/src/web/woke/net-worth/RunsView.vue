@@ -197,15 +197,17 @@ import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { AppConfig } from '@/web/Config'
 import { NET_WORTH_TYPE, runHotkeyOf } from './widget'
 import type { NetWorthWidget } from './widget'
-import { formatAmount, nowMinute, formatSigned, formatTimeOfDay } from '../ui/format'
+import { nowMinute, formatSigned, formatTimeOfDay } from '../ui/format'
 import { tipFor } from './tips'
 import type { TipIndex } from './tips'
 import type { SummaryDrop } from './run-summary'
 import { span } from './play-time'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import WBackLink from '../ui/WBackLink.vue'
-import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
+import { craftTime } from '../shared/per-hour'
+import { compareRows, countLabel, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
 import { kitPrice } from './run-kit'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
@@ -266,12 +268,11 @@ watch([summaryFor, () => doc.value.done], ([want]) => {
 watch(() => props.points.length, () => { if (shownRun.value && !shownRun.value.stoppedAt) refreshRunMaps(shownRun.value).catch(() => {}) })
 
 // ---------- numbers ----------
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : chaos
-const amount = (chaos: number) => { const d = toDiv(chaos); return Math.abs(d) >= 100 ? formatAmount(d) : d.toFixed(Math.abs(d) < 1 && props.divine ? 2 : 1) }
+const { div: amount } = useMoney(() => props.divine)
 // With its unit, for hover text.
 const amountU = (chaos: number) => `${amount(chaos)}${props.divine ? ' div' : 'c'}`
 const signed = (chaos: number) => formatSigned(chaos, amount)
-const tone = (n: number | null | undefined) => n == null || Math.abs(n) < 0.05 ? '' : n > 0 ? 'w-up' : 'w-down'
+const tone = (n: number | null | undefined) => moneyTone(n, '', 0.05)
 const clock = formatTimeOfDay
 const day = (ms: number) => new Date(ms).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(ms)
 // A clock time today, the day too for anything older.

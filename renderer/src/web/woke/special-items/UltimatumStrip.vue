@@ -38,6 +38,7 @@
 import { computed } from 'vue'
 import type { ParsedItem } from '@/parser'
 import { usePoeninja } from '@/web/background/Prices'
+import { cheapestRow } from '../shared/price-row'
 import WPrice from '../ui/WPrice.vue'
 import WPriceText from '../ui/WPriceText.vue'
 import { formatChaos, formatSigned } from '../ui/format'
@@ -54,9 +55,7 @@ const deal = computed(() => readUltimatum(props.item.rawText))
 // The cheapest of an item's poe.ninja rows (a unique has one per base or
 // link); currency and cards have one row and no variant.
 function cheapest (ns: PriceNs, name: string): number | null {
-  const rows = ninja.findPricesByName(ns, name)
-  if (rows.length) return Math.min(...rows.map(r => r.chaos))
-  return ninja.findPriceByQuery({ ns, name, variant: undefined })?.chaos ?? null
+  return (cheapestRow(ninja.findPricesByName(ns, name)) ?? ninja.findPriceByQuery({ ns, name, variant: undefined }))?.chaos ?? null
 }
 
 const unit = (part: DealPart) => unitPrice(part, cheapest)

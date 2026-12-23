@@ -3,7 +3,7 @@
 // the dock, and past 1000 over the item tooltip, menus and toasts (the pop-up
 // band is 1000-1002): a hovered row's tooltip opened behind its own window.
 // Numbers above the cap are renumbered from ZORDER_BASE up, in the same order:
-// over the full-screen markings (stash outlines, tree and atlas layers, z 40).
+// over the full-screen markings (tree and atlas layers, z 40).
 import type { Widget } from './widgets'
 
 export const ZORDER_CAP = 800

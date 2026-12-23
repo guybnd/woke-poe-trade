@@ -237,7 +237,22 @@ describe('reading PoE 1 volumes', () => {
     return { asked, get }
   }
 
+  it('a 429 late in a slow batch still pauses a full minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    resetVolumeCache()
+    const s = server({ Thread: 429 })
+    // Each category takes 40 s: the 429 comes two minutes in.
+    const r = await readVolumes('Keepers', T0, async (url) => { vi.setSystemTime(Date.now() + 40_000); return await s.get(url) })
+    expect(r.retryAt - T0).toBe(3 * 40_000 + 60_000)
+    const n = s.asked.length
+    expect((await readVolumes('Keepers', T0 + 3 * 40_000 + 59_000, s.get)).limited).toBe(true)
+    expect(s.asked.length).toBe(n)
+    resetVolumeCache()
+    vi.useRealTimers()
+  })
+
   it('stops the batch at a 429 and backs off, doubling', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
     resetVolumeCache()
     const s = server({ Thread: 429 })
     const r = await readVolumes('Keepers', T0, s.get)
@@ -255,6 +270,7 @@ describe('reading PoE 1 volumes', () => {
     const again = await readVolumes('Keepers', T0 + 60_000, s.get)
     expect(again.retryAt - (T0 + 60_000)).toBe(120_000)
     resetVolumeCache()
+    vi.useRealTimers()
   })
 
   it('keeps a full read 20 minutes, a partial one 2, and asks nothing in between', async () => {

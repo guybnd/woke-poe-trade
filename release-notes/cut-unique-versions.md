@@ -1,0 +1,1 @@
+- Price check: removed the row under a unique's name with prices for its 6-link, corrupted, Foil and Foulborn copies (extra sockets in PoE 2).

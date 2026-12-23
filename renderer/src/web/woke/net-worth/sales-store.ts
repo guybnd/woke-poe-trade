@@ -5,6 +5,7 @@ import { computed, shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'
+import { itemChaos } from '../shared/price-row'
 import { keptSales } from './pending-glance'
 import { ninjaPriceOf } from './prices'
 import { overCardCap } from './valuation'
@@ -66,8 +67,8 @@ export const rates = computed<Rates>(() => {
   // PoE 2's own tags as well (Chaos and Divine have theirs above).
   for (const [id, name] of Object.entries(saleCurrencyNames())) {
     if (id === 'chaos' || id === 'divine') continue
-    const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
-    if (found && found.chaos > 0) r[id] = found.chaos
+    const chaos = itemChaos(ninja, name)
+    if (chaos != null && chaos > 0) r[id] = chaos
   }
   return r
 })

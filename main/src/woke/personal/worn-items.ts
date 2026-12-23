@@ -1,45 +1,13 @@
-// What your character wears right now, from character-window/get-items with
-// your pathofexile.com login, as PoB-shaped items so the price check compares
-// against them the way it compares against a PoB set. Only the stash reader
-// (personal) turns this on. One call per character at most every CACHE_MS.
+// An item from pathofexile.com's character window (character-sync.ts), as a
+// PoB-shaped item, so it reads like one from a build.
 import type { PobItem, PobModKind, PobRarity } from '../pob-parse'
-import { RateLimiter } from './rate-limit'
-import { POE_SITE, isSignedOut } from './stash-reader'
-import type { Fetcher, HttpReply } from './stash-reader'
 
-// The game's equipment slots, in PoB's names. Flasks, jewels and the
-// second weapon set don't take part in the compare.
-const SLOTS: Record<string, string> = {
-  Helm: 'Helmet',
-  BodyArmour: 'Body Armour',
-  Gloves: 'Gloves',
-  Boots: 'Boots',
-  Belt: 'Belt',
-  Amulet: 'Amulet',
-  Ring: 'Ring 1',
-  Ring2: 'Ring 2',
-  Ring3: 'Ring 3',
-  Weapon: 'Weapon 1',
-  Offhand: 'Weapon 2'
-}
-
-// 10: supporter foil uniques. A frame we don't know still counts as a unique,
-// so the slot isn't taken for empty.
+// 10: supporter foil uniques. A frame we don't know counts as a unique.
 const RARITY: Record<number, PobRarity> = { 0: 'NORMAL', 1: 'MAGIC', 2: 'RARE', 3: 'UNIQUE', 9: 'RELIC', 10: 'UNIQUE' }
 
 const INFLUENCE: Record<string, string> = {
   shaper: 'Shaper', elder: 'Elder', crusader: 'Crusader', redeemer: 'Redeemer', hunter: 'Hunter', warlord: 'Warlord'
 }
-
-export interface WornSlot { slot: string, item: PobItem }
-
-export interface WornGear {
-  character: string
-  readAt: number
-  slots: WornSlot[]
-}
-
-export type WornReply = WornGear | { error: string }
 
 type Raw = Record<string, unknown>
 
@@ -182,45 +150,13 @@ export function wornItem (raw: Raw): PobItem {
   return item
 }
 
-// The worn gear in a get-items reply; null when it isn't one.
-export function parseWornItems (body: string): WornSlot[] | null {
-  let json: Raw
-  try {
-    json = JSON.parse(body) as Raw
-  } catch {
-    return null
-  }
-  if (!json || !Array.isArray(json.items)) return null
-  const out: WornSlot[] = []
-  for (const raw of json.items as Raw[]) {
-    const slot = SLOTS[str(raw?.inventoryId)]
-    if (!slot) continue
-    out.push({ slot, item: wornItem(raw) })
-  }
-  return out
-}
-
-// Gear is read again after a minute; the character list (to know which one
-// you play) after five. A failed read is not tried again for a minute.
-export const CACHE_MS = 60_000
-export const CHARS_MS = 5 * 60_000
-export const RETRY_MS = 60_000
-
-// Longest wait between two calls of one read.
-const MAX_WAIT_MS = 5_000
-
 export const SIGNED_OUT = 'Signed out of pathofexile.com.'
 
 // Which character to read, from a get-characters reply: the one the site
 // marks as last played; else the game log's name if it is yours; else your
-// highest level one in the league the app is set to, else in any league.
-// null: the reply isn't a character list.
-export function pickCharacter (body: string, hint: string, league: string | null): string | null {
-  const c = characterEntry(body, hint, league)
-  return c ? c.name as string : null
-}
-
-// The same pick, as the site's whole entry (league, class, level).
+// highest level one in the league the app is set to, else in any league. The
+// site's whole entry (league, class, level); null: the reply isn't a
+// character list.
 export function characterEntry (body: string, hint: string, league: string | null): Raw | null {
   let json: unknown
   try {
@@ -238,90 +174,4 @@ export function characterEntry (body: string, hint: string, league: string | nul
   const level = (c: Raw) => typeof c.level === 'number' ? c.level : 0
   const best = (cs: Raw[]) => cs.slice().sort((x, y) => level(y) - level(x))[0] as Raw | undefined
   return best(list.filter(c => league != null && c.league === league)) ?? best(list) ?? null
-}
-
-interface Deps {
-  fetch: Fetcher
-  now: () => number
-  sleep?: (ms: number) => Promise<void>
-  account: () => string | null
-  // The league the app is set to, to pick a character when the site doesn't say.
-  league?: () => string | null
-  log?: (line: string) => void
-  // A redirect, 401 or 403: the login has expired.
-  signedOut: () => void
-}
-
-class Refused extends Error {}
-
-export class WornReader {
-  private limiter = new RateLimiter()
-  private gear: (WornGear & { account: string }) | null = null
-  private chars: { account: string, hint: string, at: number, name: string | null } | null = null
-  private failed: { key: string, at: number, error: string } | null = null
-  private running: Promise<WornReply> | null = null
-
-  constructor (private deps: Deps) {}
-
-  // hint: the character the game log last named, for when the site doesn't say.
-  read (hint: string): Promise<WornReply> {
-    if (this.running) return this.running
-    const run = this.run(hint).finally(() => { this.running = null })
-    this.running = run
-    return run
-  }
-
-  private async run (hint: string): Promise<WornReply> {
-    const account = this.deps.account()
-    if (!account) return { error: SIGNED_OUT }
-    const now = this.deps.now()
-    const key = `${account}\n${hint}`
-    if (this.failed?.key === key && now - this.failed.at < RETRY_MS) return { error: this.failed.error }
-    try {
-      let chars = this.chars
-      if (!chars || chars.account !== account || chars.hint !== hint || now - chars.at > CHARS_MS) {
-        const q = new URLSearchParams({ accountName: account, realm: 'pc' })
-        const r = await this.get(`${POE_SITE}/character-window/get-characters?${q.toString()}`)
-        const name = pickCharacter(r.body, hint, this.deps.league?.() ?? null)
-        if (!name) this.deps.log?.(`warn [worn-items] no character in the get-characters reply: ${r.body.slice(0, 200)}`)
-        chars = { account, hint, at: this.deps.now(), name }
-        this.chars = chars
-      }
-      const character = chars.name ?? hint
-      if (!character) throw new Refused("pathofexile.com didn't list your characters.")
-      const g = this.gear
-      if (g && g.account === account && g.character === character && this.deps.now() - g.readAt < CACHE_MS) {
-        return { character: g.character, readAt: g.readAt, slots: g.slots }
-      }
-      const q = new URLSearchParams({ accountName: account, character, realm: 'pc' })
-      const reply = await this.get(`${POE_SITE}/character-window/get-items?${q.toString()}`)
-      const slots = parseWornItems(reply.body)
-      if (!slots) throw new Refused(`Couldn't read ${character}'s gear.`)
-      const gear = { character, readAt: this.deps.now(), slots }
-      this.gear = { ...gear, account }
-      this.failed = null
-      return gear
-    } catch (e) {
-      const error = e instanceof Error ? e.message : String(e)
-      this.failed = { key, at: this.deps.now(), error }
-      return { error }
-    }
-  }
-
-  // Waits a moment between its own calls, never longer: the price check
-  // shows PoB meanwhile.
-  private async get (url: string): Promise<HttpReply> {
-    const wait = this.limiter.delay(this.deps.now())
-    if (wait > MAX_WAIT_MS) throw new Refused('Too many gear reads; trying again soon.')
-    if (wait > 0) await (this.deps.sleep ?? (async (ms) => { await new Promise(resolve => setTimeout(resolve, ms)) }))(wait)
-    this.limiter.record(this.deps.now())
-    const reply = await this.deps.fetch(url)
-    this.limiter.update(reply.status, reply.headers, this.deps.now())
-    if (isSignedOut(reply)) {
-      this.deps.signedOut()
-      throw new Refused(SIGNED_OUT)
-    }
-    if (reply.status !== 200) throw new Refused(`pathofexile.com answered ${reply.status}.`)
-    return reply
-  }
 }

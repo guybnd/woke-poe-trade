@@ -1,1 +1,0 @@
-- Map check (Alt+M): if you go back to the game before it has loaded, it stays closed. It used to open over the game and hide the dock's icons.

@@ -235,9 +235,8 @@ export class DeathTracker {
       }
       return
     }
-    if (ev) return
-    const slain = slainName(line)
-    if (slain) {
+    if (ev?.kind === 'death') {
+      const slain = ev.charName
       if (!this.areaId) return
       // Your own skills speak too, under your name.
       const heard = this.voices.findLast(v => v.name !== slain && at - v.at <= VOICE_WINDOW_MS)
@@ -256,6 +255,7 @@ export class DeathTracker {
       })
       return
     }
+    if (ev) return
     const speaker = VOICE_LINE_RE.test(line) ? speakerOf(line) : null
     if (speaker) this.voices = [...this.voices.slice(-5), { name: speaker, at }]
   }

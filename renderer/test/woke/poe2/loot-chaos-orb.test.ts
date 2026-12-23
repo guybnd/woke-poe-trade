@@ -5,7 +5,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { lootGame, lootDivine, lootUnitChaos } from '@/web/woke/loot-filter/loot-game'
 import { POE2_LOOT } from '@/web/woke/loot-filter/loot-numbers2'
-import { defaultCurrency, divReset, rulerSmallMult, scaled, slotMult, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { divReset } from '@/web/woke/loot-filter/currency-migrate'
+import { rulerSmallMult, scaled, slotMult } from '@/web/woke/loot-filter/loot-strictness'
+import { stepStarts } from '@/web/woke/loot-filter/loot-steps'
 import { basePrice } from '@/web/woke/loot-filter/economy'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { fullStack } from '@/web/woke/loot-filter/stack-sizes'
@@ -52,7 +55,8 @@ describe('PoE 2 Loot tab in chaos', () => {
   it('Verisium stacks to 1000 in PoE 2, so its steps reach big piles', () => {
     lootGame.value = 'poe2'
     expect(fullStack('Verisium')).toBe(1000)
-    expect(fullStack('Exalted Orb')).toBe(10)
+    // The two games' sizes differ, so PoE 2 never reads PoE 1's.
+    expect(['Exalted Orb', 'Divine Orb', 'Omen of Refreshment', 'Greater Chaos Orb', 'Orb of Chance'].map(fullStack)).toEqual([20, 10, 10, 20, 10])
     lootGame.value = 'poe1'
     expect(fullStack('Verisium')).toBe(10)
   })

@@ -1,6 +1,6 @@
 // The stash reader for players: its row is in Settings for everyone, it asks
 // before turning back on, and comes and goes at runtime without a restart. The
-// experimental rows (the AI link) stay hidden until Economy is clicked 5 times.
+// experimental row stays hidden until Economy is clicked 5 times.
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'

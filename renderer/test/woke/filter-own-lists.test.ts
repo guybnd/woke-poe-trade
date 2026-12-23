@@ -4,7 +4,7 @@
 // it in; no prices keeps NeverSink's lists; a guess comes from last league.
 import { describe, expect, it } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { currencyItems } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
 import * as rules from '@/web/woke/loot-filter/own-rules'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { readLists } from '@/web/woke/loot-filter/own-lists'

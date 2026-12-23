@@ -1,7 +1,7 @@
 <template>
   <Widget :config="config" move-handles="corners" :inline-edit="false">
     <!-- The best flip on hover, so a quick check doesn't open the panel. -->
-    <DockItem :menu="dockMenu" id="scarab-flip" title="Flips" :show="dockShow" :wm-id="config.wmId" :game-click="poe2 ? undefined : runOutlines">
+    <DockItem :menu="dockMenu" id="scarab-flip" title="Flips" :show="dockShow" :wm-id="config.wmId">
       <template #card>
         <div v-if="best" class="flex flex-col gap-0.5" style="padding: 2px var(--w-pad) 6px;">
           <span class="w-num">Best supply: <span v-item-tip="{ name: best.item, type: best.family.ninjaType }">{{ shortName(best.name) }}</span></span>
@@ -9,7 +9,6 @@
         </div>
         <div v-else-if="poe2" class="w-dim" style="padding: 2px var(--w-pad) 6px;">Sell for: divines or {{ unitWord(sellSmall) }}, per currency</div>
         <div v-else class="w-dim" style="padding: 2px var(--w-pad) 6px;">Nothing worth flipping right now</div>
-        <div v-if="clickHint" class="w-dim flex items-center gap-1" style="padding: 0 var(--w-pad) 6px;"><span aria-hidden="true" v-html="CLICK_GLYPH" />Outline the open stash tab</div>
       </template>
     </DockItem>
     <WPanel :title="config.wmTitle || 'Flips'" :icon="panelIcon" :updated="snapshot?.ts ?? null" :fresh-min="40" :stale-min="180" width="34rem">
@@ -242,11 +241,10 @@ export default { widget: widgetScarabFlipSpec }
 
 <script setup lang="ts">
 import { popupAnchor } from '../ui/window-anchor'
-import { computed, defineComponent, h, inject, onUnmounted, shallowRef, watch, withDirectives } from 'vue'
+import { computed, defineComponent, h, inject, shallowRef, watch, withDirectives } from 'vue'
 import type { PropType } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { Host, MainProcess } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WInfo, WPanel, WTabs, WSegmented, WPrice, WPriceText, WEmpty, WSkeleton, toast, vItemTip } from '../ui'
 import WStatStrip from '../ui/WStatStrip.vue'
@@ -256,7 +254,6 @@ import NoteChips from './NoteChips.vue'
 import type { FlipNote } from './NoteChips.vue'
 import SupplyBars from './SupplyBars.vue'
 import { sellGapKey, sellGapState } from './sell-for-read'
-import { MOUSE_GLYPHS } from '../ui/mouse-glyph'
 import { openItemMenu } from '../ui/tooltip/item-menu'
 import WSortHead from '../ui/WSortHead.vue'
 import { copyText } from '../ui/copy'
@@ -268,18 +265,15 @@ import { latestSnapshots } from '../market/db'
 import { countedSnapshot } from '../market/parse'
 import type { Snapshot } from '../market/types'
 import DockItem from '../dock/DockItem.vue'
-import { dockConfig, dockIconEl, openSettingsPage } from '../dock/dock'
+import { dockIconEl, openSettingsPage } from '../dock/dock'
 import type { DockMenuAction } from '../dock/dock'
 import { useZone } from '../shared/zone'
-import { DEFAULT_FLIP_SORT, JACKPOT_CHAOS, SUPPLY_HIGH, SUPPLY_MEDIUM, buyList, firstSortDir, isTraded, flipOdds, parseExchange, rareCheapList, sortFlips, supplyLevel } from './calc'
+import { DEFAULT_FLIP_SORT, JACKPOT_CHAOS, SUPPLY_HIGH, SUPPLY_MEDIUM, buyList, firstSortDir, flipOdds, parseExchange, rareCheapList, sortFlips, supplyLevel } from './calc'
 import type { FlipRow, FlipSortKey, UpgradeRow, WeightSource } from './calc'
 import { DEFAULT_LIFEFORCE_PER_ITEM, FAMILIES, RANGE_NOTE, bestFlip, knownFamily, parseLifeforce, priceFlip, pricedFamilies, shortName, shownFamily, unpricedShare } from './families'
 import type { Exchanges, FlipMethodId } from './families'
-import { stashHotkeyTarget } from './widget'
 import type { ScarabFlipWidget } from './widget'
-import { hostRequest } from '../shared/host'
-import { buildMarks, clearStashMarks, justCleared, stashClearCount, stashMarks } from './stash-marks'
-import type { StashRead } from './stash-marks'
+import { ninjaGet, overviewUrl } from '../shared/ninja-overview'
 import { tattooProfitEach, tribeIconItem } from './tattoos'
 import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
@@ -374,8 +368,7 @@ function loadExchanges (id: string) {
 }
 
 async function fetchExchange (id: string, type: string) {
-  const response = await Host.proxy(`poe.ninja/poe1/api/economy/exchange/current/overview?league=${encodeURIComponent(id)}&type=${type}`)
-  return response.ok ? parseExchange(await response.json()) : null
+  return parseExchange(await ninjaGet(overviewUrl('exchange', id, type)))
 }
 watch([league, collector.revision], load, { immediate: true })
 
@@ -681,85 +674,6 @@ const FlipName = defineComponent({
     }
   }
 })
-
-const CLICK_GLYPH = MOUSE_GLYPHS.click
-// The shortcut and the icon click: outlines on the open stash tab, or clears them.
-const clickHint = computed(() => !poe2 && Host.isElectron && !wm.active.value && dockConfig().hoverOpens !== false)
-
-function stashNote (text: string) {
-  toast(text, { anchor: dockIconEl('scarab-flip'), dock: true, ms: 2500 })
-}
-
-let readingStash = false
-
-async function toggleOutlines () {
-  if (readingStash || justCleared()) return
-  if (stashMarks.value.length) { clearStashMarks(); return }
-  // Held here, as a league change during the read clears it.
-  const prices = snapshot.value
-  if (!prices) { stashNote('No prices yet, so nothing to outline'); return }
-  const clearsBefore = stashClearCount()
-  readingStash = true
-  let read: StashRead
-  try {
-    read = await (hostRequest('stash-read', null) as Promise<StashRead>)
-  } finally {
-    readingStash = false
-  }
-  if (!read.found) {
-    stashNote("Can't read this tab. Outlines work on Delirium, Delve, Essence and Blight tabs, mouse off them, in a game window 1080p or taller.")
-    hostRequest('stash-watch-stop', null).catch(() => {})
-    return
-  }
-  // The old Scarab tab still reads, but scarabs left the game in 3.30.
-  const tabFamily = knownFamily(read.family)
-  if (!tabFamily) {
-    stashNote('Scarabs left the game in 3.30, so there is nothing to outline here')
-    hostRequest('stash-watch-stop', null).catch(() => {})
-    return
-  }
-  // The method the panel has picked for this family, and the same advice as the
-  // panel: no untraded prices, and hold rare and cheap ones.
-  const picked = props.config.methods?.[tabFamily.id]
-  const tabMethod = tabFamily.methods.find(m => m.id === picked) ?? tabFamily.methods[0]
-  const priced = priceFlip(tabFamily, tabMethod, prices.items, exchanges.value, options.value, lifeforcePerItem.value, props.config.weights)
-  if (priced?.kind !== 'pool' && priced?.kind !== 'upgrade') {
-    hostRequest('stash-watch-stop', null).catch(() => {})
-    stashNote(priced?.kind === 'range'
-      ? `No measured odds for ${tabFamily.noun}s, so nothing to outline`
-      : priced?.kind === 'no-cost'
-        ? `No ${tabMethod.lifeforce ?? ''} lifeforce price yet, so nothing to outline`
-        : `No ${tabFamily.noun} prices yet, so nothing to outline`)
-    return
-  }
-  const profits = new Map<string, number>()
-  if (priced.kind === 'pool') {
-    for (const r of priced.model.rows) {
-      if (!r.rareCheap && (!props.config.hideUntraded || isTraded(r))) profits.set(r.name, r.profitEach)
-    }
-  } else {
-    for (const r of priced.rows) {
-      if (!props.config.hideUntraded || isTraded(r)) profits.set(r.from, r.profitEach)
-    }
-  }
-  const marks = buildMarks(read.slots, profits, props.config.stashTotals === true ? tabMethod.inputs : 0)
-  // A zone change or the like while reading: these would have no click watcher.
-  if (!marks.length || clearsBefore !== stashClearCount()) {
-    hostRequest('stash-watch-stop', null).catch(() => {})
-    if (!marks.length) stashNote('Nothing here is worth flipping right now')
-    return
-  }
-  stashMarks.value = marks
-}
-
-function runOutlines () {
-  toggleOutlines().catch(() => { stashNote("Couldn't read the screen") })
-}
-
-const stashHotkey = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
-  if (!poe2 && e.target === stashHotkeyTarget(props.config.wmId)) runOutlines()
-})
-onUnmounted(() => { stashHotkey.abort() })
 
 function itemName (r: FlipRow | UpgradeRow) { return 'from' in r ? r.from : r.name }
 

@@ -1,1 +1,0 @@
-- Craft in PoE 2: a held Vaal Cultivation Orb or Orb of Sacrifice says 100% for its one outcome, not 50%.

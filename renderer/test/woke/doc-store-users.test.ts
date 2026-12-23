@@ -36,57 +36,6 @@ const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(
 beforeEach(() => { host.reset(); faustus.reads.length = faustus.done.length = 0; vi.useFakeTimers({ now: T0 }) })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-const READS = {
-  poe1: { league: 'Standard', name: 'Carcass Jack', tag: '6L', fair: 35, n: 8 },
-  poe2: { g: 'poe2' as const, league: 'Standard', name: 'Atziri\'s Disdain', tag: 'sockets', s: 2, fair: 90, n: 6 }
-}
-const DOC = 'unique-premiums/reads'
-
-describe.each(GAMES)('your searches of uniques (%s)', (g) => {
-  const read = READS[g]
-  it('a new one goes after the saved ones; the same version is replaced', async () => {
-    const other = { ...READS[g === 'poe1' ? 'poe2' : 'poe1'], ts: T0 - 5000 }
-    host.set(DOC, [other, { ...read, ts: T0 - 9000, fair: 1 }])
-    await start(g)
-    const m = await import('@/web/woke/price-insight/unique-reads')
-    await m.loadUniqueReads()
-    m.addUniqueRead({ ...read, ts: T0 } as never)
-    await settle()
-    expect(host.get(DOC)).toEqual([other, { ...read, ts: T0 }])
-    m.addUniqueRead({ ...read, ts: T0 } as never)
-    await settle()
-    expect(host.puts).toHaveLength(1)
-    expect(m.readsOf(read.name, 'Standard', g)).toEqual([{ ...read, ts: T0 }])
-  })
-  it('one added before the file was asked for keeps the saved ones; over 14 days old go', async () => {
-    const day = 86_400_000
-    host.set(DOC, [{ ...read, tag: 'foil', ts: T0 - 15 * day }, { ...read, tag: 'corrupted', ts: T0 - 13 * day }])
-    await start(g)
-    const m = await import('@/web/woke/price-insight/unique-reads')
-    m.addUniqueRead({ ...read, ts: T0 } as never)
-    await settle()
-    expect(host.get<Array<{ tag: string }>>(DOC).map(r => r.tag)).toEqual(['corrupted', read.tag])
-  })
-})
-
-describe.each(GAMES)('your searches of uniques, file locked at the first read (%s)', (g) => {
-  const read = READS[g]
-  it('the saved ones stay, and the new one joins them once the file reads', async () => {
-    const saved = [{ ...read, tag: 'corrupted', ts: T0 - 9000 }]
-    host.set(DOC, saved)
-    host.state.locked = true
-    await start(g)
-    const m = await import('@/web/woke/price-insight/unique-reads')
-    await m.loadUniqueReads()
-    m.addUniqueRead({ ...read, ts: T0 } as never)
-    await settle()
-    expect(host.get(DOC)).toEqual(saved)
-    host.state.locked = false
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(host.get(DOC)).toEqual([...saved, { ...read, ts: T0 }])
-  })
-})
-
 const CHECKS = {
   poe1: { key: 'k1', league: 'Standard', label: 'Mageblood', fair: 200, low: 180, high: 220, n: 9 },
   poe2: { key: 'k2', league: 'Standard', label: 'Headhunter', fair: 300, low: 280, high: 320, n: 7, game: 'poe2' as const }

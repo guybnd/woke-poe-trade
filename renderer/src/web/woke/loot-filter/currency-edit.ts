@@ -1,8 +1,8 @@
 // What the Loot tab, the Alt+F card and the Always on page write to the Loot
 // settings: each change is a new map in place of the old one, and a value back
 // at its default leaves no entry.
-import { sectionMode } from './currency-weights'
-import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-weights'
+import { sectionMode } from './loot-sections'
+import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import type { StylePatch } from './edits'
 
 type Has<K extends keyof CurrencySettings> = Pick<CurrencySettings, K>

@@ -25,7 +25,7 @@ const { denseBlock, exchangeBlock, itemRows } = await import('@/web/background/p
 const { lootNinjaFind } = await import('@/web/woke/loot-filter/ninja-find')
 const { itemDoubt, moveTrust } = await import('@/web/woke/loot-filter/price-review')
 const { lootGame } = await import('@/web/woke/loot-filter/loot-game')
-type CurrencyItem = import('@/web/woke/loot-filter/currency-weights').CurrencyItem
+type CurrencyItem = import('@/web/woke/loot-filter/loot-item').CurrencyItem
 type PriceReview = import('@/web/woke/loot-filter/step-hold').PriceReview
 type NinjaFind = import('@/web/woke/loot-filter/price-review').NinjaFind
 
