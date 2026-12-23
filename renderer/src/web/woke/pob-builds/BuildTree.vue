@@ -81,6 +81,7 @@ import { markTreeOverlaySeen, treeOverlaySeen } from './tree-toggle'
 import { treeHotkeyOf } from './widget'
 import { useActiveBuild } from './active'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 import { realSets } from './build-model'
 import { drawnRadius, loadPassiveTree, nodeNote, nodeState, NODE_RADIUS, passiveTreeArt, passiveTreeClusters, treeDiff, withMasteries } from './passive-tree'
 import { placeAscendancies } from './asc-layout'
@@ -434,7 +435,7 @@ function showNodeTip (n: TreeNode | null) {
     kind: 'passive',
     name: shownNode.name || (n.kind === 'start' ? 'Class start' : n.kind === 'ascstart' ? 'Ascendancy start' : n.kind === 'asc' ? 'Ascendancy passive' : 'Passive'),
     stats: picked?.stats.length ? picked.stats : shownNode.stats,
-    frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
+    frame: passiveFrame(n),
     note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), was, changedNote].filter(Boolean).join(' · ') || undefined
   })
 }

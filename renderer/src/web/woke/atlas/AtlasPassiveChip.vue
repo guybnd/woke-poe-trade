@@ -13,6 +13,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 import type { AtlasNode } from './tree'
 import type { AtlasTreeModel } from './atlas-tree'
 import { totalsHover, treeFocus } from './totals-hover'
@@ -53,7 +54,7 @@ function enter (e: Event) {
     kind: 'passive',
     name: props.node.name,
     stats: stats.length ? stats : props.pickText ? [props.pickText] : [],
-    frame: isKey.value ? 'unique' : 'rare',
+    frame: passiveFrame(props.node),
     note: [props.mechanic, inTree.value ? 'Click: show on the tree' : ''].filter(Boolean).join(' · ')
   })
 }
