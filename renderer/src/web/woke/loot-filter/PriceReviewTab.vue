@@ -140,17 +140,21 @@
     </template>
 
     <!-- Moving soon: past the step's line, moves by itself once the price holds (Guy's pick layout=A). -->
-    <template v-if="soon.length">
+    <!-- Kept after Apply all empties it, for its Undo. -->
+    <template v-if="soon.length || canUndoSoon">
       <div :class="$style.fold" role="button" tabindex="0" :aria-expanded="isOpen('soon')" data-price-soon-fold @click="toggle('soon')" @keydown.enter.prevent="toggle('soon')" @keydown.space.prevent="toggle('soon')">
         <i class="fas text-xs" :class="isOpen('soon') ? 'fa-chevron-down' : 'fa-chevron-right'" />
         <span>Moving soon</span>
-        <span :class="$style.count">{{ soon.length }}</span>
-        <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+        <template v-if="soon.length">
+          <span :class="$style.count">{{ soon.length }}</span>
+          <span class="text-xs w-dim w-trunc" :class="$style.hint">moves by itself if the price holds</span>
+        </template>
+        <span v-else class="text-xs w-dim w-trunc" :class="$style.hint">all applied</span>
         <span class="grow" />
         <button v-if="canUndoSoon" type="button" :class="$style.link" class="w-focusable text-xs" title="Undo your last Apply now (Ctrl + Z)" data-price-soon-undo @click.stop="undo" @keydown.stop><i class="fas fa-undo" /> Undo</button>
-        <button v-if="soonSure.length" type="button" :class="$style.foldBtn" class="w-focusable" :title="soonSure.length < soon.length ? 'Move these now; second-look prices stay for one by one' : 'Move every item here to today\'s price now'" data-price-soon-apply-all @click.stop="applySoon(soonSure)" @keydown.stop>Apply all {{ soonSure.length }} now</button>
+        <button v-if="soon.length" type="button" :class="$style.foldBtn" class="w-focusable" title="Move every item here to today's price now" data-price-soon-apply-all @click.stop="applySoon(soon)" @keydown.stop>Apply all {{ soon.length }} now</button>
       </div>
-      <template v-if="isOpen('soon')">
+      <template v-if="isOpen('soon') && soon.length">
         <div :class="[$style.logRow, $style.colHead]" class="text-xs" data-price-soon-head>
           <template v-for="c in SOON_COLS" :key="c.key"><span v-if="c.key === 'when'" class="w-dim">7 days</span><button type="button" class="w-focusable" :class="[$style.colBtn, $style[c.align]]" :title="`Sort by ${c.label.toLowerCase()}; click again to turn it round`" :aria-sort="sortBy.key !== c.key ? 'none' : (c.key === 'name' || c.key === 'when') !== sortBy.back ? 'ascending' : 'descending'" :data-price-soon-sort="c.key" @click="sortOn(c.key)">{{ c.label }} <i v-if="sortIcon(c.key)" class="fas" :class="sortIcon(c.key)" /></button></template>
           <span />
@@ -205,6 +209,7 @@ import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
 import { usePoeninja } from '@/web/background/Prices'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
+import { holdKey } from './step-hold'
 import type { PriceReview, ReviewAnswer, StepMove } from './step-hold'
 import { dayOf } from './move-log'
 import type { DayCount, LoggedMove } from './move-log'
@@ -361,16 +366,12 @@ watch(days, list => {
 }, { immediate: true })
 log.loadIndex().catch(() => {})
 const WHO: Record<LoggedMove['w'], string> = { auto: 'by itself', you: 'you applied', kept: 'you kept it' }
-// The Loot tab's row of a logged item when it's still listed (a unique
-// base's uniques, a gem's level); else its name.
-const lootRows = computed(() => {
-  const breakdown = props.store.prices.breakdown.value
-  const min = props.config.safetyNet.minChaos
-  const rows = new Map<string, ReturnType<typeof lootTipRef>>()
-  for (const m of [...props.store.priceReview.value, ...props.store.priceSoon.value]) if (m.item) rows.set(`${m.cat}|${m.name}`, lootTipRef(m.item, breakdown, min))
-  return rows
-})
-const logTip = (m: LoggedMove) => lootRows.value.get(`${m.c}|${m.n}`) ?? { name: m.n }
+// The Loot tab's row of a logged item, found by its hold key like its 7-day
+// line (a unique base's uniques, a gem's level); else its name.
+function logTip (m: LoggedMove) {
+  const item = lootItems.value.get(m.k)
+  return item ? lootTipRef(item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.n }
+}
 function dayLabel (day: string) {
   const today = dayOf(Date.now())
   if (day === today) return 'Today'
@@ -398,7 +399,6 @@ function applySoon (list: readonly StepMove[]) {
   if (list.length) props.store.answerPrices(list.map(m => ({ key: m.key, live: m.live })), 'apply', true)
 }
 // Apply all leaves out prices that need a second look, as Review does.
-const soonSure = computed(() => soon.value.filter(m => !m.doubt))
 const canUndo = computed(() => props.store.canUndoPrices.value)
 const canUndoSoon = computed(() => props.store.canUndoSoon.value)
 function undo () { props.store.undoPrices() }
@@ -497,11 +497,12 @@ const trendUp = (m: PriceReview) => { const w = trust(m).week; return w[w.length
 // Layout B (Guy's pick, 22 Dec): each Moving soon and log row draws poe.ninja's
 // 7 days in the room between its price and its time.
 const rowWeek = (m: Pick<PriceReview, 'key' | 'name' | 'cat' | 'ref' | 'live' | 'from' | 'to' | 'item'>) => trust(m as PriceReview).week
-// A log row's item, when the tab still lists it (a unique base needs it to
-// find its line); otherwise no line, rather than a guess by name.
-const listedItems = computed(() => new Map([...props.store.priceReview.value, ...props.store.priceSoon.value].map(m => [m.key, m.item])))
+// A log row's item, looked up on the Loot tab by its hold key (a unique base
+// needs it to find its line; Guy picked Fix, 23 Dec). Built only once a day
+// is open. An item the Loot tab no longer has draws no line, not a guess.
+const lootItems = computed(() => new Map(props.store.currencyItems.value.map(it => [holdKey(it), it])))
 const NO_WEEK: number[] = []
-const logWeek = (m: LoggedMove) => { const item = listedItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
+const logWeek = (m: LoggedMove) => { const item = lootItems.value.get(m.k); return item ? rowWeek({ key: m.k, name: m.n, cat: m.c, ref: m.a, live: m.b, from: m.f, to: m.t, item }) : NO_WEEK }
 const weekUp = (w: readonly number[]) => w[w.length - 1] >= w[0]
 const weekAgainst = (m: PriceReview) => weekRunsAgainst(trust(m).week, m)
 function untilText (at: number) {

@@ -279,12 +279,16 @@ async function reviewMoves (overlay: Overlay, label: string) {
   await page.locator('[data-price-soon-undo]').click()
   await expect(soonRows).toHaveCount(n)
   await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(0)
-  // Apply all leaves prices that need a second look for one-by-one.
-  const doubts = await page.locator('[data-price-soon-row][data-price-soon-doubt]').count()
-  if (doubts < n) await page.locator('[data-price-soon-apply-all]').click()
-  else await expect(page.locator('[data-price-soon-apply-all]')).toHaveCount(0)
-  await expect(soonRows).toHaveCount(doubts)
-  await expect(page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })).toHaveCount(n - doubts)
+  // Apply all moves every row, second-look prices too (Guy picked Fix, 23 Dec).
+  const weeks = await soonRows.locator('[data-price-row-week]').count()
+  await page.locator('[data-price-soon-apply-all]').click()
+  await expect(soonRows).toHaveCount(0)
+  const applied = page.locator('[data-price-log-row]').filter({ hasText: 'you applied' })
+  await expect(applied).toHaveCount(n)
+  // Moved items keep their 7-day line in Recent moves (looked up on the Loot tab).
+  await expect(applied.locator('[data-price-row-week]')).toHaveCount(weeks)
+  // The fold stays for its Undo.
+  await expect(page.locator('[data-price-soon-undo]')).toBeVisible()
   await overlay.snap(`${label} price updates tab, applied now`)
 }
 
