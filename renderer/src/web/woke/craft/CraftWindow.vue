@@ -239,6 +239,7 @@
                     <div v-for="r in ps.rows" :key="r.key" :class="[css.rowWrap, flash === r.key && $style.flash]" :data-craft-key="r.key">
                       <div
                         :class="[css.row, { [css.dimRow]: r.state === 'blocked', [css.pickRow]: addable(r) || r.tiers.length > 1 }]"
+                        :title="addable(r) && r.tiers.length === 1 ? 'Click to add it to the item' : undefined"
                         data-craft-pool-row
                         @mouseenter="hover = r.state === 'can' ? r : null"
                         @mouseleave="hover = null"

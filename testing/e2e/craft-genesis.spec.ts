@@ -25,6 +25,14 @@ test('Genesis pools, poe2: a rare ring lists the caster and minion mods the tree
   await expect(win.locator('[data-craft-pool^="Genesis"] [data-craft-pool-rune]')).toHaveCount(0)
   await expect(win.locator('[data-craft-pool="Genesis Caster"] [data-craft-pool-row]', { hasText: 'Spell Damage' }).first()).toBeAttached()
   await overlay.snap('craft-genesis-poe2')
+  // A tier you can add says so, and a click adds it.
+  if (!await caster.locator('[data-craft-pool-row]').first().isVisible()) await caster.locator('[data-craft-fold]').first().click()
+  const mod = caster.locator('[data-craft-key]', { hasText: 'Spell Damage' }).first()
+  await mod.locator('[data-craft-pool-row]').click()
+  const tier = mod.locator('[data-craft-tier-add]').first()
+  await expect(tier).toHaveAttribute('title', 'Click to add this tier to the item')
+  await tier.click()
+  await expect(win.locator('[data-craft-last]')).toContainText('Added ')
 })
 
 test('Genesis pools, poe1: a PoE 1 item has none', async ({ overlay }) => {
