@@ -1,1 +1,0 @@
-- Price check (PoE 2): gem listings show the part of their level that came from corruption, so a "20 +1" (19 from the gem, +1 from corruption) no longer looks like a clean 20. The trade site has no filter for it; its Gem Level counts corruption in.

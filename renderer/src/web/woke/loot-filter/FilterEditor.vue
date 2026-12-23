@@ -122,14 +122,15 @@
             <span v-if="store.unsavedSteps.value.length > 12" class="w-faint">…{{ store.unsavedSteps.value.length - 12 }} more in History</span>
           </div>
         </Teleport>
-        <span class="text-xs grow w-trunc" :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
+        <span class="text-xs grow w-trunc" data-filter-foot :style="store.error.value ? 'color: var(--w-down)' : ''" :class="store.error.value ? '' : 'w-dim'">
           <template v-if="store.error.value">{{ store.error.value }}</template>
           <template v-else-if="noAppDone"><span data-filter-noapp-saved>Saved <span class="w-num">{{ noAppDone.name }}</span>{{ noAppDone.level != null ? `, ${LEVEL_NAMES[noAppDone.level]}` : '' }}{{ noAppDone.leagueStart ? ' · League start: not included' : '' }}</span></template>
           <template v-else>
             <span class="w-num" title="The file Save writes">{{ outName }}</span>
             <span v-if="config.sourceOnline" style="color: var(--w-warn);" title="Online filters can't be edited, so edits go into a local copy: pick it in game. When the online filter updates, open the editor and save again."> (local copy: won't auto-update)</span>
-            <template v-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
-            <template v-if="store.pendingReload.value && !unsaved"> · {{ store.newInGame.value ? 'refresh the filter list in Options › Game, then press Reload now' : 'press Reload now to use it' }}</template>
+            <!-- Short, so it fits beside Undo: the steps are in the pop-up and on hover. -->
+            <span v-if="store.pendingReload.value && !unsaved" :title="store.newInGame.value ? `To use it, ${RELOAD_STEPS}, then press Reload now` : 'Press Reload now to use it'"> · not in game yet</span>
+            <template v-else-if="!store.dirty.value && store.lastSaved.value"> · saved</template>
           </template>
         </span>
         <WButton v-if="store.lastStep.value" size="sm" variant="ghost" icon="fas fa-undo" :title="`Undo: ${store.lastStep.value} (Ctrl + Z)`" data-filter-undo @click="store.undoStep()">Undo <span :class="$style.lastStep">{{ store.lastStep.value }}</span><span :class="$style.keys">Ctrl Z</span></WButton>
@@ -198,6 +199,7 @@ import type { LootFilterStore } from './store'
 import { countOf } from './store'
 import { levelsOn, outputName } from './widget'
 import type { LootFilterWidget } from './widget'
+import { RELOAD_STEPS } from './new-file'
 import { OWN_RULE_TYPE, describeEdit, rehome, rehomeOptions } from './edits'
 import { livePriceMoves } from './economy'
 import type { RehomeOption } from './edits'
@@ -240,9 +242,11 @@ let focusTab: string | null = null
 const tab = ref<'rules' | 'preview' | 'legend' | 'currency' | 'weights' | 'style' | 'presets' | 'gear' | 'prices' | 'changes'>(props.config.ownBase === true ? 'currency' : 'rules')
 // Base ranks is a section of the Gear tab.
 function openRanks () {
-  tabFocus.value = 'ranks'
+  // Kept till another tab opens (focusTab): the Gear tab mounts after the next
+  // tick. Asked again: cleared first, so the tab sees a change.
+  if (tab.value === 'weights' && tabFocus.value === 'ranks') { tabFocus.value = null; nextTick(() => { tabFocus.value = 'ranks' }).catch(() => {}) } else tabFocus.value = 'ranks'
   tab.value = 'weights'
-  nextTick(() => { tabFocus.value = null }).catch(() => {})
+  focusTab = 'weights'
 }
 watch(gearRanksAsk, () => { if (takeRanksAsk('tab')) openRanks() }, { immediate: true })
 const search = ref('')
@@ -315,7 +319,7 @@ function bannerOf (): { text: string, tone: 'warn' | 'info', actions: BannerActi
   if (failed) return { tone: 'warn', actions: [review], text: `${failed} change${failed > 1 ? 's need' : ' needs'} a new home in this filter version. See Changes.` }
   if (s.problems.value.length) return { tone: 'warn', actions: [review], text: 'The game would reject this filter as it is. See Changes for the rule to fix.' }
   if (s.gameFilter.value.loaded === false) {
-    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press the refresh button by the item filter list, then reload. Still failing? Save again; the syntax check will name the rule if one is broken.' }
+    return { tone: 'warn', actions: [], text: 'The game couldn\'t load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.' }
   }
   if (s.wrongFilterInGame.value) {
     return {
@@ -639,8 +643,8 @@ async function exportNoApp (level?: number) {
   const got = await props.store.exportNoApp(level)
   if (!got) return
   noAppDone.value = got
-  // The game lists a new filter file only after a refresh: Use it now would fail.
-  if (got.created) toast('Saved as a new filter file. To use it in game, press the refresh button by the item filter list in Options › Game, then pick it there.', { ms: 12000 })
+  // The game lists a new filter file only after its Reload: Use it now would fail.
+  if (got.created) toast(`Saved as a new filter file. To use it, ${RELOAD_STEPS}, then pick it there.`, { ms: 12000 })
   clearTimeout(noAppTimer)
   noAppTimer = setTimeout(() => { noAppDone.value = null }, 20000)
 }
@@ -696,7 +700,7 @@ onUnmounted(() => { clearTimeout(noAppTimer) })
 .chgList { display: flex; position: fixed; z-index: 1000; width: 20rem; font-size: var(--w-fs-sm); padding: 6px 8px; flex-direction: column; gap: 1px; background: var(--w-panel); border: 1px solid var(--w-accent, #c8a565); border-radius: var(--w-r-sm); box-shadow: 0 6px 18px rgba(0, 0, 0, .5); white-space: normal; cursor: default; }
 .chgLine { text-align: left; background: none; border: 0; padding: 2px 4px; color: var(--w-fg); border-radius: 3px; cursor: pointer; font: inherit; }
 .chgLine:hover { background: var(--w-panel-2); }
-.lastStep { display: inline-block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; opacity: 0.75; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.lastStep { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; opacity: 0.75; text-transform: none; letter-spacing: 0; margin-left: 4px; }
 .discard { color: var(--w-down, #e8957f); }
 .keys { font-family: var(--w-mono); font-size: 0.85em; opacity: 0.75; margin-left: 6px; }
 .changed { color: var(--w-warn); white-space: nowrap; }

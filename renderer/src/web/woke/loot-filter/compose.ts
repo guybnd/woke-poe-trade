@@ -11,9 +11,9 @@ import { parseFilterCopy } from './parse'
 import type { FilterBlock, FilterDoc } from './parse'
 import { ownBaseText, ownGearHideFrom } from './own-base'
 import { ownBaseText2, oversocketBlocks2, vaalUniqueBlocks } from './own-base2'
-import { gameNameCheck, nameCheck, ruleBlocks } from './rules'
+import { gameKinds, gameNameCheck, nameCheck, ruleBlocks } from './rules'
 import type { OwnRule } from './rules'
-import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume } from './presets'
+import { applyPresetChanges, colourBlindActions, presetBlocks, scaleVolume, speedBootsBlock } from './presets'
 import { levellingOnly, lootPresets, migratedPresets } from './loot-presets'
 import type { Presets, UniqueBreakdown } from './presets'
 import { applyEdits } from './edits'
@@ -202,7 +202,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // PoE 2 scores its gear the same way, on its own bases, ranks and item
   // levels (weights.ts); the identified-mod rows read PoE 1's affix table, so
   // they stay off there.
-  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks) : []
+  const weightBases = cfg.presets.weights.on ? filterBases(next, cfg.presets.weights.ranks, cfg.presets.weights.extra) : []
   // The line where Strictness puts it (Guy's A, 2026-11-29).
   const weights = applyWeights(next, { ...withLine(cfg.presets.weights, shownLevel(migrated.currency, next.strictness)), level: shownLevel(migrated.currency, next.strictness) }, weightBases, poe2 ? [] : cfg.ids ?? [])
   // Utility flasks score on the same line (Equipment › Flasks).
@@ -254,7 +254,8 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
   // Presets the Loot tab covers leave maps to it (lootPresets).
   const presets = lootPresets(migrated, currency != null, recipeStep(scaled(migrated.currency, next.strictness), 'rgb', cfg.prices.loot ?? cfg.prices.lookup))
   // Presets' rules, then your own rules above them: yours win.
-  const presetTop = poe2 ? [] : presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
+  // PoE 2 has only the movement speed boots one (Loot › Levelling).
+  const presetTop = poe2 ? (presets.msBoots.on ? [speedBootsBlock()] : []) : presetBlocks(next, presets, cfg.prices.lookup, cfg.dustList, {
     breakdown: cfg.presets.cheapUniques.on ? cfg.prices.breakdown : null,
     build: input ? { uniqueBases: input.uniqueBases, weaponClasses: input.weaponClasses } : null
   })
@@ -269,7 +270,7 @@ export function composeFilter (text: string, cfg: ComposeInput): Composed {
     chancing = chancingBlocks(chancingShown(chance, cfg.presets.chancing.div * divine, cfg.presets.chancing), `${cfg.presets.chancing.div} div`)
     insertBuildBlocks(next, chancing)
   }
-  insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next)))
+  insertBuildBlocks(next, ruleBlocks(cfg.rules, nameCheck(next), gameKinds(poe2)))
   // Price moves next: your own moves (edits) are applied after them and win.
   let movesFit = 0
   let outOfPlace: PriceMove[] = []

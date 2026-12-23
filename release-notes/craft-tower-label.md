@@ -1,1 +1,0 @@
-- PoE 2 tooltips: lines for "Tower and Crest Shields" tag the first one as Tower Shields, not Tower.

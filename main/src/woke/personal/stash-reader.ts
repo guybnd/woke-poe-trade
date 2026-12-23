@@ -325,7 +325,9 @@ export class StashReader {
     if (this.stopped) return { error: STOPPED.message }
     let account = this.account
     if (!account) {
+      const signOuts = this.signOutCount
       account = await fetchAccountName(this.deps.fetch, this.limiter, this.deps.now) ?? null
+      if (this.signOutCount !== signOuts) return { error: SIGNED_OUT.message }
       if (account) this.signedIn(account)
     }
     account ??= this.fallbackAccount
@@ -395,6 +397,7 @@ export class StashReader {
       let account = this.account
       if (!account) {
         account = await fetchAccountName(this.deps.fetch, this.limiter, this.deps.now) ?? null
+        if (this.signOutCount !== signOuts) throw new Stop(SIGNED_OUT)
         if (account) this.signedIn(account)
       }
       account ??= this.fallbackAccount

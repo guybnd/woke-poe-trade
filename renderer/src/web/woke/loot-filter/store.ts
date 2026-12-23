@@ -39,7 +39,7 @@ import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
 import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
-import { markedLikeSave } from './loot-presets'
+import { markedLikeSave, movedLikeSave } from './loot-presets'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
 import { ownBaseText2 } from './own-base2'
@@ -62,6 +62,8 @@ import type { LoggedMove } from './move-log'
 import { publishActiveFilter } from './active-filter'
 import { LEVEL_IDS, LEVEL_NAMES, clampLevel, ladderTarget, ladderZone, levelForArea, pushArea } from './strictness'
 import { toast } from '../ui'
+import { overlayOpen } from '../shared/hints'
+import { RELOAD_STEPS, newFilePopup } from './new-file'
 import { isNoAppName, noAppHeader, noAppName } from './noapp'
 import { movesForNoApp } from './noapp-moves'
 
@@ -228,7 +230,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
     const mine = withoutPriceMode(cfg().presets)
     // The Loot tab marking the old presets as carried over isn't a change.
-    const now = saved ? markedLikeSave(mine, saved) : mine
+    // Nor is what an app update moved by itself in the saved settings.
+    const now = saved ? movedLikeSave(markedLikeSave(mine, saved), saved) : mine
     const review = as === 'old' ? saved?.currency?.review : undefined
     const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
@@ -238,18 +241,23 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
-  const extraSig = (as: SigAs = 'now') => {
+  const extraSig = (as: SigAs = 'now', list = presetList.value) => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), presetList.value)
+    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), list)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
-  const signature = (as: SigAs = 'now') => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as)])
+  const signature = (as: SigAs = 'now', list?: string) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as, list)])
+  // PoE 2's presets added no rules up to 1.330.46. Boots with movement speed
+  // does now: a save from before, with that switch on, differs only by the rule
+  // the update brought, which isn't a change of yours. 'old': one that also
+  // counted how prices update (adoptOldSave).
+  const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && (signature('now', '[]') === savedEdits.value || signature('old', '[]') === savedEdits.value)
   // Everything you changed, leaving out what follows prices by itself.
   const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
@@ -367,13 +375,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
             remindedOfReload = true
             // One reminder covers the writes made by itself too.
             remindedOfAuto = true
-            if (newInGame.value) tellNewFile()
+            if (newInGame.value) noteNewFile()
             else toast(`Loot filter saved. ${reloadHint()}`)
           } else if (netWaitsForReload.value && cfg().reloadViaChat && !remindedOfAuto) {
             // Written by itself (Guy 2026-12-22: "when am I supposed to get a
             // prompt?"): once, until the game loads it.
             remindedOfAuto = true
-            if (newInGame.value) tellNewFile()
+            if (newInGame.value) noteNewFile()
             else toast(`${autoNote(autoWhy.value)} ${reloadHint()}`)
           }
         }, RELOAD_AFTER_LOAD_MS)
@@ -1001,7 +1009,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       await levelNotSwitched(before, wasPaused, next)
       return
     }
-    toast(`Loot filter: ${LEVEL_NAMES[next]}${cfg().strictAuto.on && !wasPaused ? ' · auto strictness paused' : ''}${hadEdits ? '. Your unsaved edits were saved with it.' : ''}`, {
+    toast(`Loot filter: ${LEVEL_NAMES[next]}${cfg().strictAuto.on && !wasPaused ? ' · auto strictness paused' : ''}${hadEdits ? '. Your unsaved edits were saved with it.' : ''}${newInGame.value && !hadEdits ? '.' : ''}${newFileHint()}`, {
       undo: () => { cfg().strictAuto.paused = wasPaused; undo() }
     })
   }
@@ -1523,13 +1531,14 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         if (add.length) autoWhy.value = [...autoWhy.value, ...add]
       } else {
         netWaitsForReload.value = false
-        if (cfg().reloadViaChat) {
-          // Saving again isn't a sign that the game's list was refreshed: the
-          // command waits for Reload now, and the dock card keeps the steps.
-          if (newInGame.value) {
-            holdReload()
-            if (res?.created || opts.reloadNow) tellNewFile()
-          } else if (opts.auto) holdReload()
+        if (newInGame.value && !res?.created) await listedSince(name)
+        if (newInGame.value) {
+          // Saving again isn't a sign that the game's list was reloaded: the
+          // command waits for your word, and the dock card keeps the steps.
+          if (cfg().reloadViaChat) holdReload()
+          if (res?.created || opts.reloadNow) tellNewFile()
+        } else if (cfg().reloadViaChat) {
+          if (opts.auto) holdReload()
           else reloadInGame(opts.reloadNow === true)
         }
       }
@@ -1548,16 +1557,25 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Files this app created while the game ran: the game may not list them yet.
   // Only a Reload press sends "/itemfilter" for one, and only once you've been
-  // told about the refresh it needs first.
+  // told about the Reload it needs first.
   const unlisted = ref<Array<{ file: string, told: boolean }>>([])
   const unlistedFile = (name: string) => unlisted.value.find(u => u.file === name.toLowerCase())
   function listed (name: string) {
     if (!unlistedFile(name)) return
     unlisted.value = unlisted.value.filter(u => u.file !== name.toLowerCase())
+    if (popupFile === name.toLowerCase()) closePopup()
     hostRequest('filter-unlisted', { dir: cfg().folder, name, listed: true }).catch(() => {})
   }
   function notListed (name: string) {
     unlisted.value = [...unlisted.value.filter(u => u.file !== name.toLowerCase()), { file: name.toLowerCase(), told: false }]
+  }
+  // The game may have it by now, and then there's nothing to ask: reloaded and
+  // picked in its options, or started again since.
+  async function listedSince (name: string) {
+    await readGameFilter()
+    if (!unlistedFile(name)) return
+    const res = await hostRequest('filter-unlisted', { dir: cfg().folder, name }).catch(() => null)
+    if (res?.unlisted === false) listed(name)
   }
   // Made before the app restarted, with the same game still open: the Reload
   // card comes back with its steps.
@@ -1574,12 +1592,44 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   }
   // The file we save to is one of them.
   const newInGame = computed(() => unlistedFile(outputName(cfg())) != null)
+  // The file the pop-up on screen is about.
+  let popupFile: string | null = null
+  function closePopup () {
+    if (popupFile == null) return
+    popupFile = null
+    newFilePopup.value = null
+  }
+  let gone = false
+  onUnmounted(() => { gone = true; closePopup() })
+  // The steps the game needs first (Guy, 2026-12-23): a pop-up while the
+  // overlay is open, a short note when it can't be clicked.
   function tellNewFile () {
+    const name = outputName(cfg())
+    const file = unlistedFile(name)
+    if (!file || gone) return
+    if (!overlayOpen.value) { noteNewFile(); return }
+    file.told = true
+    popupFile = file.file
+    newFilePopup.value = {
+      name: stem(name),
+      onDock: cfg().reloadViaChat,
+      done: () => {
+        closePopup()
+        // Another profile since: only this file is known to the game now.
+        if (!cfg().reloadViaChat || outputName(cfg()) !== name) listed(name)
+        else reloadInGame(true)
+      }
+    }
+  }
+  // The steps on the end of a toast that takes the note's place.
+  const newFileHint = () => newInGame.value && !newFilePopup.value ? ` To use it, ${RELOAD_STEPS}.` : ''
+  function noteNewFile () {
     const file = unlistedFile(outputName(cfg()))
     if (file) file.told = true
-    toast(NEW_FILE_NOTE, { ms: 15000 })
+    // The pop-up is already up, or waiting for the overlay to open again.
+    if (file && popupFile === file.file && newFilePopup.value) return
+    toast(`Saved as a new filter file, which the game can't see yet: ${RELOAD_STEPS}, then ${cfg().reloadViaChat ? 'press Reload now' : 'pick it in that list'}.`, { ms: 15000 })
   }
-  const NEW_FILE_NOTE = 'Saved as a new filter file. The game only sees new filters after a refresh: in Options › Game, press the refresh button by the item filter list, then press Reload now.'
 
   // One chat command, sent because you pressed something. Unless forced,
   // reloadWhenSafe holds it outside town/hideout until you press Reload now.
@@ -1711,7 +1761,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!d || busy || baseText.value == null) return
     if (!baseRankTable().r1.length || defaultsSig() === cfg().savedDefaultsSig) return
     if (cfg().presets.currency.on && (!lootReady.value || prices.lootLookup?.value == null || pricesTooOld.value)) return
-    if (!outputSaved.value || dirty.value || !mayAutoSave()) return
+    if (!outputSaved.value || (dirty.value && !onlyNewPresetRule()) || !mayAutoSave()) return
     save({ noReload: true, follow: true, why: 'update' }).catch(() => {})
   }, { flush: 'post' })
 
@@ -1759,6 +1809,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       settled = copySettings()
       lastSaved.value = null
       sourceChanged.value = false
+      closePopup()
       pendingReload.value = false
       netWaitsForReload.value = false
       problems.value = []
@@ -1897,6 +1948,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     inSafeZone,
     pendingReload,
     newInGame,
+    newFileHint,
     outputSaved,
     gameFileDoc,
     gameFileOld,

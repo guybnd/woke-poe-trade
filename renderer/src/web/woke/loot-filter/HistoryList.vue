@@ -24,7 +24,7 @@
             <span class="w-dim"> · </span>
             <span>{{ r.changes[0].what }}</span>
             <template v-if="r.changes[0].from != null || r.changes[0].to != null">
-              <span> {{ r.changes[0].from ?? '—' }}</span><span class="w-faint"> → </span><span :class="$style.to">{{ r.changes[0].to ?? '—' }}</span>
+              <span>{{ ` ${r.changes[0].from ?? '—'}` }}</span><span class="w-faint"> → </span><span :class="$style.to">{{ r.changes[0].to ?? '—' }}</span>
             </template>
             <span v-if="r.changes.length > 1" class="w-faint">, and {{ r.changes.length - 1 }} more</span>
           </template>
@@ -42,10 +42,10 @@
           <span class="w-dim"> · </span>
           <span>{{ c.what }}</span>
           <template v-if="r.trails.get(c.key)">
-            <template v-for="(v, i) in r.trails.get(c.key)" :key="i"><span v-if="i" class="w-faint"> → </span><span :class="i === r.trails.get(c.key)!.length - 1 ? $style.to : undefined">{{ v }}</span></template>
+            <template v-for="(v, i) in r.trails.get(c.key)" :key="i"><span v-if="i" class="w-faint"> → </span><span :class="i === r.trails.get(c.key)!.length - 1 ? $style.to : undefined">{{ i ? v : ` ${v}` }}</span></template>
           </template>
           <template v-else-if="c.from != null || c.to != null">
-            <span> {{ c.from ?? '—' }}</span><span class="w-faint"> → </span><span :class="$style.to">{{ c.to ?? '—' }}</span>
+            <span>{{ ` ${c.from ?? '—'}` }}</span><span class="w-faint"> → </span><span :class="$style.to">{{ c.to ?? '—' }}</span>
           </template>
         </div>
         <div v-if="!r.changes.length" :class="$style.line">{{ fallback(r) }}</div>

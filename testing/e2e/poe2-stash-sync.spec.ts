@@ -7,7 +7,7 @@
 // labels and the item table show.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, signInStash } from './harness'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
@@ -71,11 +71,10 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // Only once the stash reader is on.
-  await expect(settings.getByRole('switch', { name: 'PoE 2 stash sync' })).toHaveCount(0)
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  // Net worth is on from the start; nothing went to the site yet.
+  await expect(settings.getByRole('switch', { name: 'Net worth' })).toHaveAttribute('aria-checked', 'true')
+  expect(fakeApp.site.requests).toEqual([])
+  await signInStash(settings)
 
   const sync = settings.getByRole('switch', { name: 'PoE 2 stash sync' })
   await expect(sync).toHaveAttribute('aria-checked', 'false')

@@ -14,6 +14,7 @@ import { isPoe2Loot } from './loot-game'
 import { PAGE_LABEL_HISTORY } from './page-names'
 import { CHASE_LOOKS } from './unique-classes'
 import { LOOK_CHANNELS, LOOK_LABEL, WEIGHT_LABEL, type WeightSettings } from './weight-settings'
+import { gearClasses } from './weights'
 import type { GearSettings } from './gear'
 
 // The editor tab a change was made on, for the row's icon and the chips.
@@ -93,7 +94,9 @@ function leaves (tab: HistoryTab, key: string, where: string, b: unknown, a: unk
     return keysOf(b, a).flatMap(k => leaves(tab, `${key}.${k}`, where, (b as Record<string, unknown>)?.[k], (a as Record<string, unknown>)?.[k], [...path, k]))
   }
   const what = path.length ? path.map(p => p.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()).join(' › ') : 'changed'
-  return [{ tab, key, where, what, from: plain(b) ?? 'none', to: plain(a) ?? 'none' }]
+  // A switch left alone isn't kept, so it was (or is again) the other way round.
+  const unset = (set: unknown) => typeof set === 'boolean' ? (set ? 'off' : 'on') : 'none'
+  return [{ tab, key, where, what, from: plain(b) ?? unset(a), to: plain(a) ?? unset(b) }]
 }
 
 function itemChanges (name: string, b: ItemEdit | undefined, a: ItemEdit | undefined): Change[] {
@@ -258,7 +261,11 @@ function weightChanges (b: Partial<WeightSettings>, a: Partial<WeightSettings>):
     const r = (v?: string) => v ? WEIGHT_LABEL[v as keyof typeof WEIGHT_LABEL] ?? v : 'filter\'s rank'
     if (!same(b.ranks?.[base], a.ranks?.[base])) out.push({ tab: E, key: `w.rank.${base}`, where: base, what: 'rank', from: r(b.ranks?.[base]), to: r(a.ranks?.[base]), item: base })
   }
-  const known = new Set(['on', 'need', 'flaskLine', 'loud', 'mult', 'always', 'look', 'ranks'])
+  for (const base of keysOf(b.extra, a.extra)) {
+    const x = (p?: number) => !p ? 'none' : p > 0 ? `+${p}` : String(p)
+    if ((b.extra?.[base] ?? 0) !== (a.extra?.[base] ?? 0)) out.push({ tab: E, key: `w.extra.${base}`, where: base, what: 'extra score', from: x(b.extra?.[base]), to: x(a.extra?.[base]), ...(gearClasses().includes(base) ? {} : { item: base }) })
+  }
+  const known = new Set(['on', 'need', 'flaskLine', 'loud', 'mult', 'always', 'look', 'ranks', 'extra'])
   for (const k of keysOf(b, a)) {
     if (!known.has(k)) out.push(...leaves(E, `w.${k}`, W, (b as Record<string, unknown>)[k], (a as Record<string, unknown>)[k], [k]))
   }

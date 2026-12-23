@@ -1,1 +1,0 @@
-- Speed: Ctrl+Space opens faster the first time (most of all in PoE 2), and the PoE 2 loot filter builds faster at launch.

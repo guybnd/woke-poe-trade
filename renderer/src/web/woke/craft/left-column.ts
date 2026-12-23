@@ -1,33 +1,11 @@
-// The window's left column: as tall as the window's visible part, and as wide
-// as you drag the bar beside it.
-import { onBeforeUnmount, ref, watch } from 'vue'
+// The window's left column: as wide as you drag the bar beside it.
+import { ref } from 'vue'
 
 export const LEFT_MIN = 240
 export const MAIN_MIN = 380
 
 export function useLeftColumn (setWidth: (px: number) => void) {
   const leftEl = ref<HTMLElement | null>(null)
-  // It scrolls on its own (Guy, 17 Dec): as tall as the window's visible part,
-  // so once it sticks its bottom is never out of reach.
-  let fitted: ResizeObserver | null = null
-  watch(leftEl, (el) => {
-    fitted?.disconnect()
-    fitted = null
-    if (!el) return
-    let box = el.parentElement
-    while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement
-    if (!box) return
-    const scroller = box
-    const fit = () => {
-      const cs = getComputedStyle(scroller)
-      el.style.setProperty('--left-max', `${scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)}px`)
-    }
-    fitted = new ResizeObserver(fit)
-    fitted.observe(scroller)
-    fit()
-  })
-  onBeforeUnmount(() => fitted?.disconnect())
-
   // The bar between the left side and the lists. The window may be zoomed (UI
   // size), so screen px are turned into the column's own px first.
   const dragging = ref(false)

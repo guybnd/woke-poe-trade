@@ -122,6 +122,8 @@ import { usePoeninja } from '../background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { ItemCategory, ItemRarity, parseClipboard, ParsedItem } from '@/parser'
+import { lastParseFailure } from '@/parser/Parser'
+import { uiTrace } from '@/web/woke/app/ui-trace'
 import RelatedItems from './related-items/RelatedItems.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
@@ -188,9 +190,10 @@ export default defineComponent({
         lockedInitialSearch: true,
         activateStockFilter: false,
         builtinBrowser: false,
-        hotkey: 'D',
+        // The check that stays open; the one that closes on a mouse move has no key (Guy, 2026-12-23).
+        hotkey: null,
         hotkeyHold: 'Ctrl',
-        hotkeyLocked: 'Ctrl + Alt + D',
+        hotkeyLocked: 'Ctrl + D',
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,
@@ -309,6 +312,9 @@ export default defineComponent({
       if (item.value.isOk()) {
         queuePricesFetch()
         if (!quick) countPriceCheck()
+      } else if (item.value.error.name === 'item.parse_error') {
+        // Seen once in PoE 2 right after start and never again: the log says why next time.
+        uiTrace(`price check: item not read: ${lastParseFailure()}`)
       }
     })
 

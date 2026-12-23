@@ -6,7 +6,7 @@
 // their tabs (~b/o 1 regal...) and ten unpriced items.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, pressButton } from './harness'
+import { test, expect, FIXTURES, pressButton, signInStash } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 const fetchFile = (name: string) => JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2', name), 'utf8')) as { result: Array<{ id: string }> }
@@ -71,9 +71,7 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   await settings.getByRole('switch', { name: 'PoE 2 stash sync' }).click()
   await settings.locator('[data-poe2-stash-confirm-on]').click()
   const chips = settings.locator('[data-poe2-stash-exclude]')
