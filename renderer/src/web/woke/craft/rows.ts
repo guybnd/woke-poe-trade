@@ -6,7 +6,7 @@ import { essenceActionFor, type CraftAction } from './actions'
 import { essenceOutcome, linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
-import { blockedBy, isBlock, metamodsOf, typesText } from './metamods'
+import { blockedBy, blocksOn, isBlock, typesText } from './metamods'
 import { lordOf, wellChoices, isNormalChoice, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
@@ -74,7 +74,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   if (from) for (const l of [...from.adds.prefix, ...from.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
   const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
   const free = freeOf(item)
-  const { blocks } = metamodsOf(item.game, item.mods)
+  const blocks = blocksOn(item)
   const min = action?.minLevel ?? 0
   // A full side keeps its odds, faded (Guy, 19 Dec): each mod's share of the
   // pool as if this side's mods were off the item, while the share of the pool shows.

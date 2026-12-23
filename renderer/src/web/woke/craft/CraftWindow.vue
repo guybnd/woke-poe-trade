@@ -792,9 +792,9 @@ function setBase (b: CraftBase) {
   if (!i || b.name === i.base) return
   const white = readBase(b, i.itemLevel)
   if (!white) return
-  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool)
+  const { keep, gone } = carryMods(i.mods, ctxs.get(b.name)!.pool, white.cannotRoll)
   const sameClass = white.itemClass === i.itemClass
-  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
+  const next: SimItem = { ...i, base: b.name, name: i.name === i.base ? b.name : i.name, itemClass: white.itemClass, kind: white.kind, cannotRoll: white.cannotRoll, mods: keep, fractured: stillFractured(i, keep), ...(sameClass ? {} : { runes: [], runeLines: [], sockets: 0, anoints: undefined }) }
   remember(b.name, i.itemLevel)
   push({ item: next, label: 'Base', note: gone.length ? `${b.name}: it can't roll ${gone.map(modText).join(', ')}, so ${gone.length === 1 ? 'that came' : 'those came'} off (Undo brings ${gone.length === 1 ? 'it' : 'them'} back)` : `${b.name}: every mod fits, all kept`, odds: 'Your change, not a currency' })
 }

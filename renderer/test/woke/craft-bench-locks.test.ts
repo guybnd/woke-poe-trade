@@ -10,7 +10,8 @@ import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, itemLineWording, template, type CraftMod, type CraftModFile } from '@/web/woke/craft/pool'
-import { matchMods, poe1KindOf, readCraftItem, type KindOf } from '@/web/woke/craft/item'
+import { matchMods, poe1KindOf, readCraftItem, readItemMods, type ItemMod, type KindOf } from '@/web/woke/craft/item'
+import { baseCopy, carryMods, craftBases, poe1StatsOf } from '@/web/woke/craft/setup'
 import { POE1_ACTIONS, POE2_ACTIONS, essenceActionFor } from '@/web/woke/craft/actions'
 import { essenceOutcome, outcomeOf, type Outcome } from '@/web/woke/craft/engine'
 import { press, pressEssence, simItemOf, type SimItem } from '@/web/woke/craft/sim'
@@ -281,6 +282,143 @@ describe('PoE 1', () => {
     }
   })
 
+  it('a reroll never takes a side past three or loses a kept mod, whatever is locked or fractured', () => {
+    const frac = (r: ReturnType<typeof read>, name: string) => ({ ...r, item: { ...r.item, fractured: true, mods: r.item.mods.map(m => m.name === name ? { ...m, fractured: true } : m) } })
+    const three = withMods(RING(), LOCK_SUFFIXES)
+    const cases = {
+      'suffixes locked': three,
+      'prefixes locked': withMods(without(RING(), /of Tzteosh/), LOCK_PREFIXES),
+      'suffixes locked, a prefix fractured': frac(three, 'Rotund'),
+      'suffixes locked, a suffix fractured too': frac(three, 'of Tzteosh'),
+      'both locked, one suffix open': withMods(without(without(RING(), /of Tzteosh/), /of the Rainbow/), LOCK_SUFFIXES, LOCK_PREFIXES)
+    }
+    for (const [what, r] of Object.entries(cases)) {
+      const { keeps } = metamodsOf('poe1', r.item.mods)
+      const kept = r.item.mods.filter(m => m.fractured || keeps.includes(m.gen))
+      for (const id of ['chaos', 'vaal']) {
+        runs(300, rnd => {
+          const got = use(r, id, rnd)
+          expect(got, what).not.toBeNull()
+          if (id === 'vaal' && !/rerolled as a rare/.test(got!.note)) return
+          const { item } = got!
+          expect(kept.every(m => item.mods.includes(m)), what).toBe(true)
+          expect(names(item, 'prefix').length, what).toBeLessThanOrEqual(3)
+          expect(names(item, 'suffix').length, what).toBeLessThanOrEqual(3)
+          // No new mod shares a group with another mod (the copy's own may: its names are mixed).
+          const families = (m: ItemMod) => m.mod ? m.mod.family.split('+') : []
+          for (const m of item.mods.filter(m => !kept.includes(m))) expect(item.mods.some(x => x !== m && families(x).some(f => families(m).includes(f))), what).toBe(false)
+        })
+      }
+    }
+  })
+
+  it('a reroll\'s shares are what it rolls, with the attack modifiers out', () => {
+    const held = withMods(without(SWORD(), /of Celebration/), NO_ATTACK, LOCK_SUFFIXES)
+    const o = outcomeOf(held.item, held.pool, act('chaos'))
+    const kept = held.item.mods.filter(m => m.gen === 'suffix').length
+    const count = new Map<CraftMod, number>()
+    let n = 0
+    runs(3000, rnd => {
+      // The first mod rolled, when it is a suffix (most are: few prefixes are left): later ones draw from what remains.
+      const first = use(held, 'chaos', rnd)!.item.mods[kept]
+      if (first?.gen !== 'suffix') return
+      n++
+      count.set(first.mod!, (count.get(first.mod!) ?? 0) + 1)
+    })
+    expect(n).toBeGreaterThan(2000)
+    expect(o.adds.suffix.length).toBeGreaterThan(5)
+    for (const l of o.adds.suffix) {
+      const got = l.tiers.reduce((k, t) => k + (count.get(t.mod) ?? 0), 0) / n
+      expect(Math.abs(got - (l.chance ?? 0)), l.text).toBeLessThan(0.04)
+    }
+  })
+
+  describe('a base whose implicit says "Cannot roll Caster Modifiers"', () => {
+    const bases = () => {
+      const st = poe1StatsOf(J('tips/bases.json'), J('tips/base-extras.json'))
+      return craftBases('poe1', Data.ITEMS_ITERATOR('"craftable"'), f1, st)
+    }
+    const white = (name: string, level = 84) => read('poe1', baseCopy(bases().find(b => b.name === name)!, level))
+    const rare = (r: ReturnType<typeof read>, seed: number) => ({ ...r, item: use(r, 'alch', seeded(seed))!.item })
+
+    it('is read from the copy, and only there', () => {
+      const own = bases().filter(b => b.implicits.some(l => /^Cannot roll (?:Attack|Caster) Modifiers$/.test(l))).map(b => b.name)
+      expect(own.sort()).toEqual(['Blasting Wand', 'Kinetic Wand', 'Somatic Wand'])
+      for (const name of own) expect(white(name).item.cannotRoll, name).toEqual(['caster'])
+      // The game's own copy marks the line.
+      expect(read('poe1', baseCopy(bases().find(b => b.name === 'Kinetic Wand')!, 84).replace('Caster Modifiers', 'Caster Modifiers (implicit)')).item.cannotRoll).toEqual(['caster'])
+      expect(white('Imbued Wand').item.cannotRoll).toBeUndefined()
+      expect(white('Cogwork Ring').item.cannotRoll).toBeUndefined()
+    })
+
+    it('no currency or essence rolls one, and an ordinary wand still does', () => {
+      const casters = (name: string) => {
+        const w = white(name)
+        const seen: Record<string, number> = {}
+        const count = (id: string, i: SimItem | undefined) => { seen[id] = (seen[id] ?? 0) + (i?.mods.filter(m => m.mod?.caster).length ?? 0) }
+        const essence = w.pool.essences.find(e => e.essence === 'Deafening Essence of Zeal')!
+        runs(150, rnd => {
+          const on = (r: typeof w, id: string) => { const got = use(r, id, rnd)?.item; count(id, got); return got }
+          const magic = on(w, 'transmute')!
+          on({ ...w, item: magic }, 'alt')
+          on({ ...w, item: { ...magic, mods: magic.mods.slice(0, 1) } }, 'aug')
+          on({ ...w, item: magic }, 'regal')
+          const four = on(w, 'alch')!
+          on({ ...w, item: four }, 'chaos')
+          on({ ...w, item: { ...four, mods: four.mods.slice(0, 3) } }, 'exalt')
+          on(w, 'vaal')
+          count('essence', pressEssence(w.item, w.pool, essence, essenceActionFor(essence, 'poe1'), [], rnd)!.item)
+        })
+        return seen
+      }
+      for (const [id, n] of Object.entries(casters('Kinetic Wand'))) expect(n, id).toBe(0)
+      for (const [id, n] of Object.entries(casters('Imbued Wand'))) expect(n, id).toBeGreaterThan(0)
+    })
+
+    it('the odds share out what is left, and are what an Exalted Orb rolls', () => {
+      const r = rare(white('Kinetic Wand'), 5)
+      r.item = { ...r.item, mods: r.item.mods.slice(0, 2) }
+      const o = outcomeOf(r.item, r.pool, act('exalt'))
+      expect(o.says).toEqual([])
+      expect(o.notes).toContain("Its implicit: can't roll caster modifiers.")
+      const lines = [...o.adds.prefix, ...o.adds.suffix]
+      expect(addable(o).some(m => m.caster)).toBe(false)
+      expect(lines.reduce((n, l) => n + l.chance!, 0)).toBeCloseTo(1, 8)
+      const top = lines.sort((a, b) => b.chance! - a.chance!)[0]
+      let hits = 0
+      runs(1000, rnd => { const got = use(r, 'exalt', rnd)!.item.mods.at(-1)!.mod; if (top.tiers.some(t => t.mod === got)) hits++ })
+      expect(Math.abs(hits / 1000 - top.chance!)).toBeLessThan(0.05)
+      const e = r.pool.essences.find(x => x.essence === 'Deafening Essence of Zeal')!
+      expect(addable(essenceOutcome(r.item, r.pool, e, essenceActionFor(e, 'poe1'))).some(m => m.caster)).toBe(false)
+    })
+
+    it('stays when the bench mod is rerolled away, and the lists say why', () => {
+      const w = white('Kinetic Wand')
+      const bench = readItemMods(`${NO_ATTACK}\n${NO_CASTER}`)
+      const r = { ...w, item: { ...w.item, rarity: 'rare' as const, mods: bench } }
+      const o = outcomeOf(r.item, r.pool, act('chaos'))
+      expect(o.says).toEqual(['can roll attack modifiers'])
+      expect(addable(o).some(m => m.attack)).toBe(true)
+      expect(addable(o).some(m => m.caster)).toBe(false)
+      const rows = modRows(w.item, w.pool, 'prefix', null, null).filter(x => x.tiers.length && x.tiers.every(t => t.mod.caster))
+      expect(rows.length).toBeGreaterThan(5)
+      for (const x of rows) expect([x.state, x.why, x.chance], x.text).toEqual(['blocked', "The item can't roll caster modifiers", null])
+    })
+
+    it('changing to such a base takes the caster modifiers off', () => {
+      const from = white('Imbued Wand')
+      const to = white('Kinetic Wand')
+      let gone = 0
+      runs(40, rnd => {
+        const mods = use(from, 'alch', rnd)!.item.mods
+        const got = carryMods(mods, to.pool, to.item.cannotRoll)
+        expect(got.gone).toEqual(mods.filter(m => m.mod!.caster))
+        gone += got.gone.length
+      })
+      expect(gone).toBeGreaterThan(10)
+    })
+  })
+
   it('without a bench lock nothing is said or kept', () => {
     const r = withMods(without(RING(), /of Tzteosh/), MULTI)
     for (const a of POE1_ACTIONS) expect(outcomeOf(r.item, r.pool, a).says, a.name).toEqual([])
@@ -293,6 +431,12 @@ describe('PoE 2', () => {
     Data.useGameData('poe2'); await Data.init('en')
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     kindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
+  })
+
+  it('a "Cannot roll" implicit line is not read', () => {
+    const text = fixture('poe2/RareRingResLife.txt').replace(/(\{ Implicit Modifier[^\n]*\n)/, '$1Cannot roll Caster Modifiers (implicit)\n')
+    expect(text).toMatch(/Cannot roll Caster/)
+    expect(read('poe2', text).item.cannotRoll).toBeUndefined()
   })
 
   it('no currency reads the PoE 1 bench mods: the same item with them behaves the same', () => {

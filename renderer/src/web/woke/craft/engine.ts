@@ -5,7 +5,7 @@
 import type { CraftAction, CraftOmen } from './actions'
 import { familyParts, itemLineWording, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import type { CraftItem, ItemMod, Rarity } from './item'
-import { blockedBy, essenceStopper, keptMods, metamodsOf, sidesText, typesText, type BlockedType } from './metamods'
+import { blockedBy, blocksOn, essenceStopper, keptMods, metamodsOf, sidesText, typesText, type BlockedType } from './metamods'
 
 export interface Limits { prefix: number, suffix: number }
 
@@ -308,7 +308,9 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   const count = omens.find(o => o.count)?.count ?? action.count ?? 1
   // PoE 1's bench locks and blocks (metamods.ts).
   const meta = metamodsOf(item.game, item.mods)
-  const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side, blocks: meta.blocks }
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side, blocks: blocksOn(item) }
+  const base = item.cannotRoll ?? []
+  if (base.length && (action.op === 'add' || action.op === 'reroll')) o.notes.push(`Its implicit: can't roll ${typesText(base, 'or')}.`)
   const limits = limitsFor(item, o.rarity)
   if (side) o.notes.push(`Only ${side}es (${omens.find(x => x.side)!.name}).`)
   if (action.minLevel) o.notes.push(`Only modifiers of level ${action.minLevel} or more.`)
@@ -352,7 +354,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
         o.notes.push(`The item can't roll ${typesText(meta.blocks, 'or')}, so it adds none.`)
       }
       const all = candidates(pool.mods, s, f)
-      if (!all.length) return refuse(o, meta.blocks.length ? `No modifier can roll: the item can't roll ${typesText(meta.blocks, 'or')}, and no other fits.` : 'No modifier can roll: every family is taken or the item level is too low.')
+      if (!all.length) return refuse(o, f.blocks?.length ? `No modifier can roll: the item can't roll ${typesText(f.blocks, 'or')}, and no other fits.` : 'No modifier can roll: every family is taken or the item level is too low.')
       const chances = drawMany(pool.mods, s, f, Math.min(count, open))
       o.unknown = all.filter(m => !(m.weight > 0)).length
       if (!chances.size) o.mode = 'none'
@@ -401,8 +403,8 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       const s = stateOf(kept, limits)
       // Only the blocks that stay on the item count: the new mods roll once the rest are off.
       const stay = metamodsOf(item.game, kept).blocks
-      const gone = meta.blocks.filter(b => !stay.includes(b))
-      const fr: Filter = { ...f, blocks: stay }
+      const gone = meta.blocks.filter(b => !stay.includes(b) && !base.includes(b))
+      const fr: Filter = { ...f, blocks: blocksOn(item, kept) }
       const all = candidates(pool.mods, s, fr)
       if (!all.length) return refuse(o, 'No modifier can roll on this item.')
       const chances = shares(pool.mods, s, fr)
@@ -601,7 +603,8 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   const side = sidesOf(essence).find(g => s.free[g] > 0)
   if (!side) return refuse(o, `No free ${sideWords(essence)} slot (fractured modifiers stay).`)
   const after = { free: { ...s.free, [side]: s.free[side] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
-  const f: Filter = { itemLevel: item.itemLevel, minLevel: 0 }
+  // An item with a bench block never gets here: only its implicit's are left.
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: 0, blocks: blocksOn(item, kept) }
   const all = candidates(pool.mods, after, f)
   const chances = shares(pool.mods, after, f)
   o.mode = chances.size ? 'share' : 'none'

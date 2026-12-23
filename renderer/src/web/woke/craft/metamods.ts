@@ -45,6 +45,18 @@ export function metamodsOf (game: CraftItem['game'], mods: readonly ItemMod[]): 
   return keeps.size || blocks.size ? { keeps: [...keeps], blocks: [...blocks] } : NONE
 }
 
+/** The types a base's implicit keeps off it ("Cannot roll Caster Modifiers" on a
+ *  Kinetic Wand). Unlike the bench's, no currency takes these away. */
+export function implicitBlocks (game: CraftItem['game'], lines: readonly string[]): BlockedType[] {
+  if (game !== 'poe1') return []
+  return lines.flatMap(l => { const m = BLOCK.exec(l); return m ? [m[1].toLowerCase() as BlockedType] : [] })
+}
+
+/** The types the item can't roll with these mods on it: its implicit's, and its bench mod's. */
+export function blocksOn (item: Pick<CraftItem, 'game' | 'mods' | 'cannotRoll'>, mods: readonly ItemMod[] = item.mods): BlockedType[] {
+  return [...new Set([...item.cannotRoll ?? [], ...metamodsOf(item.game, mods).blocks])]
+}
+
 /** Whether a mod is one of the two "Cannot roll ..." ones. */
 export const isBlock = (m: ItemMod) => m.lines.some(l => BLOCK.test(l))
 
