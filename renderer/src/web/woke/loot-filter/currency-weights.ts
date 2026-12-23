@@ -863,7 +863,10 @@ export function withEdit (it: CurrencyItem, e: ItemEdit | undefined): CurrencyIt
   const out: CurrencyItem = { ...it, chaos: (e.price ?? it.chaos) * mult, ...(it.per ? { per: it.per.map(x => ({ ...x, chaos: x.chaos * mult })) } : {}) }
   if (e.price == null) return out
   // Your price is a price: no guess, nothing unpriced or held about it.
-  for (const k of ['none', 'free', 'why', 'held'] as const) delete out[k]
+  delete out.none
+  delete out.free
+  delete out.why
+  delete out.held
   return { ...out, est: false, own: true }
 }
 
