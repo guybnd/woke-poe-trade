@@ -154,7 +154,8 @@ WOKE_DEVBOX` does the same from any machine:
 | `always` | the devbox only; runs wait for each other |
 
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.
-Cancel the runs already waiting and start them again. "Windows package" needs
+Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
+jobs", which sends them back to the devbox. "Windows package" needs
 Windows, so it always runs on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
