@@ -65,7 +65,7 @@ slice () {
   sudo systemctl daemon-reload
 }
 
-# What net.sh needs to set the routes, change user and drop all this; the runner
+# What net.sh needs to set the rules, change user and drop all this; the runner
 # itself ends up with none of it, and no way to gain any.
 CAPS="--cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL --security-opt no-new-privileges"
 
@@ -145,7 +145,7 @@ case "${1:-status}" in
   status)
     say "runs go to: $(mode)"
     gh api "repos/$SLUG/actions/runners" --jq '.runners[] | "  \(.name): \(.status)\(if .busy then ", busy" else "" end)"'
-    for r in "${RUNNERS[@]}"; do sudo docker exec "${r%% *}" sh -c 'tail -n 5 /runner/guard.log 2>/dev/null' || true; done ;;
+    for r in "${RUNNERS[@]}"; do sudo docker exec --user runner "${r%% *}" sh -c 'tail -n 5 /runner/guard.log 2>/dev/null' || true; done ;;
   uninstall)
     stop
     for r in "${RUNNERS[@]}"; do

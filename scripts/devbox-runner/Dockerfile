@@ -16,7 +16,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 # Chromium's system packages are Playwright's own list for the version in
 # testing/package-lock.json; the rest is what the workflow calls.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl gh git iproute2 jq unzip zip xz-utils procps python3 xvfb xauth libgtk-3-0t64 nodejs npm libicu-dev \
+ && apt-get install -y --no-install-recommends ca-certificates curl gh git jq nftables unzip zip xz-utils procps python3 xvfb xauth libgtk-3-0t64 nodejs npm libicu-dev \
  && npx --yes playwright@${PLAYWRIGHT_VERSION} install-deps chromium \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 RUN useradd --create-home --uid 1501 runner
@@ -33,5 +33,5 @@ ENV PATH=/opt/woke-guard/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/
     ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/woke-guard/job-started.sh \
     RUNNER_MANUALLY_TRAP_SIG=1
 WORKDIR /runner
-# Root only for the routes; net.sh starts the rest as the user `runner`.
+# Root only for the network rules; net.sh starts the rest as the user `runner`.
 ENTRYPOINT ["/opt/woke-guard/net.sh"]
