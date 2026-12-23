@@ -1,0 +1,1 @@
+- Settings (PoE 2): Hotkeys no longer lists Map scan's keys (Alt + S, Alt + R) or warns that they clash. PoE 2 has no map scan, so those keys were always free.

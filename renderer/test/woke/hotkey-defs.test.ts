@@ -158,7 +158,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     it('a key left unset registers nothing, but for the two with a default', () => {
       const c = everyKey()
-      for (const w of c.widgets as unknown as AnyWidget[]) for (const p of KEY_PROPS[w.wmType] ?? []) delete w[p]
+      for (const w of c.widgets as unknown as AnyWidget[]) for (const p of KEY_PROPS[w.wmType] ?? []) w[p] = undefined
       const tools = g.registered(c).slice(g.registered({ ...c, widgets: c.widgets.slice(0, 3), woke: { setupDone: true, off: ['map-mods'] } } as Config).length)
       expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T', 'Alt + H'] : [])
     })
@@ -170,6 +170,27 @@ for (const game of ['poe1', 'poe2'] as const) {
       const isSecond = (k: string | null) => !!k?.startsWith('second.')
       expect(g.registered(c).map(s => s.shortcut).filter(isSecond)).toEqual(['second.hotkey'])
       expect(g.fields(c).map(g.fieldKey).filter(isSecond)).toEqual(['second.hotkey'])
+    })
+
+    // Listed keys == registered keys, Settings' switched-off rows aside.
+    const mismatches = (c: Config) => {
+      const listed = new Set(g.fields(c).filter(f => !f.off && g.fieldKey(f)).map(f => g.fieldKey(f)!))
+      const keys = new Set(g.registered(c).map(s => s.shortcut))
+      return {
+        listedOnly: [...listed].filter(k => !keys.has(k)),
+        registeredOnly: [...keys].filter(k => !listed.has(k))
+      }
+    }
+    // Last in each row: listed but not registered today, still open; a fix takes it off here.
+    // PoE 1's strictness keys wait for your own filter (levelsOn); PoE 2's
+    // tree key: neither tree is drawn there yet (treeKeyOf).
+    const strictness = ['Alt + BracketRight', 'Alt + BracketLeft']
+    it.each([
+      ['a new install', () => g.defaults(), game === 'poe1' ? strictness : []],
+      ['every tool on', () => g.allOn(), game === 'poe1' ? strictness : ['Alt + T']],
+      ['every key set', () => everyKey(), game === 'poe1' ? [] : ['woke-pob-builds.treeHotkey']]
+    ] as Array<[string, () => Config | Promise<Config>, string[]]>)('Settings lists exactly the keys the game has: %s', async (_name, config, open) => {
+      expect(mismatches(await config())).toEqual({ listedOnly: open, registeredOnly: [] })
     })
   })
 }
