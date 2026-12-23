@@ -1,0 +1,1 @@
+- Net worth › Runs (PoE 1): you can no longer add lines by hand or hold items with a hotkey. Alt + H does nothing now, unless you give it to another tool. Runs you saved keep the lines they have and the same totals. Your Faustus listings and the run summary work as before.
