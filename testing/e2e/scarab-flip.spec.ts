@@ -1,6 +1,6 @@
 // The flips panel on recorded poe.ninja prices: the verdict, each view, the
 // Threads, Delirium and Oils tabs, stash outlines and Settings weights.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect, fixtureText, logFixture } from './harness'
 import type { Overlay } from './harness'
 
@@ -14,17 +14,25 @@ const EXCHANGE = '**/poe.ninja/poe1/api/economy/exchange/current/overview*'
 // more than the default wait on a busy CI machine.
 const READ = 20_000
 
-// The outlines key, pressed again while the widget's prices haven't loaded:
-// pressed before that, it only says "No prices yet" (more often under CI load).
-async function pressOutlines (overlay: Overlay) {
-  const noPrices = overlay.page.getByText('No prices yet, so nothing to outline')
+// The outlines key, pressed again while the widget's prices are still coming in:
+// it then says "No prices yet", or names one that's missing ("No orb prices
+// yet"). `shows` is what the press should bring up in the end. Waiting a fixed
+// moment for the first note missed a later one, and the second.
+async function pressOutlines (overlay: Overlay, shows: Locator) {
+  const early = overlay.page.getByText(/^No .+ yet, so nothing to outline$/)
+  const unread = overlay.page.getByText(/^Can't read this tab/).first()
+  let misread = 0
   for (let i = 0; ; i++) {
     await overlay.pressHotkey('Alt + J')
-    await overlay.page.waitForTimeout(300)
-    if (i >= 8 || !(await noPrices.isVisible())) return
+    // A read that began before the screenshot was up can't read the tab: asked
+    // again, twice at most.
+    await expect(shows.or(early).or(unread).first()).toBeVisible({ timeout: READ })
+    if (i >= 8 || await shows.isVisible()) return
+    if (await unread.isVisible() && ++misread > 2) throw new Error("Can't read this tab, three times")
+    await unread.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
     // The note goes after 2.5 s: gone before the next press, so a note seen
     // then is that press's own, never this one.
-    await noPrices.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
+    await early.first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
   }
 }
 
@@ -232,7 +240,7 @@ test('flips: the shortcut outlines the Delirium tab, and a click clears them', a
   const layer = overlay.page.locator('[data-stash-outlines]')
   await expect(layer).toHaveCount(0)
 
-  await pressOutlines(overlay)
+  await pressOutlines(overlay, layer)
   await expect(layer).toBeVisible({ timeout: READ })
   await overlay.snap('flips-stash-outlines')
   expect(await layer.locator('> div').count()).toBeGreaterThan(1)
@@ -244,17 +252,18 @@ test('flips: the shortcut outlines the Delirium tab, and a click clears them', a
 
   // The shortcut shows them again, and clears them too.
   await overlay.page.waitForTimeout(500)
-  await pressOutlines(overlay)
+  await pressOutlines(overlay, layer)
   await expect(layer).toBeVisible({ timeout: READ })
-  await pressOutlines(overlay)
+  await overlay.pressHotkey('Alt + J')
   await expect(layer).toHaveCount(0)
 })
 
 test('flips: the shortcut draws nothing on a tab it cannot read', async ({ overlay }) => {
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
   await overlay.showScreen('screens/stash-general-real.png')
-  await pressOutlines(overlay)
-  await expect(overlay.page.getByText("Can't read this tab", { exact: false })).toBeVisible()
+  const note = overlay.page.getByText("Can't read this tab", { exact: false })
+  await pressOutlines(overlay, note)
+  await expect(note).toBeVisible()
   await expect(overlay.page.locator('[data-stash-outlines]')).toHaveCount(0)
 })
 
@@ -285,8 +294,8 @@ test('flips: the stack total, switched on, shows under the per item figure', asy
   await routePrices(overlay)
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J', stashTotals: true } as never] })
   await overlay.showScreen('screens/stash-delirium-real.png')
-  await pressOutlines(overlay)
   const layer = overlay.page.locator('[data-stash-outlines]')
+  await pressOutlines(overlay, layer)
   await expect(layer).toBeVisible({ timeout: READ })
   await expect(layer.locator('br').first()).toBeAttached()
   await expect(layer.locator('span').first()).toHaveText(/^[+-]\d+\.\dc[+-]\d+(\.\d)?[ck]$/)
@@ -297,19 +306,22 @@ test('flips: outlines show only the per item figure by default', async ({ overla
   await routePrices(overlay)
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
   await overlay.showScreen('screens/stash-delirium-real.png')
-  await pressOutlines(overlay)
   const layer = overlay.page.locator('[data-stash-outlines]')
+  await pressOutlines(overlay, layer)
   await expect(layer).toBeVisible({ timeout: READ })
   await expect(layer.locator('br')).toHaveCount(0)
 })
 
 // With no prices for a tab, the note names what it found, not the Scarab tab.
-for (const [shot, note] of [['stash-delve-real', 'No fossil prices yet'], ['stash-essence-real', 'No Primal lifeforce price yet']]) {
+for (const [shot, says] of [['stash-delve-real', 'No fossil prices yet'], ['stash-essence-real', 'No Primal lifeforce price yet']]) {
   test(`flips: the hotkey knows ${shot}`, async ({ overlay }) => {
+    // The stand-in poe.ninja's exchange feed has a lifeforce price: once it was in, the essences got outlines.
+    await overlay.page.route(EXCHANGE, route => route.fulfill({ json: exchangeFeed([]) }))
     await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
     await overlay.showScreen(`screens/${shot}.png`)
-    await pressOutlines(overlay)
-    await expect(overlay.page.getByText(`${note}, so nothing to outline`)).toBeVisible({ timeout: READ })
+    const note = overlay.page.getByText(`${says}, so nothing to outline`)
+    await pressOutlines(overlay, note)
+    await expect(note).toBeVisible()
   })
 }
 
@@ -318,8 +330,8 @@ for (const [shot, name] of [['stash-delirium-real', 'Delirium'], ['stash-blight-
     await routePrices(overlay)
     await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
     await overlay.showScreen(`screens/${shot}.png`)
-    await pressOutlines(overlay)
     const layer = overlay.page.locator('[data-stash-outlines]')
+    await pressOutlines(overlay, layer)
     await expect(layer).toBeVisible({ timeout: READ })
     await overlay.snap(`flips-stash-${name}`)
   })
@@ -328,16 +340,18 @@ for (const [shot, name] of [['stash-delirium-real', 'Delirium'], ['stash-blight-
 test('flips: a tab with no flips says which tabs work', async ({ overlay }) => {
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
   await overlay.showScreen('screens/stash-general-real.png')
-  await pressOutlines(overlay)
-  await expect(overlay.page.getByText(/Outlines work on Delirium, Delve, Essence and Blight/)).toBeVisible({ timeout: READ })
+  const note = overlay.page.getByText(/Outlines work on Delirium, Delve, Essence and Blight/)
+  await pressOutlines(overlay, note)
+  await expect(note).toBeVisible()
 })
 
 test('flips: the old Scarab tab says scarabs left the game', async ({ overlay }) => {
   await routePrices(overlay)
   await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J' } as never] })
   await overlay.showScreen('screens/stash-scarab-real.png')
-  await pressOutlines(overlay)
-  await expect(overlay.page.getByText('Scarabs left the game in 3.30, so there is nothing to outline here')).toBeVisible()
+  const note = overlay.page.getByText('Scarabs left the game in 3.30, so there is nothing to outline here')
+  await pressOutlines(overlay, note)
+  await expect(note).toBeVisible()
   await expect(overlay.page.locator('[data-stash-outlines]')).toHaveCount(0)
 })
 

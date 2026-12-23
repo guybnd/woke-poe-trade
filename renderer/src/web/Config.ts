@@ -158,6 +158,10 @@ export function pushHostConfig () {
   })
 }
 
+// Runs when another page's save has replaced the config this page holds. Not on
+// the echo of our own save: nothing changes then.
+export const configReplaced = new Set<() => void>()
+
 export async function initConfig () {
   Host.onEvent('MAIN->CLIENT::config-changed', (e) => {
     const own = _ownSavesInFlight.indexOf(e.contents)
@@ -173,6 +177,7 @@ export async function initConfig () {
     _ownSavesInFlight.length = 0
     _lastSavedText = e.contents
     updateConfig(JSON.parse(e.contents))
+    for (const run of configReplaced) run()
   })
 
   // The setup window and browser tabs don't hold the newest settings.

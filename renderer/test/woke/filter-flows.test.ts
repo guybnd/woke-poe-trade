@@ -4,7 +4,7 @@
 import { LEVEL_IDS } from '@/web/woke/loot-filter/strictness'
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import { reactive, ref, shallowRef } from 'vue'
-import { formatBlock, parseFilter, ruleLabel, serializeFilter, tierName } from '@/web/woke/loot-filter/parse'
+import { formatBlock, parseFilter, parseFilterCopy, ruleLabel, serializeFilter, tierName } from '@/web/woke/loot-filter/parse'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
@@ -15,7 +15,7 @@ import { initLootFilterWidget, outputName } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { parseClipboard } from '@/parser'
 import { fixture, loadGameData } from '../helpers/game-data'
-import { LEVELS, neverSink } from '../helpers/neversink'
+import { LEVELS, neverSink, neverSinkDoc } from '../helpers/neversink'
 import type { Level } from '../helpers/neversink'
 import { CLASS_ITEMS, STATE_ITEMS } from '../helpers/filter-items'
 import { fakeHost } from '../helpers/filter-host'
@@ -624,11 +624,11 @@ describe('the edit you made is the edit the game sees', () => {
     it.each(corpus.map(i => [i.name, i.text]))('%s: hide, restyle, always show', (_name, text) => {
       const source = neverSink(level)
       const f = facts(text)
-      const start = parseFilter(source)
+      const start = neverSinkDoc(level)
       const before = matchItem(start, f)
       if (!before.final || !f.baseType) return
       const apply = (edit: Omit<FilterEdit, 'id'>) => {
-        const doc = parseFilter(source)
+        const doc = parseFilterCopy(source)
         const list = [{ ...edit, id: 1 }] as FilterEdit[]
         const res = applyAll(doc, list)
         expect(res.every(r => r.ok), 'applied').toBe(true)
@@ -667,7 +667,7 @@ describe('the edit you made is the edit the game sees', () => {
       const base = from.conditions.find(c => c.key === 'BaseType' && c.op === '==')!.values[0]
       for (const to of targets) {
         if (to === from.tier) continue
-        const doc = parseFilter(source)
+        const doc = parseFilterCopy(source)
         const [res] = applyAll(doc, [{ id: 1, kind: 'move', type, base, from: from.tier!, to }])
         expect(res.ok, `${type}: ${base} to ${to}`).toBe(true)
         const out = parseFilter(serializeFilter(doc))

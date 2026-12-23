@@ -2,7 +2,7 @@
 // it out to read "Travel", drawn over the count beside it, so nothing moves.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const ITEMS: unknown[] = JSON.parse(readFileSync(new URL('../fixtures/trade/listing-tiers.json', import.meta.url), 'utf-8'))
@@ -59,7 +59,7 @@ test('hovering a buyout row slides its door out to "Travel" without moving anyth
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
   const bulkRow = rows.filter({ hasText: '×13' })
   await expect(bulkRow).toHaveCount(1)
@@ -120,7 +120,7 @@ test('with no count column, the slid-out door leaves the Corrupted tag clear', a
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').filter({ hasText: 'Corrupted' })
   await expect(row).toHaveCount(1)
   await expect(panel.locator('.w-pc-count-n')).toHaveCount(0)
@@ -147,7 +147,7 @@ test('in demand and a rate limit show on the door, the Listed time stays', async
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   const row = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)').first()
   const door = row.locator('.w-pc-travel')
   await expect(door).toHaveAttribute('data-travel-door', 'idle')

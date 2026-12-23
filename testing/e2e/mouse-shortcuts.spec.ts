@@ -5,7 +5,7 @@
 // - the mouse's Back button closes Settings, and over the price check goes back to the game.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -107,7 +107,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const panel = overlay.widget('price-check')
     await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
     const search = panel.getByRole('button', { name: 'Search', exact: true })
-    if (await search.isVisible()) await search.click()
+    if (await search.isVisible()) await pressButton(search)
     const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
     await expect(rows).toHaveCount(3, { timeout: 20_000 })
     const row = rows.nth(1)

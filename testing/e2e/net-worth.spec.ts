@@ -65,7 +65,7 @@ test('the stash reader turns on, reads the picked tabs, and Net worth prices the
 
     // The Net worth window asks which tabs to read before the first read.
     await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-    await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
     // Placed at runtime, so not in the booted config: found by what it shows.
     const picker = overlay.page.locator('[id^="widget-"]').filter({ has: overlay.page.getByText('Tabs to read') })
     await expect(picker).toHaveCount(1)

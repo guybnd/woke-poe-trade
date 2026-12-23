@@ -43,7 +43,8 @@ async function checkAnnul (overlay: Overlay) {
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(async () => {
     await overlay.copyItem(ANNUL)
-    await expect(card).toBeVisible({ timeout: 1500 })
+    // Long enough for a slow page: a second press on the item opens the window.
+    await expect(card).toBeVisible({ timeout: 4000 })
   }).toPass({ timeout: 30_000 })
   return card
 }
