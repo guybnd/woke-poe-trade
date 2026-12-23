@@ -105,7 +105,7 @@
             </div>
             <div v-else v-item-tip="{ name: r.base, note: baseNote(r.base) }" role="button" tabindex="0" :class="[$style.row, r.inFam && $style.kid, picked.includes(r.base) && $style.picked]" :style="{ '--c': LANE_BY_KEY[laneOfB(r.base)].colour }"
               :data-base="r.base" :data-lane-now="laneOfB(r.base)" :aria-pressed="picked.includes(r.base)" :draggable="!brush"
-              @click="onRow(r.base, $event)" @mouseenter="onSweep(r.base)" @dragstart="onDragStart($event, picked.includes(r.base) ? [...picked] : [r.base])" @dragend="onDragEnd">
+              @click="onRow(r.base, $event)" @mouseenter="onSweep(r.base, $event)" @dragstart="onDragStart($event, picked.includes(r.base) ? [...picked] : [r.base])" @dragend="onDragEnd">
               <img v-if="info(r.base).icon" :src="info(r.base).icon!" alt="" :class="$style.art">
               <span :class="$style.name">{{ r.base }}</span>
               <span :class="$style.lvl">{{ info(r.base).dropLevel ?? '' }}</span>
@@ -371,7 +371,9 @@ function onBrush (k: RankLane) {
   brush.value = brush.value === k ? null : k
   frozen.value = brush.value ? new Map(universe.value.map(b => [b, laneOfB(b)])) : null
 }
-function onSweep (b: string) {
+function onSweep (b: string, e: MouseEvent) {
+  // Let go somewhere that never told us (Alt+Tab, the game taking over).
+  if (!(e.buttons & 1)) sweeping = false
   if (sweeping && brush.value && laneOfB(b) !== brush.value) moveBases([b], brush.value, true)
 }
 
@@ -388,6 +390,7 @@ function onBoxStart (e: MouseEvent) {
 function onMove (e: MouseEvent) {
   const b = box.value
   if (!b) return
+  if (!(e.buttons & 1)) { box.value = null; return }
   b.x2 = e.clientX
   b.y2 = e.clientY
   b.style = { left: `${Math.min(b.x, b.x2)}px`, top: `${Math.min(b.y, b.y2)}px`, width: `${Math.abs(b.x2 - b.x)}px`, height: `${Math.abs(b.y2 - b.y)}px` }

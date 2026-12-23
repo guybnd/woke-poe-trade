@@ -648,8 +648,13 @@ function watchRailDrop (start: MouseEvent) {
   if (start.button !== 0 || (start.target as Element).closest('button')) return
   // Choosing an anchor corner in the widget's Move mode isn't a drag of the rail.
   if (railEl.value?.closest('.opacity-75')) return
-  const onUp = (e: MouseEvent) => {
+  // The widget's drag ends on blur as well: a later mouseup isn't this drop.
+  const off = () => {
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', off)
+  }
+  const onUp = (e: MouseEvent) => {
+    off()
     if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < DRAG_PX) return
     const edge = railDropEdge(e.clientX, e.clientY, window.innerWidth, window.innerHeight)
     if (!edge) return
@@ -661,6 +666,7 @@ function watchRailDrop (start: MouseEvent) {
     else setFlat(false, { y: BELOW_BUFFS, right: true })
   }
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', off)
 }
 
 // Dragging a pinned icon along the rail. A plain click still opens the tool.
@@ -686,6 +692,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   const stop = () => {
     document.removeEventListener('mousemove', onMove)
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', onUp)
     endIconDrag = null
     iconDrag.value = null
   }
@@ -710,6 +717,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   endIconDrag = stop
   document.addEventListener('mousemove', onMove)
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', onUp)
 }
 onBeforeUnmount(() => { endIconDrag?.() })
 function openLauncher () {
