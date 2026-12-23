@@ -200,7 +200,10 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
   const runMs = wallToRun(run, lines)
   let level: number | null = null
   let pastAct1 = false
+  let lastAt: number | null = null
   for (const { at, ev, entered, end } of lines) {
+    const prevAt = lastAt
+    lastAt = at
     if (ev?.kind === 'area') {
       // The start area after act 1 is a new character (walking back to it
       // in act 1 isn't), the same rule as the live timer.
@@ -217,8 +220,12 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
     } else if (ev?.kind === 'death') {
       if (run.charName && ev.charName === run.charName) recordStep(tl, { kind: 'death' }, runMs(at), at)
     } else if (ev?.kind === 'afk') recordStep(tl, { kind: 'afk', on: ev.on }, runMs(at), at)
-    // AFK ends with the game: the next start never says it's off.
-    else if (ev?.kind === 'opening') recordStep(tl, { kind: 'afk', on: false }, runMs(at), at)
+    else if (ev?.kind === 'opening') {
+      // AFK ends with the game, at its last line: the next start never says
+      // it's off, and the time closed isn't AFK.
+      const closed = Math.max(prevAt ?? at, tl.lastAt)
+      recordStep(tl, { kind: 'afk', on: false }, runMs(closed), closed)
+    }
   }
   return tl
 }

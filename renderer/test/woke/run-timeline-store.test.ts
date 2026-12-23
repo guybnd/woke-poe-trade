@@ -68,12 +68,13 @@ describe('a timeline rebuilt from Client.txt', () => {
   const stamp = (t: string) => `2026/11/04 ${t} 300000000 2caa1679`
   const area = (t: string, id: string) => `${stamp(t)} [DEBUG Client 21088] Generating level 2 area "${id}" with seed 11`
   const info = (t: string, text: string) => `${stamp(t)} [INFO Client 21088] ${text}`
-  // AFK for 5 min, then AFK again when the game closes, back 10 min later.
+  // AFK for 5 min, then AFK again until the game closes at 18:22, back 8 min later.
   const log = (start: string, next: string) => [
     area('18:00:00', start),
     info('18:05:00', ': AFK mode is now ON. Autoreply "x"'),
     info('18:10:00', ': AFK mode is now OFF.'),
     info('18:20:00', ': AFK mode is now ON. Autoreply "x"'),
+    info('18:22:00', '#Someone: hi'),
     '2026/11/04 18:30:00 ***** LOG FILE OPENING *****',
     area('18:40:00', next)
   ]
@@ -81,7 +82,7 @@ describe('a timeline rebuilt from Client.txt', () => {
     const from = new Date('2026-11-04T18:00:00').getTime()
     return { ...newRun(from), endedAt: from + 60 * 60_000 }
   }
-  const afk = [[300, 'a', 1], [600, 'a', 0], [1200, 'a', 1], [1800, 'a', 0]]
+  const afk = [[300, 'a', 1], [600, 'a', 0], [1200, 'a', 1], [1320, 'a', 0]]
 
   it('keeps AFK and game starts (PoE 1)', async () => {
     fs.writeFileSync(LOG, log('1_1_1', '1_1_2').join('\r\n'))
