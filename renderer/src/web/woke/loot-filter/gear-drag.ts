@@ -20,6 +20,10 @@ export function takeRanksAsk (reader: keyof typeof seen): boolean {
   return true
 }
 
+// What's new's Show me for extra scores: Base ranks opens a class.
+export const baseExtraAsk = ref(0)
+export function askBaseExtra () { baseExtraAsk.value = Date.now(); askGearRanks() }
+
 // What's new's Show me for the rare Legend: the Rare gear tab opens its fold
 // when it's asked within a few seconds.
 export const rareLegendAsk = ref(0)

@@ -110,6 +110,12 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-steady.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-uniques.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -442,6 +448,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/woke/ui/WTabs.vue"
+  ],
+  "loot-filter-extra-score.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
   ],
   "loot-filter-poe2-weights.spec.ts": [
    "main/src/woke/loot-filter.ts",

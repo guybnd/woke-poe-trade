@@ -1,8 +1,6 @@
 // Builds PoE 2's items.ndjson (public/data/poe2/en) from the trade site's item
 // list (api/trade2/data/items: every base, gem and unique it can search) and
-// the game's base items as RePoE exports them
-// (https://repoe-fork.github.io/poe2/base_items.json, item_classes.json,
-// augments.json). The trade site's bulk exchange list (data/static) gives the
+// the game's base items, classes and runes (scripts/game-data/poe2-sources.mjs). The trade site's bulk exchange list (data/static) gives the
 // exchange tags.
 //
 // A few fields no export carries are kept from the file being replaced (see
@@ -69,7 +67,7 @@ const plain = s => s.replace(/\[([^|\]]*)\|([^\]]*)\]/g, '$2').replace(/\[([^\]|
  * @param src {
  *   tradeItems: [[group, name, type, disc]] (api/trade2/data/items),
  *   tradeStatic: [[group, id, text, image?]] (data/static),
- *   baseItems: RePoE base_items, itemClasses: RePoE item_classes, augments: RePoE augments,
+ *   baseItems, itemClasses, augments (poe2-sources.mjs),
  *   stats: the built stats lines (for a rune's wording and trade id),
  *   prev: the items lines being replaced (art, fixed stats)
  * }

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Website editor</title>
+<meta name="claude:search" content="An editor for the Woke PoE Trade website. Change headlines and feature texts in place, turn features off per game, delete, move and reorder them, then send the list of changes to go live. Dark, drawn like the site itself, with a PoE 1 / PoE 2 switch and a search box.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="bar">
+  <div class="picker" role="group" aria-label="Game">
+    <button type="button" data-game="poe1">PoE 1</button><button type="button" data-game="poe2">PoE 2</button>
+  </div>
+  <input id="find" type="search" placeholder="Search" aria-label="Search features" autocomplete="off">
+  <span id="saved" role="status"></span>
+  <button type="button" class="icon" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)"></button>
+  <button type="button" class="icon" id="redo" aria-label="Redo" title="Redo (Ctrl+Y)"></button>
+  <button type="button" class="btn" id="done">Done</button>
+</header>
+<p id="notice" role="alert" hidden></p>
+<main id="page"></main>
+<div id="hint" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="review" aria-labelledby="review-title"></dialog>
+<dialog id="viewer" aria-label="Picture"><button type="button" class="plain" autofocus>Close</button><img alt=""></dialog>
+<div id="menu" popover></div>
+<script type="module" src="editor.js"></script>
+</body>
+</html>

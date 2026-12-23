@@ -327,6 +327,10 @@ const openText = computed(() => {
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; }
 /* The tag in a left gutter and the chips in a right one as wide: the line stays centred, as in game. */
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; align-items: baseline; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+/* A marked line: its tag and chip level with the words, not with the room its roll bar takes; a chip as wide as it needs, never over the words. */
+.mod.fractured, .mod.marked { align-items: center; }
+.mod:is(.fractured, .marked):has(.withRolls) > :is(.tag, .chips) { padding-bottom: 7px; }
+.mod:has(.fracChip, .markChip) { grid-template-columns: 3.2rem minmax(0, 1fr) minmax(3.2rem, auto); }
 .chips { display: flex; justify-content: flex-end; align-self: center; min-width: 0; }
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
@@ -368,12 +372,12 @@ const openText = computed(() => {
 .delta { font-size: var(--w-fs-sm); }
 .magic { color: var(--w-r-magic, #8888ff); }
 .crafted { color: var(--w-mod-crafted); }
-.fractured { color: var(--w-mod-fractured); box-shadow: inset 3px 0 0 var(--w-mod-fractured); background: rgba(162, 145, 98, 0.12); }
+.fractured { color: var(--w-mod-fractured); box-shadow: -3px 0 0 var(--w-mod-fractured); background: rgba(162, 145, 98, 0.12); }
 .fracChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #d8c48c; border: 1px solid rgba(216, 196, 140, 0.6); background: rgba(162, 145, 98, 0.18); }
 .fracturedItem { color: #d8c48c; font-weight: 600; }
 .desecrated { color: var(--w-mod-desecrated); }
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
-.marked { color: #e0624f; font-style: italic; box-shadow: inset 3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
+.marked { color: #e0624f; font-style: italic; box-shadow: -3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
 .markChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #f08a78; border: 1px solid rgba(224, 98, 79, 0.6); background: rgba(224, 98, 79, 0.15); }
 .preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
 .corrupted { color: var(--w-mod-corrupted); font-weight: 600; }

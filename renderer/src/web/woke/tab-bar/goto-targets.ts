@@ -46,7 +46,7 @@ export const GOTO_SPOTS = {
   'woke-trade-searches': { levelling: 'list' },
   'woke-megalo': { 'group-tick': 'megalo', 'meta-tag': 'rare' },
   'woke-runeshape-scan': { 'scan-area': 'panel' },
-  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'noapp-copy': 'editor', 'price-review': 'editor', 'price-log': 'editor', 'gear-special': 'editor', 'loot-pin': 'editor', 'exceptional-uniques': 'editor', 'loot-chancing': 'editor' }
+  'woke-loot-filter': { 'filter-help': 'editor', 'editor-tabs': 'editor', 'editor-footer': 'editor', 'profiles': 'editor', 'gear-ranks': 'editor', 'base-extra': 'editor', 'league-always': 'editor', 'loot-gold': 'editor', 'loot-levelling': 'editor', 'loot-always': 'editor', 'loot-special': 'editor', 'loot-flasks': 'editor', 'equip-tinctures': 'editor', 'section-steps': 'editor', 'section-ruler': 'editor', 'map-looks': 'editor', 'jewels-no-price': 'editor', 'own-lists': 'editor', 'history': 'editor', 'recipes-by-price': 'editor', 'loot-strictness': 'editor', 'id-mods': 'editor', 'loot-on': 'editor', 'own-filter': 'editor', 'palette': 'editor', 'rare-legend': 'editor', 'loot-legend': 'editor', 'preview-steps': 'editor', 'gear-strictness': 'editor', 'boss-world': 'editor', 'map-normal-mode': 'editor', 'loot-kit': 'editor', 'section-look': 'editor', 'noapp-copy': 'editor', 'price-review': 'editor', 'price-log': 'editor', 'gear-special': 'editor', 'loot-pin': 'editor', 'exceptional-uniques': 'editor', 'loot-chancing': 'editor' }
 } as const satisfies { [T in keyof typeof GOTO_TARGETS]?: Record<string, keyof typeof GOTO_TARGETS[T]> }
 
 // What's new lines whose feature is a spot, by line id (news.ts). Kept here,
@@ -55,6 +55,7 @@ export const NEWS_SPOTS: Record<string, string> = {
   'run-timer-leave-out': 'leave-out',
   'loot-chancing-bases': 'loot-chancing',
   'loot-always-show-pin': 'loot-pin',
+  'loot-base-extra-score': 'base-extra',
   'loot-exceptional-rows': 'exceptional-uniques',
   'loot-filter-price-review': 'price-review',
   'loot-filter-price-log': 'price-log',

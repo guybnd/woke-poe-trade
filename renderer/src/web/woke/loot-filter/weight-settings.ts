@@ -227,6 +227,10 @@ export interface WeightSettings {
   // A base's own Show it (Guy's R1 Alt+F card, 2026-11-28): every rare of it
   // always shows (at least Small) or always hides, whatever its score.
   bases: Record<string, BaseMode>
+  // Extra score in points (Guy 2026-12-23), on top of the rank's: by base name,
+  // or by filter class ("One Hand Maces") for every base in it. A base adds its
+  // own to its class's. Missing: none.
+  extra?: Record<string, number>
   // Rows turned off (Guy 2026-11-30: click a row's icon): a mark drops its
   // rules, any other row counts as nothing (×1). The typed value stays.
   off?: WeightKey[]
@@ -250,6 +254,13 @@ export interface WeightSettings {
 }
 
 export type BaseMode = 'always' | 'off'
+// The most a base's extra score can add or take.
+export const EXTRA_MAX = 99
+function extraPart (x: unknown): { extra?: Record<string, number> } {
+  if (!x || typeof x !== 'object') return {}
+  const kept = Object.entries(x as Record<string, unknown>).flatMap(([n, p]) => typeof p === 'number' && n.length < 80 && Math.abs(p) <= EXTRA_MAX && Math.round(p) ? [[n, Math.round(p)] as const] : [])
+  return kept.length ? { extra: Object.fromEntries(kept) } : {}
+}
 // PoE 2's charms and life and mana flasks (flask-weights.ts FLASK_SETS2).
 export type FlaskSetKey = 'flasks' | 'tinctures' | 'charms' | 'lifemana'
 export type FlaskRank = 'r1' | 'r2' | 'r3' | 'rj'
@@ -622,6 +633,8 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
     bases: w?.bases && typeof w.bases === 'object'
       ? Object.fromEntries(Object.entries(w.bases).filter(([n, m]) => typeof n === 'string' && n.length < 80 && (m === 'always' || m === 'off')))
       : {},
+    // No key when there's none: a filter saved before this still reads as saved.
+    ...extraPart(w?.extra),
     off: Array.isArray(w?.off) ? [...new Set(w.off.filter(k => WEIGHT_LABEL[k] != null))] : [],
     cases: w?.cases && typeof w.cases === 'object' ? Object.fromEntries(Object.entries(w.cases).filter(([n, p]) => typeof n === 'string' && n.length < 80 && ok(p, -99, 300))) : {},
     caseOff: Array.isArray(w?.caseOff) ? [...new Set(w.caseOff.filter(n => typeof n === 'string' && n.length < 80))] : [],

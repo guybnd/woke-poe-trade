@@ -1,5 +1,5 @@
 // Which sections of the window the held currency touches: those light up and
-// unfold, and while it's held the lists narrow to them. A section's key:
+// unfold, and while it's held the rest fade. A section's key:
 // "imp" (implicits), "ess" and "emo" (the essence and emotion lists),
 // "m|<side>|<row state>" (mods), "b|<side>" (bones), "p|<side>|<pool>" (a rune's
 // pool), "x|suffix|blood" (Bloodforged). Pure, both games.
@@ -24,12 +24,21 @@ export function litBy (a: CraftAction | null, essence: EssenceMod | null, o: Out
   return hasChances(o) ? SIDES.map(s => `m|${s}|can`) : []
 }
 
-/** Held, the sections worth showing: what it rolls, the item's own mods when it
+/** Whether the held currency only adds from a list of its own (a bone's Desecrated
+ *  mods, a Bloodvial's Bloodforged ones), far under the mods: the boxes then list
+ *  just that, not every mod faded above it. */
+export const ownList = (a: CraftAction | null) => a?.op === 'desecrate' || a?.mark === 'blood'
+
+/** Held, the sections it can touch: what it rolls, the item's own mods when it
  *  may take some off, and what lights up. `lands`: it can add to that side (an
  *  omen may keep it to one). null: nothing to narrow to. */
 export function focusOf (o: Outcome, lit: readonly string[], lands: (s: Gen) => boolean): string[] | null {
   // A bone's list only on a side it can land on.
   const keys = new Set(lit.filter(k => !k.startsWith('b|') || lands(k.split('|')[1] as Gen)))
+  // A Forgemark goes on one of the item's mods; a Vaal Orb can reroll them, an Orb of Sacrifice takes one.
+  const { op, mark } = o.action
+  if (mark === 'forge' || op === 'corrupt' || op === 'sacrifice') for (const s of SIDES) keys.add(`m|${s}|on`)
+  if (op === 'corrupt') for (const s of SIDES) keys.add(`m|${s}|can`)
   for (const s of SIDES) {
     if (hasChances(o) && lands(s)) keys.add(`m|${s}|can`)
     if (o.removes.some(r => r.mod.gen === s)) keys.add(`m|${s}|on`)
