@@ -14,6 +14,8 @@ const RING = poe2Item('RareRingResLife')
 // A rare waits for Search unless the check searches by itself.
 async function search (panel: Locator) {
   const button = panel.getByRole('button', { name: 'Search', exact: true })
+  // The window shows before its item does: wait for Search, or for results if it searched by itself.
+  await expect(button.or(panel.locator('[data-listing-count]')).first()).toBeVisible(SLOW)
   if (await button.isVisible()) await button.click()
 }
 

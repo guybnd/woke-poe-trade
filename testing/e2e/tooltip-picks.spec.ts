@@ -79,6 +79,7 @@ test('PoE 2: Alt over Morior Invictus Armour works back to its 182 base', async 
   await overlay.copyItem(poe2Item('MoriorInvictus'))
   const panel = overlay.widget('price-check')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(search.or(panel.locator('[data-listing-count]')).first()).toBeVisible(SLOW)
   if (await search.isVisible()) await pressButton(search)
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
