@@ -12,9 +12,11 @@ const GAMES = {
   poe2: { bow: 'Obliterator Bow', other: 'Fanatic Bow', mods: 'Sockets: S S' }
 }
 
+const widget = (game: 'poe1' | 'poe2') => ({ ...keys, ...(game === 'poe2' ? { fieldsGame: 'poe2' } : {}), ...strict, presets: { currency: { on: true }, weights: { on: true } } })
+
 async function boot (overlay: Overlay, fakeApp: FakeApp, game: 'poe1' | 'poe2') {
   if (game === 'poe2') await routePoe2(overlay)
-  await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), widgets: [{ ...keys, ...(game === 'poe2' ? { fieldsGame: 'poe2' } : {}), ...strict, presets: { currency: { on: true }, weights: { on: true } } }] })
+  await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), widgets: [widget(game)] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
 }
 
@@ -74,5 +76,17 @@ for (const game of ['poe1', 'poe2'] as const) {
     const was = await total()
     await card.locator('[data-score-extra]').getByRole('button', { name: /5 less/ }).click()
     await expect.poll(total).toBe(was - 5)
+  })
+
+  test(`${game}: What's new's Show me opens a class and flashes its extra score`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), overlayActive: true, whatsNew: ['loot-base-extra-score'], widgets: [widget(game)] })
+    const page = overlay.page
+    await overlay.dockIcon('whats-new').click()
+    await page.mouse.move(5, 5)
+    await (await overlay.whatsNewLine('a whole class')).getByRole('button', { name: 'Show me' }).click()
+    const all = page.locator('[data-class-extra]')
+    await expect(all).toBeVisible({ timeout: 20_000 })
+    await expect(all).toHaveAttribute('data-goto-flashed', '', { timeout: 10_000 })
   })
 }
