@@ -55,6 +55,14 @@ export function ascendancyShown (name: string | null | undefined): string | null
   return ASCENDANCY_CLASS[id] ? (ASC_SHOWN[id] ?? id) : null
 }
 
+// The Viridian Wildwood's own Warden, which the tree calls just "Warden".
+const WILDWOOD_WARDEN = 'Warden of the Maji'
+
+/** A tree node's ascendancy as shown: the Ranger's Warden, apart from the wildwood's. */
+export function treeAscendancyShown (asc: string): string {
+  return asc === 'Warden' ? WILDWOOD_WARDEN : ascendancyShown(asc) ?? asc
+}
+
 export interface StatLike { ref: string, trade?: { ids: Record<string, string[] | undefined> } }
 export interface TreeNodeLike { name: string, stats: string[], asc?: string }
 
