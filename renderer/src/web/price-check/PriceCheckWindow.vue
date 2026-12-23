@@ -136,6 +136,7 @@ import { poeOn } from '@/web/woke/price-insight/window-style'
 import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
+import { watchTitleBar } from './title-bar-fit'
 import { floatingArea, floatingLayout, movedPosition, resizedPosition } from './window-position'
 import { dispatchPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
 import { craftKey, craftOn, craftsCopy, openCraft } from '@/web/woke/craft/open'
@@ -473,6 +474,11 @@ export default defineComponent({
     })
 
     const windowEl = shallowRef<HTMLElement | null>(null)
+    // woke: the divine rate makes way for the league's plaque when the two would touch.
+    watch(windowEl, (el, _old, onCleanup) => {
+      const bar = el?.querySelector<HTMLElement>('[data-price-title]')
+      if (bar) onCleanup(watchTitleBar(bar))
+    }, { flush: 'post' })
 
     // woke: pinned (WOKEPOET-1092, pick A). It stops hiding when the game takes
     // focus, and stops being the exclusive window, so your other panels and pins

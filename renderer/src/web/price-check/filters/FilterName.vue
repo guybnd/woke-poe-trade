@@ -465,7 +465,7 @@ export default defineComponent({
 .filter-name-versions:not(:has(> *)) { display: none; }
 /* Short of room, the influences give up their words and keep their icons, so the switches stay on
    one line: a label with no room wraps under the icon, out of the chip's one line. */
-.filter-name-chips:has(> .filter-name-influence) { flex-wrap: nowrap; min-width: 0; }
+.filter-name-chips:has(> .filter-name-influence):not(:has(> :nth-child(4))) { flex-wrap: nowrap; min-width: 0; }
 .filter-name-chips:has(> .filter-name-influence) > * { flex: none; }
 .filter-name-chips > .filter-name-influence { display: flex; flex: 0 1 auto; min-width: calc(30px * var(--w-text-scale, 1)); }
 .filter-name-influence > button {
@@ -650,6 +650,7 @@ export default defineComponent({
 .filter-name-tiles :is([data-numeric-chip], [data-own-wheel]) { flex: 1 1 auto; justify-content: space-between; }
 /* No switches or facts: the numbers sit beside the name alone. */
 .filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles { grid-row: 1; align-content: center; }
+.filter-name:not(:has(> .filter-name-line2 > :not(:empty))) > .filter-name-tiles:not(:has(> :nth-child(3))) { grid-template-rows: auto; }
 /* Three fill the height of the two lines; a fourth starts a second column. Slim, so they fit
    (FilterBtnNumeric's own chip is 24px). Both classes are named so these beat poe-mode.css's
    chip, which loads later. */

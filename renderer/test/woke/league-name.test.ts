@@ -10,6 +10,8 @@ describe('short league name', () => {
     ['Settlers of Kalguur', 'Settlers'],
     ['The Forbidden Sanctum', 'Forbidden'],
     ['Masters of Chaos (PL12345)', 'Masters'],
+    ['A New Dawn (PL123)', 'New'],
+    ['My Guild (PL2)', 'Guild'],
     ['Standard', 'Standard'],
     ['Hardcore', 'Hardcore'],
     ['Ruthless', 'Ruthless']

@@ -5,7 +5,7 @@
 // No price row: no price, Thin/OK/Solid, histogram, "N used" or "Search for listing prices".
 // PoE 1 and PoE 2, in both filter layouts (Rows and Tooltip lines).
 import { readFileSync } from 'fs'
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
@@ -68,6 +68,28 @@ async function numbersBesideLines (panel: Locator, count: number) {
   }
   expect(Math.abs(boxes[0].y - lines[0].y)).toBeLessThanOrEqual(3)
   expect(Math.abs(boxes[count - 1].bottom - lines[1].bottom)).toBeLessThanOrEqual(3)
+}
+
+// The rate at the left of the title bar, against the league's plaque: whole with a short name,
+// shorter or gone with a long one, never under it. The names are typed into the bar here.
+async function rateClearsPlaque (page: Page) {
+  const bar = page.locator('#price-window [data-price-title]')
+  const chip = bar.getByTestId('price-window-div-rate')
+  await expect(chip).toBeVisible(SLOW)
+  const say = (name: string) => bar.locator('[data-price-title-text]').evaluate((el, n) => { el.textContent = n }, name)
+  const room = () => bar.evaluate(el => {
+    const text = document.createRange()
+    text.selectNodeContents(el.querySelector('[data-price-title-text]')!)
+    const cap = Math.min(parseFloat(getComputedStyle(el).getPropertyValue('--w-crest-cap')) || 0, 30)
+    const rate = el.querySelector('[data-testid="price-window-div-rate"]')!.getBoundingClientRect()
+    return rate.width ? text.getBoundingClientRect().left - cap - rate.right : Infinity
+  })
+  for (const [name, fit] of [['Dawn', null], ['HC Conquerors', /short|none/], ['Hardcore Conquerors League', 'none'], ['Dawn', null]] as const) {
+    await say(name)
+    if (fit) await expect(bar).toHaveAttribute('data-rate-fit', fit)
+    else await expect(bar).not.toHaveAttribute('data-rate-fit', /./)
+    expect(await room(), name).toBeGreaterThanOrEqual(0)
+  }
 }
 
 // Each group sits on its own line, in order, and a line holds only its own group.
@@ -168,6 +190,21 @@ for (const style of ['standard', 'poe'] as const) {
     await overlay.snap(`top lines poe2 ${style} chart`)
     await mark.click()
     await expect(chart).toHaveCount(0)
+    expect(overlay.errors).toEqual([])
+  })
+
+  test(`PoE 1 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
+    await overlay.boot({ patch: layout(style) })
+    await overlay.copyItem('items/rare-sword-ele-chaos.txt')
+    await rateClearsPlaque(overlay.page)
+    expect(overlay.errors).toEqual([])
+  })
+
+  test(`PoE 2 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
+    await routePoe2(overlay)
+    await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
+    await overlay.copyItem(poe2Item('RareRingResLife'))
+    await rateClearsPlaque(overlay.page)
     expect(overlay.errors).toEqual([])
   })
 
