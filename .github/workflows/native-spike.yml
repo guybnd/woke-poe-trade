@@ -156,7 +156,7 @@ jobs:
       # This machine never had today's app: anything here came from the kit.
       - name: Nothing outside its own folder
         run: |
-          ls -d "$APPDATA/woke-poe-trade" "$APPDATA/awakened-poe-trade" "$USERPROFILE/Documents/My Games" && exit 1 || echo "clean"
+          for d in "$APPDATA/woke-poe-trade" "$APPDATA/awakened-poe-trade" "$USERPROFILE/Documents/My Games"; do if [ -e "$d" ]; then echo "found $d"; exit 1; fi; done; echo clean
       - name: Both apps, the same key presses
         run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 2 3
       - uses: actions/upload-artifact@v4
