@@ -150,7 +150,7 @@ WOKE_DEVBOX` does the same from any machine:
 | `WOKE_DEVBOX` | |
 | --- | --- |
 | `off` | GitHub's machines |
-| `spill` | the devbox, or GitHub's machines while another run's tests are on it |
+| `spill` | the devbox takes the unit, website and small jobs, GitHub's machines the e2e and performance ones, and everything while another run's tests are on the devbox |
 | `always` | the devbox only; runs wait for each other |
 
 **If the devbox goes down, set it to `off`**: until then new runs wait for it.

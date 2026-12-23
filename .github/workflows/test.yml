@@ -51,14 +51,15 @@ jobs:
       # "all", nothing (""), or a space-separated list. Pushes run everything.
       e2e: ${{ steps.scope.outputs.e2e }}
       unitFiles: ${{ steps.scope.outputs.unit }}
-      # Where the jobs run (see the where step), as JSON for runs-on: the unit
-      # and e2e jobs, the other Linux test jobs, and the small ones that only add
-      # up. On our own machines the e2e tests are one part. Empty means GitHub's.
-      tests: ${{ steps.where.outputs.tests }}
-      linux: ${{ steps.where.outputs.linux }}
-      small: ${{ steps.where.outputs.small }}
-      shards: ${{ steps.where.outputs.tests && '[1]' || '[1,2,3,4]' }}
-      shardCount: ${{ steps.where.outputs.tests && '1' || '4' }}
+      # Where the jobs run (see the where step), as JSON for runs-on. Empty means
+      # GitHub's. On our own machines the e2e tests are one part.
+      unitOn: ${{ steps.where.outputs.unit }}
+      e2eOn: ${{ steps.where.outputs.e2e }}
+      checksOn: ${{ steps.where.outputs.checks }}
+      siteOn: ${{ steps.where.outputs.site }}
+      smallOn: ${{ steps.where.outputs.small }}
+      shards: ${{ steps.where.outputs.e2e && '[1]' || '[1,2,3,4]' }}
+      shardCount: ${{ steps.where.outputs.e2e && '1' || '4' }}
     steps:
     # Whose machines take this run. Only the owner's runs from this repo leave
     # GitHub's: a fork's code never reaches ours.
@@ -67,9 +68,11 @@ jobs:
     #     seconds, every 2 minutes) is under 150 s old. Free: fewer of its jobs
     #     are queued or running than WOKE_PC_SLOTS (runners) minus the two this
     #     run needs.
-    #   - The devbox (scripts/devbox-runner) takes what is left, by the repo
-    #     variable WOKE_DEVBOX: "always", or "spill" when no other run has test
-    #     jobs there. Anything else is off.
+    #   - The devbox (scripts/devbox-runner), by the repo variable WOKE_DEVBOX.
+    #     "spill": the small jobs, and the unit and website jobs when no other run
+    #     has test jobs there. The e2e and performance jobs measure time, and the
+    #     devbox is busy with other work, so GitHub keeps those. "always": every
+    #     job the PC doesn't take. Anything else is off.
     # Otherwise, or on an error here, GitHub's runners.
     - id: where
       continue-on-error: true
@@ -93,23 +96,19 @@ jobs:
           done
           echo "$n"
         }
-        devbox=false
+        on () { for job in $2; do echo "$job=[\"self-hosted\", \"$1\"]" >> "$GITHUB_OUTPUT"; done; }
         case "$DEVBOX" in
-          always) devbox=true ;;
+          always) on woke-devbox-small small; on woke-devbox 'unit e2e checks site' ;;
           spill)
+            on woke-devbox-small small
             n=$(busy woke-devbox)
             echo "Devbox test jobs queued or running: $n"
-            [ "$n" = 0 ] && devbox=true ;;
+            if [ "$n" = 0 ]; then on woke-devbox 'unit site'; fi ;;
         esac
-        case "$DEVBOX" in always|spill) echo 'small=["self-hosted", "woke-devbox-small"]' >> "$GITHUB_OUTPUT" ;; esac
-        if [ "$devbox" = true ]; then
-          echo 'linux=["self-hosted", "woke-devbox"]' >> "$GITHUB_OUTPUT"
-          echo 'tests=["self-hosted", "woke-devbox"]' >> "$GITHUB_OUTPUT"
-        fi
         if [ -n "$SEEN" ] && [ $(( $(date +%s) - SEEN )) -lt 150 ]; then
           n=$(busy woke-pc)
           echo "PC jobs queued or running: $n of $SLOTS"
-          if [ $((n + 2)) -le "$SLOTS" ]; then echo 'tests=["self-hosted", "woke-pc"]' >> "$GITHUB_OUTPUT"; fi
+          if [ $((n + 2)) -le "$SLOTS" ]; then on woke-pc 'unit e2e'; fi
         fi
     - id: files
       env:
@@ -256,7 +255,7 @@ jobs:
     name: Website on phones
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.site != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.linux || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.siteOn || '"ubuntu-latest"') }}
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -295,7 +294,7 @@ jobs:
     name: Unit tests, lint, types
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.unit != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.tests || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.unitOn || '"ubuntu-latest"') }}
     timeout-minutes: 30
     # Git's bash on the Windows PC runner too.
     defaults:
@@ -383,7 +382,7 @@ jobs:
     name: Fake-game e2e (${{ matrix.shard }}/${{ needs.changes.outputs.shardCount || 4 }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.tests || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.e2eOn || '"ubuntu-latest"') }}
     # A full run in one part on our own runners takes longer than a quarter of it on GitHub's.
     timeout-minutes: 50
     defaults:
@@ -449,7 +448,7 @@ jobs:
     name: Fake-game OCR, perf, Electron
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.linux || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.checksOn || '"ubuntu-latest"') }}
     timeout-minutes: 25
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -517,7 +516,7 @@ jobs:
     name: Fake-game tests
     needs: [changes, game-e2e, game-checks]
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.small || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.smallOn || '"ubuntu-latest"') }}
     timeout-minutes: 5
     steps:
     - name: All fake-game jobs passed
@@ -534,7 +533,7 @@ jobs:
     name: Fake-game report
     needs: [changes, game-e2e]
     if: ${{ !cancelled() && needs.changes.outputs.game != 'false' && needs.changes.outputs.e2e != 'none' }}
-    runs-on: ${{ fromJSON(needs.changes.outputs.small || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(needs.changes.outputs.smallOn || '"ubuntu-latest"') }}
     timeout-minutes: 10
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

@@ -11,7 +11,8 @@
 #                               (up to 30 minutes), stop
 #   devbox-runner.sh use MODE   who gets the runs (repo variable WOKE_DEVBOX):
 #                               off     GitHub's machines
-#                               spill   the devbox, GitHub's machines when it's full
+#                               spill   shared: no e2e or performance jobs here,
+#                                       and nothing more while a run's tests are
 #                               always  the devbox only, runs wait for each other
 #   devbox-runner.sh status     what is running, and what the guard refused
 #   devbox-runner.sh uninstall  stop, unregister and delete them
@@ -123,5 +124,5 @@ case "${1:-status}" in
     done
     sudo docker network rm $NET > /dev/null 2>&1 || true
     sudo rm -f /etc/systemd/system/$SLICE; sudo systemctl daemon-reload ;;
-  *) sed -n '2,23p' "$0"; exit 1 ;;
+  *) sed -n '2,24p' "$0"; exit 1 ;;
 esac
