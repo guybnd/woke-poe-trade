@@ -464,6 +464,10 @@ fn ninja_span(chaos: f64, graph: &[Option<f64>], days: usize) -> (Vec<f64>, Opti
 }
 
 impl InstantCard {
+    pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.about.unit = unit;
+        cx.notify();
+    }
     /// Whether poe.ninja's price alone answers a check of this item.
     pub fn answers(about: &About) -> bool {
         let found = about.found();

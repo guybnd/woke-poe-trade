@@ -55,7 +55,7 @@ impl Kit {
     pub(crate) fn files(&self) -> &Path { &self.files }
     pub(crate) fn kept(&self) -> &Path { self.unit.0.parent().unwrap_or(Path::new(".")) }
     pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
-    pub(crate) fn set_unit(&self, unit: PriceUnit) {
+    pub fn set_unit(&self, unit: PriceUnit) {
         if let Ok(mut u) = self.unit.1.lock() { *u = unit }
         if let Some(dir) = self.unit.0.parent() { let _ = std::fs::create_dir_all(dir); }
         let _ = serde_json::to_vec(&unit).map(|b| std::fs::write(&self.unit.0, b));
