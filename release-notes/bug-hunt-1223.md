@@ -1,7 +1,0 @@
-- Price check: mods worded "reduced", "less" or "-X damage taken" now search for your roll or better in both games, instead of finding nothing or only worse copies. PoE 2 listings show Crit, Block and Pack Size again.
-- Net worth: each kind of a unique such as Mageblood (by flasks) has its own line and price. PoE 2 no longer counts items read late, or your own price changes, as profit.
-- Loot filter: PoE 2 section settings (price bias, steps, looks) survive a restart. A share code from the other game is refused with a clear message instead of changing your filter.
-- Craft: orbs, essences, bones, corruption and copied items follow the game's own rules more closely, and a base opened from search has its damage, defences and implicit.
-- Ctrl+Space: one-hand and two-hand mod tiers are kept apart, trade searches from words pick the version of the stat that item rolls, and several missing answers are back.
-- Builds: PoB 2 items show runes, Sanctified and Twice Corrupted correctly, and rare jewel searches only ask for stats a jewel can have.
-- Fixed: drags and resizes sticking after the overlay lost focus, the PoE 2 Hotkeys page listing keys that do nothing, AFK time carrying on after the game closed, and many smaller bugs in both games.

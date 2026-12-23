@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { overrideTuning, setTuning, TUNINGS } from '@/web/woke/loot-filter/tuning'
 import { GEAR_LADDER, GEAR_LOUD_DEFAULT, GEAR_NEED_DEFAULT, lineOf, setLine, setLoud, withLine, lineFollows, loudOf, loudSaved, defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { loudAt, stepOf } from '@/web/woke/loot-filter/weights'
-import { shownLevel, strictMult } from '@/web/woke/loot-filter/currency-weights'
+import { shownLevel, strictMult } from '@/web/woke/loot-filter/loot-strictness'
 
 const pts = (n: number) => Math.round(10 * Math.log2(n))
 // Small (null when hidden), Normal, Big, Beam in use at a level.

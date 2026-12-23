@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import { type PropType } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 
 const props = defineProps({
   filter: {
@@ -33,7 +33,7 @@ function toggle () {
 </script>
 
 <style module>
-/* The plain look; the game look reskins .w-skin-chip (ui/controls.css). */
+/* Sizes; ui/controls.css draws .w-skin-chip over them. */
 .btn {
   display: inline-flex;
   flex: none;

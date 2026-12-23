@@ -49,7 +49,7 @@
 // After an update, the dock lists what's new until each line is dismissed or
 // shown (tab-bar/news.ts). A fresh install has seen it all, so it never shows there.
 import { computed, inject, nextTick, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { registry } from '@/web/overlay/widget-registry'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'

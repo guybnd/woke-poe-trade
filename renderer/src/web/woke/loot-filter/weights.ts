@@ -21,7 +21,7 @@ import { baseFacts } from './base-facts'
 import { isPoe2Loot } from './loot-game'
 import { GEAR_CLASS as GEAR_CLASS2 } from './gear-classes2'
 import { OVERSOCKET } from './oversocket2'
-import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE } from './weight-settings'
+import { GEAR_LOUD_DEFAULT, ID_ROWS, LOOK_CHANNELS, LOOK_LABEL, MARK_ROWS, ORDERED_ROWS, WEIGHT_LABEL, WEIGHT_TYPE, defaultWeights } from './weight-settings'
 import type { LookChannel, LookKey, RankKey, WeightKey, WeightSettings } from './weight-settings'
 import { MAX_MODS, countConds, minimalCounts } from './id-mods'
 import type { IdGroup, IdRarity } from './id-mods'
@@ -151,6 +151,34 @@ export const rowInGame = (k: WeightKey): boolean => isPoe2Loot() ? !POE1_ONLY_RO
 const POE1_ONLY_LOOKS: ReadonlySet<string> = new Set(['synth', 'infl', 'eld', 'abyss', 'l6', 'l5', 'cruc', 'strand', 'fated'])
 const POE2_ONLY_LOOKS: ReadonlySet<string> = new Set(['xsock'])
 export const lookInGame = (k: string): boolean => isPoe2Loot() ? !POE1_ONLY_LOOKS.has(k) : !POE2_ONLY_LOOKS.has(k)
+
+// Whether anything differs from this game's defaults (the Defaults button).
+// Rows and looks only the other game has don't count: nothing shows them here.
+export function weightsChanged (w: WeightSettings): boolean {
+  const d = defaultWeights()
+  const same = (a: readonly string[], b: readonly string[]) => a.join() === b.join()
+  const pins = (l: readonly WeightKey[]) => l.filter(rowInGame).sort()
+  const some = (l?: object) => Object.keys(l ?? {}).length > 0
+  return w.need !== d.need || !same(pins(w.always), pins(d.always)) || some(w.off?.filter(rowInGame)) || some(w.cases) || some(w.caseOff) || some(w.caseAlways) ||
+    w.loud.some((v, i) => v !== d.loud[i]) || LOOK_CHANNELS.some(ch => !same(w.look[ch.key].filter(lookInGame), d.look[ch.key].filter(lookInGame))) ||
+    some(w.ranks) || some(w.extra) || (Object.keys(d.mult) as WeightKey[]).filter(rowInGame).some(k => w.mult[k] !== d.mult[k])
+}
+// Back to this game's defaults, in place. Weights on or off, single bases and flasks stay.
+export function resetWeights (w: WeightSettings): void {
+  const d = defaultWeights()
+  w.look = d.look
+  w.ranks = {}
+  w.extra = undefined
+  w.need = d.need
+  w.lineV = d.lineV
+  Object.assign(w.mult, d.mult)
+  w.always = d.always
+  w.off = []
+  w.cases = {}
+  w.caseOff = []
+  w.caseAlways = []
+  w.loud = d.loud
+}
 
 // Every multiplier a rare has, base rank first.
 export function termsOf (it: WeightItem): WeightKey[] {

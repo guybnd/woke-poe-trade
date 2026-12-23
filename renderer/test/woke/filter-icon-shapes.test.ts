@@ -2,7 +2,8 @@
 // reserved for maps, cards need a different one"): a shape on the minimap
 // tells the class at a glance.
 import { describe, it, expect } from 'vitest'
-import { ALL_CATEGORIES, CAT_LOOK, CLASS_ICON, catColour, currencyLook, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { CAT_LOOK, CLASS_ICON, catColour, currencyLook } from '@/web/woke/loot-filter/loot-looks'
 import { SPECIAL_LOOK } from '@/web/woke/loot-filter/special-gear'
 import { FLASK_LOOK } from '@/web/woke/loot-filter/flask-classes'
 import { CARD_LOOK } from '@/web/woke/loot-filter/card-classes'

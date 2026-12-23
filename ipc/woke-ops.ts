@@ -12,8 +12,6 @@ export type Json = unknown
 // An op that takes nothing. Callers pass null or {}.
 export type NoArgs = null | undefined | Record<string, never>
 
-import type { ClaudeLinkState, ClaudeSuggestion } from './claude-link'
-
 interface Op<A, R> { args: A, result: R }
 
 // Expedition Solver's scan area, as fractions of the game window.
@@ -155,7 +153,7 @@ export interface WokeTradeUsage {
   // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
   // By tool: price checks, the stash sync, anything else (Net worth's
-  // Faustus read, Forbidden jewels, harvest swaps, the Claude link...).
+  // Faustus read, Forbidden jewels, harvest swaps...).
   byTool: Record<'price-check' | 'stash-sync' | 'other', WokeTradeCalls>
   // By item type, most calls first: the stash sync's category key
   // ('gem', 'currency'...) or the price check's item type ("Rare belts").
@@ -286,8 +284,6 @@ export interface WokeOps {
   // Which unique an unidentified item is, from its art at the hotkey (main/src/woke/unid-art.ts).
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>
-  'stash-read': Op<NoArgs, Json>
-  'stash-watch-stop': Op<NoArgs, null>
   'tree-overlay-points': Op<{ x: number[], y: number[], r: number[] }, null>
   'tree-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean }, Json>
   'tree-overlay-stop': Op<NoArgs, null>
@@ -357,7 +353,6 @@ export interface WokeOps {
   // restoreAt: Undo of a delete puts the set back at that index and keeps the choice.
   'stash-tab-set-save': Op<{ league: string | undefined, name: string, ids: string[], restoreAt?: number }, Json>
   'stash-tab-set-delete': Op<{ league: string | undefined, name: string }, Json>
-  'worn-items': Op<{ character?: string }, Json>
   'character-sync': Op<{ character?: string, auto?: boolean, read?: 'now' }, Json>
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
@@ -371,15 +366,6 @@ export interface WokeOps {
   // Set all ({ exclude }), or one type on or off ({ category, excluded }).
   'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
   'trade-allowance': Op<NoArgs, WokeTradeAllowance>
-
-  // Claude link (Settings › Experimental) and its Suggestions card
-  'claude-link-state': Op<NoArgs, ClaudeLinkState>
-  'claude-link-set': Op<{ on: boolean }, ClaudeLinkState>
-  'claude-link-new-key': Op<NoArgs, ClaudeLinkState>
-  // The overlay's answer to a claude-ask event.
-  'claude-answer': Op<{ id: string, ok: boolean, data?: Json, error?: string }, Ok>
-  'suggestions-list': Op<NoArgs, ClaudeSuggestion[]>
-  'suggestion-resolve': Op<{ id: string, status: 'applied' | 'dismissed' }, Ok>
 }
 
 export type WokeOp = keyof WokeOps

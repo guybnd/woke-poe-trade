@@ -7,6 +7,8 @@
 // "vaal <gem>" search from poe.ninja's rows (search/lookups/vaal-gem.ts).
 import type { BaseType } from '@/assets/data'
 
+export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
+
 // The imbued support's line, as the trade site words it: "Supported by Level
 // 1 Melee Splash". poe.ninja's variant is the support's name without
 // " Support" ("Melee Splash"): all 175 Covens variants match a trade line.
@@ -23,7 +25,7 @@ export function imbuedSupport (refs: readonly string[]): string | null {
 type GemBase = Pick<BaseType, 'refName' | 'gem'>
 
 // The gem's own poe.ninja name. A Vaal gem's copy names both its forms (the
-// name line and a section, Parser.ts parseVaalGem: item.info and
+// name line and a section, parser/number-steps.ts vaalGem: item.info and
 // item.vaalGem, either way round): a Vaal form and a transfigured one make
 // poe.ninja's "Vaal <base> (<transfigured>)".
 // UNVERIFIED: no real copy of a Vaal transfigured gem has been seen. This

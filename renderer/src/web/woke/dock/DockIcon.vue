@@ -295,30 +295,22 @@ const styles = useCssModule()
 .root { position: relative; display: inline-flex; flex: none; }
 .icon {
   position: relative;
-  height: 30px;
-  min-width: 30px;
   display: inline-flex;
   align-items: center;
-  border-radius: 15px;
   color: var(--w-accent);
-  background: color-mix(in srgb, var(--w-panel) 55%, transparent);
-  border: 1px solid var(--w-line);
-  opacity: 0.6;
   transition: opacity 0.15s, background 0.15s;
   cursor: default;
 }
 .icon:hover, .hot { opacity: 1; }
-.hot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-accent) 35%, transparent); }
 /* A steady glow while something is running (P15: nothing pulses for attention). */
 .glow { opacity: 1; box-shadow: 0 0 6px 1px color-mix(in srgb, var(--w-accent) 45%, transparent); }
-.ring { position: absolute; left: -4px; top: -4px; pointer-events: none; }
+.ring { position: absolute; pointer-events: none; }
 .ringTrack { fill: none; stroke: var(--w-line); stroke-width: 2.5; }
 .ringFill { fill: none; stroke: var(--w-accent); stroke-width: 2.5; }
-.glyph { width: 28px; display: grid; place-items: center; font-size: calc(13px * var(--w-text-scale, 1)); }
-.art { width: 20px; height: 20px; object-fit: contain; }
+.glyph { display: grid; place-items: center; font-size: calc(13px * var(--w-text-scale, 1)); }
+.art { object-fit: contain; }
 .icon.withRead, .icon.withStack { opacity: 0.85; }
 .icon.withRead:hover, .icon.withRead.hot, .icon.withStack:hover { opacity: 1; }
-.withRead { gap: 8px; padding-right: 12px; background: var(--w-panel); }
 .read { font-size: calc(12px * var(--w-text-scale, 1)); color: var(--w-fg); white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 .read-up { color: var(--w-up); }
 .read-down { color: var(--w-down); }
@@ -412,7 +404,6 @@ const styles = useCssModule()
   background: var(--w-panel);
   border: 1px solid var(--w-line-strong, var(--w-line));
   border-radius: var(--w-radius);
-  box-shadow: var(--w-shadow);
   color: var(--w-fg);
   font-size: var(--w-fs-md);
 }
@@ -427,13 +418,11 @@ const styles = useCssModule()
   align-items: center;
   gap: 6px;
   padding: 4px var(--w-pad);
-  background: var(--w-header-bg);
   border-bottom: 1px solid var(--w-line);
-  font-size: var(--w-fs-md);
 }
 /* The game look (P5): bronze frame, centred small caps title over a gold fade line. */
 /* Corner marks as background layers: a card scrolls, and an ::after overlay would scroll away with it. */
-:global([data-woke-look="game"]) .card {
+:global([data-woke-art]) .card {
   font-family: var(--w-body); border-color: var(--w-frame); box-shadow: var(--w-frame-shadow);
   --c: linear-gradient(var(--w-frame-hi), var(--w-frame-hi));
   background-image: var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c), var(--c);
@@ -441,9 +430,9 @@ const styles = useCssModule()
   background-size: 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px;
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
 }
-:global([data-woke-look="game"]) .cardHead :global(:is(.w-accent, .w-head-font):not(i)) { font-family: var(--w-label); letter-spacing: 0.04em; }
-:global([data-woke-look="game"]) .cardHead :global(:is(.w-accent, .w-head-font)) { color: var(--w-gold); }
-:global([data-woke-look="game"]) .cardHead {
+:global([data-woke-art]) .cardHead :global(:is(.w-accent, .w-head-font):not(i)) { font-family: var(--w-label); letter-spacing: 0.04em; }
+:global([data-woke-art]) .cardHead :global(:is(.w-accent, .w-head-font)) { color: var(--w-gold); }
+:global([data-woke-art]) .cardHead {
   position: relative; justify-content: center; border-bottom-color: transparent;
   /* The top corner marks, since the header covers the card's own. */
   --c: linear-gradient(var(--w-frame-hi), var(--w-frame-hi));
@@ -451,14 +440,14 @@ const styles = useCssModule()
     var(--c) 100% 0 / 10px 2px no-repeat, var(--c) 100% 0 / 2px 10px no-repeat, var(--w-head-ground);
   font-family: var(--w-label); font-size: var(--w-fs-lg); letter-spacing: 0.04em; color: var(--w-gold);
 }
-:global([data-woke-look="game"]) .cardHead::after {
+:global([data-woke-art]) .cardHead::after {
   content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 1px; pointer-events: none; background: var(--w-gold-fade);
 }
 .headActs { margin-left: auto; display: flex; align-items: center; gap: 1px; }
-:global([data-woke-look="game"]) .headActs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+:global([data-woke-art]) .headActs { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
 /* Room for the head's buttons, so a long title stops short of them. */
-:global([data-woke-look="game"]) .cardHead:has(.headActs > :nth-child(2)) { padding-right: 58px; padding-left: 58px; }
-:global([data-woke-look="game"]) .cardHead:has(.headActs > :only-child) { padding-right: 32px; padding-left: 32px; }
+:global([data-woke-art]) .cardHead:has(.headActs > :nth-child(2)) { padding-right: 58px; padding-left: 58px; }
+:global([data-woke-art]) .cardHead:has(.headActs > :only-child) { padding-right: 32px; padding-left: 32px; }
 .pinBtn {
   padding: 2px 6px;
   border-radius: var(--w-radius-sm);
@@ -487,9 +476,9 @@ const styles = useCssModule()
   font-family: var(--w-caps-face);
 }
 .extraIcon { --w-icon-md: 14px; --w-fs-lg: var(--w-fs-caps); }
-.open { display: block; width: 100%; padding: var(--w-s1) var(--w-pad); text-align: left; font-size: var(--w-fs-sm); color: var(--w-accent); border-top: 1px solid var(--w-line); }
-:global([data-woke-look="game"]) .open { font-family: var(--w-label); font-size: var(--w-fs-md); letter-spacing: 0.03em; color: var(--w-gold); }
-:global([data-woke-look="game"]) .open:hover { color: var(--w-gold-hi); }
+.open { display: block; width: 100%; padding: var(--w-s1) var(--w-pad); text-align: left; border-top: 1px solid var(--w-line); }
+:global([data-woke-art]) .open { font-family: var(--w-label); font-size: var(--w-fs-md); letter-spacing: 0.03em; color: var(--w-gold); }
+:global([data-woke-art]) .open:hover { color: var(--w-gold-hi); }
 .open i { font-size: 0.8em; margin-left: 2px; }
 .open:hover { background: var(--w-accent-soft); }
 .open:focus-visible { outline: 2px solid var(--w-accent); outline-offset: -2px; }

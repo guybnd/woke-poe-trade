@@ -61,17 +61,15 @@ Host.onEvent('MAIN->OVERLAY::overlay-attached', () => {
 .gone { opacity: 0; transform: translateY(6px); }
 @media (prefers-reduced-motion: reduce) { .from, .gone { transform: none; } }
 
-/* Without the game's art (Modern, Classic, Simple): a plain dark box. */
 .strip {
   zoom: var(--w-ui-scale, 1);
   display: flex; align-items: center; gap: 12px;
   padding: 8px 18px 8px 10px;
   white-space: nowrap;
   font-family: var(--w-body); font-size: calc(14px * var(--w-text-scale, 1)); line-height: 1.3; color: #c8b89a;
-  background: var(--w-panel-3); border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--w-line-strong);
 }
-/* With PoE 1 or PoE 2 art: the game's stone with a bronze edge. */
+/* The game's stone with a bronze edge. */
 :root[data-woke-art] .strip {
   background: var(--art-stone) center / cover;
   border-color: var(--w-frame); border-radius: 0;

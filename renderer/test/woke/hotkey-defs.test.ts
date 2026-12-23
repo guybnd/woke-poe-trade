@@ -91,7 +91,6 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-session-story': ['chipKey'],
   'woke-drop-counter': ['hotkey'],
   'woke-craft': ['hotkey'],
-  'woke-scarab-flip': ['stashHotkey'],
   'woke-runeshape-scan': ['hotkey', 'scanHotkey', 'carryHotkey', 'resetHotkey'],
   'woke-essence-scan': ['hotkey', 'onceHotkey'],
   'woke-loot-filter': ['sampleHotkey', 'editorHotkey', 'reloadHotkey', 'stricterHotkey', 'looserHotkey'],

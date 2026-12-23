@@ -7,7 +7,9 @@
 import type { Presets } from './presets'
 import { defaultPresets, normalizePresets } from './presets'
 import type { CurrencySettings } from './currency-settings'
-import { ALL_CATEGORIES, RECIPES, divReset, kindOf, slotFollows } from './currency-weights'
+import { ALL_CATEGORIES, kindOf } from './loot-sections'
+import { RECIPES } from './loot-recipes'
+import { divReset, slotFollows } from './currency-migrate'
 import { isPoe2Loot } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
 

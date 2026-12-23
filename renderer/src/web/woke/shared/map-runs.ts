@@ -1,10 +1,8 @@
 // The one map tracker: which Client.txt area lines are a new map run, a portal
 // back into one, or a side area of one. Session story (map-log.ts), Net worth
 // (play-time.ts), Drop counter and Death recap all feed it the area lines they
-// read, so a map counts the same everywhere. Session story's night strip
-// (story.ts) keeps its own side-area link in its saved draft, but counts a
-// night's maps by instance too. Pure: no Vue or IO, and
-// no imports past map-areas.ts (it's in startup JS with the Drop counter).
+// read, so a map counts the same everywhere. Pure: no Vue or IO, and no
+// imports past map-areas.ts (it's in startup JS with the Drop counter).
 import { isFarmedMap, isMapArea, isMapSideArea } from './map-areas'
 
 // Maps remembered by instance. Going back into any of the last 16 (map A, map
@@ -52,18 +50,26 @@ export type MapStep =
   | { kind: 'side', key: string, runKey: string | null }
   | { kind: 'other', key: string }
 
+// Where a tracker stopped, for a later read to carry on from.
+export interface MapRunsAt { run: string | null, inRun: boolean, sides: Array<[string, string]> }
+
 export class MapRuns {
   // The newest last.
   recent: string[]
   // The run you're in or were last in, and whether you're inside it now.
   run: string | null = null
   inRun = false
-  // Side areas of that run ("areaId:seed" -> its map's key).
-  private readonly sides = new Map<string, string>()
+  // Side areas of that run and the recent ones ("areaId:seed" -> its map's key).
+  private readonly sides: Map<string, string>
 
-  constructor (recent: readonly string[] = [], private readonly rules: MapRunRules = GAME_RULES) {
+  constructor (recent: readonly string[] = [], private readonly rules: MapRunRules = GAME_RULES, from?: MapRunsAt) {
     this.recent = recent.slice(-RECENT_MAPS)
+    this.run = from?.run ?? null
+    this.inRun = from?.inRun ?? false
+    this.sides = new Map(from?.sides)
   }
+
+  get stoppedAt (): MapRunsAt { return { run: this.run, inRun: this.inRun, sides: [...this.sides] } }
 
   // An area line ("Generating level 83 area ... with seed ...").
   enter (areaId: string, seed: string | undefined): MapStep {
@@ -78,7 +84,7 @@ export class MapRuns {
       const farmed = this.rules.isFarmed?.(areaId) ?? true
       const isNew = isNewRun(this.recent, key, seed)
       if (farmed) this.recent = rememberRun(this.recent, key)
-      if (this.run !== key) this.sides.clear()
+      for (const [side, of] of this.sides) if (of !== key && !this.recent.includes(of)) this.sides.delete(side)
       this.run = key
       this.inRun = true
       return { kind: 'map', key, isNew, farmed }

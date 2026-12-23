@@ -1,1 +1,0 @@
-- Loot filter: after an app update, the filter file is written again by itself (once), so new rules reach the game without pressing Save. It still waits while you have unsaved changes.

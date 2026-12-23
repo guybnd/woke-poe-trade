@@ -317,7 +317,7 @@ test('Threads, regexes in the library, and importing a guide', async ({ overlay,
   await overlay.snap('imported a guide into Leaguestart')
 })
 
-test('mechanics light up on the tree, and the tree pins over the game', async ({ overlay, fakeApp }) => {
+test('mechanics light up on the tree', async ({ overlay, fakeApp }) => {
   test.setTimeout(90_000)
   const atlas = await bootAtlas(overlay, await smallTreeLink())
   const breach = atlas.getByTitle(/^Breach: \d+ of/)
@@ -331,12 +331,6 @@ test('mechanics light up on the tree, and the tree pins over the game', async ({
   await overlay.page.evaluate(() => window.dispatchEvent(new Event('blur')))
   const saved = savedAtlas((await fakeApp.waitForReceived('CLIENT->MAIN::save-config')).contents as string)
   expect(saved.lit).toEqual(['Breach', 'Ritual'])
-
-  await atlas.getByTitle(/Pin the tree over the game/).click()
-  const pin = overlay.page.locator('[data-pin^="atlas-tree:"]')
-  await expect(pin).toBeVisible()
-  await expect(pin.locator('canvas').first()).toBeVisible({ timeout: 15_000 })
-  await overlay.snap('the tree pinned')
 })
 
 test('Tree totals in the loadout add up the taken passives, and fold', async ({ overlay }) => {

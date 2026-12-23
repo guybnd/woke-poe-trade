@@ -47,7 +47,7 @@
   <div v-if="!diff.gear.length" class="w-dim text-xs">No gear in the build's item set.</div>
   <div v-for="r in diff.gear" :key="r.slot" :class="$style.gear">
     <span class="w-faint">{{ slotLabel(r.slot) }}</span>
-    <span class="w-trunc" :class="pobRarityClass(r.build, 'w-faint')" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build, compare: compare?.(r.slot, r.build) ?? undefined })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
+    <span class="w-trunc" :class="pobRarityClass(r.build, 'w-faint')" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
     <span class="w-trunc" :class="pobRarityClass(r.worn, 'w-faint')" :data-item-tip="r.worn ? '' : undefined" @mouseenter="r.worn && showTip($event, { kind: 'item', item: r.worn })" @mouseleave="hideTip">{{ r.worn ? r.worn.name : 'empty' }}</span>
     <span :class="[$style.state, stateTone(r.state)]">{{ STATE[r.state] }}</span>
   </div>
@@ -72,7 +72,6 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useFold } from '../ui/fold'
 import { WButton, WPrice } from '../ui'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
-import type { WornCompare } from './worn-compare'
 import { slotLabel } from './build-model'
 import { upgradeList } from './character'
 import type { CharacterDiff, GearState } from './character'
@@ -86,8 +85,6 @@ const props = defineProps<{
   diff: CharacterDiff
   // A jewel socket the tree data has no name for.
   noSocket: { short: string, title: string }
-  // What you wear, beside the build's item in its tooltip.
-  compare?: (slot: string, item: PobItem) => WornCompare | null
   buyTestid?: string
 }>()
 const emit = defineEmits<{ (e: 'tree', title: string): void }>()

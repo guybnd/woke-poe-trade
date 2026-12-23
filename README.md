@@ -26,21 +26,20 @@ Your own filter, priced from poe.ninja every day. One Strictness slider for ever
 </p>
 
 ### Path of Building
-Your gear, gem links and gems by level, from your PoB folder. See what your next tree, gems and gear change and what each stage's uniques cost, open the passive tree in the overlay, draw your build's missing points over the game's own passive tree (Alt+T, or click the build's dock icon with the tree open), price check a build's item, compare a checked item to what you wear, and compare two builds.
+Your gear, gem links and gems by level, from your PoB folder. See what your next tree, gems and gear change and what each stage's uniques cost, open the passive tree in the overlay, draw your build's missing points over the game's own passive tree (Alt+T, or click the build's dock icon with the tree open), and price check a build's item.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-gear"><img src="docs/public/f/pob-gear-1.webp" width="49%" alt="A build's gear tab with an item tooltip"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-costs"><img src="docs/public/f/pob-costs-1.webp" width="49%" alt="What each stage of a build costs, with its uniques"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#tree"><img src="docs/public/f/tree-1.webp" width="49%" alt="Passive tree panel with new points and respecs"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-compare"><img src="docs/public/f/pob-compare-1.webp" width="49%" alt="Two builds side by side: damage, life, resistances and gear"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-next"><img src="docs/public/f/pob-next-1.webp" width="49%" alt="What the build's next loadout changes: passives, gems and gear"></a>
 </p>
 
 ### Market
-Flips that pay today, outlined in your stash tab (Scarab, plus Delirium, Delve, Essence and Blight at 1440p), plus boss runs and lab gems.
+Flips that pay today, plus boss runs and lab gems.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#flips"><img src="docs/public/f/flips-1.webp" width="49%" alt="Flips window: scarabs worth vendoring"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#stash-outlines"><img src="docs/public/f/stash-outlines-1.webp" width="49%" alt="A scarab stash tab with the worthwhile stacks outlined"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#boss-runs"><img src="docs/public/f/boss-runs-1.webp" width="49%" alt="Boss runs window: Uber Atziri profit and luck check"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab-gems"><img src="docs/public/f/lab-gems-1.webp" width="49%" alt="Lab gems window: gem values by colour and level"></a>
 </p>

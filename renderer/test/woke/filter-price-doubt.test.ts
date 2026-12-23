@@ -4,8 +4,11 @@
 // it in its own fold. Launch week's Runemastered Hunting Shoes went
 // 1.2 ex → 1,586 ex on the top unique's few listings and moved at once.
 import { describe, it, expect } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { DOUBT_MS, HOLD_MS, bigJump, heldTitle, holdKey, holdSteps } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { SURE_LISTINGS, itemDoubt, rowDoubt } from '@/web/woke/loot-filter/price-review'

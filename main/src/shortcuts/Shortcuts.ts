@@ -16,7 +16,6 @@ import type { ServerEvents } from '../server'
 import { perfRecord } from '../woke/perf'
 import { noteOverlayUse } from '../woke/overlay-use'
 import { liftAltForCopy, restoreAltAfterCopy } from './synthetic-keys'
-import { noteItemText } from '../woke/claude-link/last-item'
 import { cursorInScreenPixels, forgetUnidArt, keepUnidArt } from '../woke/unid-art'
 
 type UiohookKeyT = keyof typeof UiohookKey
@@ -261,7 +260,6 @@ export class Shortcuts {
           this.clipboard.readItemText()
             .then(clipboard => {
               perfRecord('Item hotkey → item text copied', performance.now() - pressTime)
-              noteItemText(clipboard)
               // woke: an unidentified unique's art, before the overlay covers it.
               keepUnidArt(this.poeWindow, clipboard, pressPixels)
               this.areaTracker.removeListeners()

@@ -10,7 +10,7 @@ import path from 'path'
 import zlib from 'zlib'
 import { fileURLToPath } from 'url'
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, pickedMod } from './harness'
+import { test, expect, FIXTURES, haveOcr, logFixture, fixtureText, tempDir, signInStash, pickedMod } from './harness'
 import { saveSiteSnap, siteDir } from './site-snap'
 import type { FakeApp, Overlay, WidgetSeed } from './harness'
 import { openEditor } from './loot-filter-kit'
@@ -189,7 +189,7 @@ test('price check: a listing\'s tooltip, tiers and rolls', async ({ overlay }) =
 // Today's poe.ninja prices in place of the recording, for real numbers and a
 // real week of history.
 async function liveNinja (page: Page) {
-  const live = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Allflame')
+  const live = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
     .catch(e => { if (!process.env.WOKE_SHOTS_OFFLINE) throw e })
   if (!live) return // A trial run with no network: the recording stands in.
   if (!live.ok) throw new Error(`poe.ninja answered ${live.status}`)
@@ -211,12 +211,12 @@ async function searchFor (overlay: Overlay, query: string, expected: RegExp) {
   return { panel, box, palette: panel.locator('[data-search-palette]') }
 }
 
-// The test app only knows its own league, but these prices are Allflame's.
+// The test app only knows its own league, but these prices are Covens's.
 async function allflameLabel (palette: Locator) {
   await palette.evaluate(root => {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Allflame')
+      if (n.textContent?.includes('Testleague')) n.textContent = n.textContent.replaceAll('Testleague', 'Covens')
     }
   })
 }
@@ -232,24 +232,6 @@ test('search: any price, now and a week ago', async ({ overlay }) => {
   await overlay.page.mouse.move(1900, 1060)
   await allflameLabel(palette)
   await saveAround(overlay, 'hl-search-price', [palette])
-})
-
-test('search: pin prices to compare them', async ({ overlay }) => {
-  await liveNinja(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/hideout.jpg')
-  const { panel, box, palette } = await searchFor(overlay, 'divine orb', /Divine Orb/)
-  // ^: "1 Divine Orb = 180 c", the currency maths answer, comes first.
-  for (const [query, name] of [['divine orb', /^Divine Orb/], ['headhunter', /^Headhunter/], ['mirror of kalandra', /^Mirror of Kalandra/]] as const) {
-    await box.fill(query)
-    await panel.getByRole('button', { name }).first().click()
-    // Ctrl+P pins the open result (the footer says so).
-    await overlay.page.keyboard.press('Control+p')
-  }
-  await expect(panel.getByTitle('Remove from the comparison')).toHaveCount(3)
-  await overlay.page.mouse.move(1900, 1060)
-  await allflameLabel(palette)
-  await saveAround(overlay, 'hl-search-compare', [palette])
 })
 
 test('search: tools and settings by name', async ({ overlay }) => {
@@ -350,19 +332,6 @@ const showcaseInUse = () => [{
   loadouts: {}
 }]
 
-test('pob: a checked item against the one your build wears', async ({ overlay }) => {
-  await overlay.boot({ widgets: showcaseInUse() })
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  const chip = panel.locator('[data-swap-chip]')
-  await expect(chip).toHaveAttribute('aria-label', 'Compare to your body armour')
-  await chip.hover()
-  const tip = overlay.page.getByRole('tooltip')
-  await expect(tip).toContainText('Against your body armour')
-  await saveAround(overlay, 'hl-pob-swap', [panel.getByText('Body Armour'), panel.getByRole('button', { name: 'Search', exact: true }), tip])
-})
-
 test('pob: the build in use, on one small icon', async ({ overlay }) => {
   await overlay.boot({ patch: lowDock, widgets: [{ ...showcaseInUse()[0], activeBuild: 'Loadouts.xml' }] })
   await backdrop(overlay, 'frames/hideout.jpg')
@@ -390,35 +359,6 @@ test('pob: what each stage costs', async ({ overlay }) => {
     await expect(detail.getByText('Headhunter')).toBeVisible()
     await overlay.page.mouse.move(1800, 1000)
     await saveAround(overlay, 'hl-pob-costs', [detail])
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-test('pob: two builds side by side', async ({ overlay }) => {
-  const dir = grownBuildsDir()
-  try {
-    // Two believable versions of one build, with the numbers PoB would save.
-    const stats = (o: Record<string, number>) => Object.entries(o).map(([stat, value]) => `<PlayerStat stat="${stat}" value="${value}"/>`).join('')
-    const withStats = (xml: string, o: Record<string, number>) => xml.replace(/<Build ([^>]*?)\/>/, (_, attrs: string) => `<Build ${attrs}>${stats(o)}</Build>`)
-    const showcase = fs.readFileSync(path.join(dir, 'Showcase.xml'), 'utf8')
-    fs.rmSync(path.join(dir, 'Showcase.xml'))
-    fs.rmSync(path.join(dir, 'Loadouts.xml'))
-    fs.writeFileSync(path.join(dir, 'Arc Elementalist.xml'), withStats(showcase, { CombinedDPS: 4820000, Life: 4210, EnergyShield: 1180, TotalEHP: 61200, FireResistOverCap: 34, ColdResistOverCap: 41, LightningResistOverCap: 52 }))
-    const safer = showcase.replace('Kaom&apos;s Binding', 'Headhunter').replace('Heavy Belt', 'Leather Belt').replace(/nodes="([^"]*)"/, (_, ids: string) => `nodes="${ids.split(',').slice(0, -6).join(',')}"`)
-    fs.writeFileSync(path.join(dir, 'Arc Elementalist safer.xml'), withStats(safer, { CombinedDPS: 3910000, Life: 5040, EnergyShield: 1180, TotalEHP: 88400, FireResistOverCap: 12, ColdResistOverCap: 18, LightningResistOverCap: 27 }))
-    await overlay.boot({ overlayActive: true, widgets: [{ ...showcaseInUse()[0], wmWants: 'show' as const, buildsDir: dir, activeBuild: 'Arc Elementalist.xml' }] })
-    await backdrop(overlay, 'frames/town.jpg')
-    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
-    await detail.getByTitle('More').first().click()
-    await overlay.page.getByText('Compare with another build').click()
-    const panel = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Compare builds' })
-    await panel.getByRole('combobox', { name: 'Second build' }).selectOption('Arc Elementalist safer.xml')
-    await expect(panel).toContainText("Gear that's different")
-    // Only the comparison in the picture, not the panel it opened beside.
-    await detail.evaluate(el => { el.style.visibility = 'hidden' })
-    await overlay.page.mouse.move(1800, 1000)
-    await saveAround(overlay, 'hl-pob-compare', [panel])
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -478,13 +418,9 @@ function grownBuildsDir () {
     .replace('nodes="94,127,223,33435"', `nodes="${[...next].join(',')}"`)
     .replace('nodes="94,127,223"', `nodes="${[...first].join(',')}"`)
     .replace(/<Items[\s\S]*<\/Items>/, () => gear)
-  // A second build for comparing, with a tree that shares only the first paths.
-  const other = new Set([...picks.slice(0, 3), notables[Math.floor(notables.length / 18)][0], notables[Math.floor(notables.length / 3)][0]].flatMap(pathTo))
-  const showcase = fs.readFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), 'utf8')
-    .replace('<Spec title="Endgame">', `<Spec title="Endgame" nodes="${[...other].join(',')}">`)
   const dir = tempDir('woke-landing-pob-')
   fs.writeFileSync(path.join(dir, 'Loadouts.xml'), xml)
-  fs.writeFileSync(path.join(dir, 'Showcase.xml'), showcase)
+  fs.copyFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), path.join(dir, 'Showcase.xml'))
   return dir
 }
 
@@ -512,6 +448,55 @@ async function openLevellingBuild (overlay: Overlay, buildsDir = path.join(FIXTU
   return overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
 }
 
+// Your character as pathofexile.com sends it (stash reader on): the next
+// set's belt and two supports missing, four points behind the build.
+test('pob: the build against your own character', async ({ overlay, fakeApp }) => {
+  const dir = grownBuildsDir()
+  const nodes = /title="Day 1 No Cluster" nodes="([\d,]+)"/.exec(fs.readFileSync(path.join(dir, 'Loadouts.xml'), 'utf8'))![1].split(',').map(Number)
+  const gem = (name: string, socket: number, level: number, support = false) => ({ baseType: name, typeLine: name, frameType: 4, socket, support, properties: [{ name: 'Level', values: [[String(level), 0]] }, { name: 'Quality', values: [['+20%', 1]] }] })
+  const rare = (inventoryId: string, name: string, base: string, explicitMods: string[], more: Record<string, unknown> = {}) => ({ inventoryId, name, typeLine: base, baseType: base, frameType: 2, ilvl: 78, explicitMods, ...more })
+  const items = [
+    { inventoryId: 'BodyArmour', name: 'Kaom\'s Heart', typeLine: 'Glorious Plate', baseType: 'Glorious Plate', frameType: 3, ilvl: 80, explicitMods: ['+500 to maximum Life', '30% increased Fire Damage', 'Has no Sockets'] },
+    rare('Helm', 'Dusk Crown', 'Hubris Circlet', ['+78 to maximum Life', '+41% to Fire Resistance', '+32% to Cold Resistance'], { sockets: [0, 0, 0].map(group => ({ group, attr: 'I', sColour: 'B' })), socketedItems: [gem('Arc', 0, 19), gem('Added Fire Damage Support', 1, 18, true)] }),
+    rare('Gloves', 'Doom Grip', 'Sorcerer Gloves', ['+64 to maximum Life', '+38% to Lightning Resistance', '+29% to Cold Resistance']),
+    rare('Boots', 'Gale Trail', 'Sorcerer Boots', ['+71 to maximum Life', '30% increased Movement Speed', '+36% to Fire Resistance']),
+    rare('Belt', 'Rune Cord', 'Leather Belt', ['+82 to maximum Life', '+35% to Cold Resistance', '+31% to Lightning Resistance'], { implicitMods: ['+36 to maximum Life'] }),
+    rare('Amulet', 'Hate Idol', 'Lapis Amulet', ['+44 to Intelligence', '+58 to maximum Life', '+33% to Fire Resistance'], { implicitMods: ['+28 to Intelligence'] }),
+    rare('Ring', 'Early Loop', 'Two-Stone Ring', ['+52 to maximum Life', '+37% to Lightning Resistance'], { implicitMods: ['+14% to Fire and Lightning Resistances'] }),
+    rare('Ring2', 'Storm Turn', 'Sapphire Ring', ['+49 to maximum Life', '+30% to Fire Resistance'], { implicitMods: ['+26% to Cold Resistance'] }),
+    rare('Weapon', 'Gloom Song', 'Imbued Wand', ['74% increased Spell Damage', '14% increased Cast Speed'])
+  ]
+  const character = { name: 'Arcweaver', league: 'Testleague', class: 'Elementalist', level: 72, current: true, lastActive: true }
+  fakeApp.site.reply = (url) => {
+    const u = new URL(url)
+    if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
+    if (u.pathname.endsWith('/get-characters')) return { status: 200, body: JSON.stringify([character]) }
+    if (u.pathname.endsWith('/get-items')) return { status: 200, body: JSON.stringify({ character, items }) }
+    if (u.pathname.endsWith('/get-passive-skills')) return { status: 200, body: JSON.stringify({ hashes: nodes.slice(0, -4), hashes_ex: [], mastery_effects: {}, items: [], character: 3, ascendancy: 2 }) }
+    return null
+  }
+  try {
+    await overlay.boot({ overlayActive: true, widgets: [{ ...showcaseInUse()[0], wmWants: 'show' as const, buildsDir: dir, activeBuild: 'Loadouts.xml' }] })
+    await backdrop(overlay, 'frames/town.jpg')
+    await overlay.widget('menu').locator('.fa-cog').click()
+    const settings = overlay.widget('settings')
+    await settings.getByText('All modules', { exact: true }).first().click()
+    await signInStash(settings)
+    await settings.getByTitle('Close').first().click()
+    const detail = overlay.page.locator('[data-w-panel]').filter({ hasText: 'Open in PoB' })
+    await detail.getByRole('tab', { name: 'Character' }).click()
+    await detail.getByRole('button', { name: 'Read now' }).click()
+    await expect(detail).toContainText('Arcweaver', { timeout: 20_000 })
+    await expect(detail).toContainText('Resists and attributes', { timeout: 20_000 })
+    await overlay.page.waitForTimeout(1500)
+    await overlay.page.mouse.move(1800, 1000)
+    await saveAround(overlay, 'hl-pob-character', [detail])
+  } finally {
+    fakeApp.site.reply = null
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('pob: what changes at the next step', async ({ overlay }) => {
   const detail = await openLevellingBuild(overlay)
   await expect(detail.getByTitle('Show Day 1.5 Clusters on the tree').locator('..')).toContainText('Holy Dominion')
@@ -538,16 +523,6 @@ test('pob: the passive tree in the overlay', async ({ overlay }) => {
 
 // ---- 4. Market ----
 
-test('market: the flips window', async ({ overlay }) => {
-  await deliriumPrices(overlay.page)
-  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-scarab-flip', wmWants: 'show', family: 'delirium', anchor: { pos: 'tl', x: 8, y: 8 } } as never] })
-  await backdrop(overlay, 'frames/town.jpg')
-  const panel = overlay.widget('woke-scarab-flip')
-  await expect(panel.locator('[data-flip-recipe]')).toHaveAttribute('title', / worth (vendoring|rerolling|upgrading)\./)
-  await overlay.page.mouse.move(1800, 1000)
-  await saveAround(overlay, 'hl-flips', [panel.locator('[data-w-panel]')])
-})
-
 test('market: uniques worth disenchanting', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-disenchant', wmWants: 'show', anchor: { pos: 'tl', x: 8, y: 8 }, wokeSizes: { main: { h: 590 } } } as never] })
@@ -556,18 +531,6 @@ test('market: uniques worth disenchanting', async ({ overlay }) => {
   await expect(panel.locator('.w-row:not(.w-row--head)').first()).toBeVisible({ timeout: 15_000 })
   await overlay.page.mouse.move(1800, 1000)
   await saveAround(overlay, 'hl-disenchant', [panel.locator('[data-w-panel]')])
-})
-
-test('market: flips to buy, outlined in your stash', async ({ overlay }) => {
-  await deliriumPrices(overlay.page)
-  await overlay.boot({ widgets: [{ wmType: 'woke-scarab-flip', stashHotkey: 'Alt + J', stashTotals: false } as never] })
-  await overlay.showScreen('screens/stash-delirium-real.png')
-  await overlay.pressHotkey('Alt + J')
-  const layer = overlay.page.locator('[data-stash-outlines]')
-  await expect(layer).toBeVisible()
-  await overlay.page.mouse.move(1800, 1000)
-  await overlay.page.waitForTimeout(500)
-  await saveSiteSnap(overlay.page, 'landing', 'hl-stash-outlines', [{ kind: 'shot', x: 0, y: 0, w: 1440, h: 810 }])
 })
 
 // ---- 5. On screen ----
@@ -667,7 +630,7 @@ async function mechanicPrices (overlay: Overlay) {
 
 // In the zone, hovering the icon.
 const MECHANIC_CARDS: Array<{ shot: string, frame: string, lines: string[], see: RegExp }> = [
-  { shot: 'hl-mech-harvest', frame: 'frames/cave-fight.jpg', lines: [area('HarvestLeagueHub')], see: /Crystallised Lifeforce/ },
+  { shot: 'hl-mech-harvest', frame: 'frames/cave-fight.jpg', lines: [area('HarvestLeagueHub')], see: /Vivid Lifeforce/ },
   { shot: 'hl-mech-delve', frame: 'frames/cave-fight.jpg', lines: [area('Delve_Main')], see: /Fractured Fossil/ },
   { shot: 'hl-mech-blight', frame: 'frames/submerged-passage.jpg', lines: [area('MapWorldsBlightedCity')], see: /Tainted Oil/ },
   { shot: 'hl-mech-delirium', frame: 'frames/submerged-passage.jpg', lines: [area('AfflictionTown1')], see: /Delirium Orb/ },
@@ -872,8 +835,8 @@ test('filter: today\'s prices, and the moves to pick from', async ({ overlay }) 
     await backdrop(overlay, 'frames/town.jpg')
     await overlay.page.getByRole('tab', { name: /^Prices/ }).click()
     await expect(overlay.page.getByText(/\d+ items? would move/)).toBeVisible({ timeout: 20_000 })
-    // The test app only knows its own league, but these prices are Allflame's.
-    await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Allflame') })
+    // The test app only knows its own league, but these prices are Covens's.
+    await overlay.page.getByText(/Testleague · prices/).evaluate(el => { el.textContent = (el.textContent ?? '').replace('Testleague', 'Covens') })
     await overlay.page.mouse.move(1800, 1000)
     await saveAround(overlay, 'hl-filter-moves', [overlay.page.locator('[data-w-panel]').filter({ hasText: 'would move' }).first()])
   } finally {
@@ -938,9 +901,9 @@ test('maps: atlas strategies keep tree, scarabs and regex together', async ({ ov
       dataUrl: '',
       selectedId: 1,
       strategies: [
-        { id: 1, name: 'Essence farm', league: 'Allflame', tags: ['currency', 'juiced'], treeUrl, scarabs: '2x Essence Scarab of Calcification\n2x Essence Scarab of Adaptation', device: 'Kirac: 8 mod maps\nAtlas: Essence wheel', regex: '"!eflec|t regen" "m q.*[2-9].%"', notes: 'Corrupt anything essence scan marks.' },
-        { id: 2, name: 'Scarab farm', league: 'Allflame', tags: ['scarabs'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' },
-        { id: 3, name: 'Ritual', league: 'Allflame', tags: ['currency'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' }
+        { id: 1, name: 'Essence farm', league: 'Covens', tags: ['currency', 'juiced'], treeUrl, scarabs: '2x Essence Scarab of Calcification\n2x Essence Scarab of Adaptation', device: 'Kirac: 8 mod maps\nAtlas: Essence wheel', regex: '"!eflec|t regen" "m q.*[2-9].%"', notes: 'Corrupt anything essence scan marks.' },
+        { id: 2, name: 'Scarab farm', league: 'Covens', tags: ['scarabs'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' },
+        { id: 3, name: 'Ritual', league: 'Covens', tags: ['currency'], treeUrl: '', scarabs: '', device: '', regex: '', notes: '' }
       ]
     } as never]
   })
@@ -1116,26 +1079,6 @@ test('price check: a gem\'s other versions, priced', async ({ overlay }) => {
   await saveAround(overlay, 'hl-pc-versions', [panel.locator('[data-gem-versions]'), panel.getByText('Eye of Winter of Transience').first()])
 })
 
-test('price check: open affixes and any mod', async ({ overlay }) => {
-  await statListings(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  const search = panel.getByRole('button', { name: 'Search', exact: true })
-  if (await search.isVisible()) await search.click()
-  await expect(panel.locator('[data-listing-count]')).toBeVisible({ timeout: 20_000 })
-  await panel.locator('[data-empty-chip]').first().click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel.locator('tbody').last()).toContainText('1268', { timeout: 15_000 })
-  const box = panel.getByRole('combobox', { name: 'Add a mod to search for' })
-  await box.click()
-  await box.fill('movement speed')
-  await expect(panel.getByRole('option').first()).toBeVisible()
-  await allflameLabel(overlay.page.locator('body'))
-  await saveAround(overlay, 'hl-pc-affixes', [panel.locator('.w-pc-table'), panel.getByText('Body Armour'), panel.getByRole('option').first()])
-})
-
 test('search: anoints, crafts and recipes', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot()
@@ -1213,7 +1156,7 @@ test('on screen: the run timer and its timeline', async ({ overlay }) => {
 test('price check: saved trade searches', async ({ overlay }) => {
   const now = Date.now()
   const DAY = 86_400_000
-  const url = (id: string, live = false) => `https://www.pathofexile.com/trade/search/Allflame/${id}${live ? '/live' : ''}`
+  const url = (id: string, live = false) => `https://www.pathofexile.com/trade/search/Covens/${id}${live ? '/live' : ''}`
   const entry = (id: number, name: string, category: string, extra: Record<string, unknown> = {}) =>
     ({ id, name, url: url(String(id), extra.live === true), category, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null, ...extra })
   await overlay.boot({
@@ -1500,20 +1443,6 @@ test('price check: poe.ninja\'s price first, on a card', async ({ overlay }) => 
   await saveAround(overlay, 'hl-pc-instant', [card])
 })
 
-test('price check: point at a listing\'s time to see who sells it', async ({ overlay }) => {
-  await richListings(overlay.page, n => n % 3 === 1 ? 'StashFlipper' : `seller${n}`)
-  await liveNinja(overlay.page)
-  await overlay.boot()
-  await backdrop(overlay, 'frames/town-inventory.jpg')
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(panel.locator('tbody')).toContainText('1268', { timeout: 15_000 })
-  await panel.locator('[data-seller-hover]').nth(1).hover()
-  await expect(panel.locator('.w-pc-seller-over').first()).toBeVisible()
-  await saveAround(overlay, 'hl-pc-seller', [panel.locator('.w-pc-table'), panel.getByText('Body Armour')])
-})
-
 test('answers: Vaal it? every corruption outcome, priced', async ({ overlay }) => {
   await liveNinja(overlay.page)
   await overlay.boot({ patch: (c: { widgets: Array<{ wmType: string, wokeNinjaInstant?: boolean }> }) => { c.widgets.find(w => w.wmType === 'price-check')!.wokeNinjaInstant = false } })
@@ -1594,23 +1523,6 @@ test('net worth: total, per hour, what changed and where it is', async ({ overla
     await overlay.page.mouse.move(1900, 1060)
     await saveAround(overlay, 'hl-nw-holdings', [panel.locator('[data-w-panel]').first()])
   } finally { fakeApp.site.reply = null }
-})
-
-// ---- PoE 2 (website refresh): the same tools in the other game ----
-// No PoE 2 game frames yet, so a plain dark ground behind them.
-test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }) => {
-  // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
-  await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
-  await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
-  const panel = overlay.widget('price-check')
-  const search = panel.getByRole('button', { name: 'Search', exact: true })
-  await expect(panel).toContainText('total maximum Life', { timeout: 20_000 })
-  if (await search.isVisible()) await search.click()
-  await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(5, { timeout: 20_000 })
-  await overlay.page.mouse.move(1900, 1060)
-  await saveAround(overlay, 'hl-poe2-pc', [panel])
 })
 
 // Listed Gold Rings as the PoE 2 trade site sends them: each roll with its tier and range.

@@ -6,15 +6,12 @@ import { loadPoe2Areas } from '@/assets/data/poe2/areas'
 import type { Poe2Areas } from '@/assets/data/poe2/areas'
 import { readIndex } from '../../search/poe2/items'
 import type { Poe2Entry } from '../../search/poe2/cards'
-import { isPoe2Map, lineType, searchDrops } from './drops-logic'
+import { lineType, searchDrops } from './drops-logic'
 import type { Poe2DropResult } from './drops-logic'
 
 export interface Poe2Drops {
-  // The first read of the area table, in or failed.
-  ready: Promise<unknown>
   search: (query: string, limit?: number) => Poe2DropResult[]
   typeOf: (name: string) => string
-  isMap: (areaId: string) => boolean
   // An act or interlude zone: the icon stays off while levelling.
   isCampaign: (areaId: string) => boolean
 }
@@ -29,7 +26,7 @@ export function loadPoe2Drops (): Poe2Drops {
     return read.then(a => { if (latest === read) areas = a }).catch(() => {})
   }
   let latest: Promise<Poe2Areas> | null = null
-  const ready = readAreas()
+  readAreas()
   onSharedDataChange(readAreas)
   // poe.ninja files gems' rows (uncut, lineage supports) as items, so a name
   // not found in its own namespace is looked up there too. Looks read the whole
@@ -51,7 +48,6 @@ export function loadPoe2Drops (): Poe2Drops {
     return v
   }
   return {
-    ready,
     search (query, limit) {
       // Read here, so the list follows prices that come in after the typing.
       const at = ninja.updatedAt.value
@@ -62,7 +58,6 @@ export function loadPoe2Drops (): Poe2Drops {
     typeOf (name) {
       return lineType(readIndex()?.byName.get(name))
     },
-    isCampaign: (areaId) => areas?.isCampaign(areaId) ?? /^(G\d+_|P\d+_)/.test(areaId),
-    isMap: (areaId) => isPoe2Map(areas, areaId)
+    isCampaign: (areaId) => areas?.isCampaign(areaId) ?? /^(G\d+_|P\d+_)/.test(areaId)
   }
 }

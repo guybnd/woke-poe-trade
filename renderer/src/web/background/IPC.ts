@@ -1,98 +1,103 @@
-import type { IpcEvent, IpcEventPayload, UpdateInfo, HostState, ConfigNotice } from '@ipc/types'
+// The page's line to the main process: events both ways over a socket, and a
+// few plain requests to the little server main runs for it.
 import { shallowRef } from 'vue'
+import type { ConfigNotice, HostState, IpcEvent, IpcEventPayload, UpdateInfo } from '@ipc/types'
 import { LastingSocket } from '@/util/socket'
 
-const MAX_LOG_CHARS = 256 * 1024
+// The log lasts as long as the app does. Past this, the older half goes.
+const MAX_LOG = 256 * 1024
 
 class HostTransport {
-  private evBus = new EventTarget()
-  private socket!: LastingSocket
+  /** What main has said of itself so far. */
   logs = shallowRef('')
   version = shallowRef('0.0.00000')
   updateInfo = shallowRef<UpdateInfo>({ state: 'initial' })
   configNotice = shallowRef<ConfigNotice | null>(null)
-  // woke: modules can ask main for things while the page is still loading,
-  // before init() has connected (sending then threw, and the request failed).
+
+  // A tool can ask main for something while the page is still loading, before
+  // there is a line: it waits for `whenConnected`.
   connected = false
+  readonly whenConnected: Promise<void>
+
   private markConnected!: () => void
-  readonly whenConnected = new Promise<void>((resolve) => { this.markConnected = resolve })
+  private socket!: LastingSocket
+  // An EventTarget, so one listener that throws doesn't stop the others.
+  private readonly events = new EventTarget()
+
+  constructor () {
+    this.whenConnected = new Promise(resolve => { this.markConnected = resolve })
+  }
 
   async init () {
-    this.onEvent('MAIN->CLIENT::log-entry', (entry) => {
-      // woke: logs last as long as the app does, so they can't grow for ever.
-      const logs = this.logs.value + entry.message
-      this.logs.value = logs.length > MAX_LOG_CHARS
-        ? logs.slice(logs.indexOf('\n', logs.length - MAX_LOG_CHARS / 2) + 1)
-        : logs
-    })
-    this.onEvent('MAIN->CLIENT::updater-state', (info) => {
-      this.updateInfo.value = info
-    })
-    await new Promise<void>((resolve) => {
-      const protocol = (window.location.protocol === 'https:') ? 'wss:' : 'ws:'
-      const role = window.location.hash === '#setup' ? '?role=setup' : ''
-      this.socket = new LastingSocket(`${protocol}//${window.location.host}/events${role}`, {
-        message: (data) => { this.selfDispatch(JSON.parse(data)) },
-        open: resolve
+    this.onEvent('MAIN->CLIENT::log-entry', ({ message }) => { this.addLog(message) })
+    this.onEvent('MAIN->CLIENT::updater-state', (info) => { this.updateInfo.value = info })
+
+    const { protocol, host, hash } = window.location
+    const url = `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/events${hash === '#setup' ? '?role=setup' : ''}`
+    await new Promise<void>(resolve => {
+      this.socket = new LastingSocket(url, {
+        open: resolve,
+        message: text => { this.selfDispatch(JSON.parse(text)) }
       })
     })
     this.connected = true
     this.markConnected()
   }
 
-  selfDispatch (event: IpcEvent) {
-    this.evBus.dispatchEvent(new CustomEvent(event.name, {
-      detail: event.payload
-    }))
+  private addLog (message: string) {
+    let logs = this.logs.value + message
+    // From the start of a line.
+    if (logs.length > MAX_LOG) logs = logs.slice(logs.indexOf('\n', logs.length - MAX_LOG / 2) + 1)
+    this.logs.value = logs
+  }
+
+  /** Hands an event to this page's own listeners, as if main had sent it. */
+  selfDispatch ({ name, payload }: IpcEvent) {
+    this.events.dispatchEvent(new CustomEvent(name, { detail: payload }))
   }
 
   sendEvent (event: IpcEvent) {
     this.socket.send(JSON.stringify(event))
   }
 
-  onEvent<Name extends IpcEvent['name']> (
-    name: Name,
-    cb: (payload: IpcEventPayload<Name>) => void
-  ): AbortController {
-    const controller = new AbortController()
-    if (!this.isElectron && name.startsWith('MAIN->OVERLAY')) {
-      return controller
+  /** Abort what it returns to stop listening. */
+  onEvent<Name extends IpcEvent['name']> (name: Name, listener: (payload: IpcEventPayload<Name>) => void): AbortController {
+    const stop = new AbortController()
+    // A browser tab isn't the overlay.
+    if (this.isElectron || !name.startsWith('MAIN->OVERLAY')) {
+      this.events.addEventListener(name, (e) => { listener((e as CustomEvent).detail) }, { signal: stop.signal })
     }
-
-    this.evBus.addEventListener(name, (e) => {
-      cb((e as CustomEvent<IpcEventPayload<Name>>).detail)
-    }, { signal: controller.signal })
-    return controller
+    return stop
   }
 
+  /** The settings file's text, null on a first start. Main's own state comes along with it. */
   async getConfig (): Promise<string | null> {
-    const response = await fetch('/config')
-    const config = await response.json() as HostState
-    // TODO: refactor this
-    this.version.value = config.version
-    this.updateInfo.value = config.updater
-    this.configNotice.value = config.configNotice ?? null
-    return config.contents
+    const state: HostState = await (await fetch('/config')).json()
+    this.version.value = state.version
+    this.updateInfo.value = state.updater
+    this.configNotice.value = state.configNotice ?? null
+    return state.contents
   }
 
+  /** Copies a file into the app's own folder. Resolves to its name there. */
   async importFile (file: File): Promise<string> {
     const response = await fetch(`/uploads/${file.name}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: file
     })
-    const body = await response.json() as { name: string }
-    return body.name
+    const saved: { name: string } = await response.json()
+    return saved.name
   }
 
-  proxy: typeof window['fetch'] = async (url, init) => {
-    return await window.fetch(`/proxy/${url as string}`, init)
-  }
+  /** `fetch` through main, for sites that don't answer a page. The address goes without its protocol. */
+  proxy: typeof window['fetch'] = (url, init) => window.fetch(`/proxy/${url as string}`, init)
 
+  /** Whether this page is the overlay or one of the app's windows, not a browser tab. */
   get isElectron () {
     return navigator.userAgent.includes('Electron')
   }
 }
 
-export const MainProcess = new HostTransport()
-export const Host = MainProcess
+export const Host = new HostTransport()
+export const MainProcess = Host

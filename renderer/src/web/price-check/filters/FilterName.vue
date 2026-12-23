@@ -24,8 +24,6 @@
             :filter="filters.socketColours[c]" :name="c.toUpperCase()" />
         </span>
       </div>
-      <!-- woke (Guy, 23 Dec): In your build ends the name's line, stacked over the facts that end line 2. -->
-      <div class="filter-name-build"><slot name="build" /></div>
       <!-- woke (Guy, 22 Dec): poe.ninja's mark sits in the window's title bar, out of the header. -->
       <Teleport defer to="#price-window [data-pc-title-ninja]">
         <span class="filter-name-ninja"><slot name="ninja" /></span>
@@ -136,11 +134,11 @@
 <script lang="ts">
 import { defineComponent, PropType, computed, inject, nextTick, ref, watch } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import type { CorruptedSearch, ItemFilters } from './interfaces'
-import { CATEGORY_TO_TRADE_ID } from '../trade/pathofexile-trade'
+import { CATEGORY_TO_TRADE_ID } from '../trade/trade-ids'
 import { WIcon } from '@/web/woke/ui'
 import FilterBtnNumeric from './FilterBtnNumeric.vue'
 import { NUMERIC_LIMITS } from './numeric-limits'
@@ -437,16 +435,6 @@ export default defineComponent({
   gap: 6px 8px;
   min-width: 0;
 }
-/* In your build: at the right end of the name's line. Short of room its words shorten first
-   (they are on its hover), then the name. */
-.filter-name-build { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; flex: 0 1000 auto; }
-.filter-name-build:has(> [data-swap-chip]) { min-width: calc(24px * var(--w-text-scale, 1)); }
-.filter-name-build:has(> [data-build-fit]) { min-width: calc(28px * var(--w-text-scale, 1)); }
-.filter-name-build:has(> [data-build-fit] ~ [data-swap-chip]) { min-width: calc(56px * var(--w-text-scale, 1)); }
-.filter-name-build:not(:has(> *)) { display: none; }
-.filter-name > .filter-name-line1 > .filter-name-build > * { margin-left: 0; flex: none; }
-.filter-name > .filter-name-line1 > .filter-name-build > [data-build-fit] { flex: 0 1 auto; min-width: calc(28px * var(--w-text-scale, 1)); overflow: hidden; }
-.filter-name-build [data-build-fit-word] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .filter-name-line2:not(:has(> :not(:empty))) { display: none; }
 /* Facts about the item (Filter, dust), small and quiet, at the right end of the switches'
    line, against the number boxes (Guy, 23 Dec); gone when there are none. */
@@ -485,10 +473,9 @@ export default defineComponent({
 /* Three small tiles joined in a strip, right against the Links box. */
 .filter-name-colours { display: flex; flex: none; margin-left: auto; }
 .filter-name-colours > .filter-name-scol + .filter-name-scol { margin-left: -1px; }
-.filter-name-colours + .filter-name-build { margin-left: 0; }
 /* The name needs the room: no base, and the numbers do without their arrows (wheel, drag and typing still work). */
 .filter-name-line1:has(> .filter-name-colours) { gap: 6px; }
-.filter-name-line1:has(> .filter-name-colours) :is(.filter-name-base, [data-build-fit-word]) { display: none; }
+.filter-name-line1:has(> .filter-name-colours) .filter-name-base { display: none; }
 #price-window .filter-name-line1:has(> .filter-name-colours) ~ .filter-name-tiles .w-poe-arr,
 #price-window .filter-name-line1 > .filter-name-colours .w-poe-arr { display: none; }
 #price-window .filter-name-line1 > .filter-name-colours [data-own-wheel] { padding: 0 4px; gap: 2px; border-radius: 0; }
@@ -690,9 +677,9 @@ export default defineComponent({
 .filter-name-tiles:empty { display: none; }
 
 /* woke: the title is the top of the window, in the game's rarity colours. */
-:root:not([data-woke-theme="classic"]) .filter-name-label { color: var(--w-fg); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Normal"] { color: var(--w-r-normal); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Magic"] { color: var(--w-r-magic); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Rare"] { color: var(--w-r-rare); }
-:root:not([data-woke-theme="classic"]) .filter-name-label[data-rarity="Unique"] { color: #d98a4a; }
+:root[data-woke-art] .filter-name-label { color: var(--w-fg); }
+:root[data-woke-art] .filter-name-label[data-rarity="Normal"] { color: var(--w-r-normal); }
+:root[data-woke-art] .filter-name-label[data-rarity="Magic"] { color: var(--w-r-magic); }
+:root[data-woke-art] .filter-name-label[data-rarity="Rare"] { color: var(--w-r-rare); }
+:root[data-woke-art] .filter-name-label[data-rarity="Unique"] { color: #d98a4a; }
 </style>

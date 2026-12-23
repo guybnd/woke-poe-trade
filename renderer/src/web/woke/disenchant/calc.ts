@@ -6,6 +6,7 @@
 // whetstones or scraps), jewellery either as it is or after 20 catalysts,
 // whichever gives more dust per chaos, and the gold fee for an async trade.
 // Written from scratch on our own price and item data.
+import { cheapestByName } from '../shared/price-row'
 import { isThin } from '../market/types'
 import type { PriceItem } from '../market/types'
 import { dataUniqueName, isFoulborn } from '../shared/item-identity'
@@ -94,15 +95,10 @@ const PRICED_TYPES = new Set(['UniqueWeapon', 'UniqueArmour', 'UniqueAccessory']
 // The cheapest plain price per unique. Foulborn versions count as the same
 // unique, since they disenchant the same, unless `foulborn` is false.
 export function cheapestPrices (items: PriceItem[], foulborn = true): Map<string, PriceItem> {
-  const out = new Map<string, PriceItem>()
-  for (const item of items) {
-    if (!PRICED_TYPES.has(item.type) || !isPlainVariant(item.variant) || !(item.chaos > 0)) continue
-    if (!foulborn && isFoulborn(item.name)) continue
-    const name = dataUniqueName(item.name)
-    const seen = out.get(name)
-    if (!seen || item.chaos < seen.chaos) out.set(name, item)
-  }
-  return out
+  return cheapestByName(items, item => {
+    if (!PRICED_TYPES.has(item.type) || !isPlainVariant(item.variant) || !(item.chaos > 0)) return null
+    return !foulborn && isFoulborn(item.name) ? null : dataUniqueName(item.name)
+  })
 }
 
 // The cheapest catalyst (Tainted ones only work on corrupted items).

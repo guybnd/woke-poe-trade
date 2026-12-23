@@ -7,8 +7,8 @@
       <div :class="$style.pop" role="dialog" aria-label="Look and size" @mousedown.stop>
         <div :class="$style.head">Look</div>
         <div :class="$style.looks">
-          <button v-for="t in WOKE_LOOKS" :key="t.id" :class="[$style.look, { [$style.on]: isLookPicked(t) }]"
-            :title="t.hint" :aria-pressed="isLookPicked(t)" @click="pickLook(t)">
+          <button v-for="t in WOKE_LOOKS" :key="t.id" :class="[$style.look, { [$style.on]: uiArt === t.id }]"
+            :title="t.hint" :aria-pressed="uiArt === t.id" @click="uiArt = t.id">
             <span :class="$style.swatch" :data-theme="t.id" />{{ t.label }}
           </button>
         </div>
@@ -33,7 +33,7 @@
 import { computed, shallowRef, watch } from 'vue'
 import { AppConfig, saveConfig } from '@/web/Config'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'
-import { WOKE_LOOKS, isLookPicked, pickLook } from '../ui'
+import { WOKE_LOOKS, uiArt } from '../ui'
 
 const open = shallowRef(false)
 // The window only hides (v-show), so close the menu with it: a stale one would
@@ -89,8 +89,4 @@ function stepSize (px: number) {
 .swatch { width: 24px; height: 16px; flex: none; border-radius: 3px; border: 1px solid var(--w-line-strong); }
 .swatch[data-theme="poe1"] { background: linear-gradient(135deg, #1a130a 55%, #c8a25a 55%); }
 .swatch[data-theme="poe2"] { background: linear-gradient(135deg, #15110d 55%, #b8b0a0 55%); }
-.swatch[data-theme="hybrid"] { background: linear-gradient(135deg, #13110f 55%, #d4a64a 55%); }
-.swatch[data-theme="native"] { background: linear-gradient(135deg, #0e0b08 55%, #8a6a3a 55%); }
-.swatch[data-theme="modern"] { background: linear-gradient(135deg, #111216 55%, #9aa8ff 55%); }
-.swatch[data-theme="classic"] { background: linear-gradient(135deg, #1a202c 55%, #4a5568 55%); }
 </style>

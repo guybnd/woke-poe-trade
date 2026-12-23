@@ -23,7 +23,7 @@
         <b>{{ side.title }}</b>
         <span class="w-dim text-xs w-num">{{ side.sum.shown }} of {{ drops.length }} shown · {{ side.sum.beams }} beam{{ side.sum.beams === 1 ? '' : 's' }} · {{ side.sum.sounds }} with sound</span>
         <span v-if="side.diff" class="text-xs" style="color: var(--w-accent);">· {{ side.diff }}</span>
-        <span v-if="side.sum.levelling" :class="$style.lvNote" title="Shown by levelling rules below area level 68, whatever the strictness" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
+        <span v-if="side.sum.levelling" :class="$style.lvNote" :title="`Shown by levelling rules below area level ${lvLast() + 1}, whatever the strictness`" data-preview-levelling>🌱 {{ side.sum.levelling }} kept by levelling, whatever the strictness</span>
         <span v-if="mode === 'steps'" :class="$style.steps" class="text-xs w-num">
           <span v-for="(n, s) in side.steps" :key="s" :class="{ 'w-faint': !n }" :title="n ? `${n} on ${CSTEP_NAMES[s]}` : `Nothing in this pile lands on ${CSTEP_NAMES[s]}`">{{ CSTEP_NAMES[s] }} {{ n }}</span>
         </span>
@@ -86,6 +86,8 @@ import { ruleLabel } from './parse'
 import { canPreview, playSound, soundLabel } from './sounds'
 import { knownStep, realPile2, stepCounts, stepPile } from './step-pile'
 import { isPoe2Loot } from './loot-game'
+import { lvLast } from './levelling'
+import { previewLevel, previewTiers } from './preview-levels'
 import { CSTEP_NAMES } from './currency-settings'
 
 const props = defineProps<{
@@ -108,7 +110,7 @@ const SCALE = 1.15
 const DROPS = 40
 
 const seed = ref(1)
-const area = ref(props.store.areaLevel.value ?? props.config.fallbackAreaLevel)
+const area = ref(props.store.areaLevel.value ?? previewLevel(props.config.fallbackAreaLevel))
 const showHidden = ref(true)
 const compare = ref('off')
 // Every step (Guy's pick B): a few drops from each step; Real pile: drops
@@ -122,9 +124,7 @@ const MODE_OPTIONS = [
 const areaOptions = computed(() => {
   const list: Array<{ value: string, label: string, icon?: string }> = [
     { value: '45', label: 'Acts', icon: 'fas fa-map' },
-    { value: '68', label: 'T1' },
-    { value: '77', label: 'T10' },
-    { value: '83', label: 'T16' }
+    ...previewTiers()
   ]
   const now = props.store.areaLevel.value
   if (now != null && !list.some(o => o.value === String(now))) list.push({ value: String(now), label: `Now ${now}` })
@@ -305,7 +305,7 @@ function dropTip (d: ShownDrop): ItemTipRef | null {
 }
 
 // Why a drop shows below maps whatever the strictness (Guy 2026-11-29).
-const LV_NOTE = '🌱 Kept by levelling: below area level 68 (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.'
+const lvNote = () => `🌱 Kept by levelling: below area level ${lvLast() + 1} (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.`
 function describe (d: ShownDrop): string {
   const f = d.drop.facts
   const bits = [`${f.name !== d.drop.label ? `${f.name}
@@ -314,7 +314,7 @@ function describe (d: ShownDrop): string {
   if (d.look.sound) bits.push(soundLabel(d.look.sound.id))
   if (d.look.effect) bits.push(`${d.look.effect.color} beam${d.look.effect.temp ? ' on drop' : ''}`)
   if (d.look.icon) bits.push(`Map icon: ${d.look.icon.color} ${d.look.icon.shape.toLowerCase()}`)
-  if (d.levelling) bits.push(LV_NOTE)
+  if (d.levelling) bits.push(lvNote())
   return bits.join('\n')
 }
 

@@ -1,1 +1,0 @@
-- Speed: in PoE 2, a long loot filter no longer freezes the overlay for a few seconds at launch and on every filter change, and loading placeholders and countdown bars no longer keep the overlay busy while they show.
