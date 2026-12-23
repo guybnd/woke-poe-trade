@@ -46,32 +46,32 @@ describe('PoE 2: trips back are not progress (Guy\'s 1.0 log, 2026-12-12)', () =
   it('a portal home from Ogham Manor and back in returns to the Manor\'s step', () => {
     const { step, seen } = walk(route, data, onRoute, 0, 'G1_1', LOG)
     // In town after the first floor the route moved on (it can't tell)...
-    expect(text(route, seen[LOG.length - 6])).toBe('Hooded One: Vastiri Outskirts')
+    expect(text(route, seen[LOG.length - 6])).toBe('Hooded One: follow the...')
     // ...and back in the Manor it is the Manor's again.
     expect(text(route, step)).toBe('Floor 1: kill Candlemass')
   })
 
   it('dying in the Grelwood doesn\'t jump to its later visit', () => {
     const { seen } = walk(route, data, onRoute, 0, 'G1_1', LOG.slice(0, 5))
-    expect(text(route, seen[4])).toBe('Follow 2: glow-roots to get waypoint')
+    expect(text(route, seen[4])).toBe('Follow 2: glow-roots for waypoint')
   })
 
   it('dying in Journey\'s End doesn\'t count Hartlin as killed', () => {
-    const from = at('Tujen → kill Hartlin')
+    const from = at('Activate waypoint → kill Hartlin')
     expect(from).toBeGreaterThan(0)
     const { step } = walk(route, data, onRoute, from, 'G4_2_2', ['G4_2_2'])
     expect(step).toBe(from)
   })
 
   it('a trip back to Freythorn doesn\'t skip Ogham Village', () => {
-    const from = at('Road points to home (lute)')
+    const from = at('Road points to home: get lute')
     const { step } = walk(route, data, onRoute, from, 'G1_13_1', ['G1_11', 'G1_town', 'G1_12', 'G1_town', 'G1_13_1', 'G1_13_2'].map(poe2AreaId))
     expect(text(route, step)).toBe('Waypoint to Clearfell Encampment')
   })
 
   it('still follows the route\'s own trips back', () => {
     // Clearfell after the Red Vale's obelisks, then the waypoint back to the Grelwood.
-    const from = at('Clear 3 obelisks for 3 runes')
+    const from = at('Clear 3 obelisks for runes')
     const { seen } = walk(route, data, onRoute, from, 'G1_5', ['G1_town', 'G1_4'].map(poe2AreaId))
     expect(text(route, seen[0])).toBe('Renly: runed spikes')
     expect(text(route, seen[1])).toBe('Break the 3 runic seals')

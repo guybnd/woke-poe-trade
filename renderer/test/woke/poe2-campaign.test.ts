@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { advanceOnEnter, DEFAULT_ROUTE_OPTIONS } from '@/web/woke/campaign/route-parse'
 import { POE2_CAMPAIGN, poe2ActOf, poe2AsleepAfter, poe2LevelPill, usePoe2Route } from '@/web/woke/poe2/campaign'
-import { classify, convertLine, titleCase } from '../../scripts/build-poe2-route.mjs'
+import { classify, convertLine, joinNotes, titleCase } from '../../scripts/build-poe2-route.mjs'
 
 // The route file the app fetches in PoE 2.
 beforeAll(() => {
@@ -31,7 +31,7 @@ describe('PoE 2 campaign route', () => {
     expect(text(route.steps[0])).toBe('Kill The Bloated Miller')
     expect(route.steps[0].areaBefore).toBe('G1_1')
     expect(route.steps[1].areaAfter).toBe('G1_town')
-    expect([...route.actStarts.keys()]).toEqual(expect.arrayContaining([1, 2, 3, 4, 21, 22, 23]))
+    expect([...route.actStarts.keys()]).toEqual([1, 2, 3, 4, 5, 6])
   })
 
   it('follows zone changes from the first step to the end', () => {
@@ -63,7 +63,7 @@ describe('PoE 2 campaign route', () => {
     expect(poe2ActOf('p3_2')).toBe(23)
     expect(poe2ActOf('MapHideoutFelled_Claimable')).toBe(null)
     expect(POE2_CAMPAIGN.areaId?.('g1_town')).toBe('G1_town')
-    expect(POE2_CAMPAIGN.isTown('P2_Town')).toBe(true)
+    expect(POE2_CAMPAIGN.isTown('G5_town')).toBe(true)
     expect(POE2_CAMPAIGN.actLabel(22)).toBe('Interlude 2')
     expect(POE2_CAMPAIGN.actShort(22)).toBe('I2')
   })
@@ -111,6 +111,32 @@ describe('Exile-UI guide lines', () => {
     expect(classify('twinkrun: enter areaidg1_11')).toEqual({ kind: 'step', cond: '!LEAGUE_START', text: 'enter areaidg1_11' })
     expect(classify('(hint)__ follow the river')).toEqual({ kind: 'hint', cond: null, text: 'follow the river' })
     expect(classify('(hint)_ - (quest:optionals) setting turns them on/off')).toBe(null)
+  })
+
+  it('leaves out lines about the guide itself and its icons', () => {
+    for (const l of ['<guide_is_ready_for_1.0_>', '(hint)_ - semi-optimized route for a5+6', 'how to: rough world-map guidance',
+      '(color:ff8000)info: (quest:optional) loot (img:trans) (img:exa)', '(hint)__ has to be turned on in the settings']) {
+      expect(classify(l), l).toBe(null)
+    }
+    expect(classify('kill the_bloated_miller')).toEqual({ kind: 'step', cond: null, text: 'kill the_bloated_miller' })
+  })
+
+  it('tells an NPC from what they hold, and an arena from its icon', () => {
+    const say = (l: string) => convertLine(l, idOf, { moves: true })
+    expect(say("(img:quest_2) the beast's loot || (img:quest_2) doryani")).toBe("{generic|The Beast}'s loot → {generic|Doryani}")
+    expect(say('(img:quest_2) ship: areaidg1_4 ;; ngakanu')).toBe('Ship: {enter|G1_4}')
+    expect(say('(img:quest_2) elwynian: (quest:vial_(+max_hp))')).toBe('{generic|Elwynian}: {quest_text|vial (+max hp)}')
+    expect(say('find (img:arena) arena below: (img:quest_2) essie')).toBe('Find arena below: {generic|Essie}')
+    expect(say('kill jamanra || use (img:arena) stairs')).toBe('Kill {kill|Jamanra} → use arena stairs')
+    expect(say('areaidg1_4 ;; ziggurat refuge')).toBe('Enter {enter|G1_4}')
+  })
+
+  it('puts a note broken over two lines back together', () => {
+    const hint = (text: string) => ({ kind: 'hint', cond: null, text })
+    expect(joinNotes([hint('skip (img:arena) areaidg1_4 if ;; den of pleasure'), hint('you find it along the way')]))
+      .toEqual([hint('skip (img:arena) areaidg1_4 if you find it along the way')])
+    const apart = [hint('follow the statues'), hint('enter side-area 2')]
+    expect(joinNotes(apart)).toEqual(apart)
   })
 
   it('title-cases boss names', () => {

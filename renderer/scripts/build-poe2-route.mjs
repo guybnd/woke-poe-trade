@@ -1,14 +1,14 @@
 // PoE 2's campaign route for the Campaign tool (WOKEPOET-729), from Exile-UI's
 // PoE 2 act tracker guide (MIT, https://github.com/Lailloken/Exile-UI), with
 // area names, levels, towns and waypoints from the game's WorldAreas table
-// (scripts/game-data; a saved RePoE world_areas.json in <dir> runs offline).
+// (scripts/game-data; a saved world_areas.json in <dir> runs offline).
 //
 // The guide is rewritten into the exile-leveling route syntax PoE 1's route
 // uses ({enter|G1_4}, {kill|Beira}, #sub, #ifdef LEAGUE_START), so the same
 // parser and the same step rules run it, and Client.txt's area ids move it on.
 //
 //   npm run poe2-route                       fetch both at the pinned commit
-//   npm run poe2-route -- <sha>              another Exile-UI commit (1.0: rerun on its update)
+//   npm run poe2-route -- <sha>              another Exile-UI commit (rerun on its updates)
 //   npm run poe2-route -- <sha> <dir>        rebuild from saved files in <dir>:
 //                                            guide.json, areas.json, world_areas.json
 //
@@ -22,15 +22,14 @@ import { gameWorldAreas } from './build-poe2-areas.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.join(HERE, '../public/data/poe2/campaign-route.json')
 
-// Exile-UI's last guide update for 0.5.5 ("act-tracker: minor post-0.5.5 tweaks").
-const WORLD_AREAS = 'https://repoe-fork.github.io/poe2/world_areas.json'
-const COMMIT = '93bf01f1cea3b974bbe8db3e43abadcf5ec48adf'
+// Exile-UI's guide for 1.0: Acts 5 and 6, no interludes.
+const COMMIT = '1c315bb0d1fea57010a7beefb6dc12c706b26375'
 const RAW = (sha, file) => `https://raw.githubusercontent.com/Lailloken/Exile-UI/${sha}/data/english/${encodeURIComponent(file)}`
 
 // ---- areas ----
 
-// The route's act number for an area: 1-4 for the acts, 21-23 for the
-// interludes (20 + the interlude, so a 1.0 Act 5 never collides), 0 elsewhere.
+// The route's act number for an area: 1-6 for the acts, 21-23 for the
+// interludes of guides from before 1.0 (20 + the interlude), 0 elsewhere.
 export function chapterOf (id) {
   let m = /^G(\d+)_/i.exec(id)
   if (m && /^G\d/i.test(id)) return Number(m[1])
@@ -86,6 +85,8 @@ const ICON_TEXT = {
   support2: 'Uncut Support Gem',
   spirit: 'Uncut Spirit Gem',
   spirit2: 'Uncut Spirit Gem',
+  trans: 'Orb of Transmutation',
+  alch: 'Orb of Alchemy',
   exa: 'Exalted Orb',
   regal: 'Regal Orb',
   jeweller: "Jeweller's Orb",
@@ -111,7 +112,12 @@ export function titleCase (s) {
 export function convertLine (raw, idOf, { moves }) {
   let line = raw.replace(/\s*;;.*$/, '').replace(/\s+/g, ' ').trim()
     .replace(/\(img:checkpoint\) -travel/g, 'checkpoint-travel')
-    .replace(/ and \(img:checkpoint\)/g, ' and checkpoint')
+    .replace(/ (and|with) \(img:checkpoint\)/g, ' $1 checkpoint')
+    // An arena's icon before the arena's own name.
+    .replace(/\(img:arena\) (?=arena\b|areaid|dreams\b|doors\b|side-area|heart_of|deserted_)/g, '')
+    // Not an NPC's name: what they hold, or what you do with them.
+    .replace(/\(img:quest_2\) (?=ship\b)/g, '')
+    .replace(/\(img:quest_2\) (?=interactions\b)/g, 'NPC ')
     .replace(/\(img:(portal|waypoint)\) (?=areaid)/g, '(img:$1) to ')
   const ids = [...line.matchAll(/areaid(\w+)/g)]
   const moveAt = moves && ids.length ? ids[ids.length - 1].index : -1
@@ -137,6 +143,13 @@ export function convertLine (raw, idOf, { moves }) {
     } else if ((m = /^\(img:quest_2\) ?(\(color:[^)]*\))?/.exec(rest))) {
       // An NPC's name follows, unless a coloured thing (an object) does.
       if (!m[1]) {
+        // "lumerius's loot": the name, then the rest as text.
+        const owner = /^\(img:quest_2\) ?([a-z]+(?: [a-z]+)?)(?='s )/.exec(rest)
+        if (owner) {
+          push(`{generic|${titleCase(owner[1])}}`)
+          i += owner[0].length
+          continue
+        }
         const npc = /^\(img:quest_2\) ?([a-z][a-z']*(?: (?!or\b|and\b|to\b|in\b)[a-z][a-z']*)?)(?=[:,(|]|$| )/.exec(rest)
         if (npc && npc[1].trim()) {
           push(`{generic|${titleCase(npc[1])}}`)
@@ -160,7 +173,7 @@ export function convertLine (raw, idOf, { moves }) {
       }
     } else if ((m = /^\(color:[^)]*\)(\S+)/.exec(rest))) {
       push(words(m[1]))
-    } else if ((m = /^\(quest:(\([^()]*\)|[^()]*?)\)/.exec(rest))) {
+    } else if ((m = /^\(quest:((?:\([^()]*\)|[^()])*)\)/.exec(rest))) {
       push(`{quest_text|${words(m[1]).trim()}}`)
     } else if ((m = /^arena:([\w'.&-]+)/.exec(rest))) {
       push(`{arena|${titleCase(m[1].replace(/^boss_/, '')).replace(/&/g, '&')}}`)
@@ -187,6 +200,8 @@ export function convertLine (raw, idOf, { moves }) {
   }
   let text = out.join('').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim()
   text = text.replace(/^-\s*/, '').replace(/[,:]$/, '')
+  // A line that is only a zone: go there.
+  if (/^\{enter\|[^}]+\}$/.test(text)) text = `Enter ${text}`
   // First letter up, unless the line starts with a fragment.
   if (text && !text.startsWith('{')) text = text.charAt(0).toUpperCase() + text.slice(1)
   return text
@@ -204,13 +219,31 @@ export function classify (raw) {
     if ((m = /^twinkrun:\s*/.exec(line))) { cond = '!LEAGUE_START'; line = line.slice(m[0].length); continue }
     break
   }
-  // About Exile-UI's own settings and timer.
-  if (/\(quest:optionals\)|0\.5\.5_event|act-tracker_ends_here|using_the_timer/.test(line)) return null
+  // About Exile-UI's own settings and timer, or the state of its guide.
+  if (/\(quest:optionals\)|0\.5\.5_event|act-tracker_ends_here|using_the_timer|<guide_is_ready|semi-optimized route|turned on in the settings|^how to: rough world-map|info: \(quest:optional\) loot/.test(line)) return null
   line = line.replace(/^\(color:red\)timer-users:\s*/, '')
   if (/^\(hint\)/.test(line)) return { kind: 'hint', cond, text: line.replace(/^\(hint\)[_\s-]*/, '') }
   if (/^optional:\s*/.test(line)) return { kind: 'optional', cond, text: line.replace(/^optional:\s*/, '') }
-  if (/^\(color:red\)info:|^how to:|^\(color:yellow\)non-linear/.test(line)) return { kind: 'note', cond, text: line }
+  if (/^\(color:\w+\)info:|^how to:|^\(color:yellow\)non-linear/.test(line)) return { kind: 'note', cond, text: line }
   return { kind: 'step', cond, text: line }
+}
+
+// A line without the area name Exile-UI keeps after ";;".
+const bare = text => text.replace(/\s*;;.*$/, '').trimEnd()
+
+// The guide breaks a long note over two lines ("skip it if" / "you find it
+// along the way"): a note that stops mid-sentence takes the next one in.
+export function joinNotes (items) {
+  const out = []
+  for (const it of items) {
+    const last = out[out.length - 1]
+    if (it.kind === 'hint' && last?.kind === 'hint' && last.cond === it.cond && /(?: (?:for|to|if|of|the|in)|'s)$/.test(bare(last.text))) {
+      last.text = `${bare(last.text)} ${it.text}`
+    } else {
+      out.push({ ...it })
+    }
+  }
+  return out
 }
 
 function wrap (cond, text) {
@@ -227,7 +260,7 @@ export function buildRoute (guide, idOf, start) {
       const isObj = !Array.isArray(group)
       const groupCond = isObj && group.condition?.[0] === 'league-start' ? (group.condition[1] === 'yes' ? 'LEAGUE_START' : '!LEAGUE_START') : null
       const raw = isObj ? group.lines : group
-      const items = raw.map(classify).filter(Boolean).map(c => ({ ...c, cond: c.cond ?? groupCond }))
+      const items = joinNotes(raw.map(classify).filter(Boolean)).map(c => ({ ...c, cond: c.cond ?? groupCond }))
       // Notes and optional stops before the group's first step go under it.
       // A note goes under a step that's in the same route as the note:
       // notes before the group's first step wait for it, and a note for one
@@ -281,22 +314,25 @@ async function getJson (url) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  // [<sha>] [<dir of saved files>] [--repoe]: areas from the game's files unless
-  // a dir or --repoe (RePoE's download) is given.
-  const [sha = COMMIT, dir] = process.argv.slice(2).filter(a => !a.startsWith('--'))
-  const repoe = process.argv.includes('--repoe')
+  // [<sha>] [<dir of saved files>]: areas from the game's files unless a dir is given.
+  const [sha = COMMIT, dir] = process.argv.slice(2)
   const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
   const guide = dir ? read('guide.json') : await getJson(RAW(sha, '[leveltracker] default guide 2.json'))
   const euiAreas = dir ? read('areas.json') : await getJson(RAW(sha, '[leveltracker] areas 2.json'))
-  const world = dir ? read('world_areas.json') : repoe ? await getJson(WORLD_AREAS) : (await gameWorldAreas()).rows
+  const world = dir ? read('world_areas.json') : (await gameWorldAreas()).rows
   const { areas, recommend, idOf, add } = buildAreas(euiAreas, world)
   // Areas the guide names but the area list doesn't.
   const text = JSON.stringify(guide)
   for (const m of text.matchAll(/areaid(\w+)/g)) if (!idOf.has(m[1].toLowerCase())) add(m[1])
+  // The acts' zones the guide has no steps for (Deshar's second area, Library
+  // of Kamasa): Ctrl+Space finds them and Client.txt names them. The app adds
+  // them too (zone-list.ts); versions up to 1.330.46 don't for a guide with Act 5.
+  const known = JSON.parse(fs.readFileSync(path.join(HERE, '../public/data/poe2/areas.json'), 'utf8')).areas
+  for (const [id, a] of Object.entries(known)) if (a.kind === 'act' && a.act != null) add(id)
   const start = idOf.get('g1_1')
   const route = buildRoute(guide, idOf, start)
   const out = {
-    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from ${dir || repoe ? 'RePoE PoE 2 WorldAreas' : "the game's WorldAreas table"}`,
+    source: `Exile-UI PoE 2 act tracker guide (MIT), https://github.com/Lailloken/Exile-UI/tree/${sha}; areas from the game's WorldAreas table`,
     commit: sha,
     start: [start, idOf.get('g1_town')],
     areas,
