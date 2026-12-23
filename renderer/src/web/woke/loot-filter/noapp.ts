@@ -47,12 +47,14 @@ export function dayLabel (ts: number): string {
 }
 
 const COUNT = ['', 'one', 'two']
-export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null }): string[] {
+export function noAppHeader (o: { at: number, league: string | null, level: string, from: string | null, pricesAt: number | null, leagueStart?: boolean }): string[] {
   const looser = o.from ? LEVEL_NAMES.indexOf(o.from) - LEVEL_NAMES.indexOf(o.level) : 0
   return [
     NO_APP_MARK,
     `# Offline copy, made ${dayLabel(o.at)}${o.league ? ` for ${o.league}` : ''}.`,
     o.from ? `# ${o.level}: ${COUNT[looser] ?? looser} looser than your ${o.from}.` : `# ${o.level}.`,
+    // Your own filter is looser than this just now (league-start.ts).
+    ...(o.leagueStart ? ['# League start: not included.'] : []),
     o.pricesAt ? `# Prices from ${dayLabel(o.pricesAt)}. Make a new one in woke when you can.` : '# Made without prices. Make a new one in woke when you can.',
     '# woke never writes to this file again; your woke filter is a separate file.',
     ''

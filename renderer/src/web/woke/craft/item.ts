@@ -5,7 +5,9 @@
 import type { ParsedItem } from '@/parser'
 import { ItemRarity } from '@/parser'
 import { POE1_JEWEL_KIND, tierClassKey } from '@/web/woke/ui/tooltip/mod-tiers'
+import { implicitBlocks, type BlockedType } from './metamods'
 import type { CraftGame, CraftMod, CraftModFile, Gen, ModPool } from './pool'
+import { implicitLines } from './weapon'
 
 export type Rarity = 'normal' | 'magic' | 'rare' | 'unique'
 
@@ -49,6 +51,8 @@ export interface CraftItem {
   kind: string | null
   // More room than the rarity gives (a PoE 2 rune: "1 Suffix Modifier allowed").
   extraSlots?: Partial<Record<Gen, number>>
+  // The mod types its implicit keeps off it (PoE 1: "Cannot roll Caster Modifiers" on a Kinetic Wand).
+  cannotRoll?: BlockedType[]
 }
 
 const RARITY: Partial<Record<ItemRarity, Rarity>> = {
@@ -159,6 +163,7 @@ const SHIELDS_2 = /^(?:Tower Shields|Targes|Crest Shields)$/
 
 export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, file: CraftModFile, kindOf: KindOf): CraftItem {
   const itemClass = itemClassOf(text) || (item.category ?? '')
+  const cannotRoll = implicitBlocks(game, implicitLines(text))
   return {
     game,
     name: nameOf(text) || item.info.refName,
@@ -171,7 +176,8 @@ export function readCraftItem (game: CraftGame, text: string, item: ParsedItem, 
     fractured: item.isFractured ?? false,
     quality: Number(/^Quality: \+(\d+)%/m.exec(text)?.[1] ?? 0),
     mods: readItemMods(text),
-    kind: kindOf(item, file)
+    kind: kindOf(item, file),
+    ...(cannotRoll.length ? { cannotRoll } : {})
   }
 }
 

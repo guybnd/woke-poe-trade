@@ -38,7 +38,7 @@
           <span v-if="optionOf(k)?.group" :class="[$style.group, { [$style.sigil]: desecrated }]">{{ optionOf(k)!.group }}</span>
           <button v-if="filter.kind === 'megalo'" type="button" data-picker-must
             :class="[$style.must, { [$style.on]: isMust(k) }]"
-            :title="isMust(k) ? 'Must: the jewel has this notable. Click to make it a Want.' : 'Want: one of the Wants fills each slot the Musts leave. Click to make it a Must.'"
+            :title="isMust(k) ? 'Must: the jewel has this notable. Click to make it a Want.' : wantTitle"
             @click="toggleMust(k)">{{ isMust(k) ? 'Must' : 'Want' }}</button>
         </div>
         <div :class="$style.add">
@@ -65,6 +65,12 @@
         </div>
       </template>
 
+      <!-- PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for (Guy's pick, 23 Dec 2026). -->
+      <div v-if="megalo?.choice" :class="$style.foot" data-picker-match>
+        <span :class="$style.label">At least</span>
+        <w-segmented :model-value="String(filter.need)" :options="MATCH_OPTIONS" @update:model-value="filter.need = Number($event)" />
+        <span :class="$style.label">of these {{ filter.picks.length }}</span>
+      </div>
       <!-- At least N of the picks (a cluster jewel's notables). -->
       <div v-if="def.count && filter.picks.length > 1" :class="$style.foot" data-picker-need>
         <span :class="$style.label">At least</span>
@@ -104,13 +110,14 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { ParsedItem } from '@/parser'
 import type { PickerFilter } from '../interfaces'
-import { PICKERS } from './pickers'
+import { PICKERS, megaloWants } from './pickers'
 import { keyLabel, pickList } from './options'
 import type { PickList, PickOption } from './options'
 import { vModTip } from '@/web/woke/ui/tooltip/mod-line-tip'
 import type { ModLine } from '@/web/woke/ui/tooltip/mod-line-tip'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 import PickIcon from './PickIcon.vue'
+import WSegmented from '@/web/woke/ui/WSegmented.vue'
 import { matchOptions } from './match'
 
 const props = defineProps<{ filter: PickerFilter, item: ParsedItem }>()
@@ -163,9 +170,17 @@ function toggle (k: string) {
   if (picked(k)) {
     f.picks = f.picks.filter(p => p !== k)
     if (f.must) f.must = f.must.filter(p => p !== k)
-    if (f.need != null) f.need = Math.min(f.need, Math.max(1, f.picks.length))
+    if (def.value.count && f.need != null) f.need = Math.min(f.need, Math.max(1, f.picks.length))
   } else add(k)
 }
+const megalo = computed(() => props.filter.kind === 'megalo' ? megaloWants(props.filter) : null)
+const MATCH_OPTIONS = [
+  { value: '2', label: '2', title: 'The jewel has at least 2 of these, a Must included. Finds jewels with only two notables too.' },
+  { value: '3', label: '3', title: 'The jewel has 3 of these, a Must included.' }
+]
+const wantTitle = computed(() => megalo.value?.choice
+  ? 'Want: counts towards the number below. Click to make it a Must.'
+  : 'Want: one of the Wants fills each slot the Musts leave. Click to make it a Must.')
 const isMust = (k: string) => Boolean(props.filter.must?.includes(k))
 function toggleMust (k: string) {
   const f = props.filter

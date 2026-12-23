@@ -47,6 +47,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 
 - PoE 1, plus an opt-in experimental PoE 2 stash sync.
 - Inflation is measured against divines.
+- Per hour, Today and Since last read or sync count items gained and lost, in both games. Price moves on what you held show apart.
 - Suspicious poe.ninja prices (thin listings) are held, not trusted at once.
 
 ## Maps

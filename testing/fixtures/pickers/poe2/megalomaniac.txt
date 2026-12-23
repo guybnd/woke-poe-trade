@@ -1,0 +1,16 @@
+Item Class: Jewels
+Rarity: Unique
+Megalomaniac
+Diamond
+--------
+Item Level: 82
+--------
+{ Unique Modifier }
+Allocates Void
+{ Unique Modifier }
+Allocates Siphon
+--------
+If you're going to act like you're better
+than everyone else, make sure you are.
+--------
+Place into an allocated Jewel Socket on the Passive Skill Tree. Right click to remove from the Socket.

@@ -19,6 +19,7 @@ import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
+import { withVaries } from '../../ui/tooltip/poe2/varies'
 import { ATTRIBUTE_NAMES, attributeAt } from '../../ui/tooltip/poe2/gem-attributes'
 
 // PoE 2's item rows carry a few fields PoE 1's BaseType doesn't name.
@@ -517,7 +518,7 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   if (levels) sections.push(...gemLevelSections(levels, range?.min))
   // In the tooltip's order (poe2StackableTip): its lines (a trap's skill), a
   // rune's slot lines, then the description.
-  if (stack?.stats?.length) sections.push({ text: stack.stats })
+  if (stack?.stats?.length) sections.push({ text: stack.stats.map(withVaries) })
   // A rune's slot lines: the game's, from item-text.json, as its tooltip shows
   // them. The item list's (entry.mods) are the trade site's older numbers, so
   // only when the game's tables have none.
@@ -525,7 +526,7 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   if (gameSlots) sections.push({ text: stack.augment!.stats })
   if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
   if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
-  if (stack?.text) sections.push({ text: [stack.text] })
+  if (stack?.text) sections.push({ text: [withVaries(stack.text)] })
   // No description, only how it's used (a signet, a key): that, unless it's
   // a rune's "Place into an empty Augment Socket" (its slots say more).
   else if (stack?.help && stack.class !== 'SoulCore') sections.push({ text: [stack.help] })
@@ -628,7 +629,7 @@ const affixKey = (text: string) => template(text).replace(/\b(an?) (?=[A-Za-z])/
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
   const out: LookupSection[] = []
-  if (u.implicit?.length) out.push({ label: 'Implicit', text: u.implicit })
+  if (u.implicit?.length) out.push({ label: 'Implicit', text: u.implicit.map(withVaries) })
   if (u.explicit?.length) out.push({ label: 'Mods', text: u.explicit })
   if (u.flavour?.length) out.push({ text: [u.flavour.join(' ')] })
   for (const v of u.variants ?? []) {
@@ -642,7 +643,7 @@ function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
 
 // Every mod line of a unique, for its mod search.
 export function uniqueLines (u: Poe2UniqueInfo): string[] {
-  return [...u.implicit ?? [], ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
+  return [...(u.implicit ?? []).map(withVaries), ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
 }
 
 const ICONS: Partial<Record<Poe2Kind, string>> = { gem: 'gem', waystone: 'map', omen: 'eye', rune: 'circle-dot' }

@@ -40,6 +40,7 @@ export function pobItemText (item: PobItem): string {
   if (item.evasion) props.push(`Evasion Rating: ${item.evasion}`)
   if (item.energyShield) props.push(`Energy Shield: ${item.energyShield}`)
   if (item.ward) props.push(`Ward: ${item.ward}`)
+  if (item.spirit) props.push(`Spirit: ${item.spirit}`)
   if (props.length) sections.push(props)
 
   if (item.sockets) sections.push([`Sockets: ${item.sockets} `])

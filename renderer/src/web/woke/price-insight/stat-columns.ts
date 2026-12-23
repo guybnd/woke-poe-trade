@@ -77,6 +77,11 @@ const PROPERTIES: Record<string, { label: string, read: Reader, showOnly?: boole
   'item.map_item_quantity': { label: 'Qty', read: propValue('Item Quantity'), showOnly: true },
   'item.map_item_rarity': { label: 'Rarity', read: propValue('Item Rarity'), showOnly: true },
   'item.map_pack_size': { label: 'Pack', read: propValue('Monster Pack Size', 'Pack Size'), showOnly: true },
+  // PoE 2 waystones: today's wording, then the one before it (WAYSTONE_PROPS in pseudo/maps.ts).
+  'item.map_drop_chance': { label: 'Drop', read: propValue('Waystone Drop Chance'), showOnly: true },
+  'item.map_rare_monsters': { label: 'Rares', read: propValue('Monster Rarity', 'Rare Monsters'), showOnly: true },
+  'item.map_magic_monsters': { label: 'Effect', read: propValue('Monster Effectiveness', 'Magic Monsters'), showOnly: true },
+  'item.map_revives': { label: 'Revive', read: propValue('Revives Available'), showOnly: true },
   'item.map_atlas_drops': { label: 'Atlas', read: propValue('Atlas Drops'), showOnly: true },
   'pseudo.pseudo_map_more_currency_drops': { label: 'Curr', read: mapMoreValue('More Currency'), showOnly: true },
   'pseudo.pseudo_map_more_scarab_drops': { label: 'Thread', read: mapMoreValue('More Scarabs', 'More Threads'), showOnly: true },
