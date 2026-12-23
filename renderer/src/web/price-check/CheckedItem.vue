@@ -164,7 +164,8 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
+import { defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
 import { uiTrace } from '../woke/app/ui-trace'
@@ -218,39 +219,39 @@ export default defineComponent({
   name: 'CheckedItem',
   components: {
     // woke: lazy, so the map strip and its checks stay out of the startup bundle.
-    WokeMapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/MapModStrip.vue')),
-    WokePoe2MapStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/poe2/Poe2Strip.vue')),
-    WokePoe2ExpeditionStrip: defineAsyncComponent(() => import('@/web/woke/map-mods/poe2/Poe2ExpeditionStrip.vue')),
-    WokeListedPriceBar: defineAsyncComponent(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
-    WokeValdoStrip: defineAsyncComponent(() => import('@/web/woke/valdo/ValdoStrip.vue')),
+    WokeMapStrip: lazyPart(() => import('@/web/woke/map-mods/MapModStrip.vue')),
+    WokePoe2MapStrip: lazyPart(() => import('@/web/woke/map-mods/poe2/Poe2Strip.vue')),
+    WokePoe2ExpeditionStrip: lazyPart(() => import('@/web/woke/map-mods/poe2/Poe2ExpeditionStrip.vue')),
+    WokeListedPriceBar: lazyPart(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
+    WokeValdoStrip: lazyPart(() => import('@/web/woke/valdo/ValdoStrip.vue')),
     // Loads when the Flip tab is first opened.
-    WokeSwapFlip: defineAsyncComponent(() => import('@/web/woke/harvest-swap/SwapFlip.vue')),
-    WokeGemVersions: defineAsyncComponent(() => import('@/web/woke/gem-versions/GemVersions.vue')),
-    WokeVaalChip: defineAsyncComponent(() => import('@/web/woke/gem-versions/VaalChip.vue')),
-    WokeImbueChip: defineAsyncComponent(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
-    WokeVisceraStrip: defineAsyncComponent(() => import('@/web/woke/wickerman/VisceraStrip.vue')),
-    WokeUltimatumStrip: defineAsyncComponent(() => import('@/web/woke/special-items/UltimatumStrip.vue')),
-    WokeTempleStrip: defineAsyncComponent(() => import('@/web/woke/special-items/TempleStrip.vue')),
-    WokeCardDrops: defineAsyncComponent(() => import('@/web/woke/card-drops/CardDrops.vue')),
-    WokeNightmareStrip: defineAsyncComponent(() => import('@/web/woke/boss-runs/NightmareStrip.vue')),
+    WokeSwapFlip: lazyPart(() => import('@/web/woke/harvest-swap/SwapFlip.vue')),
+    WokeGemVersions: lazyPart(() => import('@/web/woke/gem-versions/GemVersions.vue')),
+    WokeVaalChip: lazyPart(() => import('@/web/woke/gem-versions/VaalChip.vue')),
+    WokeImbueChip: lazyPart(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
+    WokeVisceraStrip: lazyPart(() => import('@/web/woke/wickerman/VisceraStrip.vue')),
+    WokeUltimatumStrip: lazyPart(() => import('@/web/woke/special-items/UltimatumStrip.vue')),
+    WokeTempleStrip: lazyPart(() => import('@/web/woke/special-items/TempleStrip.vue')),
+    WokeCardDrops: lazyPart(() => import('@/web/woke/card-drops/CardDrops.vue')),
+    WokeNightmareStrip: lazyPart(() => import('@/web/woke/boss-runs/NightmareStrip.vue')),
     // The poe.ninja verdict before an exchange search (WOKEPOET-479).
-    WokeNinjaVerdict: defineAsyncComponent(() => import('@/web/woke/price-insight/NinjaVerdict.vue')),
+    WokeNinjaVerdict: lazyPart(() => import('@/web/woke/price-insight/NinjaVerdict.vue')),
     WTabs,
     // woke: chips for a few kinds of item load with their first check (the startup JS budget).
-    WokeDustChip: defineAsyncComponent(() => import('@/web/woke/price-insight/DustChip.vue')),
-    WokeDustVerdictChip: defineAsyncComponent(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
+    WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
+    WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
     // Loaded on the first check: out of startup (it brings the build model).
-    WokeBuildFitChip: defineAsyncComponent(() => import('@/web/woke/pob-builds/BuildFitChip.vue')),
-    WokeUniquePremiums: defineAsyncComponent(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
-    WokeHighRollChip: defineAsyncComponent(() => import('@/web/woke/price-insight/HighRollChip.vue')),
-    WokeBaseNinjaChip: defineAsyncComponent(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
+    WokeBuildFitChip: lazyPart(() => import('@/web/woke/pob-builds/BuildFitChip.vue')),
+    WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
+    WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
+    WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
-    WokeDeckVerdictChip: defineAsyncComponent(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
+    WokeDeckVerdictChip: lazyPart(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
     PricePrediction,
     TradeListing,
     // woke: only exchange items need it, so it loads when one is checked (startup JS budget).
-    TradeBulk: defineAsyncComponent(() => import('./trade/TradeBulk.vue')),
+    TradeBulk: lazyPart(() => import('./trade/TradeBulk.vue')),
     TradeLinks,
     PriceTrend,
     FiltersBlock,
@@ -268,6 +269,11 @@ export default defineComponent({
     },
     /** woke: asked for from inside the overlay (a menu's Price check, Ctrl+Space), so it wants listings. */
     live: {
+      type: Boolean,
+      default: false
+    },
+    /** woke: the hidden window's warm-up item (warm-check.ts): never searches, asks no website. */
+    warm: {
       type: Boolean,
       default: false
     }
@@ -332,7 +338,7 @@ export default defineComponent({
     // woke: PoE 1's exchange items the trade site dropped (items.ndjson tradeRetired,
     // scripts/trade-retired.mjs): no search at all, the window says it's retired.
     const retired = computed(() => isRetiredItem(props.item, leagues.selectedId.value))
-    const noLiveSearch = computed(() => retired.value || (widget.value.wokeNinjaFirst !== false &&
+    const noLiveSearch = computed(() => props.warm || retired.value || (widget.value.wokeNinjaFirst !== false &&
       chaosOrbRow(props.item, poeninja.xchgRate.value) != null && readNinjaChaos(props.item) != null))
     watch(doSearch, (on) => { if (on && noLiveSearch.value) doSearch.value = false }, { flush: 'sync' })
     let searchHover: ReturnType<typeof setTimeout> | undefined
@@ -694,7 +700,7 @@ export default defineComponent({
     }, { deep: false })
 
     const showPredictedPrice = computed(() => {
-      if (!widget.value.requestPricePrediction ||
+      if (props.warm || !widget.value.requestPricePrediction ||
           AppConfig().language !== 'en' ||
           !leagues.selected.value!.isPopular) return false
 

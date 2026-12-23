@@ -70,7 +70,7 @@
         <template v-else-if="item?.isOk()">
           <unidentified-resolver :item="item.value" @identify="handleIdentification($event)" />
           <checked-item v-if="isLeagueSelected"
-            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" @build-error="buildError" />
+            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" :warm="warming" @build-error="buildError" />
         </template>
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
           <i18n-t keypath="app.toggle_browser_hint" tag="div">
@@ -109,7 +109,8 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, provide } from 'vue'
+import { defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, onUnmounted, provide } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { Result, ok, err } from 'neverthrow'
 import { useI18n } from 'vue-i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
@@ -149,11 +150,13 @@ import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { useHoverZone } from '@/web/woke/shared/hover'
 import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
 import { useOnePiece } from './one-piece'
+import { whenIdle } from '@/web/woke/shared/perf'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
 
 const DRAG_START_PX = 4
+const WARM_AFTER_MS = 1500
 // woke: how long the price check hotkey pressed again on the instant card's item means "live offers".
 const AGAIN_MS = 15_000
 const WINDOW_REM = 28.75
@@ -200,24 +203,24 @@ export default defineComponent({
     AppTitleBar,
     CheckedItem,
     // woke: loaded on the first price check, not at startup (it guesses from the art, WOKEPOET-481).
-    UnidentifiedResolver: defineAsyncComponent(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
+    UnidentifiedResolver: lazyPart(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
     BackgroundInfo,
     RelatedItems,
     // Loaded on the first price check, not at startup (startup JS budget).
-    AllowanceMeter: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
+    AllowanceMeter: lazyPart(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
     CheckPositionCircle,
     DivRateChip,
     UiErrorBox,
     // Only for items the game data doesn't know yet: loaded on first use.
-    NewItemSearch: defineAsyncComponent(() => import('@/web/woke/new-item/NewItemSearch.vue')),
+    NewItemSearch: lazyPart(() => import('@/web/woke/new-item/NewItemSearch.vue')),
     // A quest item's card: loaded on the first one checked.
-    QuestItemCheck: defineAsyncComponent(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
-    InstantNinjaCard: defineAsyncComponent(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
+    QuestItemCheck: lazyPart(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
+    InstantNinjaCard: lazyPart(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
     // A captured beast's Blood Altar recipes (WOKEPOET-485).
-    BeastAltar: defineAsyncComponent(() => import('@/web/woke/price-insight/BeastAltar.vue')),
-    PriceCheckTour: defineAsyncComponent(() => import('@/web/woke/price-insight/PriceCheckTour.vue')),
+    BeastAltar: lazyPart(() => import('@/web/woke/price-insight/BeastAltar.vue')),
+    PriceCheckTour: lazyPart(() => import('@/web/woke/price-insight/PriceCheckTour.vue')),
     // A Stacked Deck's open-or-sell verdict on its instant card.
-    WokeDeckVerdictChip: defineAsyncComponent(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
+    WokeDeckVerdictChip: lazyPart(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
     UnreadableItem,
     PriceStyleMenu
   },
@@ -287,6 +290,7 @@ export default defineComponent({
       advancedCheck.value = e.focusOverlay
       liveCheck.value = e.live === true || again
 
+      warming.value = false
       item.value = parsed
         .andThen(item => (
           (item.category === ItemCategory.Sentinel && item.rarity !== ItemRarity.Unique))
@@ -305,6 +309,24 @@ export default defineComponent({
         if (!quick) countPriceCheck()
       }
     })
+
+    // woke: the first check of a session is as quick as the next ones: once the overlay has
+    // settled, the hidden window draws a sample item (warm-check.ts). It isn't a check:
+    // no search, no website asked, nothing to reopen.
+    const warming = shallowRef(false)
+    let warmStop: (() => void) | null = null
+    let warmTimer: ReturnType<typeof setTimeout> | undefined
+    function warmUp () {
+      whenIdle(() => {
+        if (item.value != null || props.config.wmWants === 'show' || AppConfig().language !== 'en') return
+        import('./warm-check').then(({ warmItem }) => {
+          const sample = warmItem(questGame)
+          if (!sample || item.value != null || props.config.wmWants === 'show') return
+          warming.value = true
+          item.value = ok(sample)
+        }).catch(() => {})
+      })
+    }
 
     // woke: CheckedItem couldn't build the item's rows: the error box with the
     // item's text, never the previous item's rows (PR 1716).
@@ -424,6 +446,13 @@ export default defineComponent({
     })
 
     const leagues = useLeagues()
+    // The rows need a league. A moment after it's known, so launch work goes first.
+    warmStop = watch(() => leagues.selectedId.value, (id) => {
+      if (!id) return
+      nextTick(() => { warmStop?.(); warmStop = null })
+      warmTimer = setTimeout(warmUp, WARM_AFTER_MS)
+    }, { immediate: true })
+    onUnmounted(() => { clearTimeout(warmTimer) })
     // woke: the league's short name ("Conquerors"), the full one on hover.
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
     const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)
@@ -531,7 +560,7 @@ export default defineComponent({
     const pinFaded = computed(() => pinned.value && !wm.active.value && !pinHovered.value)
 
     // woke: the last check, to show again (pick C).
-    watch(item, (it) => { hasLastCheck.value = it?.isOk() === true }, { immediate: true })
+    watch(item, (it) => { hasLastCheck.value = !warming.value && it?.isOk() === true }, { immediate: true })
     // The price check key with no item under the mouse: the last check comes back
     // as you left it (its listings, travel marks and ticks), not a toast.
     MainProcess.onEvent('MAIN->CLIENT::item-text-failed', (e) => {
@@ -802,6 +831,7 @@ export default defineComponent({
       newItem,
       questName,
       questGame,
+      warming,
       leagues
     }
   }

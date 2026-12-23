@@ -151,7 +151,8 @@ const ORIGIN_TAGS = {
   rune: { word: 'Rune', cls: 'enchant', label: 'Rune or soul core modifier' }
 } as const
 import { mayHaveTiers, useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
-import { defineAsyncComponent, defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
+import { defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import { rowLabel } from './row-label'
 import UiPopover from '@/web/ui/Popover.vue'
@@ -177,7 +178,7 @@ import { poeKit } from '@/web/woke/price-insight/window-style'
 
 export default defineComponent({
   directives: { ItemTip: vItemTip },
-  components: { WokeModWorthTag, ClusterSpotTag: defineAsyncComponent(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeSwapMarker: defineAsyncComponent(() => import('@/web/woke/harvest-swap/SwapMarker.vue')), WokeSwapElement: defineAsyncComponent(() => import('@/web/woke/harvest-swap/SwapElementPick.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: defineAsyncComponent(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
+  components: { WokeModWorthTag, ClusterSpotTag: lazyPart(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeSwapMarker: lazyPart(() => import('@/web/woke/harvest-swap/SwapMarker.vue')), WokeSwapElement: lazyPart(() => import('@/web/woke/harvest-swap/SwapElementPick.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: lazyPart(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
   emits: ['update:groupExpanded'],
   props: {
     filter: {

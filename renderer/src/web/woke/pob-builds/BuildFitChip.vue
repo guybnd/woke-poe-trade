@@ -24,6 +24,7 @@ import { slotsFor, swapCheck } from './swap-check'
 import type { SwapResult } from './swap-check'
 import { hideTip, showTipAt } from '../ui/tooltip/tooltip'
 import type { PobItem, PobStats } from './widget'
+import { isWarmItem } from '@/web/price-check/warm-state'
 import { askWornGear, worn, WORN_STALE_MS } from './worn-gear'
 import { personalOn } from '../personal'
 import { formatTimeOfDay } from '../ui/format'
@@ -105,7 +106,7 @@ const hint = computed(() => build.charName.value)
 const slots = computed(() => props.item.isUnidentified ? [] : slotsFor(props.item.category))
 
 // The game's own answer when the stash reader is on; PoB's set otherwise.
-watch([() => props.item, readsWorn], ([, on]) => { if (slots.value.length && on) askWornGear(hint.value) }, { immediate: true })
+watch([() => props.item, readsWorn], ([, on]) => { if (slots.value.length && on && !isWarmItem(props.item)) askWornGear(hint.value) }, { immediate: true })
 
 function readTime (at: number) {
   return formatTimeOfDay(at)

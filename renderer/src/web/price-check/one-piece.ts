@@ -1,15 +1,19 @@
 // The price check shows in one piece (Guy's pick B, 22 Dec): the title bar,
 // the side cards and the body used to appear one after another over about a
-// third of a second, and a late chip row pushed the mods down. Now the
-// window waits, unseen, until its parts stop changing size, then fades in
-// whole. A check that takes longer than MAX_MS shows as it is by then.
-import { nextTick, shallowRef } from 'vue'
+// third of a second, and a late chip row pushed the mods down. The window
+// waits, unseen, until its parts have loaded and drawn, then shows whole.
+// Guy, 23 Dec: finished within 150 ms of the key press, so it shows on the
+// first frame it's ready: no set wait and no fade-in (it had both, 180 ms).
+// A check that takes longer than MAX_MS shows as it is by then.
+import { shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import { motionOff } from '@/web/woke/ui/motion'
+import { partsLoading } from './lazy-part'
 
 const MAX_MS = 420
-// Unchanged for this long: settled.
-const STILL_MS = 60
+// Pictures not read yet hold the window this long at most: art that comes
+// from a website must not.
+const PICTURES_MS = 60
 // Taller than a bare title bar: the body has drawn.
 const BODY_PX = 80
 // Longer than the window's fade shut (--w-dur-out).
@@ -32,24 +36,18 @@ function boxesOf (root: HTMLElement): { key: string, tall: boolean } {
   return { key, tall }
 }
 
+function picturesRead (root: HTMLElement): boolean {
+  for (const img of root.getElementsByTagName('img')) if (!img.complete) return false
+  return true
+}
+
 export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
   // While true the window is drawn but unseen (opacity 0).
   const settling = shallowRef(false)
   let run = 0
 
   function reveal (id: number) {
-    if (id !== run) return
-    settling.value = false
-    const el = root.value
-    if (!el || typeof el.animate !== 'function') return
-    // To whatever it shows at (a pinned window is see-through). After Vue
-    // drops the opacity 0 and before this frame paints, so it never blinks
-    // in at full strength first.
-    nextTick(() => {
-      if (id !== run) return
-      const to = getComputedStyle(el).opacity
-      el.animate([{ opacity: 0 }, { opacity: to }], { duration: 120, easing: 'linear' })
-    })
+    if (id === run) settling.value = false
   }
 
   function start () {
@@ -58,14 +56,16 @@ export function useOnePiece (root: ShallowRef<HTMLElement | null>) {
     settling.value = true
     const t0 = performance.now()
     let last = ''
-    let since = t0
-    const step = (now: number) => {
+    const step = () => {
       if (id !== run) return
       const el = root.value
       if (!el) { reveal(id); return }
       const { key, tall } = boxesOf(el)
-      if (key !== last) { last = key; since = now }
-      if ((tall && now - since >= STILL_MS) || now - t0 >= MAX_MS) { reveal(id); return }
+      const still = key === last
+      last = key
+      const waited = performance.now() - t0
+      const ready = tall && still && !partsLoading() && (waited >= PICTURES_MS || picturesRead(el))
+      if (ready || waited >= MAX_MS) { reveal(id); return }
       requestAnimationFrame(step)
     }
     requestAnimationFrame(step)

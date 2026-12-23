@@ -127,7 +127,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -168,9 +169,9 @@ export default defineComponent({
     WTipLine,
     UiToggle,
     // PoE 2 only, so PoE 1 never loads it.
-    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue')),
+    MagebloodLookup: lazyPart(() => import('./poe2/MagebloodLookup.vue')),
     // Only for the few items with a picker, so loaded when one shows.
-    ItemPicker: defineAsyncComponent(() => import('./pickers/ItemPicker.vue'))
+    ItemPicker: lazyPart(() => import('./pickers/ItemPicker.vue'))
   },
   props: {
     presets: {
