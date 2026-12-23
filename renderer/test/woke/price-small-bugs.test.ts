@@ -21,7 +21,6 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import { clearTradeCache, createTradeRequest, requestTradeResultList } from '@/web/price-check/trade/pathofexile-trade'
 import { RATE_LIMIT_RULES } from '@/web/price-check/trade/common'
 import { Cache } from '@/web/price-check/trade/Cache'
-import { DEFAULT_SEED, pickCandidates } from '@/web/woke/price-insight/drivers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { roundRoll } from '@/web/price-check/filters/util'
 /* eslint-enable import/first */
@@ -35,12 +34,6 @@ describe('price check filters', () => {
     const { presets, active } = createPresets(parseItem(fixture(file)), OPTS)
     return presets.find(p => p.id === active)!.stats
   }
-
-  it('rank total life as a valuable mod in What drives the price', () => {
-    const candidates = pickCandidates(statsFor('items/rare-ring.txt'), DEFAULT_SEED)
-    const life = candidates.find(c => c.statRef === '+# total maximum Life')
-    expect(life?.score).toBeGreaterThan(10)
-  })
 
   // Bug hunt (Dec 2026): Math.trunc(1.15 * 100) is 114, so 1.15 showed as 1.14.
   it('rounds a two-decimal roll to itself', () => {

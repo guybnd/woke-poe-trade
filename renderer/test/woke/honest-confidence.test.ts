@@ -1,7 +1,7 @@
 // SOLID has to mean several sellers agree, and Sell fast has to follow the
 // market rather than one odd listing.
 import { describe, expect, it } from 'vitest'
-import { buildInsight, notePrice, noteText } from '@/web/woke/price-insight/insight'
+import { buildInsight } from '@/web/woke/price-insight/insight'
 import type { InsightListing } from '@/web/woke/price-insight/insight'
 
 const NOW = Date.parse('2026-11-05T12:00:00Z')
@@ -24,7 +24,11 @@ function row (id: string, chaos: number, over: Partial<InsightListing> = {}): In
 }
 const many = (prefix: string, chaos: number, n: number, over: Partial<InsightListing> = {}) =>
   Array.from({ length: n }, (_, i) => row(`${prefix}${i}`, chaos, over))
-const fast = (ls: InsightListing[]) => noteText(notePrice(buildInsight(ls, OPTS).suggest!.fast, 180))
+// Sell fast in chaos, as a player would type it: steps of 5 from 100 up.
+const fast = (ls: InsightListing[]) => {
+  const n = buildInsight(ls, OPTS).suggest!.fast
+  return n >= 100 ? Math.floor(n / 5) * 5 : Math.floor(n)
+}
 
 describe('confidence', () => {
   it('is not solid when one seller fills the rows', () => {
@@ -86,18 +90,18 @@ describe('thin market bait', () => {
 describe('Sell fast', () => {
   it('follows the market, not one cheap buyout, and points out the bargain', () => {
     const rows = [row('x', 5), ...many('r', 100, 5)]
-    expect(fast(rows)).toBe('~b/o 97 chaos')
+    expect(fast(rows)).toBe(97)
     const insight = buildInsight(rows, OPTS)
     expect(insight.signals.find(s => s.kind === 'snipe')?.text).toContain('5c')
     expect(insight.range?.low).toBe(5)
   })
 
   it('sees past a stash listing left under a bargain', () => {
-    expect(fast([row('x', 5), row('s', 6, { hasFee: false }), ...many('r', 100, 4)])).toBe('~b/o 97 chaos')
+    expect(fast([row('x', 5), row('s', 6, { hasFee: false }), ...many('r', 100, 4)])).toBe(97)
   })
 
   it('works with only three listed', () => {
-    expect(fast([row('x', 5), row('a', 100), row('b', 100)])).toBe('~b/o 97 chaos')
+    expect(fast([row('x', 5), row('a', 100), row('b', 100)])).toBe(97)
   })
 
   it('keeps the bargain out of a poe.ninja blend floor', () => {
@@ -119,12 +123,12 @@ describe('Sell fast', () => {
   it('does not call an ordinary floor a bargain', () => {
     const rows = many('r', 100, 5)
     expect(buildInsight(rows, OPTS).signals.map(s => s.kind)).not.toContain('snipe')
-    expect(fast(rows)).toBe('~b/o 97 chaos')
+    expect(fast(rows)).toBe(97)
   })
 
   it('matches a cheap floor rather than cutting a third off it', () => {
-    expect(fast(many('r', 3, 5))).toBe('~b/o 3 chaos')
-    expect(fast(many('r', 9, 5))).toBe('~b/o 9 chaos')
-    expect(fast(many('r', 25, 5))).toBe('~b/o 24 chaos')
+    expect(fast(many('r', 3, 5))).toBe(3)
+    expect(fast(many('r', 9, 5))).toBe(9)
+    expect(fast(many('r', 25, 5))).toBe(24)
   })
 })

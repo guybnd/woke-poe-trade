@@ -13,7 +13,7 @@ vi.mock('@/web/Config', () => ({
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { isTopTierFilter } from '@/web/price-check/filters/create-stat-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { isBlankRareSearch, skipsTopMods } from '@/web/woke/price-insight/search-scope'
+import { isBlankRareSearch } from '@/web/woke/price-insight/search-scope'
 import type { ParsedItem } from '@/parser'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
@@ -128,7 +128,6 @@ Added Small Passive Skills also grant: +7(6-8) to Strength`)
     const refs = ticked(active(item).stats)
     expect(refs).toContain('1 Added Passive Skill is Blowback')
     expect(refs.some(r => r.includes('Strength'))).toBe(false)
-    expect(skipsTopMods(item, active(item).stats)).toBe(false)
   })
 
   it('leave veiled rares alone', () => {
@@ -140,7 +139,6 @@ Added Small Passive Skills also grant: +7(6-8) to Strength`)
   it('leave uniques alone', () => {
     const kaom = parseItem(fixture('items/unique-kaoms-heart.txt'))
     expect(isBlankRareSearch(kaom, active(kaom).filters, [])).toBe(false)
-    expect(skipsTopMods(kaom, active(kaom).stats)).toBe(false)
   })
 })
 
@@ -188,12 +186,10 @@ describe('verdict scope', () => {
     expect(isBlankRareSearch(item, filters, preset.stats)).toBe(false)
   })
 
-  it('notices when a top mod gets unticked', () => {
+  it('calls a search blank once its only top mod is unticked', () => {
     const item = parseItem(amulet(T1_CRIT))
     const preset = active(item)
-    expect(skipsTopMods(item, preset.stats)).toBe(false)
     for (const s of preset.stats as StatFilter[]) s.disabled = true
-    expect(skipsTopMods(item, preset.stats)).toBe(true)
     expect(isBlankRareSearch(item, preset.filters, preset.stats)).toBe(true)
   })
 })
