@@ -104,7 +104,16 @@ export async function saveSiteSnap (page: Page, spec: string, name: string, extr
       return new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
     }
     for (const sel of els) {
-      const hit = [...document.querySelectorAll(sel)].filter(seen).map(shown).filter(r => r.width > 8 && r.height > 8)
+      const all = [...document.querySelectorAll(sel)].filter(seen)
+      const boxesOf = () => all.map(shown).filter(r => r.width > 8 && r.height > 8)
+      let hit = boxesOf()
+      // Further down its list than what shows: bring it up.
+      if (!hit.length && all.length) {
+        let list = all[0].parentElement
+        while (list && !(/auto|scroll/.test(getComputedStyle(list).overflowY) && list.scrollHeight > list.clientHeight)) list = list.parentElement
+        if (list) list.scrollTop += all[0].getBoundingClientRect().top - list.getBoundingClientRect().top
+        hit = boxesOf()
+      }
       if (hit.length) add(`el:${sel}`, hit)
     }
     // Every part big enough to crop to, to pick an `el` from without the app.

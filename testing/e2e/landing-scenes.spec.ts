@@ -572,8 +572,6 @@ test('poe2: the Genesis Tree\'s mods for a ring', async ({ overlay }) => {
     if (!await row.isVisible()) await pool.locator('[data-craft-fold]').first().click()
     await expect(row).toBeVisible()
   }
-  // The list scrolls on its own: its Genesis mods at the top.
-  await pools.first().evaluate(el => el.scrollIntoView({ block: 'start' }))
   await away(overlay)
   await overlay.page.waitForTimeout(600)
   await overlay.snap('poe2 genesis tree mods')
@@ -804,7 +802,7 @@ test('poe2: a total opened into its mods', async ({ overlay }) => {
   await overlay.snap('poe2 total opened')
 })
 
-// The catalysed Mana's slider, the ring's Q tag picked.
+// The catalysed Mana's slider.
 test('poe2: a catalyst in a roll', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
@@ -813,7 +811,6 @@ test('poe2: a catalyst in a roll', async ({ overlay }) => {
   const line = win.locator('.w-poe-line', { hasText: 'maximum Mana' })
   await line.locator('.w-poe-line-text').first().click(SLOW)
   await expect(win.locator('[data-catalyst-band]')).toHaveCount(1)
-  await win.locator('[data-catalyst-tag]').first().click()
   await away(overlay)
   await overlay.snap('poe2 catalyst slider')
 })

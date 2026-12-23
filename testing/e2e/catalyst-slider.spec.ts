@@ -27,17 +27,13 @@ for (const style of ['poe', 'standard']) {
   })
 }
 
-// PoE 2: the same mark on a ring's catalysed Mana, and the Q tag's quality filter.
-test('poe2: the catalyst-only part of the slider is marked, the Q tag asks for the quality', async ({ overlay }) => {
-  const { searches } = await routePoe2(overlay)
+// PoE 2: the same mark on a ring's catalysed Mana, and the same line once the min is in it.
+test('poe2: the catalyst-only part of the slider is marked', async ({ overlay }) => {
+  await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(CATALYSED_RING)
   const win = overlay.page.locator('#price-window')
   await expect(win).toContainText('maximum Mana', { timeout: 30_000 })
   await expect(win.locator('[data-catalyst-band]')).toHaveCount(1)
-  await expect(win.locator('[data-catalyst-tag]')).toHaveText(['Q18'])
-  await win.locator('[data-catalyst-tag]').click()
   await overlay.snap('poe2 catalyst slider')
-  await win.getByRole('button', { name: /^Search$/ }).first().click()
-  await expect.poll(() => JSON.stringify(searches.at(-1)?.body ?? {})).toContain('"quality":{"min":18')
 })

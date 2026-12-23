@@ -180,7 +180,7 @@ export const FEATURES = [
     poe2: 'Search gear, tablets, waystones, charms and relics as normal, magic, rare or any. A magic item can go by its exact base or by its whole category.' },
   { id: 'catalyst', name: 'Catalyst quality included',
     poe1: 'On a ring, amulet or belt with a catalyst, the slider marks the part of a roll only catalysed items reach, and says so when your minimum is in it.',
-    poe2: 'On a ring or amulet with a catalyst, the slider marks the part of a roll only catalysed items reach. The Q tag searches for copies with that quality or more.' },
+    poe2: 'On a ring or amulet with a catalyst, the slider marks the part of a roll only catalysed items reach, and says so when your minimum is in it.' },
   { id: 'harvest-swap', name: 'Harvest resistance swaps',
     poe1: 'Search a resistance as another element that Harvest can change it to, with the Lifeforce the swap costs.' },
   { id: 'eldritch', name: 'Eldritch implicits',
