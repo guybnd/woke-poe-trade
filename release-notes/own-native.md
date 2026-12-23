@@ -1,1 +1,1 @@
-- App: the overlay window and hotkey parts are now built from our own copy of their source.
+- App: the overlay window and hotkey parts now live in our own repo, with their source. Nothing changes for you.
