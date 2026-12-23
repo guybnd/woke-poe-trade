@@ -234,6 +234,16 @@ async function loadDailyWindow (league: string, before: string, days: number): P
   return out
 }
 
+// Every saved price, on disk and in memory, for both games. Only the tests' fake
+// app calls it: it outlives a test, and the next one starts with no prices.
+export async function clearMarketStore () {
+  await Promise.allSettled(queues.values())
+  queues.clear()
+  dailyCache.clear()
+  lastSaved.clear()
+  for (const game of ['poe1', 'poe2'] as const) await fs.rm(gameDataDir('woke-market', game), { recursive: true, force: true, maxRetries: 3 })
+}
+
 export const marketHandlers: Partial<WokeHandlers> = {
   'market-save': async ({ snapshot, daily }) => {
     const snap = snapshot as Snapshot
