@@ -559,6 +559,23 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(store.dirty.value).toBe(false)
   })
 
+  it("sticky steps' file held at the start is never replaced", async () => {
+    const id = 'loot-filter/step-hold'
+    const saved = { league: 'Allflame', p: { 'Orb of Scouring': 3 }, s: {} }
+    host.docs.set(id, saved)
+    const request = host.request
+    host.request = async (name, args) => {
+      if (args?.key === 'step-hold' && name === 'doc-get') return null
+      if (args?.key === 'step-hold' && name === 'doc-get-strict') throw new Error('EBUSY')
+      return await request(name, args)
+    }
+    const { store } = await ownOpened(false)
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    store.flushHistory()
+    expect(host.docs.get(id)).toEqual(saved)
+  })
+
   it('with Review price moves on it waits for Apply', async () => {
     const { store } = await ownOpened(true)
     const before = where('Orb of Annulment')
