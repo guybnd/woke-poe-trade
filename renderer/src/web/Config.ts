@@ -441,6 +441,11 @@ function upgradeConfig (_config: Config): Config {
   if ((modules.woke?.version ?? 0) < 3) {
     foldMarketWindow(config.widgets as unknown as Array<Record<string, unknown> & { wmId: number, wmType: string }>)
   }
+  // woke: the stash outlines are gone. Their key would still count as taken
+  // when another tool looks for a free one.
+  for (const w of config.widgets as Array<{ wmType: string, stashHotkey?: unknown, stashTotals?: unknown }>) {
+    if (w.wmType === 'woke-scarab-flip') { delete w.stashHotkey; delete w.stashTotals }
+  }
   // woke: Map scan is part of Map mods; its keys move there once.
   // A config with no woke block (APT's own) has never had a Map scan window.
   if (modules.woke && (modules.woke.version ?? 0) < 4) {

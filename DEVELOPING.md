@@ -332,7 +332,7 @@ By hand, once the league is out (one Event Horizon ticket each):
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.
 - [ ] Gem vendors (`renderer/src/web/woke/pob-builds/gem-sources.json`) when the league adds gems.
-- [ ] Scarab weights (`woke/scarab-flip/weights.ts`) and the scarab stash layout (`main/src/woke/stash-scarab-data.ts`, new screenshots) when scarabs change.
+- [ ] Flip weights (`woke/scarab-flip/family-weights.ts`) when threads, orbs or oils change.
 - [ ] Mechanics cheat sheets and the Betrayal board (`woke/mechanics/`), boss areas (`woke/shared/boss-areas.ts`) and essences (`woke/essence-scan/essences.ts`) when the league changes them.
 - [ ] The last league's poe.ninja history file into the investment tool, once poe.ninja posts it.
 - [ ] Code that only a release ships (the four items above, client_strings.js): tag a patch release.

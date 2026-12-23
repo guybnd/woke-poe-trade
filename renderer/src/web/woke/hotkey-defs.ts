@@ -25,8 +25,6 @@ import { RUN_TIMER_TYPE, hotkeyTarget as timerHotkeyTarget } from './campaign/ru
 import type { RunTimerWidget } from './campaign/run-timer'
 import { DROP_COUNTER_TYPE, DROP_COUNTER_TARGET } from './drop-counter/drop-counter'
 import type { DropCounterWidget } from './drop-counter/drop-counter'
-import { SCARAB_FLIP_TYPE, stashHotkeyTarget } from './scarab-flip/widget'
-import type { ScarabFlipWidget } from './scarab-flip/widget'
 import { TRADE_TYPE, hotkeyTarget as tradeHotkeyTarget } from './trade/widget'
 import type { TradeWidget } from './trade/widget'
 import { CRAFT_TYPE, CRAFT_TARGET } from './craft/widget'
@@ -90,10 +88,6 @@ const buildTable = (): Record<string, ToolHotkeys> => ({
   ]),
   [CRAFT_TYPE]: toolHotkeys<CraftWidget>('hotkeys', [
     { prop: 'hotkey', label: 'Craft: what each currency can do to the hovered item', action: () => focusCopyItem(CRAFT_TARGET) }
-  ]),
-  [SCARAB_FLIP_TYPE]: toolHotkeys<ScarabFlipWidget>('market', [
-    // Stash outlines read PoE 1's stash tabs: in PoE 2 the key stays free.
-    { prop: 'stashHotkey', label: 'Flips: outline flips in the open stash tab', games: ['poe1'], keepModKeys: true, action: w => event(stashHotkeyTarget(w.wmId)) }
   ]),
   // Its panels are PoE 2's: in PoE 1 the keys stay free.
   [RUNESHAPE_SCAN_TYPE]: toolHotkeys<RuneshapeScanWidget>('runeshape-scan', [
