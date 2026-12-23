@@ -4,7 +4,7 @@
 // timerStore). Kept apart from the provider so tests need no app config.
 import { formatClock } from '../../ui/format'
 import { RUN_TIMER_TYPE, formatDelta, headlineDelta, runElapsed, timerStore, type RunTimerWidget } from '../../campaign/run-timer'
-import { CHAPTERS, chapterLabel, comparisonRun, personalBest, runTotal, segmentMs, splitRows, sumOfBest } from '../../poe2/run-timer'
+import { CHAPTERS, chapterLabel, comparisonRun, personalBest, runTotal, segmentMs, splitRows, sumOfBestNow } from '../../poe2/run-timer'
 import type { LookupCard, LookupRow } from '../lookups/types'
 
 export const RUN_TIMER_GROUP = 'Run timer'
@@ -24,7 +24,7 @@ export function runTimerCard (w: RunTimerWidget, now: number): LookupCard | null
   const run = st.run
   const pb = personalBest(st.history)
   const pbTotal = pb ? runTotal(pb) : null
-  const sob = sumOfBest(st.history)
+  const sob = sumOfBestNow(st)
   const rows: LookupRow[] = []
   let sub: string
   if (run && !run.finished) {

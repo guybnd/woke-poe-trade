@@ -44,11 +44,11 @@ describe('Net worth in PoE 2', () => {
     expect(registry.widgets).toEqual([])
   })
 
-  it("PoE 2's hotkeys: show / hide only, no run hold or Listed key", () => {
+  it("PoE 2's hotkeys: show / hide only, no Listed key", () => {
     const w = { wmId: 3, wmType: 'woke-net-worth', hotkey: 'Ctrl + N', listedHotkey: 'Ctrl + L' }
     expect(netWorthShortcutsPoe2(w as never)).toEqual([{ shortcut: 'Ctrl + N', keepModKeys: true, action: { type: 'trigger-event', target: 'woke-net-worth:3', focusOverlay: true } }])
     expect(netWorthShortcutsPoe2({ ...w, hotkey: null } as never)).toEqual([])
-    // PoE 1 keeps all three.
-    expect(netWorthShortcuts(w as never)).toHaveLength(3)
+    // PoE 1 keeps both.
+    expect(netWorthShortcuts(w as never)).toHaveLength(2)
   })
 })

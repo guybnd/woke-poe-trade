@@ -37,6 +37,8 @@ test('PoE 1: Thread of Hope picks its ring from chips, and the search asks for i
   await expect(box.locator('[data-pick][aria-checked="true"]')).toHaveText('Large')
   // The ring's own row is gone: the box stands in for it.
   await expect(panel.locator('[data-stat-row]').filter({ hasText: /Large Ring/ })).toHaveCount(0)
+  // The picker is one of the mods the heading counts.
+  await expect(panel.getByRole('button', { name: /^Mods 1 of 2/ })).toBeVisible()
   await overlay.snap('poe1 thread of hope ring picker')
   await box.locator('[data-pick]', { hasText: 'Massive' }).click()
   await expect(box.locator('[data-pick][aria-checked="true"]')).toHaveText('Massive')
@@ -107,6 +109,7 @@ test('PoE 2: Prism of Belief picks its skill, at its level', async ({ overlay })
   await expect(box.locator('[data-picker-num] input').first()).toHaveValue('3')
   await box.locator('[data-picker-add]').fill('fireb')
   await expect(box.locator('[data-pick-option]').first()).toContainText('Fireball')
+  await expect(panel.getByRole('button', { name: /^Mods 1 of 1/ })).toBeVisible()
   await overlay.snap('poe2 prism of belief skill picker')
   await box.locator('[data-pick-option]').first().click()
   await expect(box.locator('[data-picked]')).toContainText('Fireball')
