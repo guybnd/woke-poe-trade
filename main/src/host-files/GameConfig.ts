@@ -78,7 +78,14 @@ export class GameConfig {
     }
     try {
       const contents = await fs.readFile(this._actualPath, { encoding: 'utf-8', flag: 'r' })
-      this.useGameSettings(ini.parse(contents.trimStart()))
+      const parsed = ini.parse(contents.trimStart())
+      // The game is writing it right now (empty, or cut off before the keys):
+      // what was read before stands.
+      const keys = parsed['ACTION_KEYS']
+      if (!keys) return
+      const showMods = this._showModsKey
+      this.useGameSettings(parsed)
+      if (keys['show_advanced_item_descriptions'] == null) this._showModsKey = showMods
     } catch {
       this.logger.write('error [GameConfig] Failed to read game configuration file.')
     }

@@ -37,6 +37,25 @@ describe.each<Game>(['poe1', 'poe2'])('%s', (game) => {
     await config.refresh()
     expect(config.showModsKey).toBe('Z')
   })
+  it('a config the game is writing right now (empty, or cut off) keeps the key read before', async () => {
+    const { file, config } = setup(game)
+    fs.writeFileSync(file, cfg('90'))
+    await config.readConfig('')
+    const binds = config.binds
+    expect(binds.length).toBeGreaterThan(0)
+    for (const half of ['', '\uFEFF[DISPLAY]\r\nfullscreen=']) {
+      fs.writeFileSync(file, half)
+      await config.refresh()
+      expect({ key: config.showModsKey, full: config.isExclusiveFullscreen, binds: config.binds }).toEqual({ key: 'Z', full: true, binds })
+    }
+    // Cut off inside the keys.
+    fs.writeFileSync(file, cfg('90').slice(0, 20))
+    await config.refresh()
+    expect(config.showModsKey).toBe('Z')
+    fs.rmSync(file)
+    await config.refresh()
+    expect(config.showModsKey).toBe('Z')
+  })
   it('a config the game wrote after Woke started (its first run) is read when the game starts', async () => {
     const { file, config } = setup(game)
     await config.readConfig('')
