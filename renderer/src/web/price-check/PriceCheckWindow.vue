@@ -197,7 +197,6 @@ export default defineComponent({
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,
-        requestPricePrediction: false,
         merchantOnly: true,
         defaultCurrency: null
       }

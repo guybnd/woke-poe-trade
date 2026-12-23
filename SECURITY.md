@@ -25,7 +25,7 @@ Nothing is sent to the developer: no telemetry, analytics or accounts. Crash rep
 
 ## Network
 
-The app fetches from, or opens pages of, only the sites a tool you switched on needs: pathofexile.com, poe.ninja, poeprices.info, poelab.com, wealthyexile.com, poewiki.net, poedb.tw, craftofexile.com, poe.how, pathofkalandra.com, pobb.in and pastebin.com (when you import a build), and GitHub (app updates, item data from this repository's `master`, NeverSink filters, GGG's atlas tree export).
+The app fetches from, or opens pages of, only the sites a tool you switched on needs: pathofexile.com, poe.ninja, poelab.com, wealthyexile.com, poewiki.net, poedb.tw, craftofexile.com, poe.how, pathofkalandra.com, pobb.in and pastebin.com (when you import a build), and GitHub (app updates, item data from this repository's `master`, NeverSink filters, GGG's atlas tree export).
 
 Pages from other sites (lab, Wealthy Exile, the trade site, the wiki) open in sandboxed `<webview>` tags: no Node.js, no preload, no permissions beyond copying text, no popups, and no navigation to anything but web pages (`main/src/woke/web-guard.ts`). Links leave the app only as http(s) addresses.
 

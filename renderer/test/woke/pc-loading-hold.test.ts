@@ -1,7 +1,5 @@
 // Loading states hold their final size (Guy's pick A, 2026-12-20): nothing in the
-// price check moves when something finishes loading. The poeprices prediction
-// shows grey bars in their final shape, not a spinner line,
-// and the unid picker's note keeps its line whether it says something or not,
+// price check moves when something finishes loading: the unid picker's note keeps its line whether it says something or not,
 // so the tiles never jump under the mouse (PoE 1 and PoE 2).
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, effectScope, h, nextTick, reactive, ssrContextKey, type Component, type Ref } from 'vue'
@@ -11,7 +9,6 @@ import { renderToString } from 'vue/server-renderer'
 const state = vi.hoisted(() => ({
   poe2: false,
   host: null as null | (() => Promise<unknown>),
-  predict: null as null | (() => unknown),
   candidates: [] as Array<{ refName: string, name: string, icon: string }>
 }))
 
@@ -56,22 +53,8 @@ vi.mock('@/web/woke/shared/price', () => ({ useUnidPrice: () => () => null }))
 vi.mock('@/web/price-check/unidentified-resolver/poe2/rules', () => ({
   loadPoe2UnidRules: async () => ({ hidden: () => false, ruledOut: () => false })
 }))
-// The 800 ms "still loading" hold, switched by hand.
-const ready = vi.hoisted(() => ({ ref: null as null | { value: boolean } }))
-vi.mock('@/web/price-check/trade/artificial-slowdown', async () => {
-  const { shallowRef, computed } = await import('vue')
-  ready.ref = shallowRef(false)
-  return { artificialSlowdown: () => ({ reset () {}, isReady: computed(() => ready.ref!.value) }) }
-})
-vi.mock('@/web/price-check/price-prediction/poeprices', () => ({
-  poepricesWorks: () => !state.poe2,
-  requestPoeprices: () => state.predict!(),
-  getExternalLink: () => '',
-  sendFeedback: async () => {}
-}))
 
 const { default: PriceTrend } = await import('@/web/price-check/trends/PriceTrend.vue')
-const { default: PricePrediction } = await import('@/web/price-check/price-prediction/PricePrediction.vue')
 const { default: UnidentifiedResolver } = await import('@/web/price-check/unidentified-resolver/UnidentifiedResolver.vue')
 const { ItemRarity } = await import('@/parser')
 
@@ -86,7 +69,6 @@ async function settle () {
 
 beforeEach(() => {
   state.poe2 = false
-  ready.ref!.value = false
 })
 
 // ── poe.ninja's card ──
@@ -106,42 +88,6 @@ describe('poe.ninja card: there with the window, never "loading"', () => {
       expect(mark).not.toContain('invisible')
     })
   }
-})
-
-// ── poeprices (PoE 1 only) ──
-describe('price prediction: grey bars at the result height', () => {
-  it('PoE 1: bars while loading, no height that only applies while loading', async () => {
-    state.predict = () => new Promise(() => {})
-    const item = { info: { refName: 'Rare Ring', icon: '' }, uniqueBase: null }
-    const html = await render(PricePrediction, { item })
-    expect(html).toContain('data-testid="price-prediction-skel"')
-    expect(count(html, 'w-pc-skel')).toBe(4)
-    expect(html).not.toContain('fa-dna')
-    expect(html).not.toContain('min-height')
-  })
-
-  it('PoE 1: the settled box keeps the loading wrapper (same class, no inline height)', async () => {
-    const item = { info: { refName: 'Rare Ring 2', icon: '' }, uniqueBase: null }
-    state.predict = () => new Promise(() => {})
-    const loading = await render(PricePrediction, { item })
-    // Failing straight away settles it without a wait: the error box.
-    state.predict = () => { throw new Error('down') }
-    ready.ref!.value = true
-    const failed = await render(PricePrediction, { item })
-    expect(failed).toContain('Failed to get price prediction')
-    expect(failed).not.toContain('w-pc-skel')
-    const wrapper = (html: string) => /^<div[^>]*>/.exec(html)![0]
-    expect(wrapper(failed)).toBe(wrapper(loading))
-    expect(wrapper(failed)).not.toContain('style=')
-  })
-
-  it('PoE 2: shows nothing (poeprices is PoE 1 only)', async () => {
-    state.poe2 = true
-    state.predict = () => new Promise(() => {})
-    const html = await render(PricePrediction, { item: { info: { refName: 'Rare Ring', icon: '' } } })
-    expect(html).not.toContain('w-pc-skel')
-    expect(html).not.toContain('price-prediction-skel')
-  })
 })
 
 // ── the unid picker's note ──
