@@ -2331,7 +2331,7 @@ const priceState = computed<'loading' | 'fresh' | 'aging' | 'stale' | 'stand-ins
 const statusTitle = computed(() => {
   const snap = snapshot.value
   if (!snap) return priceState.value === 'loading' ? 'Loading poe.ninja prices' : noPricesText.value
-  const at = new Date(snap.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  const at = new Date(snap.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })
   return `poe.ninja prices for ${snap.league}, from ${at}${priceState.value === 'stale' ? '. Over 2 hours old.' : ''}`
 })
 // A row whose line would say "Prices loading": dots in its price spot, and

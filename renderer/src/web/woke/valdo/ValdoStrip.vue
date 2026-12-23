@@ -92,6 +92,7 @@ import { RATE_TITLE, withRating } from '../map-mods/rules'
 import WRateChip from '../ui/WRateChip.vue'
 import type { ModRating } from '../map-mods/rules'
 import { isSkipped, profileSkips, rememberSeen, setSkipped, skipKey, skipLabel, valdoConfig, valdoHidden, valdoListingMods, valdoNeed, valdoProfile, VOID_TEXT, takeLookupAsk } from './skips'
+import { configTaken } from '../shared/apply-config'
 import type { SkipEntry } from './skips'
 
 const props = defineProps<{ item: ParsedItem, stats: FilterOrGroup[], filters: ItemFilters }>()
@@ -241,7 +242,7 @@ function addFirst () {
 
 // The mods met: this map's, and the loaded listings'.
 // The config too: Map mods is set up on the first Not, after the listings loaded.
-watch([mods, valdoListingMods, valdoConfig], ([own, listed, w]) => {
+watch([mods, valdoListingMods, valdoConfig, configTaken], ([own, listed, w]) => {
   if (w) rememberSeen(w, [...own, ...listed])
 }, { immediate: true })
 

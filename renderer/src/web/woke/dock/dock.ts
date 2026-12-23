@@ -11,6 +11,7 @@ import { moduleIcon } from '../ui/game-icons'
 import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { zone } from '../shared/zone'
+import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
@@ -403,7 +404,7 @@ export function runDismissals (): () => void {
     const left = Object.entries(dismissedHere.value).filter(([, s]) => !hereEnded(s, zone))
     if (left.length !== Object.keys(dismissedHere.value).length) dismissedHere.value = Object.fromEntries(left)
   })
-  const stopTimer = watch([() => dockConfig().dismissed, dismissClock], ([timed]) => {
+  const stopTimer = watch([() => dockConfig().dismissed, dismissClock, configTaken], ([timed]) => {
     clearTimeout(timer)
     const times = Object.values(timed ?? {}).filter(t => t > Date.now())
     if (!times.length) return

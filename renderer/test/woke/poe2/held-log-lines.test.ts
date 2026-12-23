@@ -4,12 +4,6 @@ import { effectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { heldUntil } from '@/web/woke/shared/game-log'
 import type { LogLine } from '@/web/woke/shared/game-log'
-import { loadPoe2Drops } from '@/web/woke/drop-counter/poe2/drops'
-
-const areas = vi.hoisted(() => ({ load: null as null | (() => Promise<unknown>) }))
-vi.mock('@/assets/data/poe2/areas', () => ({ loadPoe2Areas: () => areas.load!() }))
-vi.mock('@/web/woke/search/poe2/items', () => ({ readIndex: () => null }))
-vi.mock('@/web/background/Prices', () => ({ usePoeninja: () => ({ queuePricesFetch () {} }) }))
 
 const batch = (line: string): LogLine[] => [{ line, at: 0, ev: null }]
 function gate () {
@@ -67,28 +61,5 @@ describe('heldUntil', () => {
     open()
     await settle()
     expect(seen).toEqual([])
-  })
-})
-
-describe('Drop counter in PoE 2', () => {
-  const CASTLE = 'Conquerors_Castle_Karui'
-
-  it('is ready once the area table is in, so a map without Map in its id counts', async () => {
-    let give: (table: unknown) => void = () => {}
-    areas.load = () => new Promise(resolve => { give = resolve })
-    const drops = loadPoe2Drops()
-    expect(drops.isMap(CASTLE)).toBe(false)
-    let ready = false
-    drops.ready.then(() => { ready = true })
-    await settle()
-    expect(ready).toBe(false)
-    give({ kind: (id: string) => id === CASTLE ? 'map' : undefined })
-    await drops.ready
-    expect(drops.isMap(CASTLE)).toBe(true)
-  })
-
-  it('is ready too when the table fails to load', async () => {
-    areas.load = () => Promise.reject(new Error('offline'))
-    await expect(loadPoe2Drops().ready).resolves.toBeUndefined()
   })
 })

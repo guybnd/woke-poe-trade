@@ -1,11 +1,11 @@
 // Numbers for Session analytics. Pure functions over saved sessions.
 import type { AnalyticsRange, AnalyticsUnit, MapRun, SavedLoot, SessionRecord } from './types'
 import type { RateTime } from '../shared/rate-time'
+import { HOUR_MS, MIN_ANALYTICS_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { medianOrNull, seededRandom as mulberry32 } from '../shared/numbers'
 import { formatTimeOfDay } from '../ui/format'
 import { exaltChaos } from '../ui/small-unit'
 
-export const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
 // Fewer maps than this and the range is too wide to be useful.
 export const MIN_UNITS_FOR_RANGE = 5
@@ -109,7 +109,7 @@ export function perHour (units: Unit[]): number | null {
   let p = 0
   let ms = 0
   for (const u of units) { p += u.profit; ms += u.ms }
-  return ms > 60_000 ? p / (ms / HOUR_MS) : null
+  return ratePerHour(p, ms, MIN_ANALYTICS_RATE_MS)
 }
 
 // The typical value; null for none.
@@ -209,7 +209,7 @@ export function buildRow (key: string, strategy: string, kind: 'maps' | 'boss', 
     typicalMap: median(profits),
     range: hourRange(units),
     costPerMap: extra.costPerMap,
-    mapsPerHour: hours > 1 / 60 ? extra.maps / hours : null,
+    mapsPerHour: ratePerHour(extra.maps, ms, MIN_ANALYTICS_RATE_MS),
     losingShare: profits.length ? profits.filter(p => p < 0).length / profits.length : null,
     bestMap: profits.length ? Math.max(...profits) : null,
     mapShare: extra.mapShare,

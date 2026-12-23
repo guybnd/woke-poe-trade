@@ -197,6 +197,7 @@ import { useFold } from '../ui/fold'
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useWindowKeys } from '../ui/window-keys'
 import { hintsOff, isHintDone } from '../shared/hints'
+import { configTaken } from '../shared/apply-config'
 import { useCardUndo } from './card-undo'
 import { cardShown, runCardKey, useCardKeys } from './card-keys'
 import CardKeyBar from './CardKeyBar.vue'
@@ -669,7 +670,7 @@ const lookSection = ref<HTMLElement | null>(null)
 const panel = ref<InstanceType<typeof WPanel> | null>(null)
 // Undo here only takes back what was changed on this card, for this item
 // (card-undo.ts), never older steps of the editor's list.
-const cardUndo = useCardUndo(props.store, () => [props.facts, props.config])
+const cardUndo = useCardUndo(props.store, () => [props.facts, props.config, configTaken.value])
 const lastStep = cardUndo.last
 const canUndo = computed(() => props.store.dirty.value && cardUndo.canUndo.value)
 // Ctrl + Z / Ctrl + Y step through this card's changes, and Ctrl + S saves
