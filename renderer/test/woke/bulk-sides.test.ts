@@ -45,8 +45,8 @@ describe('dropJunkAsks', () => {
 
 describe('cheapestSide, PoE 1', () => {
   const side = (curr: BulkSideOffers['curr'], offers: BulkOffer[] | null, total: number | null, inChaos: number | null): BulkSideOffers => ({ curr, offers, total, inChaos })
-  const pick = (chaos: BulkOffer[] | null, div: BulkOffer[] | null, rate: number | null = 200, totals: [number | null, number | null] = [100, 100]) =>
-    cheapestSide([side('xchgChaos', chaos, totals[0], 1), side('xchgStable', div, totals[1], rate)])
+  const pick = (chaos: BulkOffer[] | null, div: BulkOffer[] | null, rate: number | null = 200, totals: [number | null, number | null] = [100, 100], need?: number) =>
+    cheapestSide([side('xchgChaos', chaos, totals[0], 1), side('xchgStable', div, totals[1], rate)], need)
 
   it('chaos leads when divine sellers ask 1 div for a 1c item, though divine has more offers (WOKEPOET-487)', () => {
     expect(pick(asks(1, 24), asks(1, 30), 209, [911, 1207])).toBe('xchgChaos')
@@ -56,6 +56,17 @@ describe('cheapestSide, PoE 1', () => {
   })
   it('one odd offer far under the rest does not decide it', () => {
     expect(pick([offer(1), ...asks(300, 9)], asks(1, 9))).toBe('xchgStable')
+  })
+  it('bait far under the rest is skipped', () => {
+    expect(pick([offer(1), offer(1), ...asks(300, 4)], asks(1, 4))).toBe('xchgStable')
+  })
+  it('for a stack, sellers with a handful do not set the price', () => {
+    const chaos = [...Array.from({ length: 5 }, () => offer(100, 1, { stock: 1 })), ...Array.from({ length: 5 }, () => offer(300, 1, { stock: 500 }))]
+    const div = Array.from({ length: 5 }, () => offer(1, 1, { stock: 500 }))
+    expect(pick(chaos, div, 200, [100, 100], 100)).toBe('xchgStable')
+    expect(pick(chaos, div)).toBe('xchgChaos')
+    // Nobody on the chaos side holds the stack: its smaller offers count after all.
+    expect(pick(chaos.slice(0, 5), div, 200, [100, 100], 100)).toBe('xchgChaos')
   })
   it('one seller with many rows counts once', () => {
     const spam = Array.from({ length: 9 }, () => offer(150, 1, { accountName: 'spam' }))

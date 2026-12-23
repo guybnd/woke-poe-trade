@@ -340,9 +340,9 @@ export default defineComponent({
       return out
     })
 
-    // Each seller's amount: one lot; typed amounts stay until the results change.
+    // Each seller's amount: one lot; typed amounts stay until the next search.
     const typed = reactive(new Map<string, number>())
-    watch(listedNow, () => { typed.clear() })
+    watch(result, () => { typed.clear() })
     const maxItems = (r: PricingResult) => Math.floor(r.stock / r.itemAmount) * r.itemAmount
     const amountFor = (r: PricingResult) => typed.get(r.id) ?? r.itemAmount
     // Snapped to the seller's lot size and their stock, and shown as snapped: the box says what Whisper asks for.
@@ -399,7 +399,7 @@ export default defineComponent({
       ? cheapestSide(sides.filter(c => result.value!.asked.includes(c)).map(c => {
           const listed = result.value![c].listed.value
           return { curr: c, offers: listed ? sideOffers(c, listed.listed) : null, total: listed?.total ?? null, inChaos: currInChaos(c) }
-        }))
+        }), props.item.stackSize?.value)
       : null,
     (cheapest) => {
       if (cheapest && !userPicked) selectedCurr.value = cheapest

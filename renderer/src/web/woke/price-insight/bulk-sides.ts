@@ -101,25 +101,41 @@ export interface BulkSideOffers {
 }
 
 /** Prices compared per side: enough that one odd offer doesn't decide it. */
-const COMPARED = 5
+const COMPARED = 6
+/** Up to this many offers under half the ones after them are bait, not the price. */
+const MAX_BAIT = 2
+const BAIT_UNDER = 0.5
 /** Fewer sellers than this only win when they're this many times cheaper. */
 const FEW_SELLERS = 3
 const FAR_CHEAPER = 3
+
+/** What a side's sellers ask for one item, each seller's best offer once: from those who hold `need`, when enough do. */
+function sidePrice (offers: readonly BulkOffer[], need: number): { sellers: number, each: number } | null {
+  const real = offers.filter(buyable)
+  const holding = real.filter(o => o.stock >= need)
+  const best = new Map<string, number>()
+  for (const o of new Set(holding.map(o => o.accountName)).size >= FEW_SELLERS ? holding : real) {
+    best.set(o.accountName, Math.min(best.get(o.accountName) ?? Infinity, eachOf(o)))
+  }
+  if (!best.size) return null
+  const asks = [...best.values()].sort((a, b) => a - b)
+  let from = 0
+  while (from < Math.min(MAX_BAIT, Math.floor(asks.length / 3)) &&
+    asks[from] < median(asks.slice(from + 1, from + 1 + COMPARED)) * BAIT_UNDER) from++
+  return { sellers: best.size, each: median(asks.slice(from, from + COMPARED)) }
+}
 
 /**
  * Which currency's offers to show first: the cheaper, compared in chaos.
  * Sellers asking divines often want "1 div" for items worth a few chaos, so the
  * side with more offers isn't the price (WOKEPOET-487). Without a rate, or
  * without offers, the side with more offers. Ties go to the side listed first.
+ * `need`: how many you hold, so sellers with a handful don't set the price of a stack.
  */
-export function cheapestSide (sides: readonly BulkSideOffers[]): BulkCurr {
+export function cheapestSide (sides: readonly BulkSideOffers[], need = 1): BulkCurr {
   const priced = sides.flatMap(s => {
-    // One price per seller, their best.
-    const best = new Map<string, number>()
-    for (const o of (s.offers ?? []).filter(buyable)) best.set(o.accountName, Math.min(best.get(o.accountName) ?? Infinity, eachOf(o)))
-    if (!best.size) return []
-    const cheapest = [...best.values()].sort((a, b) => a - b).slice(0, COMPARED)
-    return [{ curr: s.curr, sellers: best.size, chaos: s.inChaos ? median(cheapest) * s.inChaos : null }]
+    const price = sidePrice(s.offers ?? [], need)
+    return price ? [{ curr: s.curr, sellers: price.sellers, chaos: s.inChaos ? price.each * s.inChaos : null }] : []
   })
   if (priced.length === 1) return priced[0].curr
   if (!priced.length || priced.some(p => p.chaos == null)) {
