@@ -21,8 +21,9 @@ const stubs = {
   name: 'woke-fake-stubs',
   setup (build) {
     build.onResolve({ filter: /^electron$/ }, () => ({ path: stub('electron.ts') }))
-    build.onResolve({ filter: /^electron-overlay-window$/ }, () => ({ path: stub('electron-overlay-window.ts') }))
-    build.onResolve({ filter: /^node-gyp-build$/ }, () => ({ path: stub('node-gyp-build.cjs') }))
+    build.onResolve({ filter: /\/native\/overlay-window$/ }, () => ({ path: stub('overlay-window.ts') }))
+    // The hook's own code (main/native/uiohook) runs, on a fake addon.
+    build.onResolve({ filter: /^\.\.\/addon$/ }, () => ({ path: stub('native-addon.ts') }))
   }
 }
 

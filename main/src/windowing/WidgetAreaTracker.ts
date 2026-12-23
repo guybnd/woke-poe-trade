@@ -1,5 +1,5 @@
 import { Rectangle, Point, screen } from 'electron'
-import { uIOhook, UiohookMouseEvent } from 'uiohook-napi'
+import { uIOhook, UiohookMouseEvent } from '../../native/uiohook'
 import type { OverlayWindow } from './OverlayWindow'
 import type { ServerEvents } from '../server'
 
