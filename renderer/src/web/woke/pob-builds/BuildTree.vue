@@ -78,7 +78,7 @@
 import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WKbd, WPanel, WSelect } from '../ui'
 import { markTreeOverlaySeen, treeOverlaySeen } from './tree-toggle'
-import { treeHotkeyOf } from './widget'
+import { treeDrawnHere, treeHotkeyOf } from './widget'
 import { useActiveBuild } from './active'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
 import { realSets } from './build-model'
@@ -98,7 +98,7 @@ import PinButton from '../pins/PinButton.vue'
 import type { Pin } from '../pins/pins'
 
 const activeBuild = useActiveBuild()
-const treeKey = computed(() => activeBuild.pobWidget.value ? treeHotkeyOf(activeBuild.pobWidget.value) : null)
+const treeKey = computed(() => treeDrawnHere() && activeBuild.pobWidget.value ? treeHotkeyOf(activeBuild.pobWidget.value) : null)
 
 // A new `start` object means go to that tree, even if it's the same title again.
 // `bare`: only the tree, for a pin. `from`: the tree to show changes from.

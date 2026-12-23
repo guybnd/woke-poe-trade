@@ -70,6 +70,9 @@ export interface PobBuildsWidget extends Widget {
 export const TREE_HOTKEY_DEFAULT = 'Alt + T'
 const TREE_TARGET = 'woke-pob-tree-overlay'
 
+// PoE 2: neither tree is drawn on the game's yet.
+export const treeDrawnHere = (): boolean => activeGame.value !== 'poe2'
+
 export function treeHotkeyOf (w: PobBuildsWidget): string | null {
   return w.treeHotkey === undefined ? TREE_HOTKEY_DEFAULT : w.treeHotkey
 }
@@ -87,8 +90,7 @@ export function isTreeHotkeyTarget (target: string): boolean {
 // from the first PoB widget, which holds the key and is what Settings lists
 // (and checks for clashes); no PoB widget, no key.
 export function treeKeyOf (widgets: readonly Widget[], pobOn: boolean, atlasOn: boolean): string | null {
-  // PoE 2: neither tree is drawn on the game's yet.
-  if (activeGame.value === 'poe2') return null
+  if (!treeDrawnHere()) return null
   if (!pobOn && !atlasOn) return null
   const pob = widgets.find(w => w.wmType === POB_BUILDS_TYPE) as PobBuildsWidget | undefined
   return pob ? treeHotkeyOf(pob) : null
