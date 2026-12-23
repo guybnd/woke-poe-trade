@@ -131,7 +131,23 @@ export const STEP = {
 // no stat matcher has.
 const ZERO_WIDTH_SPACE = /\u200B/g
 
+// woke: why the last copy gave the "error while parsing" box, for the app log: the kind
+// of error and where in the code. Never the error's own message: it can quote the copy.
+let parseFailure = ''
+export const lastParseFailure = () => parseFailure
+function failureReason (e: unknown): string {
+  if (!(e instanceof Error)) return 'unknown error'
+  const kind = /^Cannot read properties of (?:undefined|null)/.exec(e.message)?.[0] ?? e.constructor.name
+  // Past the message, which the stack repeats.
+  const stack = e.stack ?? ''
+  const from = stack.indexOf(e.message)
+  const frames = stack.slice(from < 0 ? 0 : from + e.message.length)
+  const at = [...frames.matchAll(/([\w.-]+\.(?:js|ts|vue))(?:\?[^\s:)]*)?(:\d+:\d+)\)?$/gm)].slice(0, 3).map(m => m[1] + m[2])
+  return at.length ? `${kind} at ${at.join(' < ')}` : kind
+}
+
 export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
+  parseFailure = ''
   clipboard = clipboard.replace(ZERO_WIDTH_SPACE, '')
   try {
     let sections = itemTextToSections(clipboard)
@@ -176,6 +192,7 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
     return Object.freeze(parsed)
   } catch (e) {
     console.log(e)
+    parseFailure = failureReason(e)
     return err('item.parse_error')
   }
 }
