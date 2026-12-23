@@ -51,6 +51,7 @@ export function keyOf (t: Timeless, row: TimelessRow): string {
 
 // Whether a passive of this kind turns out the same whatever the seed.
 function always (t: Timeless, jewel: JewelId, type: PassiveType): boolean {
+  if (type === 5) return !JEWELS[jewel].path
   const { small, notable } = JEWELS[jewel]
   const rows = type === 3 ? [...(notable ? t.pool('skills', jewel, 3).rows : []), ...(notable < 100 ? t.pool('adds', jewel, 3).rows : [])] : t.pool(small[type - 1] ? 'skills' : 'adds', jewel, type).rows
   return rows.length === 1 && rows[0].stats.every(([, lo, hi]) => lo === hi)
@@ -58,7 +59,7 @@ function always (t: Timeless, jewel: JewelId, type: PassiveType): boolean {
 
 // The kinds of passive whose stats depend on the seed.
 export function seededTypes (t: Timeless, jewel: JewelId): PassiveType[] {
-  return ([1, 2, 3] as const).filter(type => !always(t, jewel, type))
+  return ([1, 2, 3, 5] as const).filter(type => !always(t, jewel, type))
 }
 
 export function statOptions (t: Timeless, jewel: JewelId): StatOption[] {
@@ -108,6 +109,9 @@ export interface ScanAsk {
   nodes: Iterable<number>
   // The wanted stats' keys.
   keys: readonly string[]
+  // Zorath's jewel: your ascendancy. Each seed also changes one of its
+  // notables, which counts when it's among `nodes`.
+  ascendancy?: string | null
 }
 
 // Works in short stretches, so the overlay keeps drawing. Null when `alive`
@@ -129,7 +133,9 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
       types.add(type)
     }
   }
-  const nodes = [...new Set(ask.nodes)].filter(id => types.has(t.types.get(id)!))
+  const all = [...new Set(ask.nodes)].filter(id => types.has(t.typeFor(ask.jewel, id)!))
+  const nodes = all.filter(id => t.typeFor(ask.jewel, id) !== 5)
+  const mine = new Set(all.filter(id => !nodes.includes(id)))
   const out: Scan = new Map()
   const look = (node: number, at: number) => {
     const r = t.result(ask.jewel, node, rule.min + at * rule.step)
@@ -145,11 +151,14 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
   }
   const count = (rule.max - rule.min) / rule.step + 1
   const inScope = new Set(nodes)
+  const asc = mine.size ? ask.ascendancy : null
   let until = performance.now() + STRETCH_MS
-  for (let at = 0; at < count && nodes.length; at++) {
+  for (let at = 0; at < count && (nodes.length || asc); at++) {
     if (rule.spreads) {
       for (const node of t.spread(ask.socket, rule.min + at * rule.step)) if (inScope.has(node)) look(node, at)
     } else for (const node of nodes) look(node, at)
+    const picked = asc ? t.ascendancyPick(asc, rule.min + at * rule.step) : null
+    if (picked != null && mine.has(picked)) look(picked, at)
     if (performance.now() < until) continue
     await rest()
     if (!alive()) return null
@@ -158,7 +167,7 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
   return out
 }
 
-export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Want, 'weight' | 'must'>>, mine?: number | null): Ranked {
+export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Want, 'weight' | 'must'>>, mine?: number | null, keep: (seed: number) => boolean = () => true): Ranked {
   const { min, step } = JEWELS[jewel]
   const seeds: Seed[] = []
   const seedAt = (at: number, hits: Hit[]): Seed => {
@@ -167,6 +176,7 @@ export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Wan
   }
   for (const [at, hits] of found) {
     if (wants.some((w, i) => w.must && !hits.some(h => h.want === i))) continue
+    if (!keep(min + at * step)) continue
     seeds.push(seedAt(at, hits))
   }
   // Ties: more passives first, then the lower seed, so the order never jumps.

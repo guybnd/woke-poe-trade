@@ -6,13 +6,14 @@
         <WDropChip v-item-tip="{ name: item }" :class="[$style.pick, $style.jewel]" :model-value="jewel" :options="jewelOptions" title="Timeless jewel" data-item-tip data-qa="timeless-jewel" :data-value="jewel" @update:model-value="pickJewel($event as JewelId)" />
         <WDropChip v-if="lords.length > 1" v-mod-tip="lordTip" :class="$style.pick" :model-value="conqueror" :options="lordOptions" title="Conqueror's keystone" data-qa="timeless-conqueror" :data-value="conqueror" @update:model-value="state.conqueror = $event" />
         <WDropChip :class="$style.pick" :model-value="String(socket)" :options="socketOptions" title="Jewel socket, named after what's in its ring" data-qa="timeless-socket" :data-value="socket" @update:model-value="state.socket = Number($event)" />
-        <WSegmented :model-value="whole ? 'whole' : 'taken'" :options="scopeOptions" data-qa="timeless-scope" @update:model-value="state.whole = $event === 'whole'" />
+        <WSegmented v-if="walks" :model-value="state.keepAsc ? 'keep' : 'any'" :options="KEEP" data-qa="timeless-keep" @update:model-value="state.keepAsc = $event === 'keep'" />
+        <WSegmented v-else :model-value="whole ? 'whole' : 'taken'" :options="scopeOptions" data-qa="timeless-scope" @update:model-value="state.whole = $event === 'whole'" />
       </div>
 
       <div :class="$style.cols">
         <!-- The ring, and what the seed under the mouse gives each passive -->
         <div :class="$style.side">
-          <RingView :nodes="tree!" :socket="socket" :taken="taken" :centre="view" :reach="view.reach" :ring="spreads ? null : RING" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
+          <RingView :nodes="tree!" :socket="socket" :taken="taken" :centre="view" :reach="view.reach" :ring="ringed ? RING : null" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
           <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.7}em` }" data-qa="timeless-key">
             <div v-if="!wants.length" :class="$style.dim">Pick the stats you want to see which seeds give them.</div>
             <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><PassiveIcon v-if="k.node" :node="k.node" :size="16" :class="$style.ringed" /><i v-else :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
@@ -48,9 +49,12 @@
 
           <!-- Seeds -->
           <template v-if="wants.length">
-            <div v-if="!scope.length" :class="$style.note" data-qa="timeless-empty">
+            <div v-if="walks && !path" :class="$style.note" data-qa="timeless-empty">
+              {{ item }} changes the passives between its socket and your class's start. {{ taken.size ? 'Your build doesn\'t reach this socket: pick one marked taken.' : 'Pick a build above to see them.' }}
+            </div>
+            <div v-else-if="!scope.length" :class="$style.note" data-qa="timeless-empty">
               Your build takes no passives this jewel changes here.
-              <WButton size="sm" @click="state.whole = true">{{ wholeLabel }}</WButton>
+              <WButton v-if="!walks" size="sm" @click="state.whole = true">{{ wholeLabel }}</WButton>
             </div>
             <WSkeleton v-else-if="!found" :rows="8" data-qa="timeless-busy" />
             <div v-else-if="!ranked.seeds.length" :class="$style.note" data-qa="timeless-empty">
@@ -62,6 +66,7 @@
                   <th>Seed</th>
                   <th title="Each passive's worth, added up">Score</th>
                   <th v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }" :title="plain(w.key)"><StatIcon :src="statArt(w.key)" :colour="COLOURS[i]" /> {{ short(w.key) }}</th>
+                  <th v-if="ascendancy" title="The ascendancy notable the seed changes. Red: your build takes it.">Changes</th>
                   <th :class="$style.right">Price</th>
                 </tr>
               </thead>
@@ -70,6 +75,7 @@
                   <td :class="$style.seed">{{ s.seed }}</td>
                   <td :class="$style.n">{{ s.score }}</td>
                   <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="count(s, i)" /></td>
+                  <td v-if="ascendancy"><SeedPick :node="pickOf(s.seed)" :taken="taken" :tip="pickTip(s.seed)" /></td>
                   <td :class="$style.right">
                     <button type="button" :class="$style.price" :title="priceTitle(s.seed)" data-qa="timeless-price" @click="open([s.seed])">
                       <template v-if="priceOf(s.seed)?.state === 'listed'"><WPrice v-if="chaosOf(priceOf(s.seed) as Listed) != null" :chaos="chaosOf(priceOf(s.seed) as Listed)" :divine="divine" /><template v-else>{{ rawPrice(priceOf(s.seed) as Listed) }}</template></template>
@@ -83,6 +89,7 @@
                   <td :class="$style.seed">{{ worn }}</td>
                   <td :class="$style.n">{{ ranked.mine!.seed.score }}</td>
                   <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="count(ranked.mine!.seed, i)" /></td>
+                  <td v-if="ascendancy"><SeedPick :node="pickOf(worn)" :taken="taken" :tip="pickTip(worn)" /></td>
                   <td :class="[$style.right, $style.dim]">yours</td>
                 </tr>
               </tfoot>
@@ -145,6 +152,7 @@ import { readSeed, seedsPerSearch } from './query'
 import type { Listed, SeedPrice } from './query'
 import RingView from './RingView.vue'
 import SeedDots from './SeedDots.vue'
+import SeedPick from './SeedPick.vue'
 import StatIcon from './StatIcon.vue'
 
 const props = defineProps<{
@@ -227,6 +235,9 @@ const own = computed(() => {
 const jewel = computed<JewelId>(() => JEWEL_IDS.find(id => id === state.jewel) ?? own.value?.id ?? 'karui')
 const item = computed(() => JEWELS[jewel.value].item)
 const spreads = computed(() => JEWELS[jewel.value].spreads === true)
+// Zorath's jewel changes the passives between its socket and your class's start.
+const walks = computed(() => JEWELS[jewel.value].path === true)
+const ringed = computed(() => !spreads.value && !walks.value)
 const jewelOptions = JEWEL_IDS.map(id => ({ value: id, label: JEWELS[id].item, img: itemArt({ name: JEWELS[id].item }) ?? undefined }))
 function pickJewel (id: JewelId) { state.jewel = id }
 
@@ -276,6 +287,25 @@ const worn = computed(() => {
   return j && taken.value.has(socket.value) && jewelIn(j) === jewel.value ? readSeed(j.mods, jewel.value) : null
 })
 
+// Each class's start, with the passives beside it.
+const starts = computed(() => {
+  const out = new Map<number, Set<number>>()
+  const all = [...tree.value?.values() ?? []]
+  for (const n of all) if (n.kind === 'start') out.set(n.id, new Set(n.out))
+  for (const n of all) for (const to of n.out) out.get(to)?.add(n.id)
+  return out
+})
+const path = computed(() => walks.value && engine.value ? engine.value.path(socket.value, taken.value, starts.value) : null)
+// Yours, one notable of which a Zorath seed changes too.
+const ascendancy = computed(() => walks.value ? engine.value?.ascendancy(taken.value) ?? null : null)
+const KEEP = [
+  { value: 'any', label: 'Any seed', title: 'Lists seeds that change an ascendancy notable you take, too' },
+  { value: 'keep', label: 'Keep my ascendancy', title: 'Only seeds that leave the ascendancy notables you take as they are' }
+]
+function pickedBy (seed: number): number | null { return ascendancy.value ? engine.value!.ascendancyPick(ascendancy.value, seed) : null }
+function pickOf (seed: number): TreeNode | undefined { return tree.value?.get(pickedBy(seed) ?? 0) }
+function pickTip (seed: number): ModLine | null { const n = pickOf(seed); return n ? changeTip(n, seed) : null }
+
 const wholeLabel = computed(() => spreads.value ? 'Every passive' : 'Whole ring')
 const whole = computed(() => state.whole || !taken.value.size)
 const scopeOptions = computed(() => [
@@ -286,6 +316,10 @@ const scopeOptions = computed(() => [
 const scope = computed(() => {
   if (!engine.value || !tree.value) return []
   const kinds = new Set<PassiveType>(seededTypes(engine.value, jewel.value))
+  if (walks.value) {
+    // Of your ascendancy only the notables you take count.
+    return path.value ? [...path.value, ...taken.value].filter((id, i, a) => a.indexOf(id) === i && kinds.has(engine.value!.typeFor(jewel.value, id)!) && (engine.value!.typeFor(jewel.value, id) === 5 || path.value!.includes(id))) : []
+  }
   const all = spreads.value ? [...engine.value.types.keys()] : ringOf(socket.value).map(n => n.id)
   return all.filter(id => kinds.has(engine.value!.types.get(id)!) && (whole.value || taken.value.has(id)))
 })
@@ -302,7 +336,7 @@ function short (key: string): string {
   const o = optionOf.value.get(key)
   return o?.name || (o?.lines[0] ?? '').replace(/[+-]?\(?\d[\d.\-)]*%?\s*/g, '').replace(/^(chance to (deal |gain |avoid )?|increased |reduced |to |additional )+/i, '').replace(/^./, c => c.toUpperCase())
 }
-const WHERE: Record<PassiveType, string> = { 1: 'small attribute passives', 2: 'small passives', 3: 'notables', 4: 'keystones' }
+const WHERE: Record<PassiveType, string> = { 1: 'small attribute passives', 2: 'small passives', 3: 'notables', 4: 'keystones', 5: 'one ascendancy notable' }
 function statTip (key: string): ModLine | null {
   const o = optionOf.value.get(key)
   return o ? { head: o.name || item.value, text: o.lines, notes: [`${item.value} puts it on ${o.types.map(t => WHERE[t]).join(', ')}`] } : null
@@ -339,28 +373,29 @@ function onAddLeave (e: FocusEvent) { if (!addBox.value?.contains(e.relatedTarge
 // socket or the stats change. A new number only sorts them again.
 const found = shallowRef<{ asked: string, engine: Timeless, jewel: JewelId, keys: string[], scan: Scan } | null>(null)
 const busy = shallowRef(false)
-const question = computed(() => JSON.stringify([jewel.value, socket.value, wants.value.map(w => w.key), scope.value]))
+const question = computed(() => JSON.stringify([jewel.value, socket.value, wants.value.map(w => w.key), scope.value, ascendancy.value]))
 let asked = 0
 watch([question, engine, () => props.shown], async ([q, e, shown]) => {
   // Hidden: a scan under way stops, and starts again when the window's back.
   const id = ++asked
   if (!shown || !e) return
   if (found.value?.asked === q && found.value.engine === e) { busy.value = false; return }
-  const [j, at, keys, nodes] = JSON.parse(q) as [JewelId, number, string[], number[]]
+  const [j, at, keys, nodes, asc] = JSON.parse(q) as [JewelId, number, string[], number[], string | null]
   // The old list stays, dimmed, only while it's the same jewel and stats.
   if (found.value?.jewel !== j || found.value.keys.join() !== keys.join()) found.value = null
   if (!keys.length || !nodes.length) { found.value = null; busy.value = false; return }
   busy.value = true
-  const got = await scan(e, { jewel: j, socket: at, nodes, keys }, () => id === asked)
+  const got = await scan(e, { jewel: j, socket: at, nodes, keys, ascendancy: asc }, () => id === asked)
   if (id !== asked) return
   busy.value = false
   if (got) { found.value = { asked: q, engine: e, jewel: j, keys, scan: got }; shownRows.value = ROWS; hovered.value = null }
 }, { immediate: true })
 onBeforeUnmount(() => { asked++ })
 
+function keeps (seed: number): boolean { return !taken.value.has(pickedBy(seed) ?? 0) }
 const NOTHING: Ranked = { seeds: [], mine: null }
 const ranked = computed(() => found.value && found.value.jewel === jewel.value && found.value.keys.join() === wants.value.map(w => w.key).join()
-  ? rank(jewel.value, found.value.scan, wants.value, worn.value)
+  ? rank(jewel.value, found.value.scan, wants.value, worn.value, walks.value && state.keepAsc ? keeps : undefined)
   : NOTHING)
 const shownRows = shallowRef(ROWS)
 const rows = computed(() => ranked.value.seeds.slice(0, shownRows.value))
@@ -393,22 +428,26 @@ const keyRows = computed(() => Math.min(14, 2 * Math.max(1, ...lookable.value.ma
 // What the picture shows: the ring, or everything the seeds listed reach.
 const view = computed(() => {
   const at = tree.value!.get(socket.value) ?? { x: 0, y: 0 }
-  if (!spreads.value) return { x: at.x, y: at.y, reach: RING }
-  const all = [at, ...lookable.value.flatMap(s => s.hits.flatMap(h => tree.value!.get(h.node) ?? []))]
+  if (ringed.value) return { x: at.x, y: at.y, reach: RING }
+  const all = [at, ...walks.value ? path.value?.flatMap(id => tree.value!.get(id) ?? []) ?? [] : lookable.value.flatMap(s => s.hits.flatMap(h => tree.value!.get(h.node) ?? []))]
   const [x0, x1] = [Math.min(...all.map(n => n.x)), Math.max(...all.map(n => n.x))]
   const [y0, y1] = [Math.min(...all.map(n => n.y)), Math.max(...all.map(n => n.y))]
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, reach: Math.max(RING, (x1 - x0) / 2, (y1 - y0) / 2) }
 })
-const reached = computed(() => spreads.value && engine.value && current.value ? new Set(engine.value.spread(socket.value, current.value.seed)) : null)
+const reached = computed(() => walks.value ? new Set([...path.value ?? [], ...current.value ? [pickedBy(current.value.seed) ?? 0] : []]) : spreads.value && engine.value && current.value ? new Set(engine.value.spread(socket.value, current.value.seed)) : null)
 const inRing = computed(() => new Set(ringOf(socket.value).map(n => n.id)))
 function passiveTip (n: TreeNode): ModLine | null {
   if (!n.name) return null
   const seed = current.value?.seed
-  const hit = seed != null && (reached.value ?? inRing.value).has(n.id) ? engine.value?.result(jewel.value, n.id, seed) : null
+  return changeTip(n, seed != null && (reached.value ?? inRing.value).has(n.id) ? seed : null)
+}
+// A passive, and what a seed makes of it when it reaches it.
+function changeTip (n: TreeNode, seed: number | null): ModLine {
+  const hit = seed != null ? engine.value?.result(jewel.value, n.id, seed) : null
   const adds = hit?.adds.flatMap(rolledLines) ?? []
   const notes = [taken.value.has(n.id) && 'Your build takes it']
   // The conqueror sets the keystones in a ring, whatever the seed.
-  if (n.kind === 'key' && !spreads.value && inRing.value.has(n.id)) {
+  if (n.kind === 'key' && ringed.value && inRing.value.has(n.id)) {
     const k = lords.value.find(l => l.id === conqueror.value)?.keystone
     return k
       ? { head: `${n.name} becomes ${k.name}`, text: k.stats, notes }

@@ -8,6 +8,8 @@
 // skills: a passive's replacements. adds: the stats a jewel adds to one.
 // nodes: every passive as [id, type, spread weight, linked ids], the links in
 // the game's own order, since an Abyss jewel's random spread depends on it.
+// asc: each ascendancy as [name, class start, its own start, notables], for
+// Zorath's jewel, whose seed also changes one ascendancy notable.
 // art: the pictures in public/images/timeless, one per passive picture used:
 // each stat's (a row's `icon` is its place in the list), the conquerors'
 // keystones and the passives sockets are named after.
@@ -31,7 +33,7 @@ const statIds = (await game.table('Stats', ['Id'])).map(s => s.Id)
 const versions = await game.table('AlternateTreeVersions', ['Id'])
 
 // The jewels by the game's own name for their tree, so a reordered table can't mix them up.
-const JEWELS = ['Vaal', 'Karui', 'Maraketh', 'Templar', 'Eternal', 'Kalguuran', 'AbyssMurderous', 'AbyssSearching', 'AbyssHypnotic', 'AbyssGhastly']
+const JEWELS = ['Vaal', 'Karui', 'Maraketh', 'Templar', 'Eternal', 'Kalguuran', 'AbyssMurderous', 'AbyssSearching', 'AbyssHypnotic', 'AbyssGhastly', 'AbyssSpecial']
 const jewelOf = new Map(JEWELS.map(id => {
   const v = versions.find(v => v.Id === id)
   if (!v) throw new Error(`No AlternateTreeVersions row called ${id}`)
@@ -120,6 +122,16 @@ const nodes = [...links].filter(([id]) => passives.has(id)).map(([id, to]) => {
 const taken = new Set(nodes.filter(n => n[2]).map(n => n[0]))
 for (const n of nodes) n[3] = n[3].filter(id => taken.has(id))
 
+// The ascendancies. Notables that grant passive points or give a choice are never picked.
+const asc = (await game.table('Ascendancy', ['Name'])).flatMap(a => {
+  const own = [...passives.values()].filter(p => p.AscendancyKey === a._index && links.has(p.PassiveSkillGraphId))
+  const start = own.find(p => p.IsAscendancyStartingNode)?.PassiveSkillGraphId
+  const from = start && links.get(start).find(id => passives.get(id)?.Characters?.length)
+  if (!from) return []
+  const pickable = p => p.IsNotable && !p.SkillPointsGranted && !p.IsMultipleChoice && !p.IsMultipleChoiceOption && !p.IsProxyPassive && !p.IsJewelSocket && !p.IsJustIcon && p.MasteryGroup == null && !p.IsAscendancyStartingNode
+  return [[a.Name, from, start, own.filter(pickable).map(p => p.PassiveSkillGraphId)]]
+})
+
 // ---- pictures ----
 // A stat wears the picture of the tree's own passives with it: the one most of
 // them have, small passives with nothing else first.
@@ -190,6 +202,6 @@ for (const [name, dds] of files) {
   writeFileSync(join(ART, `${name}.png`), encodePng(resize(bcFormat(b) ? decodeBcDds(b) : decodeDds(b), ART_PX, ART_PX)))
 }
 
-writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, art, keystones, skills, adds, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
+writeFileSync(join(TREE, 'timeless.json'), JSON.stringify({ patch: game.version, stats, art, keystones, skills, adds, asc, nodes: nodes.filter(n => n[2] || n[1]) }) + '\n')
 console.log(`${skills.length} replacements, ${adds.length} additions, ${nodes.length} passives (patch ${game.version})`)
 console.log(`${art.length} pictures; no picture: ${[...new Set(plain)].join(', ') || 'none'}`)

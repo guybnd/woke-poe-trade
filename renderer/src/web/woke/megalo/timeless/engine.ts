@@ -4,10 +4,11 @@
 // which passives it reaches. PoE 1 only. Data: scripts/build-timeless-data.mjs.
 // No app imports: the tests load it alone.
 
-export type JewelId = 'vaal' | 'karui' | 'maraketh' | 'templar' | 'eternal' | 'kalguur' | 'tecrod' | 'ulaman' | 'kurgal' | 'amanamu'
+export type JewelId = 'vaal' | 'karui' | 'maraketh' | 'templar' | 'eternal' | 'kalguur' | 'tecrod' | 'ulaman' | 'kurgal' | 'amanamu' | 'zorath'
 
-// 1 a small attribute passive, 2 a small one, 3 a notable, 4 a keystone.
-export type PassiveType = 1 | 2 | 3 | 4
+// 1 a small attribute passive, 2 a small one, 3 a notable, 4 a keystone,
+// 5 an ascendancy notable, which only Zorath's jewel changes.
+export type PassiveType = 1 | 2 | 3 | 4 | 5
 
 export interface TimelessRow {
   id: string
@@ -34,6 +35,8 @@ export interface TimelessFile {
   keystones?: Record<string, number>
   skills: TimelessRow[]
   adds: TimelessRow[]
+  // [name, class start, its own start, the notables a seed can pick]
+  asc?: Array<[string, number, number, number[]]>
   // [id, type (0: a jewel leaves it alone), spread weight, linked ids]
   nodes: Array<[number, number, number, number[]]>
 }
@@ -53,6 +56,9 @@ interface JewelRule {
   notable: number
   // Reaches passives by its seed, not by its ring.
   spreads?: true
+  // Changes the passives between its socket and your class's start, and one
+  // notable of your ascendancy.
+  path?: true
 }
 
 const old = [true, true] as [boolean, boolean]
@@ -67,7 +73,8 @@ export const JEWELS: Record<JewelId, JewelRule> = {
   tecrod: { n: 7, item: 'Festering Vengeance', base: 'Murderous Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, spreads: true },
   ulaman: { n: 8, item: 'Extinguishing Grasp', base: 'Searching Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, spreads: true },
   kurgal: { n: 9, item: 'Baleful Dominion', base: 'Hypnotic Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, spreads: true },
-  amanamu: { n: 10, item: 'Destructive Aspiration', base: 'Ghastly Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, spreads: true }
+  amanamu: { n: 10, item: 'Destructive Aspiration', base: 'Ghastly Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, spreads: true },
+  zorath: { n: 11, item: 'Reclaimed Malevolence', base: 'Assembled Eye Jewel', min: 100, max: 8000, step: 1, small: old, notable: 0, path: true }
 }
 export const JEWEL_IDS = Object.keys(JEWELS) as JewelId[]
 
@@ -116,6 +123,17 @@ function start (a: number, b: number) {
   for (let r = 0; r < 8; r++) step()
 }
 
+// Started from one number, as the ascendancy pick is.
+function startOne (seed: number) {
+  mix[0] = seed; mix[1] = 0x8F7011EE; mix[2] = 0xFC78FF1F; mix[3] = 0x3793FDFF
+  for (let i = 1; i < 8; i++) {
+    const x = mix[(i - 1) & 3]
+    mix[i & 3] ^= i + Math.imul(0x6C078965, x ^ (x >>> 30))
+  }
+  s0 = mix[0]; s1 = mix[1]; s2 = mix[2]; s3 = mix[3]
+  for (let r = 0; r < 8; r++) step()
+}
+
 function next32 (): number {
   step()
   const b = (s0 + (s2 >>> 8)) | 0
@@ -158,6 +176,9 @@ export class Timeless {
   private readonly links = new Map<number, number[]>()
   private readonly weight = new Map<number, number>()
   readonly types = new Map<number, PassiveType>()
+  private readonly ascendancies = new Map<string, { classStart: number, start: number, notables: Set<number> }>()
+  // Which ascendancy a passive belongs to.
+  private readonly ascOf = new Map<number, string>()
   readonly file: TimelessFile
 
   constructor (file: TimelessFile) {
@@ -166,6 +187,15 @@ export class Timeless {
       this.links.set(id, to)
       this.weight.set(id, weight)
       if (type) this.types.set(id, type as PassiveType)
+    }
+    for (const [name, classStart, start, notables] of file.asc ?? []) {
+      this.ascendancies.set(name, { classStart, start, notables: new Set(notables) })
+      const next = [start]
+      for (const id of next) {
+        if (this.ascOf.has(id)) continue
+        this.ascOf.set(id, name)
+        next.push(...this.links.get(id) ?? [])
+      }
     }
   }
 
@@ -181,13 +211,67 @@ export class Timeless {
     return p
   }
 
+  typeFor (jewel: JewelId, node: number): PassiveType | undefined {
+    if (JEWELS[jewel].path && this.ascendancies.get(this.ascOf.get(node) ?? '')?.notables.has(node)) return 5
+    return this.types.get(node)
+  }
+
+  // The ascendancy these passives are in.
+  ascendancy (taken: Iterable<number>): string | null {
+    for (const id of taken) { const name = this.ascOf.get(id); if (name) return name }
+    return null
+  }
+
+  // The passives on the shortest way from a socket to the class's start,
+  // through the ones taken, both ends left out. Null when they don't connect.
+  // `starts`: each class start, with the passives beside it.
+  path (socket: number, taken: ReadonlySet<number>, starts: ReadonlyMap<number, ReadonlySet<number>>): number[] | null {
+    if (!taken.has(socket)) return null
+    const name = this.ascendancy(taken)
+    const own = [...starts.keys()].filter(id => taken.has(id))
+    const ends = name ? [this.ascendancies.get(name)!.classStart] : own.length ? own : [...starts.keys()]
+    const from = new Map<number, number>([[socket, 0]])
+    for (const id of from.keys()) {
+      if (ends.some(e => starts.get(e)?.has(id))) {
+        const way: number[] = []
+        for (let at = id; at !== socket; at = from.get(at)!) way.push(at)
+        return way
+      }
+      for (const n of this.links.get(id) ?? []) if (taken.has(n) && !from.has(n) && !this.ascOf.has(n)) from.set(n, id)
+    }
+    return null
+  }
+
+  // The ascendancy notable a seed changes: the first one a random walk from
+  // the ascendancy's start comes beside. The class's start is a step too,
+  // with nothing past it (0).
+  ascendancyPick (name: string, seed: number): number | null {
+    const a = this.ascendancies.get(name)
+    if (!a?.notables.size) return null
+    startOne(seed)
+    const next = [0, a.start]
+    const seen = new Set(next)
+    while (next.length) {
+      const [id] = next.splice(next.length > 1 ? below(next.length) : 0, 1)
+      let hit: number | null = null
+      for (const n of this.links.get(id) ?? []) {
+        if (seen.has(n)) continue
+        seen.add(n)
+        next.push(n)
+        if (hit == null && a.notables.has(n)) hit = n
+      }
+      if (hit != null) return hit
+    }
+    return null
+  }
+
   // `seed`: the number on the jewel. Null for a keystone, or a passive no jewel changes.
   result (jewel: JewelId, node: number, seed: number): PassiveResult | null {
-    const type = this.types.get(node)
+    const type = this.typeFor(jewel, node)
     if (!type || type === 4) return null
     const rule = JEWELS[jewel]
     const n = seed / rule.step
-    let replaced = type !== 3 ? rule.small[type - 1] : rule.notable >= 100
+    let replaced = type === 5 || (type !== 3 ? rule.small[type - 1] : rule.notable >= 100)
     if (type === 3 && rule.notable > 0 && rule.notable < 100) {
       start(node, n)
       replaced = below(101) < rule.notable
