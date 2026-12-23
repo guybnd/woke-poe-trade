@@ -6,7 +6,8 @@ import { lineTime } from '../campaign/log-tail'
 import { isFarmedMap, isMapSideArea } from '../shared/map-areas'
 import { isBossArea } from '../shared/boss-areas'
 import { MapRuns, isNewRun, mapKey, rememberRun } from '../shared/map-runs'
-import { RATE_TIME_WHERE } from '../shared/rate-time'
+import { RATE_TIME_WHERE, countedMs } from '../shared/rate-time'
+import type { RateTime } from '../shared/rate-time'
 import { formatDuration } from '../ui/format'
 
 // map: in a map (its side areas too); play: any other area (campaign, boss
@@ -161,6 +162,16 @@ export function timeIn (marks: PlayMarks['marks'], from: number, to: number): Re
   }
   out[s] += to - t
   return out
+}
+
+// The share of a stretch whose time counts (inflation.ts inflationShared).
+// Before the log's first mark is unknown: the known part stands for the whole
+// stretch, so an overnight price move isn't counted in full.
+export function countedShare (marks: PlayMarks['marks'], fromLog: boolean, time: RateTime): (from: number, to: number) => number {
+  return (from, to) => {
+    const a = marks.length ? Math.max(from, marks[0].at) : from
+    return !fromLog || !marks.length || to <= a ? 1 : countedMs(timeIn(marks, a, to), time) / (to - a)
+  }
 }
 
 // A read of the stash: its time and the net gain since the read before

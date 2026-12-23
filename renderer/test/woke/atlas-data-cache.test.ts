@@ -1,6 +1,9 @@
 // The atlas tree data cache: drawn at once, checked again after 6 hours, so a
 // changed export (3.30's preview went from 138 to 150 points) shows up.
+import fs from 'fs'
+import path from 'path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { DEFAULT_ATLAS_DATA_URL } from '@/web/woke/atlas/tree'
 
 vi.mock('@/web/woke/shared/perf', () => ({
   perfTimeAsync: async <T>(_name: string, p: Promise<T>) => await p,
@@ -116,6 +119,101 @@ describe('atlas data cache', () => {
       expect((JSON.parse(localStorage.getItem('woke-atlas-data')!) as { at: number }).at).toBe(at)
     })
   }
+
+  describe('with GGG\'s own address', () => {
+    const SPARE = '/spare-tree/data.json'
+    const spareFile = () => fs.readFileSync(path.join(__dirname, '../../public/spare-tree/data.json'), 'utf8')
+    // Everything but the app's own files fails, like a repository that's gone.
+    function gone () {
+      const calls: string[] = []
+      vi.stubGlobal('fetch', async (u: string) => {
+        calls.push(u)
+        return u === SPARE ? new Response(spareFile()) : new Response('', { status: 404 })
+      })
+      return calls
+    }
+
+    it('the next look at the tree after a pause downloads it again', async () => {
+      let calls = gone()
+      const w = await loadWidget()
+      const { atlasTree, atlasTreeError } = w.useAtlasData('')
+      await settle(() => atlasTree.value != null)
+      const spare = atlasTree.value
+      // Right away it isn't asked for again.
+      w.useAtlasData('')
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(calls).toHaveLength(2)
+      const now = Date.now()
+      const clock = vi.spyOn(Date, 'now')
+      const later = async (minutes: number) => {
+        clock.mockReturnValue(now + minutes * 60_000)
+        const had = calls.length
+        w.useAtlasData('')
+        await settle(() => calls.length > had)
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      // Still offline: the same tree stays up.
+      await later(2)
+      expect(calls).toEqual([DEFAULT_ATLAS_DATA_URL, SPARE, DEFAULT_ATLAS_DATA_URL])
+      expect(atlasTree.value).toBe(spare)
+      // One that can't be drawn doesn't take it down either.
+      calls = respond(JSON.stringify({ nodes: { 1: { name: 'x' } } }))
+      await later(4)
+      expect(atlasTree.value).toBe(spare)
+      expect(atlasTreeError.value).toBe('')
+      calls = respond(JSON.stringify(atlas(151)))
+      await later(6)
+      expect(atlasTree.value?.points).toBe(151)
+      expect(localStorage.getItem('woke-atlas-data')).not.toBeNull()
+      clock.mockRestore()
+    })
+
+    it('a first download that fails shows the tree the app ships, and saves nothing', async () => {
+      const calls = gone()
+      const w = await loadWidget()
+      const { atlasTree, atlasData, atlasDataError } = w.useAtlasData('')
+      await settle(() => atlasTree.value != null)
+      expect(calls).toEqual([DEFAULT_ATLAS_DATA_URL, SPARE])
+      expect(atlasDataError.value).toBe('')
+      expect(atlasTree.value?.points).toBe(150)
+      expect(atlasTree.value?.mechanics).toContain('Breach')
+      expect(atlasData.value!.size).toBeGreaterThan(500)
+      // Its art is the app's own too.
+      const urls = Object.values(atlasTree.value!.art.sprites).map(s => s.url)
+      expect(urls.length).toBe(12)
+      for (const u of urls) expect(fs.existsSync(path.join(__dirname, '../../public', u))).toBe(true)
+      expect(localStorage.getItem('woke-atlas-data')).toBeNull()
+    })
+
+    it('a download that works never touches the spare', async () => {
+      const calls = respond(JSON.stringify(atlas(150)))
+      const w = await loadWidget()
+      const { atlasTree } = w.useAtlasData('')
+      await settle(() => atlasTree.value != null)
+      expect(calls).toEqual([DEFAULT_ATLAS_DATA_URL])
+      expect(atlasTree.value!.nodes.size).toBe(2)
+    })
+
+    it('a cached tree is kept over the spare', async () => {
+      localStorage.setItem('woke-atlas-data', JSON.stringify({ url: DEFAULT_ATLAS_DATA_URL, json: atlas(138), at: Date.now() - 2 * 24 * HOUR }))
+      const calls = gone()
+      const w = await loadWidget()
+      const { atlasTree } = w.useAtlasData('')
+      await settle(() => calls.length > 0)
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(calls).toEqual([DEFAULT_ATLAS_DATA_URL])
+      expect(atlasTree.value?.points).toBe(138)
+    })
+
+    it('an address of your own that fails still says so', async () => {
+      const calls = gone()
+      const w = await loadWidget()
+      const { atlasTree, atlasDataError } = w.useAtlasData(URL_A)
+      await settle(() => atlasDataError.value !== '')
+      expect(calls).toEqual([URL_A])
+      expect(atlasTree.value).toBeNull()
+    })
+  })
 
   // Pick atlstates A: Try again in the tree window re-runs the load.
   it('Try again after a failed download loads the tree', async () => {

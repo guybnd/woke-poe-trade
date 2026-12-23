@@ -3,7 +3,7 @@
     <!-- Summary line, as PoE 1's: total, today, per hour, sold today, priced in tabs. -->
     <section :class="$style.summary">
       <span :class="$style.total" class="w-num" data-poe2-stash-total>{{ amount(nw.ledger.value.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span>
-      <span v-if="today != null" class="w-num" :class="tone(today)" title="Since the last sync before today" data-poe2-today>{{ signed(today) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</span>
+      <span v-if="today != null" class="w-num" :class="tone(today)" title="Items gained and lost since the last sync before today" data-poe2-today>{{ signed(today) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</span>
       <span v-if="rateNow != null" class="w-num" :class="tone(rateNow)" data-poe2-rate>{{ signed(rateNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" />/h <span class="w-dim">{{ rateWindow }}</span></span>
       <button v-if="soldToday.count" type="button" class="w-num" :class="$style.gold" :title="`${soldToday.count} ${soldToday.count === 1 ? 'sale' : 'sales'} today. Click for the Sales view`" @click="emit('view', 'sales')">Sold {{ amount(soldToday.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /> today</button>
       <button v-if="priced.count" type="button" class="w-num" :class="$style.gold" :title="`${priced.count} ${priced.count === 1 ? 'item' : 'items'} with a price note in your public tabs. Click for the Listed view`" data-poe2-priced @click="emit('view', 'listed')"><i class="fas fa-globe" :class="$style.pub" /><template v-if="priced.chaos > 0">Priced {{ amount(priced.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></template><template v-else>{{ priced.count }} priced</template></button>
@@ -13,7 +13,7 @@
 
     <!-- A sync under way (polish pick A): a thin bar under the numbers, or the
          full one while nothing is read yet. -->
-    <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" data-poe2-stash-progress />
+    <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" :note="resume" data-poe2-stash-progress />
 
     <WEmpty v-if="!items.length && !running" icon="fas fa-box-open">
       Nothing read yet
@@ -35,9 +35,11 @@
           <div :class="$style.tiles">
             <div :title="rateTipText"><span :class="$style.caps">Per hour</span><b :class="[$style.bigRate, tone(rateNow)]" class="w-num" data-rate-big><template v-if="rateNow != null">{{ signed(rateNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" />/h</template><template v-else-if="rate.hubOnly">No maps</template><template v-else>—</template></b></div>
             <div><span :class="$style.caps">Maps</span><b class="w-num">{{ rate.maps }}</b></div>
-            <div title="The stash change in this window, from sync to sync"><span :class="$style.caps">Stash</span><b class="w-num" :class="tone(rate.chaos)">{{ signed(toUnit(rate.chaos)) }}</b></div>
+            <div title="Items gained and lost in this window, from sync to sync"><span :class="$style.caps">Stash</span><b class="w-num" :class="tone(rate.chaos)">{{ signed(toUnit(rate.chaos)) }}</b></div>
             <div><span :class="$style.caps">Played</span><b class="w-num">{{ span(rate.playMs) }}</b></div>
           </div>
+          <!-- Price changes on what you had, apart from Per hour (pick A, 2026-12-23). -->
+          <div v-if="movedNow != null" :class="$style.moved" :title="movedTip" data-poe2-rate-moves><span>Price moves</span><span class="w-num" :class="tone(movedNow)">{{ signed(movedNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span></div>
           <template v-if="splitTotal > 0">
             <!-- The labels sit inside the colours when they fit (split-fit.ts), as in PoE 1. -->
             <div ref="splitEl" :class="$style.split" data-time-split><span v-for="x in splitParts" :key="x.id" :class="$style[x.id]" :style="{ flexGrow: x.ms }" :title="`${x.label}: ${span(x.ms)}`" :data-split-part="x.id"><span v-if="splitText[x.id]" :class="$style.segText" class="w-num">{{ splitText[x.id] }}</span></span></div>
@@ -49,7 +51,7 @@
       <!-- Since last sync | Sold + Where it is | Price moves (PoE 1's columns). -->
       <section :class="$style.cols">
         <div data-poe2-since>
-          <div :class="$style.sideHead"><span :class="$style.caps">Since last sync</span><b v-if="nw.since.value" class="w-num" :class="tone(nw.since.value.chaos)">{{ signed(toUnit(nw.since.value.chaos)) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
+          <div :class="$style.sideHead"><span :class="$style.caps">Since last sync</span><b v-if="nw.since.value?.chaos != null" class="w-num" data-poe2-since-total :class="tone(nw.since.value.chaos)">{{ signed(toUnit(nw.since.value.chaos)) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
           <template v-if="nw.since.value?.changes.length">
             <div v-for="c in nw.since.value.changes.slice(0, 8)" :key="c.key" :class="$style.line" data-poe2-change>
               <img v-if="c.icon" :src="c.icon" alt="" :class="$style.icon"><span v-else :class="$style.icon" />
@@ -57,7 +59,7 @@
               <span class="w-num" :class="tone(c.chaos)">{{ c.chaos ? signed(toUnit(c.chaos)) : '—' }}</span>
             </div>
           </template>
-          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : 'Shows from the second sync on.' }}</div>
+          <div v-else class="w-dim text-xs">{{ nw.since.value ? 'Nothing changed.' : nw.points.value.length > 1 ? 'Shows once two syncs in a row cover the same items.' : 'Shows from the second sync on.' }}</div>
         </div>
         <div>
           <div v-if="recentSales.length" data-poe2-sold>
@@ -146,13 +148,14 @@ import HideChip from './HideChip.vue'
 import ItemTable from './ItemTable.vue'
 import LedgerChart from './LedgerChart.vue'
 import { inRange, saleName, totals } from './sales'
+import { useSaleLines } from './sale-lines'
 import { saleTip } from './sale-tip'
 import { rates as saleRates, sales, saleUnit } from './sales-store'
 import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelling } from './ledger'
 import { RATE_WINDOWS, rateTip, span } from './play-time'
 import { splitLabels, useWidth } from './split-fit'
 import type { RateWindow } from './play-time'
-import { excludedLine, restLine, syncLine } from './poe2-stash'
+import { excludedLine, restLine, resumeLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { loadPoe2Exclusions, poe2ExclusionLabels, poe2Stash } from './poe2-stash-store'
 import { kindOf, lineKey } from './poe2-ledger'
@@ -169,6 +172,15 @@ const SELL_RULE = 'held 1 div or more, down today and over the week on poe.ninja
 const items = computed(() => poe2Stash.value?.items ?? [])
 const running = computed(() => poe2Stash.value?.running === true)
 const progress = computed(() => poe2Stash.value ? syncLine(poe2Stash.value) : '')
+// Paused for its share of the allowance: a countdown, ticking only then.
+const second = shallowRef(Date.now())
+watch(() => running.value ? poe2Stash.value?.resumeAt ?? null : null, (at, _, onCleanup) => {
+  if (at == null) return
+  second.value = Date.now()
+  const timer = setInterval(() => { second.value = Date.now() }, 1000)
+  onCleanup(() => clearInterval(timer))
+}, { immediate: true })
+const resume = computed(() => poe2Stash.value ? resumeLine(poe2Stash.value, second.value) : '')
 const rest = computed(() => poe2Stash.value && !running.value ? restLine(poe2Stash.value) : '')
 const unseen = computed(() => running.value ? 0 : poe2Stash.value?.unseen ?? 0)
 const excludedNote = computed(() => excludedLine(poe2Stash.value?.excluded, poe2ExclusionLabels.value))
@@ -210,11 +222,12 @@ const ownTip = (l: ValuedLine): ItemTipRef | null => { const i = firstOf(l.key);
 const startToday = computed(() => { const d = new Date(Math.max(nowMinute.value, Date.now())); d.setHours(0, 0, 0, 0); return d.getTime() })
 // Since the last sync before today (or today's first, on a first day).
 const today = computed(() => {
-  const pts = props.nw.points.value
-  const before = [...pts].reverse().find(p => p.at < startToday.value) ?? pts.find(p => p.at >= startToday.value)
-  return before ? toUnit(props.nw.ledger.value.chaos - before.chaos) : null
+  const gain = props.nw.gainSince(startToday.value)
+  return gain == null ? null : toUnit(gain)
 })
-const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())), saleRates.value))
+// Sales you left out stay out, as on the dock card and in the Sales view.
+const { isOut } = useSaleLines()
+const soldToday = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), saleRates.value))
 // Items with a price note (the Listed view), at poe.ninja's price.
 const priced = computed(() => {
   const lines = new Map(props.nw.ledger.value.lines.map(l => [l.key, l]))
@@ -238,6 +251,13 @@ const rate = computed(() => props.nw.rates.value[rateWindow.value])
 const rateNow = computed(() => rate.value.perHour == null ? null : toUnit(rate.value.perHour))
 const rateTipText = computed(() => rateTip(rateWindow.value, rate.value, props.nw.rates.value.fromLog, c => `${amount(c)} ${unitWord.value}`, props.nw.rates.value.withHub, props.nw.rates.value.withOff) +
   '\nPoE 2 reads your stash at each sync (at most hourly), so the rate moves when a sync lands.')
+// Price moves in the same window; none worth showing: no row.
+const movedNow = computed(() => {
+  const chaos = props.nw.movesIn(props.divine ? 'div' : exaltChaos.value ? 'ex' : 'chaos')[rateWindow.value].chaos
+  const d = toUnit(chaos)
+  return Math.abs(d) >= 0.01 ? d : null
+})
+const movedTip = computed(() => `Price changes on items you already had${props.divine ? ', against divines' : ''}. Not part of Per hour, Today or Since last sync`)
 const splitParts = computed(() => {
   const r = rate.value
   return [
@@ -312,6 +332,7 @@ function clearFilters () {
 .tiles > div { display: flex; flex-direction: column; justify-content: space-between; gap: 1px; min-width: 0; }
 .tiles > div > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tiles b { font-weight: 500; }
+.moved { display: flex; justify-content: space-between; gap: var(--w-s2); font-size: var(--w-fs-sm); color: var(--w-dim); }
 .bigRate { display: block; white-space: nowrap; font-size: calc(18px * var(--w-text-scale, 1)); font-weight: 500; line-height: 1.15; }
 .split { display: flex; height: 17px; border: 1px solid var(--w-line); border-radius: 2px; overflow: hidden; }
 .split > span { flex-basis: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }

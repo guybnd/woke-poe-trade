@@ -3,64 +3,52 @@
        prices just the base) and maps show nothing. -->
   <template v-if="!exact || !trend?.change" />
   <!-- Folded: poe.ninja's mark on the name line, icon only (WOKEPOET-933, pick N1): the price and
-       change in its hover, a click opens the card. It holds its place while the price "loads". -->
-  <ninja-mark-button v-else-if="inline" :class="{ invisible: !slowdown.isReady.value }" :on="ninjaCardOpen"
+       change in its hover, a click opens the card. -->
+  <ninja-mark-button v-else-if="inline" :on="ninjaCardOpen"
     :title="chipTitle" data-testid="price-trend-mark" @click="ninjaCardOpen = !ninjaCardOpen" />
   <div v-else :class="$style.card">
-    <!-- Loading: grey bars in the card's final shape (the head's price and link, then the
-         chart), so the mods below never move when the price lands (pick A, 2026-12-20). -->
-    <template v-if="!slowdown.isReady.value">
-      <div :class="$style.head" data-testid="price-trend-skel" aria-busy="true"
-        :aria-label="loadingText" :title="loadingText">
-        <span class="w-pc-skel" :class="$style.skelPrice" />
-        <span class="flex-1" />
-        <span class="w-pc-skel" :class="$style.skelLink" />
-      </div>
-      <div :class="$style.chart"><span class="w-pc-skel" :class="$style.skelChart" /></div>
-    </template>
-    <template v-else>
-      <div :class="$style.head">
-        <span :class="$style.value">
-          <span>{{ priceText }}</span>
-          <img :class="$style.coin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
-        </span>
-        <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
-        <span class="w-dim">{{ t(':graph_7d') }}</span>
-        <span class="flex-1" />
-        <a :class="$style.ninjaLink" :href="trend.url" target="_blank">Open on poe.ninja ↗</a>
-        <button type="button" class="w-icon-btn" title="Fold into the title bar" @click="ninjaCardOpen = false">
-          <i class="fas fa-chevron-up text-xs" />
-        </button>
-      </div>
-      <div :class="$style.chart">
-        <vue-apexcharts
-          type="area"
-          height="100%"
-          :options="{
-            // Hiding the window starts a delayed redraw, and if a new check removed the
-            // chart by then, it has nothing to measure and writes NaN into the svg.
-            chart: { sparkline: { enabled: true }, animations: { enabled: false }, redrawOnParentResize: false, redrawOnWindowResize: false },
-            stroke: { curve: 'smooth', width: 1.5, colors: ['#7fb2e5'] },
-            fill: { colors: ['#7fb2e5'], type: 'solid', opacity: 0.12 },
-            tooltip: { enabled: false },
-            plotOptions: { area: { fillTo: 'end' } },
-            yaxis: {
-              show: false,
-              min: trend.change.graph.drawMin,
-              max: trend.change.graph.drawMax
-            }
-          }"
-          :series="[{
-            data: trend.change.graph.points
-          }]"
-        />
-      </div>
-    </template>
+    <div :class="$style.head">
+      <span :class="$style.value">
+        <span>{{ priceText }}</span>
+        <img :class="$style.coin" :src="priceCoin(trend.price.currency)" :alt="trend.price.currency">
+      </span>
+      <span v-if="weekChange != null" :class="weekChange >= 0 ? 'w-up' : 'w-down'">{{ weekChange >= 0 ? '▲' : '▼' }}{{ Math.abs(weekChange) }}%</span>
+      <span class="w-dim">{{ t(':graph_7d') }}</span>
+      <span class="flex-1" />
+      <a :class="$style.ninjaLink" :href="trend.url" target="_blank">Open on poe.ninja ↗</a>
+      <button type="button" class="w-icon-btn" title="Fold into the title bar" @click="ninjaCardOpen = false">
+        <i class="fas fa-chevron-up text-xs" />
+      </button>
+    </div>
+    <div :class="$style.chart">
+      <vue-apexcharts
+        type="area"
+        height="100%"
+        :options="{
+          // Hiding the window starts a delayed redraw, and if a new check removed the
+          // chart by then, it has nothing to measure and writes NaN into the svg.
+          chart: { sparkline: { enabled: true }, animations: { enabled: false }, redrawOnParentResize: false, redrawOnWindowResize: false },
+          stroke: { curve: 'smooth', width: 1.5, colors: ['#7fb2e5'] },
+          fill: { colors: ['#7fb2e5'], type: 'solid', opacity: 0.12 },
+          tooltip: { enabled: false },
+          plotOptions: { area: { fillTo: 'end' } },
+          yaxis: {
+            show: false,
+            min: trend.change.graph.drawMin,
+            max: trend.change.graph.drawMax
+          }
+        }"
+        :series="[{
+          data: trend.change.graph.points
+        }]"
+      />
+    </div>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent, PropType, computed, watch } from 'vue'
+import { defineComponent, PropType, computed } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { priceCoin } from '@/web/woke/ui/coins'
 import { useI18nNs } from '@/web/i18n'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
@@ -68,18 +56,13 @@ import { isValuableBasetype, getDetailsId } from './getDetailsId'
 // woke: apexcharts is a quarter of the startup bundle (550 KB) and only draws
 // this sparkline, so it loads separately; app/prefetch.ts fetches it once the
 // overlay is idle after startup, before the first price check needs it.
-const VueApexcharts = defineAsyncComponent(() => import('vue3-apexcharts'))
+const VueApexcharts = lazyPart(() => import('vue3-apexcharts'))
 import { ParsedItem } from '@/parser'
-import { artificialSlowdown } from '../trade/artificial-slowdown'
 import { ItemFilters } from '../filters/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
 import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import NinjaMarkButton from '@/web/woke/price-insight/NinjaMarkButton.vue'
 import { ItemCategory } from '@/parser'
-// The listings' grey loading bar (.w-pc-skel).
-import '@/web/woke/price-insight/price-table.css'
-
-const slowdown = artificialSlowdown(800)
 
 export default defineComponent({
   components: {
@@ -104,10 +87,6 @@ export default defineComponent({
   setup (props) {
     const { t } = useI18nNs('trade_result')
     const { findPriceByQuery, autoCurrency, exaltRate } = usePoeninja()
-
-    watch(() => props.item, (item) => {
-      slowdown.reset(item)
-    }, { immediate: true })
 
     const { selectedId } = useLeagues()
 
@@ -153,7 +132,6 @@ export default defineComponent({
       trend,
       priceText,
       // The old loading line's words, kept for the hover and screen readers.
-      loadingText: computed(() => t('trade_result.getting_price', [t(':getting_price_from')])),
       // The mark's hover: poe.ninja's price and its week, said once.
       chipTitle: computed(() => {
         const t = trend.value
@@ -179,7 +157,6 @@ export default defineComponent({
           item.info.refName !== 'Mercenary Warrant' // need vertical space
         )
       }),
-      slowdown,
       ninjaCardOpen
     }
   }
@@ -237,10 +214,6 @@ function deltaFromGraph (graphPoints: Array<number | null>) {
 .value { display: inline-flex; align-items: center; gap: 4px; font-size: calc(16px * var(--w-text-scale, 1)); font-weight: 600; color: var(--w-fg); }
 .coin { width: calc(16px * var(--w-text-scale, 1)); height: calc(16px * var(--w-text-scale, 1)); object-fit: contain; }
 .chart { height: 48px; }
-/* Loading bars: where the price and the poe.ninja link sit, then the chart's full height. */
-.head > .skelPrice { width: 5.5rem; height: calc(14px * var(--w-text-scale, 1)); }
-.skelLink { width: 7rem; }
-.chart > .skelChart { height: 100%; }
 .ninjaLink { color: var(--w-ninja); }
 .ninjaLink:hover { text-decoration: underline; }
 </style>

@@ -63,17 +63,23 @@ for (const game of ['poe1', 'poe2'] as const) {
     // title bar used to show a tenth of a second before the body.
     overlay.appDefaults = true
     await overlay.page.addInitScript(FRAMES)
-    if (game === 'poe2') {
-      await routePoe2(overlay)
-      await overlay.boot({ game: 'poe2', patch: poe2League })
-    } else {
-      await overlay.boot()
+    if (game === 'poe2') await routePoe2(overlay)
+    for (let tries = 1; ; tries++) {
+      if (game === 'poe2') await overlay.boot({ game: 'poe2', patch: poe2League })
+      else await overlay.boot()
+      await overlay.priceCheckReady()
+      const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
+      // eslint-disable-next-line no-console
+      if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
+      // A window not ready 420 ms after the key shows as it is by then, on
+      // purpose (one-piece.ts). A busy runner gets there: start afresh. Only
+      // for a bare first frame; every other fault fails at once.
+      const ready = frames.find(f => f.h > 80)?.t ?? Infinity
+      const first = frames.find(f => f.o > 0.05)
+      if (first && first.h <= 80 && ready > 420 && tries < 4) continue
+      expectOnePiece(frames)
+      break
     }
-    await overlay.page.waitForTimeout(1500)
-    const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
-    // eslint-disable-next-line no-console
-    if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
-    expectOnePiece(frames)
     await expect(overlay.page.locator('#price-window')).toBeVisible()
 
     // Mouse away: it fades shut instead of popping.

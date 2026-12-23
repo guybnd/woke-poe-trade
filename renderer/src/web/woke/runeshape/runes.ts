@@ -6,7 +6,7 @@
 import runeData from './data/runes.json'
 import seedData from './data/seed.json'
 import { compact, editDistance, normalizeWords } from './text'
-import { dataFileUrl, onSharedDataChange } from '../app/live-data'
+import { liveJson } from '../app/live-json'
 
 export interface RuneDef {
   id: string
@@ -57,16 +57,13 @@ export function setCombinations (table: CombinationTable | null): void {
   }
 }
 
-let loading: Promise<void> | undefined
-onSharedDataChange(() => { if (loading) { loading = undefined; loadCombinations().catch(() => {}) } })
-export function loadCombinations (): Promise<void> {
-  loading ??= fetch(dataFileUrl('runeshape-combinations.json'))
-    .then(async r => {
-      if (!r.ok) throw new Error(`runeshape-combinations.json: HTTP ${r.status}`)
-      setCombinations(await r.json() as CombinationTable)
-    })
-    .catch(() => { loading = undefined })
-  return loading
+const file = liveJson<CombinationTable>('runeshape-combinations.json', undefined, {
+  orNull: true,
+  use: setCombinations,
+  changed: was => { if (was) loadCombinations().catch(() => {}) }
+})
+export async function loadCombinations (): Promise<void> {
+  await file.load()
 }
 
 // "10x Divine Orb", "Uncut Skill Gem (Level 19)", "Divine Orb x10".

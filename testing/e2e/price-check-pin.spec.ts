@@ -4,6 +4,7 @@
 // PoE 1 with a divine's exchange window, PoE 2 with a real rare ring.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
+import { siteDir } from './site-snap'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
@@ -41,7 +42,11 @@ for (const game of ['poe1', 'poe2'] as const) {
     fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::hide-exclusive-widget', payload: undefined })
     await expect(panel).toBeVisible()
     await expect.poll(() => opacity(page)).toBe('0.45')
+    // The website's picture is over the game, or legible on the tests' black.
+    if (siteDir && game === 'poe1') await overlay.showScreen('screens/map-real-01.png')
+    if (siteDir) await page.locator('[data-price-pinned]').evaluate(el => { (el as HTMLElement).style.opacity = '0.8' })
     await overlay.snap(`${game} pinned price check, see-through`)
+    if (siteDir) return
     // Back in the overlay: solid.
     fakeApp.sendToOverlay(overlayFocus)
     await expect.poll(() => opacity(page)).toBe('1')

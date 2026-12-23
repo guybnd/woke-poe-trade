@@ -11,7 +11,7 @@
 // `overlay` is the overlay page in Chromium, booted with a given config.
 import { ALL_NEWS as NEWS } from './news-all'
 import { test as base, expect } from '@playwright/test'
-import type { Page, TestInfo } from '@playwright/test'
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -21,11 +21,12 @@ import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
+import { saveSiteSnap, siteDir, siteWorld } from './site-snap'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 export const FIXTURES = path.resolve(here, '../fixtures')
-// APT's OCR files (opencv + tesseract): `npm run get:ocr`.
+// The app's OCR files (opencv + tesseract): `npm run get:ocr`.
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(here, '../.cache/cv-ocr')
 export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
 const require = createRequire(import.meta.url)
@@ -110,13 +111,14 @@ export class Overlay {
   config: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
   // The website's shots set this: the price check keeps the app's default layout
   // (Tooltip lines) instead of the Rows layout the other specs check.
-  appDefaults = false
+  appDefaults = !!process.env.WOKE_APP_DEFAULTS
   // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
   // can end with no requestfailed, and would hold every later price check for 15 s.
   private ninjaInFlight = new Set<unknown>()
   private ninjaDoneAt = 0
   // No price check yet since this boot (see copyItem).
   private firstCheck = true
+  private slowCpu?: CDPSession
 
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
     page.on('pageerror', (e) => {
@@ -125,7 +127,7 @@ export class Overlay {
     })
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.errors.push(m.text()) })
     // poe.ninja downloads in flight (see copyItem).
-    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && url.includes('/dense/overviews')
+    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && /\/dense\/overviews|\/poe2\/.+\/overview/.test(url)
     page.on('request', (r) => { if (isNinja(r.url())) this.ninjaInFlight.add(r) })
     const done = (r: { url: () => string }) => {
       if (!isNinja(r.url())) return
@@ -227,6 +229,13 @@ export class Overlay {
   // and waits until it has connected and sent its hotkeys to the app.
   async boot (opts: BootOptions = {}) {
     await this.auditReady
+    // WOKE_TEST_CPU=6 runs the page six times slower, to look for tests that
+    // only fail on a busy machine.
+    const slow = Number(process.env.WOKE_TEST_CPU)
+    if (slow > 1) {
+      this.slowCpu ??= await this.page.context().newCDPSession(this.page)
+      await this.slowCpu.send('Emulation.setCPUThrottlingRate', { rate: slow })
+    }
     // WOKE_UI_ART=poe1|poe2|simple runs a test in that UI style, to look over each.
     const art = process.env.WOKE_UI_ART
     if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
@@ -264,6 +273,8 @@ export class Overlay {
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
     if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
     opts.patch?.(config)
+    // The website's pictures: real PoE 2 prices, a search window that fits a card.
+    await siteWorld(this.page, opts.game ?? 'poe1', config)
     // Leave the page that's open (the default config capture, or an earlier
     // boot) first: it can still save its own settings on the way out, which
     // would land over the config written here.
@@ -281,6 +292,7 @@ export class Overlay {
     this.app.clearReceived()
     this.app.game.resetInputLog()
     this.firstCheck = true
+    this.ninjaDoneAt = 0
     // The fake app lives for the whole worker, so the mouse is wherever the
     // last test left it, over whatever item it hovered. A dock icon that
     // appears under it opens its card, which then covers what this test clicks
@@ -384,9 +396,14 @@ export class Overlay {
     // and waiting for it would spoil "the key again on the same item".
     if (this.firstCheck && /\bD$/.test(hotkey)) {
       this.firstCheck = false
+      // On a slow page it may not even have started. Bounded: some specs' boots
+      // never ask poe.ninja.
+      for (let waited = 0; waited < 3000 && !this.ninjaDoneAt && !this.ninjaInFlight.size; waited += 50) await this.page.waitForTimeout(50)
       for (let waited = 0; waited < 15_000 && this.ninjaInFlight.size > 0; waited += 50) await this.page.waitForTimeout(50)
       const sinceDone = Date.now() - this.ninjaDoneAt
       if (sinceDone < 300) await this.page.waitForTimeout(300 - sinceDone)
+      // And until the page has a moment free, so a slow one has read it.
+      await this.page.evaluate(() => new Promise<void>(resolve => { requestIdleCallback(() => resolve(), { timeout: 3000 }) }))
     }
     await this.pressHotkey(hotkey)
   }
@@ -415,6 +432,12 @@ export class Overlay {
     }, `/__fake/screen.png?${Date.now()}`)
   }
 
+  // Until the price check has readied itself after launch: its hidden samples
+  // have drawn (price-check/warm-check.ts) and are taken down again.
+  async priceCheckReady () {
+    await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
+  }
+
   // Waits for the short UI motions (rows falling in, a tab page sliding) to
   // end, before a test measures where something is. Endless ones don't count.
   async motionDone () {
@@ -426,6 +449,12 @@ export class Overlay {
 
   // Full-window screenshot, attached to the test report.
   async snap (name: string) {
+    // WOKE_SITE_SHOTS=some/folder: the website's pictures (site-snap.ts).
+    if (siteDir) {
+      // Its prices first: many specs don't wait for them.
+      for (let waited = 0; waited < 25_000 && (this.ninjaInFlight.size > 0 || Date.now() - this.ninjaDoneAt < 1500); waited += 100) await this.page.waitForTimeout(100)
+      await saveSiteSnap(this.page, path.basename(this.testInfo.file, '.spec.ts'), name)
+    }
     const body = await this.page.screenshot()
     await this.testInfo.attach(name, { body, contentType: 'image/png' })
     // WOKE_SNAP_DIR=some/folder keeps every snapshot as a file, to look over.
@@ -510,6 +539,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    // The fake app lives for the whole worker: poe.ninja prices an earlier test
+    // routed would be this one's until its own are in (the essence outlines
+    // flake). Here, not in boot(): a test may write its own prices before it.
+    await fakeApp.clearMarket()
     const overlay = new Overlay(page, fakeApp, testInfo)
     await use(overlay)
     const unmocked = fakeApp.unmockedRequests()
@@ -541,5 +574,19 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     await fakeApp.signOut()
   }
 })
+
+// Presses a price check's Search without moving the mouse. The mouse coming
+// onto the Search row from the filters searches at once (hover to search), so
+// on a busy machine the results replaced the button mid-click and the click
+// then waited 45 s for it. cluster-type.spec.ts (PoE 1) and
+// poe2-price-check.spec.ts (PoE 2) click it for real, the mouse moved away first.
+export const pressSearch = (scope: Locator) => pressButton(scope.getByRole('button', { name: 'Search', exact: true }))
+
+// The same for a button already found.
+export async function pressButton (button: Locator) {
+  await expect(button).toBeVisible()
+  await expect(button).toBeEnabled()
+  await button.dispatchEvent('click')
+}
 
 export { expect }

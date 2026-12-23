@@ -305,7 +305,9 @@ describe('PoE 2 bones and the Well of Souls', () => {
   it('each kind of rare takes its own bone (Jawbone weapons, Rib armour); a full one has a mod replaced', () => {
     Data.useGameData('poe2')
     for (const rel of ['poe2/HighDamageRareItem.txt', 'poe2/RareFlail.txt', 'poe2/ArmourHighValueRareItem.txt', 'poe2/RareBuckler.txt', 'poe2/RareFocus.txt']) {
-      const { item, pool } = read('poe2', poe2File, rel)
+      const { item: copied, pool } = read('poe2', poe2File, rel)
+      // Two of these copies have a desecrated mod, which bars another bone: plain mods here.
+      const item = { ...copied, mods: copied.mods.map(m => ({ ...m, desecrated: false })) }
       const b = POE2_ACTIONS.find(a => a.op === 'desecrate' && a.name.startsWith('Preserved') && a.classes!.test(item.itemClass))!
       const o = outcomeOf(item, pool, b)
       expect(o.ok, `${rel}: ${o.why}`).toBe(true)
@@ -523,5 +525,17 @@ describe('Defences and the Divine Orb', () => {
     const totals = lineTotals(allLines(p2.ring))
     expect(totals.find(t => t.key === 'res')!.value).toBeGreaterThan(0)
     expect(totals.find(t => t.key === 'life')!.value).toBeGreaterThan(0)
+  })
+})
+
+describe('Orb of Scouring', () => {
+  it("PoE 1: the rare's own name goes with its mods", () => {
+    const { item, pool } = p1.body
+    expect(item.name).not.toBe(item.base)
+    const r = press(item, pool, act(POE1_ACTIONS, 'scour'), [], seeded(1), { game: 'poe1' })!
+    expect(r.item).toMatchObject({ rarity: 'normal', name: item.base, mods: [] })
+  })
+  it('PoE 2 has none', () => {
+    expect(POE2_ACTIONS.some(a => a.op === 'clear')).toBe(false)
   })
 })

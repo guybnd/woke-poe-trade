@@ -9,7 +9,7 @@ starts. This guide is for setting them up by hand when that download fails.
 
 ### OCR Setup ###
 
-1. Download a 6MB archive with OCR files from [here](https://github.com/SnosMe/awakened-poe-trade/releases/download/v3.20.10007/cv-ocr.zip).
+1. Download a 6MB archive with OCR files from [here](https://guybnd.github.io/woke-poe-trade/cv-ocr.zip).
 
 2. Open the folder with the configuration file: paste
    `%APPDATA%\woke-poe-trade\apt-data` into the Explorer address bar.

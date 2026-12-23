@@ -7,8 +7,8 @@
 // the overlay: see OverlayWindow.assertCardActive.
 import { powerMonitor, screen } from 'electron'
 import type { Rectangle } from 'electron'
-import { uIOhook, UiohookKey } from 'uiohook-napi'
-import type { UiohookKeyboardEvent, UiohookMouseEvent } from 'uiohook-napi'
+import { uIOhook, UiohookKey } from '../../native/uiohook'
+import type { UiohookKeyboardEvent, UiohookMouseEvent } from '../../native/uiohook'
 import type { ServerEvents } from '../server'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
 

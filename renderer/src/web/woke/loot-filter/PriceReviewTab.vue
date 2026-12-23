@@ -2,6 +2,7 @@
   <div :class="$style.wrap" class="w-scroll" :style="{ '--bar-h': `${barH}px` }" tabindex="-1" data-price-review @keydown.ctrl.z.exact.prevent.stop="undo">
     <div :class="$style.head">
       <span :class="$style.title">How your filter follows poe.ninja prices</span>
+      <span v-if="modeSaved" class="w-dim text-xs" role="status" data-price-review-saved>Saved</span>
       <span class="grow" />
       <span class="w-dim text-xs w-num">
         <template v-if="updatedAt">prices from {{ agoPhrase(updatedAt) }}</template>
@@ -186,7 +187,7 @@
       <template v-if="openDays[d.day]">
         <div v-if="!dayRows[d.day]" :class="$style.note" class="text-xs w-dim">Loading...</div>
         <div v-for="(m, i) in dayRows[d.day] ?? []" :key="`${m.k}|${m.at}|${i}`" :class="[$style.logRow, { [$style.keptRow]: m.w === 'kept' }]" data-price-log-row>
-          <WItemRow :item="logTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc">{{ m.n }}</span></WItemRow>
+          <WItemRow :item="logTip(m)" :class="$style.moveItem"><span class="text-sm w-trunc" :class="{ 'w-rarity-unique': lootItems.get(m.k)?.type === 'uniques' }">{{ m.n }}</span></WItemRow>
           <span :class="$style.steps">
             <StepTag :step="m.f" :cat="m.c" :c="config.presets.currency" />
             <template v-if="m.w === 'kept'"><span class="text-xs w-dim">stayed</span></template>
@@ -206,7 +207,9 @@ import { computed, h, onBeforeUnmount, reactive, ref, useCssModule, watch } from
 import type { FunctionalComponent } from 'vue'
 import { WButton, WChip, WItemRow, WPriceText, agoPhrase, openMenu, vItemTip } from '../ui'
 import { helpPlain, hideHelp, showHelp } from '../ui/help-tip'
+import { nowMinute } from '../ui/format'
 import { usePoeninja } from '@/web/background/Prices'
+import { saveConfigQuietly } from '@/web/Config'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 import { holdKey } from './step-hold'
@@ -235,10 +238,14 @@ const MODES = [
 ]
 const mode = computed(() => props.config.presets.currency.review === 'drops' ? 'drops' : props.config.presets.currency.review === true ? 'all' : 'off')
 function setMode (v: string) {
-  if (v === 'all') props.config.presets.currency.review = true
-  else if (v === 'drops') props.config.presets.currency.review = 'drops'
-  else delete props.config.presets.currency.review
+  if (v === mode.value) return
+  props.store.setPriceMode(v === 'all' ? true : v === 'drops' ? 'drops' : false)
+  // On disk now, not when the overlay closes: "Saved" is true whatever happens next.
+  saveConfigQuietly()
+  modeSaved.value = true
 }
+// Said once you've changed it, while the tab is open.
+const modeSaved = ref(false)
 const updatedAt = computed(() => props.store.prices.updatedAt?.value ?? null)
 
 // What poe.ninja says about each move: its week, and whether to doubt it.
@@ -373,10 +380,11 @@ function logTip (m: LoggedMove) {
   return item ? lootTipRef(item, props.store.prices.breakdown.value, props.config.safetyNet.minChaos) : { name: m.n }
 }
 function dayLabel (day: string) {
-  const today = dayOf(Date.now())
+  const today = dayOf(nowMinute.value)
   if (day === today) return 'Today'
-  if (day === dayOf(Date.now() - 86_400_000)) return 'Yesterday'
   const [y, mo, d] = day.split('-').map(Number)
+  // By the calendar: a day the clocks change is 23 or 25 hours long.
+  if (dayOf(new Date(y, mo - 1, d + 1).getTime()) === today) return 'Yesterday'
   return new Date(y, mo - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
 const timeText = (at: number) => new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

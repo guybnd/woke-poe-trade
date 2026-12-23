@@ -25,7 +25,7 @@ export const SOURCE_GROUPS = [
       { name: 'GemCheck', url: 'https://github.com/Lebedevsd/GemCheck', license: 'MIT', file: 'main/build/notices/texts/gemcheck.txt' },
       { name: 'poe-disenchant-tool', url: 'https://github.com/deronek/poe-disenchant-tool', license: 'MIT', file: 'main/build/notices/texts/poe-disenchant-tool.txt' },
       { name: 'Sidekick', url: 'https://github.com/Sidekick-Poe/Sidekick', license: 'MIT', file: 'main/build/notices/texts/sidekick.txt' },
-      { name: 'NeverSink filter and its alert sounds', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', license: 'MIT', file: 'renderer/public/sounds/neversink/LICENSE.txt' },
+      { name: 'NeverSink filters (PoE 1 and PoE 2) and alert sounds', url: 'https://github.com/NeverSinkDev/NeverSink-Filter', license: 'MIT', file: 'renderer/public/sounds/neversink/LICENSE.txt' },
       { name: 'Path of Building Community (item and mod data)', url: 'https://github.com/PathOfBuildingCommunity/PathOfBuilding', license: 'MIT', file: 'main/build/notices/texts/path-of-building.txt' },
       { name: 'RePoE and repoe-fork (game data)', url: 'https://github.com/repoe-fork/repoe', license: 'MIT', file: 'main/build/notices/texts/repoe.txt' }
     ]
@@ -33,15 +33,17 @@ export const SOURCE_GROUPS = [
   {
     title: 'Native libraries',
     sources: [
+      { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', license: 'MIT', file: 'main/native/overlay-window/source/LICENSE' },
+      { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', license: 'MIT', file: 'main/native/uiohook/source/LICENSE' },
       {
-        name: 'libuiohook (inside uiohook-napi)',
+        name: 'libuiohook (inside uiohook-napi.node)',
         url: 'https://github.com/kwhat/libuiohook',
         license: 'LGPL-3.0',
-        notice: 'Copyright (C) 2006-2023 Alexander Barker. libuiohook is built into uiohook-napi\'s .node file under resources\\app.asar.unpacked\\node_modules\\uiohook-napi, which you may replace with your own build. Its source is at https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi. The GNU LGPL 3.0 and the GNU GPL 3.0 it builds on follow.',
+        notice: 'Copyright (C) 2006-2023 Alexander Barker. libuiohook, with changes by SnosMe, is built into resources\\app.asar.unpacked\\native\\uiohook\\prebuilds\\win32-x64\\uiohook-napi.node, which you may replace with your own build. The source it was built from, the changes and how to build it are in main/native of https://github.com/guybnd/woke-poe-trade; the originals are at https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi. The GNU LGPL 3.0 and the GNU GPL 3.0 it builds on follow.',
         file: 'main/build/notices/texts/lgpl-3.0.txt'
       },
       { name: 'GNU General Public License 3.0 (part of the LGPL above)', url: 'https://www.gnu.org/licenses/gpl-3.0.html', license: 'GPL-3.0 text', file: 'main/build/notices/texts/gpl-3.0.txt' },
-      { name: 'OpenCV and Tesseract (screen reading, resources\\cv-ocr)', url: 'https://opencv.org/', license: 'Apache-2.0', notice: 'OpenCV: Copyright (C) 2000-2024 OpenCV Foundation and contributors, https://github.com/opencv/opencv. Tesseract: Copyright Google and the Tesseract contributors, https://github.com/tesseract-ocr/tesseract. Both are under the Apache License 2.0:', file: 'main/build/notices/texts/apache-2.0.txt' }
+      { name: 'OpenCV and Tesseract (screen reading, resources\\cv-ocr)', url: 'https://opencv.org/', license: 'Apache-2.0', notice: 'OpenCV: Copyright (C) 2000-2024 OpenCV Foundation and contributors, https://github.com/opencv/opencv. Tesseract: Copyright Google and the Tesseract contributors, https://github.com/tesseract-ocr/tesseract, with its trained language data (*.traineddata), https://github.com/tesseract-ocr/tessdata_fast. All are under the Apache License 2.0:', file: 'main/build/notices/texts/apache-2.0.txt' }
     ]
   },
   {

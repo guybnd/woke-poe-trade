@@ -127,7 +127,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { useI18n } from 'vue-i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
@@ -150,6 +151,7 @@ import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
 import { isSocketBoxRow } from './socket-box'
+import { lookupsOf } from './util'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
@@ -168,9 +170,9 @@ export default defineComponent({
     WTipLine,
     UiToggle,
     // PoE 2 only, so PoE 1 never loads it.
-    MagebloodLookup: defineAsyncComponent(() => import('./poe2/MagebloodLookup.vue')),
+    MagebloodLookup: lazyPart(() => import('./poe2/MagebloodLookup.vue')),
     // Only for the few items with a picker, so loaded when one shows.
-    ItemPicker: defineAsyncComponent(() => import('./pickers/ItemPicker.vue'))
+    ItemPicker: lazyPart(() => import('./pickers/ItemPicker.vue'))
   },
   props: {
     presets: {
@@ -215,9 +217,8 @@ export default defineComponent({
     }
     // An open split's total stays off while its parts are listed.
     const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
-    // PoE 2's Mageblood lookup and an item picker count as one more row each (poe2/mageblood.ts, pickers/pickers.ts).
-    // A picker with nothing picked searches nothing: not counted.
-    const lookups = () => [props.filters.mageblood, props.filters.picker?.picks.length ? props.filters.picker : undefined].filter(<T>(x: T | undefined): x is T => Boolean(x))
+    // PoE 2's Mageblood lookup and an item picker count as one more row each.
+    const lookups = () => lookupsOf(props.filters)
     const lookupOn = () => lookups().some(l => !l.disabled)
     let clearedLookup = false
     function toggleAll () {

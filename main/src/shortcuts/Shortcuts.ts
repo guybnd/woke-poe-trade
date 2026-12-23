@@ -1,5 +1,5 @@
 import { screen, globalShortcut } from 'electron'
-import { uIOhook, UiohookKey, UiohookWheelEvent } from 'uiohook-napi'
+import { uIOhook, UiohookKey, UiohookWheelEvent } from '../../native/uiohook'
 import { noteHotkeyFailures } from '../woke/hotkey-failures'
 import { pickActions } from './pick-actions'
 import { makeRepeatGuard } from './repeat-guard'
@@ -253,7 +253,7 @@ export class Shortcuts {
               this.areaTracker.removeListeners()
               this.server.sendEventTo('last-active', {
                 name: 'MAIN->CLIENT::item-text',
-                payload: { target: action.target, clipboard, position: pressPosition, focusOverlay: Boolean(action.focusOverlay) }
+                payload: { target: action.target, clipboard, position: pressPosition, focusOverlay: Boolean(action.focusOverlay), pressedMs: performance.now() - pressTime }
               })
               if (action.focusOverlay && this.overlay.wasUsedRecently) {
                 this.overlay.assertOverlayActive()

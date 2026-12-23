@@ -31,12 +31,27 @@ export interface TreeNode {
   // PoE 2: one option of a choice notable. From 1.0 it sits on its notable's
   // spot, so the build window draws the notable, not it.
   option?: true
+  // PoE 2: what a class (by name) or an ascendancy (by id) reads here instead.
+  reads?: Record<string, NodeText>
+}
+
+export type NodeText = Pick<TreeNode, 'name' | 'stats' | 'icon'>
+// Whose tree it is: PoB's class name and the tree's ascendancy id.
+export interface TreeOwner { className?: string, ascendancy?: string | null }
+
+/** The node as this character reads it (PoE 2's classes share a start and read
+ *  some nodes there their own way). */
+export function nodeAs (n: TreeNode, owner: TreeOwner | undefined): TreeNode {
+  const own = n.reads && owner && (n.reads[owner.ascendancy ?? ''] ?? n.reads[owner.className ?? ''])
+  return own ? { ...n, ...own } : n
 }
 
 type Row = [number, number, number, NodeKind, string, string[], number[], string, number, number, number, string?]
 
 export interface SpriteSheet {
   url: string
+  // Drawn when `url` doesn't load, where it can't be told from `url` itself.
+  spare?: string
   coords: Record<string, [number, number, number, number]>
 }
 
@@ -143,7 +158,7 @@ export interface TreeDiff {
 // notables come named, and asc smalls don't.
 const NAMED: NodeKind[] = ['notable', 'key', 'jewel', 'asc']
 
-export function treeDiff (nodes: Map<number, TreeNode> | null, from: number[], to: number[]): TreeDiff {
+export function treeDiff (nodes: Map<number, TreeNode> | null, from: number[], to: number[], owner?: TreeOwner): TreeDiff {
   const before = new Set(from)
   const after = new Set(to)
   const added = to.filter(id => !before.has(id))
@@ -151,6 +166,7 @@ export function treeDiff (nodes: Map<number, TreeNode> | null, from: number[], t
   const named = (ids: number[]) => ids
     .map(id => nodes?.get(id))
     .filter((n): n is TreeNode => n != null && n.name !== '' && NAMED.includes(n.kind))
+    .map(n => nodeAs(n, owner))
   // Class and ascendancy starts cost nothing. Ids the data doesn't know are
   // cluster jewel passives, which are points. A PoE 2 choice notable's picked
   // option comes free with the notable: never a point of either kind.

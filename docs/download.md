@@ -8,7 +8,7 @@ import { useData } from 'vitepress'
 const { theme } = useData()
 </script>
 
-Download Woke PoE Trade from its <a :href="theme.github.releasesUrl">GitHub releases</a> only. Other mirrors are not
+Download %NAME% from its <a :href="theme.github.releasesUrl">GitHub releases</a> only. Other mirrors are not
 known to the developer, and downloading from them may be unsafe.
 
 | Download link | Automatic updates | Startup time |
@@ -34,6 +34,6 @@ The app isn't code-signed, so Windows SmartScreen may warn on first run: click *
 
 No Administrator rights required, but\
 ⚠ **If you run PoE client as Admin, OS security boundaries take effect.
-In order for Woke PoE Trade to have access to the PoE window, it must be started with Administrator rights.**
+In order for %NAME% to have access to the PoE window, it must be started with Administrator rights.**
 
 ❌ **Not compatible with "GeForce Now" or any other cloud gaming service that do not forward clipboard data.**

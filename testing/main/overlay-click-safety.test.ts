@@ -5,9 +5,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { EventEmitter } from 'events'
 
-// main's code resolves its packages from main/node_modules, so mock them there.
-vi.mock('../../main/node_modules/electron-overlay-window/dist/index.js', () => import('../fake-host/stubs/electron-overlay-window'))
-vi.mock('../../main/node_modules/uiohook-napi/dist/index.js', () => {
+vi.mock('../../main/native/overlay-window', () => import('../fake-host/stubs/overlay-window'))
+vi.mock('../../main/native/uiohook', () => {
   const hook = new EventEmitter()
   return { uIOhook: hook, UiohookKey: { Alt: 56, AltRight: 3640 } }
 })
@@ -17,9 +16,9 @@ if (!process.argv.includes('--no-overlay')) process.argv.push('--no-overlay')
 
 const { OverlayWindow, WATCH_MS, RELEASE_AFTER_MS } = await import('../../main/src/windowing/OverlayWindow')
 const { WokeHoverTracker } = await import('../../main/src/woke/hover')
-const { uIOhook } = await import('../../main/node_modules/uiohook-napi/dist/index.js')
+const { uIOhook } = await import('../../main/native/uiohook')
 const { game } = await import('../fake-host/game')
-const { OverlayController } = await import('../fake-host/stubs/electron-overlay-window')
+const { OverlayController } = await import('../fake-host/stubs/overlay-window')
 
 type Handler = (payload: any) => void // eslint-disable-line @typescript-eslint/no-explicit-any
 

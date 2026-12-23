@@ -50,7 +50,7 @@ npx vite build                           # the overlay the fake-game tests load
 
 cd ../main && npm ci --ignore-scripts    # main's code for the fake app
 cd ../testing && npm ci
-npm run get:ocr                          # once: APT's OCR files into .cache/
+npm run get:ocr                          # once: unpacks main/ocr-files into .cache/
 npm run test:main                        # OCR tests
 npx playwright test                      # fake-game tests
 npx playwright show-report report        # screenshots of every scenario
@@ -76,10 +76,22 @@ its window, a sideways scrollbar, a button row on two lines, text under 11px.
 A fault only counts if it's still there 0.7s later, so animations don't trip
 it. The faults the app already had are in `e2e/layout-baseline.json`; that
 list only shrinks, so take a line out when you fix it. Fix a new fault, or
-mark a deliberate one with `data-layout-ok`. `WOKE_LAYOUT_GATE=write` writes
+mark a deliberate one with `data-layout-ok` (plus `data-layout-ok-rules="row-wrap"`
+to let off that rule only). `WOKE_LAYOUT_GATE=write` writes
 what a run finds to `e2e/layout-baseline.new` instead of failing. A fault in
 a widget is keyed by the widget's type (`data-wm-type` on its root), so a
 widget opened mid-test keys the same each run.
+
+A test that fails now and then on GitHub usually fails on a slow page:
+`WOKE_TEST_CPU=3 npx playwright test e2e/<file> --repeat-each 5` runs the page
+at a third of the CPU's speed. Wait for the state you mean (a saved file's
+text, an enabled button), not for a time or for "something changed".
+
+On GitHub the specs are split into four parts of about equal length by
+`tools/shard-specs.mjs`, from the seconds in `e2e/times.json`. A spec that
+isn't listed still runs; refresh the list now and then from a full run's
+report (the command is at the top of the script). A trace is only recorded on
+a test's second try; locally, add `--trace on`.
 
 ## Fixtures
 

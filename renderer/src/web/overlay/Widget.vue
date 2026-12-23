@@ -29,7 +29,10 @@ import type { MenuEntry } from '@/web/woke/ui/layer'
 import { fitOffset } from '@/web/woke/ui/panel-fit'
 import { minimizeAnchor, onRestoreRequest, restoreAnchor } from '@/web/woke/ui/window-anchor'
 import type { MinimizedState } from '@/web/woke/ui/window-anchor'
+import { whenIdle } from '@/web/woke/shared/when-idle'
 
+// After the price check's own warm-up, which goes first.
+const BUILD_IDLE_MS = 8_000
 const DRAG_START_PX = 4
 const MIN_ROOM_W_PX = 240
 const MIN_ROOM_H_PX = 240
@@ -61,6 +64,12 @@ export default defineComponent({
     inlineEdit: {
       type: Boolean,
       default: true
+    },
+    // woke: a big window is built once the overlay has been idle a while after
+    // launch, instead of on its first open, so that open isn't the slow one.
+    buildIdle: {
+      type: Boolean,
+      default: false
     }
   },
   // 'moved': the user dragged the widget to a new spot. Resizing can shift the
@@ -75,6 +84,23 @@ export default defineComponent({
 
     type WokeConfig = { wokeSizes?: Record<string, unknown>, wokeMinimized?: MinimizedState }
     const woke = () => props.config as unknown as WokeConfig
+
+    // woke: true from the first time this window is shown, for good. Until then
+    // its panels hold back their contents (WPanel), so a tool nobody opens
+    // costs no page elements or click handlers. Sync: a tool that asks to show
+    // and reaches into its panel on the next tick finds it filled.
+    const opened = shallowRef(props.config.wmWants === 'show')
+    if (!opened.value) {
+      const stop = watch(() => props.config.wmWants, (wants) => {
+        if (wants !== 'show') return
+        opened.value = true
+        stop()
+      }, { flush: 'sync' })
+      if (props.buildIdle) {
+        const timer = setTimeout(() => { whenIdle(() => { opened.value = true }) }, BUILD_IDLE_MS)
+        onBeforeUnmount(() => { clearTimeout(timer) })
+      }
+    }
 
     // woke: panels that have a title bar, first one shows the window buttons.
     const panels = shallowRef<symbol[]>([])
@@ -278,6 +304,7 @@ export default defineComponent({
     // config is (settings changes), while this component stays mounted.
     provide('wokeWidgetConfig', {
       get wmId () { return props.config.wmId },
+      get opened () { return opened.value },
       get anchor () { return props.config.anchor },
       get wokeSizes () { return woke().wokeSizes },
       set wokeSizes (v: Record<string, unknown> | undefined) { woke().wokeSizes = v },
@@ -382,11 +409,13 @@ export default defineComponent({
       updatePosition(e)
       document.addEventListener('mousemove', updatePosition)
       document.addEventListener('mouseup', endMove)
+      window.addEventListener('blur', endMove)
 
       function endMove () {
         restoreWebviews()
         document.removeEventListener('mousemove', updatePosition)
         document.removeEventListener('mouseup', endMove)
+        window.removeEventListener('blur', endMove)
       }
     }
 

@@ -24,95 +24,35 @@
 
     <div v-if="char && isImport" class="w-dim pt-2">This build is your character's import: pick the build you follow to compare with it.</div>
     <template v-else-if="diff">
-      <!-- Tree -->
-      <div :class="$style.heading">Passive tree<template v-if="diff.treeTitle"> · {{ diff.treeTitle }}</template></div>
-      <template v-if="diff.tree">
-        <div class="flex items-center gap-2 flex-wrap">
-          <button v-if="diff.tree.addedNames.length || diff.tree.removedNames.length" type="button" class="w-focusable flex items-center gap-2"
-            :aria-expanded="namesOpen" :title="namesOpen ? 'Hide the notables' : 'Show which notables'" @click="namesOpen = !namesOpen">
-            <i class="fas text-xs w-faint" :class="namesOpen ? 'fa-chevron-down' : 'fa-chevron-right'" />
-            <span :class="$style.take">{{ diff.tree.added }} to take</span>
-            <span class="w-down">{{ diff.tree.removed }} to refund</span>
-          </button>
-          <template v-else>
-            <span :class="$style.take">{{ diff.tree.added }} to take</span>
-            <span class="w-down">{{ diff.tree.removed }} to refund</span>
-          </template>
-          <WButton v-if="diff.treeTitle" size="sm" class="ml-auto" icon="fas fa-project-diagram" @click="emit('tree', diff.treeTitle)">Show on tree</WButton>
-        </div>
-        <div v-if="namesOpen && diff.tree.addedNames.length" class="text-xs pt-1"><span class="w-faint">Take: </span><span :class="$style.take">{{ names(diff.tree.addedNames) }}</span></div>
-        <div v-if="namesOpen && diff.tree.removedNames.length" class="text-xs pt-1"><span class="w-faint">Refund: </span><span class="w-down">{{ names(diff.tree.removedNames) }}</span></div>
-      </template>
-      <div v-else class="w-dim text-xs">The build has no passive tree to compare.</div>
-
-      <!-- Resists and attributes (Guy's pick B), from PoB's own numbers. -->
-      <template v-if="defences">
-        <div :class="$style.heading">Resists and attributes</div>
-        <div :class="$style.defGrid" data-testid="poe2-char-defences">
-          <span />
-          <span class="w-faint text-xs">You</span>
-          <span v-if="defences.withBuild" class="w-faint text-xs">With the build's gear</span>
-          <template v-for="r in POE2_RESISTS" :key="r">
-            <span :class="$style[`res${r}`]">{{ r }}</span>
-            <span class="w-num" :class="resTone(r, defences.now)" :title="resTitle(r, defences.now)">{{ resText(r, defences.now) }}</span>
-            <span v-if="defences.withBuild" class="w-num" :class="resTone(r, defences.withBuild)" :title="resTitle(r, defences.withBuild)">{{ resText(r, defences.withBuild) }}</span>
-          </template>
-          <template v-for="[k, name] in POE2_ATTRIBUTES" :key="k">
-            <span class="w-dim">{{ name }}</span>
-            <span class="w-num">{{ defences.now.attr[k] }}</span>
-            <span v-if="defences.withBuild" class="w-num">{{ defences.withBuild.attr[k] }}</span>
-          </template>
-        </div>
-        <div class="w-faint text-xs pt-1">As Path of Building worked them out when each file was saved.</div>
-        <template v-if="defences.needs.length">
-          <div :class="$style.heading">Can't use yet</div>
-          <div v-for="n in defences.needs" :key="n.attr" :class="$style.need">
-            <span>The build's gear and skills, with your gear now</span>
-            <span class="w-down text-xs">need {{ n.need }} {{ n.attr }}, you have {{ n.have }}</span>
+      <CharDiffRows :diff="diff" :no-socket="{ short: 'Socket', title: 'A jewel socket' }" buy-testid="poe2-char-buy" @tree="emit('tree', $event)">
+        <!-- Resists and attributes (Guy's pick B), from PoB's own numbers. -->
+        <template v-if="defences">
+          <div :class="$style.heading">Resists and attributes</div>
+          <div :class="$style.defGrid" data-testid="poe2-char-defences">
+            <span />
+            <span class="w-faint text-xs">You</span>
+            <span v-if="defences.withBuild" class="w-faint text-xs">With the build's gear</span>
+            <template v-for="r in POE2_RESISTS" :key="r">
+              <span :class="$style[`res${r}`]">{{ r }}</span>
+              <span class="w-num" :class="resTone(r, defences.now)" :title="resTitle(r, defences.now)">{{ resText(r, defences.now) }}</span>
+              <span v-if="defences.withBuild" class="w-num" :class="resTone(r, defences.withBuild)" :title="resTitle(r, defences.withBuild)">{{ resText(r, defences.withBuild) }}</span>
+            </template>
+            <template v-for="[k, name] in POE2_ATTRIBUTES" :key="k">
+              <span class="w-dim">{{ name }}</span>
+              <span class="w-num">{{ defences.now.attr[k] }}</span>
+              <span v-if="defences.withBuild" class="w-num">{{ defences.withBuild.attr[k] }}</span>
+            </template>
           </div>
+          <div class="w-faint text-xs pt-1">As Path of Building worked them out when each file was saved.</div>
+          <template v-if="defences.needs.length">
+            <div :class="$style.heading">Can't use yet</div>
+            <div v-for="n in defences.needs" :key="n.attr" :class="$style.need">
+              <span>The build's gear and skills, with your gear now</span>
+              <span class="w-down text-xs">need {{ n.need }} {{ n.attr }}, you have {{ n.have }}</span>
+            </div>
+          </template>
         </template>
-      </template>
-
-      <!-- Next to buy (Guy's pick B): what differs, cheapest unique first. -->
-      <template v-if="upgrades.rows.length">
-        <div :class="$style.heading" class="flex">
-          <span>Next to buy</span>
-          <span v-if="upgrades.chaos" class="ml-auto normal-case tracking-normal">{{ upgrades.atLeast ? 'from ' : '' }}<WPrice :chaos="upgrades.chaos" :divine="divine" /> to finish</span>
-        </div>
-        <button v-for="(u, i) in upgrades.rows" :key="u.slot" type="button" :class="$style.buy" class="w-focusable" data-testid="poe2-char-buy"
-          :title="`Price check ${u.item.name}${u.unique ? '' : ' with its stats'}`" @click="openPriceCheck(u.item, $event)"
-          data-item-tip @mouseenter="showTip($event, { kind: 'item', item: u.item })" @mouseleave="hideTip">
-          <span class="w-faint w-num">{{ i + 1 }}.</span>
-          <span class="w-trunc" :class="rarityClass(u.item)">{{ upgradeName(u.item) }}</span>
-          <span class="w-faint text-xs">{{ slotLabel(u.slot) }}</span>
-          <span class="ml-auto whitespace-nowrap">
-            <template v-if="u.price"><WPrice :chaos="u.price.chaos" :divine="divine" /><template v-if="u.price.high != null"><span class="w-dim text-xs"> to </span><WPrice :chaos="u.price.high" :divine="divine" /></template></template>
-            <WPrice v-else-if="u.unique && divine != null" :chaos="null" class="text-xs" />
-            <span v-else class="w-dim text-xs">{{ u.unique ? 'pricing…' : 'price check' }}</span>
-          </span>
-        </button>
-      </template>
-
-      <!-- Gear -->
-      <div :class="$style.heading">Gear</div>
-      <div v-if="!diff.gear.length" class="w-dim text-xs">No gear in the build's item set.</div>
-      <div v-for="r in diff.gear" :key="r.slot" :class="$style.gear">
-        <span class="w-faint">{{ slotLabel(r.slot) }}</span>
-        <span class="w-trunc" :class="rarityClass(r.build)" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
-        <span class="w-trunc" :class="rarityClass(r.worn)" :data-item-tip="r.worn ? '' : undefined" @mouseenter="r.worn && showTip($event, { kind: 'item', item: r.worn })" @mouseleave="hideTip">{{ r.worn ? r.worn.name : 'empty' }}</span>
-        <span :class="[$style.state, stateTone(r.state)]">{{ STATE[r.state] }}</span>
-      </div>
-
-      <!-- Jewels -->
-      <template v-if="diff.jewels.length">
-        <div :class="$style.heading">Jewels</div>
-        <div v-for="r in diff.jewels" :key="r.node" :class="$style.gear">
-          <span class="w-faint w-trunc" :title="r.socket || 'A jewel socket'">{{ shortSocket(r.socket) }}</span>
-          <span class="w-trunc" :class="rarityClass(r.build)" :data-item-tip="r.build ? '' : undefined" @mouseenter="r.build && showTip($event, { kind: 'item', item: r.build })" @mouseleave="hideTip">{{ r.build ? r.build.name : '—' }}</span>
-          <span class="w-trunc" :class="rarityClass(r.worn)" :data-item-tip="r.worn ? '' : undefined" @mouseenter="r.worn && showTip($event, { kind: 'item', item: r.worn })" @mouseleave="hideTip">{{ r.worn ? r.worn.name : 'empty' }}</span>
-          <span :class="[$style.state, stateTone(r.state)]">{{ STATE[r.state] }}</span>
-        </div>
-      </template>
+      </CharDiffRows>
 
       <!-- Skills -->
       <div :class="$style.heading">Skills</div>
@@ -130,17 +70,11 @@
 // PoE 2's Character tab (poe2/character.ts): the build against your character
 // as Path of Building (PoE 2) imported it.
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRef, watch } from 'vue'
-import { useFold } from '../../ui/fold'
-import { WButton, WPrice, WSelect } from '../../ui'
-import { openPriceCheck } from '../open-price-check'
-import { useUniquePrice } from '../unique-price'
-import { hideTip, showTip } from '../../ui/tooltip/tooltip'
+import { WButton, WSelect } from '../../ui'
 import { pobApi } from '../widget'
-import { slotLabel } from '../build-model'
-import { readAgo, upgradeList } from '../character'
-import type { GearState } from '../character'
-import type { TreeNode } from '../passive-tree'
-import type { LoadoutPick, PobBuildsWidget, PobDetails, PobItem } from '../widget'
+import { readAgo } from '../character'
+import type { LoadoutPick, PobBuildsWidget, PobDetails } from '../widget'
+import CharDiffRows from '../CharDiffRows.vue'
 import GemName from '../GemName.vue'
 import { POE2_ATTRIBUTES, POE2_RESISTS, lookForCharacter, poe2CharName, poe2Character, poe2CharacterCandidates, poe2CharacterState, poe2Defences, usePoe2CharacterDiff } from './character'
 import type { Poe2Resist, Poe2Side } from './character'
@@ -167,18 +101,6 @@ function resTone (r: Poe2Resist, d: Poe2Side) {
   return r === 'Chaos' && d.res[r] >= 0 ? 'w-dim' : 'w-down'
 }
 
-// Next to buy: gear that differs or is missing, priced uniques first.
-const prices = useUniquePrice()
-const divine = prices.divine
-onMounted(prices.fetch)
-const upgrades = computed(() => diff.value
-  ? upgradeList(diff.value.gear, item => divine.value != null ? prices.priceOf(item) : null)
-  : { rows: [], chaos: 0, atLeast: false })
-function upgradeName (item: PobItem) {
-  if (item.rarity === 'UNIQUE' || item.rarity === 'RELIC') return item.name
-  const base = item.base || item.name
-  return item.rarity === 'RARE' ? `Rare ${base}` : item.rarity === 'MAGIC' ? `Magic ${base}` : base
-}
 // Playing another character: its own import.
 watch(name, look)
 
@@ -190,28 +112,10 @@ function pickBuild (relPath: string) {
   look()
 }
 
-const namesOpen = useFold('pob.tree-notables')
-
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
-onBeforeUnmount(() => { clearInterval(tick); hideTip() })
+onBeforeUnmount(() => clearInterval(tick))
 const ago = computed(() => char.value ? readAgo(char.value.entry.mtime, now.value) : '')
-
-const STATE: Record<GearState, string> = { match: 'match', base: 'same base', differs: 'differs', missing: 'missing', extra: 'not in build' }
-function stateTone (s: GearState) {
-  return s === 'match' || s === 'base' ? 'w-up' : s === 'extra' ? 'w-faint' : 'w-down'
-}
-function rarityClass (item: PobItem | null) {
-  if (!item) return 'w-faint'
-  return `w-rarity-${item.rarity === 'RELIC' ? 'unique' : item.rarity.toLowerCase()}`
-}
-function shortSocket (s: string) {
-  return s ? s.replace(/\s*Jewel Socket$/i, '') || 'Socket' : 'Socket'
-}
-function names (nodes: TreeNode[]) {
-  const shown = nodes.slice(0, 8).map(n => n.name)
-  return shown.join(', ') + (nodes.length > shown.length ? ` and ${nodes.length - shown.length} more` : '')
-}
 
 const openError = shallowRef('')
 function openImport () {
@@ -231,20 +135,6 @@ function openImport () {
   color: var(--w-faint);
   font-family: var(--w-caps-face);
 }
-.take {
-  color: var(--w-accent);
-}
-.gear {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 6px;
-  align-items: baseline;
-  padding: 1px 0;
-}
-.state {
-  font-size: var(--w-fs-xs);
-  white-space: nowrap;
-}
 .defGrid {
   display: grid;
   grid-template-columns: 6rem auto auto;
@@ -263,18 +153,6 @@ function openImport () {
   align-items: baseline;
   justify-content: space-between;
   min-width: 0;
-}
-.buy {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  width: 100%;
-  padding: 1px 0;
-  text-align: left;
-  min-width: 0;
-}
-.buy:hover {
-  background: var(--w-hover, rgba(255, 255, 255, 0.04));
 }
 .gems {
   display: flex;

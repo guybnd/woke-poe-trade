@@ -3,15 +3,24 @@
 // storage; every window sees a change at once.
 //   useFold(key):    woke.fold.<key> = "1" open, "0" folded
 //   useOneOpen(key): woke.fold.one.<key> = the open one's name, "" for none
-import { effectScope, shallowRef, watch } from 'vue'
+import { effect, effectScope, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 
 const PREFIX = 'woke.fold.'
 const ONE = 'woke.fold.one.'
 const folds = new Map<string, ShallowRef<boolean>>()
 const oneOpen = new Map<string, ShallowRef<string | null>>()
-// The saving watchers outlive whichever component asked first.
+// The saving outlives whichever component asked first. `effect`, not `watch`: a
+// watch keeps the component it was made in, with its whole drawn tree, for good.
 const scope = effectScope(true)
+function onChange<T> (ref: ShallowRef<T>, fn: (now: T) => void) {
+  let made = false
+  scope.run(() => effect(() => {
+    const now = ref.value
+    if (made) fn(now)
+    made = true
+  }))
+}
 
 function stored (key: string): string | null {
   try { return localStorage.getItem(key) } catch { return null }
@@ -40,7 +49,7 @@ export function useFold (key: string, open = false): ShallowRef<boolean> {
   if (!fold) {
     const v = stored(PREFIX + key)
     const made = shallowRef(v == null ? open : v === '1')
-    scope.run(() => watch(made, (now) => { save(PREFIX + key, now ? '1' : '0') }))
+    onChange(made, (now) => { save(PREFIX + key, now ? '1' : '0') })
     folds.set(key, made)
     fold = made
   }
@@ -53,7 +62,7 @@ export function useOneOpen<K extends string> (key: string): ShallowRef<K | null>
   let fold = oneOpen.get(key)
   if (!fold) {
     const made = shallowRef<string | null>(stored(ONE + key) || null)
-    scope.run(() => watch(made, (now) => { save(ONE + key, now ?? '') }))
+    onChange(made, (now) => { save(ONE + key, now ?? '') })
     oneOpen.set(key, made)
     fold = made
   }

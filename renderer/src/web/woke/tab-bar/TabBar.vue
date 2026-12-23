@@ -210,6 +210,7 @@ import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
 import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, allowsCopies, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
 import { WIcon, WKbd, WPrice, ninjaIcon, WOKE_LOOKS, isLookPicked, pickLook, toast, vItemTip } from '../ui'
@@ -222,6 +223,8 @@ import { markNewsSeen, newsFor, seenNewsIds } from './news'
 import { MainProcess } from '@/web/background/IPC'
 import { personalOn } from '../personal'
 import { openSettingsPage } from '../dock/dock'
+import { toolHotkeysFor } from '../hotkey-defs'
+import { hotkeyOf } from '../shared/hotkey-def'
 
 // First-run help, shown once per install: kept out of the startup JS (perf budget).
 const RailWelcome = defineAsyncComponent(() => import('./RailWelcome.vue'))
@@ -249,19 +252,12 @@ interface Tab {
   hotkey: string | null
 }
 
-// The key that opens a tool's window from the game, by the prop that holds it.
+// The key that opens a tool's window from the game (opensWindow in hotkey-defs.ts).
 // Only keys that open the window itself: Map mods' key checks a map, the Drop
 // counter's counts a drop, the scans scan, so their tips show no key.
-const OPEN_KEY_PROP: Record<string, string> = {
-  'woke-search': 'hotkey',
-  'woke-challenges': 'hotkey',
-  'woke-loot-filter': 'editorHotkey',
-  'woke-lab': 'hotkeyOverlay'
-}
 function openKeyOf (w: Widget): string | null {
-  const prop = OPEN_KEY_PROP[w.wmType]
-  const key = prop ? (w as unknown as Record<string, unknown>)[prop] : null
-  return typeof key === 'string' && key ? key : null
+  const def = toolHotkeysFor(w.wmType)?.keys.find(d => d.opensWindow)
+  return (def && hotkeyOf(def, w)) || null
 }
 
 function typeName (wmType: string): string {
@@ -274,6 +270,9 @@ const listed = computed(() => wm.widgets.value.filter(w =>
 
 // All tools, even switched-off ones: their pins just don't show until they're on.
 migrateToRail(props.config, wm.widgets.value.filter(w => !w.wmFlags.includes('menu::skip')))
+
+const ownIcons = computed(() => namesOwnIcon(listed.value.map(w => parseWidgetTitle(w.wmTitle).icon)))
+watch(ownIcons, (own) => { if (own) loadAllIcons().catch(() => {}) }, { immediate: true })
 
 const tabs = computed<Tab[]>(() => {
   const counts = new Map<string, number>()
@@ -648,8 +647,13 @@ function watchRailDrop (start: MouseEvent) {
   if (start.button !== 0 || (start.target as Element).closest('button')) return
   // Choosing an anchor corner in the widget's Move mode isn't a drag of the rail.
   if (railEl.value?.closest('.opacity-75')) return
-  const onUp = (e: MouseEvent) => {
+  // The widget's drag ends on blur as well: a later mouseup isn't this drop.
+  const off = () => {
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', off)
+  }
+  const onUp = (e: MouseEvent) => {
+    off()
     if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < DRAG_PX) return
     const edge = railDropEdge(e.clientX, e.clientY, window.innerWidth, window.innerHeight)
     if (!edge) return
@@ -661,6 +665,7 @@ function watchRailDrop (start: MouseEvent) {
     else setFlat(false, { y: BELOW_BUFFS, right: true })
   }
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', off)
 }
 
 // Dragging a pinned icon along the rail. A plain click still opens the tool.
@@ -686,6 +691,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   const stop = () => {
     document.removeEventListener('mousemove', onMove)
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', onUp)
     endIconDrag = null
     iconDrag.value = null
   }
@@ -710,6 +716,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   endIconDrag = stop
   document.addEventListener('mousemove', onMove)
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', onUp)
 }
 onBeforeUnmount(() => { endIconDrag?.() })
 function openLauncher () {
@@ -920,6 +927,9 @@ onBeforeUnmount(() => document.removeEventListener('paste', onOverlayPaste))
 // search with it (hidden-features audit, C2). A window that uses the key itself
 // (preventDefault) keeps it: checked once every listener has run.
 const NO_TYPE_SEARCH = 'input, textarea, select, [contenteditable], [role="listbox"], [role="grid"], [role="menu"], [role="tree"], [data-no-type-search]'
+// Letters typed before search is up go in as one, in order: on a busy PC the
+// next ones land before the first one's check has run.
+let waitingKeys: KeyboardEvent[] = []
 function onOverlayKey (e: KeyboardEvent) {
   if (!wm.active.value || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
   if (e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return
@@ -930,10 +940,13 @@ function onOverlayKey (e: KeyboardEvent) {
   if (!wm.widgets.value.some(w => w.wmType === SEARCH_TYPE) || !isWidgetTypeOn(AppConfig(), SEARCH_TYPE)) return
   const t = e.target
   if (t instanceof Element && t.closest(NO_TYPE_SEARCH)) return
+  waitingKeys.push(e)
   setTimeout(() => {
-    if (e.defaultPrevented || !wm.active.value) return
+    const text = waitingKeys.filter(k => !k.defaultPrevented).map(k => k.key).join('')
+    waitingKeys = []
+    if (!text || !wm.active.value) return
     closePopup()
-    searchRequest.value = { query: e.key, typed: true }
+    searchRequest.value = { query: text, typed: true }
   })
 }
 onMounted(() => window.addEventListener('keydown', onOverlayKey))

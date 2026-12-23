@@ -34,3 +34,26 @@ test('stash search comes first, and Save overwrites a picked saved search', asyn
   await expect.poll(() => saved().filter(e => e.name === 'T16 juice').map(e => e.text === before)).toEqual([false])
   await expect(panel.getByText(/No unique text found/)).toHaveCount(0)
 })
+
+test('the saved searches unfold at full height, so scrolling meanwhile moves no row', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-map-mods', wmWants: 'show' }] })
+  const panel = overlay.widget('woke-map-mods')
+  await panel.getByRole('button', { name: /Save…/ }).click()
+  await expect(panel.getByRole('button', { name: 'Saved searches' })).toBeVisible()
+  await overlay.motionDone()
+  // Reads the list on its first frame, while the card is still opening.
+  const first = await panel.getByRole('button', { name: 'Saved searches' }).evaluate(async (btn) => {
+    (btn as HTMLElement).click()
+    let list: HTMLElement | null = null
+    while (!list) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      list = document.querySelector('[role="listbox"][aria-label="Saved searches to overwrite"]')
+    }
+    const gliding = list.parentElement!.getAnimations().some(a => a.playState === 'running')
+    list.lastElementChild!.scrollIntoView({ block: 'nearest' })
+    return { gliding, height: list.clientHeight, full: list.scrollHeight, scrolled: list.scrollTop }
+  })
+  expect(first.gliding).toBe(true)
+  expect(first.height).toBe(first.full)
+  expect(first.scrolled).toBe(0)
+})

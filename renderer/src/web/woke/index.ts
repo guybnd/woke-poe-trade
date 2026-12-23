@@ -4,7 +4,7 @@
 // host shortcuts), so merging upstream changes stays a small, predictable diff.
 // To add a module: create `woke/<module>/`, then register its widget below, its
 // settings editor in `editors.ts` and its page in `settings/pages.ts`, its
-// hotkeys in `shortcuts.ts` (and `settings/hotkey-fields.ts`), and its switch
+// hotkeys in `hotkey-defs.ts`, and its switch
 // in `modules.ts`.
 
 import './shared/perf'
@@ -105,7 +105,7 @@ export { wokeSettingsFor } from './editors'
 export { wokeShortcutsFor } from './shortcuts'
 
 // The settings window (sidebar, search, every page). APT's SettingsWindow renders it.
-export { default as WokeSettings } from './settings/SettingsShell.vue'
+export { WokeSettings } from './settings/lazy'
 
 // Mounted once inside APT's overlay window: first-run module setup, the icon
 // dock, the toolkit health icon, the shared menu / undo notes layer, and

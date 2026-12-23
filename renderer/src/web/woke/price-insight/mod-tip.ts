@@ -8,7 +8,7 @@ import { isPoe2Data } from '@/assets/data'
 import { incrRoll } from '@/parser/advanced-mod-desc'
 import { ModifierType } from '@/parser/modifiers'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import type { ModTip } from '@/web/woke/ui/tooltip/tooltip'
 import { ladderKey, rowLadder, tierDataSoon } from './tier-ladder'
 import { loadImplicitTable } from './eldritch-listing'
@@ -20,15 +20,7 @@ interface BenchData {
   bench: Array<{ f: string, r: Array<[string, Array<[number, number]>, number[], string]> }>
 }
 
-let bench: Promise<BenchData | null> | null = null
-onSharedDataChange(() => { bench = null })
-function loadBench (): Promise<BenchData | null> {
-  bench ??= fetch(dataFileUrl('craft-data.json'))
-    .then(r => r.ok ? r.json() as Promise<BenchData> : null)
-    .catch(() => null)
-    .then(d => { if (!d) bench = null; return d })
-  return bench
-}
+const loadBench = liveJson<BenchData>('craft-data.json', undefined, { orNull: true }).load
 
 // The app's item category -> the bench's item class name.
 const BENCH_CLASS: Record<string, string> = {

@@ -132,22 +132,23 @@ test('All tools counts what is new; pointing at a tool clears its seal; Net wort
   // page for a tool with a row (Session analytics) still seals that row.
   const tools = new Set(NEWS.filter(n => n.wmType !== 'woke-search' && n.wmType !== 'price-check').map(n => n.wmType)).size
   // Read from NEWS, so adding a line breaks nothing: the launcher shows a tool's first unseen line.
-  const mapNews = NEWS.filter(n => n.wmType === 'woke-map-mods')
+  const tool = NEWS.find(n => !['woke-search', 'price-check', 'settings', 'woke-net-worth'].includes(n.wmType))!
+  const toolNews = NEWS.filter(n => n.wmType === tool.wmType)
   await expect(count).toHaveText(String(tools))
   await page.getByRole('button', { name: 'All tools' }).click()
   const row = (name: string) => page.locator('div').filter({ has: page.getByRole('button', { name, exact: true }) }).last()
   await expect(row('Net worth').locator('[data-news-seal]')).toBeVisible()
-  await expect(row('Map mods').locator('[data-news-seal]')).toBeVisible()
+  await expect(row(tool.name).locator('[data-news-seal]')).toBeVisible()
   await overlay.snap('All tools with new seals')
-  await page.getByRole('button', { name: 'Map mods', exact: true }).hover()
-  await expect(page.getByText(mapNews[0].note.replace(/^New: /, ''), { exact: false })).toBeVisible()
-  // Only the line shown counts as read; another Map mods line keeps the seal.
-  await expect(row('Map mods').locator('[data-news-seal]')).toHaveCount(mapNews.length > 1 ? 1 : 0)
-  await expect(count).toHaveText(String(mapNews.length > 1 ? tools : tools - 1))
+  await page.getByRole('button', { name: tool.name, exact: true }).hover()
+  await expect(page.getByText(toolNews[0].note.replace(/^New: /, ''), { exact: false })).toBeVisible()
+  // Only the line shown counts as read; another line of its keeps the seal.
+  await expect(row(tool.name).locator('[data-news-seal]')).toHaveCount(toolNews.length > 1 ? 1 : 0)
+  await expect(count).toHaveText(String(toolNews.length > 1 ? tools : tools - 1))
   // Net worth, off: its row goes to the switch in Settings, which asks first.
   await page.getByRole('button', { name: 'Net worth', exact: true }).click()
   await expect(page.locator('[data-stash-reader]')).toBeVisible()
-  await expect.poll(() => fakeApp.readConfig()?.woke?.seenNews ?? []).toContain(mapNews[0].id)
+  await expect.poll(() => fakeApp.readConfig()?.woke?.seenNews ?? []).toContain(toolNews[0].id)
 })
 
 test('a fresh install has nothing new', async ({ overlay }) => {

@@ -11,20 +11,25 @@ import { ITEM_BY_REF } from '@/assets/data'
 import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import type { Poe2BaseNeeds, Poe2BaseWeapon, Poe2Flask, Poe2ItemText, Poe2Stackable, Poe2UniqueInfo, Poe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers, type Poe2ModTierFile, type Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
-import { attributeNeeds, dropSource, randomDropsFirst } from '../tip-content'
+import { attributeNeeds, dropSource, pair, present, randomDropsFirst } from '../tip-content'
 import type { TipKind, TipLine, TipModel, TipTone } from '../tip-content'
 import type { Poe2GemLevels } from '../../../search/poe2/cards'
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import type { TipBaseUnique } from '../tooltip'
 import { topTierLinesOf } from '../base-tip-extras'
 import { uniquesOnBase } from '../../../shared/uniques-on-base'
 import { poe2GemTip } from './gem-tip'
 import { poe2SlotLine, poe2SlotLines } from '../gear-groups'
+import { variesParts } from './varies'
 // The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
 export { poe2GemTip }
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
+// Text with no copy behind it: the word for a number only a copy has, dim, else as `lines` makes it.
+function orVaries (text: string, tone: TipTone, lines: TipLine[]): TipLine[] {
+  const v = variesParts(text)
+  return v ? [[{ text: v[0], tone }, { text: v[1], tone: 'dim' }]] : lines
+}
 // The wiki keeps a random mod's placeholder in angle brackets: "<Random ... modifier>".
 const modText = (m: string) => m.replace(/^<(.+)>$/, '$1')
 
@@ -58,15 +63,13 @@ export function poe2UniqueTip (name: string, u: Poe2UniqueInfo, base?: Poe2BaseN
     sections: present([
       classLines(u.base),
       need ? [need] : [],
-      (u.implicit ?? []).map(m => line(modText(m), 'mod')),
+      (u.implicit ?? []).flatMap(m => orVaries(m, 'mod', [line(modText(m), 'mod')])),
       (u.explicit ?? []).map(m => line(modText(m), 'mod')),
       (u.flavour ?? []).map(f => line(f, 'flavour')),
       dropLines(u)
     ])
   }
 }
-
-const pair = (label: string, value: string): TipLine => [{ text: `${label}: `, tone: 'label' }, { text: value, tone: 'value' }]
 
 export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
   const augment = s.augment
@@ -75,11 +78,11 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
     frame: 'currency',
     sections: present([
       // A gear group before a line ("Daggers: ...") as a tag (gear-groups.ts, Guy's pick 5C).
-      (s.stats ?? []).map(t => poe2SlotLine(t, 'mod')),
+      (s.stats ?? []).flatMap(t => orVaries(t, 'mod', [poe2SlotLine(t, 'mod')])),
       augment ? augment.stats.map(t => poe2SlotLine(t, 'mod')) : [],
       augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => poe2SlotLine(t, 'mod'))] : [],
       // An essence's groups run into one paragraph: one line per group.
-      s.text ? poe2SlotLines(s.text, 'text') : [],
+      s.text ? orVaries(s.text, 'text', poe2SlotLines(s.text, 'text')) : [],
       s.help ? [line(s.help, 'help')] : []
     ])
   }
@@ -103,18 +106,14 @@ export function poe2Tip (name: string, kind: TipKind, uniques: Poe2Uniques | nul
 // PoE 2 gems' numbers by level (scripts/game-data/poe2-gems.mjs), loaded on
 // the first gem tooltip; tried again a minute after a failed load.
 type GemLevelsFile = { gems: Record<string, Poe2GemLevels>, requires?: number[] }
-let gemFile: Promise<GemLevelsFile | null> | null = null
-let gemAskedAt = 0
-onSharedDataChange(() => { gemFile = null; gemAskedAt = 0 })
+let gemFailedAt = 0
+const gemFile = liveJson<GemLevelsFile>('poe2/gem-levels.json', undefined, {
+  orNull: true,
+  failed: (e) => { gemFailedAt = Date.now(); console.warn('[tip] PoE 2 gem levels', e) },
+  changed: () => { gemFailedAt = 0 }
+})
 function loadGemLevels (): Promise<GemLevelsFile | null> {
-  if (gemFile) return gemFile
-  if (Date.now() - gemAskedAt < 60_000) return Promise.resolve(null)
-  gemAskedAt = Date.now()
-  const asked = fetch(dataFileUrl('poe2/gem-levels.json'))
-    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<GemLevelsFile> })
-    .catch((e) => { console.warn('[tip] PoE 2 gem levels', e); if (gemFile === asked) gemFile = null; return null })
-  gemFile = asked
-  return asked
+  return Date.now() - gemFailedAt < 60_000 ? Promise.resolve(null) : gemFile.load()
 }
 
 // Loads the pack (once) and builds the tooltip. A file that fails to load

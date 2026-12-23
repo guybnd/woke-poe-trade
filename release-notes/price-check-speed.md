@@ -1,0 +1,1 @@
+- **Price check:** opens about twice as fast. The whole window, with every filter, roll bar and side card, is drawn within about 150 ms of the key press. The first check after launch is as quick as the rest, and the fade-in stays.

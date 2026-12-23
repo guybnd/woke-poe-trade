@@ -35,7 +35,7 @@ testing/report
 testing/perf-results
 testing/screens-out
 
-# woke: OCR data fetched for packaging (main/build/fetch-ocr.mjs)
+# woke: OCR files unpacked for packaging (main/build/unpack-ocr.mjs)
 main/build/cv-ocr
 main/build/THIRD_PARTY_NOTICES.txt
 
@@ -50,10 +50,6 @@ main/build/THIRD_PARTY_NOTICES.txt
 .flux/memory/
 .flux-store/
 .upstream-data-pr.md
-# Made from docs/public/shots by docs/scripts/phone-shots.mjs
-docs/public/shots/1280
-docs/public/shots/phone
-docs/public/shots/thumb
 testing/e2e/layout-baseline.new
 
 # Game bundles downloaded by scripts/game-data

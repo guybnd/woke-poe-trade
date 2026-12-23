@@ -21,6 +21,8 @@ export const app = Object.assign(new EventEmitter(), {
     }
   },
   getVersion: () => '0.0.0-test',
+  // Tests run in testing/; the app starts in main/.
+  getAppPath: () => path.resolve('../main'),
   getAppMetrics: () => [] as unknown[],
   exit (code?: number) { throw new Error(`app.exit(${code})`) },
   userAgentFallback: 'woke-fake-app',

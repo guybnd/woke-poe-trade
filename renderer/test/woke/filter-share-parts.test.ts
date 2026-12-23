@@ -77,6 +77,16 @@ describe('share parts', () => {
     expect(got.quiet.on).toBe(true)
   })
 
+  it("how prices update stays yours: it saves by itself, so Discard couldn't take a code's back", () => {
+    const theirs = mine()
+    theirs.currency.review = 'drops'
+    const ask = mine()
+    ask.currency.review = true
+    expect(mergeParts(mine(), theirs, ALL_PARTS, catOf).currency.review).toBeUndefined()
+    expect(mergeParts(ask, theirs, ALL_PARTS, catOf).currency.review).toBe(true)
+    expect(mergeParts(ask, mine(), ['loot'], catOf).currency.review).toBe(true)
+  })
+
   it('all parts is the whole thing', () => {
     expect(mergeParts(defaultPresets(), mine(), ALL_PARTS, catOf)).toEqual(mergeParts(mine(), mine(), [], catOf))
   })

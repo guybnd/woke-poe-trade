@@ -55,16 +55,16 @@ export const RATE_LIMIT_RULES = {
 
 // When the server's penalty ends, per policy. A penalty runs longer than the
 // rate limit window, so the limiters alone would let a request through too soon.
+// By performance.now(): the PC's clock can be put back or forward meanwhile.
 const restrictedUntil = new WeakMap<Set<RateLimiter>, number>()
 const UNKNOWN_PENALTY_SECONDS = 60
 
 export function restrictedMs (clientLimits: Set<RateLimiter>): number {
-  return Math.max((restrictedUntil.get(clientLimits) ?? 0) - Date.now(), 0)
+  return Math.max((restrictedUntil.get(clientLimits) ?? 0) - performance.now(), 0)
 }
 
 function restrictFor (clientLimits: Set<RateLimiter>, seconds: number): void {
-  const until = Date.now() + seconds * 1000
-  restrictedUntil.set(clientLimits, Math.max(restrictedUntil.get(clientLimits) ?? 0, until))
+  restrictedUntil.set(clientLimits, performance.now() + Math.max(restrictedMs(clientLimits), seconds * 1000))
 }
 
 // Each rule's state is `hits:window:seconds restricted`.
@@ -145,7 +145,8 @@ function _adjustRateLimits (clientLimits: Set<RateLimiter>, limitStr: string, st
       DEBUG && console.log('Limits are in sync')
     } else if (delta > 0) {
       DEBUG && console.error(`Rate limit state on Server is greater by ${Math.abs(delta)}. Bursting to prevent rate limiting.`)
-      for (let i = 0; i < Math.min(delta, limit.available); ++i) {
+      // Counted first: each wait() takes one from `available`.
+      for (let n = Math.min(delta, limit.available); n > 0; --n) {
         limit.wait()
       }
     } else if (delta < 0) {
@@ -164,7 +165,9 @@ function _adjustRateLimits (clientLimits: Set<RateLimiter>, limitStr: string, st
     clientLimits.add(rl)
     DEBUG && console.log('Add', rl.toString())
 
-    for (let i = 0; i < serverLimit.state; ++i) {
+    // Over the limit the site can count past max: a wait() too many would queue for nothing,
+    // count a request nobody sent, and throw unhandled if this one is replaced.
+    for (let i = 0; i < Math.min(serverLimit.state, serverLimit.max); ++i) {
       rl.wait()
     }
   }

@@ -12,7 +12,7 @@ import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
-import { matchItem } from '@/web/woke/loot-filter/match'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { setBaseFacts2 } from '@/web/woke/loot-filter/base-facts'
 import { ranks2, setBaseRanks2 } from '@/web/woke/loot-filter/base-ranks'
@@ -61,7 +61,8 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
   p.weights.on = true
   tweak?.(p)
   const l = prices()
-  return composeFilter(`#TYPE: ${level}`, {
+  // Settled, as the store does with a finished filter.
+  const out = composeFilter(`#TYPE: ${level}`, {
     presets: p,
     rules: [],
     edits: [],
@@ -78,6 +79,8 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
   })
+  settleDoc(out.doc)
+  return out
 }
 
 // An item copied in PoE 2 ("Item Class: Boots" ...), as the matcher reads it.

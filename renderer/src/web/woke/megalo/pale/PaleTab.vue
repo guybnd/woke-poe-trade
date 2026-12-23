@@ -63,7 +63,7 @@
 <script setup lang="ts">
 // Pale Sovereign's Demand: pick your build's tags, tick the Affinities you
 // want by tier, and search trade2 for the jewel (affinities.ts has the rules).
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { STAT_BY_REF_V2 } from '@/assets/data'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
@@ -76,9 +76,9 @@ import WSearchField from '../../ui/WSearchField.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
-import { dataFileUrl, onSharedDataChange } from '../../app/live-data'
+import { affinityList as list, affinitiesFailed as loadFailed, loadAffinities as load } from './affinity-list'
 import { PALE_NAME, TAG_ORDER, TIERS, TIER_LETTER, affinityRef, groupByTag, paleQuery, paleSummary, parseKey, pickKey, searchAffinities, tagCounts, unlockSteps } from './affinities'
-import type { Affinity, AffinityFile, NameRow, PalePick, Tier } from './affinities'
+import type { Affinity, NameRow, PalePick, Tier } from './affinities'
 import type { MegaloWidget } from '../widget'
 
 const props = defineProps<{ config: MegaloWidget, shown: boolean, anchor: () => Element | undefined }>()
@@ -90,21 +90,7 @@ const NEEDS = [{ value: '1', label: '1' }, { value: '2', label: '2' }, { value: 
 const leagues = useLeagues()
 
 // ---- the list ----
-const list = shallowRef<Affinity[]>([])
-// Why the list didn't read (shown with Try again), or null.
-const loadFailed = shallowRef<string | null>(null)
-let loading: Promise<void> | null = null
-function load () {
-  if (list.value.length || loading) return
-  loadFailed.value = null
-  loading = fetch(dataFileUrl('poe2/affinities.json'))
-    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<AffinityFile> })
-    .then(file => { list.value = file.list })
-    .catch(() => { loadFailed.value = "Couldn't read the Affinity list." })
-    .finally(() => { loading = null })
-}
 watch(() => props.shown, (open) => { if (open) load() }, { immediate: true })
-onBeforeUnmount(onSharedDataChange(() => { list.value = []; if (props.shown) load() }))
 
 // ---- tags ----
 const counts = computed(() => tagCounts(list.value))
@@ -199,7 +185,7 @@ function saveName (): string {
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
-.n { color: var(--w-dim); margin-left: 4px; font-size: 0.9em; }
+.n { color: var(--w-dim); margin-left: 4px; font-size: var(--w-fs-xs); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
 .row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 1px 4px; border-bottom: 1px solid var(--w-line-soft); }
 .row:hover { background: var(--w-well); }

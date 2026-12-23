@@ -3,8 +3,9 @@
 // spawn weights. Pure: the item, the data and the action in, the outcome out.
 // Same rules in both games; the differences live in actions.ts.
 import type { CraftAction, CraftOmen } from './actions'
-import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { familyParts, itemLineWording, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
 import type { CraftItem, ItemMod, Rarity } from './item'
+import { blockedBy, blocksOn, essenceStopper, keptMods, metamodsOf, sidesText, typesText, type BlockedType } from './metamods'
 
 export interface Limits { prefix: number, suffix: number }
 
@@ -80,6 +81,8 @@ export interface Outcome {
   // Candidates whose weight isn't known (left out of the chances).
   unknown: number
   notes: string[]
+  // What a PoE 1 bench mod on the item makes of this currency, in a few words ("keeps suffixes").
+  says: string[]
 }
 
 interface State {
@@ -97,22 +100,31 @@ function stateOf (mods: readonly ItemMod[], limits: Limits): State {
   return { free: { prefix: Math.max(0, free.prefix), suffix: Math.max(0, free.suffix) }, families }
 }
 
-interface Filter { itemLevel: number, minLevel: number, side?: Gen }
+interface Filter { itemLevel: number, minLevel: number, side?: Gen, blocks?: BlockedType[] }
 
-/** The mods the item could take now. */
-/** When a bone has no room: the sides its mods could go on (all full) and the
- *  mods there it may replace. Null when there is room. */
-export function boneReplaces (item: CraftItem, pool: ModPool, limits: Limits, side?: Gen): { sides: Gen[], out: ItemMod[] } | null {
+// Essence of the Abyss's mod. "Desecrating an item with the Mark of the Abyssal Lord
+// modifier always removes that modifier, replacing it with an Unrevealed Desecrated
+// modifier of a higher tier" (keywords.json, MarkofAbyssalLord).
+const isMark = (m: ItemMod) => !m.fractured && m.lines.some(l => /Mark of the Abyssal Lord/.test(l))
+
+/** What a bone replaces: the Mark of the Abyssal Lord always (mark; the new mod
+ *  goes on its side, or the omen's); else, when it has no room, the sides its mods
+ *  could go on (all full) and the mods there it may replace. Null when there is room. */
+export function boneReplaces (item: CraftItem, pool: ModPool, limits: Limits, side?: Gen): { sides: Gen[], out: ItemMod[], mark?: true } | null {
+  const mark = item.mods.find(isMark)
+  if (mark) return { sides: [side ?? mark.gen], out: [mark], mark: true }
   const s = stateOf(item.mods, limits)
   const sides = (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && limits[g] > 0 && pool.desecrated.some(d => d.gen === g))
   if (!sides.length || sides.some(g => s.free[g] > 0)) return null
   return { sides, out: item.mods.filter(m => sides.includes(m.gen) && !m.fractured && !m.unique) }
 }
 
+/** The mods the item could take now. */
 function candidates (mods: readonly CraftMod[], s: State, f: Filter): CraftMod[] {
   return mods.filter(m =>
     m.level <= f.itemLevel && m.level >= f.minLevel &&
     (!f.side || m.gen === f.side) && s.free[m.gen] > 0 &&
+    !(f.blocks && blockedBy(m, f.blocks)) &&
     !familyParts(m.family).some(x => s.families.has(x)))
 }
 
@@ -183,16 +195,17 @@ export function linesOf (all: readonly CraftMod[], chances: Map<CraftMod, number
 const RARITY_NAME: Record<Rarity, string> = { normal: 'Normal', magic: 'Magic', rare: 'Rare', unique: 'Unique' }
 
 function blank (action: CraftAction, omens: CraftOmen[], item: CraftItem): Outcome {
-  return { action, omens, ok: true, destructive: false, rarity: action.becomes ?? item.rarity, mode: 'exact', adds: { prefix: [], suffix: [] }, removes: [], unknown: 0, notes: [] }
+  return { action, omens, ok: true, destructive: false, rarity: action.becomes ?? item.rarity, mode: 'exact', adds: { prefix: [], suffix: [] }, removes: [], unknown: 0, notes: [], says: [] }
 }
 
 function refuse (o: Outcome, why: string): Outcome {
   return { ...o, ok: false, why }
 }
 
-/** Mods a removal can pick: never fractured ones; an omen narrows it. */
+/** Mods a removal can pick: never fractured ones or a locked side's; an omen narrows it. */
 function removable (item: CraftItem, omens: readonly CraftOmen[]): ItemMod[] {
-  let list = item.mods.filter(m => !m.fractured)
+  const kept = keptMods(item)
+  let list = item.mods.filter(m => !kept.includes(m))
   const side = omens.find(o => o.side)?.side
   if (side) list = list.filter(m => m.gen === side)
   if (omens.some(o => o.desecratedOnly)) list = list.filter(m => m.desecrated)
@@ -202,6 +215,17 @@ function removable (item: CraftItem, omens: readonly CraftOmen[]): ItemMod[] {
     if (Number.isFinite(low)) list = list.filter(m => level(m) === low)
   }
   return list
+}
+
+/** What Scouring leaves (PoE 1): Normal with nothing on it, Magic with one
+ *  modifier, as it was with two or more (poewiki, Orb of Scouring). */
+export const clearedRarity = (was: Rarity, kept: number): Rarity => !kept ? 'normal' : kept === 1 ? 'magic' : was
+
+/** Says that the locked sides stay. */
+function sayKept (o: Outcome, keeps: readonly Gen[], more = '') {
+  if (!keeps.length) return
+  o.says.push(`keeps ${sidesText(keeps)}`)
+  o.notes.push(`The ${sidesText(keeps)} cannot be changed, so they stay.${more}`)
 }
 
 /** The outcome of using `action` (with `omens` active) on `item`. */
@@ -236,7 +260,9 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
   if (item.mirrored) return refuse(o, 'The item is mirrored: it can\'t be changed.')
   if (!action.takes.includes(item.rarity)) return refuse(o, `Takes a ${action.takes.map(r => RARITY_NAME[r]).join(' or ')} item; this one is ${RARITY_NAME[item.rarity]}.`)
   if (o.rarity === 'rare' && item.rarity !== 'rare' && magicOnly(item.kind)) return refuse(o, NO_RARE)
-  if (action.minMods && item.mods.length < action.minMods) return refuse(o, `Needs at least ${action.minMods} modifiers; this item has ${item.mods.length}.`)
+  // A Fracturing Orb needs "at least 4 Fracturable modifiers", and "Desecrated Modifiers cannot be Fractured".
+  const counted = action.op === 'fracture' ? item.mods.filter(m => !m.desecrated) : item.mods
+  if (action.minMods && counted.length < action.minMods) return refuse(o, `Needs at least ${action.minMods} modifiers${counted.length < item.mods.length ? " that can be fractured (a desecrated one can't)" : ''}; this item has ${counted.length}.`)
   if (action.classes && !action.classes.test(item.itemClass)) return refuse(o, `Doesn't take ${item.itemClass || 'this item'}.`)
   if (action.maxItemLevel && item.itemLevel > action.maxItemLevel) return refuse(o, `Takes items of level ${action.maxItemLevel} or lower; this one is ${item.itemLevel}.`)
   if (!item.kind) {
@@ -280,18 +306,26 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 
   const side = omens.find(o => o.side)?.side
   const count = omens.find(o => o.count)?.count ?? action.count ?? 1
-  const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side }
+  // PoE 1's bench locks and blocks (metamods.ts).
+  const meta = metamodsOf(item.game, item.mods)
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: action.minLevel ?? 0, side, blocks: blocksOn(item) }
+  const base = item.cannotRoll ?? []
+  if (base.length && (action.op === 'add' || action.op === 'reroll')) o.notes.push(`Its implicit: can't roll ${typesText(base, 'or')}.`)
   const limits = limitsFor(item, o.rarity)
   if (side) o.notes.push(`Only ${side}es (${omens.find(x => x.side)!.name}).`)
   if (action.minLevel) o.notes.push(`Only modifiers of level ${action.minLevel} or more.`)
 
   switch (action.op) {
     case 'desecrate': {
+      // "Items with Desecrated Modifiers cannot be Desecrated again" (keywords.json, Abyssalify).
+      if (item.mods.some(m => m.desecrated)) return refuse(o, "Has a desecrated modifier: it can't be desecrated again.")
       const s = stateOf(item.mods, limits)
       // A bone on an item with no room on the side(s) its mods go on replaces
       // one of that side's mods at random (never a fractured one).
       const full = boneReplaces(item, pool, limits, side)
       if (full) {
+        const g = full.sides[0]
+        if (full.mark && stateOf(item.mods.filter(m => m !== full.out[0]), limits).free[g] < 1) return refuse(o, `No free ${g} slot.`)
         if (!full.out.length) return refuse(o, `Every ${full.sides.join(' and ')} is fractured: nothing it can replace.`)
         const room: State = { ...s, free: { prefix: full.sides.includes('prefix') ? 1 : 0, suffix: full.sides.includes('suffix') ? 1 : 0 } }
         const list = candidates(pool.desecrated, room, { ...f, itemLevel: 100 })
@@ -300,7 +334,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
         o.destructive = true
         o.adds = linesOf(list, null)
         o.removes = full.out.map(m => ({ mod: m, chance: 1 / full.out.length }))
-        o.notes.push(`No room for it, so it replaces one of the ${full.sides.join(' or ')}es at random (1 in ${full.out.length} each; fractured ones stay).`)
+        o.notes.push(full.mark ? 'It always replaces the Mark of the Abyssal Lord.' : `No room for it, so it replaces one of the ${full.sides.join(' or ')}es at random (1 in ${full.out.length} each; fractured ones stay).`)
         o.notes.push('Desecrated modifiers have no published weights: no chances.')
         return o
       }
@@ -315,8 +349,12 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       const s = stateOf(item.mods, limits)
       const open = side ? s.free[side] : s.free.prefix + s.free.suffix
       if (open < 1) return refuse(o, side ? `No free ${side} slot.` : 'No free prefix or suffix slot.')
+      if (meta.blocks.length) {
+        o.says.push(`no ${typesText(meta.blocks, 'or')}`)
+        o.notes.push(`The item can't roll ${typesText(meta.blocks, 'or')}, so it adds none.`)
+      }
       const all = candidates(pool.mods, s, f)
-      if (!all.length) return refuse(o, 'No modifier can roll: every family is taken or the item level is too low.')
+      if (!all.length) return refuse(o, f.blocks?.length ? `No modifier can roll: the item can't roll ${typesText(f.blocks, 'or')}, and no other fits.` : 'No modifier can roll: every family is taken or the item level is too low.')
       const chances = drawMany(pool.mods, s, f, Math.min(count, open))
       o.unknown = all.filter(m => !(m.weight > 0)).length
       if (!chances.size) o.mode = 'none'
@@ -351,6 +389,8 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       o.destructive = true
       const out = removable(item, omens)
       if (!out.length) return refuse(o, omens.some(x => x.desecratedOnly) ? 'No desecrated modifier to remove.' : 'No modifier it can remove.')
+      sayKept(o, meta.keeps)
+      if (meta.blocks.length) o.notes.push(`"Cannot roll" doesn't protect ${typesText(meta.blocks, 'or')}: it can still remove them.`)
       const k = Math.min(count, out.length)
       o.removes = out.map(m => ({ mod: m, chance: k / out.length }))
       o.mode = 'none'
@@ -358,12 +398,25 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
       return o
     }
     case 'reroll': {
-      o.destructive = item.mods.some(m => !m.fractured)
-      const kept = item.mods.filter(m => m.fractured)
+      const kept = keptMods(item)
+      o.destructive = kept.length < item.mods.length
       const s = stateOf(kept, limits)
-      const all = candidates(pool.mods, s, f)
+      // Only the blocks that stay on the item count: the new mods roll once the rest are off.
+      const stay = metamodsOf(item.game, kept).blocks
+      const gone = meta.blocks.filter(b => !stay.includes(b) && !base.includes(b))
+      const fr: Filter = { ...f, blocks: blocksOn(item, kept) }
+      const all = candidates(pool.mods, s, fr)
       if (!all.length) return refuse(o, 'No modifier can roll on this item.')
-      const chances = shares(pool.mods, s, f)
+      const chances = shares(pool.mods, s, fr)
+      sayKept(o, meta.keeps, ' Its open slots can still fill.')
+      if (stay.length) {
+        o.says.push(`no ${typesText(stay, 'or')}`)
+        o.notes.push(`The item keeps its "Cannot roll" modifier, so no ${typesText(stay, 'or')} roll.`)
+      }
+      if (gone.length) {
+        o.says.push(`can roll ${typesText(gone)}`)
+        o.notes.push(`Its "Cannot roll" modifier is rerolled away with the other suffixes, so ${typesText(gone)} can roll. "Suffixes Cannot Be Changed" would keep it.`)
+      }
       o.mode = chances.size ? 'share' : 'none'
       o.unknown = all.filter(m => !(m.weight > 0)).length
       o.adds = linesOf(all, chances.size ? chances : null)
@@ -384,24 +437,35 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
         const sp = lo === hi ? split(lo) : `${split(lo)} to ${split(hi)}`
         o.notes.push(`Most ${most}es (${omens.find(x => x.most)!.name}): ${sp}${kept.length ? ' new' : ''}.`)
       }
-      if (kept.length) o.notes.push('Fractured modifiers stay.')
+      if (kept.some(m => m.fractured)) o.notes.push('Fractured modifiers stay.')
       return o
     }
-    case 'clear':
-      o.destructive = item.mods.some(m => !m.fractured)
-      o.removes = item.mods.filter(m => !m.fractured).map(m => ({ mod: m, chance: 1 }))
+    case 'clear': {
+      const kept = keptMods(item)
       o.mode = 'none'
+      if (meta.keeps.length && kept.length === item.mods.length) return refuse(o, 'No modifier it can remove.')
+      o.destructive = kept.length < item.mods.length
+      o.removes = item.mods.filter(m => !kept.includes(m)).map(m => ({ mod: m, chance: 1 }))
+      o.rarity = clearedRarity(item.rarity, kept.length)
+      sayKept(o, meta.keeps)
+      if (kept.length) o.notes.push(`With ${kept.length === 1 ? 'one modifier' : `${kept.length} modifiers`} left the item is ${RARITY_NAME[o.rarity]}.`)
       return o
+    }
     case 'values':
       o.mode = 'none'
+      sayKept(o, meta.keeps, ' Their numbers stay too.')
       o.notes.push('Rerolls the numbers of every modifier within its tier; no modifier changes.')
       return o
     case 'corrupt':
       o.mode = 'none'
       o.notes.push('Corrupts the item: unchanged, a corrupted modifier, rerolled, or (PoE 1) sockets and links change. After that, no currency changes it.')
+      if (meta.keeps.length) {
+        o.says.push(`keeps ${sidesText(meta.keeps)} if rerolled`)
+        o.notes.push(`If it is rerolled as a rare, the ${sidesText(meta.keeps)} stay.`)
+      }
       return o
     case 'fracture': {
-      const out = item.mods.filter(m => !m.fractured)
+      const out = item.mods.filter(m => !m.fractured && !m.desecrated)
       if (item.fractured || item.mods.some(m => m.fractured)) return refuse(o, 'The item is already fractured.')
       o.removes = out.map(m => ({ mod: m, chance: 1 / out.length }))
       o.mode = 'none'
@@ -417,7 +481,17 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 // PoE 2 essences that swap a mod on a Rare item (the rest upgrade a Magic item to Rare).
 // Every alloy swaps: "Removes a random modifier and augments a Rare item with a
 // new guaranteed modifier".
-const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss)$| Alloy$/
+const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss|the Breach)$| Alloy$/
+
+// PoE 1's essences that only take a Normal item.
+const POE1_LOW_ESSENCE = /^(?:Whispering|Muttering|Weeping|Wailing) /
+
+// An emotion's mod by its wording, its Prefix and Suffix versions as one: they
+// share a family ("(40-60)% increased Effect of Suffixes" / "of Prefixes").
+const eitherSide = (wording: string) => wording.replace(/\b(?:Prefix|Suffix)(?:es)?\b/g, 'side')
+/** Whether a copied mod the jewel's own list doesn't have is this emotion's. */
+const isEmotionMod = (m: ItemMod, add: EssenceMod) =>
+  !m.mod && m.lines.length > 0 && eitherSide(m.lines.map(itemLineWording).join('\n')) === eitherSide(template(add.text))
 
 /** The (removed, added) pairs a Liquid Emotion can make: the added mod needs
  *  room on its side once the removed one is gone, and no mod of its family left. */
@@ -425,9 +499,10 @@ export function emotionPairs (item: CraftItem, emotion: EssenceMod): Array<{ gon
   const limits = limitsFor(item, 'rare')
   const out: Array<{ gone: ItemMod, add: EssenceMod }> = []
   for (const gone of removable(item, [])) {
-    const s = stateOf(item.mods.filter(m => m !== gone), limits)
+    const rest = item.mods.filter(m => m !== gone)
+    const s = stateOf(rest, limits)
     for (const add of [emotion, ...(emotion.emotion?.alts ?? [])]) {
-      if (s.free[add.gen] > 0 && !familyParts(add.family).some(x => s.families.has(x))) out.push({ gone, add })
+      if (s.free[add.gen] > 0 && !rest.some(m => isEmotionMod(m, add)) && !familyParts(add.family).some(x => s.families.has(x))) out.push({ gone, add })
     }
   }
   return out
@@ -513,16 +588,23 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
     o.notes.push('Upgrades to Rare, adding the guaranteed modifier.')
     return o
   }
+  // The game: "You can't use this currency on items with a modifier that affects mod outcomes."
+  const stopper = essenceStopper(item)
+  if (stopper) return refuse(o, `Can't be used on an item with "${stopper}".`)
   // PoE 1: a Normal or Rare item is reforged as Rare with the guaranteed mod and 3 to 5 random ones.
+  // Whispering to Wailing: "left click a normal item to apply it"; Screaming up: "a normal or rare item".
+  if (item.rarity !== 'normal' && POE1_LOW_ESSENCE.test(essence.essence)) return refuse(o, 'Takes a Normal item.')
   if (item.rarity !== 'normal' && item.rarity !== 'rare') return refuse(o, 'Takes a Normal or Rare item.')
   o.rarity = 'rare'
   o.destructive = item.mods.some(m => !m.fractured)
   const kept = item.mods.filter(m => m.fractured)
   const s = stateOf(kept, limitsFor(item, 'rare'))
+  if (familyParts(essence.family).some(x => s.families.has(x))) return refuse(o, 'A fractured modifier of that family stays on the item.')
   const side = sidesOf(essence).find(g => s.free[g] > 0)
   if (!side) return refuse(o, `No free ${sideWords(essence)} slot (fractured modifiers stay).`)
   const after = { free: { ...s.free, [side]: s.free[side] - 1 }, families: new Set([...s.families, ...familyParts(essence.family)]) }
-  const f: Filter = { itemLevel: item.itemLevel, minLevel: 0 }
+  // An item with a bench block never gets here: only its implicit's are left.
+  const f: Filter = { itemLevel: item.itemLevel, minLevel: 0, blocks: blocksOn(item, kept) }
   const all = candidates(pool.mods, after, f)
   const chances = shares(pool.mods, after, f)
   o.mode = chances.size ? 'share' : 'none'

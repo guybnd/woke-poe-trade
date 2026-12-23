@@ -5,7 +5,8 @@ import { effectScope, nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { dayOf } from '@/web/woke/loot-filter/move-log'
-import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
@@ -43,6 +44,7 @@ const P = {
   breakdown: shallowRef(null),
   pricedTypes: shallowRef(null),
   updatedAt: shallowRef<number | null>(null),
+  startedAt: shallowRef<number | null>(null),
   wantPrices () {}
 }
 
@@ -557,6 +559,23 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(store.dirty.value).toBe(false)
   })
 
+  it("sticky steps' file held at the start is never replaced", async () => {
+    const id = 'loot-filter/step-hold'
+    const saved = { league: 'Allflame', p: { 'Orb of Scouring': 3 }, s: {} }
+    host.docs.set(id, saved)
+    const request = host.request
+    host.request = async (name, args) => {
+      if (args?.key === 'step-hold' && name === 'doc-get') return null
+      if (args?.key === 'step-hold' && name === 'doc-get-strict') throw new Error('EBUSY')
+      return await request(name, args)
+    }
+    const { store } = await ownOpened(false)
+    P.lookup.value = prices({ 'Orb of Annulment': 8 })
+    await settled()
+    store.flushHistory()
+    expect(host.docs.get(id)).toEqual(saved)
+  })
+
   it('with Review price moves on it waits for Apply', async () => {
     const { store } = await ownOpened(true)
     const before = where('Orb of Annulment')
@@ -676,5 +695,218 @@ describe('own filter: Loot steps follow prices into the file', () => {
     expect(store.reviewCount.value).toBe(0)
     expect(store.priceReview.value[0].snoozed).toBeGreaterThan(Date.now())
     expect(where('Orb of Annulment')).toBe(before)
+  })
+
+  it('Apply, then quit at once: the answer is still there on the next start', async () => {
+    const { store, config } = await ownOpened(true)
+    // The first hold is written (its 2 s wait).
+    await new Promise(resolve => setTimeout(resolve, 2200))
+    const before = where('Orb of Annulment')
+    P.lookup.value = prices({ 'Orb of Annulment': 500 })
+    await settled()
+    expect(store.reviewCount.value).toBe(1)
+    store.answerPrices(store.priceReview.value, 'apply')
+    await settled()
+    await settled()
+    const applied = where('Orb of Annulment')
+    expect(applied).not.toBe(before)
+    // What the widget hands beforeQuitSave; then only what's on disk is left.
+    store.flushHistory()
+    const disk = new Map(host.docs)
+    expect(disk.has('loot-filter/step-hold')).toBe(true)
+    scopes.splice(0).forEach(s => { s.stop() })
+    host.docs = disk
+    const next = make(() => config)
+    await next.load()
+    for (let i = 0; i < 6; i++) await settled()
+    expect(next.reviewCount.value).toBe(0)
+    expect(where('Orb of Annulment')).toBe(applied)
+  })
+
+  // How prices update saves by itself (Guy's pick, 2026-12-23): it changes
+  // nothing in the file, so it never holds price moves back as an unsaved edit.
+  describe('how prices update saves by itself', () => {
+    const flush = async () => { await settled(); await settled() }
+    const start = () => ownOpened(false)
+
+    it('never reads as unsaved, and works at once', async () => {
+      const { store, config } = await start()
+      const file = host.files.get([...host.files.keys()].at(-1)!)
+      store.setPriceMode(true)
+      await flush()
+      expect(store.dirty.value).toBe(false)
+      expect(store.userDirty()).toBe(false)
+      expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+      const before = where('Orb of Annulment')
+      P.lookup.value = prices({ 'Orb of Annulment': 8 })
+      await flush()
+      expect(store.reviewCount.value).toBe(1)
+      expect(where('Orb of Annulment')).toBe(before)
+      // Back to Automatic: the waiting move goes into the file by itself.
+      store.setPriceMode(false)
+      await flush()
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(where('Orb of Annulment')).not.toBe(before)
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('leaves your other unsaved changes unsaved, and Discard keeps the choice', async () => {
+      const { store, config } = await start()
+      // The settings as every start of the app reads them.
+      config.presets = normalizePresets(config.presets)
+      await flush()
+      await store.save()
+      const file = host.files.get([...host.files.keys()].at(-1)!)
+      config.presets.currency.line = 7
+      await flush()
+      store.setPriceMode('drops')
+      await flush()
+      expect(store.userDirty()).toBe(true)
+      expect(host.files.get([...host.files.keys()].at(-1)!)).toBe(file)
+      expect(store.unsavedSteps.value).toHaveLength(1)
+      expect(store.unsavedSteps.value[0].label).not.toMatch(/Price moves/)
+      store.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.review).toBe('drops')
+      expect(config.presets.currency.line).not.toBe(7)
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('Undo and Redo take only the choice back and forth, still nothing unsaved', async () => {
+      const { store, config } = await start()
+      config.presets.currency.palette = 'vivid'
+      await flush()
+      await store.save()
+      store.setPriceMode('drops')
+      await flush()
+      expect(store.lastStep.value).toBe('Price moves: Ask about drops')
+      store.undoStep()
+      await flush()
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(config.presets.currency.palette).toBe('vivid')
+      expect(store.dirty.value).toBe(false)
+      store.redoStep()
+      await flush()
+      expect(config.presets.currency.review).toBe('drops')
+      expect(store.dirty.value).toBe(false)
+    })
+
+    it('Discard on a brand new filter reads as saved', async () => {
+      const { store, config } = await start()
+      config.presets.currency.line = 7
+      await flush()
+      expect(store.userDirty()).toBe(true)
+      store.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.line).not.toBe(7)
+      expect(store.userDirty()).toBe(false)
+      expect(store.dirty.value).toBe(false)
+      // A real change after it still counts.
+      config.presets.currency.line = 7
+      await flush()
+      expect(store.dirty.value).toBe(true)
+    })
+
+    it('a brand new filter still reads as saved after a restart', async () => {
+      const { store, config } = await start()
+      store.setPriceMode('drops')
+      await flush()
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = JSON.parse(JSON.stringify(config)) as LootFilterWidget
+      normalizeLootFilterWidget(next)
+      const kept = reactive(next) as LootFilterWidget
+      const again = make(() => kept)
+      await again.load()
+      await flush()
+      expect(kept.presets.currency.review).toBe('drops')
+      expect(again.userDirty()).toBe(false)
+      expect(again.dirty.value).toBe(false)
+    })
+
+    it('a filter saved before this with Ask about drops, and changed since without a save, reads as saved', async () => {
+      const { store, config } = await start()
+      store.setPriceMode('drops')
+      config.presets.currency.line = 6
+      await flush()
+      await store.save()
+      // As the version before marked it: the choice among the presets.
+      const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+      const p = JSON.parse(JSON.stringify(config.savedSettings!.presets))
+      Object.assign(p, { look: undefined, clusterPrices: undefined, chancing: undefined })
+      config.savedUserSig = hash(JSON.stringify([config.edits, 'null', config.priceTiers.on, [], config.rules, config.sourceName, config.sourceOnline, config.saveMode, p, ['own', config.neversink.level], null]))
+      delete config.presets.currency.review
+      config.presets.currency.line = 7
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = make(() => config)
+      await next.load()
+      await flush()
+      // Your other change is still unsaved; without it nothing is.
+      expect(next.userDirty()).toBe(true)
+      next.discardUnsaved()
+      await flush()
+      expect(config.presets.currency.line).toBe(6)
+      expect(config.presets.currency.review).toBeUndefined()
+      expect(next.userDirty()).toBe(false)
+    })
+
+    it('a filter saved before this, with the choice counted in, reads as saved', async () => {
+      const { store, config } = await start()
+      // As saves were marked: the choice among the presets.
+      const hash = (text: string) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
+      const mark = (mode: boolean) => {
+        const p = JSON.parse(JSON.stringify(config.presets))
+        Object.assign(p, { look: undefined, clusterPrices: undefined, chancing: undefined })
+        if (!mode) delete p.currency.review
+        return hash(JSON.stringify([config.edits, 'null', config.priceTiers.on, [], config.rules, config.sourceName, config.sourceOnline, config.saveMode, p, ['own', config.neversink.level], null]))
+      }
+      store.setPriceMode('drops')
+      await store.save()
+      expect(config.savedUserSig).toBe(mark(false))
+      config.savedUserSig = mark(true)
+      scopes.splice(0).forEach(s => { s.stop() })
+      const next = make(() => config)
+      await next.load()
+      await flush()
+      expect(next.userDirty()).toBe(false)
+      next.setPriceMode(false)
+      await flush()
+      expect(next.userDirty()).toBe(false)
+      expect(next.dirty.value).toBe(false)
+    })
+  })
+})
+
+describe('an offline copy in a league\'s first days', () => {
+  const COPY = 'Loot filter (offline).filter'
+  const rules = () => host.files.get(COPY)!.split('\n').filter(l => !l.startsWith('#')).join('\n')
+  afterEach(() => { P.startedAt.value = null })
+
+  it('is the Strictness you picked, with no league start loosening', async () => {
+    await loadOwnTables()
+    P.league.value = 'Allflame'
+    P.lookup.value = prices({ 'Orb of Annulment': 500, 'Orb of Transmutation': 0.01 })
+    const config = widget({ ownBase: true })
+    config.presets.currency.on = true
+    config.neversink.level = 4
+    const store = make(() => config)
+    await store.load()
+    await settled()
+    await store.save()
+    const live = [...host.files.keys()].find(n => n.includes('(woke)'))!
+    const settledFile = host.files.get(live)
+    await store.exportNoApp(4)
+    const wanted = rules()
+    expect(host.files.get(COPY)).not.toContain('League start')
+    // Day one of the league.
+    P.startedAt.value = Date.now() - 86400e3
+    await settled()
+    await store.save()
+    // Your own filter does loosen: held at Semi-strict, all currency shown.
+    expect(store.leagueStart.value).toMatchObject({ cap: 2 })
+    expect(host.files.get(live)).not.toBe(settledFile)
+    const got = await store.exportNoApp(4)
+    expect(got).toMatchObject({ level: 4, leagueStart: true })
+    expect(rules()).toBe(wanted)
+    expect(host.files.get(COPY)).toContain('# Very strict.')
   })
 })

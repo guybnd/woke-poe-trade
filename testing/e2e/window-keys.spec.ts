@@ -15,6 +15,28 @@ test('Esc closes Settings', async ({ overlay }) => {
   await expect(settings.getByText('League mechanics', { exact: true }).first()).toBeHidden()
 })
 
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`Settings opened just as the overlay saves stays open (${game})`, async ({ overlay }) => {
+    await overlay.boot({ overlayActive: true, game })
+    const cog = overlay.widget('menu').locator('.fa-cog')
+    await expect(cog).toBeVisible()
+    // A change to save: with none, losing focus sends nothing.
+    await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /^Pin .+ to the toolbar$/ }).first().click()
+    overlay.app.clearReceived()
+    // Losing focus saves; Settings opens before that save's echo is back.
+    await cog.evaluate(async (el) => {
+      window.dispatchEvent(new Event('blur'))
+      await new Promise<void>(resolve => { queueMicrotask(resolve) })
+      await Promise.resolve()
+      ;(el.closest('button') as HTMLElement).click()
+    })
+    await overlay.app.waitForReceived('CLIENT->MAIN::save-config')
+    await overlay.page.waitForTimeout(500)
+    await expect(overlay.widget('settings').locator('[data-page-head]')).toBeVisible()
+  })
+}
+
 test('loot filter: Ctrl + Z and Ctrl + Y step a change back and forth', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
   fs.copyFileSync(path.join(FIXTURES, 'filters', 'neversink-sample.filter'), path.join(folder, 'NeverSink.filter'))

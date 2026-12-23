@@ -1,6 +1,6 @@
 // The search palette's window. Kept free of Vue component imports: shortcuts.ts
 // imports this file.
-import { shallowRef } from 'vue'
+import { shallowRef, watch } from 'vue'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 
 export const SEARCH_TYPE = 'woke-search'
@@ -146,3 +146,8 @@ export const EARLY_PRESS_MS = 5_000
 // `typed`: the player started typing in the overlay (TabBar), so the caret
 // goes after the letter instead of selecting it.
 export const searchRequest = shallowRef<{ query: string, typed?: boolean } | null>(null)
+// The palette takes a request at once, or as it mounts. One nobody takes (Search
+// is switched off) lapses, so switching Search on later doesn't open it.
+watch(searchRequest, (request) => {
+  if (request) setTimeout(() => { if (searchRequest.value === request) searchRequest.value = null }, EARLY_PRESS_MS)
+})

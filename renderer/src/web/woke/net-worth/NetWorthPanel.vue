@@ -1,9 +1,9 @@
 <template>
   <WPanel size-key="net-worth" :title="config.wmTitle || 'Net worth'" icon="divine" width="44rem" max-height="85vh"
-    :hotkey="config.hotkey" :busy="view === 'sales' ? salesReading : view === 'listed' ? pendingReading : status?.running === true" :stale="view === 'sales' ? !!salesError : view === 'listed' ? false : !!status?.error && !!v">
+    :hotkey="config.hotkey" :busy="view === 'sales' ? salesReading : view === 'listed' ? listedReading : status?.running === true" :stale="view === 'sales' ? !!salesError : view === 'listed' ? false : !!status?.error && !!v">
     <template #actions>
       <!-- The read's age is in the footer: beside the title it ran into the game look's plaque. -->
-      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="pendingReading || !salesLeague" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
+      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="listedReading || !salesLeague" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
       <WButton v-else-if="view === 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="salesReading" :title="salesReadLine ? `Sales ${salesReadLine}` : undefined" @click="refreshSales">Refresh</WButton>
       <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="status?.running || showPicker" :title="readLine ? `Stash ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       <WButton v-if="view !== 'sales' && view !== 'listed'" size="sm" variant="ghost" icon="fas fa-layer-group" title="Choose which tabs to read" aria-label="Choose which tabs to read" :disabled="!status?.account || status?.running" @click="picking = true" />
@@ -28,7 +28,7 @@
         @stale-days="config.staleDays = $event" @auto="config.listedAuto = $event" @refresh="refreshListed" />
       <div :class="$style.foot">
         <FootCue icon="fas fa-info-circle" text="As of your last read" tip="Listings show as of your last read; sold items drop off by themselves" />
-        <ReadAge what="Listings" :at="listedReadAt" :reading="pendingReading" :ninja-at="ninja.updatedAt.value" />
+        <ReadAge what="Listings" :at="listedReadAt" :reading="listedReading" :ninja-at="ninja.updatedAt.value" />
       </div>
     </div>
     <div v-else-if="view === 'sales'" :class="$style.body">
@@ -1003,6 +1003,7 @@ const runChip = computed(() => {
   return liveRun.value && g && g.league === runLeague.value ? g : null
 })
 const salesLeague = computed(() => props.status?.league ?? leagueNow.value ?? null)
+const listedReading = computed(() => pendingReading.value.has(salesLeague.value ?? ''))
 watch(salesLeague, (id) => { loadSales(id).catch(() => {}) }, { immediate: true })
 function refreshSales () {
   loadSales(salesLeague.value, 'manual').catch(() => {})

@@ -2,23 +2,32 @@
 // sprites, so it only runs when the view or the trees change, never on hover.
 import { drawnRadius, linkState, nodeState, NODE_RADIUS } from './passive-tree'
 import type { NodeState, SpriteSheet, TreeArt, TreeNode, View } from './passive-tree'
+import { spareSheet } from './spare-sheets'
 
 // The art is cut at this fraction of tree size.
 const ART_SCALE = 0.3835
 
 export type Sheets = Map<string, HTMLImageElement>
 
-// Loads what it can. A sheet that fails is left out, and what needs it falls
-// back to a plain dot, so the tree still works offline.
-export async function loadSheets (art: TreeArt): Promise<Sheets> {
-  const urls = [...new Set(Object.values(art.sprites).map(s => s.url))]
-  const sheets: Sheets = new Map()
-  await Promise.all(urls.map(url => new Promise<void>(resolve => {
+function loadImage (url: string): Promise<HTMLImageElement | null> {
+  return new Promise(resolve => {
     const img = new Image()
-    img.onload = () => { sheets.set(url, img); resolve() }
-    img.onerror = () => { resolve() }
+    img.onload = () => { resolve(img) }
+    img.onerror = () => { resolve(null) }
     img.src = url
-  })))
+  })
+}
+
+// Loads what it can. A sheet that fails is drawn from the app's spare copy;
+// with no spare it's left out, and what needs it falls back to a plain dot, so
+// the tree still works offline.
+export async function loadSheets (art: TreeArt): Promise<Sheets> {
+  const spares = new Map(Object.values(art.sprites).map(s => [s.url, s.spare ?? spareSheet(s.url)]))
+  const sheets: Sheets = new Map()
+  await Promise.all(Array.from(spares, async ([url, spare]) => {
+    const img = await loadImage(url) ?? (spare ? await loadImage(spare) : null)
+    if (img) sheets.set(url, img)
+  }))
   return sheets
 }
 

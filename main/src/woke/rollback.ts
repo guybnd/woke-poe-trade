@@ -15,6 +15,7 @@ import { pipeline } from 'stream/promises'
 import type { ReadableStream as WebReadableStream } from 'stream/web'
 import type { WokeRollbackState } from '../../../ipc/woke-ops'
 import { installerProblem } from './update-install'
+import { writeAtomicSync } from './data-files'
 
 const REPO = 'guybnd/woke-poe-trade'
 const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=30`
@@ -167,8 +168,7 @@ function readJson (name: string): unknown {
 }
 function writeJson (name: string, value: unknown) {
   try {
-    fs.mkdirSync(path.dirname(dataFile(name)), { recursive: true })
-    fs.writeFileSync(dataFile(name), JSON.stringify(value, null, 2))
+    writeAtomicSync(dataFile(name), JSON.stringify(value, null, 2))
   } catch {}
 }
 function removeFile (file: string) {

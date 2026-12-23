@@ -1,5 +1,6 @@
 // Tracks which league mechanic is in the current zone, from Client.txt.
-import { onGameLog } from '../shared/game-log'
+import { heldUntil, onGameLog } from '../shared/game-log'
+import type { LogLine } from '../shared/game-log'
 import type { LogEvent } from '../campaign/log-parse'
 import { mechanicForZone } from './data'
 
@@ -99,9 +100,9 @@ export function zoneTracker (onMechanic: (id: string | null) => void, onVendor: 
 // Calls back with the mechanic of the zone you're in, or null on entering a
 // zone that has none (town, hideout, a plain map), so the icon can hide.
 // onVendor: the Expedition vendor who last spoke in this instance, or null.
-export function useMechanicZone (onMechanic: (id: string | null) => void, onVendor: (vendor: string | null) => void = () => {}): void {
+// ready: PoE 2's list on its way; lines wait for it, as nothing matches before.
+export function useMechanicZone (onMechanic: (id: string | null) => void, onVendor: (vendor: string | null) => void = () => {}, ready: Promise<unknown> | null = null): void {
   const feed = zoneTracker(onMechanic, onVendor)
-  onGameLog((lines) => {
-    for (const { line, ev } of lines) feed(line, ev)
-  })
+  const read = (lines: LogLine[]) => { for (const { line, ev } of lines) feed(line, ev) }
+  onGameLog(ready ? heldUntil(ready, read) : read)
 }

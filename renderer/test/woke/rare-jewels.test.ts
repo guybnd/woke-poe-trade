@@ -5,11 +5,12 @@
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fixture, loadGameData, parseItem } from '../helpers/game-data'
+import { FIXTURES, fixture, loadGameData, parseItem } from '../helpers/game-data'
 import { POOLS, mergeTiers, rareMods, searchWords, shownMods, textMatches, wording } from '@/web/woke/megalo/rare/pool'
 import type { JewelModFile } from '@/web/woke/megalo/rare/pool'
 import { tagsFromBuild, tagsOf } from '@/web/woke/megalo/rare/tags'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { bestTotal, mustMatch, noJewelFits, onlyJewel, rareQuery, searchBase } from '@/web/woke/megalo/rare/query'
+import { savedFor, savedWithBuild, withSaved, withoutSaved } from '@/web/woke/megalo/rare/saved'
 import { rareStat, rareStatId } from '@/web/woke/megalo/rare/trade'
 import { initMegaloWidget, jewelTabs } from '@/web/woke/megalo/widget'
 
@@ -22,7 +23,7 @@ beforeAll(loadGameData)
 
 describe('Rare jewels tab, PoE 1', () => {
   it('is the third tab in both games, starting on plain jewels with Weight', () => {
-    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare'])
+    expect(jewelTabs(false)).toEqual(['megalo', 'forbidden', 'rare', 'timeless'])
     expect(jewelTabs(true)).toEqual(['megalo', 'pale', 'rare'])
     const w = initMegaloWidget(1)
     expect(w.rare.poe1).toEqual({ pool: 'jewels', tags: null, picks: {}, mode: 'weight', need: 2, minWeight: null, maxDiv: null })
@@ -124,6 +125,93 @@ describe('Rare jewels tab, PoE 1', () => {
     const strOnly = jewels.find(m => m.kinds.length === 1 && m.kinds[0] === 'Crimson_Jewel')!
     expect(noJewelFits([spell, strOnly], POOLS.poe1.jewels)).toBe(true)
     expect(searchBase([spell], POOLS.poe1.jewels)).toBe('Cobalt Jewel')
-    expect(bestTotal([{ hi: 12, weight: 1 }, { hi: 4, weight: 5 }])).toBe(32)
+    expect(bestTotal([{ ...spell, weight: 1 }, { ...life, weight: 5 }], POOLS.poe1.jewels)).toBe(12 + 7 * 5)
+  })
+
+  it('every row searches a stat its jewels can have, by the game files', () => {
+    const own = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe1-jewel-stats.json'), 'utf8')) as { jewels: number[], abyss: number[] }
+    const wrong = ([[jewels, own.jewels], [abyss, own.abyss]] as const).flatMap(([rows, ids]) => rows
+      .map(m => `${m.text.split('\n')[0]}: ${rareStatId(m.text)}`)
+      .filter(l => !ids.includes(Number(/: explicit\.stat_(\d+)$/.exec(l)?.[1]))))
+    expect(wrong).toEqual([])
+  })
+
+  it('"increased Armour" searches the stat the price check reads off a real jewel', () => {
+    const text = fixture('items/rare-viridian-jewel.txt').replace('Viridian Jewel', 'Crimson Jewel').replace('6(5-7)% increased maximum Life', '16(14-18)% increased Armour')
+    const line = parseItem(text).statsByType.find(s => s.stat.ref === '#% increased Armour')!
+    expect(line.stat.trade.ids.explicit).toEqual(['explicit.stat_2866361420'])
+    expect(rareStatId(find(jewels, '#% increased Armour').text)).toBe('explicit.stat_2866361420')
+  })
+
+  it('the best total is what one jewel holds: 2 prefixes and 2 suffixes', () => {
+    const want = ['#% increased Cold Damage', '#% to Critical Strike Multiplier with Cold Skills', '#% increased Critical Strike Chance with Cold Skills', '#% increased maximum Energy Shield', '#% increased maximum Life', '#% increased Cast Speed with Cold Skills',
+      '#% increased Spell Damage', '#% increased Spell Critical Strike Chance', '#% to Critical Strike Multiplier for Spell Damage', '#% to Global Critical Strike Multiplier', '#% increased Global Critical Strike Chance', '#% increased Cast Speed']
+      .map(w => ({ ...find(jewels, w), weight: 1 }))
+    expect(want.every(m => m.kinds?.includes('Cobalt_Jewel'))).toBe(true)
+    const top = (gen: string) => want.filter(m => m.gen === gen).map(m => m.hi!).sort((a, b) => b - a)
+    const [p, s] = [top('prefix'), top('suffix')]
+    expect(p.length + s.length).toBe(12)
+    expect(bestTotal(want, POOLS.poe1.jewels)).toBe(p[0] + p[1] + s[0] + s[1])
+    // A Must takes its place first.
+    const low = want.filter(m => m.gen === 'prefix').sort((a, b) => a.hi! - b.hi!)[0]
+    expect(bestTotal(want.map(m => ({ ...m, must: m.key === low.key })), POOLS.poe1.jewels)).toBe(p[0] + low.hi! + s[0] + s[1])
+    // Mods of two bases never add up.
+    const crimson = { ...jewels.find(m => m.kinds.join() === 'Crimson_Jewel' && m.gen === 'prefix')!, hi: 10, weight: 1 }
+    const cobalt = { ...jewels.find(m => m.kinds.join() === 'Cobalt_Jewel' && m.gen === 'prefix')!, hi: 12, weight: 1 }
+    expect(bestTotal([crimson, cobalt], POOLS.poe1.jewels)).toBe(12)
+  })
+
+  it('every "# to #" damage row takes the average of the two numbers', () => {
+    const wand = find(abyss, '# to # Added Lightning Damage with Wand Attacks')
+    expect(wand.text).toBe('(1-5) to (19-50) Added Lightning Damage with Wand Attacks')
+    expect([wand.lo, wand.hi]).toEqual([10, 27.5])
+    const minion = find(abyss, 'Minions deal # to # additional Cold Damage')
+    expect([minion.lo, minion.hi]).toEqual([5.5, 43])
+    // A fixed duration in the text isn't a range.
+    const phasing = find(abyss, '#% chance to gain Phasing for # seconds on Kill')
+    expect([phasing.lo, phasing.hi]).toEqual([3, 8])
+  })
+})
+
+describe('no jewel fits: only for the mods every result must have, PoE 1', () => {
+  const fits = (musts: boolean[], mode: 'count' | 'weight', need: number) => {
+    const picks = [find(jewels, '#% increased Spell Damage'), jewels.find(m => m.kinds.join() === 'Crimson_Jewel')!].map((m, i) => ({ ...m, must: musts[i] }))
+    return !noJewelFits(mustMatch(picks, mode, need), POOLS.poe1.jewels)
+  }
+  it('Count needing every mod, or both Must: no jewel', () => {
+    expect(fits([false, false], 'count', 2)).toBe(false)
+    expect(fits([false, false], 'count', 4)).toBe(false)
+    expect(fits([true, false], 'count', 1)).toBe(false)
+    expect(fits([true, true], 'weight', 1)).toBe(false)
+  })
+  it('a lower minimum, or Weight: some jewel still matches', () => {
+    expect(fits([false, false], 'count', 1)).toBe(true)
+    expect(fits([true, false], 'weight', 2)).toBe(true)
+  })
+})
+
+describe('saved filters by build', () => {
+  const state = initMegaloWidget(1).rare.poe1
+  const names = (saved: Parameters<typeof savedFor>[0], key: string, game: 'poe1' | 'poe2' = 'poe1') => savedFor(saved, game, key).map(s => s.name)
+  it('one saved with no build in use shows for every build, in its own game', () => {
+    for (const none of ['', 'none']) {
+      const saved = withSaved(withSaved({}, 'poe1', none, 'Crit', state), 'poe1', 'pob:A.xml', 'Mine', state)
+      expect(names(saved, 'pob:A.xml')).toEqual(['Mine', 'Crit'])
+      expect(names(saved, 'pob:B.xml')).toEqual(['Crit'])
+      expect(names(saved, none)).toEqual(['Crit'])
+      expect(names(saved, 'poe2:none', 'poe2')).toEqual([])
+      expect([savedWithBuild(saved, 'poe1', 'pob:A.xml', 'Mine'), savedWithBuild(saved, 'poe1', 'pob:A.xml', 'Crit')]).toEqual([true, false])
+    }
+  })
+  it('saved again or removed under a build, it changes where it is kept', () => {
+    const saved = withSaved({}, 'poe1', '', 'Crit', state)
+    const again = withSaved(saved, 'poe1', 'pob:A.xml', 'Crit', { ...state, need: 3 })
+    expect(savedFor(again, 'poe1', 'pob:B.xml').map(s => s.state.need)).toEqual([3])
+    expect(names(withoutSaved(again, 'poe1', 'pob:A.xml', 'Crit'), 'pob:B.xml')).toEqual([])
+  })
+  it('a name both have shows once, the build\'s', () => {
+    const saved = { 'poe1|': [{ name: 'Crit', state }], 'poe1|pob:A.xml': [{ name: 'Crit', state: { ...state, need: 4 } }] }
+    expect(savedFor(saved, 'poe1', 'pob:A.xml').map(s => s.state.need)).toEqual([4])
+    expect(savedFor(withoutSaved(saved, 'poe1', 'pob:A.xml', 'Crit'), 'poe1', 'pob:A.xml').map(s => s.state.need)).toEqual([2])
   })
 })

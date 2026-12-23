@@ -9,9 +9,9 @@ import fs from 'fs'
 import path from 'path'
 import type { IncomingMessage, ServerResponse } from 'http'
 import { game } from './game'
-import nodeGypBuild from './stubs/node-gyp-build.cjs'
+import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
-import { uIOhook, UiohookKey, EventType } from 'uiohook-napi'
+import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
 import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
@@ -21,14 +21,13 @@ import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
 import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
+import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
 import type { AppUpdater } from '../../main/src/AppUpdater'
 import { decodePng } from './png'
 import { OcrWorker } from '../../main/src/vision/link-main'
 import { tradeAllowance } from '../../main/src/woke/trade-allowance'
-
-const fakeHook = (nodeGypBuild as unknown as { fakeHook: { emit: (e: unknown) => void } }).fakeHook
 
 export { game }
 
@@ -247,6 +246,9 @@ export class FakeApp {
     fs.writeFileSync(this.configPath(), JSON.stringify(config, null, 2))
     startConfigOver()
   }
+
+  // No prices kept from the test before.
+  async clearMarket () { await clearMarketStore() }
 
   unmockedRequests () { return this.requests.filter(r => !r.mocked) }
 

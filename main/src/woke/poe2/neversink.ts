@@ -5,8 +5,12 @@
 // styles differ.
 import { promises as fs } from 'fs'
 import path from 'path'
+import { promisify } from 'util'
+import { brotliDecompress } from 'zlib'
 import { app, net } from 'electron'
 import { LEVELS, compareVersions, versionOf } from '../neversink'
+import { writeAtomic } from '../data-files'
+import { fetchText } from '../fetch-text'
 
 const REPO = 'NeverSinkDev/NeverSink-Filter-for-PoE2'
 const RAW = `https://raw.githubusercontent.com/${REPO}/`
@@ -16,6 +20,7 @@ const LATEST_RELEASE = `https://api.github.com/repos/${REPO}/releases/latest`
 export const STYLES2 = ['', 'AURA', 'COBALT', 'CUSTOMSOUNDS', 'DARKMODE', 'MYTHIC', 'VAAL', 'ZEN']
 
 const HEADERS = { 'User-Agent': 'woke-poe-trade (loot filter editor)' }
+const SPARE_FILE = 'data/poe2/spare-filter.json.br'
 const MAX_BYTES = 8 * 1024 * 1024
 
 function cacheRoot (): string {
@@ -46,12 +51,14 @@ export function remoteName2 (ref: string, level: number, style: string): string 
   return `${RAW}${encodeURIComponent(ref)}/${file.split('/').map(encodeURIComponent).join('/')}`
 }
 
+const fetchGitHub = (url: string, headers: Record<string, string>) => fetchText((u, init) => net.fetch(u, init), url, headers)
+
 // The latest release, not whatever master holds right now.
 async function releaseRef (): Promise<string> {
   try {
-    const res = await net.fetch(LATEST_RELEASE, { headers: { ...HEADERS, Accept: 'application/vnd.github+json' } })
+    const res = await fetchGitHub(LATEST_RELEASE, { ...HEADERS, Accept: 'application/vnd.github+json' })
     if (!res.ok) return 'main'
-    const tag = (await res.json() as { tag_name?: unknown }).tag_name
+    const tag = (JSON.parse(res.text) as { tag_name?: unknown }).tag_name
     return typeof tag === 'string' && tag ? tag : 'main'
   } catch {
     return 'main'
@@ -63,11 +70,10 @@ function localFile (version: string, style: string, level: number): string {
 }
 
 async function get (url: string, range?: string): Promise<string> {
-  const res = await net.fetch(url, { headers: range ? { ...HEADERS, Range: range } : HEADERS })
+  const res = await fetchGitHub(url, range ? { ...HEADERS, Range: range } : HEADERS)
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${decodeURIComponent(url.slice(RAW.length))}`)
-  const text = await res.text()
-  if (text.length > MAX_BYTES) throw new Error('Download too large')
-  return text
+  if (res.text.length > MAX_BYTES) throw new Error('Download too large')
+  return res.text
 }
 
 // The newest version on GitHub and the top of its changelog.
@@ -86,22 +92,58 @@ export async function latestNeverSink2 (): Promise<{ version: string, changes: s
   return { version, changes }
 }
 
-// Downloads all strictness levels of a style into the cache.
-export async function downloadNeverSink2 (args: { style?: string }): Promise<{ version: string }> {
+// Downloads all strictness levels of a style into the cache. With `spare`, a
+// download that fails answers with what's on this PC instead: the newer of
+// the last whole copy downloaded and the one that ships with the app.
+export async function downloadNeverSink2 (args: { style?: string, spare?: boolean }): Promise<{ version: string, spare?: true }> {
   const style = checkStyle(args?.style ?? '')
+  try {
+    return { version: await downloadStyle(style) }
+  } catch (err) {
+    const version = args?.spare ? await spareStyle(style) : null
+    if (!version) throw err
+    return { version, spare: true }
+  }
+}
+
+async function downloadStyle (style: string): Promise<string> {
   const ref = await releaseRef()
   const texts = await Promise.all(LEVELS.map((_, i) => get(remoteName2(ref, i, style))))
   const version = versionOf(texts[1])
   if (!version) throw new Error('Downloaded filter has no version line')
   if (texts.some(t => versionOf(t) !== version)) throw new Error('GitHub changed while downloading, try again')
-  const dir = path.dirname(localFile(version, style, 0))
-  await fs.mkdir(dir, { recursive: true })
-  await Promise.all(texts.map(async (t, i) => {
-    const file = localFile(version, style, i)
-    await fs.writeFile(file + '.tmp', t, 'utf8')
-    await fs.rename(file + '.tmp', file)
-  }))
-  return { version }
+  await store(version, style, texts)
+  return version
+}
+
+async function store (version: string, style: string, texts: string[]): Promise<void> {
+  await Promise.all(texts.map((t, i) => writeAtomic(localFile(version, style, i), t)))
+}
+
+// The newest version the cache has every level of in this style.
+async function cachedStyle (style: string): Promise<string | null> {
+  for (const version of await cachedNeverSink2()) {
+    const whole = await Promise.all(LEVELS.map((_, i) => fs.access(localFile(version, style, i)))).then(() => true, () => false)
+    if (whole) return version
+  }
+  return null
+}
+
+// The copy shipped with the app (renderer/scripts/build-spare-filter2.mjs),
+// put in the cache like a download.
+async function spareStyle (style: string): Promise<string | null> {
+  const cached = await cachedStyle(style)
+  return await unpackSpare(style, cached).catch(() => cached)
+}
+
+// Unless `cached` is at least as new: then that one stands.
+async function unpackSpare (style: string, cached: string | null): Promise<string> {
+  // The overlay's files sit in the packaged app's root; in dev they're the renderer's.
+  const packed = await fs.readFile(path.join(app.getAppPath(), app.isPackaged ? '' : '../renderer/public', SPARE_FILE))
+  const { version, styles } = JSON.parse((await promisify(brotliDecompress)(packed)).toString('utf8')) as { version: string, styles: Record<string, string[]> }
+  if (cached && compareVersions(cached, version) >= 0) return cached
+  await store(checkVersion(version), style, styles[style])
+  return version
 }
 
 export async function readNeverSink2 (args: { version: string, style?: string, level: number }): Promise<{ text: string }> {

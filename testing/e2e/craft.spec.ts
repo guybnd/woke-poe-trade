@@ -161,7 +161,7 @@ test('Craft, PoE 1: a weapon shows its damage and DPS', async ({ overlay }) => {
   // The base's own numbers first, then the totals; crit, unchanged, shows once.
   await expect(win.locator('[data-craft-weapon]')).toContainText('Physical Damage: 44-88 → 200-400')
   await expect(win.locator('[data-craft-weapon]')).toContainText('Attacks per Second: 1.50 → 1.89')
-  await expect(win.locator('[data-craft-weapon]')).toContainText(/Critical Hit Chance: 5\.00%(?! →)/)
+  await expect(win.locator('[data-craft-weapon]')).toContainText(/Critical Strike Chance: 5\.00%(?! →)/)
   await expect(win.locator('[data-craft-card]')).toContainText('DPS')
 })
 
@@ -252,6 +252,14 @@ test('Craft, PoE 2: a dagger takes a rune, shown on the card with its DPS change
   await win.locator('[data-craft-action="vaal"]').click()
   await expect(win.locator('[data-craft-corrupt]').first()).toContainText('No change')
   await expect(win.locator('[data-craft-vaal-list]')).toBeVisible()
+  // Each enchantment has the list's whole width, not a column a few letters wide.
+  const lines = await win.locator('[data-craft-vaal-list]').evaluate(el => [...el.children].map(c => {
+    const words = document.createRange()
+    words.selectNodeContents(c)
+    return { height: words.getBoundingClientRect().height, font: parseFloat(getComputedStyle(c).fontSize) }
+  }))
+  expect(lines.length).toBeGreaterThan(5)
+  for (const l of lines) expect(l.height).toBeLessThan(l.font * 4)
   await overlay.snap('craft-poe2-vaal')
   await expect(win.locator('[data-craft-corrupt]', { hasText: 'corrupted enchantment' })).toBeVisible()
 })

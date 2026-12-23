@@ -1,6 +1,6 @@
 <template>
   <button ref="btn" type="button" class="w-btn-soft" :class="$style.btn" :aria-expanded="open" :data-qa="`${qa}-saved`"
-    :title="names.length ? 'Your saved setups for this build' : 'Save this setup with the build'" @click="toggle">
+    :title="names.length ? 'Your saved setups' : 'Save this setup'" @click="toggle">
     <i class="far fa-bookmark" aria-hidden="true" /> Saved
     <span v-if="names.length" :class="$style.badge" :data-qa="`${qa}-saved-count`">{{ names.length }}</span>
   </button>

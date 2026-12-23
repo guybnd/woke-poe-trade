@@ -4,18 +4,17 @@
 import { AppConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import type { Widget } from '@/web/overlay/widgets'
-import { MODULES, isModuleOn, isRetiredWidgetType, isWidgetTypeOn } from '../modules'
+import { MODULES, isHiddenByGame, isModuleOn, isRetiredWidgetType, isWidgetTypeOn } from '../modules'
 import { normalizeKey } from '../ui/hotkey-context'
 import { MAP_CHECK_DEFAULT_KEY } from '../shortcuts'
 import { MAP_MODS_TYPE, initMapModsWidget } from '../map-mods/widget'
 import type { MapModsWidget } from '../map-mods/widget'
-import { POB_BUILDS_TYPE, treeHotkeyOf } from '../pob-builds/widget'
+import { POB_BUILDS_TYPE, treeDrawnHere, treeHotkeyOf } from '../pob-builds/widget'
 import type { PobBuildsWidget } from '../pob-builds/widget'
-import { runHotkeyOf } from '../net-worth/widget'
-import type { NetWorthWidget } from '../net-worth/widget'
+import { NET_WORTH_HOTKEYS, NET_WORTH_TYPE } from '../net-worth/widget'
+import { toolHotkeysFor } from '../hotkey-defs'
+import { hotkeyOf, hotkeysHere } from '../shared/hotkey-def'
 import { activeGame } from '../game'
-import { SESSION_STORY_TYPE } from '../session-story/widget'
-import type { SessionStoryWidget } from '../session-story/widget'
 import { placedHere } from './merge-live'
 import { gameListRead } from '../trade-searches/game-list'
 import { gameListRead as regexListRead } from '../regex-library/game-list'
@@ -49,27 +48,6 @@ function field (w: W, prop: string): Pick<HotkeyField, 'get' | 'set'> {
     set: (v) => { w[prop] = v }
   }
 }
-
-// Per woke widget type: [prop, label] for each simple hotkey prop.
-const WOKE_KEYS: Record<string, { page: string, keys: Array<[string, string]> }> = {
-  'woke-scarab-flip': { page: 'market', keys: [['stashHotkey', 'Flips: outline flips in the open stash tab']] },
-  'woke-search': { page: 'search', keys: [['hotkey', 'Search items, prices, tools and settings']] },
-  'woke-campaign': { page: 'campaign', keys: [['hotkeyCard', 'Campaign: keep the card open'], ['hotkeyNext', 'Campaign: step done'], ['hotkeyPrev', 'Campaign: step back']] },
-  'woke-run-timer': { page: 'campaign', keys: [['hotkeyPause', 'Run timer: pause / resume'], ['hotkeySplits', 'Run timer: show / hide splits']] },
-  'woke-lab': { page: 'lab', keys: [['hotkeyOverlay', 'Lab layout in the overlay'], ['hotkeyExternal', 'Lab layout in your browser']] },
-  'woke-challenges': { page: 'challenges', keys: [['hotkey', 'Show / hide the challenge guide']] },
-  'woke-map-mods': { page: 'map-mods', keys: [['hotkey', 'Check the hovered map'], ['regexHotkey', 'Paste the map regex']] },
-  'woke-runeshape-scan': { page: 'runeshape-scan', keys: [['hotkey', 'Expedition mode on / off'], ['scanHotkey', 'Read the screen once: rune chart or island'], ['carryHotkey', 'Expedition Solver: the rune under the mouse is carried'], ['resetHotkey', 'Expedition Solver: new run']] },
-  'woke-essence-scan': { page: 'essence-scan', keys: [['hotkey', 'Essence scan on / off'], ['onceHotkey', 'Read every essence once']] },
-  'woke-loot-filter': { page: 'loot-filter', keys: [['sampleHotkey', 'Loot filter rule for the hovered item'], ['editorHotkey', 'Open the loot filter editor'], ['reloadHotkey', 'Reload the saved loot filter in game'], ['stricterHotkey', 'Loot filter one step stricter'], ['looserHotkey', 'Loot filter one step looser']] },
-  'woke-craft': { page: 'hotkeys', keys: [['hotkey', 'Craft: what each currency can do to the hovered item']] },
-  'woke-drop-counter': { page: 'drop-counter', keys: [['hotkey', 'Drop counter: +1 the hovered item']] },
-  // Registered by net-worth/enable.ts while the stash reader is on.
-  'woke-net-worth': { page: 'net-worth', keys: [['hotkey', 'Net worth: show / hide'], ['listedHotkey', 'Net worth: open your Faustus listings']] },
-  'woke-trade': { page: 'trade', keys: [['stepHotkey', 'Trade: next step for the top offer'], ['busyHotkey', 'Trade: busy reply'], ['skipHotkey', 'Trade: skip to the next offer']] }
-}
-
-const MAP_SCAN_KEYS: Array<[string, string]> = [['scanHotkey', 'Map scan on / off'], ['scanRollHotkey', 'Map scan: rolling mode']]
 
 function moduleNameFor (wmType: string): string {
   return MODULES.find(m => m.widgetTypes.includes(wmType))?.name ?? 'Toolkit'
@@ -169,7 +147,8 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   // Every PoB builds copy registers the same tree key: listed once.
   const firstPob = find(POB_BUILDS_TYPE)
   for (const w of widgets) {
-    const spec = WOKE_KEYS[w.wmType]
+    // Net worth's are registered by net-worth/enable.ts while the stash reader is on.
+    const spec = w.wmType === NET_WORTH_TYPE ? NET_WORTH_HOTKEYS : toolHotkeysFor(w.wmType)
     const off = !isWidgetTypeOn(config, w.wmType)
     // Net worth's page and module exist only while the stash reader is on.
     if (w.wmType === 'woke-net-worth' && off) continue
@@ -177,24 +156,22 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     if (isRetiredWidgetType(w.wmType)) continue
     const group = moduleNameFor(w.wmType)
     if (spec) {
-      const scan = w.wmType === 'woke-essence-scan' || w.wmType === 'woke-runeshape-scan'
-      // PoE 2's Net worth is your sales only: no Listed tab, no runs.
-      // Flips' only key outlines PoE 1's stash tabs.
-      const keys = activeGame.value !== 'poe2' ? spec.keys
-        : w.wmType === 'woke-net-worth' ? spec.keys.filter(([prop]) => prop === 'hotkey')
-          : w.wmType === 'woke-scarab-flip' ? []
-            : spec.keys
-      for (const [prop, label] of keys) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan, ...field(w, prop) })
-      // Map scan's keys: only the first Map mods window scans (shortcuts.ts).
-      if (w.wmType === MAP_MODS_TYPE && w === find(MAP_MODS_TYPE)) {
-        for (const [prop, label] of MAP_SCAN_KEYS) out.push({ id: `${w.wmId}-${prop}`, label, group, page: spec.page, off, scan: true, ...field(w, prop) })
+      // A tool this game doesn't have keeps its rows, as off; a tool it has
+      // lists only the keys the game has.
+      const keys = isHiddenByGame(w.wmType) ? spec.keys : hotkeysHere(spec.keys, w, widgets, activeGame.value)
+      for (const d of keys) {
+        out.push({
+          id: `${w.wmId}-${d.prop}`,
+          label: d.label,
+          group,
+          page: spec.page,
+          off: off || (!!d.freeUnlessWhen && !d.when?.(w)),
+          scan: !!d.scan,
+          ...field(w, d.prop),
+          get: () => hotkeyOf(d, w)
+        })
       }
-      // Unset means the default (Alt + H), which netWorthShortcuts registers too.
-      if (w.wmType === 'woke-net-worth' && activeGame.value !== 'poe2') {
-        const nw = w as unknown as NetWorthWidget
-        out.push({ id: `${w.wmId}-runHotkey`, label: 'Net worth: add the hovered item to the run going', group, page: spec.page, off, get: () => runHotkeyOf(nw), set: (v) => { nw.runHotkey = v } })
-      }
-    } else if (w.wmType === POB_BUILDS_TYPE && w === firstPob) {
+    } else if (w.wmType === POB_BUILDS_TYPE && w === firstPob && treeDrawnHere()) {
       // Unset means the default (Alt + T), which shortcuts.ts registers too.
       const pob = w as unknown as PobBuildsWidget
       out.push({
@@ -207,9 +184,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
         get: () => treeHotkeyOf(pob),
         set: (v) => { pob.treeHotkey = v }
       })
-    } else if (w.wmType === SESSION_STORY_TYPE) {
-      const story = w as unknown as SessionStoryWidget
-      out.push({ id: `${w.wmId}-chipKey`, label: 'Sessions: close the map chip', group, page: 'farming', off: off || story.chipPlace === 'off', ...field(w, 'chipKey') })
     } else if (w.wmType === 'woke-regex-library') {
       for (const e of regexListRead(w as unknown as RegexLibraryWidget).entries ?? []) {
         out.push({

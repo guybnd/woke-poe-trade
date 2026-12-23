@@ -10,6 +10,10 @@ const WIDGET_TYPES = MODULES.filter(m => !m.games || m.games.includes('poe1')).f
 test('every module\'s widget mounts and shows without errors', async ({ overlay }) => {
   await overlay.boot({
     widgets: WIDGET_TYPES.map(wmType => ({ wmType, wmWants: 'show' as const })),
+    // Tools already in the default setup are closed there, and a closed window has nothing in it yet.
+    patch: (config) => {
+      for (const w of config.widgets) if (WIDGET_TYPES.includes(w.wmType)) w.wmWants = 'show'
+    },
     overlayActive: true
   })
   for (const wmType of WIDGET_TYPES) {

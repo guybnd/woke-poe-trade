@@ -93,6 +93,7 @@ import { computed, inject, nextTick, onBeforeUnmount, shallowRef, watch } from '
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WBanner, WButton, WField, WPanel, openMenu, useCopy } from '../ui'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 import { fitBox, nodeAt, NODE_RADIUS } from '../pob-builds/passive-tree'
 import type { TreeNode, View } from '../pob-builds/passive-tree'
 import { drawTree, loadSheets } from '../pob-builds/tree-draw'
@@ -175,7 +176,7 @@ const liveLit = computed(() => props.lit.filter(m => props.model.mechanics.inclu
 const ICON_PX = 26
 function artStyle (name: string) {
   const a = props.model.mechanicArt.get(name)!
-  return { width: `${a.w}px`, height: `${a.h}px`, backgroundImage: `url(${a.url})`, backgroundPosition: `-${a.x}px -${a.y}px`, zoom: ICON_PX / Math.max(a.w, a.h) }
+  return { width: `${a.w}px`, height: `${a.h}px`, backgroundImage: `url(${sheets.value.get(a.url)?.src ?? a.url})`, backgroundPosition: `-${a.x}px -${a.y}px`, zoom: ICON_PX / Math.max(a.w, a.h) }
 }
 
 function toggleLit (name: string) {
@@ -686,7 +687,7 @@ function setHovered (n: TreeNode | null) {
     kind: 'passive',
     name: n.name || 'Atlas passive',
     stats,
-    frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'wormhole' ? 'rare' : 'normal',
+    frame: passiveFrame(n),
     note: [props.model.mechanicOf.get(n.id), note].filter(Boolean).join(' · ')
   })
 }

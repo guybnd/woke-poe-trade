@@ -135,6 +135,45 @@ Path of Exile is open), `pc-runner status` shows them. A PC that shuts down
 or sleeps with jobs queued for it leaves them waiting: cancel the run and
 start it again (`woke-check -Rerun`), and the next run picks GitHub's runners.
 
+## Runners on the devbox
+
+`scripts/devbox-runner/devbox-runner.sh` keeps GitHub Actions runners on the
+devbox (Linux): one that takes test jobs (label `woke-devbox`, 8 CPUs and 6 GB)
+and a small one (`woke-devbox-small`) for the jobs that only decide or add
+up. Together they never get more than 7 GB, and a test job waits up to 10
+minutes while the machine has less than 4 GB free. They start with the machine.
+
+The repo variable `WOKE_DEVBOX` says who gets the owner's runs of the Tests
+workflow. `devbox-runner.sh use <mode>` sets it, and `gh variable set
+WOKE_DEVBOX` does the same from any machine:
+
+| `WOKE_DEVBOX` | |
+| --- | --- |
+| `off` | GitHub's machines |
+| `spill` | the devbox takes the unit, website and small jobs, GitHub's machines the e2e and performance ones, and everything while another run's tests are on the devbox |
+| `always` | the devbox only; runs wait for each other |
+
+**If the devbox goes down, set it to `off`**: until then new runs wait for it.
+Cancel the runs already waiting, then use "Re-run all jobs", not "Re-run failed
+jobs", which sends them back to the devbox. "Windows package" needs
+Windows, so it always runs on GitHub's.
+
+Each runner is a container with nothing of the machine's in it: no sudo, no
+docker, none of its folders. It can reach the internet but not the home network
+or the machine itself (`net.sh`; `devbox-runner.sh net-test` checks it). This repo is public, so outsiders are kept out three
+times over:
+
+- GitHub holds every outside contributor's run until the owner approves it
+  (Settings > Actions > General). Never approve one that changes a workflow.
+- `test.yml` sends only the owner's own runs here. A fork can edit that.
+- The guard on the machine (`job-started.sh`) refuses any job that isn't the
+  owner's, from this repo, before its first step. `devbox-runner.sh build` checks
+  it (`guard-test.sh`), and `status` lists what it refused. A bot's pull request
+  is refused too: start the Tests workflow by hand on its branch.
+
+A Playwright update that needs new system packages, or a change to these files,
+needs `devbox-runner.sh update`.
+
 # How to build
 
 ```shell
@@ -206,9 +245,12 @@ The release workflow refuses a version that doesn't follow this, and the
 game patch for saved search stamps (`GAME_PATCH` in
 `renderer/src/web/woke/shared/library.ts`) moves with the middle number.
 
-`npm run package` in `main/` downloads the OCR data into `main/build/cv-ocr`
-first (`build/fetch-ocr.mjs`), so map scan, essence scan and death recap work
-without a manual download.
+`npm run package` in `main/` unpacks the OCR files (`main/ocr-files`, Brotli,
+hashes in `manifest.json`) into `main/build/cv-ocr` first
+(`build/unpack-ocr.mjs`), so map scan, essence scan and death recap work out
+of the box. An installed app that lost them downloads the same packed files
+from its own release tag, so never move or rename `main/ocr-files`. To change
+one, run `node ocr-files/pack.mjs <folder with the plain files>`.
 
 Useful flags: `--setup` opens the first-run setup window again, `--no-updates`
 turns off update downloads. Crash reports are saved in
@@ -232,6 +274,7 @@ By hand, once the league is out (one Event Horizon ticket each):
 
 - [ ] Item tooltips: in `renderer/`, after the patch is out, `npm run gem-tips` and `npm run base-tips` (gems, currency, cards, tattoos and bases, read from the game's own files), then `npm run tip-data -- <League>` once poe.ninja lists the league's uniques.
 - [ ] Passive tree: `npm run tree-data -- "<PoB folder>/TreeData/<version>/tree.lua"` in `renderer/`, once Path of Building has the tree.
+- [ ] Spare copies, used only when a download fails: `npm run spare-tree` in `renderer/` after the passive tree and once GGG's atlas export has the league (a test fails until the passive tree's art is in), and `npm run spare-filter2` now and then for PoE 2's filter.
 - [ ] Templar Vault rewards: `npm run vault-data` in `renderer/` re-reads the four poewiki vault pages. It names any reward line it has no poe.ninja pricing for (add it to `PRICES` in `scripts/build-vault-data.mjs`). Also recheck the vault rate after Nightmare maps (`DEFAULT_NIGHTMARE_VAULT_CHANCE` in `woke/vaults/vaults.ts`, measured from Client.txt) and whether vaults still exist at all.
 - [ ] After any of these: `node src/assets/bump-data-version.mjs` in `renderer/`. They reach players without a release.
 - [ ] Gem vendors (`renderer/src/web/woke/pob-builds/gem-sources.json`) when the league adds gems.

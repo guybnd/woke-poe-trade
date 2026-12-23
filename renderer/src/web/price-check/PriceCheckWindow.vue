@@ -2,10 +2,11 @@
   <div ref="pieceEl"
     style="top: 0; left: 0; height: 100%; width: 100%; position: absolute;"
     :style="[floating ? { paddingTop: `${floating.top}px` } : {}, pinFaded ? { opacity: PINNED_OPACITY } : {}, settling ? { opacity: 0 } : {}]"
-    :data-price-pinned="pinned ? '' : undefined"
+    :data-price-pinned="pinned ? '' : undefined" :data-price-ready="warmed ? '' : undefined"
     class="flex grow h-full pointer-events-none" :class="{
     'flex-row': clickPosition === 'stash',
-    'flex-row-reverse': clickPosition === 'inventory'
+    'flex-row-reverse': clickPosition === 'inventory',
+    [$style.warmDraw]: warmDraw && config.wmWants !== 'show'
   }">
     <instant-ninja-card v-if="instant && item?.isOk()" :key="instantKey" :item="item.value" :at="instant"
       :active="config.wmWants === 'show'" :again-keys="config.hotkey && !advancedCheck ? `${config.hotkeyHold} + ${config.hotkey}` : null"
@@ -70,7 +71,7 @@
         <template v-else-if="item?.isOk()">
           <unidentified-resolver :item="item.value" @identify="handleIdentification($event)" />
           <checked-item v-if="isLeagueSelected"
-            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" @build-error="buildError" />
+            :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" :warm="warming" @build-error="buildError" />
         </template>
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
           <i18n-t keypath="app.toggle_browser_hint" tag="div">
@@ -109,7 +110,8 @@
 </template>
 
 <script lang="ts">
-import { defineAsyncComponent, defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, provide } from 'vue'
+import { defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, onUnmounted, provide } from 'vue'
+import { lazyPart } from '@/web/price-check/lazy-part'
 import { Result, ok, err } from 'neverthrow'
 import { useI18n } from 'vue-i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
@@ -149,11 +151,13 @@ import { isRetiredItem } from '@/web/woke/price-insight/retired-item'
 import { useHoverZone } from '@/web/woke/shared/hover'
 import { hasLastCheck, pinFlags, pricePinned, PINNED_OPACITY, PRICE_PIN_TARGET, reopensOnMiss } from './pin'
 import { useOnePiece } from './one-piece'
+import { whenIdle } from '@/web/woke/shared/perf'
 
 type ParseError = { name: string; message: string; rawText: ParsedItem['rawText']; unsupported?: boolean }
 const UNSUPPORTED = 'woke.unsupported'
 
 const DRAG_START_PX = 4
+const WARM_AFTER_MS = 1500
 // woke: how long the price check hotkey pressed again on the instant card's item means "live offers".
 const AGAIN_MS = 15_000
 const WINDOW_REM = 28.75
@@ -200,24 +204,24 @@ export default defineComponent({
     AppTitleBar,
     CheckedItem,
     // woke: loaded on the first price check, not at startup (it guesses from the art, WOKEPOET-481).
-    UnidentifiedResolver: defineAsyncComponent(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
+    UnidentifiedResolver: lazyPart(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
     BackgroundInfo,
     RelatedItems,
     // Loaded on the first price check, not at startup (startup JS budget).
-    AllowanceMeter: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
+    AllowanceMeter: lazyPart(() => import('@/web/woke/trade-allowance/AllowanceMeter.vue')),
     CheckPositionCircle,
     DivRateChip,
     UiErrorBox,
     // Only for items the game data doesn't know yet: loaded on first use.
-    NewItemSearch: defineAsyncComponent(() => import('@/web/woke/new-item/NewItemSearch.vue')),
+    NewItemSearch: lazyPart(() => import('@/web/woke/new-item/NewItemSearch.vue')),
     // A quest item's card: loaded on the first one checked.
-    QuestItemCheck: defineAsyncComponent(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
-    InstantNinjaCard: defineAsyncComponent(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
+    QuestItemCheck: lazyPart(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
+    InstantNinjaCard: lazyPart(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
     // A captured beast's Blood Altar recipes (WOKEPOET-485).
-    BeastAltar: defineAsyncComponent(() => import('@/web/woke/price-insight/BeastAltar.vue')),
-    PriceCheckTour: defineAsyncComponent(() => import('@/web/woke/price-insight/PriceCheckTour.vue')),
+    BeastAltar: lazyPart(() => import('@/web/woke/price-insight/BeastAltar.vue')),
+    PriceCheckTour: lazyPart(() => import('@/web/woke/price-insight/PriceCheckTour.vue')),
     // A Stacked Deck's open-or-sell verdict on its instant card.
-    WokeDeckVerdictChip: defineAsyncComponent(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
+    WokeDeckVerdictChip: lazyPart(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
     UnreadableItem,
     PriceStyleMenu
   },
@@ -254,6 +258,7 @@ export default defineComponent({
 
     MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
       if (e.target !== 'price-check') return
+      const got = performance.now()
 
       // First, so the area below is for the window as it will show: an open
       // browser forces the docked layout.
@@ -281,12 +286,13 @@ export default defineComponent({
         trackWindowArea(e.position)
       }
       // The key again on the card's item stays where it is: only a new check waits to show whole.
-      if (!again) settleThenShow()
+      if (!again) settleThenShow(performance.now() - got + (e.pressedMs ?? 0))
       wm.show(props.config.wmId)
       checkPosition.value = e.position
       advancedCheck.value = e.focusOverlay
       liveCheck.value = e.live === true || again
 
+      warming.value = warmDraw.value = false
       item.value = parsed
         .andThen(item => (
           (item.category === ItemCategory.Sentinel && item.rarity !== ItemRarity.Unique))
@@ -305,6 +311,58 @@ export default defineComponent({
         if (!quick) countPriceCheck()
       }
     })
+
+    // woke: the first check of a session is as quick as the next ones: once the overlay has
+    // settled, the hidden window draws a few sample items (warm-check.ts). They aren't checks:
+    // no search, no website asked, nothing to reopen.
+    const warming = shallowRef(false)
+    // Laid out unseen while they draw: a window that isn't laid out leaves the styles, fonts
+    // and pictures for the first real check.
+    const warmDraw = shallowRef(false)
+    // For the tests: the samples are done.
+    const warmed = shallowRef(false)
+    let warmStop: (() => void) | null = null
+    let warmTimer: ReturnType<typeof setTimeout> | undefined
+    let gone = false
+    // A real check came first (or is up): nothing left to ready.
+    const warmOver = () => props.config.wmWants === 'show' || (item.value != null && !warming.value)
+    function warmDown () {
+      if (warming.value) item.value = null
+      warming.value = warmDraw.value = false
+    }
+    async function warmUp () {
+      if (warmed.value || gone) return
+      // Not while you use the overlay: it would take time from what you're doing.
+      if (wm.active.value) { warmLater(); return }
+      const { warmItems, warmParts, warmPause } = await import('./warm-check')
+      warmParts(questGame)
+      // The samples are English. A check that came first (a small card, a quest item) leaves
+      // the window's code ready at least; its item stays.
+      if (AppConfig().language !== 'en') return
+      for (const sample of warmItems(questGame)) {
+        if (gone || warmOver()) return
+        if (wm.active.value) { warmDown(); warmLater(); return }
+        warming.value = warmDraw.value = true
+        item.value = ok(sample())
+        await warmPause(pieceEl)
+      }
+      if (warmOver()) return
+      // Taken down again: a sample left in the hidden window would keep its memory and its
+      // timers (one asks the app every 5 s) while you play.
+      warmDown()
+      warmed.value = true
+    }
+    // Once you're back in the game.
+    function warmLater () {
+      warmStop?.()
+      warmStop = watch(wm.active, (on) => { if (!on) warmSoon() })
+    }
+    function warmSoon () {
+      warmStop?.()
+      warmStop = null
+      clearTimeout(warmTimer)
+      warmTimer = setTimeout(() => { whenIdle(() => { warmUp().catch(warmDown) }) }, WARM_AFTER_MS)
+    }
 
     // woke: CheckedItem couldn't build the item's rows: the error box with the
     // item's text, never the previous item's rows (PR 1716).
@@ -424,6 +482,10 @@ export default defineComponent({
     })
 
     const leagues = useLeagues()
+    // The rows need a league. A moment after it's known, so launch work goes first.
+    if (leagues.selectedId.value) warmSoon()
+    else warmStop = watch(() => leagues.selectedId.value, (id) => { if (id) warmSoon() })
+    onUnmounted(() => { gone = true; warmStop?.(); clearTimeout(warmTimer) })
     // woke: the league's short name ("Conquerors"), the full one on hover.
     const title = computed(() => leagues.selectedId.value ? shortLeagueName(leagues.selectedId.value) : 'Awakened PoE Trade')
     const titleHint = computed(() => leagues.selectedId.value && title.value !== leagues.selectedId.value ? leagues.selectedId.value : undefined)
@@ -531,7 +593,7 @@ export default defineComponent({
     const pinFaded = computed(() => pinned.value && !wm.active.value && !pinHovered.value)
 
     // woke: the last check, to show again (pick C).
-    watch(item, (it) => { hasLastCheck.value = it?.isOk() === true }, { immediate: true })
+    watch(item, (it) => { hasLastCheck.value = !warming.value && it?.isOk() === true }, { immediate: true })
     // The price check key with no item under the mouse: the last check comes back
     // as you left it (its listings, travel marks and ticks), not a toast.
     MainProcess.onEvent('MAIN->CLIENT::item-text-failed', (e) => {
@@ -802,6 +864,9 @@ export default defineComponent({
       newItem,
       questName,
       questGame,
+      warming,
+      warmDraw,
+      warmed,
       leagues
     }
   }
@@ -812,6 +877,9 @@ export default defineComponent({
 .movable :global([data-price-title-text]) { cursor: move; }
 .edgeX, .edgeY, .corner { position: absolute; z-index: 2; }
 .zoomed { zoom: var(--w-ui-size, 1); }
+/* The warm-up (warmUp): laid out over the widget's display: none, never seen or clicked. */
+.warmDraw { display: flex !important; opacity: 0 !important; }
+.warmDraw, .warmDraw * { visibility: hidden !important; pointer-events: none !important; }
 /* Mid-drag shift of the side cards (startMove). */
 .dragSide { translate: var(--w-drag-side, none); }
 .pin { opacity: .6; }

@@ -78,8 +78,18 @@ describe('no-app copy', () => {
     expect(out).toContain('for Keepers')
     expect(out).toContain('Semi-strict: one looser than your Strict')
     expect(out).toContain('1 Dec 2026')
+    expect(out).not.toContain('League start')
+    expect(noAppHeader({ at: 0, league: null, level: LEVEL_NAMES[3], from: null, pricesAt: null, leagueStart: true })).toContain('# League start: not included.')
     // Still the same rules for the game.
     expect(parseFilter(out).blocks.length).toBe(doc.blocks.length)
+  })
+
+  it('names how much looser the copy is than your Strictness', () => {
+    for (const [looser, words] of [[1, 'Strict: one looser than your Very strict'], [2, 'Semi-strict: two looser than your Very strict']] as const) {
+      const pick = copyChoices(4).find(c => c.looser === looser)!
+      const head = noAppHeader({ at: 0, league: null, level: LEVEL_NAMES[pick.level], from: LEVEL_NAMES[4], pricesAt: null })
+      expect(head.join('\n')).toContain(words)
+    }
   })
 
   it('PoE 2: your hidden step stays hidden in the copy, with a real item', () => {

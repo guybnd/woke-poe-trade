@@ -22,8 +22,8 @@ export const GOTO_TARGETS = {
   'woke-regex-library': { list: 'List' },
   // No tabs (NO_TABS): its one place is the panel.
   'woke-runeshape-scan': { panel: 'Panel' },
-  // The Jewel searcher: Forbidden is PoE 1's tab, Pale Sovereign PoE 2's (megalo/widget.ts jewelTabs).
-  'woke-megalo': { megalo: 'Megalomaniac', forbidden: 'Forbidden Flame and Flesh', pale: 'Pale Sovereign', rare: 'Rare jewels' }
+  // The Jewel searcher: Forbidden and Timeless are PoE 1's tabs, Pale Sovereign PoE 2's (megalo/widget.ts jewelTabs).
+  'woke-megalo': { megalo: 'Megalomaniac', forbidden: 'Forbidden Flame and Flesh', pale: 'Pale Sovereign', rare: 'Rare jewels', timeless: 'Timeless' }
 } as const satisfies Record<string, Record<string, string>>
 
 // Tools listed above that have no tabs: their one entry is the window itself,
@@ -50,54 +50,20 @@ export const GOTO_SPOTS = {
 // not on the line: NEWS loads at startup, this only with the dock's card.
 export const NEWS_SPOTS: Record<string, string> = {
   'run-timer-leave-out': 'leave-out',
-  'megalo-tick-groups': 'group-tick',
-  'rare-jewels-meta-group': 'meta-tag',
-  'runeshape-scan-area': 'scan-area',
   'loot-chancing-bases': 'loot-chancing',
-  'regex-library-poe2-list': 'generate',
   'loot-always-show-pin': 'loot-pin',
-  'loot-kept-in-divines-poe2': 'section-ruler',
-  'loot-strict-keeps': 'loot-strictness',
-  'loot-exceptional-uniques': 'exceptional-uniques',
   'loot-exceptional-rows': 'exceptional-uniques',
-  'loot-poe2-port': 'poe2-pages',
-  'loot-poe2-tablet-sections': 'poe2-pages',
-  'loot-poe2-tablet-drops-loud': 'poe2-pages',
   'loot-filter-price-review': 'price-review',
   'loot-filter-price-log': 'price-log',
   'loot-filter-price-apply-now': 'price-review',
-  'loot-poe2-levelling': 'loot-levelling',
-  'loot-poe2-gear-tab': 'editor-tabs',
-  'loot-offhand-chips': 'loot-levelling',
-  'loot-poe2-sections': 'poe2-pages',
-  'map-mods-poe2-presets': 'poe2-presets',
-  'loot-filter-noapp-copy': 'noapp-copy',
-  'net-worth-inflation-basket': 'per-hour',
-  'loot-filter-league-start': 'loot-strictness',
-  'loot-filter-tuning': 'loot-strictness',
-  'loot-filter-poe2-pages': 'poe2-pages',
-  'loot-filter-poe2-tiers': 'poe2-tiers',
-  'loot-filter-poe2-preview-style': 'poe2-preview',
-  'loot-filter-poe2-charms-always': 'poe2-charms',
-  'loot-filter-poe2-league-start': 'poe2-tiers',
-  'loot-filter-poe2-gear-weights': 'poe2-gear',
-  'loot-filter-poe2-new-bases': 'poe2-gear',
-  'loot-filter-poe2-safety': 'poe2-safety',
-  'loot-filter-rare-weights-on': 'gear-strictness',
-  'loot-filter-poe2-rare-weights-on': 'poe2-gear',
   'listed-still-cheapest': 'still-cheapest',
   'net-worth-listed': 'stale',
-  'net-worth-trade-allowance': 'trade-allowance',
   'table-keys': 'table-keys',
   'atlas-results-from-runs': 'results',
-  'atlas-planner-links': 'import',
   'pob-import-all-sites': 'import',
   'pob-poe2-uncut-gems': 'uncut-gems',
   'pob-leveling-gem-view': 'gem-view',
-  'pob-poe2-weapon-sets': 'weapon-sets',
-  'loot-filter-base-ranks-doll': 'gear-ranks',
-  'loot-filter-poe2-extra-socket': 'gear-special',
-  'loot-filter-poe2-fractured': 'gear-special'
+  'pob-poe2-weapon-sets': 'weapon-sets'
 }
 
 export function gotoSpots (wmType: string): Record<string, string> | null {

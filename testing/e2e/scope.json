@@ -178,6 +178,12 @@
    "renderer/src/web/woke/craft/",
    "renderer/src/web/woke/search/"
   ],
+  "craft-bench-locks.spec.ts": [
+    "renderer/public/data/craft-mods.json",
+    "renderer/public/data/poe2/mod-tiers.json",
+    "renderer/src/parser/",
+    "renderer/src/web/woke/craft/"
+  ],
   "craft-fixes.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/woke/craft/"
@@ -359,6 +365,7 @@
   ],
   "landing-highlights.spec.ts": [],
   "landing-shots.spec.ts": [],
+  "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],
   "levelling-polish.spec.ts": [
    "renderer/src/web/woke/campaign/",
@@ -825,6 +832,13 @@
    "renderer/src/web/woke/price-insight/"
   ],
   "price-check-next-unique.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/price-insight/"
+  ],
+  "price-check-ready.spec.ts": [
+   "main/src/shortcuts/",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
@@ -1342,6 +1356,10 @@
    "renderer/src/web/woke/settings/",
    "renderer/src/web/woke/switchboard/hotkey-health.ts"
   ],
+  "timeless-seeds.spec.ts": [
+   "renderer/src/web/woke/megalo/",
+   "renderer/public/data/tree/timeless.json"
+  ],
   "toolkit.spec.ts": [
    "main/src/woke/essence-scan-vision.ts",
    "main/src/woke/market-store.ts",
@@ -1469,6 +1487,9 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
+  ],
+  "window-first-open.spec.ts": [
+   "renderer/src/web/woke/market/"
   ],
   "window-keys.spec.ts": [
    "main/src/woke/loot-filter.ts",

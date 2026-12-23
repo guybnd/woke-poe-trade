@@ -5,7 +5,8 @@
 //
 //   const raw = await gameSources(await openGame('poe1'))
 //   raw.mods.Strength1 -> { domain: 'item', generation_type: 'suffix', groups: ['Strength'],
-//     required_level: 1, stats: [{ id, min, max }], spawn_weights: [{ tag, weight }], ... }
+//     required_level: 1, stats: [{ id, min, max }], implicit_tags: ['attribute'],
+//     spawn_weights: [{ tag, weight }], ... }
 import { parseStatDescriptions } from './stat-descriptions.mjs'
 
 // Mods.Domain and Mods.GenerationType numbers, by RePoE's names. Learned by
@@ -61,6 +62,8 @@ export async function gameSources (game) {
       type: m.ModTypeKey != null ? modTypes[m.ModTypeKey].Name : undefined,
       is_essence_only: Boolean(m.IsEssenceOnlyModifier),
       stats: modStats,
+      // The tags Alt shows on a mod ("Attack, Critical"), as RePoE names them.
+      implicit_tags: (m.ImplicitTagsKeys ?? []).map(k => tags[k].Id),
       spawn_weights: (m.SpawnWeight_TagsKeys ?? []).map((k, i) => ({ tag: tags[k].Id, weight: m.SpawnWeight_Values[i] })),
       grants_effects: (m.GrantedEffectsPerLevelKeys ?? []).map(k => ({ granted_effect_id: effects[perLevel[k].GrantedEffect].Id, level: perLevel[k].Level }))
     }

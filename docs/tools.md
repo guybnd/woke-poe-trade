@@ -2,7 +2,7 @@
 title: Tools
 ---
 
-Woke PoE Trade is a set of tools on one overlay. Each one is a module you can switch on or off.
+%NAME% is a set of tools on one overlay. Each one is a module you can switch on or off.
 
 ### Finding a tool
 

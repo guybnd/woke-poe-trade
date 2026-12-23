@@ -56,6 +56,51 @@ function pick (s: Settings, keys: Array<keyof Settings>): SettingsPart {
   return out as SettingsPart
 }
 
+// The same presets without how prices update (the Prices tab's choice): it
+// saves by itself, so it's never part of what "unsaved" compares.
+export function withoutPriceMode (p: Presets): Presets {
+  return p.currency?.review === undefined ? p : { ...p, currency: modeless(p.currency) }
+}
+function modeless (c: Presets['currency']): Presets['currency'] {
+  const out = { ...c }
+  delete out.review
+  return out
+}
+
+// A step that changed how prices update, and nothing else.
+export function onlyPriceMode (s: TimelineStep): boolean {
+  const { before: b, after: a } = s
+  return Object.keys(b).join() === 'presets' && Boolean(b.presets && a.presets) &&
+    !same(b.presets, a.presets) && same(withoutPriceMode(b.presets!), withoutPriceMode(a.presets!))
+}
+
+// The mark that the old presets carried over to the Loot tab (loot-presets.ts).
+// The app sets it by itself when that tab first opens, so on its own it isn't
+// a step.
+type Marked = Record<string, unknown>
+export const markOf = (p: Presets) => (p.currency?.catMode as Marked | undefined)?.rcmig
+export function withMark (p: Presets, mark: unknown): Presets {
+  if (!p.currency || markOf(p) === mark) return p
+  const catMode: Marked = { ...p.currency.catMode }
+  if (mark === undefined) delete catMode.rcmig
+  else catMode.rcmig = mark
+  return { ...p, currency: { ...p.currency, catMode: catMode as Presets['currency']['catMode'] } }
+}
+function onlyMark (b: SettingsPart, a: SettingsPart): boolean {
+  return Boolean(b.presets && a.presets) && changedParts(b as Settings, a as Settings).join() === 'presets' &&
+    same(withMark(b.presets!, undefined), withMark(a.presets!, undefined))
+}
+
+// The same settings with their keys in another copy's order (its own last), at
+// every depth: JSON text then compares what they say, not how they were made.
+export function inOrderOf<T> (order: unknown, v: T): T {
+  if (!plain(v) || !plain(order)) return v
+  const out: Record<string, unknown> = {}
+  for (const k of new Set([...Object.keys(order).filter(k => k in v), ...Object.keys(v)])) out[k] = inOrderOf(order[k], v[k])
+  return out as T
+}
+const plain = (x: unknown): x is Record<string, unknown> => x != null && typeof x === 'object' && !Array.isArray(x)
+
 export function emptyTimeline (): Timeline {
   return { steps: [], at: 0 }
 }
@@ -72,12 +117,15 @@ function goodPart (p: SettingsPart): boolean {
 export function normalizeTimeline (t: unknown): Timeline {
   const x = t as Partial<Timeline> | null | undefined
   if (!x || !Array.isArray(x.steps)) return emptyTimeline()
-  const steps = x.steps.filter(s => s && typeof s.ts === 'number' && typeof s.label === 'string' && s.before && s.after && typeof s.before === 'object' && typeof s.after === 'object')
+  const all = x.steps.filter(s => s && typeof s.ts === 'number' && typeof s.label === 'string' && s.before && s.after && typeof s.before === 'object' && typeof s.after === 'object')
   // Steps get applied as they are, and they depend on each other: one damaged
   // step can't be skipped, so start over rather than break the filter later.
-  if (!steps.every(s => goodPart(s.before) && goodPart(s.after))) return emptyTimeline()
-  const at = typeof x.at === 'number' ? Math.max(0, Math.min(steps.length, Math.round(x.at))) : steps.length
-  return { steps, at }
+  if (!all.every(s => goodPart(s.before) && goodPart(s.after))) return emptyTimeline()
+  const at = typeof x.at === 'number' ? Math.max(0, Math.min(all.length, Math.round(x.at))) : all.length
+  // Steps that only set the mark, kept by versions before 23 Dec 2026: gone
+  // from the list, and Undo no longer stops on them.
+  const mine = (s: TimelineStep) => !onlyMark(s.before, s.after)
+  return { steps: all.filter(mine), at: all.slice(0, at).filter(mine).length }
 }
 
 function same3 (s: Settings, part: SettingsPart): boolean {
@@ -126,7 +174,7 @@ export function numberPaths (a: unknown, b: unknown, path = '', out: string[] = 
 
 export function observe (t: Timeline, before: Settings, after: Settings, label: string, now = Date.now()): Timeline {
   const parts = changedParts(before, after)
-  if (!parts.length) return t
+  if (!parts.length || onlyMark(before, after)) return t
   // Only if nothing else moved with it: a second change must get its own step.
   const only = (s: TimelineStep) => parts.every(k => k in s.before)
   const last = t.steps[t.at - 1]
@@ -286,6 +334,9 @@ type CurrencyPart = Presets['currency']
 function currencyItemStep (before: CurrencyPart, after: CurrencyPart): string | null {
   const { items: a, ...restA } = before
   const { items: b, ...restB } = after
+  if (!same(before.review, after.review) && same(modeless(before), modeless(after))) {
+    return `Price moves: ${after.review === 'drops' ? 'Ask about drops' : after.review ? 'Ask about every move' : 'Automatic'}`
+  }
   if (!same(restA, restB)) return null
   const names = [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(n => !same(a?.[n], b?.[n]))
   if (names.length !== 1) return null

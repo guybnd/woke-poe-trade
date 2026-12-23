@@ -13,7 +13,7 @@ const FILES = ['items', 'stats'] as const
 // Data every language shares: item tooltips and the passive tree. Only these
 // names are ever fetched, and only when they differ from the app's own copy.
 export const SHARED_FILES = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.json', 'tips/gems.json', 'tips/items.json', 'tips/uniques.json', 'tips/unique-extras.json', 'tips/vestigial.json',
-  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json', 'tips/keywords.json']
+  'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'tree/timeless.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json', 'tips/keywords.json']
 // PoE 2's: its own tables, and the patch list both games use. A PoE 2 app
 // downloads these and PoE 2's items and stats, into a folder of their own,
 // and never PoE 1's files.
@@ -128,7 +128,7 @@ function isManifest (value: Manifest | null, lang: string): value is Manifest {
 
 // Windows refuses to move a folder while antivirus reads the files just written
 // in it, usually for well under a second.
-async function move (from: string, to: string) {
+export async function move (from: string, to: string) {
   for (let wait = 50; ; wait *= 2) {
     try {
       await fs.rename(from, to)

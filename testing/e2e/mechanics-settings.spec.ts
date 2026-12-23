@@ -9,7 +9,7 @@ test('the launcher opens the full panel, also after collapsing it', async ({ ove
   const rail = overlay.widget('menu')
   const open = async () => {
     await rail.getByRole('button', { name: 'All tools' }).click()
-    await overlay.page.getByRole('button', { name: /League mechanics/ }).first().click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /League mechanics/ }).first().click()
   }
 
   await expect(widget.getByText('Rules of thumb')).toBeHidden()
