@@ -10,7 +10,7 @@ import { CORES, readImbuedLines, type CoreId, type ImbuedPrices, type SoulCoreDa
 
 export const soulCoreData = shallowRef<SoulCoreData | null>(null)
 // A data file, not a JS chunk (it kept All JS under budget); a failed load tries again next time.
-const file = liveJson<SoulCoreData>('soul-cores.json', undefined, { use: d => { soulCoreData.value = d } })
+const file = liveJson<SoulCoreData>('soul-cores.json', undefined, { bundled: true, use: d => { soulCoreData.value = d } })
 export async function loadSoulCoreData (): Promise<void> {
   await file.load()
 }

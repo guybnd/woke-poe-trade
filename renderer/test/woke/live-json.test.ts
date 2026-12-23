@@ -92,6 +92,17 @@ describe('liveJson', () => {
     expect(file.load()).toBe(now)
   })
 
+  it('a bundled file is kept through newer data, a read still running too', async () => {
+    const use = vi.fn()
+    const file = liveJson<string>('a.json', undefined, { bundled: true, use })
+    const a = file.load()
+    newerData()
+    expect(file.load()).toBe(a)
+    requests[0].answer('own')
+    await a
+    expect(use.mock.calls).toEqual([['own']])
+  })
+
   it('forget drops the read without new data', async () => {
     const file = liveJson<number>('a.json')
     const a = file.load()

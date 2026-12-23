@@ -24,6 +24,7 @@ export interface AffixTable { texts: string[], classes: Record<string, AffixRow[
 export const affixTable = shallowRef<AffixTable | null>(null)
 const file = liveJson<AffixTable>('affix-tiers.json', undefined, {
   orNull: true,
+  bundled: true,
   use: (t) => { affixTable.value = t?.texts && t.classes ? { texts: t.texts, classes: t.classes } : null }
 })
 export async function loadAffixTable (): Promise<void> {

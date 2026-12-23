@@ -31,7 +31,7 @@ export const DIVCORD_URL = 'https://divicards-site.pages.dev/divcord'
 export const cardPageUrl = (name: string) =>
   `https://divicards-site.pages.dev/card/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 
-const file = liveJson<CardDropData>('card-drops.json', undefined, { orNull: true })
+const file = liveJson<CardDropData>('card-drops.json', undefined, { orNull: true, bundled: true })
 export function loadCardDrops (): Promise<CardDropData | null> {
   return file.load()
 }

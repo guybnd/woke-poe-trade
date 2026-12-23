@@ -13,6 +13,8 @@ export interface LiveJson<T> {
 export interface LiveJsonOptions<T> {
   /** A failed read gives null instead of rejecting. */
   orNull?: boolean
+  /** No live update brings this file (main's live-data.ts lists): kept through them. */
+  bundled?: boolean
   /** With each read that's still the newest: not one newer data overtook. */
   use?: (value: T) => void
   /** Likewise with each failure. */
@@ -25,13 +27,15 @@ export interface LiveJsonOptions<T> {
 // Make one per module, not per component: it listens for new data for good.
 export function liveJson<F, T = F> (file: string | (() => string), parse: ((data: F) => T | Promise<T>) | undefined, options: LiveJsonOptions<T> & { orNull: true }): LiveJson<T | null>
 export function liveJson<F, T = F> (file: string | (() => string), parse?: (data: F) => T | Promise<T>, options?: LiveJsonOptions<T>): LiveJson<T>
-export function liveJson<F, T = F> (file: string | (() => string), parse?: (data: F) => T | Promise<T>, { orNull, use, failed, changed }: LiveJsonOptions<T> = {}): LiveJson<T | null> {
+export function liveJson<F, T = F> (file: string | (() => string), parse?: (data: F) => T | Promise<T>, { orNull, bundled, use, failed, changed }: LiveJsonOptions<T> = {}): LiveJson<T | null> {
   const jobs = new Map<string, Promise<T | null>>()
-  onSharedDataChange(() => {
-    const was = jobs.size > 0
-    jobs.clear()
-    changed?.(was)
-  })
+  if (!bundled) {
+    onSharedDataChange(() => {
+      const was = jobs.size > 0
+      jobs.clear()
+      changed?.(was)
+    })
+  }
   async function read (name: string): Promise<T> {
     const res = await fetch(dataFileUrl(name))
     if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`)
