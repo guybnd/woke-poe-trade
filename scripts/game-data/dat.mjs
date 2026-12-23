@@ -56,7 +56,7 @@ export function openTable (bytes) {
   const count = buf.readUInt32LE(0)
   // Row bytes can hold 0xBB runs too: the fence is the first one that leaves whole rows.
   let fence = buf.indexOf(FENCE, 4)
-  while (fence >= 0 && count && (fence - 4) % count) fence = buf.indexOf(FENCE, fence + 1)
+  while (fence >= 0 && count && (fence === 4 || (fence - 4) % count)) fence = buf.indexOf(FENCE, fence + 1)
   if (fence < 0) throw new Error('not a table file: no end of rows')
   return { count, width: count ? (fence - 4) / count : 0, rows: buf.subarray(4, fence), rest: buf.subarray(fence) }
 }
@@ -98,7 +98,7 @@ export function readValue (table, column, row, offset = column.offset) {
   return read(rows, at, rest)
 }
 
-/** Whether a table's rows are as wide as the layout says. An empty table has no width to compare. */
+/** Whether a table's rows are as wide as the layout says. An empty table never fits: a build that reads one is reading the wrong place. */
 export function fits (table, layout) {
-  return table.count === 0 || table.width === layout.width
+  return table.width === layout.width
 }

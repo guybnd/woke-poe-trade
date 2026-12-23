@@ -21,7 +21,7 @@ export async function contextFor (read, layouts, table) {
 
 /**
  * @returns {Promise<{ table: string, kind: 'gone' | 'width' | 'values', text: string }[]>}
- *   gone: the game has no such table. width: its rows grew or shrank.
+ *   gone: the game has no such table, or an empty one. width: its rows grew or shrank.
  *   values: the width is right, but a column's values can't be what it says.
  */
 export async function layoutProblems (files, game, layouts) {
@@ -30,6 +30,7 @@ export async function layoutProblems (files, game, layouts) {
   for (const name of Object.keys(layouts.tables)) {
     const table = await read(name)
     if (!table) { found.push({ table: name, kind: 'gone', text: `${name}: gone from the game` }); continue }
+    if (!table.count) { found.push({ table: name, kind: 'gone', text: `${name}: no rows left` }); continue }
     const layout = tableLayout(layouts, game, name)
     if (!fits(table, layout)) {
       found.push({ table: name, kind: 'width', text: `${name}: rows are ${table.width} bytes, ours ${layout.width}` })

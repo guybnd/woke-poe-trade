@@ -10,6 +10,7 @@
 //     --compare-schema     also list where the community dat-schema disagrees
 //     --add <Table,...>    add tables, columns named by that schema
 //     --pick               for CI: only choose the patch the builds should read
+//                          (with --write, note it when it is a new one)
 //
 // It reads every table the builds use: the row width, then whether the values
 // can be what each column says. For a table that grew or shrank it proposes
@@ -78,7 +79,7 @@ async function previousSide (game, layouts, names, given, files) {
   return best
 }
 
-function report (game, name, was, p) {
+function report (p) {
   const say = (t) => console.log(`    ${t}`)
   if (!p) return say('no way found to lay the old columns over the new rows')
   for (const a of p.added) {
@@ -162,7 +163,7 @@ async function check (game, o) {
       console.log(`  ${p.text}`)
       if (p.kind === 'gone') continue
       const proposal = proposeLayout(p.table, layouts.tables[p.table], after, previous?.has.includes(p.table) ? previous.side : undefined)
-      report(game, p.table, layouts.tables[p.table], proposal)
+      report(proposal)
       if (proposal && o.apply) { layouts.tables[p.table] = proposal.lines; proposed++ }
     }
   } else for (const p of problems) console.log(`  ${p.text}`)
@@ -184,14 +185,15 @@ async function check (game, o) {
 }
 
 /** The patch a workflow should build from; `ready` false when none reads. */
-async function pick (game) {
+async function pick (game, o) {
   let out
   try {
-    const { version, problems, note } = await buildPatch(game)
     const layouts = await loadLayouts(game)
+    const { version, problems, note } = await buildPatch(game, layouts)
     const ready = !problems.length || version === layouts.patch
     // The last good patch may be gone from the CDN when the patch server is the one that didn't answer.
     if (ready) await openPatch(game, version)
+    if (ready && o.write && version !== layouts.patch) await check(game, { version, write: true })
     out = { ready, version, note }
   } catch (e) { out = { ready: false, version: '', note: e.message } }
   const text = `${game}: ${out.ready ? `reading patch ${out.version}` : 'nothing built this time'}${out.note ? `. ${out.note}` : ''}`
@@ -208,7 +210,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     steam: flag('--steam'), version: after('--version'), previous: after('--previous'), write: flag('--write'), apply: flag('--apply'), add: after('--add')?.split(',')
   }
   if ((o.add || o.version || o.previous || flag('--pick')) && games.length !== 1) throw new Error('say which game: poe1 or poe2')
-  if (flag('--pick')) await pick(games[0])
+  if (flag('--pick')) await pick(games[0], o)
   else {
     if (flag('--compare-schema')) o.schema = await fetchSchema()
     let clean = true
