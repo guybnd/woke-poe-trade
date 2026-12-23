@@ -9,14 +9,19 @@ mod header;
 pub mod item_tip;
 mod list;
 mod listings;
+mod map_strip;
+mod maps;
 mod menu;
+mod nightmare_strip;
 pub mod ninja;
 mod numbers;
 mod online;
+mod poe2_strip;
 mod prices;
 pub mod rate_chip;
 mod row;
 mod slider;
+mod valdo_strip;
 mod window;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
@@ -97,6 +102,7 @@ pub struct Panel {
     /// The leagues a search can ask, the game's own order.
     leagues: Arc<[String]>,
     adding: add::Adding,
+    maps: maps::Maps,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -107,7 +113,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(),
         };
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();

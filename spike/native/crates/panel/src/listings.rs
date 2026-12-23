@@ -1,5 +1,6 @@
 //! What the trade site found: the bar over the table, your own numbers, and a row for each price.
 use super::Panel;
+use super::maps::rating_box;
 use futures::StreamExt;
 use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::collections::HashMap;
@@ -19,6 +20,8 @@ use woke_net::trade::listing::{AccountStatus, Grouped};
 use woke_net::trade::ratelimit::wait_named;
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
+use woke_price::maps::settings::Rating;
+use woke_price::maps::valdo;
 use woke_price::*;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
@@ -56,6 +59,8 @@ struct Line {
     seller: Option<(Rgba, usize)>,
     dots: Vec<SocketDot>,
     runes: Vec<RuneSlot>,
+    /// A Valdo map's mods the profile rates.
+    marks: Vec<(String, Rating)>,
 }
 
 /// Everything the table draws, worked out once per change.
@@ -71,12 +76,21 @@ struct Table {
     warnings: Vec<String>,
     /// Loaded, before the coins and tighter ranges take rows out.
     loaded: usize,
+    /// Taken out by a Valdo map's Has and Not.
+    hidden: usize,
+    /// The room its rated mods take on a line.
+    marks: f32,
     any_yours: bool,
     counts: bool,
     tags: bool,
     twice: bool,
     all_stale: bool,
 }
+
+/// The most room a line's rated mods get: the rest is cut, and in the tooltip.
+const MARKS: f32 = 200.;
+/// A rated mod's chip: about what its words take, at most 20em.
+fn mark_width(label: &str) -> f32 { (label.chars().count() as f32 * 5.6 + 10.).min(220.) + 5. }
 
 pub(crate) struct Listings {
     search: ListingSearch,
@@ -222,8 +236,16 @@ impl Panel {
     fn shows_quality(&self) -> bool { self.is_gem() || self.preset().filters.quality.as_ref().is_some_and(|f| !f.disabled) }
 
     /// Works the table out again from what the search has loaded.
+    /// The mods the loaded Valdo maps have are the ones "Add a mod" offers.
+    fn note_valdo_mods(&mut self) {
+        if !self.is_valdo() { return }
+        let Some(l) = self.listings.as_ref() else { return };
+        let lines: Vec<String> = l.search.view().listings.iter().flat_map(|x| valdo::listing_lines(&x.listed_item)).collect();
+        if self.kit.maps.change(|set| valdo::remember(set, lines)) { self.map_facts() }
+    }
     pub(crate) fn recount(&mut self, cx: &mut Context<Self>) {
         let Some(market) = self.market.clone() else { return };
+        self.note_valdo_mods();
         let Some(l) = self.listings.as_ref() else { return };
         let poe2 = self.data.is_poe2();
         let view = l.search.view();
@@ -234,6 +256,13 @@ impl Panel {
             Results::Narrowed(checks) => grouped.into_iter().filter(|g| local::fits(checks, &g.listing.listed_item, &ListedStats::read(&self.data, &g.listing.listed_item, category), poe2)).collect(),
             _ => grouped,
         };
+        // A Valdo map's Has and Not filter what's loaded: the trade site can't search its mods.
+        let (hides, profile) = if self.is_valdo() {
+            let set = self.kit.maps.set();
+            (Some(self.maps.valdo.hides(&set)), Some(set.profile().clone()))
+        } else { (None, None) };
+        let hidden = hides.as_ref().map_or(0, |h| view.listings.iter().filter(|x| h.hides(&x.listed_item)).count());
+        let grouped: Vec<Grouped> = match &hides { Some(h) if hidden > 0 => grouped.into_iter().filter(|g| !h.hides(&g.listing.listed_item)).collect(), _ => grouped };
         // Filtered here, the columns are the filters' own.
         let own = matches!(l.now, Results::Narrowed(_)).then(|| self.columns());
         let columns = own.as_deref().unwrap_or(&l.columns);
@@ -246,6 +275,8 @@ impl Panel {
         let mut listings: Vec<Grouped> = grouped.into_iter().filter(|g| coins.holds(&g.listing.price_currency)).collect();
         if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, columns)).into_iter().cloned().collect() }
 
+        let marked: Vec<Vec<(String, Rating)>> = listings.iter().map(|g| profile.as_ref().map_or(vec![], |p| valdo::marks(&g.listing.listed_item, p))).collect();
+        let marks = marked.iter().map(|m| m.iter().take(3).map(|m| mark_width(&m.0)).sum::<f32>() + if m.len() > 3 { 22. } else { 0. }).fold(0., f32::max).min(MARKS);
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
         let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
@@ -256,6 +287,7 @@ impl Panel {
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
+        width += marks as f64;
         if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
         let fit = cols::columns_that_fit(TABLE as f64, width, 1., columns.len()).min(columns.len());
 
@@ -291,6 +323,7 @@ impl Panel {
                 yours: worth.your_unit(x.price_amount, &x.price_currency).map(Into::into),
                 dots: if self.preset().filters.socket_colours.is_some() { socket_dots(&x.listed_item) } else { vec![] },
                 runes: if runes > 0 { rune_slots(&x.listed_item) } else { vec![] },
+                marks: marked[row.members[0]].clone(),
                 row: row.clone(),
             });
         }
@@ -298,7 +331,7 @@ impl Panel {
         let table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
-            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded,
+            columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks,
         };
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
@@ -456,6 +489,10 @@ impl Panel {
             (None, None) => "has".into(),
         })
     }
+    /// Loaded listings a Valdo map's Has and Not hide, of how many.
+    pub(crate) fn hidden_by_valdo(&self) -> Option<(usize, usize)> {
+        self.listings.as_ref().map(|l| (l.table.hidden, l.table.loaded))
+    }
     /// Shown and loaded, while the table is filtered here.
     pub(crate) fn matched(&self) -> Option<(usize, usize, f64)> {
         let t = &self.listings.as_ref().filter(|l| matches!(l.now, Results::Narrowed(_)))?.table;
@@ -528,6 +565,7 @@ impl Panel {
         if t.counts { count += 28. }
         if t.tags { count += 62. }
         if t.twice { count += 40. }
+        count += t.marks;
         let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
         let mut d = div().flex().items_center().w_full().h(px(24.))
             .child(slot(price, first)).child(slot(count, second));
@@ -593,13 +631,17 @@ impl Panel {
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
             .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
-        let second = div().flex().items_center().gap(px(5.)).px(px(8.))
+        let second = div().flex().items_center().overflow_hidden().gap(px(5.)).px(px(8.))
             .child(div().id(("from", i)).size(px(20.)).flex().items_center().justify_center().map(|d| if !x.has_fee {
                 d.tooltip(tip(if x.has_note { "Stash listing" } else { "Stash listing without a price note" })).child(picture("stash.png", 16.))
             } else if !x.is_mine { d.opacity(0.45).text_color(DIM).tooltip(tip("Sold through a Merchant's shop")).child(Self::icon("\u{f52a}", 11.)) } else { d }))
             .when(t.counts, |d| d.child(div().w(px(24.)).num(SM).text_color(DIM).when(line.row.count > 1, |d| d.child(format!("×{}", line.row.count)))))
             .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.)))
-            .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })));
+            .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })))
+            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).max_w(px(220.)).truncate()
+                .tooltip(tip(format!("{}: {label}", r.word()))).child(label.clone())))
+            .when(line.marks.len() > 3, |d| d.child(div().id(("more-marks", i)).text_size(XS).text_color(DIM)
+                .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));
         let stats = line.cells.iter().map(|cell| {
             let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
             div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()
@@ -715,6 +757,11 @@ impl Panel {
                         .child("Search any rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
                     .when(merchant && n == 0., |d| d.child(everyone(cx))))
             })
+            .when(settled && t.hidden > 0 && self.matched().is_none() && t.loaded - t.hidden < SHORT_LIST, |d| {
+                let fit = t.loaded - t.hidden;
+                d.child(self.notice().child(format!("{} of the {} loaded {} no mod you skip{}", if fit > 0 { format!("Only {fit}") } else { "None".into() }, t.loaded,
+                    if fit == 1 { "listing has" } else { "listings have" }, if self.floor().is_some() { ". Pricier loads more." } else { "." })))
+            })
             .when_some(short, |d, (fit, loaded, total)| {
                 let all = loaded as f64 >= total;
                 d.child(self.notice().child(format!("{} of the {loaded} {} fit{}.", if fit > 0 { format!("Only {fit}") } else { "None".into() },
@@ -729,6 +776,7 @@ impl Panel {
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).num(SM).line_height(px(17.)).text_color(DIM)
                 .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().text_color(WARN).child("⚑")).child(w.clone())))))
             .when(t.all_stale, |d| d.child(div().pt(px(5.)).flex().justify_end().num(XS).text_color(WARN).child("All over a week old, so they may be gone")))
+            .when(t.hidden > 0 && self.matched().is_none(), |d| d.child(div().pt(px(5.)).flex().justify_end().num(XS).text_color(DIM).child(format!("{} hidden by your Valdo Has / Not", t.hidden))))
             .into_any_element())
     }
 }

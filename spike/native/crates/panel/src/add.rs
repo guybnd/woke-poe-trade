@@ -58,6 +58,10 @@ impl Panel {
         self.item.rarity.is_some() && self.item.category != Some(woke_core::parser::meta::ItemCategory::CapturedBeast) && self.presets.active != "filters.preset_bulk"
     }
     pub(crate) fn added(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        // On a map the strip's mod list holds this.
+        if self.on_strip() { div().into_any_element() } else { self.add_part(window, cx) }
+    }
+    pub(crate) fn add_part(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.can_add() { return div().into_any_element() }
         let groups = add::groups_of(&self.preset().filters);
         let shown = add::is_shown(&self.preset().filters, self.adding.opened);

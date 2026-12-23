@@ -41,7 +41,7 @@ impl Clock for StillClock {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Site { Offers, Empty, Busy, Slow, SideFails, Saved }
+enum Site { Offers, Empty, Busy, Slow, SideFails, Saved, Valdo }
 
 fn iso(ts: f64) -> String {
     let s = (ts / 1000.) as i64;
@@ -90,10 +90,22 @@ impl Saved {
         json!({ "id": "Q", "total": total, "result": result })
     }
 
+    /// Seven made-up Valdo maps, each with a few of the mods they can have.
+    fn valdo_maps(&self) -> Value {
+        const MODS: [&str; 6] = ["Area contains The Feared", "Players cannot gain Flask Charges", "Players cannot Regenerate Life, Mana or Energy Shield", "Players who Die in area are sent to the Void", "Players have -20% to all maximum Resistances", "Players cannot Suppress Spell Damage"];
+        let result: Vec<Value> = (0..7).map(|i| json!({ "id": format!("v{i}"), "listing": {
+            "indexed": iso(self.now - (i as f64 * 7. + 1.) * 3_600_000.), "price": { "type": "~price", "amount": 3 + i * 2, "currency": "divine" },
+            "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("SellerChar{i}"), "online": { "league": "Covens" } }, "whisper": "@SellerChar Hi" },
+            "item": { "ilvl": 100, "name": "Festering Sanctuary", "typeLine": "Valdo Map", "baseType": "Valdo Map", "rarity": "Rare", "frameType": 2, "identified": true,
+                "explicitMods": (0..3).map(|k| MODS[(i + k * 2) % MODS.len()]).collect::<Vec<_>>() } })).collect();
+        json!({ "result": result })
+    }
+
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
         if let Some(body) = &req.body {
+            if self.site == Site::Valdo && has("/search/") { return Some(json!({ "id": "Q", "complexity": 8, "total": 7, "result": (0..7).map(|i| format!("v{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
             let have: Vec<String> = serde_json::from_str::<Value>(body).ok()?["query"]["have"].as_array()?.iter().filter_map(|h| h.as_str().map(String::from)).collect();
             return match self.site {
                 Site::Saved => self.file("http/www.pathofexile.com/api/trade/exchange/_any.post.json"),
@@ -101,6 +113,7 @@ impl Saved {
                 _ => Some(self.offers(&have).to_string().into_bytes()),
             };
         }
+        if self.site == Site::Valdo && has("/fetch/") { return Some(self.valdo_maps().to_string().into_bytes()) }
         if has("/details?") {
             let id = path.split("&id=").nth(1)?;
             let league = if path.starts_with("/poe2") {
@@ -120,6 +133,13 @@ impl Saved {
                 };
                 *line = json!({ "name": name, "variant": base, "chaos": line["chaos"], "graph": graph });
             }
+            // The stand-in file has no Nightmare Map or uber fragments: made-up prices, for the strip's picture.
+            let line = |(name, chaos): &(&str, f64)| json!({ "name": name, "chaos": chaos, "graph": [0, 0, 0, 0, 0, 0, 0] });
+            let block = |kind: &str, lines: &[(&str, f64)]| json!({ "type": kind, "lines": lines.iter().map(line).collect::<Vec<_>>() });
+            let blocks = all["itemOverviews"].as_array_mut()?;
+            blocks.push(block("Invitation", &[("Nightmare Map", 95.), ("Stacked Deck", 3.), ("Reality Fragment", 160.), ("Awakening Fragment", 52.), ("Decaying Fragment", 71.), ("Blazing Fragment", 33.),
+                ("Devouring Fragment", 28.), ("Cosmic Fragment", 44.), ("Synthesising Fragment", 39.), ("Lonely Fragment", 21.), ("Traumatic Fragment", 18.), ("Reverent Fragment", 90.)]));
+            blocks.push(block("UniqueFlask", &[("Malachai's Mark", 40.), ("Manastorm", 210.), ("Yoke of Suffering", 25.), ("The Dark Seer", 15.), ("Wraithlord", 30.)]));
             return Some(in_order(&all).into_bytes());
         }
         let kind = path.split("type=").nth(1)?.split('&').next()?;
@@ -381,13 +401,37 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("window-chart", false, one.item("card-the-doctor"), Site::Offers, &["chart"]),
         ("window-poe2-held", true, rune, Site::Offers, &["online"]), ("window-poe2-bulk", true, own("Orb of Annulment", "10/20"), Site::Offers, &[]),
     ];
+    let map = |name: &str| one.item(name);
+    let poe2 = |name: &str| std::fs::read_to_string(two.fixtures.join(format!("poe2/{name}.txt"))).unwrap();
+    let whole: Vec<Whole> = whole.into_iter().chain([
+        ("map-bad", false, map("map-rare-t16-deadly"), Site::Offers, &["map=bad=Hexproof", "map=want=two Unique"][..]),
+        ("map-picked", false, map("map-originator-elder"), Site::Offers, &["map=has=Accuracy", "map=not=Poison", "map=tile=Drops"]),
+        ("map-goal", false, map("map-originator-more"), Site::Offers, &["map=goal=Currency", "map=name"]),
+        ("map-kinds", false, map("map-citadel"), Site::Offers, &["map=kinds"]),
+        ("map-extras", false, map("map-citadel"), Site::Offers, &["map=extras", "map=fold"]),
+        ("map-added", false, map("map-rare-t16"), Site::Offers, &["add=reflect"]),
+        ("map-chart", false, map("chart-sandy-seabed"), Site::Offers, &[]),
+        ("map-nightmare", false, map("map-nightmare-330"), Site::Offers, &[]),
+        ("map-nightmare-mods", false, map("map-nightmare-330"), Site::Offers, &["map=fold"]),
+        ("map-nightmare-grid", false, map("map-nightmare-330"), Site::Offers, &["map=grid"]),
+        ("map-nightmare-vaults", false, map("map-nightmare-330"), Site::Offers, &["map=vaults"]),
+        ("map-valdo", false, map("map-valdo"), Site::Valdo, &["map=not=Flask Charges", "map=bad=Suppress"]),
+        ("map-valdo-reward", false, map("map-valdo-void"), Site::Offers, &["map=reward=head"]),
+        ("map-poe2-waystone", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &[]),
+        ("map-poe2-bad", true, poe2("RareWaystoneT15Corrupted"), Site::Offers, &["map=bad=less Recovery"]),
+        ("map-poe2-tablet", true, poe2("TabletCorruptedFiveMods"), Site::Offers, &[]),
+        ("map-poe2-logbook", true, poe2("Logbook"), Site::Offers, &[]), ("map-poe2-saga", true, poe2("SagaOlroth"), Site::Offers, &[]),
+    ]).collect();
     for (name, poe2, text, site, steps) in whole {
         let (shop, kept) = (if poe2 { two.clone() } else { one.clone() }, kept.clone());
         add(name, (500., 900.), 700, Box::new(move |w, cx| {
             let About { item, data, market, league, chances, .. } = shop.about(site, &text);
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let presets = create_presets(&data, &tables, &item, &Options::new(&league)).unwrap();
-            let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &kept.join("kit")));
+            // Each picture starts on a fresh profile.
+            let own = kept.join("kit").join(name);
+            let _ = std::fs::remove_dir_all(&own);
+            let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &own));
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None, leagues: Arc::from([league.clone(), "Standard".into(), "Hardcore".into()]),
             };

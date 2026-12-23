@@ -137,8 +137,8 @@ fn void_row(stats: &[FilterOrGroup]) -> Option<&StatFilter> {
 pub fn map_mods(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Vec<String> {
     let known = item.stats_by_type.iter().filter(|c| c.kind == ModifierType::Explicit)
         .map(|c| c.sources.first().map_or(&c.stat.ref_, |s| &s.stat.translation.string).as_str());
-    let end = &data.strings.UNSCALABLE_VALUE;
-    let unknown = item.unknown_modifiers.iter().filter(|m| m.kind == ModifierType::Explicit).map(|m| m.text.strip_suffix(end.as_str()).unwrap_or(&m.text));
+    let end = data.strings.unscalable_value;
+    let unknown = item.unknown_modifiers.iter().filter(|m| m.kind == ModifierType::Explicit).map(|m| m.text.strip_suffix(end).unwrap_or(&m.text));
     let mut all: Vec<String> = Vec::new();
     for line in known.chain(unknown) {
         match all.last_mut() {

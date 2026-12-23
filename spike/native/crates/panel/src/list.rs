@@ -27,7 +27,10 @@ fn paint(p: Paint) -> Rgba {
 impl Panel {
     pub(crate) fn mods(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let layout = self.layout.clone();
-        if self.stats().is_empty() { return div().into_any_element() }
+        // A map whose numbers and mods all sit on the strip has no rows here: just the presets.
+        let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id));
+        if self.stats().is_empty() || (bare && self.presets.presets.len() < 2) { return div().into_any_element() }
+        if bare { return div().flex().pb(px(4.)).children(self.preset_strip(cx)).into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
@@ -65,7 +68,7 @@ impl Panel {
                 .when(!none, |d| d.text_color(FG))
                 .child(icon(glyph, px(12.)).when(none, |d| d.opacity(0.6))).child("All")
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
-                .on_click(cx.listener(|this, _, _, cx| this.edit(cx, |p| p.toggle_all()))))
+                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })))
             .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
                 .child(if l.counted > 0 && self.presets.presets.len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
                 .child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(10.)).text_color(DIM))

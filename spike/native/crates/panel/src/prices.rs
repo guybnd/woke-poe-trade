@@ -71,6 +71,7 @@ impl Panel {
                 RateEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
             }),
         ];
+        self.weigh_nightmare(cx);
         self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events });
         self
     }
@@ -132,6 +133,7 @@ impl Panel {
     }
     /// The price book changed.
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
+        self.weigh_nightmare(cx);
         let Some(p) = &mut self.parts else { return };
         p.mark.update(cx, |m, cx| m.refresh(cx));
         if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.refresh(cx)) }
