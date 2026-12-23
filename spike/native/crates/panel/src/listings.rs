@@ -88,8 +88,8 @@ struct Table {
     all_stale: bool,
 }
 
-/// The most room a line's rated mods get: the rest is cut, and in the tooltip.
-const MARKS: f32 = 200.;
+/// The least room a line's rated mods get. They shrink to what the other columns leave; a tooltip has each whole.
+const MARKS: f32 = 90.;
 /// A rated mod's chip: about what its words take, at most 20em.
 fn mark_width(label: &str) -> f32 { (label.chars().count() as f32 * 5.6 + 10.).min(220.) + 5. }
 
@@ -282,7 +282,7 @@ impl Panel {
         if l.bulk { listings = rows::bulk_only(&listings, |g| self.kind(g, columns)).into_iter().cloned().collect() }
 
         let marked: Vec<Vec<(String, Rating)>> = listings.iter().map(|g| profile.as_ref().map_or(vec![], |p| valdo::marks(&g.listing.listed_item, p))).collect();
-        let marks = marked.iter().map(|m| m.iter().take(3).map(|m| mark_width(&m.0)).sum::<f32>() + if m.len() > 3 { 22. } else { 0. }).fold(0., f32::max).min(MARKS);
+        let marks = marked.iter().map(|m| m.iter().take(3).map(|m| mark_width(&m.0)).sum::<f32>() + if m.len() > 3 { 22. } else { 0. }).fold(0., f32::max);
         let runes = if poe2 { listings.iter().map(|g| rune_slots(&g.listing.listed_item).len()).max().unwrap_or(0) } else { 0 };
         let runes = if runes > 0 { runes.max(self.item.rune_sockets.unwrap_or(0) as usize) } else { 0 };
         let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
@@ -293,6 +293,7 @@ impl Panel {
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
         if twice { width += 40. }
+        let marks = marks.min((TABLE - width as f32 - 6.).max(MARKS));
         width += marks as f64;
         if listings.iter().any(|g| !g.listing.is_mine || !g.listing.has_fee) { width += 24. }
         let fit = cols::columns_that_fit(TABLE as f64, width, 1., columns.len()).min(columns.len());
@@ -638,16 +639,16 @@ impl Panel {
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
             .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
-        let second = div().flex().items_center().overflow_hidden().gap(px(5.)).px(px(8.))
-            .child(div().id(("from", i)).size(px(20.)).flex().items_center().justify_center().map(|d| if !x.has_fee {
+        let second = div().w_full().flex().items_center().overflow_hidden().gap(px(5.)).px(px(8.))
+            .child(div().id(("from", i)).flex_none().size(px(20.)).flex().items_center().justify_center().map(|d| if !x.has_fee {
                 d.tooltip(tip(if x.has_note { "Stash listing" } else { "Stash listing without a price note" })).child(picture("stash.png", 16.))
             } else if !x.is_mine { d.opacity(0.45).text_color(DIM).tooltip(tip("Sold through a Merchant's shop")).child(Self::icon("\u{f52a}", 11.)) } else { d }))
-            .when(t.counts, |d| d.child(div().w(px(24.)).num(SM).text_color(DIM).when(line.row.count > 1, |d| d.child(format!("×{}", line.row.count)))))
+            .when(t.counts, |d| d.child(div().flex_none().w(px(24.)).num(SM).text_color(DIM).when(line.row.count > 1, |d| d.child(format!("×{}", line.row.count)))))
             .children(line.row.dropped.and_then(|d| d.tag()).map(|s| chip(s, 0.)))
             .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. })))
-            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).max_w(px(220.)).truncate()
+            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).min_w_0().max_w(px(220.)).truncate()
                 .tooltip(tip(format!("{}: {label}", r.word()))).child(label.clone())))
-            .when(line.marks.len() > 3, |d| d.child(div().id(("more-marks", i)).text_size(XS).text_color(DIM)
+            .when(line.marks.len() > 3, |d| d.child(div().id(("more-marks", i)).flex_none().text_size(XS).text_color(DIM)
                 .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));
         let stats = line.cells.iter().map(|cell| {
             let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
