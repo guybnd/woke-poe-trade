@@ -26,7 +26,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
 import { listingStatValue, pickAddedColumns } from '@/web/woke/price-insight/stat-columns'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
-import { storedInverted } from '../../../scripts/poe2-stat-build.mjs'
+import { describe as describeStat, storedInverted } from '../../../scripts/poe2-stat-build.mjs'
 /* eslint-enable import-x/first */
 
 const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0, useEn: false }
@@ -62,10 +62,14 @@ function both (text: string, ref: string, id: string, n: number, wrap: (r: Trade
   return { own: own.min ?? own.max, added: read({ ...preset.filters, addedMods: [mod] }, []) }
 }
 
+function rowOf (text: string, id: string): StatFilter {
+  const out = createPresets(parseItem(text), OPTS)
+  return out.presets.find(p => p.id === out.active)!.stats.filter((s): s is StatFilter => !s.group).find(s => s.tradeId.includes(id))!
+}
+
 // The ends a check of the copy fills in for this trade id before anything is typed.
 function defaults (text: string, id: string) {
-  const out = createPresets(parseItem(text), OPTS)
-  const row = out.presets.find(p => p.id === out.active)!.stats.filter((s): s is StatFilter => !s.group).find(s => s.tradeId.includes(id))!
+  const row = rowOf(text, id)
   return { min: row.roll!.min, max: row.roll!.max }
 }
 
@@ -153,6 +157,17 @@ describe('PoE 2: the number the trade site stores', () => {
     const { min, max } = defaults(boots(mod).replace('Class: Boots', `Class: ${cls}`).replace('Two-Toned Boots', base), id)
     expect(min).toBeGreaterThan(0)
     expect(max).toBeUndefined()
+  })
+  // The game's own entry for curse_delay_+%: a delay, so "faster" is the negated wording.
+  it('"faster Curse Activation" keeps its word on the row', () => {
+    const built = describeStat({ ids: ['curse_delay_+%'], English: [
+      { condition: [{ min: 1 }], format: ['#'], index_handlers: [[]], string: '{0}% slower [Curse] Activation' },
+      { condition: [{ max: -1 }], format: ['#'], index_handlers: [['negate']], string: '{0}% faster [Curse] Activation' }
+    ] }).matchers
+    expect(built).toEqual([{ string: '#% slower Curse Activation' }, { string: '#% faster Curse Activation', negate: true }])
+    expect(shipped('poe2/en/stats.ndjson').find(s => s.ref === '#% faster Curse Activation')!.matchers).toEqual(built)
+    const ring = boots('15(10-20)% faster Curse Activation').replace('Class: Boots', 'Class: Rings').replace('Two-Toned Boots', 'Sapphire Ring')
+    expect(rowOf(ring, 'explicit.stat_1104825894').text).toBe('#% faster Curse Activation')
   })
   it('a waystone\'s "less Recovery Rate" and "reduced Flask Charges" are searched as at least that much', () => {
     for (const id of ['explicit.stat_4181072906', 'explicit.stat_2549889921']) {

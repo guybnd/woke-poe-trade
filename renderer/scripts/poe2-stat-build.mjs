@@ -150,8 +150,6 @@ const ALWAYS_POSITIVE = new Set([
   H.DAMAGE_AS_MANA_RECOUP, H.DAMAGE_AS_LIFE_RECOUP, H.ABYSSAL_WASTING_TO_COLD_RES,
   H.ABYSSAL_WASTING_TO_FIRE_RES, H.ABYSSAL_WASTING_TO_LIGHTNING_RES
 ])
-// The game marks the wrong wording of this one as the negated one.
-const NEGATE_FLIPPED = new Set([H.FASTER_CURSE_ACTIVATION])
 
 export const OPTION_STATS = {
   [H.JEWEL_RADIUS_CHANGE]: { ref: 'Upgrades Radius to #', id: 'local_jewel_display_radius_change' },
@@ -238,8 +236,7 @@ export function describe (entry) {
       if (hash === H.RECOVERY_APPLIED_INSTANTLY && value === 100) continue
       m.value = value
     }
-    let negate = /negate/.test(handlers) || undefined
-    if (NEGATE_FLIPPED.has(hash)) negate = negate ? undefined : true
+    const negate = /negate/.test(handlers) || undefined
     const p = placeholders[hash === H.TIME_LOST_HISTORIC_JEWEL ? 1 : 0]
     const override = placeholders.length && !ALWAYS_POSITIVE.has(hash) && p === '#|-1'
     if (negate || override) m.negate = hash !== H.MONSTER_EFFECTIVENESS
