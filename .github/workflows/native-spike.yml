@@ -1,5 +1,6 @@
 # Throwaway: builds the native spike (spike/native) on a Windows machine with a
 # desktop session and checks items with real key presses. Never merged to master.
+# Runs only when the newest commit's message has [run] in it.
 name: Native spike
 on:
   push:
@@ -10,7 +11,7 @@ permissions:
 jobs:
   # Compile errors, as soon as possible.
   check:
-    if: github.ref_name != 'native-spike-speed'
+    if: github.ref_name != 'native-spike-speed' && contains(github.event.head_commit.message, '[run]')
     concurrency:
       group: native-check-${{ github.ref }}
       cancel-in-progress: true
@@ -103,7 +104,7 @@ jobs:
     concurrency:
       group: native-compare-${{ github.ref }}
       cancel-in-progress: false
-    if: github.ref_name == 'native-spike-speed'
+    if: github.ref_name == 'native-spike-speed' && contains(github.event.head_commit.message, '[run]')
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
