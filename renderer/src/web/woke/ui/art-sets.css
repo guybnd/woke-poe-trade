@@ -1,8 +1,7 @@
 /*
- * The game art the game look draws with, per UI style (theme.ts sets
+ * The game art the app draws with, per look (theme.ts sets
  * data-woke-art): PoE1's or PoE2's own interface art, cut from the game files
- * (public/images/poe-ui, public/images/poe2-ui; see their READMEs). "Simple"
- * sets no art, and the look falls back to the original frames and controls.
+ * (public/images/poe-ui, public/images/poe2-ui; see their READMEs).
  */
 :root[data-woke-art="poe1"] {
   --art-button: url("/images/poe-ui/button.png");

@@ -203,7 +203,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .menu.wide { max-width: 440px; }
 .menu {
   position: fixed; z-index: 1001; min-width: 200px; max-width: 320px; padding: var(--w-s1);
-  background: var(--w-panel); backdrop-filter: var(--w-blur);
+  background: var(--w-panel);
   border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg);
   outline: none;

@@ -108,17 +108,15 @@ const uses = computed(() => {
 .uses { display: flex; align-items: center; gap: var(--w-s2); flex-wrap: wrap; padding-top: var(--w-s2); font-size: var(--w-fs-sm); }
 .use {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 var(--w-s2); line-height: calc(20px * var(--w-text-scale, 1));
-  border: 1px solid color-mix(in srgb, var(--w-info) 50%, transparent); border-radius: var(--w-r-pill);
-  color: var(--w-info); background: color-mix(in srgb, var(--w-info) 8%, transparent); font-size: var(--w-fs-xs);
+  border: 1px solid color-mix(in srgb, var(--w-info) 50%, transparent);
 }
-.use:hover { background: color-mix(in srgb, var(--w-info) 16%, transparent); }
 .use i { font-size: var(--w-fs-xs); }
 /* Game look: a square link chip in small caps, like the other chips. */
-:global([data-woke-look="game"]) .use {
+:global([data-woke-art]) .use {
   font-family: var(--w-label); font-size: var(--w-fs-md); letter-spacing: 0.03em; border-radius: var(--w-r-sm);
   border-color: var(--w-chip-line); background: var(--w-chip-ground); color: var(--w-gold);
 }
-:global([data-woke-look="game"]) .use:hover { border-color: var(--w-frame-hi); color: var(--w-gold-hi); background: var(--w-chip-on); }
+:global([data-woke-art]) .use:hover { border-color: var(--w-frame-hi); color: var(--w-gold-hi); background: var(--w-chip-on); }
 .editor { padding-top: var(--w-s2); }
 .note { font-size: var(--w-fs-sm); padding: var(--w-s2) 0; }
 </style>

@@ -12,9 +12,8 @@ export function fitTitleBar (bar: HTMLElement) {
   const title = bar.querySelector<HTMLElement>('[data-price-title-text]')
   const chip = bar.querySelector<HTMLElement>('[data-testid="price-window-div-rate"]')
   if (!title || !chip || !bar.offsetWidth) return
-  const art = document.documentElement.dataset.wokeArt != null
   const zoom = bar.getBoundingClientRect().width / bar.offsetWidth
-  const cap = art ? Math.min(parseFloat(getComputedStyle(bar).getPropertyValue('--w-crest-cap')) || 0, CREST_END) : 0
+  const cap = Math.min(parseFloat(getComputedStyle(bar).getPropertyValue('--w-crest-cap')) || 0, CREST_END)
   const edge = title.getBoundingClientRect().left - cap * zoom
   for (const fit of ['short', 'none']) {
     if (chip.getBoundingClientRect().right <= edge) return
@@ -29,7 +28,7 @@ export function watchTitleBar (bar: HTMLElement): () => void {
   const texts = new MutationObserver(() => fitTitleBar(bar))
   texts.observe(bar, { childList: true, characterData: true, subtree: true })
   const look = new MutationObserver(() => fitTitleBar(bar))
-  look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-woke-art', 'data-woke-theme'] })
+  look.observe(document.documentElement, { attributes: true, attributeFilter: ['data-woke-art'] })
   document.fonts?.ready.then(() => fitTitleBar(bar))
   fitTitleBar(bar)
   return () => { sizes.disconnect(); texts.disconnect(); look.disconnect() }

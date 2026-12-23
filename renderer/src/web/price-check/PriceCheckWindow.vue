@@ -137,7 +137,7 @@ import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { poeOn } from '@/web/woke/price-insight/window-style'
-import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
+import { ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
 import { watchTitleBar } from './title-bar-fit'
@@ -168,7 +168,7 @@ const RELATED_REM = 18.5
 // The game art keeps a buffer inside the frame; the window grows by it so the table keeps its room.
 // Screen px: UI size zooms the title bar and body (.zoomed), not the frame.
 function windowWidth () {
-  return WINDOW_REM * rootFontPx() * uiZoom() + (artShown() ? 2 * ART_FRAME_INSET : 0)
+  return WINDOW_REM * rootFontPx() * uiZoom() + 2 * ART_FRAME_INSET
 }
 
 export default defineComponent({

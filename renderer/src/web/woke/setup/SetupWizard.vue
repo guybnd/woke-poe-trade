@@ -511,24 +511,17 @@ async function finish () {
   flex-direction: column;
   gap: 2px;
   padding: 16px 10px;
-  background: var(--w-panel);
   border-right: 1px solid var(--w-line);
 }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px 16px; }
 .logo { width: 32px; height: 32px; }
-.name { white-space: nowrap; font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-accent); letter-spacing: var(--w-head-track); }
+.name { white-space: nowrap; font-size: var(--w-fs-lg); letter-spacing: var(--w-head-track); }
 .stepBtn {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: var(--w-radius-sm);
-  color: var(--w-dim);
   text-align: left;
 }
-.stepBtn:hover { color: var(--w-fg); }
-.on { background: var(--w-accent-soft); color: var(--w-fg); }
-.done { color: var(--w-up); }
 .n { width: 16px; font-family: var(--w-num); font-size: var(--w-fs-xs); text-align: center; }
 .body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .page {
@@ -542,8 +535,8 @@ async function finish () {
 .pageFlush { padding: 0 0 12px; gap: 0; }
 .pad { padding: 22px 26px 0; display: flex; flex-direction: column; gap: 8px; }
 .page p { max-width: 62ch; }
-.h { font-family: var(--w-head); font-size: var(--w-fs-xl); color: var(--w-fg); letter-spacing: var(--w-head-track); }
-.h2 { font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-fg); margin-top: 10px; }
+.h { letter-spacing: var(--w-head-track); }
+.h2 { font-size: var(--w-fs-lg); margin-top: 10px; }
 .note {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   padding: 8px 10px;
@@ -551,7 +544,7 @@ async function finish () {
   border-radius: var(--w-radius-sm);
   background: var(--w-panel);
 }
-.rec { margin-left: 6px; font-size: var(--w-fs-caps); letter-spacing: 0.06em; text-transform: var(--w-caps-case); color: var(--w-accent); font-family: var(--w-caps-face); }
+.rec { margin-left: 6px; font-size: var(--w-fs-caps); letter-spacing: 0.06em; text-transform: var(--w-caps-case); font-family: var(--w-caps-face); }
 .list { display: flex; flex-direction: column; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); overflow: hidden; }
 .opt, .toggle {
   display: flex;
@@ -563,12 +556,9 @@ async function finish () {
 }
 .opt:first-child, .toggle:first-child { border-top: 0; }
 .opt input { accent-color: var(--w-accent); flex: none; }
-.optOn { background: var(--w-accent-soft); }
 .toggle { justify-content: space-between; cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 3px 12px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); color: var(--w-dim); }
-.chip:hover { color: var(--w-fg); }
-.chipOn { border-color: var(--w-accent); color: var(--w-accent); background: var(--w-accent-soft); }
+.chipOn { border-color: var(--w-accent); }
 /* The game look: the steps read like the Options window's list, the open one lit
    with the game's copper arrow; lists and notes sit in bag slots; choices are
    the game's button plates. Floor, rule and slots are poe-content.css's. */
@@ -608,7 +598,5 @@ async function finish () {
   gap: 8px;
   align-items: center;
   padding: 10px 16px;
-  border-top: 1px solid var(--w-line);
-  background: var(--w-panel);
 }
 </style>
