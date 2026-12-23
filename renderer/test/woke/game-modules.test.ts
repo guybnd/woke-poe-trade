@@ -94,4 +94,14 @@ describe('tools in PoE 2', () => {
     m.applyPreset(config, { id: 'everything', label: 'Everything', on: 'all' })
     expect(config.woke.off.sort()).toEqual(['apt-item-info', 'atlas'])
   })
+
+  it("trying a preset, then Everything, leaves the other game's tools on", async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      const m = await load()
+      m.hideForGame(game)
+      const config = m.ensureWokeConfig({ widgets: [] })
+      for (const id of ['mapper', 'price-check-only', 'everything']) m.applyPreset(config, m.PRESETS.find(p => p.id === id)!)
+      expect(config.woke.off, game).toEqual([])
+    }
+  })
 })

@@ -237,8 +237,8 @@ const optInIds = reactive(new Set<string>())
 // and only then.
 // Modules the current game has (game.ts). Others are taken off every list,
 // opt-in ones that join later included.
-// They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
-// and presets still decide them for the other game (hiddenByGame).
+// They count as off everywhere (hotkeys, price check strips, Ctrl+Space).
+// Presets leave them as they are.
 let moduleAllowed: (def: ModuleDef) => boolean = () => true
 // The ids moduleAllowed let in, for checks by id (null: every id).
 let allowedIds: Set<string> | null = null
@@ -249,7 +249,6 @@ let gameLimited = false
 export function isHiddenByGame (wmType: string): boolean {
   return hiddenTypes.has(wmType) || (gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType))
 }
-const hiddenByGame: ModuleDef[] = []
 // Windows of the tools taken off, by type.
 const hiddenTypes = new Set<string>()
 // `whole`: false in PoE 1, which takes off only its few PoE 2-only tools and
@@ -259,7 +258,6 @@ export function limitModules (allowed: (def: ModuleDef) => boolean, whole = true
   allowedIds = new Set(MODULES.filter(allowed).map(m => m.id))
   if (whole) gameLimited = true
   for (const m of MODULES.filter(m => !allowed(m))) {
-    if (!m.optIn) hiddenByGame.push(m)
     for (const t of m.widgetTypes) hiddenTypes.add(t)
     removeModule(m.id)
   }
@@ -319,11 +317,12 @@ export function modulesNeeding (config: ConfigLike, need: ModuleNeed): ModuleDef
   return MODULES.filter(m => m.needs.includes(need) && isModuleRunning(config, m))
 }
 
-// The woke modules a preset leaves off.
+// The woke modules a preset leaves off, of those this game has: picking Mapper,
+// then Everything, in one game must not leave the other game's tools off.
 function presetOff (preset: Preset): string[] {
   return preset.on === 'all'
     ? []
-    : [...MODULES, ...hiddenByGame].filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
+    : MODULES.filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
 }
 
 // The preset whose tools are the ones switched on, if any. A list also names

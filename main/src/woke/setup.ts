@@ -10,13 +10,18 @@ import { appPrefs, canRestartApp, restartApp, setAppPrefs } from './app-prefs'
 import type { AppPrefs } from './app-prefs'
 import { findGameLogs } from './game-log-finder'
 import { migration } from './user-data'
-import { activeGame, isGame } from './game'
+import { activeGame, gameAfterSetup, isGame, type Game } from './game'
 import { registerWokeHandler } from './index'
 import { dismissCrashes, noteRendererError, noteUiTrace, openCrashFolder, openReport, pendingCrash } from './crash-reports'
 import { openWebLink } from './web-guard'
 
 let win: BrowserWindow | null = null
 let port = 0
+// The game Finish was pressed on, until the window has gone.
+let finished: Game | null = null
+let quitting = false
+
+export const isSetupOpen = () => win != null && !win.isDestroyed()
 
 function pageUrl () {
   const base = process.env.VITE_DEV_SERVER_URL || `http://localhost:${port}/index.html`
@@ -53,7 +58,12 @@ export function openSetupWindow () {
   // Keep our title, not the page's.
   win.on('page-title-updated', (e) => e.preventDefault())
   win.once('ready-to-show', () => win?.show())
-  win.on('closed', () => { win = null })
+  win.on('closed', () => {
+    win = null
+    const next = gameAfterSetup(finished, appPrefs().game)
+    finished = null
+    if (next && !quitting) restartApp()
+  })
   win.loadURL(pageUrl())
   setAppPrefs({ wizardShown: true })
 }
@@ -102,6 +112,7 @@ function prefsView () {
 }
 
 export function initSetup (appUpdater: AppUpdater) {
+  app.on('before-quit', () => { quitting = true })
   // The setup window's Game step asks for each game's logs ({ game }).
   // quick: only where the PC says the game is (no drive sweep).
   registerWokeHandler('setup-game-logs', async (args: { game?: unknown, quick?: unknown } | null | undefined) =>
@@ -140,14 +151,11 @@ export function initSetup (appUpdater: AppUpdater) {
   registerWokeHandler('rollback-undo-skip', async () => appUpdater.undoSkip())
   registerWokeHandler('setup-finish', async (args: { game?: unknown } | null | undefined) => {
     // The game setup was for. When the app runs for the other one it starts
-    // again; lastGame has Automatic pick it too.
-    const game = isGame(args?.game) ? args.game : activeGame()
-    setAppPrefs({ wizardShown: true, lastGame: game })
+    // again once the window closes; lastGame has Automatic pick it too.
+    finished = isGame(args?.game) ? args.game : activeGame()
+    setAppPrefs({ wizardShown: true, lastGame: finished })
     // Let the reply reach the page before it goes away.
-    setTimeout(() => {
-      if (win && !win.isDestroyed()) win.close()
-      if (game !== activeGame()) restartApp()
-    }, 50)
+    setTimeout(() => { if (win && !win.isDestroyed()) win.close() }, 50)
     return true
   })
 

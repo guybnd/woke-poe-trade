@@ -132,6 +132,8 @@ export default defineComponent({
       if (widget.wmType === 'settings') {
         hide(widget.wmId)
       }
+      // Setup for the other game doesn't send this one's hotkeys itself.
+      pushHostConfig()
     })
 
     Host.onEvent('MAIN->OVERLAY::focus-change', (state) => {

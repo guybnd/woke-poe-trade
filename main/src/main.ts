@@ -23,7 +23,7 @@ import { gameFilterSetting } from './woke/neversink'
 import { gameSoundGain } from './woke/sound-volume'
 import { perfMark } from './woke/perf'
 import { startCrashReporting, attachCrashLogger } from './woke/crash-reports'
-import { initSetup, maybeOpenSetup, openSetupWindow, refreshSetupIcon, savedAppIcon } from './woke/setup'
+import { initSetup, isSetupOpen, maybeOpenSetup, openSetupWindow, refreshSetupIcon, savedAppIcon } from './woke/setup'
 import { setAppIcon } from './woke/app-icon'
 import { saveBeforeQuit } from './woke/quit-flush'
 import { guardWebContents } from './woke/web-guard'
@@ -102,7 +102,8 @@ app.on('ready', async () => {
   // woke: on auto, the other game starting while this one isn't running
   // restarts the app for it (the overlay attaches to one window for good).
   watchForOtherGame({
-    wanted: () => appPrefs().game === 'auto',
+    // Not under an open setup window: the restart would end it half done.
+    wanted: () => appPrefs().game === 'auto' && !isSetupOpen(),
     onAttach: (cb) => { poeWindow.onAttach(cb) },
     onDetach: (cb) => { poeWindow.onDetach(cb) },
     onOther: (game) => {

@@ -296,7 +296,7 @@ hostRequest('setup-game-logs', { game: otherGame, quick: true }, 60_000).then(l 
 const searched = shallowRef(false)
 const showGamePick = computed(() => game === 'poe2' || otherLogs.value.length > 0 || gameChoice.value !== 'auto' || (searched.value && !logs.value.length))
 // Automatic plays both: each gets its league.
-const bothGames = computed(() => prefs.value?.game === 'auto' && logs.value.length > 0 && otherLogs.value.length > 0)
+const bothGames = computed(() => prefs.value?.game === 'auto' && (logs.value.length > 0 || !!logChoice.value) && otherLogs.value.length > 0)
 const choiceHint = computed(() => {
   const c = gameChoice.value
   return c === 'auto'
@@ -305,8 +305,13 @@ const choiceHint = computed(() => {
 })
 // Saves what this window holds and loads it again for the game picked, or on
 // Automatic for the one `found` here.
-async function loadFor (found?: Game) {
-  try { await persist() } catch { return }
+// False when the save failed: the page stays, and the error shows by Next.
+async function loadFor (found?: Game): Promise<boolean> {
+  try {
+    await persist()
+    // An answer after the save says main has it: the new page reads it back.
+    await hostRequest('setup-prefs', {})
+  } catch { return false }
   const url = new URL(window.location.href)
   url.search = ''
   if (found) url.searchParams.set(SETUP_GAME_PARAM, found)
@@ -314,13 +319,16 @@ async function loadFor (found?: Game) {
   // Not location.search: the same address again wouldn't load.
   history.replaceState(null, '', url)
   window.location.reload()
+  return true
 }
 
 async function pickGame (choice: GameChoice) {
-  if (choice === gameChoice.value) return
+  const before = gameChoice.value
+  if (choice === before && (choice === 'auto' || choice === game)) return
   await setPref({ game: choice })
   if (gameChoice.value !== choice) return
-  if ((choice === 'auto' ? appGame.value : choice) !== game) await loadFor()
+  // Not switched: the pick goes back too, so it never says a game this page isn't on.
+  if ((choice === 'auto' ? appGame.value : choice) !== game && !await loadFor()) await setPref({ game: before })
 }
 
 const logs = shallowRef<FoundLog[]>([])
@@ -395,7 +403,8 @@ async function setPref (patch: Partial<Prefs>) {
 
 // Automatic when only the other game is on this PC: setup is for that one.
 // Once per pick of Automatic (the address says so), so it can't go back and forth.
-watch(() => prefs.value?.game === 'auto' && searched.value && !searching.value && !logs.value.length && !logChoice.value && otherLogs.value.length > 0, (onlyOther) => {
+// Only on a first setup: later on, a game not found here may still be played.
+watch(() => prefs.value?.game === 'auto' && !AppConfig().woke?.setupDone && !finishing.value && searched.value && !searching.value && !logs.value.length && !logChoice.value && otherLogs.value.length > 0, (onlyOther) => {
   if (onlyOther && !new URLSearchParams(window.location.search).has(SETUP_GAME_PARAM)) loadFor(otherGame)
 })
 
