@@ -238,8 +238,8 @@ for (const c of [
     await expect(off).toHaveCount(0)
     expect((await head.boundingBox())!.height).toBe(tall)
     // Nor when a tile searches a range, which reads longer than its min.
-    await tile.hover()
     await settle(page)
+    await tile.hover()
     await pop.getByText('Near', { exact: true }).click()
     await expect(tile.locator('[data-search-min]')).toContainText('–')
     expect((await head.boundingBox())!.height).toBe(tall)
