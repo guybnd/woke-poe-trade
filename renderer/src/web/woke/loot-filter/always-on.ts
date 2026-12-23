@@ -64,6 +64,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
       const what = mode === 'always' ? 'Always' : 'Hide'
       return { key: `sec:${x.id}`, name: catName(x.id), item: null, cat: x.id, kind: kindOf(x.id), why: `${mine ? `You set this section ${what}` : `${what} by default`}${n ? ` · ${items$(n, 'item')}` : ''}`, step: null, mine, reset: mine ? 'mode' : null, open: true, reason: mine ? 'mine' : 'default', art: x.art, count: n }
     })
+  const shownSections = sections('always')
   const own: AlwaysRow[] = []
   const hid: AlwaysRow[] = []
   for (const [name, e] of Object.entries(c.items ?? {})) {
@@ -91,8 +92,17 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
     if (f) f.rows.push(it)
     else floorBy.set(it.cat, { step: it.floor, rows: [it] })
   }
-  const floors: AlwaysRow[] = [...floorBy].map(([cat, f]) => {
+  const floors: AlwaysRow[] = [...floorBy].flatMap(([cat, f]) => {
     const one = f.rows.length === 1 ? f.rows[0] : null
+    // A section that's Always already has its row: the floor goes on that one,
+    // or the list names the section twice (PoE 2's Lineage supports).
+    const section = one ? undefined : shownSections.find(r => r.cat === cat)
+    if (section) {
+      const all = f.rows.length === count.get(cat)
+      section.why += ` · ${all ? '' : `${items$(f.rows.length, 'row')} `}at least ${CSTEP_NAMES[f.step]}`
+      if (all) section.step = f.step
+      return []
+    }
     return { key: `floor:${cat}`, name: one ? one.name : catName(cat), item: one ? one.name : null, cat, kind: kindOf(cat), why: `Shows at least ${CSTEP_NAMES[f.step]}${f.rows.every(r => r.floorTo === 4) ? ' up to Very strict' : ''}, even with that step turned off${one ? '' : ` · ${items$(f.rows.length, 'row')}`}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special', reason: 'floor', art: one ? artOf(one, one.name) : catOf(cat)?.art ?? null, count: one ? null : f.rows.length }
   })
   // Pages and sections that set their own steps or ruler, over All loot's.
@@ -114,7 +124,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   const sortRows = (l: AlwaysRow[]) => l.sort((a, b) => a.name.localeCompare(b.name))
   const groups = (list: Array<[string, string, AlwaysRow[]]>) => list.filter(([, , rows]) => rows.length).map(([id, name, rows]) => ({ id, name, rows: sortRows(rows) }))
   return {
-    shown: groups([['sections', 'Sections set Always', sections('always')], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
+    shown: groups([['sections', 'Sections set Always', shownSections], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
     hidden: groups([['sections', 'Sections set Hide', sections('off')], ['own', 'Rows you hid', hid]])
   }
 }

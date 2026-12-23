@@ -1,0 +1,1 @@
+- Run timer: Sum of best counts the current run's gold splits right away. Price check: scarabs and other exchange items no longer show an empty "No mods" box, and items with a picker count it in their mods. Loot filter (PoE 2): Always on lists Lineage supports once.
