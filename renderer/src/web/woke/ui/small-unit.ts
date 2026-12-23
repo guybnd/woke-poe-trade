@@ -114,6 +114,18 @@ export function typedNumber (n: number): number {
   return Number(n.toPrecision(6))
 }
 
+/**
+ * A price beside the boxes (chips, tooltips, notifications), with no more
+ * digits than a price has: 8 chaos kept in divines comes back as 7.8637 once
+ * the divine has moved, and reads "7.86". Never for a typed box, where a
+ * rounded number would replace what is being typed.
+ */
+export function priceText (n: number): string {
+  const size = Math.abs(n)
+  const short = size < 1 ? Number(n.toPrecision(3)) : Number(n.toFixed(size >= 1000 ? 0 : size >= 100 ? 1 : 2))
+  return short.toLocaleString('en-US', { maximumFractionDigits: 6 })
+}
+
 /** A price kept in divines, as typed in `u`; null with no divine rate (show it in divines then). */
 export function divToTyped (div: number, u: TypedUnit, divine: number | null | undefined = divineChaos.value): number | null {
   if (u.label === 'div') return div

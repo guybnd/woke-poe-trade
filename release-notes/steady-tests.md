@@ -1,2 +1,0 @@
-- Settings: no longer closes itself when you open it just as the overlay saves, and the icon row table in Settings fits the window at Text size 150%.
-- Search: letters typed fast with the overlay open all reach search. On a busy PC some were lost, so "mage" could search "ae".

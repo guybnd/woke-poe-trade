@@ -3,6 +3,7 @@
 import { Result, ok, err } from '@/util/result'
 import { CLIENT_STRINGS as _$ } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
+import { failureReason } from './failure'
 import { ItemCategory } from './meta'
 import { ItemRarity, type ParsedItem } from './ParsedItem'
 import { dustValue } from './number-steps'
@@ -25,7 +26,13 @@ export function useGameReader (reader: GameReader | null) { gameReader = reader 
 const ZERO_WIDTH_SPACE = '\u200B'
 const SECTION_BREAK = '--------'
 
+export { failureReason } from './failure'
+let failure = ''
+/** Why the last copy wasn't read, for the app log. Empty when it was. */
+export const lastParseFailure = () => failure
+
 export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
+  failure = ''
   try {
     const text = clipboard.replaceAll(ZERO_WIDTH_SPACE, '')
     const [namePlate, ...sections] = itemSections(text)
@@ -34,6 +41,7 @@ export function parseClipboard (clipboard: string): Result<ParsedItem, string> {
     return error ? err(error) : ok(item!)
   } catch (e) {
     console.log(e)
+    failure = failureReason(e)
     return err('item.parse_error')
   }
 }
@@ -68,11 +76,17 @@ function readNamePlate (lines: string[], rawText: string): ParserState | undefin
   // Copies from poe.ninja, trade sites and older tools start at the rarity
   // line. The category comes from the base, so the class isn't needed.
   const hasClass = lines[0].startsWith(_$.ITEM_CLASS)
-  if (!hasClass && !lines[0].startsWith(_$.RARITY)) return undefined
+  if (!hasClass && !lines[0].startsWith(_$.RARITY)) {
+    failure = "no item class or rarity line in the app's language"
+    return undefined
+  }
   const [first, ...others] = lines.slice(hasClass ? 1 : 0)
   const hasRarity = first?.startsWith(_$.RARITY)
   const [name, baseType] = hasRarity ? others : [first, ...others]
-  if (name === undefined) return undefined
+  if (name === undefined) {
+    failure = 'the copy ends before the name'
+    return undefined
+  }
 
   return {
     ...hasRarity ? rarityOf(first.slice(_$.RARITY.length)) : {},

@@ -155,9 +155,9 @@
                 <section v-if="listOf(side).length" :class="[css.group, isShut(`m|${side}`) && css.shut, isLit(`m|${side}`) && $style.lit]" :style="{ '--row-cols': layoutCols(layouts[side]) }" data-craft-list :data-craft-group="side" :data-craft-cols="layoutCols(layouts[side])">
                   <div
                     v-for="r in listOf(side)" :key="r.key"
-                    v-memo="[r, faded(`m|${side}|${r.state}`), flash === r.key, !!open[r.key], free[side], clashOn.includes(r.key), lockOf(r), layoutCols(layouts[side])]"
-                    :class="[css.rowWrap, faded(`m|${side}|${r.state}`) && css.fade, flash === r.key && $style.flash, clashOn.includes(r.key) && css.clash]"
-                    :data-craft-faded="faded(`m|${side}|${r.state}`) ? '' : undefined"
+                    v-memo="[r, faded(rowKey(r)), flash === r.key, !!open[r.key], free[side], clashOn.includes(r.key), lockOf(r), layoutCols(layouts[side])]"
+                    :class="[css.rowWrap, faded(rowKey(r)) && css.fade, flash === r.key && $style.flash, clashOn.includes(r.key) && css.clash]"
+                    :data-craft-faded="faded(rowKey(r)) ? '' : undefined"
                     :data-craft-clash="clashOn.includes(r.key) ? '' : undefined"
                     :data-craft-key="r.key">
                     <div
@@ -219,7 +219,7 @@
 
                 <template v-if="filter === 'all'">
                   <!-- PoE 2: the desecrated mods a bone can add -->
-                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[css.group, $style.noCaret, isShut(`b|${side}`) && css.shut, isLit(`b|${side}`) && $style.lit, faded(`b|${side}`) && css.fade]" :data-craft-bones="side">
+                  <section v-if="bones[side].length && inFocus(`b|${side}`)" :class="[css.group, $style.noCaret, boneHeld && $style.first, isShut(`b|${side}`) && css.shut, isLit(`b|${side}`) && $style.lit, faded(`b|${side}`) && css.fade]" :data-craft-bones="side">
                     <CraftGroupHead :fold="`b|${side}`" tone="var(--w-mod-desecrated)" title="Desecrated" :count="bones[side].length"><span :class="css.headNote">chance to be shown <i :class="css.help" title="The Well shows three of these, and the item's own mods (Normal) unless an omen names a lord. Keep one. Odds unpublished: each as likely." @click.stop>?</i></span></CraftGroupHead>
                     <div
                       v-for="r in bones[side]" :key="r.key"
@@ -1037,9 +1037,9 @@ const takesEssence = (e: EssenceMod) => {
 }
 // One list per side (Guy, 16 Dec): every mod in one steady order (by spawn
 // weight), the item's own in place, essence-only ones last. A filter chip, the
-// search and, while a bone or a Bloodvial is held, its own list narrow it.
+// search and, while a Bloodvial or a lord's bone is held, its own list narrow it.
 const lists = computed(() => bySide(side => rowsOf.value[side]
-  .filter(r => (filter.value === 'all' || r.state === filter.value) && matches(r.text) && inFocus(`m|${side}|${r.state}`))
+  .filter(r => (filter.value === 'all' || r.state === filter.value) && matches(r.text) && inFocus(rowKey(r)))
   .sort((a, b) => Number(a.key.includes('|essence|')) - Number(b.key.includes('|essence|')) || (b.weight ?? 0) - (a.weight ?? 0))))
 const listOf = (side: Gen) => lists.value[side]
 // From the side's whole list, so columns don't come and go while searching or filtering.
@@ -1067,7 +1067,9 @@ const clashes = computed(() => clashesOf(rowsOf.value.prefix, rowsOf.value.suffi
 const clashOn = ref<string[]>([])
 // The new mod's chance of landing on each side: the two add up to 100%.
 const sideChance = computed(() => bySide(side => sideChanceOf(rowsOf.value[side])))
-const bones = computed(() => bySide(side => view.value === 'mods' && item.value && pool.value ? boneRows(item.value, pool.value, side).filter(r => matches(r.text)) : []))
+const bones = computed(() => bySide(side => view.value === 'mods' && item.value && pool.value ? boneRows(item.value, pool.value, side).filter(r => matches(r.text) && (!heldLord.value || r.lord === heldLord.value)) : []))
+// The lord an omen names for the held bone: the only mods it lists.
+const heldLord = computed(() => boneHeld.value ? activeOmens.value.find(o => o.lord)?.lord ?? null : null)
 // What a Vaal Orb can do to this item: socket, quality, or a unique's values.
 const shape = computed(() => corruptShape(item.value?.itemClass ?? '', item.value?.rarity ?? 'rare', runes.value.length > 0, item.value?.name, special.value))
 const corruptWith = computed<CorruptWith>(() => ({ game, enchants: enchants.value, shape: shape.value, special: special.value }))
@@ -1126,11 +1128,14 @@ const lit = computed(() => litBy(action.value, essence.value, outcome.value))
 const focusKeys = computed(() => {
   const o = outcome.value
   if (!held.value || !o || essence.value) return null
-  return focusOf(o, lit.value, s => o.adds[s].length > 0 || (sideChance.value[s] ?? 0) > 0)
+  // A bone lands where its own mods can; the side's share of the pool isn't its.
+  return focusOf(o, lit.value, s => o.adds[s].length > 0 || (o.action.op !== 'desecrate' && (sideChance.value[s] ?? 0) > 0))
 })
-// A currency that adds from a list of its own: the boxes show just that list (focus.ts).
-const narrow = computed(() => !!focusKeys.value && ownList(action.value))
+// A Bloodvial, or a bone with a lord's omen: the boxes show just that list (focus.ts).
+const narrow = computed(() => !!focusKeys.value && ownList(action.value, activeOmens.value))
+const boneHeld = computed(() => held.value && !essence.value && action.value?.op === 'desecrate')
 const inFocus = (k: string) => !narrow.value || focusKeys.value!.includes(k)
+const rowKey = (r: ModRow) => `m|${r.gen}|${r.state === 'blocked' && r.lock === 'full' ? 'full' : r.state}`
 const faded = (k: string) => !narrow.value && !!focusKeys.value && !focusKeys.value.includes(k)
 // Nothing to list on that side: its box says so.
 const sideEmpty = (side: Gen) => !listOf(side).length && !(filter.value === 'all' && (
@@ -1245,6 +1250,9 @@ watch(() => props.press, (p) => { if (p) { craftKeys.own(); read(p) } }, { immed
 @container (min-width: 36rem) { .main > .sides { flex-basis: 10rem; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } }
 .pill { align-self: center; justify-self: end; padding: 0 6px; border-radius: var(--w-r-pill, 999px); background: rgba(143, 224, 138, 0.1); border: 1px solid rgba(143, 224, 138, 0.35); color: var(--w-up); }
 /* Lists whose rows never fold drop the caret column (Guy, 20 Dec, pick A). */
+/* A held bone's own mods come right under the side's heading, over the mods it shares with the item. */
+.first { order: -1; }
+:has(> .first) > [data-craft-fold]:first-child { order: -2; }
 .noCaret { --row-cols: 4.2rem minmax(0, 1fr) minmax(2.6rem, auto); }
 .listNote { margin-left: auto; font-family: var(--w-body, inherit); font-size: var(--w-fs-xs); white-space: nowrap; }
 /* One list per side: the item's own mods green in place, a lock where a mod can't roll now. */

@@ -63,8 +63,8 @@ describe('PoE 2 own rules', () => {
     // PoE 1's influence condition isn't a PoE 2 one.
     const p1 = rule({ conditions: [{ key: 'HasInfluence', op: '', count: null, values: ['Shaper'] }] })
     expect(ruleProblem(p1, undefined, POE2_CONDITION_KINDS)).toMatch(/can't read/)
-    // Written commented out, so the game doesn't read it.
-    expect(withRules([p1]).blocks.filter(b => b.type === RULE_TYPE).map(b => b.disabled)).toEqual([true])
+    // Left out of the file, as in PoE 1.
+    expect(withRules([p1]).blocks.filter(b => b.type === RULE_TYPE).map(b => b.disabled)).toEqual([])
   })
 
   it("PoE 1's class check only warns: an unknown class is no problem", () => {
