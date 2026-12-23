@@ -223,12 +223,16 @@ export function arrangeSections<E> (query: string, parts: {
     const name = (e as { name?: unknown }).name
     return typeof name === 'string' && normalize(name) === q
   }))
+  // What was typed is a card's whole name (the zone "The Ledge") and the items
+  // only have it inside a word ("The Hive of Knowledge"): the card leads.
+  const names = (list: Array<ResultSection<E>>) => list.flatMap(s => s.entries.map(e => (e as { name?: unknown }).name)).filter((n): n is string => typeof n === 'string')
+  const cardFirst = names(parts.cards).some(n => normalize(n) === q) && names(parts.items).every(n => matchRank(n, query) === 2)
   const lead = q.length >= 4 && !exactItem && parts.tools.some(t => matchRank(t.name, query) === 0)
   return [
     ...parts.answer,
     ...(lead ? [tools] : []),
-    ...parts.items,
-    ...parts.cards,
+    ...(cardFirst ? parts.cards : parts.items),
+    ...(cardFirst ? parts.items : parts.cards),
     ...(lead ? [] : [tools]),
     ...parts.rest,
     ...parts.web

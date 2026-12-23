@@ -6,7 +6,7 @@
 // Plain functions over the saved prices and a unique's lines.
 import { changeSince } from '../search'
 import type { PriceItem } from '../../market/types'
-import type { Lookup, LookupRow, LookupTableRow } from './types'
+import type { Lookup, LookupContext, LookupRow, LookupTableRow } from './types'
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
@@ -75,6 +75,14 @@ export function lineUp (a: readonly string[], b: readonly string[]): Array<[stri
   return [...shared, ...onlyA, ...rest.map((l): [string, string] => ['', l])]
 }
 
+// A unique poe.ninja prices by version (Mageblood's flasks) reads as the range
+// its result row shows, not as its cheapest version.
+function priceSpan (ctx: LookupContext, name: string): { chaos: number | null, high?: number } {
+  const all = ctx.items.filter(i => i.name === name && i.chaos > 0 && !i.held).map(i => i.chaos)
+  const [low, high] = [Math.min(...all), Math.max(...all)]
+  return all.length > 1 && high > low ? { chaos: low, high } : { chaos: ctx.price(name) }
+}
+
 export function compareLookup (factsOf: (name: string) => CompareFacts | null, namesOf: (typed: string) => string | null): Lookup {
   return (query, ctx) => {
     const m = /^(.+?) (?:vs\.?|versus) (.+)$/.exec(norm(query))
@@ -84,7 +92,7 @@ export function compareLookup (factsOf: (name: string) => CompareFacts | null, n
     if (!a || !b || a === b) return []
     const [fa, fb] = [factsOf(a), factsOf(b)]
     const note = (f: CompareFacts | null) => [f?.base, f?.level ? `level ${f.level}` : ''].filter(Boolean).join(' · ') || undefined
-    const priced: LookupRow[] = [a, b].map((n, k) => ({ label: n, item: { name: n }, chaos: ctx.price(n), note: note(k ? fb : fa) }))
+    const priced: LookupRow[] = [a, b].map((n, k) => ({ label: n, item: { name: n }, ...priceSpan(ctx, n), note: note(k ? fb : fa) }))
     const lines = lineUp(fa?.lines ?? [], fb?.lines ?? [])
     const shared = lines.filter(([x, y]) => x && y).length
     const rows: LookupTableRow[] = [

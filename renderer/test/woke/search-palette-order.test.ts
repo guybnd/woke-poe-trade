@@ -57,6 +57,13 @@ describe('arrangeSections', () => {
     expect(first('marketplace', [])!.name).toBe('The Marketplace')
     expect(first('the coast', [])!.name).toBe('The Coast')
   })
+  it('a zone typed in full comes before an item with the words inside others', () => {
+    const price = (name: string): E => ({ id: `p:${name}`, name })
+    expect(first('the ledge', [], [price('The Hive of Knowledge')])!.name).toBe('The Ledge')
+    // Items the words start still come first, and so do ones found by a mod.
+    expect(first('the ledge', [], [price('The Ledger')])!.name).toBe('The Ledger')
+    expect(first('the ledge', [], [price('Goldrim')])!.name).toBe('Goldrim')
+  })
   it('leaves out empty groups', () => {
     expect(arrangeSections<E>('x', { answer: [], items: [{ label: 'Prices', entries: [] }], cards: [], tools: [], rest: [], web: [] })).toEqual([])
   })
