@@ -24,7 +24,7 @@ const BUDGETS = path.join(here, 'budgets.json')
 // 2026-11-28, for the loot filter work, to 7000 KB on 2026-11-30 and to 7100 KB on 2026-12-17 and to 7500 KB on 2026-12-20: the
 // headroom is for PoE 2's lazy chunks, which PoE 1 never loads). Startup JS
 // is the strict one.
-const ALL_JS_TARGET_KB = 7500
+const ALL_JS_TARGET_KB = 7000
 const RENDERER_DIST = path.resolve(here, '../../renderer/dist')
 
 const WINDOW_MS = 10_000
