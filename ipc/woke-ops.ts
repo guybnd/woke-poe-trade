@@ -231,14 +231,13 @@ export interface WokeOps {
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
-  // Restart with the setup window open again (its Game step).
-  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>
   'rollback-cancel': Op<NoArgs, WokeRollbackState>
   'rollback-undo-skip': Op<NoArgs, WokeRollbackState>
-  'setup-finish': Op<NoArgs, Ok>
+  // game: the one setup was for; the app restarts when it runs for the other.
+  'setup-finish': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, Ok>
   // The settings file once the overlay has saved what it holds (setup window).
   'config-fresh': Op<{ waitMs?: number } | NoArgs, string | null>
   'crash-pending': Op<NoArgs, WokePendingCrash | null>

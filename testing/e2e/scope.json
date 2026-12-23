@@ -593,6 +593,12 @@
    "renderer/src/web/woke/ui/SizeSettings.vue",
    "renderer/src/web/woke/ui/poe-frame.css"
   ],
+  "setup-game.spec.ts": [
+   "renderer/src/web/woke/setup/",
+   "renderer/src/web/woke/switchboard/",
+   "renderer/src/web/background/",
+   "main/src/woke/setup.ts"
+  ],
   "shell-polish.spec.ts": [
    "renderer/src/web/woke/dock/",
    "renderer/src/web/woke/tab-bar/TabBar.vue",

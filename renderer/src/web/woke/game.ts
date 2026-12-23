@@ -15,6 +15,8 @@ import { GAME_PROFILES, gameStoreName, toolGames, type Game, type GameChoice, ty
 export type { Game, GameChoice, GameProfile } from './game-profile'
 
 export const activeGame = shallowRef<Game>('poe1')
+// The game the app itself runs for. The setup window can be on the other one.
+export const appGame = shallowRef<Game>('poe1')
 export const gameChoice = shallowRef<GameChoice>('auto')
 
 // This start's game: its folders, sites and log hook.
@@ -32,12 +34,23 @@ export function hideForGame (game: Game) {
   if (game === 'poe2') for (const m of MODULES) m.description = m.poe2Description ?? m.description
 }
 
+// The setup window is for the game picked in it, before the app has restarted
+// for that one. On Automatic, SETUP_GAME_PARAM in its address names the only
+// game found on this PC (SetupWizard.vue).
+export const SETUP_GAME_PARAM = 'setup-game'
+export function setupGame (app: Game, choice: GameChoice, search: string): Game {
+  if (choice !== 'auto') return choice
+  const found = new URLSearchParams(search).get(SETUP_GAME_PARAM)
+  return found === 'poe1' || found === 'poe2' ? found : app
+}
+
 // Runs once at startup, before the overlay mounts.
-export async function loadGame (): Promise<void> {
+export async function loadGame (setup = false): Promise<void> {
   if (!Host.isElectron) return
   try {
     const r = await hostRequest('game', null, 5000)
-    activeGame.value = r.game === 'poe2' ? 'poe2' : 'poe1'
+    appGame.value = r.game === 'poe2' ? 'poe2' : 'poe1'
+    activeGame.value = setup ? setupGame(appGame.value, r.choice, window.location.search) : appGame.value
     gameChoice.value = r.choice
   } catch {}
   hideForGame(activeGame.value)

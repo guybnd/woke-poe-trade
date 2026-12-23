@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { MODULES, PRESETS, applyPreset } from '../modules'
+import { PRESETS, activePreset, applyPreset } from '../modules'
 import type { Preset, WokeModulesConfig } from '../modules'
 import { activeGame } from '../game'
 import { toolGames } from '../game-profile'
@@ -22,13 +22,7 @@ const props = defineProps<{ config: { woke: WokeModulesConfig, widgets: Array<{ 
 const presets = computed(() => PRESETS.filter(p => toolGames(p).includes(activeGame.value)))
 
 // The preset whose module set matches the current switches, if any.
-const active = computed(() => {
-  const on = MODULES.filter(m => m.group !== 'apt' && !props.config.woke.off.includes(m.id)).map(m => m.id).sort().join()
-  return presets.value.find(p => {
-    const want = (p.on === 'all' ? MODULES.filter(m => m.group !== 'apt').map(m => m.id) : [...p.on]).sort().join()
-    return want === on
-  })?.id
-})
+const active = computed(() => activePreset(props.config.woke.off, presets.value)?.id)
 
 function pick (p: Preset) { applyPreset(props.config, p) }
 </script>
