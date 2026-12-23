@@ -1,0 +1,1 @@
+- Session story and tracking: AFK no longer counts as map time in Map history and on the glance bar, as Net worth and the session card already had it; the glance bar rates a crafting run over its hideout time; campaign timelines rebuilt from Client.txt keep your AFK; and the Drop counter in PoE 2 no longer misses a map entered while it is still loading.

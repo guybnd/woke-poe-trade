@@ -52,7 +52,7 @@ export async function rebuildFromLog (run: CampaignRun, rules?: TimelineRules): 
   const to = run.endedAt ?? (run.startedAt + Math.max(run.elapsedMs, 0) + 7 * 24 * 3600_000)
   let res: { path: string | null, lines: string[] }
   try {
-    res = await hostRequest('game-log-range', { from: run.startedAt - 1000, to }, 120_000)
+    res = await hostRequest('game-log-range', { from: run.startedAt - 1000, to, sessions: true }, 120_000)
   } catch {
     return null
   }
