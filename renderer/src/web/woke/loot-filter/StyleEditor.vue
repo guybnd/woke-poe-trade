@@ -115,7 +115,7 @@
             <button v-for="c in POE_COLOURS" :key="c" type="button" :class="[$style.dot, { [$style.picked]: look.icon.color === c }]" :title="c" :aria-label="`${c} icon`"
               @click="setIcon({ color: c })"><span :class="$style.fill" :style="{ background: poeColour(c) }" /></button>
           </span>
-          <span class="flex items-center gap-1 flex-wrap" data-layout-ok="twelve icon shapes wrap to a second line in a narrow side list (flex-wrap)">
+          <span class="flex items-center gap-1 flex-wrap" data-layout-ok-rules="row-wrap" data-layout-ok="twelve icon shapes wrap to a second line in a narrow side list (flex-wrap)">
             <button v-for="sh in ICON_SHAPES" :key="sh" type="button" :class="[$style.dot, $style.shape, { [$style.picked]: look.icon.shape === sh }]" :title="sh" :aria-label="`${sh} icon`"
               :style="{ color: poeColour(look.icon.color) }" @click="setIcon({ shape: sh })">{{ shapeGlyph(sh) }}</button>
           </span>

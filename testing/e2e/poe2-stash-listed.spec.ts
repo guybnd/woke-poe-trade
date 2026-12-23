@@ -87,7 +87,7 @@ test('PoE 2: Listed shows your priced public-tab items, and the price check know
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   await expect(overlay.page.locator('[data-poe2-stash]')).toBeVisible()
   await overlay.page.locator('[data-poe2-stash-sync]').click()
   await expect(overlay.page.locator('[data-poe2-stash-tab]').filter({ hasText: 'gem' })).toHaveCount(1, SLOW)

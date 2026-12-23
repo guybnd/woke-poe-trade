@@ -113,7 +113,7 @@ test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net wor
 
     // Net worth's meter, both kinds.
     await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-    await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
     const meter = overlay.page.locator('[data-allowance="meter"]')
     await expect(meter.locator('[data-allowance-kind="search"]')).toContainText('20/60 · 5 min')
     await expect(meter.locator('[data-allowance-kind="fetch"]')).toContainText('64/100 · 5 min')

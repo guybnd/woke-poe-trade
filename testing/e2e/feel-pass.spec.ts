@@ -71,15 +71,14 @@ for (const game of ['poe1', 'poe2'] as const) {
       const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
       // eslint-disable-next-line no-console
       if (process.env.FEEL_LOG) console.log(game, JSON.stringify(frames))
-      try {
-        expectOnePiece(frames)
-        break
-      } catch (e) {
-        // A window not ready 420 ms after the key shows as it is by then, on
-        // purpose (one-piece.ts). A busy runner gets there: start afresh.
-        const ready = frames.find(f => f.h > 80)?.t ?? Infinity
-        if (ready <= 420 || tries >= 4) throw e
-      }
+      // A window not ready 420 ms after the key shows as it is by then, on
+      // purpose (one-piece.ts). A busy runner gets there: start afresh. Only
+      // for a bare first frame; every other fault fails at once.
+      const ready = frames.find(f => f.h > 80)?.t ?? Infinity
+      const first = frames.find(f => f.o > 0.05)
+      if (first && first.h <= 80 && ready > 420 && tries < 4) continue
+      expectOnePiece(frames)
+      break
     }
     await expect(overlay.page.locator('#price-window')).toBeVisible()
 

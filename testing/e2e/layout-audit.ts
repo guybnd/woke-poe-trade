@@ -17,7 +17,9 @@
 // fault that is right as it is, use data-layout-ok instead).
 //
 // An element (or a parent) with `data-layout-ok="<why>"` is skipped: a
-// deliberate sideways scroller, decoration that's meant to bleed.
+// deliberate sideways scroller, decoration that's meant to bleed. With
+// `data-layout-ok-rules="row-wrap"` beside it (space-separated), only those
+// rules are let off there and the rest still count.
 
 export type LayoutRule =
   | 'clipped' // text runs past the edge of a box that hides overflow
@@ -104,7 +106,7 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
   const skip = (el: Element) => {
     // .sr-only: text for screen readers, drawn in a 1px box on purpose.
     if (el.closest('[data-layout-audit], script, style, svg, option, select, textarea, .sr-only')) return true
-    const ok = el.closest('[data-layout-ok]')
+    const ok = el.closest('[data-layout-ok]:not([data-layout-ok-rules])')
     return !!ok && !!ok.getAttribute('data-layout-ok')?.trim()
   }
 
@@ -116,6 +118,7 @@ export function installLayoutAudit (opts: { marks: boolean } = { marks: true }) 
   const textOf = (el: Element) => ((el as HTMLElement).innerText ?? el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
 
   const report = (rule: LayoutRule, el: Element, detail: string) => {
+    if (el.closest(`[data-layout-ok][data-layout-ok-rules~="${rule}"]`)) return
     const where = describe(el)
     const text = textOf(el)
     const key = `${rule}|${where}|${text}`

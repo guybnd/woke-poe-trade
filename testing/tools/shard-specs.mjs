@@ -56,6 +56,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [part, parts] = first.split('/').map(Number)
     if (!(part >= 1 && part <= parts)) throw new Error(`Which part? Got "${first}", want e.g. 2/4`)
     const times = JSON.parse(fs.readFileSync(TIMES, 'utf8'))
-    console.log(shardSpecs(rest.length ? rest : allSpecs(), times, parts)[part - 1].join(' '))
+    // A pull request that deletes or renames a spec still lists its old name.
+    const there = rest.filter(s => fs.existsSync(path.join(E2E, '..', s)))
+    const specs = shardSpecs(rest.length ? there : allSpecs(), times, parts)[part - 1]
+    // Part 1 only comes up empty when something is wrong: never pass on nothing.
+    if (part === 1 && !specs.length) throw new Error('No specs to run')
+    console.log(specs.join(' '))
   }
 }

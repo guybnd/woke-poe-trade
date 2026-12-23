@@ -1,9 +1,10 @@
 // How the overlay specs split over CI's fake-game jobs (testing/tools/shard-specs.mjs).
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'child_process'
+import fs from 'fs'
 import path from 'path'
 // @ts-expect-error plain JS
-import { allSpecs, shardSpecs, specTimes } from '../tools/shard-specs.mjs'
+import { shardSpecs, specTimes } from '../tools/shard-specs.mjs'
 
 const tool = path.resolve(__dirname, '../tools/shard-specs.mjs')
 const run = (...args: string[]) => execFileSync(process.execPath, [tool, ...args], { encoding: 'utf8' }).trim().split(' ').filter(Boolean)
@@ -11,7 +12,11 @@ const run = (...args: string[]) => execFileSync(process.execPath, [tool, ...args
 describe('shardSpecs', () => {
   it('runs every spec there is in exactly one part, both games\' included', () => {
     const parts = [1, 2, 3, 4].flatMap(n => run(`${n}/4`))
-    expect([...parts].sort()).toEqual([...allSpecs()].sort())
+    // Everything Playwright itself would run, subfolders and other endings too.
+    const all = (fs.readdirSync(path.resolve(__dirname, '../e2e'), { recursive: true }) as string[])
+      .map(f => `e2e/${f.replace(/\\/g, '/')}`).filter(f => /\.(spec|test)\.[cm]?[jt]sx?$/.test(f))
+    expect(all.length).toBeGreaterThan(200)
+    expect([...parts].sort()).toEqual(all.sort())
     expect(parts).toContain('e2e/poe2-price-check.spec.ts')
     expect(parts).toContain('e2e/price-check.spec.ts')
   })
@@ -25,6 +30,11 @@ describe('shardSpecs', () => {
     expect(shardSpecs(['e2e/new.spec.ts', 'e2e/b.spec.ts'], { 'b.spec.ts': 5 }, 2).flat().sort()).toEqual(['e2e/b.spec.ts', 'e2e/new.spec.ts'])
     expect(run('1/4', 'e2e/toolkit.spec.ts', 'e2e/in-game.spec.ts')).toHaveLength(1)
     expect(run('4/4', 'e2e/toolkit.spec.ts', 'e2e/in-game.spec.ts')).toEqual([])
+  })
+
+  it('leaves out a spec the pull request deleted, and never passes on nothing', () => {
+    expect([1, 2, 3, 4].flatMap(n => run(`${n}/4`, 'e2e/deleted-long-ago.spec.ts', 'e2e/toolkit.spec.ts'))).toEqual(['e2e/toolkit.spec.ts'])
+    expect(() => execFileSync(process.execPath, [tool, '1/4', 'e2e/deleted-long-ago.spec.ts'], { stdio: 'pipe' })).toThrow()
   })
 
   it('reads seconds per spec from a report, first tries only', () => {
