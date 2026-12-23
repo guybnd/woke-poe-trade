@@ -144,7 +144,7 @@ export function cleanValue (v: string): string {
 // whole filter over one it doesn't, so a rule with a misspelt name is held back.
 // `classes`: the check knows every class the game has (PoE 2's does), so an
 // unknown class holds a rule back too; otherwise classes are only warned about.
-export type NameCheck = ((key: 'BaseType' | 'Class', value: string) => boolean) & { classes?: boolean }
+type NameCheck = ((key: 'BaseType' | 'Class', value: string) => boolean) & { classes?: boolean }
 
 // Names the filter itself uses, gear bases, and the game data's items and gems.
 // Before the game data has loaded, any base passes (nothing to check against).

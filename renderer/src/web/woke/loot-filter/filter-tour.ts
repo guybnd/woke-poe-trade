@@ -52,19 +52,19 @@ export const FILTER_TOUR_STEPS: readonly TourStep[] = [
   }
 ]
 
-// On the Alt+F card (SampleCard, CurrencyCard, ScoreCard).
+// On the Alt+F card (SampleCard.vue).
 export const ALTF_TOUR_STEPS: readonly TourStep[] = [
   {
-    id: 'path',
-    title: 'Rule path',
-    target: ['[data-currency-card-rule]', '[data-score-rule] [role="group"]'],
-    text: ['Pick the level you change: All loot › page › section › item. A dot marks a level that is Custom.']
+    id: 'answer',
+    title: 'Shows or hidden',
+    target: '[data-altf-answer]',
+    text: ['What your filter does with the item, why, and its price.']
   },
   {
-    id: 'needle',
-    title: 'Needle',
-    target: ['[data-currency-card-bar]', '[data-score-bar]'],
-    text: ['Drag to set the price bias: louder or quieter. The faint needle is one of it.']
+    id: 'step',
+    title: 'Its step',
+    target: '[data-card-key="1"]',
+    text: ['Press 1 to 5 to set how loud it is, 0 to hide it. The first button gives it back to its price.']
   },
   {
     id: 'undo',
@@ -91,7 +91,7 @@ export const HELP_TILES: readonly HelpTile[] = [
   { id: 'section', name: 'Custom steps', picture: 'steps', text: 'Each page, and each section, can have custom steps. It wins over All loot; undo follows it again.', show: { tab: 'currency', at: '[data-currency-page-ruler]' } },
   { id: 'steps', name: 'Steps', picture: 'steps', text: 'Small to Tink: bigger, louder, a beam from Decent up.', show: { tab: 'currency', at: '[data-loot-all] [data-currency-ruler]', open: true } },
   { id: 'mode', name: 'Section choice', picture: 'mode', text: 'By price estimate, Always show or Always hide, for a whole section.', show: { tab: 'currency', at: '[data-loot-section-mode]' } },
-  { id: 'altf', name: 'Alt+F', picture: 'keys', text: 'On an item in game: pick the level, drag the needle, Ctrl+Z undoes.', show: { sample: true } },
+  { id: 'altf', name: 'Alt+F', picture: 'keys', text: 'On an item in game: why it shows, and its step on keys 0 to 5. Ctrl+Z undoes.', show: { sample: true } },
   { id: 'gear', name: 'Gear', picture: 'none', text: 'Base ranks in groups, and the mod weights that make a rare worth a look.', show: { tab: 'weights', at: '[data-equip-tab]' } },
   { id: 'preview', name: 'Preview', picture: 'none', text: 'Sample drops with your filter, live.', show: { tab: 'preview', at: '[data-filter-preview]' } }
 ]

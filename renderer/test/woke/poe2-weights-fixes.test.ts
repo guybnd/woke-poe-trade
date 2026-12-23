@@ -75,7 +75,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     it('a share code made before the update', async () => {
       lootGame.value = game
-      const code = await encodeChanges({ edits: [], rules: [], presets: { ...defaultPresets(), weights: oldWeights() as WeightSettings }, locks: [] })
+      const code = await encodeChanges({ edits: [], rules: [], presets: { ...defaultPresets(), weights: oldWeights() as WeightSettings } })
       const got = await decodeChanges(code)
       expect(offAndUnpinned(got.presets.weights)).toEqual({ on: false, xsockPinned: false, xsockEdge: false })
     })

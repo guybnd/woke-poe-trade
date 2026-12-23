@@ -11,7 +11,6 @@ import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
 import { lootDivine, lootGame, lootPriceDiv } from '@/web/woke/loot-filter/loot-game'
-import { stepChanges } from '@/web/woke/loot-filter/history-words'
 import { DAY_MS, byJump, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'
 import type { NinjaRow } from '@/web/woke/loot-filter/price-review'
 
@@ -137,14 +136,6 @@ for (const { game, item } of GAMES) {
       expect(back.p['other|Thing']).toBe(7)
       expect(run(line * 4, back, T0 + 2 * H).review).toHaveLength(1)
       expect(undoReview({ ...since, league: 'Other' }, undo)).toBeNull()
-    })
-
-    it('History names the three modes', () => {
-      setup()
-      const cfg = (v?: true | 'drops') => ({ presets: { currency: { ...defaultCurrency(), on: true, ...(v ? { review: v } : {}) } } })
-      const words = (from?: true | 'drops', to?: true | 'drops') => stepChanges(cfg(from) as never, cfg(to) as never).find(c => c.key === 'cur.review')
-      expect(words(undefined, 'drops')).toMatchObject({ from: 'Automatic', to: 'Review drops only' })
-      expect(words('drops', true)).toMatchObject({ from: 'Review drops only', to: 'Review first' })
     })
   })
 }

@@ -59,7 +59,6 @@ describe('strictness hotkeys and output', () => {
     expect(w.neversink.level).toBe(1)
     expect(w.strictAuto.ladder).toHaveLength(4)
     expect(w.stricterHotkey).toBe('Alt + BracketRight')
-    expect(w.priceTiers.on).toBe(true)
     expect(w.safetyNet.minChaos).toBe(20)
   })
 })

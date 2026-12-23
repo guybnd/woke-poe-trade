@@ -10,7 +10,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 - **Game first.** Nothing stays on screen during play. Situational info lives behind a hover icon; only one-off popups tied to an action (price check, map check) show by themselves.
 - **English only** for now. Other languages come later, built from game files.
 - **A release is a clean slate.** No backwards compatibility and no migration of old settings.
-- **Fewer, better tools.** Weak features are retired through `RETIRED_MODULES` in `renderer/src/web/woke/modules.ts`, never by deleting code or saved data.
+- **Fewer, better tools.** A feature Guy cuts goes with its code, settings and keys (`DELETED_TYPES` in `renderer/src/web/woke/modules.ts` keeps its window from coming back). The player's own data files stay on disk.
 - **Features stay free.**
 
 ## Data

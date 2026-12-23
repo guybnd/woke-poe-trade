@@ -122,12 +122,12 @@ describe.each(['poe1', 'poe2'] as const)('%s', (game) => {
 
   it('offers what its own tools do on a hotkey', () => {
     const w = (wmId: number, wmType: string, rest = {}) => ({ wmId, wmType, ...rest }) as any
-    const found = windowCommands([w(1, 'woke-map-mods', { scanHotkey: 'Alt + S' }), w(2, 'woke-map-mods'), w(3, 'woke-runeshape-scan'), w(4, 'woke-loot-filter', { reloadViaChat: true })])
-    const own = { poe1: 'Map scan on or off', poe2: 'Expedition mode on or off' }
+    const found = windowCommands([w(1, 'woke-essence-scan', { hotkey: 'Alt + V' }), w(3, 'woke-runeshape-scan'), w(4, 'woke-loot-filter', { reloadViaChat: true })])
+    const own = { poe1: 'Essence scan on or off', poe2: 'Expedition mode on or off' }
     expect(found.filter(c => c.name === own[game])).toHaveLength(1)
     expect(found.some(c => c.name === own[other])).toBe(false)
     expect(found.some(c => c.name === 'Reload the saved loot filter in game')).toBe(true)
-    if (game === 'poe1') expect(found.find(c => c.name === own.poe1)!.keys).toBe('Alt + S')
+    if (game === 'poe1') expect(found.find(c => c.name === own.poe1)!.keys).toBe('Alt + V')
   })
 
   it('opens the settings window on the page a row names', () => {

@@ -18,10 +18,10 @@ Every listing beside yours, stat by stat, and each listing's tiers and rolls on 
 </p>
 
 ### Loot filter
-Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop opens its rule beside it, with every unique an unidentified base can be.
+Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop says if it shows, why, and sets how loud it is.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card, with the uniques it can be"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#loot-filter"><img src="docs/public/f/loot-filter-1.webp" width="49%" alt="The Loot tab of the filter editor with one Strictness slider"></a>
 </p>
 
@@ -81,7 +81,7 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Economy | Wickerman (3.30) | Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one |
 | Economy | Scrying | Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs |
 | Economy | Boss runs | Profit per boss kill |
-| Mapping | Map mods | Danger strip on price check, map regex, and map scan (reads hovered maps on screen) |
+| Mapping | Map mods | Danger strip on price check, and map regex |
 | Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
 | Mapping | Death recap | Where you died, and the mods of maps you checked |
 | Mapping | Expedition Solver | PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours |

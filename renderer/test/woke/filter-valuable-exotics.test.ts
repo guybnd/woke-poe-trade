@@ -12,10 +12,10 @@ import { neverSink } from '../helpers/neversink'
 const doc = parseFilter(neverSink('2-SEMI-STRICT'))
 
 describe('valuable exotic bases', () => {
-  it('starts from NeverSink\'s top exotic tiers', () => {
+  it('starts from the built-in top exotics', () => {
     const ranks = baseRanks()
     const all = [...ranks.x1, ...ranks.x2]
-    const hi = valuableExotics(doc, {}, all)
+    const hi = valuableExotics({}, all)
     expect(hi.has('Simplex Amulet')).toBe(true)
     for (const b of ranks.x2) expect(hi.has(b)).toBe(false)
   })
@@ -27,7 +27,7 @@ describe('valuable exotic bases', () => {
     const store = { doc: { value: doc } } as unknown as LootFilterStore
     moveExotics(store, config, [lo, 'Simplex Amulet'], 'exotichi')
     expect(config.presets.weights.ranks).toEqual({ [lo]: 'x1' })
-    expect(valuableExotics(doc, config.presets.weights.ranks, [lo]).has(lo)).toBe(true)
+    expect(valuableExotics(config.presets.weights.ranks, [lo]).has(lo)).toBe(true)
     moveExotics(store, config, ['Simplex Amulet'], 'exotic')
     expect(config.presets.weights.ranks).toEqual({ [lo]: 'x1', 'Simplex Amulet': 'x2' })
     moveExotics(store, config, [lo, 'Simplex Amulet'], 'exotichi')

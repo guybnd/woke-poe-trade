@@ -1,25 +1,22 @@
-// What the loot filter specs (loot-filter-*.spec.ts) share: a NeverSink filter
-// in a temp filter folder, the widget, and the editor's hotkey.
-import fs from 'fs'
-import path from 'path'
-import { expect, FIXTURES, tempDir } from './harness'
+// What the loot filter specs (loot-filter-*.spec.ts) share: the widget on our
+// own filter, writing to a temp filter folder, and the editor's hotkey.
+import { expect, tempDir } from './harness'
 import type { FakeApp, Overlay } from './harness'
 
-export const FILTER = process.env.WOKE_FILTER_FIXTURE ?? path.join(FIXTURES, 'filters', 'neversink-sample.filter')
+export const filterFolder = (): string => tempDir('woke-filters-')
 
-export function filterFolder (): string {
-  const dir = tempDir('woke-filters-')
-  fs.copyFileSync(FILTER, path.join(dir, 'NeverSink.filter'))
-  return dir
-}
-
-export const lootFilter = (folder: string) => ({
+// Our own filter at a Strictness (0 Soft to 6 Uber plus), saved as
+// "NeverSink (woke).filter": the name it keeps for people who started from
+// that file.
+export const lootFilter = (folder: string, level = 1) => ({
   wmType: 'woke-loot-filter',
   wmFlags: ['invisible-on-blur'],
   sampleHotkey: 'Alt + F',
   editorHotkey: 'Alt + Shift + F',
   folder,
-  sourceName: 'NeverSink.filter'
+  ownBase: true,
+  sourceName: 'NeverSink (woke).filter',
+  neversink: { on: false, version: null, prevVersion: null, style: '', level, latest: null, latestChanges: '', checkedAt: null }
 })
 
 // The editor's hotkey registers once the widget has mounted; on a busy CI
@@ -29,18 +26,9 @@ export async function openEditor (overlay: Overlay, fakeApp: FakeApp) {
   await overlay.pressHotkey('Alt + Shift + F')
 }
 
-// Kingmaker comes from a vendor recipe, so the filter's prices skip it: make
-// Debeon's Dirge the valuable Despot Axe unique and Kingmaker the trash one.
-export async function despotAxeWorthIt (overlay: Overlay) {
-  const body = fs.readFileSync(path.join(FIXTURES, 'http/poe.ninja/poe1/api/economy/current/dense/overviews.json'), 'utf8')
-    .replace(`"name":"Kingmaker","chaos":91,`, `"name":"Kingmaker","chaos":1,`)
-    .replace(`"name":"Debeon's Dirge","chaos":1,`, `"name":"Debeon's Dirge","chaos":91,`)
-  await overlay.page.route('**/dense/overviews*', (route) => route.fulfill({ contentType: 'application/json', body }))
-}
-
 // A notice to find on the dock card, whatever the prices say: a change whose
 // rule the filter doesn't have.
-export const ORPHAN_EDIT = [{ kind: 'visibility', type: 'no-such-group', tier: 't1', visibility: 'Hide', id: 1 }]
+export const ORPHAN_EDIT = [{ kind: 'visibility', type: 'woke->rest', tier: 'no-such-rule', visibility: 'Hide', id: 1 }]
 
 // The History tab's list (a short tab with no changes yet).
 export const buildGap = (page: Overlay['page']) => page.locator('[data-filter-history-tab]').evaluate(list => {
@@ -48,27 +36,15 @@ export const buildGap = (page: Overlay['page']) => page.locator('[data-filter-hi
   return Math.round(body.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)
 })
 
-export const tabGap = (page: Overlay['page'], inTab: string) => page.getByText(inTab, { exact: true }).first().evaluate(el => {
-  const list = el.closest('.w-scroll')!
-  const body = list.parentElement!
-  return Math.round(body.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)
-})
+// Kaom's Heart shows on the filter's Uniques rule; this hides that rule.
+export const UNIQUES_HIDDEN = [{ kind: 'visibility', type: 'woke->rest', tier: 'uniques', visibility: 'Hide', id: 1 }]
 
-// A filter with Kaom's Heart's rule shown or hidden.
-export function kaomFilter (hidden: boolean) {
-  const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), [
-    '# NeverSink test',
-    'Show # $type->currency $tier->t1',
-    '\tBaseType == "Chaos Orb"',
-    '',
-    `${hidden ? 'Hide' : 'Show'} # $type->uniques $tier->t3`,
-    '\tRarity Unique',
-    '\tBaseType == "Glorious Plate"',
-    ''
-  ].join('\r\n'))
-  return folder
+// Alt+F on an item, then Go to rule: its row on the Loot tab, opened.
+export async function openLootRow (overlay: Overlay, fakeApp: FakeApp, item: string) {
+  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
+  await overlay.copyItem(item, 'Alt + F')
+  await overlay.page.locator('[data-altf-goto]').click()
+  const row = overlay.page.locator('[data-currency-editor] [data-currency-card]')
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  return row
 }
-
-export const ownRule = (base: string, vis: 'Show' | 'Hide') => new RegExp(`${vis} # \\$type->woke->own [^\\n]*\\n(\\t[^\\n]*\\n)*\\tBaseType == "${base}"`)
-

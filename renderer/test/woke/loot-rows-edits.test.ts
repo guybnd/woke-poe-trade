@@ -10,6 +10,8 @@ import type { LootKind } from '@/web/woke/loot-filter/loot-sections'
 import type { ItemEdit } from '@/web/woke/loot-filter/currency-settings'
 import { isJewelBase } from '@/web/woke/loot-filter/jewel-classes'
 import { lootPage } from '@/web/woke/loot-filter/loot-page'
+import { lootRows } from '@/web/woke/loot-filter/loot-rows'
+import { partOfKey } from '@/web/woke/loot-filter/share-parts'
 import { UNIQUE_CLS } from '@/web/woke/loot-filter/unique-classes'
 import { rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
 import type { Base } from '../helpers/loot-rows'
@@ -31,25 +33,6 @@ async function render (comp: Component, props: Record<string, unknown>) {
 }
 const PRICE = 640
 
-describe('PoE 1, the reference filter\'s rules', () => {
-  beforeAll(() => setupRows('poe1-ref'), 300_000)
-  afterAll(() => { teardownRows('poe1-ref') })
-
-  it('a 6-linked unique follows the price you set on its plain base', () => {
-    const c = rowsCase('poe1-ref', { items: { 'Simple Robe': { price: PRICE } } })
-    expect(inFile(c, 'Simple Robe, 6-link').chaos).toBe(PRICE)
-    expect(onPage(c, 'uniques', 'Simple Robe, 6-link').chaos).toBe(PRICE)
-  })
-
-  it('"Any unique, 6-link" splits off a base at the price you set on it', () => {
-    const plain = inFile(rowsCase('poe1-ref'), 'Any unique, 6-link')
-    const base = plain.bts!.find(b => !plain.per?.some(x => x.bt === b))!
-    const c = rowsCase('poe1-ref', { items: { [base]: { price: PRICE }, 'Any unique, 6-link': { mult: 2 } } })
-    expect(inFile(c, 'Any unique, 6-link').per).toContainEqual({ bt: base, chaos: PRICE * 2 })
-    expect(onPage(c, 'uniques', 'Any unique, 6-link').per).toEqual(inFile(c, 'Any unique, 6-link').per)
-  })
-})
-
 describe('PoE 1, our own rules', () => {
   beforeAll(() => setupRows('poe1'), 300_000)
   afterAll(() => { teardownRows('poe1') })
@@ -70,14 +53,10 @@ describe('PoE 1, our own rules', () => {
     expect(listed).toEqual(c.out.currencyItems.filter(i => i.cls === UNIQUE_CLS && isJewelBase(i.bt ?? i.name)).map(i => i.name).sort())
   })
 
-  it('an edited cluster jewel enchant is shared with Jewels, not All loot', async () => {
-    const { default: ShareBox } = await import('@/web/woke/loot-filter/ShareBox.vue')
+  it('an edited cluster jewel enchant in an older share code goes with Jewels, not All loot', () => {
     const enchant = rowsCase('poe1').out.currencyItems.find(i => i.cat === 'jewclus' && i.conds?.some(x => x.key === 'EnchantmentPassiveNode'))!
     const c = rowsCase('poe1', { items: { [enchant.name]: { step: 5 } } })
-    Object.assign(c.config, { profiles: [{ id: 1, name: 'Mine' }], activeProfile: 1, edits: [], rules: [], priceTiers: { locks: [] } })
-    const html = await render(ShareBox, { store: c.store, config: c.config, mode: 'share' })
-    const part = (k: string) => new RegExp(`data-share-part="${k}".*?(\\d+ set|default)<`).exec(html)?.[1]
-    expect(part('jewels')).toBe('1 set')
+    expect(partOfKey(lootRows(c.store, { unpriced: true }).find(i => i.name === enchant.name)!.cat)).toBe('jewels')
   })
 })
 

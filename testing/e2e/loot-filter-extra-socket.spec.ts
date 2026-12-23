@@ -1,10 +1,7 @@
 // Equipment › Rare gear › Special (Guy 2026-12-15): PoE 2 lists Extra socket
 // (an exceptional base, one socket over its class), pinned to always show.
 // PoE 1 has no such row: its sockets are links.
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Overlay } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -33,8 +30,7 @@ test('PoE 2 Rare gear: Special lists Extra socket, pinned', async ({ overlay, fa
 
 test('PoE 1 Rare gear: Special has no Extra socket row', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { weights: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { weights: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const special = await openRareGear(overlay)
   await expect(special).toContainText('Fractured')

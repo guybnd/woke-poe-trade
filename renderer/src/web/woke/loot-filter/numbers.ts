@@ -4,7 +4,7 @@
 import type { FilterCondition } from './parse'
 import type { NumberBound } from './edits'
 
-export interface NumberSpec {
+interface NumberSpec {
   // How a row says it: "Item level", "Passives".
   label: string
   min: number
@@ -43,34 +43,6 @@ export function boundOf (c: FilterCondition): NumberBound | null {
     case '': case '=': case '==': return 'exact'
     default: return null
   }
-}
-
-// The value a bound means, with > and < folded in: "> 83" is 84 or more.
-export function boundValue (c: FilterCondition): number {
-  const v = Number(c.values[0])
-  return c.op === '>' ? v + 1 : c.op === '<' ? v - 1 : v
-}
-
-export interface NumberCheck {
-  key: string
-  bound: NumberBound
-  value: number
-}
-
-// Every number a rule checks, one per key and bound, in the rule's order.
-export function numberChecks (conditions: FilterCondition[]): NumberCheck[] {
-  const out: NumberCheck[] = []
-  for (const c of conditions) {
-    const bound = boundOf(c)
-    if (!bound) continue
-    const value = boundValue(c)
-    const prev = out.find(x => x.key === c.key && x.bound === bound)
-    // Two lower bounds: the higher one is what counts (and the reverse).
-    if (prev) prev.value = bound === 'min' ? Math.max(prev.value, value) : bound === 'max' ? Math.min(prev.value, value) : value
-    else out.push({ key: c.key, bound, value })
-  }
-  const order = Object.keys(NUMBER_KEYS)
-  return out.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
 }
 
 const OP: Record<NumberBound, string> = { min: '>=', max: '<=', exact: '==' }

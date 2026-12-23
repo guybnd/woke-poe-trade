@@ -9,13 +9,12 @@ import CurrencyTab from '@/web/woke/loot-filter/CurrencyTab.vue'
 import { alwaysLists, byPage, resetAlways } from '@/web/woke/loot-filter/always-on'
 import { useCardUndo } from '@/web/woke/loot-filter/card-undo'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { sectionBackTo, sectionLookSet } from '@/web/woke/loot-filter/currency-edit'
 import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { LootKind } from '@/web/woke/loot-filter/loot-sections'
-import { changeText, stepChanges } from '@/web/woke/loot-filter/history-words'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { LootGame } from '@/web/woke/loot-filter/loot-game'
-import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import type { Settings } from '@/web/woke/loot-filter/timeline'
 
 // Just enough of a page for the modules both files load. Nothing is drawn, so
@@ -31,7 +30,7 @@ vi.mock('@/web/woke/loot-filter/CurrencyPile.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/MapsPile.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/StateChip.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/LabelPreview.vue', () => ({ default: {} }))
-vi.mock('@/web/woke/loot-filter/LookBox.vue', () => ({ default: {} }))
+vi.mock('@/web/woke/loot-filter/StyleEditor.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/StepRuler.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/BiasSlider.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/loot-filter/StrictnessSlider.vue', () => ({ default: {} }))
@@ -72,7 +71,7 @@ function setup (edit: (c: CurrencySettings) => void = () => {}) {
   return {
     c: config.presets.currency as CurrencySettings,
     tab: (kind: LootKind = 'currency') => run(CurrencyTab, shallowReactive({ store, config, kind, focusItem: null, topTo: undefined, onlyCat: undefined })),
-    card: (row: CurrencyItem) => run(CurrencyCard, shallowReactive({ store, config, name: row.name, stack: 1, row, inRow: false }))
+    card: (row: CurrencyItem) => run(CurrencyCard, shallowReactive({ store, config, row }))
   }
 }
 afterAll(() => { for (const s of scopes) s.stop() })
@@ -197,20 +196,32 @@ describe.each(GAMES)('what the Loot tab and the card write, $game', ({ game, aut
     expect(s.c.cats).toEqual({})
   })
 
-  it('styles: the default one leaves nothing, a Chase style drops your own colours', () => {
-    const s = setup(c => { c.cats = { uniqchase: { fontSize: 40 }, [auto]: { fontSize: 41 } } })
+  it('the palette and gold\'s Small: the default leaves nothing', () => {
+    const s = setup()
     const tab = s.tab()
     tab.setPalette('vivid')
-    tab.setMapLook('dark')
     tab.setGoldSmall(true)
-    expect([s.c.palette, s.c.mapLook, s.c.goldSmall]).toEqual(['vivid', 'dark', true])
+    expect([s.c.palette, s.c.goldSmall]).toEqual(['vivid', true])
     tab.setPalette('classic')
-    tab.setMapLook('tint')
     tab.setGoldSmall(false)
-    expect(['palette', 'mapLook', 'goldSmall'].filter(k => k in s.c)).toEqual([])
-    tab.setChaseLook('x')
-    expect(s.c.chaseLook).toBe('x')
-    expect(s.c.cats).toEqual({ [auto]: { fontSize: 41 } })
+    expect(['palette', 'goldSmall'].filter(k => s.c[k as 'mapLook'] != null)).toEqual([])
+  })
+
+  // The Chase uniques and Special maps style menus are gone; what they saved
+  // still colours the section until its look is reset.
+  it('a style saved from an old menu stays through a change and goes with a reset', () => {
+    const s = setup(c => { c.chaseLook = 'T1'; c.mapLook = 'dark'; c.cats = { [auto]: { fontSize: 41 } } })
+    const tab = s.tab()
+    expect(['uniqchase', 'maporig', 'mapnormal', auto, 'orbs2'].map(k => sectionLookSet(s.c, k))).toEqual([true, true, false, true, false])
+    tab.setCatLook('uniqchase', { fontSize: 40 })
+    expect(s.c.chaseLook).toBe('T1')
+    tab.setCatLook(auto, null)
+    expect([s.c.chaseLook, s.c.mapLook]).toEqual(['T1', 'dark'])
+    tab.setCatLook('uniqchase', null)
+    expect([s.c.chaseLook, s.c.mapLook, s.c.cats]).toEqual([undefined, 'dark', {}])
+    expect(sectionBackTo(s.c, 'maporig')).toContain('every special map')
+    tab.setCatLook('maporig', null)
+    expect(['chaseLook', 'mapLook'].filter(k => s.c[k as 'mapLook'] != null)).toEqual([])
   })
 
   it('an item\'s edit: Collecting, the pin and Show it, and no empty edit left', () => {
@@ -307,7 +318,7 @@ describe('page names, as each screen words them today', () => {
     const says = KINDS.map(k => setup().tab(k))
     expect(says.map(t => t.PAGE_LABEL)).toEqual(['Currency', 'Gold', 'Fragments', 'Divination cards', 'Uniques', 'Gems', 'Special maps', 'Jewels', 'League items', 'Special gear', 'Life and mana flasks'])
     const words = ['currency', 'gold', 'fragments', 'divination cards', 'uniques', 'gems', 'special maps', 'jewels', 'league items', 'special gear', 'life and mana flasks']
-    expect(says.map(t => t.emptyText.value)).toEqual(words.map(w => `Load a NeverSink filter to see its ${w}.`))
+    expect(says.map(t => t.emptyText.value)).toEqual(words.map(w => `Start your loot filter to see its ${w}.`))
     expect(says.slice(1).map(t => t.TOGGLE_NAME)).toEqual(words.slice(1).map(w => `Prices decide endgame currency and ${w}`))
     for (const [i, t] of says.entries()) if (KINDS[i] !== 'gold') expect(t.INFO).toContain(`${words[i]} show by`)
   })
@@ -326,15 +337,5 @@ describe('page names, as each screen words them today', () => {
     c.items = Object.fromEntries(KINDS.map(k => [`Item ${k}`, { step: 5 as const }]))
     const pages = byPage(alwaysLists(c, KINDS.map(k => item(`Item ${k}`, CAT[k]))).shown, { only: true }).pages
     expect(Object.fromEntries(pages.map(p => [p.kind, p.name]))).toEqual({ currency: 'Currency', gold: 'Gold', fragments: 'Fragments', cards: 'Divination cards', uniques: 'Uniques', gems: 'Gems', maps: 'Maps', jewels: 'Jewels', league: 'League items', special: 'Special gear', flasks: 'Flasks' })
-  })
-
-  it('the Changes tab\'s History', () => {
-    const settings = (off: Record<string, number[]>): Settings => {
-      const presets = defaultPresets()
-      presets.currency.offBy = off
-      return { edits: [], rules: [], presets, moves: [], locks: [] }
-    }
-    const says = ['all', ...KINDS].map(k => changeText(stepChanges(settings({}), settings({ [k]: [1] }))[0]).split(' steps')[0])
-    expect(says).toEqual(['Every page', 'Currency', 'Gold', 'Fragments', 'Cards', 'Uniques', 'Gems', 'Maps', 'Jewels', 'League items', 'Special gear', 'Flasks'])
   })
 })

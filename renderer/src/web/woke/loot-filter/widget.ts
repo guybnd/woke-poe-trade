@@ -2,10 +2,8 @@ import type { Settings } from './timeline'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { isPatch, isValidEdit } from './edits'
 import type { FilterEdit } from './edits'
-import type { NavMode } from './nav'
 import { DEFAULT_BUILD_RULES } from './build-rules'
 import type { BuildRuleSwitches } from './build-rules'
-import type { PriceMove, UniqueRule } from './economy'
 import { DEFAULT_SAFETY_NET } from './safety'
 import type { SafetyNet } from './safety'
 import { clampLevel, defaultStrictnessAuto, ladderForGame } from './strictness'
@@ -14,6 +12,7 @@ import type { StrictnessAuto } from './strictness'
 import type { OwnRule } from './rules'
 import { defaultPresets, normalizePresets } from './presets'
 import type { Presets } from './presets'
+import { migrateLootPresets } from './loot-presets'
 import type { NormalizeOpts } from './weight-settings'
 import { popupAnchor } from '../ui/window-anchor'
 import { sortKeys } from './hotkey-match'
@@ -24,49 +23,37 @@ export const LOOT_FILTER_SAMPLE_TARGET = 'woke-loot-filter'
 
 export type SaveMode = 'copy' | 'overwrite'
 
-export interface PriceTiers {
-  // Re-tier price groups from poe.ninja (reviewed before anything moves).
+// Price moves from when the editor could also open other filter files. They do
+// nothing now; only the last save's signature still counts them (store.ts
+// adoptOldSave drops them).
+interface OldPriceTiers {
   on: boolean
-  // Moves applied on top of NeverSink's tiers, kept until prices say otherwise.
-  moves: PriceMove[]
-  // The list before the last Apply, for Undo.
-  prev: PriceMove[] | null
-  // `${type}|${base}` keys you kept where they are.
-  locks: string[]
-  appliedAt: number | null
-  // How a base with several uniques is priced.
-  uniqueRule: UniqueRule
+  moves: Array<{ type: string, base: string, from: string, to: string, league?: string }>
 }
 
+// Your filter as a save wrote it: all a share code holds. Points kept by
+// older versions have only `edits`.
 export interface SavePoint {
   ts: number
   label: string
   edits: FilterEdit[]
-  moves: PriceMove[]
+  rules?: OwnRule[]
+  presets?: Presets
 }
 
 export const HISTORY_SIZE = 20
+// All of them together, as JSON: the oldest go first.
+export const HISTORY_MAX_CHARS = 500_000
 
-// NeverSink straight from GitHub (all strictness levels, kept up to date)
-// instead of a file you downloaded yourself.
 export interface NeverSinkSource {
+  // This filter once came from GitHub: it still saves to the file it had then.
   on: boolean
-  // Version in use (cached in the app's folder); null until first download.
-  version: string | null
-  // The version before the last update, for Undo.
-  prevVersion: string | null
-  // NeverSink style folder ('' = default look).
-  style: string
   // Strictness in use, 0 (Soft) to 6 (Uber plus).
   level: number
-  // Newest version seen on GitHub, and when we last looked.
-  latest: string | null
-  latestChanges: string
-  checkedAt: number | null
 }
 
 export function defaultNeverSink (): NeverSinkSource {
-  return { on: false, version: null, prevVersion: null, style: '', level: 1, latest: null, latestChanges: '', checkedAt: null }
+  return { on: false, level: 1 }
 }
 
 export const NEVERSINK_OUTPUT = 'NeverSink (woke).filter'
@@ -104,32 +91,27 @@ export interface LootFilterWidget extends Widget {
   reloadHotkey: string | null
   // Empty: Documents/My Games/Path of Exile.
   folder: string
-  // The downloaded NeverSink file the edits are applied to.
+  // The filter file this one was started from, when the editor could still open
+  // other files. Now they only name the file it saves to (outputName), so that
+  // file stays the one you picked in game: "<source> (woke).filter", or the
+  // source itself with 'overwrite'.
   sourceName: string
-  // The source is an online filter (OnlineFilters folder, read only):
-  // sourceName is its id and sourceTitle its name. Saves always go to a copy.
   sourceOnline: boolean
   sourceTitle: string
-  // 'copy' writes "<source> (woke).filter", 'overwrite' replaces the source
-  // (keeping a .bak of the first original).
   saveMode: SaveMode
   // After saving, type `/itemfilter <name>` in chat to make the game reload it.
   reloadViaChat: boolean
   // Outside town or your hideout, that command waits for you to press Reload now.
   reloadWhenSafe: boolean
   edits: FilterEdit[]
-  // NeverSink version the edits were last saved against, to spot updates.
-  lastVersion: string | null
   // Area level used for AreaLevel conditions when Client.txt hasn't shown one.
   fallbackAreaLevel: number
   // Rules made from the active PoB build (top of the saved filter).
   buildRules: BuildRuleSwitches
   // Fingerprint of the build rules at the last save, to flag unsaved changes.
   savedBuildSig?: string
-  // Fingerprint of price moves + safety net at the last save.
+  // Fingerprint of the rules, presets and safety net at the last save.
   savedExtraSig?: string
-  // What the cluster price rules named at the last save (cluster-prices.ts).
-  savedClusterSig?: string
   // The Loot tab's rules at the last save (store.ts lootSig).
   savedLootSig?: string
   // The app's shipped defaults at the last save (defaults-stamp.ts).
@@ -142,8 +124,6 @@ export interface LootFilterWidget extends Widget {
   savedPricesLeague?: string
   // The last no-app copy written (noapp.ts), to know it when the game uses it.
   noApp?: { name: string, at: number, level: number, league: string | null }
-  // The source and its text, as the last save was made from them.
-  savedSourceHash?: string
   // Your settings as the last save wrote them, for Discard (Guy's F1,
   // 2026-11-29), and the newest undo step they held.
   savedSettings?: Settings
@@ -151,35 +131,31 @@ export interface LootFilterWidget extends Widget {
   // The strictness the last save wrote. The editor's slider moves the level
   // without saving (Guy 2026-11-30), so this differing reads as unsaved.
   savedLevel?: number
-  priceTiers: PriceTiers
+  priceTiers?: OldPriceTiers
   safetyNet: SafetyNet
   // Older versions kept the save points (`history`) and undo steps
   // (`timeline`) here; they now live in their own file (history-file.ts),
   // and these are moved there on first start.
   history?: unknown
   neversink: NeverSinkSource
-  // Our own filter (own-base.ts) under woke's rules, with no NeverSink rules
-  // and no file to read: the default since NeverSink was retired (M7). Off
-  // when you pick another filter file. Each profile has its own.
+  // Set up: our own filter (own-base.ts) with woke's rules on it. Off only
+  // until the filter is first used, so an overlay nobody set up stays quiet.
   ownBase?: boolean
-  // Moved onto our own base by the one-time switch (Config.ts): the next load
-  // saves once, so the game's file matches what the editor shows.
+  // Just moved here from another filter (landOnOwnFilter): the next load saves
+  // once, so the game's file matches what the editor shows.
   ownBaseSavePending?: boolean
   strictAuto: StrictnessAuto
   // Rules from the rule builder, on top of NeverSink's.
   rules: OwnRule[]
   presets: Presets
-  // "Not for me" on a valuable hidden item: its price then, by group|base.
-  healthDismissed: Record<string, number>
-  // The same on a hidden item: the net leaves it hidden too.
+  // "Not for me" on a hidden item, from when the editor had that button: its
+  // price then, by group|base. The net leaves it hidden.
   netDismissed: Record<string, number>
-  // The rule list: what its switch shows, and the groups you pinned.
-  ruleNav: { mode: NavMode, pins: string[] }
   timeline?: unknown
   // Dock icon notices you've turned off, and what each said when you pressed Got it.
   noticesOff: string[]
   noticesSeen: Record<string, string | number>
-  // One step stricter / looser (NeverSink from GitHub only).
+  // One step stricter / looser.
   stricterHotkey: string | null
   looserHotkey: string | null
   // Named filters you switch between, and the one in use.
@@ -189,10 +165,6 @@ export interface LootFilterWidget extends Widget {
   lastProfileId?: number
   // A game's first start (game-fields.ts): turn the Loot tab on once.
   lootFresh?: boolean
-}
-
-export function defaultPriceTiers (): PriceTiers {
-  return { on: true, moves: [], prev: null, locks: [], appliedAt: null, uniqueRule: 'max' }
 }
 
 // Not Alt + Shift + F: that's the editor's (Guy, 2026-12-23).
@@ -213,18 +185,14 @@ export function initLootFilterWidget (w: LootFilterWidget) {
   w.reloadViaChat = true
   w.reloadWhenSafe = true
   w.edits = []
-  w.lastVersion = null
   w.fallbackAreaLevel = 83
   w.buildRules = { ...DEFAULT_BUILD_RULES }
-  w.priceTiers = defaultPriceTiers()
   w.safetyNet = { ...DEFAULT_SAFETY_NET }
   w.neversink = defaultNeverSink()
   w.strictAuto = defaultStrictnessAuto()
   w.rules = []
   w.presets = defaultPresets()
-  w.healthDismissed = {}
   w.netDismissed = {}
-  w.ruleNav = { mode: 'endgame', pins: [] }
   w.noticesOff = []
   w.noticesSeen = {}
   w.stricterHotkey = 'Alt + BracketRight'
@@ -255,8 +223,8 @@ export function seedLootFilterWidget (wmId: number, taken: string[] = []): LootF
   return w
 }
 
-// Strictness levels, their hotkeys and the ladder work on our own filter (a
-// filter still on NeverSink from GitHub moves onto it when it loads).
+// Strictness levels, their hotkeys and the ladder work once the filter is set
+// up (one that once came from GitHub moves onto ours when it loads).
 export const levelsOn = (w: { neversink?: { on?: boolean }, ownBase?: boolean }): boolean => w.ownBase === true || w.neversink?.on === true
 
 // Once per config (Config.ts, woke.lootOnByDefault): the Loot and Equipment tabs go on for
@@ -289,26 +257,12 @@ export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeO
   if (typeof w.sourceOnline !== 'boolean') w.sourceOnline = false
   if (typeof w.sourceTitle !== 'string') w.sourceTitle = ''
   w.edits = Array.isArray(w.edits) ? w.edits.filter(isValidEdit) : []
-  if (w.lastVersion === undefined) w.lastVersion = null
   if (typeof w.fallbackAreaLevel !== 'number') w.fallbackAreaLevel = 83
   if (!w.buildRules || typeof w.buildRules !== 'object') w.buildRules = { ...DEFAULT_BUILD_RULES }
   for (const k of Object.keys(DEFAULT_BUILD_RULES) as Array<keyof BuildRuleSwitches>) {
     if (typeof w.buildRules[k] !== 'boolean') w.buildRules[k] = DEFAULT_BUILD_RULES[k]
   }
-  const pt = w.priceTiers as Partial<PriceTiers> | undefined
-  if (!pt || typeof pt !== 'object') {
-    w.priceTiers = defaultPriceTiers()
-  } else {
-    const d = defaultPriceTiers()
-    w.priceTiers = {
-      on: typeof pt.on === 'boolean' ? pt.on : d.on,
-      moves: Array.isArray(pt.moves) ? pt.moves : [],
-      prev: Array.isArray(pt.prev) ? pt.prev : null,
-      locks: Array.isArray(pt.locks) ? pt.locks.filter(x => typeof x === 'string') : [],
-      appliedAt: typeof pt.appliedAt === 'number' ? pt.appliedAt : null,
-      uniqueRule: pt.uniqueRule === 'min' ? 'min' : 'max'
-    }
-  }
+  keepOldPriceTiers(w)
   if (!w.safetyNet || typeof w.safetyNet !== 'object') w.safetyNet = { ...DEFAULT_SAFETY_NET }
   if (typeof w.safetyNet.on !== 'boolean') w.safetyNet.on = DEFAULT_SAFETY_NET.on
   if (typeof w.safetyNet.minChaos !== 'number' || !(w.safetyNet.minChaos > 0)) w.safetyNet.minChaos = DEFAULT_SAFETY_NET.minChaos
@@ -318,13 +272,7 @@ export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeO
   const dn = defaultNeverSink()
   w.neversink = {
     on: typeof ns?.on === 'boolean' ? ns.on : dn.on,
-    version: typeof ns?.version === 'string' ? ns.version : null,
-    prevVersion: typeof ns?.prevVersion === 'string' ? ns.prevVersion : null,
-    style: typeof ns?.style === 'string' ? ns.style : '',
-    level: typeof ns?.level === 'number' ? clampLevel(ns.level) : dn.level,
-    latest: typeof ns?.latest === 'string' ? ns.latest : null,
-    latestChanges: typeof ns?.latestChanges === 'string' ? ns.latestChanges : '',
-    checkedAt: typeof ns?.checkedAt === 'number' ? ns.checkedAt : null
+    level: typeof ns?.level === 'number' ? clampLevel(ns.level) : dn.level
   }
   const sa = w.strictAuto as Partial<StrictnessAuto> | undefined
   // Whose fields these are: the game the top level was swapped to (game-fields.ts).
@@ -340,19 +288,53 @@ export function normalizeLootFilterWidget (w: LootFilterWidget, opts: NormalizeO
   if (!Array.isArray(w.rules)) w.rules = []
   w.rules = w.rules.filter(r => r && typeof r.id === 'number' && Array.isArray(r.conditions) && isPatch(r.patch))
   w.presets = normalizePresets(w.presets, opts)
-  if (!w.healthDismissed || typeof w.healthDismissed !== 'object') w.healthDismissed = {}
   if (!w.netDismissed || typeof w.netDismissed !== 'object') w.netDismissed = {}
-  const nav = w.ruleNav as Partial<LootFilterWidget['ruleNav']> | undefined
-  w.ruleNav = {
-    mode: nav?.mode === 'campaign' || nav?.mode === 'all' ? nav.mode : 'endgame',
-    pins: Array.isArray(nav?.pins) ? nav.pins.filter(p => typeof p === 'string') : []
-  }
   if (!Array.isArray(w.noticesOff)) w.noticesOff = []
   if (!w.noticesSeen || typeof w.noticesSeen !== 'object') w.noticesSeen = {}
   if (w.stricterHotkey === undefined) w.stricterHotkey = 'Alt + BracketRight'
   if (w.looserHotkey === undefined) w.looserHotkey = 'Alt + BracketLeft'
+  // What only the parts for other filter files read.
+  const old = w as unknown as Record<string, unknown>
+  delete old.lastVersion
+  delete old.savedSourceHash
+  delete old.healthDismissed
+  delete old.ruleNav
+  delete old.savedClusterSig
+  landOnOwnFilter(w)
   normalizeProfiles(w)
 }
+
+// The old price moves, kept only while a save's signature may count them:
+// the usual setting with no moves signs the same as having none.
+function keepOldPriceTiers (w: LootFilterWidget) {
+  const t = w.priceTiers as Partial<OldPriceTiers> | undefined
+  if (!t) return
+  const moves = Array.isArray(t.moves) ? t.moves.filter(m => m && typeof m.type === 'string' && typeof m.base === 'string') : []
+  if (t.on === false || moves.length) w.priceTiers = { on: t.on !== false, moves }
+  else delete w.priceTiers
+}
+
+// A filter still set to somebody else's file (or to the reference filter from
+// GitHub) becomes our own, with its settings: strictness, rules, presets, build
+// rules and profiles all stay. The file it was made from is never written
+// again: one that saved over its source saves to "<source> (woke).filter" now.
+// Switches our own filter has no control for start as a new filter has them:
+// nobody could turn them off again.
+export function landOnOwnFilter (w: LootFilterWidget) {
+  if (w.ownBase === true || (!w.sourceName && !w.neversink.on)) return
+  w.ownBase = true
+  w.ownBaseSavePending = true
+  w.saveMode = 'copy'
+  w.safetyNet = { ...DEFAULT_SAFETY_NET }
+  // What moved to a control on the Loot tab goes there first (hideRgb,
+  // cheapCurrency and lowMaps, so they stay as they were).
+  migrateLootPresets(w.presets)
+  const fresh = defaultPresets()
+  for (const k of NO_CONTROL) Object.assign(w.presets, { [k]: fresh[k] })
+  // Its build type and classes are set on Levelling; only its switch is gone.
+  w.presets.weapons.on = fresh.weapons.on
+}
+const NO_CONTROL = ['quiet', 'beams', 'hideFlasks', 'sixSockets', 'vendorQuality', 'dust', 'hideGear', 'lowTiers', 'cheapCards', 'cheapUniques', 'cheapSplinters'] as const satisfies ReadonlyArray<keyof Presets>
 
 // The name the first profile gets: the file it already saves to, so the list
 // says what the game's filter list says.
@@ -418,30 +400,8 @@ export function parseStrictnessTarget (target: string): { wmId: number, dir: 'st
   return m ? { wmId: Number(m[1]), dir: m[2] as 'stricter' | 'looser' } : null
 }
 
-export function isWokeCopy (name: string): boolean {
+function isWokeCopy (name: string): boolean {
   return /\(woke\)\.filter$/i.test(name)
-}
-
-// The filter a copy saved by this editor was made from, when the original is
-// gone (the game empties OnlineFilters): its text without our header and rules.
-export function baseFromCopy (text: string): string {
-  const lines = text.split(/\r?\n/)
-  const out: string[] = []
-  let i = 0
-  if (/^# WOKE-LOOT-FILTER-EDITOR\b/.test(lines[0] ?? '')) {
-    while (i < lines.length && lines[i].startsWith('#') && lines[i].trim() !== '' && i < 3) i++
-    if (lines[i]?.trim() === '') i++
-  }
-  for (; i < lines.length; i++) {
-    if (/^(Show|Hide|Minimal)\b.*\$type->woke->/.test(lines[i])) {
-      i++
-      while (i < lines.length && /^\s+\S/.test(lines[i])) i++
-      if (lines[i]?.trim() !== '') i--
-      continue
-    }
-    out.push(lines[i])
-  }
-  return out.join('\n')
 }
 
 type OutputOf = Pick<LootFilterWidget, 'sourceName' | 'saveMode' | 'sourceOnline' | 'sourceTitle'> & {
@@ -470,7 +430,7 @@ function legacyOutput (w: OutputOf): string {
   if (w.neversink?.on) return NEVERSINK_OUTPUT
   // Our own filter with no file ever picked (a new install).
   if (!w.sourceName) return OWN_OUTPUT
-  // Working on an edited copy itself: it stays the copy.
+  // Started from an edited copy itself: it stays the copy.
   if (!w.sourceOnline && isWokeCopy(w.sourceName)) return w.sourceName
   if (w.sourceOnline) {
     const safe = (w.sourceTitle || w.sourceName).replace(/[<>:"/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)

@@ -87,7 +87,7 @@ describe('PoE 2 own rules', () => {
 
 describe('share codes', () => {
   it("the retired PoE 2 editor's codes are refused, PoE 1's still read", async () => {
-    const p1 = await encodeChanges({ edits: [], rules: [], presets: normalizePresets({}), locks: [] })
+    const p1 = await encodeChanges({ edits: [], rules: [], presets: normalizePresets({}) })
     expect((await decodeChanges(p1)).rules).toEqual([])
     await expect(decodeChanges('WOKE2F1.abc')).rejects.toThrow(/old PoE 2 loot filter/)
     await expect(decodeChanges('WOKEF1.@@@')).rejects.toThrow(/isn't a loot filter changes code/)

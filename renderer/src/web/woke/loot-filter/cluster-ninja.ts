@@ -1,5 +1,5 @@
-// poe.ninja's cluster jewel prices (one request, ~800 lines), for the loot
-// filter's cluster price rules. The app's price download has no cluster
+// poe.ninja's cluster jewel prices (one request, ~800 lines), for the
+// Loot tab's Cluster jewels. The app's price download has no cluster
 // jewels, so this asks for them when the editor needs prices, at most hourly.
 import { activeGame } from '../game'
 import { ninjaOverview } from '../shared/ninja-overview'

@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import { decodeChanges, encodeChanges, packCode } from '@/web/woke/loot-filter/share'
-import { mergeParts, partCounts } from '@/web/woke/loot-filter/share-parts'
+import { mergeParts } from '@/web/woke/loot-filter/share-parts'
 import type { SharePart } from '@/web/woke/loot-filter/share-parts'
 import { divReset } from '@/web/woke/loot-filter/currency-migrate'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -18,9 +18,9 @@ const PREFIXES = { deflate: 'WOKEF1.', plain: 'WOKEF0.' }
 const unmarked = (presets: ReturnType<typeof defaultPresets>, more: object = {}) => packCode({ v: 2, edits: [], rules: [], locks: [], presets, ...more }, PREFIXES)
 const POE1_CODE = 'That is a PoE 1 loot filter code: import it in PoE 1'
 const POE2_CODE = 'That is a PoE 2 loot filter code: import it in PoE 2'
-// What ShareBox.vue makeCode sends.
+// What ShareBox.vue sent while a code could hold only some parts.
 const share = (presets: ReturnType<typeof defaultPresets>, parts: SharePart[]) => encodeChanges({
-  edits: [], rules: [], locks: [], parts, name: 'Mapping', presets: mergeParts(defaultPresets(), presets, parts, catOf)
+  edits: [], rules: [], parts, name: 'Mapping', presets: mergeParts(defaultPresets(), presets, parts, catOf)
 })
 // A PoE 2 filter in use: its prices are already in chaos (store.ts's divV watch).
 function poe2Presets () {
@@ -153,15 +153,8 @@ describe('a share code and its game', () => {
     const p = poe2Presets()
     p.currency.bias = { orbs2: 150 }
     p.currency.items = { 'Chaos Orb': { price: 3 } }
-    const s = await decodeChanges(await encodeChanges({ edits: [], rules: [], locks: [], presets: p, itemCats: { 'Chaos Orb': 'orbs2' } }))
+    const s = await decodeChanges(await encodeChanges({ edits: [], rules: [], presets: p, itemCats: { 'Chaos Orb': 'orbs2' } }))
     expect(s.presets.currency.bias).toEqual({ orbs2: 150 })
     expect(s.itemCats).toEqual({ 'Chaos Orb': 'orbs2' })
-  })
-
-  it('the unit isn\'t counted as a setting of yours', () => {
-    const used = poe2Presets()
-    const fresh = defaultPresets()
-    fresh.currency.on = true
-    expect(partCounts(used, catOf)).toEqual(partCounts(fresh, catOf))
   })
 })

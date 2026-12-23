@@ -1,5 +1,5 @@
 // NeverSink retirement M8 (WOKEPOET-721): proof that our own filter, with no
-// NeverSink rules underneath (config.ownBase), handles each item class the
+// NeverSink rules underneath, handles each item class the
 // way NeverSink 8.21 Very strict does, or better. Every base, unique, gem,
 // map and stackable the game data knows, plus one item made from each of
 // NeverSink's rules, goes through both filters at several area levels and
@@ -23,7 +23,7 @@ import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
-import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
+import { ECONOMY_GROUPS, dropLookup, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { loadBaseRanks } from '@/web/woke/loot-filter/base-ranks'
@@ -57,16 +57,15 @@ for (const i of priceItems) best.set(i.name, Math.max(best.get(i.name) ?? 0, i.c
 type Prices = 'real' | 'none' | 'hostile'
 
 function pricesFor (kind: Prices): ComposeInput['prices'] {
-  if (kind === 'none') return { lookup: null, safety: null, breakdown: null, loot: null }
+  if (kind === 'none') return { lookup: null, safety: null, loot: null }
   if (kind === 'hostile') {
     const cheap: PriceLookup = () => ({ chaos: 0.01, thin: false })
-    return { lookup: cheap, safety: cheap, breakdown: () => [{ name: 'Junk', chaos: 0.01, thin: false }], loot: cheap, pricedTypes: null }
+    return { lookup: cheap, safety: cheap, loot: cheap, pricedTypes: null }
   }
   const random = randomDropsOnBase(drops)
   return {
-    lookup: priceLookup(priceItems, random, 'max'),
+    lookup: priceLookup(priceItems, random),
     safety: safetyLookup(priceItems, random),
-    breakdown: priceBreakdown(priceItems, uniquesOnBase),
     loot: dropLookup(priceItems, random, null, new Set(), uniquesOnBase),
     pricedTypes: new Set(priceItems.map(i => i.type))
   }
@@ -74,7 +73,7 @@ function pricesFor (kind: Prices): ComposeInput['prices'] {
 
 // What Guy's players get once M7 switches it on: Loot and Equipment on,
 // everything else as shipped, the safety net on.
-function ours (kind: Prices, ownBase = true, net = true, mapFrom = 1): FilterDoc {
+function ours (kind: Prices, mapFrom = 1): FilterDoc {
   const p = defaultPresets()
   p.currency.on = true
   p.currency.mapFrom = mapFrom
@@ -85,16 +84,14 @@ function ours (kind: Prices, ownBase = true, net = true, mapFrom = 1): FilterDoc
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
-    safetyNet: { on: net, minChaos: 20 },
+    safetyNet: { on: true, minChaos: 20 },
     prices: pricesFor(kind),
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     gems: kind === 'real' ? gemLinesOf(priceItems) : null,
     own: ownTables.value,
-    ids,
-    ownBase
+    ids
   } as ComposeInput).doc)
 }
 
@@ -105,8 +102,6 @@ export interface Row {
   chaos: number | null
   ns: Look
   ours: Look
-  // The same Loot and Equipment settings over NeverSink's file, as today.
-  today: Look
   unknown: boolean
   // The item itself, in the full report only.
   facts?: ProofItem['facts']
@@ -115,11 +110,10 @@ export interface Row {
 const look = (m: MatchResult): Look => lookOf(m.actions, m.visibility, m.final?.block ?? null)
 const loud = (l: Look) => l.shown && (l.sound || l.beam)
 
-function walk (doc: FilterDoc, ns: FilterDoc, today: FilterDoc, sample: ProofItem[], area: number): Row[] {
+function walk (doc: FilterDoc, ns: FilterDoc, sample: ProofItem[], area: number): Row[] {
   return sample.map(x => {
     const mo = matchItem(doc, x.facts, { brief: true })
     const mn = matchItem(ns, x.facts, { brief: true })
-    const mt = matchItem(today, x.facts, { brief: true })
     return {
       label: x.label,
       group: x.group,
@@ -127,7 +121,6 @@ function walk (doc: FilterDoc, ns: FilterDoc, today: FilterDoc, sample: ProofIte
       chaos: best.get(x.priceName) ?? null,
       ns: look(mn),
       ours: look(mo),
-      today: look(mt),
       unknown: mo.final?.block.type === OWN_REST_TYPE && mo.final.block.tier === 'unknown',
       ...(FULL ? { facts: x.facts } : {})
     }
@@ -172,15 +165,14 @@ beforeAll(async () => {
   }
   for (const kind of KINDS) {
     const doc = ours(kind)
-    const today = ours(kind, false)
-    for (const s of samples) rows[kind].push(...walk(doc, nsDoc, today, s.items, s.area))
-    ruleRows[kind] = ruleItems.map(x => walk(doc, nsDoc, today, [x], x.facts.areaLevel ?? 83)[0])
+    for (const s of samples) rows[kind].push(...walk(doc, nsDoc, s.items, s.area))
+    ruleRows[kind] = ruleItems.map(x => walk(doc, nsDoc, [x], x.facts.areaLevel ?? 83)[0])
   }
   const out = process.env.WOKE_PROOF_OUT
   if (out) fs.writeFileSync(out, JSON.stringify({ level: LEVEL, valuable: VALUABLE, rules: nsRules.length, ruleItems: ruleItems.length, rows, ruleRows }))
 }, 600_000)
 
-const show = (r: Row) => `${r.label} at area ${r.area}${r.chaos != null ? ` (${r.chaos}c)` : ''}: NeverSink ${r.ns.rule}, today ${r.today.rule}, own ${r.ours.rule}`
+const show = (r: Row) => `${r.label} at area ${r.area}${r.chaos != null ? ` (${r.chaos}c)` : ''}: NeverSink ${r.ns.rule}, own ${r.ours.rule}`
 
 describe('our own filter against NeverSink Very strict', () => {
   it('walks a broad sample', () => {
@@ -188,12 +180,17 @@ describe('our own filter against NeverSink Very strict', () => {
     expect(ruleRows.real.length).toBeGreaterThan(400)
   })
 
-  // What today's filter shows and is worth something still shows with no
-  // NeverSink file underneath, with real prices and with none at all.
-  it.each(['real', 'none'] as Prices[])('never hides a valuable item today\'s filter shows (%s prices)', kind => {
-    // Per slot (Guy's F1) hides a big unique our prices call cheap (today
-    // only Small or Normal) when it isn't worth its slots: on purpose.
-    const perSlot = (r: Row) => /^woke->currency\/s[12]$/.test(r.today.rule) && r.ours.rule === 'woke->currency/s0' && /unique/i.test(r.label)
+  // What NeverSink shows and is worth something shows on our own filter too,
+  // with real prices and with none at all.
+  it.each(['real', 'none'] as Prices[])('never hides a valuable item NeverSink shows (%s prices)', kind => {
+    // An unidentified unique counts for what its base drops: one worth it only
+    // from its boss is cheap on the ground, and hides on purpose.
+    const drop = pricesFor('real').loot!
+    const uniques = ECONOMY_GROUPS.find(g => g.unique)!
+    const cheapBase = (r: Row) => {
+      const base = /\(unique ([^,)]+)/i.exec(r.label)?.[1]
+      return base != null && r.ours.rule === 'woke->currency/s0' && (drop(uniques, base)?.chaos ?? 0) < VALUABLE
+    }
     // Cluster jewels start By price (Guy 2026-11-30): white bases our cluster
     // rows price under the line (ilvl 68-83 Large 9-12 passives, Small under
     // 75; PR 1112's 84 breakpoint) hide, where NeverSink's clustereco t2 shows
@@ -206,13 +203,18 @@ describe('our own filter against NeverSink Very strict', () => {
     // Very strict isn't for the campaign; only 5- and 6-links still show
     // there, movement speed boots and 4-links through Strict). On purpose.
     const lvPast = (r: Row) => r.ours.rule === 'woke->levelling/s0' && r.area < 68
-    const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.today.shown && !r.ours.shown && !perSlot(r) && !clusterLine(r) && !guyHides(r) && !lvPast(r)).map(show)
+    // Rares, flasks and tinctures go by the Equipment tab's score, not by what
+    // NeverSink gives a sound (filter-weights.test.ts holds what it hides).
+    const scored = (r: Row) => r.ours.rule.startsWith('woke->weights/')
+    // Unpriced on day 1, and worth nothing by our own table.
+    const shard = (r: Row) => /Ancient Shard/.test(r.label) && r.ours.rule === 'woke->currency/s0'
+    const lost = [...rows[kind], ...ruleRows[kind]].filter(r => valuable(r) && r.ns.shown && !r.ours.shown && !cheapBase(r) && !scored(r) && !shard(r) && !clusterLine(r) && !guyHides(r) && !lvPast(r)).map(show)
     expect(lost).toEqual([])
   })
 
   // The Loot tab's map floor hides plain maps only (reviewer, 2026-11-28).
   it('keeps unique and blighted maps under the map floor', () => {
-    const doc = ours('real', true, true, 12)
+    const doc = ours('real', 12)
     const map = (f: Partial<ProofItem['facts']>) => matchItem(doc, facts({ itemClass: 'Maps', baseType: 'Map (Tier 5)', mapTier: 5, width: 1, height: 1, ...f })).visibility
     expect(map({ rarity: 'Normal' })).toBe('Hide')
     expect(map({ rarity: 'Unique', identified: false })).toBe('Show')
@@ -237,7 +239,7 @@ describe('our own filter against NeverSink Very strict', () => {
     p.currency.catMode = { ...p.currency.catMode, jewabyss: 'auto', jewplain: 'auto', jewclus: 'auto' }
     // Guy's ruler: Small and Normal turned off.
     p.currency.offBy = { all: [1, 2] }
-    const doc = composeFilter(neverSink(LEVEL), { presets: normalizePresets(p), rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, moves: [], safetyNet: { on: true, minChaos: 20 }, prices: pricesFor('real'), dustList: null, heldBack: () => false, stackHeld: () => false, gems: null, own: ownTables.value, ids, ownBase: true } as ComposeInput).doc
+    const doc = composeFilter(neverSink(LEVEL), { presets: normalizePresets(p), rules: [], edits: [], buildRules: { ...DEFAULT_BUILD_RULES }, build: null, safetyNet: { on: true, minChaos: 20 }, prices: pricesFor('real'), dustList: null, heldBack: () => false, stackHeld: () => false, gems: null, own: ownTables.value, ids } as ComposeInput).doc
     const at = (f: Partial<ProofItem['facts']>) => matchItem(doc, facts({ areaLevel: 83, width: 1, height: 1, ...f })).visibility
     const eye = { itemClass: 'Abyss Jewels', baseType: 'Searching Eye Jewel', rarity: 'Rare' as const, identified: false, itemLevel: 85 }
     expect(at({ ...eye, fractured: true })).toBe('Show')

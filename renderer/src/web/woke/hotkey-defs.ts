@@ -12,7 +12,6 @@ import { CHALLENGES_TYPE, hotkeyTarget as challengesHotkeyTarget } from './chall
 import type { ChallengesWidget } from './challenges/widget'
 import { MAP_MODS_TYPE, MAP_MODS_TARGET, mapModsPasteText } from './map-mods/widget'
 import type { MapModsWidget } from './map-mods/widget'
-import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './essence-scan/widget'
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from './runeshape/widget'
@@ -74,11 +73,7 @@ const buildTable = (): Record<string, ToolHotkeys> => ({
       label: 'Paste the map regex',
       when: w => !!mapModsPasteText(w, isPoe2Data()),
       action: w => ({ type: 'stash-search', text: mapModsPasteText(w, isPoe2Data()) })
-    },
-    // Map scan runs in the first Map mods window only (scan-session.ts). PoE 2
-    // has no map scan (no screen reading there), so its keys stay free.
-    { prop: 'scanHotkey', label: 'Map scan on / off', games: ['poe1'], firstOnly: true, scan: true, keepModKeys: true, action: w => event(scanHotkeyTarget(w.wmId)), command: 'Map scan on or off' },
-    { prop: 'scanRollHotkey', label: 'Map scan: rolling mode', games: ['poe1'], firstOnly: true, scan: true, keepModKeys: true, action: w => event(rollHotkeyTarget(w.wmId)), command: 'Map scan: rolling mode on or off' }
+    }
   ]),
   [SESSION_STORY_TYPE]: toolHotkeys<SessionStoryWidget>('farming', [
     { prop: 'chipKey', label: 'Sessions: close the map chip', when: w => w.chipPlace !== 'off', freeUnlessWhen: true, keepModKeys: true, action: () => event(CHIP_CLOSE_TARGET) }

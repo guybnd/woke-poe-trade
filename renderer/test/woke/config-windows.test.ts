@@ -170,9 +170,9 @@ describe('what has to run when a config comes in', () => {
     const { default: comp } = await import('@/web/woke/loot-filter/WidgetLootFilter.vue')
     const config = placed('woke-loot-filter', initLootFilterWidget)
     mount(comp, { config })
-    takeIn(c => { delete c.widgets[0].neversink; delete c.widgets[0].priceTiers })
+    takeIn(c => { delete c.widgets[0].neversink; delete c.widgets[0].safetyNet })
     expect(config.neversink.level).toBeTypeOf('number')
-    expect(config.priceTiers.moves).toEqual([])
+    expect(config.safetyNet.minChaos).toBe(20)
   })
 
   it("Setup (both games): the log shown follows another window's pick, and nothing is saved back", async () => {

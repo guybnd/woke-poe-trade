@@ -4,10 +4,7 @@
 // button's left cap looked cut off. testing/main/button-art.test.ts checks the
 // art itself; this spec shows the buttons in the Loot filter editor, with a
 // close-up of each, for the before/after.
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, tempDir } from './harness'
 import type { Page } from '@playwright/test'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -46,9 +43,8 @@ async function closeUps (page: Page, game: string) {
 
 test('PoE 1 framed buttons: the whole frame at both ends', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/5-UBER-STRICT.filter.gz'))))
   await overlay.page.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 5), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   await overlay.page.getByRole('tab', { name: /^Loot/ }).click()
   await expect(overlay.page.locator('[data-currency-cat]').first()).toBeVisible({ timeout: 20_000 })

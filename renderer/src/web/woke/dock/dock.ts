@@ -101,7 +101,7 @@ export interface DockEntry {
 // Fixed order, so icons don't jump around as they come and go.
 export const DOCK_ORDER = [
   'toolkit', 'whats-new', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'death-recap', 'session-story',
-  'map-scan', 'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
+  'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
   // Last, where they sat before they were listed: an icon missing here can't
   // be brought back once dismissed (dismissedIcons, Settings › Icon row).
   'pob-builds', 'net-worth'
@@ -127,7 +127,6 @@ export const DOCK_NAMES: Record<string, string> = {
   'drop-counter': 'Drop counter',
   'stacked-decks': 'Stacked decks',
   'boss-runs': 'Boss runs',
-  'map-scan': 'Map scan',
   'essence-scan': 'Essence scan',
   'runeshape-scan': 'Expedition Solver',
   'trade-live': 'Live search',

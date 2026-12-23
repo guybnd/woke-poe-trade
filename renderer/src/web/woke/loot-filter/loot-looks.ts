@@ -131,16 +131,12 @@ const GOLD_TEXT: Rgb[] = [[170, 140, 70], [215, 180, 90], [245, 205, 105], [255,
 export const GOLD_SOUND = '14'
 const GOLD_VOLUME: Array<number | null> = [null, null, null, 200, 300]
 // Special maps from Normal to Big (Guy 2026-11-28, "too similar to a normal
-// T16"; picked A and "a style picker in the maps category"): MAP_STYLES,
-// one for every map kind. Plain maps stay black on white with a grey edge
+// T16"; picked A), one style for every map kind: Plain maps stay black on white with a grey edge
 // (map-floor.ts), so a coloured card or edge says "special". Size, sound and
 // beam make the step louder.
-export const MAP_STYLES = [
-  { id: 'tint', name: 'Tinted card', desc: 'Black on the kind’s colour: pale on Normal and Decent, full with a white edge on Big' },
-  { id: 'dark', name: 'Dark card', desc: 'The kind’s colour on a dark card of the same hue, white text on Big' },
-  { id: 'edge', name: 'White card', desc: 'Black on white, the kind’s colour only on the edge' }
-] as const
-export type MapStyle = typeof MAP_STYLES[number]['id']
+// tint, black on the kind's colour. 'dark' and 'edge' (black on white) come
+// from settings saved when the section had a style menu.
+type MapStyle = NonNullable<CurrencySettings['mapLook']>
 const lum = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255
 // Black text, or white on a dark colour you picked for the section.
 const ink = (bg: number[]) => lum(bg) < 0.4 ? [255, 255, 255] : [0, 0, 0]
@@ -333,7 +329,7 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
   }
   // Chase uniques (Guy 2026-11-28: "the T0 unique container", "needs a
   // special look for itself"): one look below Tink whatever the price, picked
-  // from CHASE_LOOKS on the section's header, with its own sound. Your own
+  // from CHASE_LOOKS, with its own sound. Your own
   // colour and icon for the section win.
   // 6-linked uniques (Guy 2026-11-28: "a unique look to not bait into
   // tink"): one look below Tink whatever the price, SIXLINK_LOOK (brown on
@@ -379,6 +375,17 @@ export function currencyLook (step: CStep, cat: string, c: Pick<CurrencySettings
     if (sec.icon === null) out.icon = null
   }
   return out
+}
+
+// What the style editor shows for a section: its Normal look, with the
+// section's own colour and map icon, which the Normal label may not show.
+export function sectionLook (cat: string, c: Parameters<typeof currencyFullLook>[2], drawn: StylePatch): StylePatch {
+  const own = catColour(cat, c)
+  return {
+    ...drawn,
+    text: [...own.rgb, 255],
+    icon: c.cats[cat]?.icon === null ? null : { size: 1, color: own.color, shape: own.shape }
+  }
 }
 
 // Faint's look (Guy's X1): the category colour at 40% opacity, small text,

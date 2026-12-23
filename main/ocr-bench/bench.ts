@@ -65,7 +65,7 @@ function areaMods (statsFile: string): string[] {
   return [...out].sort((a, b) => a.localeCompare(b))
 }
 
-// Same crop the app sends the worker (MAP_SCAN.cropHalfWidth).
+// Same crop the app sends the worker (cropHalfWidth in woke/map-scan.ts).
 function cropStrip (img: Bgra, cx: number, refH: number, halfFrac = 0.6) {
   const half = Math.round(refH * halfFrac)
   const x0 = Math.max(0, cx - half)

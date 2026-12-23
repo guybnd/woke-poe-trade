@@ -4,7 +4,7 @@
        line follows Strictness; the chart draws every cell as its label. -->
   <div :class="$style.wrap" class="w-scroll" :data-equip-flasks="set">
     <div :class="$style.top">
-      <WToggle v-model="w.on" :title="w.on ? 'Score endgame rares, flasks and tinctures' : 'Off: NeverSink decides'" aria-label="Score endgame rares, flasks and tinctures" />
+      <WToggle v-model="w.on" :title="w.on ? 'Score endgame rares, flasks and tinctures' : 'Off: the filter\'s plain rules decide'" aria-label="Score endgame rares, flasks and tinctures" />
       <WInfo :text="INFO" />
       <span :class="$style.strict" data-flask-line>
         <StrictnessSlider :store="store" :config="config" />

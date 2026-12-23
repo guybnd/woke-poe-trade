@@ -68,14 +68,12 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null, net2 },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null, net2 },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own: poe2.own,
-    ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES),
     ...more
@@ -87,7 +85,7 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
 // The same on a league's first day: nothing has a price.
 export function poe2Unpriced (level: string): FilterDoc {
   const l = lookups2({ exalt: 1, item: () => null, unique: () => null, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
-  return poe2Composed(level, undefined, null, null, { prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null, net2: null } }).doc
+  return poe2Composed(level, undefined, null, null, { prices: { lookup: l.lookup, loot: l.loot, safety: null, net2: null } }).doc
 }
 
 // An item copied in PoE 2 ("Item Class: Boots" ...), as the matcher reads it.

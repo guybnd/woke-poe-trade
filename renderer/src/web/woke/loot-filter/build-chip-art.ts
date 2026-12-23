@@ -9,7 +9,7 @@ export type WeaponGroup = 'one' | 'two' | 'ranged'
 // the rest is tilted onto the diagonal so a 1x3 sword fills the chip's icon.
 export interface ChipArt { art: string, short: string, group?: WeaponGroup, flat?: true }
 
-export const WEAPON_GROUPS: ReadonlyArray<{ key: WeaponGroup, label: string }> = [
+const WEAPON_GROUPS: ReadonlyArray<{ key: WeaponGroup, label: string }> = [
   { key: 'one', label: 'One hand' },
   { key: 'two', label: 'Two hand' },
   { key: 'ranged', label: 'Ranged' }

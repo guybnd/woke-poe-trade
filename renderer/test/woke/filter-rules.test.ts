@@ -132,12 +132,10 @@ describe('presets', () => {
     weights: defaultWeights(),
     currency: defaultCurrency()
   }
-  const lookup = () => ({ chaos: 1, thin: false }) as never
-  const breakdown = () => [{ name: 'x', chaos: 1, thin: false }]
 
   function composed (level: typeof LEVELS[number], p: Presets): FilterDoc {
     const doc = parseFilter(neverSink(level))
-    insertBuildBlocks(doc, presetBlocks(doc, p, lookup, ['Iron Hat', "Assassin's Garb"], { breakdown, build: { uniqueBases: [], weaponClasses: ['Wands'] } }))
+    insertBuildBlocks(doc, presetBlocks(p, ['Iron Hat', "Assassin's Garb"], ['Wands']))
     applyPresetChanges(doc, p)
     return doc
   }
@@ -151,32 +149,8 @@ describe('presets', () => {
     expect(parseFilter(serializeFilter(out)).blocks.map(b => b.actions)).toEqual(out.blocks.map(b => b.actions))
   })
 
-  it.each(LEVELS)('the second batch does what it says at %s', (level) => {
+  it.each(LEVELS)('drop sound volume reaches every rule at %s', (level) => {
     const out = composed(level, all)
-    // A tier 5 map in a tier 16 zone hides; in a tier 1 zone it is progress.
-    const map = ring({ itemClass: 'Maps', baseType: 'Strand Map', rarity: 'Normal', mapTier: 5, areaLevel: 83 })
-    expect(matchItem(out, map).visibility).toBe('Hide')
-    // ...as NeverSink itself has them (the strictest levels hide even those).
-    const plain = parseFilter(neverSink(level))
-    for (const keep of [{ ...map, areaLevel: 68 }, { ...map, rarity: 'Unique' as const }]) {
-      expect(matchItem(out, keep).visibility).toBe(matchItem(plain, keep).visibility)
-    }
-    // White gear and R-G-B items in maps.
-    const gloves = ring({ itemClass: 'Gloves', baseType: 'Iron Gauntlets', rarity: 'Normal', itemLevel: 75, areaLevel: 75, socketGroups: ['RGB'], width: 2, height: 2 })
-    expect(matchItem(out, gloves).visibility).toBe('Hide')
-    // 20% quality gem while levelling.
-    const gem = ring({ itemClass: 'Skill Gems', baseType: 'Fireball', rarity: 'Normal', quality: 20, gemLevel: 1, areaLevel: 40, itemLevel: 40 })
-    expect(matchItem(out, gem).final?.block.tier).toBe('vendorgems')
-    // What NeverSink ranks higher keeps its rule.
-    const same = (f: ItemFacts) => expect(matchItem(out, f).visibility).toBe(matchItem(plain, f).visibility)
-    same(ring({ itemClass: 'Rings', baseType: 'Vermillion Ring', rarity: 'Normal', itemLevel: 84, areaLevel: 84 }))
-    same(ring({ itemClass: 'Rings', baseType: 'Amethyst Ring', rarity: 'Normal', itemLevel: 84, areaLevel: 84 }))
-    same({ ...map, influences: ['Shaper'] })
-    same(ring({ itemClass: 'Utility Flasks', baseType: 'Quicksilver Flask', rarity: 'Magic', quality: 20, itemLevel: 84, areaLevel: 75 }))
-    for (const g of [{ gemLevel: 21, quality: 20, corrupted: true }, { gemLevel: 1, quality: 23 }]) {
-      const f = ring({ itemClass: 'Skill Gems', baseType: 'Fireball', rarity: 'Normal', areaLevel: 70, itemLevel: 70, ...g })
-      expect(matchItem(out, f).final?.block.tier).toBe(matchItem(plain, f).final?.block.tier)
-    }
     // Every sound is at 60% or less.
     for (const b of out.blocks) {
       if (b.disabled) continue
@@ -199,16 +173,6 @@ describe('presets', () => {
     expect(matchItem(out, armour).final?.block.tier).toBe('sixsockets')
     expect(matchItem(out, { ...armour, socketGroups: ['RGBRG'] }).final?.block.tier).not.toBe('sixsockets')
     expect(matchItem(out, { ...armour, rarity: 'Unique' }).final?.block.tier).not.toBe('sixsockets')
-  })
-
-  it('cheap currency hides in maps, never in the campaign', () => {
-    const out = composed('1-REGULAR', { ...defaultPresets(), cheapCurrency: { on: true, chaos: 5 } })
-    const cheap = out.blocks.find(b => b.tier === 'cheapcurrency')
-    expect(cheap).toBeDefined()
-    const base = cheap!.conditions.find(c => c.key === 'BaseType')!.values[0]
-    const f = { name: 'x', itemClass: 'Stackable Currency', baseType: base, stackSize: 1, influences: [], explicitModNames: [] } as ItemFacts
-    expect(matchItem(out, { ...f, areaLevel: 83 }).final?.block.tier).toBe('cheapcurrency')
-    expect(matchItem(out, { ...f, areaLevel: 40 }).final?.block.tier).not.toBe('cheapcurrency')
   })
 
   it('bigger labels reach every shown item, and hidden ones stay small', () => {
@@ -238,8 +202,8 @@ describe('presets', () => {
   it('off, they change nothing', () => {
     const source = neverSink('1-REGULAR')
     const doc = parseFilter(source)
-    insertBuildBlocks(doc, presetBlocks(doc, defaultPresets(), lookup))
-    expect(applyPresetChanges(doc, defaultPresets())).toBe(0)
+    insertBuildBlocks(doc, presetBlocks(defaultPresets()))
+    applyPresetChanges(doc, defaultPresets())
     expect(serializeFilter(doc)).toBe(source)
   })
 
@@ -303,8 +267,7 @@ describe('share codes', () => {
       { id: 5, kind: 'item', type: 'currency', tier: 't1exalted', base: 'Divine Orb', visibility: 'Show', patch: {}, pin: true }
     ] as FilterEdit[],
     rules: [rule({ conditions: [newCondition('Rarity')] })],
-    presets: defaultPresets(),
-    locks: ['currency|Chaos Orb']
+    presets: defaultPresets()
   }
 
   it('come back as they went in, and apply', async () => {
@@ -323,6 +286,12 @@ describe('share codes', () => {
     await expect(decodeChanges('WOKEF1.@@@')).rejects.toThrow(/isn't a loot filter changes code/)
     await expect(decodeChanges(`WOKEF0.${btoa('not json')}`)).rejects.toThrow(/damaged/)
     await expect(decodeChanges(`WOKEF0.${btoa('{"v":3}')}`)).rejects.toThrow(/newer version/)
+  })
+
+  // Codes from before price moves went also held the items you had locked.
+  it('an old code with locked items reads the same, without them', async () => {
+    const old = `WOKEF0.${btoa(JSON.stringify({ v: 1, ...changes, locks: ['currency|Chaos Orb'] }))}`
+    expect(await decodeChanges(old)).toEqual(changes)
   })
 
   async function coded (edits: unknown[]) {

@@ -2,6 +2,8 @@
 // own PoE 2 filter, with PoE 2's pages and prices in exalts, and the same
 // Alt+F card, which drags by its title bar and opens where you left it. PoE 1
 // keeps its own settings (renderer/test/woke/poe2/loot-filter-port.test.ts).
+import fs from 'fs'
+import path from 'path'
 import { test, expect } from './harness'
 import { openEditor } from './loot-filter-kit'
 import { ANNUL, DIVINE, poe2League, routePoe2 } from './poe2-world'
@@ -138,6 +140,8 @@ test('PoE 2 editor: PoE 1\'s Loot tab with PoE 2\'s pages, sections and exalt pr
 })
 
 test('PoE 2 editor: opening the Loot tab for the first time puts nothing in History', async ({ overlay, fakeApp }) => {
+  // Another test's changes on the same fake app are in its saved list.
+  fs.rmSync(path.join(fakeApp.opts.userData, 'woke-docs'), { recursive: true, force: true })
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ ...widget(), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
@@ -146,8 +150,7 @@ test('PoE 2 editor: opening the Loot tab for the first time puts nothing in Hist
   await expect(page.locator('[data-currency-cat="orbs2"]')).toBeVisible({ timeout: 20_000 })
   await page.waitForTimeout(1000)
   await page.getByRole('tab', { name: /^History/ }).click()
-  await expect(page.locator('[data-filter-history]')).toBeVisible()
-  await expect(page.locator('[data-history-row]', { hasText: /rcmig|By price estimate/ })).toHaveCount(0)
+  await expect(page.locator('[data-filter-steps]')).toContainText('Nothing to undo')
   await overlay.snap('poe2 history')
 })
 
@@ -158,7 +161,7 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   const page = overlay.page
   await overlay.copyItem(DIVINE, 'Alt + F')
-  const card = page.locator('[data-currency-card="Divine Orb"]')
+  const card = page.locator('[data-altf-card="Divine Orb"]')
   await expect(card).toBeVisible({ timeout: 30_000 })
   const panel = page.locator('[data-w-panel]').filter({ has: card }).first()
   const head = panel.locator('[data-widget-drag]').first()
@@ -177,7 +180,7 @@ test('Alt+F card drags by its title bar and opens where you left it, in PoE 2', 
   // dropped it, not beside the stash or inventory.
   fakeApp.focusGame(true)
   await overlay.copyItem(ANNUL, 'Alt + F')
-  const next = page.locator('[data-currency-card="Orb of Annulment"]')
+  const next = page.locator('[data-altf-card="Orb of Annulment"]')
   await expect(next).toBeVisible({ timeout: 30_000 })
   const again = page.locator('[data-w-panel]').filter({ has: next }).first()
   await expect.poll(async () => Math.abs((await again.boundingBox())!.x - moved.x)).toBeLessThan(4)

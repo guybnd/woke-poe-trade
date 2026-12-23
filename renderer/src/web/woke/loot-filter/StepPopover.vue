@@ -13,14 +13,14 @@
         </span>
         <b :class="$style.name">{{ pfx }}{{ name }}</b>
         <span v-if="custom" :class="$style.custom" :title="`${builtInText}. The look is ${name}'s for every section`" data-step-custom>Custom</span>
-        <button v-if="bias != null" type="button" :class="[$style.chip, { [$style.gold]: bias !== 100, [$style.openChip]: menu === 'bias' }]" :aria-expanded="menu === 'bias'"
-          :title="`Price bias for every item in ${ownCatName}: ${bias}%`" data-step-bias @click="flip('bias')"><i class="fas fa-arrows-alt-h" aria-hidden="true" /> Price bias <b>{{ bias }}%</b></button>
+        <button v-if="bias != null" type="button" :class="[$style.chip, { [$style.gold]: bias !== 100, [$style.openChip]: biasOpen }]" :aria-expanded="biasOpen"
+          :title="`Price bias for every item in ${ownCatName}: ${bias}%`" data-step-bias @click="biasOpen = !biasOpen"><i class="fas fa-arrows-alt-h" aria-hidden="true" /> Price bias <b>{{ bias }}%</b></button>
         <span class="flex-1" />
         <button v-if="s !== 0" type="button" class="w-icon-btn" :disabled="!custom" :title="custom ? `${name} back to built-in, every section: ${builtInText.replace(/^Built-in: /, '')}` : 'Same as built-in'" aria-label="Back to built-in" data-step-back @click="emit('look', null)"><i class="fas fa-undo" aria-hidden="true" /></button>
         <button type="button" class="w-icon-btn" :class="$style.x" title="Close (Esc)" aria-label="Close" data-step-close @click="emit('close')"><i class="fas fa-times" aria-hidden="true" /></button>
       </div>
 
-      <div v-if="menu === 'bias' && bias != null" :class="$style.menu">
+      <div v-if="biasOpen && bias != null" :class="$style.menu">
         <BiasSlider :model-value="bias" :label="`${ownCatName} price bias`" @update:model-value="n => emit('bias', n)" />
       </div>
 
@@ -33,83 +33,14 @@
       </div>
 
       <template v-else>
-        <div :class="$style.chips">
-          <label v-if="price != null" :class="[$style.chip, $style.from]" :title="`${name} starts at this many ${({ c: 'chaos', ex: 'exalts', div: 'divines', gold: 'gold' })[unit]} (the ruler's handle)`">From
+        <div v-if="price != null" :class="$style.chips">
+          <label :class="[$style.chip, $style.from]" :title="`${name} starts at this many ${({ c: 'chaos', ex: 'exalts', div: 'divines', gold: 'gold' })[unit]} (the ruler's handle)`">From
             <ClickNum :value="round(price)" :min="unit !== 'gold' ? 0.0001 : 1" :step="unit !== 'gold' ? 'any' : 1" :unit="unit" :label="`${pfx}${name} from`" :class="{ [$style.numMoved]: priceMoved }" data-step-from @set="n => emit('price', n)" />
             <s v-if="priceMoved && builtIn != null" :class="$style.was" :title="`${builtInName}: ${round(builtIn)}${unit}. Click to go back`" role="button" tabindex="0" data-step-from-was
               @click.prevent="emit('price', builtIn!)" @keydown.enter.prevent="emit('price', builtIn!)">{{ round(builtIn) }}</s>
           </label>
-          <label :class="$style.chip" :title="`Text size on the ground. Size, sound, beam and map icon are ${name}'s for every section`">
-            <i class="fas fa-text-height" aria-hidden="true" /> Size
-            <input type="range" min="18" max="45" :value="look.fontSize ?? DEFAULT_FONT" :class="$style.range" :aria-label="`${name} size`" data-step-size
-              @change="emit('look', { fontSize: Number(($event.target as HTMLInputElement).value) })">
-            <b>{{ look.fontSize ?? DEFAULT_FONT }}</b>
-          </label>
-          <span v-if="!gold" :class="[$style.chip, $style.part, { [$style.off]: !look.sound, [$style.openChip]: menu === 'sound' }]">
-            <button type="button" role="switch" :class="[$style.sw, { [$style.swOn]: !!look.sound }]" :aria-checked="!!look.sound" :aria-label="`${name} sound`" data-step-sound-on @click="switchPart('sound')"><i /></button>
-            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'sound'" aria-label="Sound" data-step-sound @click="flip('sound')"><i class="fas fa-volume-up" aria-hidden="true" /> Sound <b>{{ look.sound ? soundLabel(look.sound.id) : 'none' }}</b><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
-          </span>
-          <span :class="[$style.chip, $style.part, { [$style.off]: !look.effect, [$style.openChip]: menu === 'beam' }]">
-            <button type="button" role="switch" :class="[$style.sw, { [$style.swOn]: !!look.effect }]" :aria-checked="!!look.effect" :aria-label="`${name} beam`" data-step-beam-on @click="switchPart('effect')"><i /></button>
-            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'beam'" :title="ownCat && s !== 5 ? undefined : s === 5 ? 'Tink’s beam is always red' : 'Beam colour: each section’s own'" aria-label="Beam" data-step-beam @click="flip('beam')"><i class="fas fa-long-arrow-alt-up" aria-hidden="true" /> Beam <b>{{ look.effect ? `${look.effect.color.toLowerCase()}${look.effect.temp ? ', on drop' : ''}` : 'none' }}</b><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
-          </span>
-          <span :class="[$style.chip, $style.part, { [$style.off]: !look.icon, [$style.openChip]: menu === 'icon' }]">
-            <button type="button" role="switch" :class="[$style.sw, { [$style.swOn]: !!look.icon }]" :aria-checked="!!look.icon" :aria-label="`${name} map icon`" data-step-icon-on @click="switchPart('icon')"><i /></button>
-            <button type="button" :class="$style.partBtn" :aria-expanded="menu === 'icon'" :title="ownCat && s !== 5 ? undefined : s === 5 ? 'Tink’s icon is always red' : 'Icon shape and colour: each section’s own'" aria-label="Map icon" data-step-icon @click="flip('icon')"><i class="fas fa-map-marker-alt" aria-hidden="true" /> Map icon <b>{{ look.icon ? `${SIZE_WORD[look.icon.size] ?? ''}` : 'none' }}</b><span v-if="look.icon" :style="{ color: poeColour(look.icon.color) }">{{ shapeGlyph(look.icon.shape) }}</span><i class="fas fa-caret-down" :class="$style.car" aria-hidden="true" /></button>
-          </span>
         </div>
-
-        <div v-if="menu === 'sound' && !gold" :class="$style.menu" data-step-sound-menu>
-          <div :class="$style.mrow">
-            <select class="w-select" :value="look.sound?.id ?? ''" :class="$style.sel" style="flex: 1; min-width: 0;" aria-label="Alert sound"
-              @change="setSound(($event.target as HTMLSelectElement).value, look.sound?.volume ?? 300)">
-              <option value="">None</option>
-              <optgroup label="NeverSink's sound pack (plays here)">
-                <option v-for="o in NEVERSINK_SOUNDS" :key="o.file" :value="o.file">{{ o.label }}</option>
-              </optgroup>
-              <optgroup label="Game sounds">
-                <option v-for="id in SOUND_IDS" :key="id" :value="id">{{ id }}{{ GAME_SOUND_NAMES[id] ? ` ${GAME_SOUND_NAMES[id]}` : '' }}</option>
-                <option v-for="id in SH_SOUNDS" :key="id" :value="id">{{ id }}</option>
-              </optgroup>
-              <option v-if="look.sound && !known(look.sound.id)" :value="look.sound.id">{{ soundLabel(look.sound.id) }}</option>
-            </select>
-            <button v-if="look.sound" type="button" class="w-icon-btn" :title="canPreview(look.sound.id) ? 'Play' : 'This sound can\'t be played here'" :aria-label="`Play ${soundLabel(look.sound.id)}`" @click="play(look.sound!.id, look.sound!.volume)"><i class="fas fa-play" aria-hidden="true" /></button>
-          </div>
-          <div v-if="look.sound" :class="$style.mrow">
-            <span :class="$style.ml">Volume</span>
-            <input type="range" min="0" max="300" step="10" :value="look.sound.volume" :class="$style.range" style="flex: 1;" aria-label="Volume"
-              @change="setSound(look.sound!.id, Number(($event.target as HTMLInputElement).value))">
-            <b :class="$style.v">{{ look.sound.volume }}</b>
-          </div>
-        </div>
-
-        <div v-if="menu === 'beam'" :class="$style.menu" data-step-beam-menu>
-          <div v-if="ownCat && s !== 5" :class="$style.mrow">
-            <span :class="$style.ml" :title="`${ownCatName}'s map icon and beam colour`">Colour</span>
-            <button v-for="col in POE_COLOURS" :key="col" type="button" :class="[$style.o, $style.dotO, { [$style.sel2]: catLook.color === col }]" :style="{ color: poeColour(col) }" :title="col" :aria-label="`${col} beam`" @click="emit('catIcon', { color: col })">●</button>
-          </div>
-          <div :class="$style.mrow">
-            <WToggle :model-value="!!look.effect?.temp" :disabled="!look.effect" class="text-xs" title="A temporary beam shows for a few seconds when the item drops" @update:model-value="(v: boolean) => emit('look', { effect: { ...(look.effect ?? { color: 'White' }), temp: v } })">Only on drop</WToggle>
-          </div>
-        </div>
-
-        <div v-if="menu === 'icon'" :class="$style.menu" data-step-icon-menu>
-          <template v-if="ownCat && s !== 5">
-            <div :class="$style.mrow">
-              <span :class="$style.ml">Shape</span>
-              <button v-for="sh in ICON_SHAPES" :key="sh" type="button" :class="[$style.o, { [$style.sel2]: catLook.shape === sh }]" :style="{ color: poeColour(catLook.color) }" :title="sh" :aria-label="`${sh} icon`" @click="emit('catIcon', { shape: sh })">{{ shapeGlyph(sh) }}</button>
-            </div>
-            <div :class="$style.mrow">
-              <span :class="$style.ml">Colour</span>
-              <button v-for="col in POE_COLOURS" :key="col" type="button" :class="[$style.o, $style.dotO, { [$style.sel2]: catLook.color === col }]" :style="{ color: poeColour(col) }" :title="col" :aria-label="`${col} icon`" @click="emit('catIcon', { color: col })">●</button>
-            </div>
-          </template>
-          <div :class="$style.mrow">
-            <span :class="$style.ml">Size</span>
-            <button v-for="z in ICON_STEPS" :key="z.v" type="button" :class="[$style.o, { [$style.sel2]: look.icon?.size === z.v }]" :title="`${z.word} map icon`" :aria-label="`${z.word} map icon`" :data-step-icon-size="z.k"
-              @click="emit('look', { icon: { ...(look.icon ?? { color: 'White', shape: 'Circle' }), size: z.v } })">{{ z.k }}</button>
-          </div>
-        </div>
+        <StyleEditor kind="step" :look="look" :base="builtInLook" :preview-text="sampleText" :no-sound="gold" data-step-look @patch="p => emit('look', p)" />
 
         <!-- The same step in other sections of the page. -->
         <div v-if="others.length" :class="$style.samples" data-no-item-tip="label look samples, not item rows">
@@ -123,21 +54,19 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { WToggle, toast } from '../ui'
 import { tipZoom } from '../ui/popup-zoom'
 import BiasSlider from './BiasSlider.vue'
 import LabelPreview from './LabelPreview.vue'
+import StyleEditor from './StyleEditor.vue'
 import ClickNum from './ClickNum.vue'
 import { ALL_CATEGORIES } from './loot-sections'
 import { CSTEP_NAMES, FAINT_UNTIL } from './currency-settings'
-import { catColour, currencyFullLook } from './loot-looks'
+import { currencyFullLook } from './loot-looks'
 import type { CStep, CurrencySettings } from './currency-settings'
 import { DEFAULT_FONT } from './edits'
 import type { StylePatch } from './edits'
-import { ICON_SHAPES, POE_COLOURS, SOUND_IDS, poeColour, shapeGlyph } from './colours'
-import { useActiveFilter } from './active-filter'
 import { closeOnHide } from './close-on-hide'
-import { GAME_SOUND_NAMES, NEVERSINK_SOUNDS, SH_SOUNDS, canPreview, installPackSounds, isPackSound, playSound, soundLabel } from './sounds'
+import { soundLabel } from './sounds'
 
 const props = defineProps<{
   s: CStep
@@ -156,9 +85,8 @@ const props = defineProps<{
   unit: 'c' | 'ex' | 'div' | 'gold'
   on: boolean
   canToggle: boolean
-  // A section's ruler: its price bias and its own icon colours.
+  // A section's ruler: its price bias.
   bias?: number
-  ownCat?: boolean
   ownCatName?: string
   sampleText: string
   others: string[]
@@ -173,7 +101,6 @@ const emit = defineEmits<{
   toggle: []
   bias: [n: number]
   faint: [p: Partial<CurrencySettings['faint']>]
-  catIcon: [p: { shape?: string, color?: string }]
 }>()
 
 const name = computed(() => props.s === 0 ? 'Faint' : CSTEP_NAMES[props.s])
@@ -182,13 +109,10 @@ const look = computed<StylePatch>(() => props.s === 0 ? props.faintLook : curren
 const own = computed(() => props.c.steps[String(props.s)])
 const custom = computed(() => props.s !== 0 && !!own.value && Object.keys(own.value).length > 0)
 const builtInLook = computed(() => currencyFullLook(props.s, props.cat, { ...props.c, steps: {} }))
-const SIZE_WORD: Record<number, string> = { 0: 'L', 1: 'M', 2: 'S' }
-const ICON_STEPS = [{ k: 'S', v: 2, word: 'Small' }, { k: 'M', v: 1, word: 'Medium' }, { k: 'L', v: 0, word: 'Large' }]
 const builtInText = computed(() => {
   const b = builtInLook.value
   return `Built-in: size ${b.fontSize ?? DEFAULT_FONT}, sound ${b.sound ? `${soundLabel(b.sound.id)} ${b.sound.volume}` : 'none'}, beam ${b.effect ? (b.effect.temp ? 'on drop' : 'on') : 'none'}, map icon ${b.icon ? ['Large', 'Medium', 'Small'][b.icon.size] ?? '' : 'none'}`
 })
-const catLook = computed(() => catColour(props.cat, props.c))
 const catArt = (id: string) => ALL_CATEGORIES.find(x => x.id === id)?.art ?? id
 const FAINT_UNTILS = [1, FAINT_UNTIL, 1.55, 1.95, 2.45, 99].map(v => ({ v, label: v >= 99 ? 'always' : `×${v.toFixed(2)}` }))
 
@@ -200,42 +124,7 @@ function round (v: number): number {
 }
 const priceMoved = computed(() => props.price != null && props.builtIn != null && round(props.price) !== round(props.builtIn))
 
-// One small menu at a time under the chips.
-const menu = ref<'sound' | 'beam' | 'icon' | 'bias' | null>(null)
-const flip = (m: NonNullable<typeof menu.value>) => { menu.value = menu.value === m ? null : m; nextTick(place) }
-
-// A part switched off comes back as it was; else as built-in; else a default.
-type Part = 'sound' | 'effect' | 'icon'
-const before: Partial<Pick<StylePatch, Part>> = {}
-watch(() => [look.value.sound, look.value.effect, look.value.icon] as const, ([sound, effect, icon]) => {
-  if (sound) before.sound = sound
-  if (effect) before.effect = effect
-  if (icon) before.icon = icon
-}, { immediate: true })
-const PART_DEFAULTS: Required<Pick<StylePatch, Part>> = { sound: { id: '2', volume: 300 }, effect: { color: 'White', temp: false }, icon: { size: 1, color: 'White', shape: 'Circle' } }
-function switchPart (k: Part) {
-  if (look.value[k]) { emit('look', { [k]: null } as StylePatch); return }
-  const v = before[k] ?? builtInLook.value[k] ?? PART_DEFAULTS[k]
-  if (k === 'sound') setSound((v as NonNullable<StylePatch['sound']>).id, (v as NonNullable<StylePatch['sound']>).volume)
-  else emit('look', { [k]: { ...v } } as StylePatch)
-}
-
-// Sounds, as the full look editor does them.
-const active = useActiveFilter()
-const dir = computed(() => active.value?.config.folder ?? '')
-const known = (id: string) => SOUND_IDS.includes(id) || (SH_SOUNDS as readonly string[]).includes(id) || isPackSound(id)
-async function play (id: string, volume: number) {
-  if (!canPreview(id)) { toast(`${soundLabel(id)} can't be played here`); return }
-  const failed = await playSound(id, volume, dir.value)
-  if (failed) toast(failed)
-}
-function setSound (id: string, volume: number) {
-  emit('look', { sound: id ? { id, volume } : null })
-  if (!id || !canPreview(id)) return
-  play(id, volume)
-  // The game plays pack sounds from the filter folder: put it there now.
-  if (isPackSound(id)) installPackSounds([id], dir.value).catch(() => toast('Couldn\'t copy the sound into your filter folder'))
-}
+const biasOpen = ref(false)
 
 // Placed under its step, as big as the window it's in (popup-zoom.ts); with
 // CSS zoom, left and top are in zoomed units.
@@ -261,7 +150,7 @@ function onDoc (e: Event) {
   emit('close')
 }
 function escape () {
-  if (menu.value) { menu.value = null; nextTick(place); return }
+  if (biasOpen.value) { biasOpen.value = false; return }
   emit('close')
 }
 function onKey (e: KeyboardEvent) {
@@ -334,18 +223,14 @@ watch(() => [props.anchor, props.s], () => {
   display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--w-line); background: #0f0c09; border-radius: var(--w-r-sm);
   padding: 2px 7px; font-size: var(--w-fs-xs); color: var(--w-fg); white-space: nowrap; cursor: pointer;
 }
-button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530); }
+button.chip:hover, .openChip { border-color: var(--w-frame, #6a5530); }
 .chip b { font-weight: 400; color: var(--w-gold-hi, #e6c98a); }
 .gold { border-color: var(--w-gold, #c8a45c); color: var(--w-gold-hi, #e6c98a); }
 .off, .off b { color: var(--w-faint); }
-.part { padding: 0 4px 0 5px; }
-.partBtn { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 2px; color: inherit; font: inherit; cursor: pointer; }
-.car { opacity: .6; }
 .from { cursor: default; }
 .chip .numMoved { color: #ffe196; text-decoration-color: var(--w-gold, #c8a45c); }
 .was { color: var(--w-faint); cursor: pointer; }
 .was:hover { color: var(--w-fg); }
-.range { width: 70px; accent-color: #b5622d; }
 .sel { background: #000; color: var(--w-fg); border: 1px solid var(--w-line); font: inherit; font-size: var(--w-fs-xs); }
 .sw { position: relative; flex: none; width: 22px; height: 12px; padding: 0; border: 1px solid var(--w-line); background: #000; border-radius: 2px; cursor: pointer; }
 .sw i { position: absolute; top: 1px; left: 1px; width: 8px; height: 8px; background: #555; transition: left .1s; }
@@ -353,11 +238,5 @@ button.chip:hover, .part:hover, .openChip { border-color: var(--w-frame, #6a5530
 .swOn i { left: 11px; background: var(--w-gold-hi, #e6c98a); }
 .sw:focus-visible { outline: 1px solid var(--w-gold-hi, #e6c98a); }
 .menu { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #100c08; border: 1px solid var(--w-frame, #b08a4a); border-radius: var(--w-r-sm); }
-.mrow { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.ml { color: var(--w-dim); width: 3.4em; font-size: var(--w-fs-xs); }
-.v { font-weight: 400; color: var(--w-gold-hi, #e6c98a); font-size: var(--w-fs-xs); min-width: 2.2em; text-align: right; }
-.o { min-width: 20px; height: 20px; padding: 0 5px; border: 1px solid var(--w-line); background: none; color: var(--w-fg); font-size: var(--w-fs-xs); cursor: pointer; border-radius: 2px; }
-.dotO { font-size: var(--w-fs-md); line-height: 1; padding: 0 2px; }
-.sel2 { border-color: var(--w-gold, #c8a45c); color: var(--w-gold-hi, #e6c98a); box-shadow: 0 0 0 1px var(--w-gold, #c8a45c) inset; }
 .samples { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 6px; border-top: 1px solid var(--w-line); }
 </style>

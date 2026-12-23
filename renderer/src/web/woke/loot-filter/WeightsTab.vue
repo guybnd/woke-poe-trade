@@ -5,7 +5,7 @@
        opens over the cards from the right edge. -->
   <div :class="$style.wrap" @paste="onPaste">
     <div :class="$style.top">
-      <WToggle v-model="w.on" :title="w.on ? 'Weights decide endgame gear' : 'Off: NeverSink decides'" aria-label="Weights decide endgame gear" />
+      <WToggle v-model="w.on" :title="w.on ? 'Weights decide endgame gear' : 'Off: our own gear rules decide'" aria-label="Weights decide endgame gear" />
       <WInfo :text="infoText" />
       <!-- One Strictness (Guy's A, 2026-11-29): the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
       <span :class="$style.strict" data-gear-strictness data-goto-spot="gear-strictness">
@@ -72,7 +72,7 @@
           </div>
           <div :class="$style.col">
             <div :class="$style.card">
-              <h4 :class="$style.head" title="NeverSink's tier for the base and item level"><WIcon item="Chaos Orb" size="sm" /> Drop tier</h4>
+              <h4 :class="$style.head" title="The game's drop tier for the base and item level"><WIcon item="Chaos Orb" size="sm" /> Drop tier</h4>
               <div :class="$style.tierGrid">
                 <span />
                 <span v-for="n in 5" :key="n" :class="$style.tierHead" :title="n === 1 ? 'No drop tier: the label shows no tier' : `Tier ${n}`">{{ n === 1 ? 'None' : `T${n}` }}</span>
@@ -191,7 +191,7 @@
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>
           <span v-if="shownOther" class="text-xs w-faint">{{ shownOther }}</span>
         </div>
-        <div v-if="!samples.length" class="w-faint text-sm">Load a NeverSink filter to see the test drops.</div>
+        <div v-if="!samples.length" class="w-faint text-sm">Start your loot filter to see the test drops.</div>
         <div :class="$style.list">
           <div v-for="d in previewRows" :key="d.i" v-item-tip="samples[d.i].tip" :data-drop="d.i" :class="[$style.drop, { [$style.ghost]: d.hidden, [$style.focus]: d.i === (pinned ?? focus) }]"
             :style="{ borderLeftColor: d.hidden ? 'transparent' : STEP_CSS[samples[d.i].step] }" @mouseenter="focus = d.i" @click="pinned = pinned === d.i ? null : d.i">
@@ -420,7 +420,7 @@ const shownFit = computed<Partial<Record<WeightKey | 'extra', number>>>(() => {
 const previewOpen = ref(false)
 const GROUND_SIDES = [
   { key: 'weights', icon: 'fas fa-star', tip: 'Weights: how this page shows them' },
-  { key: 'ns', icon: 'fas fa-filter', tip: 'NeverSink now: how the filter shows them without the weights' }
+  { key: 'ns', icon: 'fas fa-filter', tip: 'How the filter shows them without the weights' }
 ] as const
 const side = ref<'weights' | 'ns'>('weights')
 // '' = the item level itself.
@@ -662,7 +662,7 @@ const infoText = computed(() => `Scores white, unidentified magic and unidentifi
 - Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.
 - Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.
 
-${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : (POE2 ? 'Off: our own gear rules decide' : 'Off: NeverSink decides')}. Only this profile; your own rules, build rules and presets still win.`)
+${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : 'Off: our own gear rules decide'}. Only this profile; your own rules, build rules and presets still win.`)
 
 function togglePin (key: WeightKey) {
   const a = w.value.always

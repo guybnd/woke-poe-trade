@@ -1,27 +1,23 @@
 // Every change to your filter settings as a list you can step back and forward
 // through. It watches the settings instead of each button, so nothing that
-// changes them can be missed, and a step keeps only the parts that changed: 200
-// price moves aren't saved again with every font size.
+// changes them can be missed, and a step keeps only the parts that changed: your
+// rules aren't saved again with every font size.
 import type { FilterEdit, StylePatch } from './edits'
 import { DEFAULT_BG, DEFAULT_FONT, DEFAULT_TEXT, describeEdit, isPatch, isValidEdit } from './edits'
 import { ruleLabel } from './parse'
 import type { OwnRule } from './rules'
 import type { Presets } from './presets'
 import { defaultPresets } from './presets'
-import type { PriceMove } from './economy'
-import { tierLabel } from './names'
 
 export interface Settings {
   edits: FilterEdit[]
   rules: OwnRule[]
   presets: Presets
-  moves: PriceMove[]
-  locks: string[]
 }
 
 export type SettingsPart = Partial<Settings>
 
-export interface TimelineStep {
+interface TimelineStep {
   ts: number
   label: string
   before: SettingsPart
@@ -35,14 +31,13 @@ export interface Timeline {
 }
 
 export const TIMELINE_SIZE = 50
-// It's written to its own file after each change and held in memory; steps
-// with many price moves are big (two applies of 100+ moves ~ 30 KB).
+// It's written to its own file after each change and held in memory.
 export const TIMELINE_MAX_CHARS = 500_000
 // Preset changes to the same values this close together are one step: a
 // slider dragged or a number typed in bursts, so Undo takes it all back.
 export const TIMELINE_MERGE_MS = 5000
 
-const KEYS: Array<keyof Settings> = ['edits', 'rules', 'presets', 'moves', 'locks']
+const KEYS: Array<keyof Settings> = ['edits', 'rules', 'presets']
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -105,11 +100,9 @@ export function emptyTimeline (): Timeline {
   return { steps: [], at: 0 }
 }
 
-function goodPart (p: SettingsPart): boolean {
+export function goodPart (p: SettingsPart): boolean {
   return (p.edits === undefined || (Array.isArray(p.edits) && p.edits.every(isValidEdit))) &&
     (p.rules === undefined || (Array.isArray(p.rules) && p.rules.every(r => r && typeof r.id === 'number' && Array.isArray(r.conditions) && isPatch(r.patch)))) &&
-    (p.moves === undefined || (Array.isArray(p.moves) && p.moves.every(m => m && typeof m.type === 'string' && typeof m.base === 'string'))) &&
-    (p.locks === undefined || (Array.isArray(p.locks) && p.locks.every(k => typeof k === 'string'))) &&
     (p.presets === undefined || (Boolean(p.presets) && typeof p.presets === 'object'))
 }
 
@@ -122,9 +115,10 @@ export function normalizeTimeline (t: unknown): Timeline {
   // step can't be skipped, so start over rather than break the filter later.
   if (!all.every(s => goodPart(s.before) && goodPart(s.after))) return emptyTimeline()
   const at = typeof x.at === 'number' ? Math.max(0, Math.min(all.length, Math.round(x.at))) : all.length
-  // Steps that only set the mark, kept by versions before 23 Dec 2026: gone
-  // from the list, and Undo no longer stops on them.
-  const mine = (s: TimelineStep) => !onlyMark(s.before, s.after)
+  // Steps that only set the mark, kept by versions before 23 Dec 2026, and
+  // steps that only moved items by price, from when the editor still did that:
+  // gone from the list, and Undo no longer stops on them.
+  const mine = (s: TimelineStep) => !onlyMark(s.before, s.after) && KEYS.some(k => k in s.before)
   return { steps: all.filter(mine), at: all.slice(0, at).filter(mine).length }
 }
 
@@ -136,7 +130,7 @@ function same3 (s: Settings, part: SettingsPart): boolean {
 // came from is an undo (an Undo note did it), and to what the next step leads to
 // is a redo; anything else is a new step, and steps you'd undone are dropped.
 // Steps never change once made, so each one's size is worked out once (the
-// whole list is ~600 KB of JSON with a few big price applies in it).
+// whole list can be ~500 KB of JSON).
 const sizeOf = new WeakMap<TimelineStep, number>()
 function stepSize (s: TimelineStep): number {
   let n = sizeOf.get(s)
@@ -251,18 +245,7 @@ function listOf<T> (items: T[], say: (x: T) => string, show = 2): string {
   return `${named.join(', ')} and ${items.length - show} more`
 }
 
-// A saved step in words, worked out again from what it changed, so steps saved
-// with the older, vaguer labels read like new ones.
-export function describeSavedStep (step: TimelineStep, lookOf: (type: string, tier: string) => StylePatch = () => ({})): string {
-  const base: Settings = { edits: [], rules: [], presets: defaultPresets(), moves: [], locks: [] }
-  try {
-    return describeStep({ ...base, ...step.before }, { ...base, ...step.after }, lookOf)
-  } catch {
-    return step.label
-  }
-}
-
-// A step in a line, for the Changes tab.
+// A step in a line, for Undo and the list of unsaved changes.
 export function describeStep (before: Settings, after: Settings, lookOf: (type: string, tier: string) => StylePatch = () => ({})): string {
   const parts: string[] = []
   if (!same(before.edits, after.edits)) {
@@ -275,19 +258,6 @@ export function describeStep (before: Settings, after: Settings, lookOf: (type: 
     else if (!changed.length) parts.push(`Took back ${listOf(dropped, describeEdit)}`)
     else if (!dropped.length) parts.push(listOf(changed, e => describeEditStep(prev.get(e.id), e, lookOf)))
     else parts.push(`${listOf(changed, e => describeEditStep(prev.get(e.id), e, lookOf))}; took back ${listOf(dropped, describeEdit)}`)
-  }
-  if (!same(before.moves, after.moves)) {
-    // A move to another tier is still a move, not a put-back.
-    const key = (m: PriceMove) => `${m.type}|${m.base}`
-    const was = new Map(before.moves.map(m => [key(m), m.to]))
-    const has = new Set(after.moves.map(key))
-    const added = after.moves.filter(m => was.get(key(m)) !== m.to)
-    const gone = before.moves.filter(m => !has.has(key(m)))
-    const move = (m: PriceMove) => `${m.base} ${tierLabel(m.from)} → ${tierLabel(m.to)}`
-    if (!after.moves.length) parts.push('Back to NeverSink\'s tiers')
-    else if (added.length) parts.push(`Prices moved ${listOf(added, move)}${gone.length ? `; put back ${listOf(gone, m => m.base)}` : ''}`)
-    else if (gone.length) parts.push(`Prices put back ${listOf(gone, m => m.base)}`)
-    else parts.push('Price moves changed')
   }
   if (!same(before.rules, after.rules)) {
     const names = new Map(before.rules.map(r => [r.id, r]))
@@ -306,16 +276,8 @@ export function describeStep (before: Settings, after: Settings, lookOf: (type: 
     const key = (Object.keys(after.presets) as Array<keyof Presets>).find(k => !same(was(k), after.presets[k]))
     if (key === 'weights') parts.push(after.presets.weights.on ? (was('weights').on ? 'Changed rare weights' : 'Rare weights on') : 'Rare weights off')
     else if (key === 'currency') parts.push(after.presets.currency.on ? (was('currency').on ? (currencyItemStep(before.presets.currency ?? defaultPresets().currency, after.presets.currency) ?? 'Changed currency weights') : 'Currency weights on') : 'Currency weights off')
-    else if (key === 'gear') parts.push(after.presets.gear.on ? (was('gear').on ? 'Changed the Gear table' : 'Gear table on') : 'Gear back to NeverSink')
+    else if (key === 'gear') parts.push(after.presets.gear.on ? (was('gear').on ? 'Changed the Gear table' : 'Gear table on') : 'Gear table off')
     else parts.push(key ? `Preset: ${PRESET_NAMES[key]} ${after.presets[key].on ? (was(key).on ? 'changed' : 'on') : 'off'}` : 'Changed presets')
-  }
-  if (!same(before.locks, after.locks) && !parts.length) {
-    const base = (k: string) => k.slice(k.lastIndexOf('|') + 1)
-    const kept = after.locks.filter(k => !before.locks.includes(k))
-    const freed = before.locks.filter(k => !after.locks.includes(k))
-    parts.push(kept.length
-      ? `Kept ${listOf(kept, base)} where ${kept.length === 1 ? 'it is' : 'they are'}`
-      : `Let prices move ${listOf(freed, base)} again`)
   }
   return parts.join('; ') || 'Changed settings'
 }
@@ -343,7 +305,7 @@ function currencyItemStep (before: CurrencyPart, after: CurrencyPart): string | 
   return `${n}: changed its own settings`
 }
 
-export const PRESET_NAMES: Record<keyof Presets, string> = {
+const PRESET_NAMES: Record<keyof Presets, string> = {
   cheapCurrency: 'hide cheap currency',
   chaosRecipe: 'chaos recipe',
   quiet: 'quiet mode',

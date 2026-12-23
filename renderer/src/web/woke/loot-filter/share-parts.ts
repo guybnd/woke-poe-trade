@@ -1,11 +1,10 @@
-// The parts of a profile a share code can carry, and how to take some parts
-// from one profile's presets into another's. One function serves both ends:
-// sharing some parts is mergeParts(defaults, mine, parts); importing them is
-// mergeParts(mine, theirs, parts). Settings added later follow on their own:
-// an unknown Loot field keyed by section goes with that section's page, any
-// other one with All loot, an unknown preset with Presets.
+// Putting a share code's settings into a profile. A code holds the whole
+// filter; older ones could hold only some parts of it, and those go in without
+// touching the rest: mergeParts(mine, theirs, parts). Settings added later
+// follow on their own: an unknown Loot field keyed by section goes with that
+// section's page, any other one with All loot, an unknown preset with Presets.
 import type { Presets } from './presets'
-import { defaultPresets, normalizePresets } from './presets'
+import { normalizePresets } from './presets'
 import type { CurrencySettings } from './currency-settings'
 import { ALL_CATEGORIES, kindOf } from './loot-sections'
 import { RECIPES } from './loot-recipes'
@@ -14,7 +13,7 @@ import { isPoe2Loot } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
 
 export const SHARE_PARTS = [
-  { key: 'loot', label: 'All loot: ruler, steps, bias' },
+  { key: 'loot', label: 'All loot (ruler, steps, bias)' },
   { key: 'currency', label: 'Currency' },
   { key: 'fragments', label: 'Fragments' },
   { key: 'cards', label: 'Cards' },
@@ -143,8 +142,8 @@ function mergeCurrency (base0: CurrencySettings, from0: CurrencySettings, parts:
   return out as unknown as CurrencySettings
 }
 
-// `base` with the given parts taken from `from`. Edits, own rules and locked
-// tiers ('changes') aren't presets: the caller moves those.
+// `base` with the given parts taken from `from`. Edits and own rules
+// ('changes') aren't presets: the caller moves those.
 export function mergeParts (base: Presets, from: Presets, parts: Iterable<SharePart>, catOf: CatOf, strictness: string | null = null): Presets {
   const set = new Set(parts)
   const b = base as unknown as Record<string, unknown>
@@ -158,37 +157,4 @@ export function mergeParts (base: Presets, from: Presets, parts: Iterable<ShareP
   }
   out.currency = mergeCurrency(base.currency, from.currency, set, catOf, strictness)
   return normalizePresets(out as Partial<Presets>, { restored: true })
-}
-
-// What each page holds that differs from a fresh profile, for the picker's counts.
-export function partCounts (p: Presets, catOf: CatOf, changes = 0): Record<SharePart, number> {
-  const d = defaultPresets()
-  const counts = Object.fromEntries(ALL_PARTS.map(k => [k, 0])) as Record<SharePart, number>
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  const r = p as unknown as Record<string, unknown>
-  const dr = d as unknown as Record<string, unknown>
-  for (const k of Object.keys(r)) {
-    const part = partOfPreset(k)
-    if (part && !same(r[k], dr[k])) counts[part]++
-  }
-  const c = p.currency as unknown as Record<string, unknown>
-  const dc = d.currency as unknown as Record<string, unknown>
-  for (const k of Object.keys(c)) {
-    if (SKIP_FIELDS.has(k) || k === 'divV') continue
-    if (k === 'items') {
-      for (const n of Object.keys(p.currency.items)) counts[partOfKey(catOf(n) ?? '')]++
-      continue
-    }
-    const page = FIELD_PAGE[k as keyof CurrencySettings]
-    if (page || BY_STEP.has(k) || !isRecord(c[k]) || k === 'faint') {
-      if (!same(c[k], dc[k])) counts[page ?? 'loot']++
-      continue
-    }
-    const dk = isRecord(dc[k]) ? dc[k] as Record<string, unknown> : {}
-    for (const [key, v] of Object.entries(c[k] as Record<string, unknown>)) {
-      if (!same(v, dk[key])) counts[partOfKey(key)]++
-    }
-  }
-  counts.changes = changes
-  return counts
 }

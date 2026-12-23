@@ -14,7 +14,7 @@ import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import type { NetList } from '@/web/woke/loot-filter/safety'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { activeGame } from '@/web/woke/game'
-import { ownTables } from '@/web/woke/loot-filter/own-lists'
+import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { DEFAULTS_V, defaultsStamp } from '@/web/woke/loot-filter/defaults-stamp'
 import { WEIGHTS_V, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import { loadGameData } from '../helpers/game-data'
@@ -72,14 +72,6 @@ const P = {
 }
 
 const OUTPUT = 'NeverSink (woke).filter'
-const SOURCE = [
-  'Show # $type->divination $tier->t1',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "House of Mirrors" "The Doctor"',
-  '\tSetFontSize 45',
-  ''
-].join('\n')
-
 let host: FakeHost
 beforeAll(loadGameData)
 beforeEach(() => {
@@ -92,6 +84,7 @@ beforeEach(() => {
   sent.version.value = '1.330.46'
   P.lookup.value = (_, base) => ({ 'House of Mirrors': 1000, 'The Doctor': 900 } as Record<string, number>)[base] != null ? { chaos: 900, thin: false } : null
   P.updatedAt.value = Date.now()
+  P.league.value = null
 })
 afterEach(() => { scopes.splice(0).forEach(s => { s.stop() }) })
 
@@ -113,8 +106,7 @@ const settled = async () => { for (let i = 0; i < 4; i++) { await nextTick(); aw
 // A filter saved once, then the app opened again as after an update: a
 // second store on the same config, as a restart has.
 async function savedThenReopened (stamp: string | undefined, mine: (s: ReturnType<typeof useLootFilter>) => void = () => {}) {
-  host.files.set('NeverSink.filter', SOURCE)
-  const config = widget({ sourceName: 'NeverSink.filter' })
+  const config = widget({ ownBase: true, sourceName: OUTPUT })
   const first = make(() => config)
   await first.listFiles()
   await first.load()
@@ -147,8 +139,7 @@ function cases () {
   })
 
   it('an app update writes the file once by itself, then leaves it', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -171,8 +162,7 @@ function cases () {
   })
 
   it('an app update never writes while you have unsaved changes', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -196,8 +186,7 @@ function cases () {
   // Saved by a release with an older WEIGHTS_V, then opened by this one, which
   // moves the weights on load (normalizeLootFilterWidget).
   async function savedWithOlderWeights () {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     config.presets.weights.on = true
     const first = make(() => config)
     await first.listFiles()
@@ -310,27 +299,28 @@ function cases () {
   })
 
   it('the Reload note names everything one write brought, not only who asked', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    if (!ownTables.value) await loadOwnTables()
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
+    config.presets.currency.on = true
+    P.league.value = 'Keepers'
     const first = make(() => config)
     await first.listFiles()
     await first.load()
     await first.save()
     await settled()
-    // Restarted after an update, with cluster prices that moved meanwhile.
+    // Restarted after an update, with prices that moved meanwhile.
     config.savedDefaultsSig = 'older-version'
-    config.savedClusterSig = 'older-cluster-prices'
+    config.savedLootSig = 'older-prices'
     const store = make(() => config)
     await store.listFiles()
     await store.load()
     await settled()
     expect(store.netWaitsForReload.value).toBe(true)
-    expect([...store.autoWhy.value].sort()).toEqual(['cluster', 'update'])
+    expect([...store.autoWhy.value].sort()).toEqual(['prices', 'update'])
   })
 
   it('the update note\'s Save + reload writes your changes and the update together', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -352,8 +342,7 @@ function cases () {
   })
 
   it('no update note without an update, or without changes of yours', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -367,8 +356,7 @@ function cases () {
   })
 
   it('waits while you have unsaved changes', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -385,8 +373,7 @@ function cases () {
   })
 
   it('writes once you undo your unsaved changes', async () => {
-    host.files.set('NeverSink.filter', SOURCE)
-    const config = widget({ sourceName: 'NeverSink.filter' })
+    const config = widget({ ownBase: true, sourceName: OUTPUT })
     const first = make(() => config)
     await first.listFiles()
     await first.load()
@@ -417,8 +404,7 @@ function cases () {
 
 // Up to 1.330.46 PoE 2 left out the boots switch's rule (`noPresetRules`).
 async function savedWithBootsLeftOut (review?: true) {
-  host.files.set('NeverSink.filter', SOURCE)
-  const config = widget({ sourceName: 'NeverSink.filter' })
+  const config = widget({ ownBase: true, sourceName: OUTPUT })
   config.safetyNet.on = false
   config.presets.msBoots.on = true
   sent.noPresetRules = true
