@@ -1,12 +1,11 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- the component's own setup state */
+/* eslint-disable @typescript-eslint/no-explicit-any -- a price context of nothing */
 // A data download landing while Ctrl+Space's lists load or are held: the newer
 // data wins, however late the older file arrives.
 import fs from 'fs'
 import path from 'path'
-import { ref } from 'vue'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
-import { mountSetup, settle, stubPage } from '../helpers/mount-setup'
+import { settle, stubPage } from '../helpers/mount-setup'
 
 const listeners = vi.hoisted(() => new Set<() => void>())
 vi.mock('@/web/woke/app/live-data', async (original) => ({
@@ -106,19 +105,18 @@ describe.each(['poe1', 'poe2'] as const)('%s: an item new in a download', (game)
   beforeAll(async () => {
     Data.useGameData(game)
     await Data.init('en')
+    download() // The app reloads when the game changes.
   }, 60_000)
   afterAll(() => { Data.useLiveData('en', items, stats) })
 
   it('is in Ctrl+Space without a restart', async () => {
-    const WidgetSearch = (await import('@/web/woke/search/WidgetSearch.vue')).default
-    const { state, unmount } = mountSetup(WidgetSearch, { config: { wmId: 1, wmType: 'woke-search', wmWants: 'hide', anchor: { pos: 'cc', x: 50, y: 50 } } }, { wm: { widgets: ref([]), active: ref(false) } })
-    const names = () => state.gameItems().map((i: any) => i.name)
+    const { gameItems } = await import('@/web/woke/search/game-items')
+    const names = () => gameItems().map(i => i.name)
     expect(names()).toContain('Orb of Chance')
     expect(names()).not.toContain('Orb of Chancy')
     // As a patch would add it: the same length, so the file stays in step with its index.
     Data.useLiveData('en', items.replaceAll('Orb of Chance"', 'Orb of Chancy"'), stats)
     download()
     expect(names()).toContain('Orb of Chancy')
-    unmount()
   })
 })
