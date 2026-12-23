@@ -973,7 +973,7 @@ export interface SideSlots { used: number, max: number, open: number }
 // rares three. In PoE 1 a crafted mod's slot counts as open (it can be taken
 // off); PoE 2's crafted mods (an essence's) can't, so there it fills its slot.
 /** The open-affix search row for a side ("1 Empty Prefix"), unticked: searches 1, the item having `open` such slots. */
-export function emptyAffixRow (side: 'prefix' | 'suffix', open: number): StatFilter {
+function emptyAffixRow (side: 'prefix' | 'suffix', open: number): StatFilter {
   const Side = side === 'prefix' ? 'Prefix' : 'Suffix'
   const text = isPoe2Data() ? `1 Empty ${Side}` : `1 Empty or Crafted ${Side}`
   return {

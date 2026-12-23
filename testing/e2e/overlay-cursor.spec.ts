@@ -22,7 +22,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const win = overlay.page.locator('#price-window')
     // A mod line not picked yet, else a picked row (a rare's wanted mods come
     // picked; PoE 2's sample rare has nothing else). Both are clickable.
-    const line = win.locator(':is(.w-poe-line:not(.w-poe-hybrid), .w-poe-row)').first()
+    const line = win.locator(':is(.w-poe-line, .w-poe-row)').first()
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)

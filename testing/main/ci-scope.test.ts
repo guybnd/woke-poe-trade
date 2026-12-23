@@ -97,7 +97,7 @@ describe('a pull request', () => {
   it('price check code runs the price check specs', () => {
     const r = scope(['renderer/src/web/price-check/filters/create-stat-filters.ts'])
     expect(r.e2e).toContain('price-check.spec.ts')
-    expect(r.e2e).toContain('pseudo-split.spec.ts')
+    expect(r.e2e).toContain('price-stat-columns.spec.ts')
     expect(r.e2e).not.toContain('wickerman-dock.spec.ts')
   })
 })

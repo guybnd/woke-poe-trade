@@ -100,15 +100,6 @@ describe('Manifold Ring tier tables', () => {
     expect(chaos.raised).toBeUndefined()
   })
 
-  // Every copy at the tier, raised or not (pseudo-split.test.ts's catalysed belt).
-  it('Min from tier stays the tier as rolled', async () => {
-    const { boundAt } = await import('@/web/woke/price-insight/pseudo-split')
-    const life = rows.find(r => r.sources.length === 1 && r.sources[0].stat.translation.string === '# to maximum Life')!
-    expect(boundAt(life, 100, 114)).toBe(100)
-    const chaos = rows.find(r => r.sources.length === 1 && r.sources[0].stat.translation.string === '#% to Chaos Resistance')!
-    expect(boundAt(chaos, 31, 35)).toBe(31)
-  })
-
   it("a mod the tier list doesn't know still shows the copy's own range", async () => {
     // Tier 6 at 100-114: newer than the data, which has 100-114 as T1.
     const odd = parseItem(RING.replace('"Virile" (Tier: 1)', '"Virile" (Tier: 6)'))
