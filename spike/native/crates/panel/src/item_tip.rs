@@ -359,3 +359,28 @@ pub fn item_tip(data: Arc<GameData>, item: Arc<Value>) -> impl Fn(&mut Window, &
         }
     }
 }
+
+/// A tooltip from words alone, for a row that names an item no listing holds:
+/// `frame` is its picture set ("currency", "unique", ...), each section its
+/// lines with their colours.
+pub fn words_tip(poe2: bool, frame: &'static str, name: String, sections: Vec<Vec<(String, Rgba)>>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    move |window, cx| {
+        let mut look = Look::new(poe2, "NORMAL");
+        let (color, edge) = match frame {
+            "currency" => (CURRENCY, 0xaa9e82),
+            "unique" => (if poe2 { c(0xcf7745) } else { UNIQUE }, 0xaf6025),
+            "gem" => (GEM, 0x1ba29b),
+            _ => (NORMAL, 0xc8c8c8),
+        };
+        (look.frame, look.name, look.edge) = (frame, color, edge);
+        let tip = TipItem { name: name.clone(), ..TipItem::default() };
+        const WIDE: f32 = 420.;
+        let blocks: Vec<Block> = sections.iter().filter(|s| !s.is_empty()).map(|s| {
+            Block::Lines(s.iter().map(|(text, color)| Rc::new(lay(&[span(text.as_str(), LINE_FACE, *color)], LINE_FACE, WIDE, false, window))).collect())
+        }).collect();
+        let head = Head::read(&tip, &look, window);
+        let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+        let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None };
+        cx.new(|_| view).into()
+    }
+}

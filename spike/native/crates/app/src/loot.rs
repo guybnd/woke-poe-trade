@@ -1,0 +1,127 @@
+//! The loot filter's part of the app: its window over the game, prices for it,
+//! and the saved filter kept up with them. Nothing here loads before the
+//! window is first opened, but for a saved filter's rewrite when prices change.
+//!
+//! `woke-app loot <poe1|poe2> [--offline]` opens the editor in a window of its
+//! own, without a game; `--time` keeps it unseen, prints how long and how much
+//! memory opening takes, and ends.
+use crate::paths;
+use futures::StreamExt;
+use futures::channel::mpsc;
+use gpui::*;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use woke_core::{Game, GameData};
+use woke_filter_ui as ui;
+use woke_filter_ui::{Disk, Editor, EditorEvent, Filter};
+use woke_loot::Str;
+use woke_loot::compose::{LeagueStart, league_start};
+use woke_loot::economy::Price;
+use woke_loot::tuning::Game as LootGame;
+use woke_net::prices::book::PriceBook;
+use woke_net::prices::trust::CardChances;
+
+pub fn game_of(g: Game) -> LootGame { if g == Game::Poe2 { LootGame::Poe2 } else { LootGame::Poe1 } }
+
+/// What a filter needs of the price book. Reads a table, so off the window's thread.
+pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, league: &str, started: Option<f64>) -> ui::Market {
+    let mut out = ui::Market { league: league.into(), at: book.updated_at, ..Default::default() };
+    if book.is_empty() { return out }
+    let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
+        let none = CardChances::default();
+        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), vec![], &day1(&paths::data()))
+    };
+    let now = ui::store::now();
+    let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
+    out.start = league_start(game, &LeagueStart { league, started_at: started, now, off_in: None, settled_in: None }, &snap.items)
+        .map(|cap| (cap, ((started.unwrap_or(now) + 3. * 86_400_000. - now) / 86_400_000.).ceil().max(1.) as u32));
+    out.prices = Some(Arc::new(snap));
+    out
+}
+/// Last league's first days, for what has no price yet.
+fn day1(public: &Path) -> Vec<Price> {
+    #[derive(serde::Deserialize)]
+    struct Table { items: Vec<(Str, Str, Str, f64)> }
+    let file = public.join("../src/web/woke/loot-filter/day1-prices.json");
+    woke_loot::ranks::json::<Table>(&file).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
+}
+
+pub fn open(game: Game, data: Option<Arc<GameData>>, market: ui::Market, window: &mut Window, cx: &mut App) -> Entity<Editor> {
+    let filter = Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, market, cx);
+    cx.new(|cx| Editor::new(filter, None, window, cx))
+}
+
+/// Memory this program uses now, in MB.
+fn memory() -> f64 {
+    use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    let mut m = PROCESS_MEMORY_COUNTERS::default();
+    let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    // SAFETY: a plain struct of the size given, for this process.
+    unsafe { let _ = GetProcessMemoryInfo(GetCurrentProcess(), &mut m, size); }
+    m.PagefileUsage as f64 / 1048576.
+}
+
+struct Alone { editor: Entity<Editor>, _events: Subscription }
+impl Render for Alone {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().key_context("Overlay").size_full().on_action(cx.listener(|this, _: &woke_panel::Escape, _, cx| if !this.editor.update(cx, |e, cx| e.back_out(cx)) { cx.quit() })).child(self.editor.clone())
+    }
+}
+
+pub fn run(args: &[String]) {
+    let game = if args.first().is_some_and(|a| a == "poe2") { Game::Poe2 } else { Game::Poe1 };
+    let flag = |f: &str| args.iter().any(|a| a == f);
+    let time = flag("--time");
+    let offline = time || flag("--offline");
+    gpui_platform::application().run(move |cx| {
+        crate::overlay::start(offline, cx);
+        cx.bind_keys([KeyBinding::new("escape", woke_panel::Escape, Some("Overlay"))]);
+        let books = GameData::load(&paths::data(), game).ok().map(Arc::new);
+        let (start, before) = (Instant::now(), memory());
+        let full = size(px(ui::SIZE.0), px(ui::SIZE.1));
+        let opening = cx.open_window(WindowOptions {
+            window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
+            kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
+        }, move |w, cx| cx.new(|cx| {
+            let editor = open(game, books, Default::default(), w, cx);
+            let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
+            Alone { editor, _events: events }
+        }));
+        cx.spawn(async move |cx| {
+            let Ok(win) = opening.await else { return };
+            let Ok(filter) = win.update(cx, |a, _, cx| a.editor.read(cx).filter().clone()) else { return };
+            let win: AnyWindowHandle = win.into();
+            if time {
+                let _ = win.update(cx, |_, w, cx| w.draw(cx).clear(cx));
+                println!("loot: first frame {:.1} ms", ms(start.elapsed()));
+                while !cx.update(|cx| { let f = filter.read(cx); f.built.is_some() || f.error.is_some() }) { cx.background_executor().timer(Duration::from_millis(2)).await }
+                println!("loot: filter built {:.1} ms", ms(start.elapsed()));
+                let t = Instant::now();
+                let _ = win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+                println!("loot: page drawn in {:.1} ms; memory {:.0} MB before, {:.0} MB with it", ms(t.elapsed()), before, memory());
+                return cx.update(|cx| cx.quit());
+            }
+            if offline { return }
+            // Prices in the league a new player starts in, as over the game.
+            let (tell, mut heard) = mpsc::unbounded();
+            let Ok(market) = crate::overlay::market(game == Game::Poe2, move || { let _ = tell.unbounded_send(()); }) else { return };
+            let sources = crate::overlay::sources(&market, || ());
+            let client = market.client.clone();
+            let Ok(list) = cx.background_spawn(async move { client.leagues().wait() }).await else { return };
+            let ids: Vec<String> = list.iter().map(|l| l.id.clone()).collect();
+            let Some(league) = woke_net::trade::leagues::fallback(&ids, None) else { return };
+            let started = list.iter().find(|l| l.id == league).and_then(|l| l.start_at);
+            market.prices.set_league(Some(&league), game == Game::Poe2);
+            market.prices.want();
+            while heard.next().await.is_some() {
+                while heard.try_recv().is_ok() {}
+                let (book, chances, league) = (market.prices.book(), sources.chances.clone(), league.clone());
+                let m = cx.background_spawn(async move { market_of(&book, chances.as_deref(), &league, started) }).await;
+                filter.update(cx, |f, cx| f.set_market(m, cx));
+            }
+        }).detach();
+    });
+}
+fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }

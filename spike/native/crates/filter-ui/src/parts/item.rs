@@ -1,0 +1,46 @@
+//! An item by name: its picture, and the game's tooltip on hover.
+use crate::model::Filter;
+use crate::texts::plain;
+use gpui::{AnyElement, AnyView, App, Entity, SharedString, Window, div, prelude::*, px};
+use woke_loot::cats::Kind;
+use woke_loot::rows::Row;
+use woke_panel::item_tip::words_tip;
+use crate::look::*;
+use woke_ui::widgets::item_picture;
+
+/// The tooltip of a named item, for `.tooltip(...)` on anything that names one.
+/// `frame`: "currency", "unique", "gem" or "normal". `note`: a last line, dim.
+pub fn name_tip(filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, note: Option<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (filter, name) = (filter.clone(), name.into());
+    move |w, cx| {
+        let f = filter.read(cx);
+        let (poe2, texts) = (f.poe2(), f.texts.clone());
+        let mut parts = vec![];
+        if let Some(t) = texts.get(&name) {
+            parts.push(t.stack.map(|n| (format!("Stack Size: {n}"), DIM)).into_iter().collect());
+            parts.push(plain(&t.does).into_iter().map(|l| (l, MAGIC)).collect());
+            parts.push(plain(&t.how).into_iter().map(|l| (l, DIM)).collect());
+        }
+        parts.push(note.iter().map(|n| (n.clone(), FG)).collect());
+        words_tip(poe2, frame, name.to_string(), parts)(w, cx)
+    }
+}
+/// The frame a row's item has in game.
+pub fn frame_of(r: &Row) -> &'static str {
+    match r.cat.kind() { Kind::Uniques => "unique", Kind::Gems => "gem", Kind::Cards | Kind::Maps | Kind::Jewels | Kind::Flasks => "normal", _ => "currency" }
+}
+/// Its price with where that comes from, as the tooltip's last line.
+pub fn price_note(f: &Filter, r: &Row) -> Option<String> {
+    if r.kind == "gold" || r.none || r.chaos <= 0. { return None }
+    let from = if r.own { "Your price" } else if r.est { "A guess" } else { "poe.ninja" };
+    Some(format!("{from}: {}", f.rates().text(r.chaos, Some(&r.name))))
+}
+pub fn picture(filter: &Filter, name: &str, size: f32) -> AnyElement {
+    match filter.icon(name) { Some(i) => item_picture(&i, size), None => div().flex_none().size(px(size)).into_any_element() }
+}
+/// A chip that names an item: picture, name and tooltip.
+pub fn chip(id: impl Into<SharedString>, filter: &Entity<Filter>, name: impl Into<SharedString>, frame: &'static str, cx: &App) -> gpui::Stateful<gpui::Div> {
+    let name = name.into();
+    div().id(id.into()).flex().flex_none().items_center().gap(px(4.)).h(px(22.)).px(px(6.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).num(SM).text_color(FG)
+        .child(picture(filter.read(cx), &name, 16.)).child(name.clone()).tooltip(name_tip(filter, name, frame, None))
+}

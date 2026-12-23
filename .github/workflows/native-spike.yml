@@ -97,6 +97,7 @@ jobs:
           path: spike/native/out/shots*
   # Pictures of the window, drawn off screen.
   draw:
+    if: "!startsWith(github.ref_name, 'native-spike-loot')"
     concurrency:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
@@ -217,3 +218,41 @@ jobs:
           restore-keys: native-loot-
       - run: cargo test --no-fail-fast -p woke-loot
       - run: cargo run --release -p woke-loot --example measure
+  # The loot filter's screens: their tests and pictures.
+  screens:
+    concurrency:
+      group: native-screens-${{ github.ref }}
+      cancel-in-progress: true
+    needs: check
+    if: github.ref_name == 'native-spike' || startsWith(github.ref_name, 'native-spike-loot')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-screens-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-screens-
+      - run: cargo test --no-fail-fast -p woke-filter-ui
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo run -p woke-filter-ui --example pages -- out/draws/loot
+        if: always()
+        env:
+          WOKE_NATIVE_DATA: ../../renderer/public
+          WOKE_NATIVE_ASSETS: out/assets
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loot
+          path: spike/native/out/draws/loot
