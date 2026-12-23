@@ -122,7 +122,7 @@ const session = computed(() => props.config.session)
 const sessionDeck = computed(() => session.value?.deckChaos ?? deckChaos.value)
 const sessionDivine = computed(() => session.value?.divine ?? divine.value)
 // Session | Past sessions (Guy's pick A): past sessions are the list from
-// Session analytics' Stacked decks tab.
+// Sessions' Stacked decks tab.
 const tab = shallowRef<'session' | 'past'>('session')
 const tabOptions = computed(() => [
   { value: 'session', label: 'Session' },

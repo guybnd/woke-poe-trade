@@ -1,5 +1,6 @@
 // Map history's list as drawn: a header for each day (with that day's totals),
-// a line naming the character when it changes, then the maps and stash reads.
+// a line naming the character when it changes, then the maps, stash reads and
+// deaths outside maps.
 import type { HistoryItem } from './income'
 import { formatTimeOfDay } from '../ui/format'
 
@@ -64,7 +65,7 @@ export function withDays (items: readonly HistoryItem[], shown: number, skipped:
       day.reads++
       if (day.rate == null && it.read.rate) day.rate = it.read.rate
       day.div = day.div != null && it.read.rate ? day.div + it.read.chaos / it.read.rate : null
-    } else if (!skipped(it.map.name)) {
+    } else if (it.kind === 'map' && !skipped(it.map.name)) {
       day.maps++
       if (it.map.mapMs > QUICK_MS) {
         const t = timed.get(at) ?? { ms: 0, n: 0 }

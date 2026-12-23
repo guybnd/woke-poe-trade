@@ -11,7 +11,7 @@ const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.resolve(__dirname, '
 const ids = Object.keys(AREAS.file.areas)
 
 describe('PoE 2 maps', () => {
-  it('Death recap reads every area of the table as the shared rules do', () => {
+  it('Deaths: reads every area of the table as the shared rules do', () => {
     const shared = poe2AreaRules(AREAS)
     const death = deathRules(AREAS)
     expect(ids.length).toBeGreaterThan(300)

@@ -69,7 +69,16 @@ export function parsePins (raw: string | null): Pin[] {
   const seen = new Set<string>()
   for (const p of list) {
     if (!p || typeof p !== 'object') continue
-    const { id, kind, title, icon, opacity, spots, data } = p as Pin
+    const { kind, opacity, spots } = p as Pin
+    let { id, title, icon, data } = p as Pin
+    // Death recap's icon is gone; Session story's is the Sessions icon now.
+    if (id === 'dock:death-recap') continue
+    if (id === 'dock:session-story') {
+      id = 'dock:session-analytics'
+      title = 'Sessions'
+      icon = 'fas fa-chart-bar'
+      data = { id: 'session-analytics' }
+    }
     if (typeof id !== 'string' || seen.has(id) || kind !== 'dock') continue
     seen.add(id)
     const town = clampSpot(spots?.town)

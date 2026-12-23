@@ -1,8 +1,8 @@
-// Death recap in Ctrl+Space, PoE 2: "death" (or "died", "deaths") gives your
+// Your deaths in Ctrl+Space, PoE 2: "death" (or "died", "deaths") gives your
 // last death, where, how long after entering, and the mods of the waystone
 // you checked for that map. A Ctrl+Space provider (search/poe2/registry.ts).
 import { fillRoll } from '../../map-mods/rules'
-import { DEATH_RECAP_TYPE } from '../widget'
+import { ANALYTICS_TYPE } from '../../analytics/types'
 import { ordinal, shortTime, whenText } from '../death-log'
 import type { DeathRecord, RunRecord } from '../death-log'
 import { useDeathRecap } from '../store'
@@ -51,14 +51,14 @@ export function deathCards (deaths: readonly DeathRecord[], runByKey: ReadonlyMa
         : []),
       ...(earlier.length ? [{ label: 'Earlier deaths', rows: earlier }] : [])
     ],
-    actions: canOpen ? [{ label: 'Open Death recap', tool: DEATH_RECAP_TYPE }] : []
+    actions: canOpen ? [{ label: 'Open Sessions', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
   }]
 }
 
 const lookup: Lookup = (query, ctx) => {
   if (!WORDS.test(query.trim())) return []
-  // Death recap switched off: no deaths are read, so nothing to show.
-  if (!ctx.tools.has(DEATH_RECAP_TYPE)) return []
+  // Sessions switched off: no deaths are read, so nothing to show.
+  if (!ctx.tools.has(ANALYTICS_TYPE)) return []
   const store = useDeathRecap()
   store.load()
   return deathCards(store.deaths.value, store.runByKey.value, true, ctx.now)

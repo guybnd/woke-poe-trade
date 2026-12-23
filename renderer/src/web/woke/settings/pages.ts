@@ -34,8 +34,9 @@ export interface PageIcon {
 export interface SettingsPage {
   id: string
   name: string
+  // The name and description in PoE 2, where the page has less.
+  poe2Name?: string
   description: string
-  // Shown in PoE 2 instead, where the page has less.
   poe2Description?: string
   group: PageGroup
   // Sub-heading inside Modules.
@@ -194,13 +195,16 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
   {
     id: 'market',
     name: 'Market & flips',
+    poe2Name: 'Market',
     group: 'modules',
     sub: 'Trade & prices',
     icon: modulePageIcon('market'),
     description: 'Movers, watchlist, flips and dust from poe.ninja.',
+    poe2Description: 'Movers and watchlist from poe.ninja.',
     modules: ['market', 'scarab-flip', 'disenchant', 'soul-cores'],
     widgets: ['woke-market-tracker', 'woke-scarab-flip', 'woke-disenchant', 'woke-soul-cores'],
-    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth', 'Soul cores', 'Imbue']
+    find: ['Market', 'Watchlist', 'Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Net worth', 'Soul cores', 'Imbue'],
+    poe1Only: ['Flips', 'Scarab flip', 'Scarab vendor recipe', 'Harvest reroll', 'Lifeforce', 'Catalyst', 'Delirium orb', 'Disenchant', 'Thaumaturgic Dust', 'Kingsmarch', 'Gold fee', 'Soul cores', 'Imbue']
   },
   {
     id: 'campaign',
@@ -241,10 +245,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('map-mods'),
-    description: 'Danger strip for map mods, profiles and weights, and the death recap.',
-    modules: ['map-mods', 'death-recap'],
+    description: 'Danger strip for map mods, profiles and weights.',
+    modules: ['map-mods'],
     widgets: ['woke-map-mods'],
-    find: ['Death recap', 'Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
+    find: ['Map mod weights', 'Profiles', 'Danger strip', 'Map regex', 'Map check', 'Heist', 'Charts', 'T17', 'Nightmare'],
     aliases: ['map_check.name']
   },
   {
@@ -297,10 +301,10 @@ export const PAGES: SettingsPage[] = shallowReactive<SettingsPage[]>([
     group: 'modules',
     sub: 'Maps & atlas',
     icon: modulePageIcon('session-analytics'),
-    description: 'Profit per map and strategy over time, and a card of each play session.',
-    modules: ['session-analytics', 'session-story'],
-    widgets: ['woke-session-analytics', 'woke-session-story'],
-    find: ['Session analytics', 'Session story', 'Map chip', 'Middle of the screen', 'Glance bar', 'Bar shows', 'On the bar']
+    description: 'Your play sessions and every map you ran: profit, time, deaths and what killed you.',
+    modules: ['session-analytics'],
+    widgets: ['woke-session-analytics'],
+    find: ['Session analytics', 'Session story', 'Death recap', 'Map history', 'Not counted as maps']
   },
   {
     id: 'drop-counter',
@@ -425,6 +429,10 @@ export const PAGE_BY_ID = shallowReactive(new Map(PAGES.map(p => [p.id, p])))
 
 /** False for a page whose tools the current game doesn't have (Essence scan in PoE 2). */
 export const pageInGame = (page: SettingsPage): boolean => !page.modules?.length || page.modules.some(isModuleAllowed)
+
+/** The page's name in this game. */
+export const nameOf = (page: SettingsPage, game: Game): string =>
+  (game === 'poe2' ? page.poe2Name : undefined) ?? page.name
 
 /** What the page holds, in this game. */
 export const descriptionOf = (page: SettingsPage, game: Game): string =>

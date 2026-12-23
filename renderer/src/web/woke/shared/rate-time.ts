@@ -1,6 +1,6 @@
 // What time every "per hour" counts (Settings → Game & league → Per hour):
-// Net worth's rates, strategy runs, Session story's night card, Session
-// analytics and their Ctrl+Space answers. One rule for all of them.
+// Net worth's rates, strategy runs, Sessions and
+// their Ctrl+Space answers. One rule for all of them.
 //   play: maps and other areas (campaign, boss arenas) only.
 //   hub:  hideout and town too.
 //   all:  every minute, AFK and the game closed included (the clock).

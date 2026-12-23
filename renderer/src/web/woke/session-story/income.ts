@@ -5,6 +5,7 @@ import { MIN_READ_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { isPurchase, resolveSpends } from '../shared/spend'
 import type { StashGain } from '../shared/stash-gain'
 import type { MapRecord } from './map-log'
+import type { DeathRecord } from '../death-recap/death-log'
 
 export interface IncomeRow {
   at: number
@@ -48,13 +49,16 @@ export function incomeRows (gains: readonly StashGain[], maps: readonly MapRecor
 export type HistoryItem =
   | { kind: 'map', at: number, map: MapRecord }
   | { kind: 'read', at: number, read: IncomeRow }
+  // A death outside the listed maps: the campaign, a boss, a map not saved yet.
+  | { kind: 'death', at: number, death: DeathRecord }
 
-// Maps and reads in one list, newest first. A read sits above the maps it
+// Maps, reads and those deaths in one list, newest first. A read sits above the maps it
 // followed: maps by when you entered, reads by when they happened.
-export function interleave (maps: readonly MapRecord[], reads: readonly IncomeRow[]): HistoryItem[] {
+export function interleave (maps: readonly MapRecord[], reads: readonly IncomeRow[], deaths: readonly DeathRecord[] = []): HistoryItem[] {
   const items: HistoryItem[] = [
     ...maps.map(map => ({ kind: 'map' as const, at: map.enteredAt, map })),
-    ...reads.map(read => ({ kind: 'read' as const, at: read.at, read }))
+    ...reads.map(read => ({ kind: 'read' as const, at: read.at, read })),
+    ...deaths.map(death => ({ kind: 'death' as const, at: death.at, death }))
   ]
   return items.sort((a, b) => b.at - a.at)
 }

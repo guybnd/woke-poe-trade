@@ -1,7 +1,7 @@
-// Session analytics in PoE 2's Ctrl+Space, a provider (registry.ts): "profit",
+// Sessions in PoE 2's Ctrl+Space, a provider (registry.ts): "profit",
 // "per hour" or "per map" for this session's profit, per hour and per map,
 // from what you sold during it (analytics/poe2/sales-income.ts: PoE 2 has no
-// stash reads). The night is Session story's, as on the night card.
+// stash reads). The night is Sessions', as on the night card.
 import { formatChaos, formatDuration } from '../../ui/format'
 import { ANALYTICS_TYPE } from '../../analytics/types'
 import { useSalesIncome } from '../../analytics/poe2/sales-income'
@@ -56,7 +56,7 @@ export function sessionProfitLookup (live: NightStory | null, last: NightStory |
         { rows: profitRows(s, p, nightRateMs(s, time)) },
         { text: ['From your sales on the trade site: PoE 2 has no stash reads, so what you sold stands in for your loot.'] }
       ],
-      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Session analytics', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
+      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Sessions', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
     }]
   }
 }
@@ -64,7 +64,7 @@ export function sessionProfitLookup (live: NightStory | null, last: NightStory |
 let asked = false
 function lookup (): Lookup {
   const store = useNights()
-  // Once: Session story loads them too while it's on.
+  // Once: Sessions loads them too while it's on.
   if (!asked) { asked = true; store.load().catch(() => {}) }
   const income = useSalesIncome()
   const live = store.live.value
@@ -76,7 +76,7 @@ function lookup (): Lookup {
   }
   const inner = sessionProfitLookup(live, last, profitOf)
   return (query, ctx) => {
-    // Session analytics off: no answer, as its other answers.
+    // Sessions off: no answer, as its other answers.
     if (!ctx.tools.has(ANALYTICS_TYPE)) return []
     return inner(query, ctx)
   }

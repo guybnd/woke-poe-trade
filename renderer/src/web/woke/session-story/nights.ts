@@ -1,5 +1,4 @@
-// The nights list as both the Session story panel and the Session window show
-// it: tonight (live) first, then saved nights, with Farming's profit for nights
+// The nights list as the Sessions window and its dock card show it: tonight (live) first, then saved nights, with Farming's profit for nights
 // the stash reader didn't read.
 import { computed } from 'vue'
 import { nowMinute } from '../ui/format'

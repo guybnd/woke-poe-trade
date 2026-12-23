@@ -328,7 +328,7 @@ import { netWorthDocs } from '../shared/net-worth-docs'
 import { isWidgetTypeOn } from '../modules'
 import { useNights } from '../session-story/store'
 import { sinceLabel } from './glance'
-import { SESSION_STORY_TYPE } from '../session-story/widget'
+import { ANALYTICS_TYPE } from '../analytics/types'
 import { stashGainsBetween } from '../shared/stash-gains'
 import { CATEGORIES } from './valuation'
 import type { Category } from './valuation'
@@ -743,7 +743,7 @@ const fallingTitle = computed(() => selling.value.length
 const sellRevealed = computed(() => now.value - sellingRevealedAt.value < SELL_REVEAL_MS)
 
 // ---------- what changed (C2, C1) ----------
-// The session is tonight's night from Session story: it starts and ends by
+// The session is tonight's night from Sessions: it starts and ends by
 // itself, with its maps as runs.
 const nightStore = useNights()
 // The night's time (AFK left out) runs to its last log line; past that, at
@@ -751,7 +751,7 @@ const nightStore = useNights()
 const NIGHT_TAIL_MS = 2 * 60_000
 interface PanelSession { startedAt: number, maps: number, runs: Array<{ name: string, enteredAt: number, mapMs: number }>, ms: (now: number) => number }
 const farming = computed<PanelSession | null>(() => {
-  const n = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nightStore.live.value : null
+  const n = isWidgetTypeOn(AppConfig(), ANALYTICS_TYPE) ? nightStore.live.value : null
   if (!n) return null
   // The time the Per hour choice counts (night-rate.ts), as on the night card.
   return { startedAt: n.startedAt, maps: n.maps.length, runs: n.maps, ms: now => nightRateMs(n, rateTime()) + Math.min(Math.max(0, now - n.endedAt), NIGHT_TAIL_MS) }
@@ -816,7 +816,7 @@ function spendRows (g: ChangeGroup) {
       : r?.back
         ? `${when}Back from a purchase, ${div(r.back)} ${unit.value} not counted`
         : x.netChaos < 0 ? `${when}Counted as a loss` : `${when}Counted as profit`
-    return [{ at, action, spent, text, tip: 'Purchases count 0 toward profit per hour, the session and the session story' }]
+    return [{ at, action, spent, text, tip: 'Purchases count 0 toward profit per hour or in Sessions' }]
   })
 }
 const groups = computed(() => {

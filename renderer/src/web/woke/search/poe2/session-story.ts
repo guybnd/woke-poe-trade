@@ -1,4 +1,4 @@
-// Session story in PoE 2's Ctrl+Space: "this session" (tonight's numbers, or
+// Sessions in PoE 2's Ctrl+Space: "this session" (tonight's numbers, or
 // the last session's) and "last maps", the same answers as PoE 1's palette
 // (../session.ts), from PoE 2's own nights and maps.
 import { loadSession, sessionLookup, sessionOn } from '../session'

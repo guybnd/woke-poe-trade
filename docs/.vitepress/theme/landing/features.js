@@ -50,8 +50,8 @@ export const HEADLINES = [
     poe2: { line: 'What your stash is worth, what a boss pays after costs, and every map you ran.' },
     subs: [
       ['Net worth', ['net-worth']],
-      ['Runs', ['profit-run', 'boss-runs', 'drop-counter', 'glance-bar']],
-      ['After the map', ['map-history', 'death-recap']]
+      ['Runs', ['profit-run', 'boss-runs', 'drop-counter']],
+      ['After the map', ['map-history']]
     ] },
   { id: 'tips', step: 'decent', name: 'Read and compare items',
     line: 'Item tooltips with tiers, sources and the maths behind each number.',
@@ -135,6 +135,8 @@ export const FOLDED = {
   'listed-bar': 'listed',
   'basket': 'net-worth',
   'map-toast': 'map-history',
+  'glance-bar': 'map-history',
+  'death-recap': 'map-history',
   'trial-mods': 'trials',
   'heist': 'map-regex',
   'charts': 'map-regex',
@@ -404,15 +406,9 @@ export const FEATURES = [
     both: 'Entry cost, drops and profit per kill for each boss. It counts the kills from the game\'s log.' },
   { id: 'drop-counter', name: 'Drop counter',
     both: 'Counts the drops you choose with a hotkey, per map and per hour.' },
-  { id: 'glance-bar', name: 'Glance bar',
-    poe1: 'One thin line over the game with the map, its timer, the session and the profit. You choose the fields.',
-    poe2: 'One thin line over the game with the map, its timer, deaths and the session. You choose the fields.' },
   { id: 'map-history', name: 'Map history',
-    poe1: 'Every map from the game\'s log: time, deaths, mechanics met, and the profit once Net worth is signed in. A line after each map puts its time against your average.',
-    poe2: 'Every map from the game\'s log: tier, time, deaths, bosses and mechanics met. A line after each map puts its time against your average.' },
-  { id: 'death-recap', name: 'Death recap',
-    poe1: 'After a death: the area, how long you were in it and the map\'s mods. The log counts which mods you die to most.',
-    poe2: 'After a death: the area, how long you were in it, and the waystone\'s mods if you checked it.' },
+    poe1: 'Every map from the game\'s log: time, deaths, mechanics met, and the profit once Net worth is signed in. A map you died in keeps the mods it had.',
+    poe2: 'Every map from the game\'s log: tier, time, deaths, bosses and mechanics met. A map you died in keeps its waystone\'s mods if you checked it.' },
 
   // Read and compare items
   { id: 'base-tooltip', name: 'Base tooltips',

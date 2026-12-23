@@ -70,8 +70,6 @@ export const wokeWidgets: WidgetComponent[] = [
   // One loot filter for both games: PoE 2's runs on its own lists and settings (game-fields.ts).
   lazy(specs.widgetLootFilterSpec, () => import('./loot-filter/WidgetLootFilter.vue')),
   lazy(specs.widgetSessionAnalyticsSpec, () => import('./analytics/WidgetSessionAnalytics.vue')),
-  lazy(specs.widgetDeathRecapSpec, () => import('./death-recap/WidgetDeathRecap.vue')),
-  lazy(specs.widgetSessionStorySpec, () => import('./session-story/WidgetSessionStory.vue')),
   lazy(specs.widgetTradeSpec, () => import('./trade/WidgetTrade.vue')),
   lazy(specs.widgetDisenchantSpec, () => import('./disenchant/WidgetDisenchant.vue')),
   lazy(specs.widgetSoulCoresSpec, () => import('./soul-cores/WidgetSoulCores.vue')),

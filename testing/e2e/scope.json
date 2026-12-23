@@ -86,9 +86,6 @@
    "renderer/src/web/woke/ui/spark-geo.ts",
    "renderer/public/data/league/patches.json"
   ],
-  "chip-settings-layout.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
   "cluster-type.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -198,15 +195,18 @@
    "renderer/src/parser/",
    "renderer/src/web/woke/craft/"
   ],
-  "death-recap.spec.ts": [
+  "sessions-deaths.spec.ts": [
    "main/src/woke/death-recap-store.ts",
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
+   "renderer/src/web/woke/analytics/",
    "renderer/src/web/woke/death-recap/",
-   "renderer/src/web/woke/map-mods/"
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/session-story/",
+   "testing/e2e/poe2-world.ts"
   ],
   "disenchant.spec.ts": [
    "renderer/src/parser/",
@@ -274,17 +274,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/gem-versions/"
-  ],
-  "glance-bar-drag.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
-  "glance-bar-fields.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
-  "glance-bar.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/session-story/"
   ],
   "help-hint.spec.ts": [
    "main/src/woke/loot-filter.ts",
@@ -481,6 +470,7 @@
   ],
   "map-history.spec.ts": [
    "renderer/src/web/woke/analytics/",
+   "renderer/src/web/woke/death-recap/",
    "renderer/src/web/woke/session-story/"
   ],
   "map-mod-search.spec.ts": [
@@ -583,13 +573,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/map-mods/"
-  ],
-  "map-toast-mechanics.spec.ts": [
-   "renderer/src/web/woke/session-story/",
-   "renderer/src/web/woke/ui/game-icons.ts"
-  ],
-  "map-toast-resize.spec.ts": [
-   "renderer/src/web/woke/session-story/"
   ],
   "price-check-header.spec.ts": [
    "renderer/src/parser/",
@@ -1526,11 +1509,6 @@
   "poe2-map-mods-presets.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
-  ],
-  "flips-sell-for.spec.ts": [
-   "renderer/src/web/woke/scarab-flip/",
-   "testing/fixtures/ninja-exchange/",
-   "testing/e2e/ninja-exchange-route.ts"
   ],
   "quest-items.spec.ts": [
    "renderer/public/data/quest-items.json",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { dayLabel, dayStart, openIndex, withDays } from '@/web/woke/session-story/history-days'
 import { incomeRows, interleave } from '@/web/woke/session-story/income'
 import type { MapRecord } from '@/web/woke/session-story/map-log'
+import type { DeathRecord } from '@/web/woke/death-recap/death-log'
 
 const MIN = 60_000
 // Local times, so day boundaries are the machine's own.
@@ -84,6 +85,18 @@ describe('day totals', () => {
     expect(day.avgMs).toBe(3 * MIN)
     // 400c at 200 and 300c at 300: 3 div, not 700c at the newest rate.
     expect(day.div).toBe(3)
+  })
+})
+
+describe('deaths with no listed map', () => {
+  const death = (id: string, when: number): DeathRecord => ({ id, at: when, character: 'whekq', areaId: '1_1_1', key: 'x', runKey: null, name: 'The Coast', level: 12, nth: 1, sinceEnterMs: 0, returned: false, voice: null })
+  it('sit between the maps by time, under their day, and count no maps', () => {
+    const maps = [map('Fortress', at(23, 13), 4 * MIN), map('Fortress', at(23, 11), 2 * MIN)]
+    const items = interleave(maps, [], [death('a', at(23, 12)), death('b', at(22, 20))])
+    expect(items.map(i => i.kind)).toEqual(['map', 'death', 'map', 'death'])
+    const { lines } = withDays(items, 100, skipped)
+    expect(lines.filter(l => l.kind !== 'char').map(l => l.kind)).toEqual(['day', 'map', 'death', 'map', 'day', 'death'])
+    expect(lines.filter(l => l.kind === 'day').map(l => l.kind === 'day' && l.maps)).toEqual([2, 0])
   })
 })
 

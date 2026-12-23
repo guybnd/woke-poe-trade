@@ -62,4 +62,8 @@ export interface AnalyticsWidget extends Widget {
   range: AnalyticsRange
   // Include boss kills from Boss runs as their own rows.
   bosses: boolean
+  // Areas left out as maps, by the name the game logs (shared/skip-areas.ts); undefined: the defaults.
+  skipAreas?: string[]
+  // Map history also lists those areas (marked).
+  historySkipped?: boolean
 }

@@ -1,9 +1,9 @@
 // Trades, driven by a recorded hideout session in Client.txt: the
 // trade icon and its peek, one key walking a trade (one chat line per press),
-// the clickable card, and the sales log feeding Session analytics.
+// the clickable card, and the sales log feeding Sessions.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, logFixture } from './harness'
+import { test, expect, logFixture, openWindow } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -380,7 +380,8 @@ test('an offer reopened before a restart comes back open, old as it is', async (
 
 test('whispers you send show under the offers; the sales log shows the sale', async ({ overlay }) => {
   await overlay.boot({
-    widgets: [{ ...TRADE, wmWants: 'show' as const, tab: 'log' }, { wmType: 'woke-session-analytics', wmWants: 'show' as const }],
+    widgets: [{ ...TRADE, wmWants: 'show' as const, tab: 'log' }],
+    patch: openWindow('woke-session-analytics'),
     overlayActive: true
   })
   await overlay.log(LINES)
@@ -408,10 +409,10 @@ test('whispers you send show under the offers; the sales log shows the sale', as
   await expect(trade.locator('[data-age-dot]')).toBeVisible()
   await expect(trade).not.toContainText('Replies send one chat line per click')
   await overlay.snap('trades window')
-  // Session analytics' Strategies tab (and its Trading line) is retired: no tab.
-  const analytics = overlay.widget('woke-session-analytics')
-  await expect(analytics.getByRole('tab', { name: 'Map history' })).toBeVisible()
-  await expect(analytics.getByRole('tab', { name: 'Strategies' })).toHaveCount(0)
+  // Sessions' Strategies tab (and its Trading line) is retired: no tab.
+  const sessions = overlay.widget('woke-session-analytics')
+  await expect(sessions.getByRole('tab', { name: 'Map history' })).toBeVisible()
+  await expect(sessions.getByRole('tab', { name: 'Strategies' })).toHaveCount(0)
 })
 
 test('tr-status: in the hideout is one icon chip, with its word on the open row and in the hover on a folded one', async ({ overlay, fakeApp }) => {

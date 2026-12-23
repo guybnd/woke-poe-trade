@@ -1,4 +1,4 @@
-// The sales log, shared by the trade assistant (writes) and Session analytics
+// The sales log, shared by the trade assistant (writes) and Sessions
 // (reads). Files live in the main process (main/src/woke/trade-log.ts).
 import { shallowRef } from 'vue'
 import { createGlobalState } from '@/util/vue'

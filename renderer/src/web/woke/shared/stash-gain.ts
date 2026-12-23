@@ -1,5 +1,5 @@
 // One stash read's gain, and sums over them (session profit). Net worth
-// writes them (net-worth/valuation.ts gainOf); Session story and others read
+// writes them (net-worth/valuation.ts gainOf); Sessions and others read
 // them through stash-gains.ts. Pure: no IO.
 import { resolveSpends } from './spend'
 import type { SpendKind, SpendMark } from './spend'

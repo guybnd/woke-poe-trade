@@ -215,7 +215,7 @@ const mapRec = (g: Game, key: string, enteredAt: number) => ({
   key, name: g === 'poe1' ? 'Strand' : 'Alpine Ridge', areaLevel: 80, enteredAt, leftAt: enteredAt + 60_000, mapMs: 60_000, deaths: 0, npcs: [], char: null, className: null, charLevel: null, levelsGained: 0
 })
 
-describe.each(GAMES)('Session story (%s)', (g) => {
+describe.each(GAMES)('Sessions (%s)', (g) => {
   const nightsId = `${own('session-story', g)}/nights`
   const recentId = `${own('session-story', g)}/recent-maps`
   const dayId = `${own('map-history', g)}/2026-12-20`

@@ -89,7 +89,6 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-lab': ['hotkeyOverlay', 'hotkeyExternal'],
   'woke-challenges': ['hotkey'],
   'woke-map-mods': ['hotkey', 'regexHotkey'],
-  'woke-session-story': ['chipKey'],
   'woke-drop-counter': ['hotkey'],
   'woke-craft': ['hotkey'],
   'woke-runeshape-scan': ['hotkey', 'scanHotkey', 'carryHotkey', 'resetHotkey'],
@@ -152,15 +151,14 @@ for (const game of ['poe1', 'poe2'] as const) {
       const set = (type: string, props: object) => Object.assign(c.widgets.find(w => w.wmType === type)!, props)
       set('woke-map-mods', { regexText: '', poe2: undefined })
       set('woke-loot-filter', { reloadViaChat: false, ownBase: false })
-      set('woke-session-story', { chipPlace: 'off' })
-      const gone = ['woke-map-mods.regexHotkey', 'woke-session-story.chipKey', 'woke-loot-filter.reloadHotkey',
+      const gone = ['woke-map-mods.regexHotkey', 'woke-loot-filter.reloadHotkey',
         // PoE 2's filter always has its levels.
         ...(game === 'poe1' ? ['woke-loot-filter.stricterHotkey', 'woke-loot-filter.looserHotkey'] : [])]
       const before = g.registered(everyKey()).map(s => s.shortcut)
       expect(g.registered(c).map(s => s.shortcut)).toEqual(before.filter(k => !gone.includes(k)))
-      // Settings marks only the map chip's key as free.
+      // Settings marks none of them as free.
       const off = (c: Config) => g.fields(c).filter(f => f.off).map(f => g.fieldKey(f))
-      expect(off(c).filter(k => !off(everyKey()).includes(k))).toEqual(['woke-session-story.chipKey'])
+      expect(off(c).filter(k => !off(everyKey()).includes(k))).toEqual([])
     })
 
     it('a key left unset registers nothing, but for the one with a default', () => {

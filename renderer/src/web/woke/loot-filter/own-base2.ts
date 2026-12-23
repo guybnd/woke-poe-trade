@@ -42,7 +42,7 @@ function levelIn (strictness: string | null): number {
 }
 
 // The area level a waystone of each tier opens: 64 + tier (T1 65 .. T16 80),
-// as the rest of the app (death recap, our own PoE 2 filter's hide).
+// as the rest of the app (your deaths, our own PoE 2 filter's hide).
 export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)]
 // From Uber strict, normal and magic waystones this many tiers under the map
 // you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.

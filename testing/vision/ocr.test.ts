@@ -143,7 +143,7 @@ describe.skipIf(!haveOcr)('OCR on game screenshots', () => {
   })
 
   for (const screen of screens('area-list')) {
-    it(`death recap reads the game's mod list in ${screen.file}`, () => {
+    it(`Sessions reads the game's mod list in ${screen.file}`, () => {
       const img = loadScreen(screen.file)
       const width = Math.round(img.height * 0.7)
       const height = Math.round(img.height * 0.75)

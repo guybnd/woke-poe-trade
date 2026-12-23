@@ -7,7 +7,7 @@ import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 const areas = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/areas.json'), 'utf8')).areas as Record<string, AtlasArea>
 const towers = Object.values(areas).filter(a => a.tower && a.kind === 'map').map(a => a.name)
-const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-session-story']), divine: null, now: 0, league: null }
+const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-session-analytics']), divine: null, now: 0, league: null }
 const map = (key: string, name: string, areaLevel: number, league = 'Dawn', enteredAt = 1): AtlasMap => ({ key, name, areaLevel, league, enteredAt })
 const maps = [
   map('MapAlpineRidge:1', 'Alpine Ridge', 79),

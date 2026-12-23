@@ -1,5 +1,5 @@
 <template>
-  <!-- Session analytics' empty, loading and error states (Guy's pick a5 A,
+  <!-- Sessions' empty, loading and error states (Guy's pick a5 A,
        2026-12-20): faint rows in the list's final shape, one short line under
        them with the full reason in its tip, and Try again on an error. -->
   <div :class="$style.wrap" :data-ghost="state" :aria-busy="state === 'loading' || undefined">

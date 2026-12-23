@@ -80,20 +80,10 @@ export function tierText (areaLevel: number, name?: string): string {
   return areaLevel >= 68 && areaLevel <= 83 ? `T${areaLevel - 67}` : `Level ${areaLevel}`
 }
 
-export interface MapLogEvents {
-  // Out of a map into the hideout or town (again, after a portal back in).
-  onLeave: (rec: MapRecord) => void
-  // The map is over: another map started, or the night ended.
-  onDone: (rec: MapRecord) => void
-  // Into a map (a new one, or back through a portal).
-  onEnter?: () => void
-}
-
 export class MapLog {
   current: MapRecord | null = null
   char: CharInfo | null = null
   private inMap = false
-  private since = 0
   // The next "You have entered" names the map just generated.
   private naming = false
   // Where you are and for how long; which map run each area is (side areas of
@@ -102,20 +92,8 @@ export class MapLog {
   // Whether `char` is decided since the game started.
   private who = new MyChar()
 
-  constructor (private readonly events: MapLogEvents) {}
-
-  // Inside a counted map right now (not a vault on the skip list), and since when
-  // (this time through the portal). Read by the glance bar.
-  get inCountedMap (): boolean { return this.inMap && !!this.current && !this.skipped }
-  get enteredThisTime (): number { return this.since }
-  // The map's time before that. It counts the AFK since as time you didn't
-  // have, so this plus the time since is the map's time so far.
-  get timeBefore (): number {
-    return this.current ? this.current.mapMs - Math.max(0, (this.log.current?.from ?? 0) - this.since) : 0
-  }
-
-  // AFK right now, since then: the map's time stands still.
-  get afkSince (): number | null { return this.log.current?.afk ? this.log.current.from : null }
+  // `onDone`: the map is over (another map started, or the night ended).
+  constructor (private readonly onDone: (rec: MapRecord) => void) {}
 
   // Time of the last line read.
   get lastAt (): number { return this.log.lastAt ?? 0 }
@@ -134,7 +112,7 @@ export class MapLog {
       // The game closed (a crash, a restart): the stretch inside ends with the
       // last line, but the map goes on if you're back in it soon (the same
       // instance is the same run; a long gap or another map ends it).
-      this.pause(last || at)
+      this.leave(last || at)
       return
     }
     const step = this.log.entered
@@ -142,12 +120,11 @@ export class MapLog {
       this.naming = false
       if (step.kind === 'side' && step.runKey != null && step.runKey === this.current?.key) {
         if (isStarfallArea(ev.areaId)) this.mark(STARFALL)
-        if (!this.inMap) this.enter(at)
+        this.inMap = true
         return
       }
       if (step.kind === 'map') {
-        // A vault on the skip list is still saved (Map history can show it),
-        // but gets no toast and fires no map entry: see `skipped`.
+        // A vault on the skip list is still saved: Map history can show it.
         const known = knownAreaName(ev.areaId)
         const key = step.key
         if (this.current?.key !== key) {
@@ -168,8 +145,7 @@ export class MapLog {
           }
           this.naming = true
         }
-        // Back from a side area: still the same stretch inside.
-        if (!this.inMap) this.enter(at)
+        this.inMap = true
         return
       }
       this.leave(at)
@@ -234,27 +210,7 @@ export class MapLog {
     if (this.current && !this.current.npcs.includes(label)) this.current.npcs.push(label)
   }
 
-  // The current record is an area on the skip list (a vault): kept, never toasted.
-  private get skipped (): boolean {
-    return !!this.current && isSkippedArea(this.current.name)
-  }
-
-  // Into the current map (or one of its side areas) through a portal.
-  private enter (at: number): void {
-    this.inMap = true
-    if (!this.skipped) this.events.onEnter?.()
-    this.since = at
-  }
-
   private leave (at: number): void {
-    if (!this.inMap || !this.current) return
-    this.current.leftAt = at
-    this.inMap = false
-    if (!this.skipped) this.events.onLeave(this.current)
-  }
-
-  // Out of the map without leaving it (the game closed): no toast.
-  private pause (at: number): void {
     if (!this.inMap || !this.current) return
     this.current.leftAt = at
     this.inMap = false
@@ -270,7 +226,7 @@ export class MapLog {
     }
     const done = this.current
     this.current = null
-    if (done) this.events.onDone(done)
+    if (done) this.onDone(done)
   }
 }
 

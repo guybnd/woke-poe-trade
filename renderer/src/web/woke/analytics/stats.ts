@@ -1,4 +1,4 @@
-// Numbers for Session analytics. Pure functions over saved sessions.
+// Numbers for Sessions. Pure functions over saved sessions.
 import type { AnalyticsRange, AnalyticsUnit, MapRun, SavedLoot, SessionRecord } from './types'
 import type { RateTime } from '../shared/rate-time'
 import { HOUR_MS, MIN_ANALYTICS_RATE_MS, ratePerHour } from '../shared/per-hour'
