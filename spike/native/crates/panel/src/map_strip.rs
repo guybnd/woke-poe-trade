@@ -194,10 +194,10 @@ impl Panel {
                 let any = k.current.as_deref() == Some("any");
                 let shown = k.shown.map(|i| &k.choices[i]);
                 row.child(div().min_w(px(39.6)).text_size(XS).text_color(DIM).child("Kind")).child(segment().text_size(XS)
-                    .child(div().id("kind").flex().items_center().gap(px(4.)).px(px(6.)).cursor_pointer().text_color(DIM).when(!any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip(k.title.clone()))
+                    .child(div().id("kind").flex().items_center().gap(px(4.)).px(px(6.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(!any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip(k.title.clone()))
                         .children(shown.map(|c| self.kind_icons(k, &c.key)).unwrap_or_default()).child(shown.map_or("Your pick".to_owned(), |c| c.label.clone())).child(icon('\u{f0d7}', px(10.)).text_color(DIM))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.kinds_open = !this.maps.just_shut(); cx.notify() })))
-                    .child(div().id("any-kind").px(px(6.)).border_l_1().border_color(LINE).cursor_pointer().text_color(DIM).when(any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip("Search maps of every kind")).child("Any kind")
+                    .child(div().id("any-kind").px(px(6.)).border_l_1().border_color(LINE).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip("Search maps of every kind")).child("Any kind")
                         .on_click(cx.listener(|this, _, _, cx| this.pick_kind("any", cx)))))
             }
         };
@@ -264,9 +264,12 @@ impl Panel {
         let d = div().id(label).relative().flex_1().min_w_0().flex().flex_col().gap(px(1.)).px(px(5.)).pt(px(2.)).pb(px(3.)).border_1().border_color(LINE).rounded(px(2.)).bg(RAISED).text_color(DIM).text_size(SM)
             .tooltip(tip(t.title.clone()));
         if t.filter.is_none() { return d.opacity(0.7).child(body).into_any_element() }
-        d.cursor_pointer().map(|d| if t.on { d.bg(ACCENT_SOFT).border_color(ACCENT).text_color(FG) } else { d.border_dashed().border_color(LINE_STRONG).hover(|s| s.text_color(FG)) })
+        let (on, faded) = (t.on, t.faded);
+        d.cursor_pointer().map(|d| if t.on { d.bg(ACCENT_SOFT).border_color(ACCENT).text_color(FG) } else { d.border_dashed().border_color(LINE_STRONG) })
             .when(t.goal_key, |d| d.shadow(vec![shadow(0., 0., 0., 1., faint(GOLD, 0.45), true)]))
-            .when(t.faded, |d| d.opacity(0.55).hover(|s| s.opacity(1.)))
+            .when(t.faded, |d| d.opacity(0.55))
+            // One hover to an element: gpui stops at a second.
+            .when(t.faded || !t.on, |d| d.hover(move |s| { let s = if faded { s.opacity(1.) } else { s }; if on { s } else { s.text_color(FG) } }))
             .child(body).children(min)
             .on_click(cx.listener(move |this, _, _, cx| this.strip_step(cx, |s, at| s.toggle_prop(at, label))))
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
@@ -298,7 +301,7 @@ impl Panel {
         let focused = field.read(cx).is_focused(window);
         if !focused { field.update(cx, |f, cx| if f.value() != min { f.set_value(min, cx) }) }
         div().id(("min", label.len())).flex().items_center().gap(px(1.)).text_size(XS).text_color(DIM).tooltip(tip(format!("Search at least this {label}")))
-            .when(!narrow, |d| d.absolute().right(px(4.)).bottom(px(3.))).child("\u{2265}")
+            .when(!narrow, |d| d.absolute().right(px(4.)).bottom(px(3.))).child(div().font_family(NUM).child("\u{2265}"))
             .child(div().h(px(16.)).num(XS).border_1().border_color(if focused { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).map(|d| if narrow { d.flex_1().min_w_0() } else { d.w(px(34.)) }).child(field))
             .on_click(|_, _, cx| cx.stop_propagation())
             .into_any_element()
