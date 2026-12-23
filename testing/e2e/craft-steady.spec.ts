@@ -241,19 +241,21 @@ test('Craft held box, poe2: every omen fits the narrowest left side', async ({ o
     const b = (await o.boundingBox())!
     expect(b.x).toBeGreaterThanOrEqual(slot.x)
     expect(b.x + b.width).toBeLessThanOrEqual(slot.x + slot.width)
-    expect(b.width).toBeGreaterThanOrEqual(18)
+    // In the window's own pixels: at this size it is drawn smaller as a whole.
+    expect(await o.evaluate(e => (e as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(18)
   }
   await overlay.snap('craft-steady-narrow')
 })
 
 // One tier per mod: the card's badge is the one on the mod's row in the lists.
-for (const [game, fixture] of [['poe1', 'items/rare-sword-ele-chaos.txt'], ['poe2', 'poe2/FracturedFireResBody.txt']] as const) {
+// The sword's Fire Resistance can't roll on a sword today, so no list has it: the card keeps the copy's T1.
+for (const [game, fixture, unlisted] of [['poe1', 'items/rare-sword-ele-chaos.txt', ['1']], ['poe2', 'poe2/FracturedFireResBody.txt', []]] as const) {
   test(`Craft tiers, ${game}: the item card and the lists agree`, async ({ overlay }) => {
     const win = await open(overlay, fixture, game)
     await win.locator('[data-craft-filter="on"]').click()
     const card = await win.locator('[data-craft-card] [data-craft-tier-badge]').allTextContents()
     expect(card.length).toBeGreaterThan(3)
-    const rows = await win.locator('[data-craft-row="on"]').evaluateAll(els => els.map(e => /T(\d+)/.exec(e.textContent!)?.[1] ?? ''))
-    expect(rows.sort()).toEqual(card.sort())
+    const rows = await win.locator('[data-craft-row="on"]').evaluateAll(els => els.map(e => [...e.querySelectorAll('span')].map(x => /^\s*T(\d+)\s*$/.exec(x.textContent!)?.[1]).find(Boolean) ?? ''))
+    expect([...rows, ...unlisted].sort()).toEqual(card.sort())
   })
 }

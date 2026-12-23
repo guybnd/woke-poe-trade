@@ -107,12 +107,12 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
       row.state = 'on'
       row.onMod = on
       row.badge = on.mod!.tier ? `On item T${on.mod!.tier}` : 'On item'
-    } else if (min && fit.length && fit.every(t => t.mod.level < min) && l.tiers.some(t => possible.has(t.mod))) {
+    } else if (min && fit.length && fit.every(t => t.mod.level < min) && (l.tiers.some(t => possible.has(t.mod)) || (action?.op === 'desecrate' && free[side] <= 0))) {
       // Rolls here, just not with this grade of orb.
       row.state = 'blocked'
       row.lock = 'grade'
       row.badge = `Below level ${min}`
-      row.why = `Every tier that fits item level ${item.itemLevel} is under this orb's level ${min}: a lower grade can roll it`
+      row.why = `Every tier that fits item level ${item.itemLevel} is under this ${action?.op === 'desecrate' ? 'bone' : 'orb'}'s level ${min}: a lower grade can roll it`
     } else if ((p != null && p > 0) || l.tiers.some(t => possible.has(t.mod))) {
       // Which tiers this press can give: "T4-T7", or "T3".
       row.badge = span(fit.filter(t => t.mod.level >= min).map(t => t.mod.tier)) || 'Can roll'

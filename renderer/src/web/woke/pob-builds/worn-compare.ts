@@ -2,7 +2,7 @@
 // read), for the item tooltip on the build window's Gear tab.
 import { parseClipboard } from '@/parser'
 import type { ParsedItem } from '@/parser'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { character } from './character'
 import { pobItemText } from './item-text'
 import { slotLabel } from './build-model'
@@ -28,7 +28,7 @@ const note = (title: string, source: string, verdict: SwapResult['verdict'], sum
   ({ title, source, result: { verdict, summary, rows: [] } })
 
 export function wornCompare (slot: string, buildItem: PobItem): WornCompare | null {
-  const s = personalOn.value ? character.value : null
+  const s = personalSignedIn.value ? character.value : null
   if (!s) return null
   const at = formatTimeOfDay(s.readAt)
   const source = `Yours: what ${s.character.name} wore at ${at}, read from pathofexile.com.`

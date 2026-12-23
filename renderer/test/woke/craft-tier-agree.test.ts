@@ -11,6 +11,7 @@ import { ModPool, itemLineWording, template, type CraftGame, type CraftModFile }
 import { matchMods, poe1KindOf, readCraftItem, type CraftItem, type KindOf } from '@/web/woke/craft/item'
 import { actionsFor, omensFor } from '@/web/woke/craft/actions'
 import { outcomeOf } from '@/web/woke/craft/engine'
+import { modRows } from '@/web/woke/craft/rows'
 import { focusOf, litBy, ownList } from '@/web/woke/craft/focus'
 
 const file = (f: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data', f), 'utf8')) as CraftModFile
@@ -77,6 +78,26 @@ describe('poe1: a current copy keeps the tier the game gives it', () => {
   })
 })
 
+describe('an older copy\'s mod goes to the tier holding its roll', () => {
+  it.each([
+    ['poe1', 'One_Hand_Swords', 'prefix', 'Humming', 10, 'Adds 4(4-5) to 80(80-94) Lightning Damage'],
+    ['poe2', 'Bows', 'prefix', 'Humming', 10, 'Adds 1(1-2) to 20(20-30) Lightning Damage'],
+    // No range to go by: the tier number differs from the data's.
+    ['poe2', 'Boots_str', 'prefix', 'Runner\'s', 5, '15% increased Movement Speed']
+  ] as const)('%s %s', (game, kind, gen, name, tier, line) => {
+    const found = new ModPool(game, kind, files[game]).find(name, gen, tier, [line])!
+    expect(template(found.text)).toBe(itemLineWording(line))
+    expect(holds(found.text, line), found.text).toBe(true)
+  })
+
+  it('a name that is another stat\'s now matches nothing; a reworded stat keeps its mod', () => {
+    const find = (kind: string, name: string, gen: 'prefix' | 'suffix', tier: number, line: string) => new ModPool('poe2', kind, files.poe2).find(name, gen, tier, [line])
+    expect(find('Wands', 'Malignant', 'prefix', 4, '71(65-74)% increased Chaos Damage')).toBeUndefined()
+    expect(find('Staves', 'Glyphic', 'prefix', 1, '171(189-208)% increased Spell Damage')).toBeUndefined()
+    expect(find('Bows', 'of Ruin', 'suffix', 2, '+4.4(3.81-4.4)% to Critical Hit Chance')?.text).toMatch(/increased Critical Hit Chance/)
+  })
+})
+
 describe('poe2: what a bone, a Bloodvial and a Forgemark list', () => {
   beforeAll(poe2)
   const act = (id: string) => actionsFor('poe2').find(a => a.id === id)!
@@ -88,6 +109,13 @@ describe('poe2: what a bone, a Bloodvial and a Forgemark list', () => {
     for (const lord of ['Ulaman', 'Amanamu', 'Kurgal']) expect(ownList(act('bone:ancient-collarbone'), omen(lord))).toBe(true)
     expect(ownList(act('blood-rithva'), [])).toBe(true)
     expect(ownList(act('forge-gold'), [])).toBe(false)
+  })
+
+  it('a mod under an Ancient bone\'s level fades on a full side too', () => {
+    const { item, pool } = load('poe2', 'poe2/RareRingResLife.txt')
+    const o = outcomeOf(item, pool, act('bone:ancient-collarbone'), omensFor('poe2').filter(o => o.side === 'suffix'))
+    const row = modRows(item, pool, 'suffix', o, act('bone:ancient-collarbone')).find(r => /to all Attributes/.test(r.text))!
+    expect(row.lock).toBe('grade')
   })
 
   it('a plain bone can also give the item\'s own mods, on the side it lands on; a refused currency fades nothing', () => {

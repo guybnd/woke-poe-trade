@@ -256,6 +256,15 @@ export class TradeHistory {
 
   stop () { this.stopped = true }
 
+  // Signed in again: a read that was only turned away for that doesn't start
+  // the 5 or 30 minute wait. The limiter's minute between calls still holds.
+  signedIn () {
+    if (this.error?.kind !== 'signed-out') return
+    this.error = null
+    this.lastTry = 0
+    this.lastAuto = 0
+  }
+
   // 'none' answers from the file. 'auto' reads when the last quiet read is
   // AUTO_EVERY_MS old; 'manual' when the last read is MANUAL_GAP_MS old.
   async read (league: string, mode: SalesReadMode): Promise<SalesReply> {

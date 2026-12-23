@@ -1,6 +1,7 @@
 <template>
   <w-setting-section title="Stash reader">
-    <w-setting-row label="pathofexile.com" hint="Signs in inside the app. The login stays in the app's own cookie store and is never shown or copied.">
+    <w-setting-row label="pathofexile.com" :show-hint="!auth.signedIn"
+      :hint="auth.signedIn ? `Signs in inside the app. The login stays in the app's own cookie store and is never shown or copied.` : COPY.confirmBody">
       <span v-if="checking" class="w-dim">Checking…</span>
       <template v-else-if="auth.signedIn">
         <span :class="$style.ok">● Signed in as {{ auth.account }}</span>
@@ -20,6 +21,7 @@ import WButton from '../ui/WButton.vue'
 import WSettingRow from '../ui/WSettingRow.vue'
 import WSettingSection from '../ui/WSettingSection.vue'
 import { hostRequest } from '../shared/host'
+import { COPY } from '../switchboard/stash-switch'
 import type { AuthStatus } from './widget'
 
 const auth = shallowRef<AuthStatus>({ signedIn: false, account: null })

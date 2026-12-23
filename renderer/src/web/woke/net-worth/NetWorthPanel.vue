@@ -3,9 +3,9 @@
     :hotkey="config.hotkey" :busy="view === 'sales' ? salesReading : view === 'listed' ? listedReading : status?.running === true" :stale="view === 'sales' ? !!salesError : view === 'listed' ? false : !!status?.error && !!v">
     <template #actions>
       <!-- The read's age is in the footer: beside the title it ran into the game look's plaque. -->
-      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="listedReading || !salesLeague" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
-      <WButton v-else-if="view === 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="salesReading" :title="salesReadLine ? `Sales ${salesReadLine}` : undefined" @click="refreshSales">Refresh</WButton>
-      <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="status?.running || showPicker" :title="readLine ? `Stash ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="listedReading || !salesLeague || asking" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
+      <WButton v-else-if="view === 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="salesReading || asking" :title="salesReadLine ? `Sales ${salesReadLine}` : undefined" @click="refreshSales">Refresh</WButton>
+      <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="status?.running || showPicker || asking" :title="readLine ? `Stash ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       <WButton v-if="view !== 'sales' && view !== 'listed'" size="sm" variant="ghost" icon="fas fa-layer-group" title="Choose which tabs to read" aria-label="Choose which tabs to read" :disabled="!status?.account || status?.running" @click="picking = true" />
       <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" title="Sections to show" aria-label="Sections to show" @click="openSections" />
     </template>
@@ -14,16 +14,17 @@
     <template #tabs>
       <WTabs v-model="view" :options="VIEW_OPTIONS" />
     </template>
-    <template v-if="view === 'sales' && salesError" #banner>
+    <template v-if="view === 'sales' && salesError && !asking" #banner>
       <WBanner :tone="salesError?.kind === 'rate-limited' ? 'warn' : 'error'">{{ salesErrorLine }}</WBanner>
     </template>
-    <template v-else-if="view !== 'sales' && view !== 'listed' && status?.error && !showPicker" #banner>
+    <template v-else-if="view !== 'sales' && view !== 'listed' && status?.error && !showPicker && !asking" #banner>
       <WBanner :tone="status?.error?.kind === 'rate-limited' ? 'warn' : 'error'">{{ errorLine }}</WBanner>
     </template>
 
     <!-- Listed at Faustus and not sold yet (pending.ts, pick B). -->
     <div v-if="view === 'listed'" :class="$style.body">
       <WEmpty v-if="!salesLeague" icon="fas fa-store">Pick a league under Settings › Game & league.</WEmpty>
+      <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see your Faustus listings." />
       <ListedView v-else :wm-id="config.wmId" :league="salesLeague" :divine="divine" :stale-days="config.staleDays" :auto="config.listedAuto !== false"
         @stale-days="config.staleDays = $event" @auto="config.listedAuto = $event" @refresh="refreshListed" />
       <div :class="$style.foot">
@@ -32,7 +33,7 @@
       </div>
     </div>
     <div v-else-if="view === 'sales'" :class="$style.body">
-      <WEmpty v-if="!status?.account && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+      <SignInPrompt v-if="asking" text="Sign in to pathofexile.com to see your sales." />
       <SalesView v-else :divine="divine" @refresh="refreshSales" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event" />
       <div :class="$style.foot">
         <FootCue icon="fas fa-info-circle" text="Last 100 sales" tip="pathofexile.com sends your last 100 sales; older ones stay here once read" />
@@ -45,9 +46,10 @@
     <TabPicker v-else-if="showPicker" :key="status?.league ?? ''" :can-cancel="!needsPick" :remove-only="status?.skipped ?? 0" :running="status?.running === true" @done="onPicked" />
     <!-- The first read: tab by tab (polish pick A). -->
     <ReadProgress v-else-if="!v && status?.running" label="Reading your tabs" :done="status.progress?.done" :total="status.progress?.total" />
+    <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see what your stash is worth." />
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
-      {{ status?.account ? 'Not read yet' : 'Sign in under Settings › Game & league, then press Refresh.' }}
-      <template v-if="status?.account" #actions>
+      Not read yet
+      <template #actions>
         <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Read now</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-layer-group" @click="picking = true">Choose tabs</WButton>
       </template>
@@ -371,6 +373,7 @@ import { hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
 import ReadProgress from './ReadProgress.vue'
+import SignInPrompt from './SignInPrompt.vue'
 import FootCue from './FootCue.vue'
 import ReadAge from './ReadAge.vue'
 import SalesView from './SalesView.vue'
@@ -1005,6 +1008,18 @@ const runChip = computed(() => {
 const salesLeague = computed(() => props.status?.league ?? leagueNow.value ?? null)
 const listedReading = computed(() => pendingReading.value.has(salesLeague.value ?? ''))
 watch(salesLeague, (id) => { loadSales(id).catch(() => {}) }, { immediate: true })
+// Signed out with nothing kept to show in this view: the sign-in prompt, in
+// place of the banner and Refresh.
+const asking = computed(() => {
+  if (props.status?.account) return false
+  if (view.value === 'sales') return !sales.value.length
+  if (view.value === 'listed') return !!salesLeague.value && pendingDoc.value?.league !== salesLeague.value
+  return !v.value && !props.status?.lastReadAt && !props.status?.running && !showPicker.value
+})
+// Signed in while Sales waits for it: read them.
+watch(() => props.status && (props.status.account ?? ''), (now, was) => {
+  if (now && was === '' && view.value === 'sales' && !sales.value.length) refreshSales()
+})
 function refreshSales () {
   loadSales(salesLeague.value, 'manual').catch(() => {})
 }

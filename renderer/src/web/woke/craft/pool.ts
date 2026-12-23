@@ -142,13 +142,22 @@ export class ModPool {
       const same = all.filter(m => m.text.split('\n').every(l => want.has(template(l))))
       // The name is another mod's by now (an item from an older patch): its wording says more.
       if (same.length) all = same
-      else { const worded = this.byWording(gen, lines); if (worded) return worded }
+      else {
+        const worded = this.byWording(gen, lines)
+        if (worded) return worded
+        // No mod here is worded like it: the name's only if it is the same stat reworded ("+4.4% to
+        // Critical Hit Chance", now "(47-56)% increased Critical Hit Chance"), never another stat.
+        all = all.filter(m => statWords(m.text.split('\n')) === statWords(lines))
+        if (!all.length) return undefined
+      }
     }
     const named = (tier != null ? all.find(m => m.tier === tier) : undefined) ?? all[0]
     if (!named) return this.byWording(gen, lines)
     // The copy prints another range than the data has for that name, and its roll
     // isn't in the data's: the patch between them moved the tiers. The one holding the roll.
-    return otherRange(named, lines) && !holds(named, lines) ? this.byWording(gen, lines) ?? named : named
+    // A mod with no range to print ("15% increased Movement Speed"): its tier number says so.
+    const moved = otherRange(named, lines) || (tier != null && named.tier !== tier && !lines.some(l => printed(l).length))
+    return moved && !holds(named, lines) ? this.byWording(gen, lines) ?? named : named
   }
 
   /** A mod only an essence gives ("of the Essence"), by its wording: as the item
@@ -209,8 +218,10 @@ const printed = (text: string) => [...text.matchAll(/\((-?[\d.]+)-(-?[\d.]+)\)/g
 const otherRange = (mod: CraftMod, lines: readonly string[]) => mod.text.split('\n').some(l => {
   const line = lines.find(x => itemLineWording(x) === template(l))
   const [own, data] = [printed(line ?? ''), printed(l)]
-  return own.length > 0 && own.length === data.length && own.some((r, i) => r !== data[i])
+  return own.length > 0 && (own.length !== data.length || own.some((r, i) => r !== data[i]))
 })
+// The stat a mod is about, however it's phrased: its capitalised words, and "more" or "less".
+const statWords = (lines: readonly string[]) => lines.map(l => (l.match(/\b(?:[A-Z][a-z]+|more|less)\b/g) ?? []).sort().join(' ')).sort().join('\n')
 // The mod whose ranges' middles are nearest these numbers, each in its own size.
 function closest (mods: CraftMod[], values: number[][]): CraftMod {
   const off = (m: CraftMod) => m.text.split('\n').reduce((n, l, i) => n + rangesOf(l).reduce((k, [a, b], j) => {

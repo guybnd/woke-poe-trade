@@ -2,7 +2,7 @@
 // switch (with the left-out list, rare and magic gear left out by default),
 // and Net worth's PoE 2 Sales view says it exists while it's off, with a
 // button that opens that page. PoE 1's Net worth page has no such row.
-import { test, expect } from './harness'
+import { test, expect, signInStash } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 import type { Overlay } from './harness'
 
@@ -13,17 +13,11 @@ const signedIn = (url: string) => new URL(url).pathname === '/my-account'
   ? { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
   : null
 
-async function turnOnReader (overlay: Overlay) {
+async function signIn (overlay: Overlay) {
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // Off at the start of each test (the harness turns it off after each).
-  const reader = settings.getByRole('switch', { name: 'Net worth' })
-  if (await reader.getAttribute('aria-checked') !== 'true') {
-    await reader.click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-  }
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   return settings
 }
 
@@ -33,7 +27,7 @@ test('PoE 2: Net worth hints at stash sync, and its Settings page turns it on', 
   await routePoe2(overlay)
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ game: 'poe2', overlayActive: true, patch: poe2League })
-  const settings = await turnOnReader(overlay)
+  const settings = await signIn(overlay)
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
@@ -69,7 +63,7 @@ test('PoE 1: Net worth\'s Settings page has no PoE 2 stash sync row', async ({ o
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   test.setTimeout(60_000)
   await overlay.boot({ overlayActive: true })
-  const settings = await turnOnReader(overlay)
+  const settings = await signIn(overlay)
   // Net worth's page shows its editor once there is a window: open it first.
   await settings.getByTitle('Close').first().click()
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
