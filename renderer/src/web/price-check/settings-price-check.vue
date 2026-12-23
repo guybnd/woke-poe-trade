@@ -30,14 +30,6 @@
         <input v-model="accountName" class="rounded bg-gray-900 px-1 block w-full mb-1 font-poe" />
       </div>
     </div>
-    <div class="mb-4" data-window-style>
-      <div class="flex-1 mb-1">Filter layout</div>
-      <div class="flex">
-        <ui-radio v-model="windowStyle" value="poe" class="mr-4">Tooltip lines</ui-radio>
-        <ui-radio v-model="windowStyle" value="standard">Rows</ui-radio>
-      </div>
-      <div class="italic text-gray-500">Tooltip lines draws the filters like the game's item tooltip: click a line to search for it. The look follows your theme.</div>
-    </div>
     <div class="mb-4" data-rare-auto-tick>
       <div class="flex-1 mb-1">Mods ticked on rares</div>
       <div class="flex">
@@ -161,10 +153,6 @@ export default defineComponent({
       }),
       accountName: configModelValue(() => props.config, 'accountName'),
       showSeller: configModelValue(() => configWidget.value, 'showSeller'),
-      windowStyle: computed<'standard' | 'poe'>({
-        get: () => configWidget.value.wokeWindowStyle ?? 'poe',
-        set: (value) => { configWidget.value.wokeWindowStyle = value }
-      }),
       rareAutoTick: computed<'wanted' | 'off'>({
         get: () => configWidget.value.wokeRareAutoTick ?? 'wanted',
         set: (value) => { configWidget.value.wokeRareAutoTick = value }

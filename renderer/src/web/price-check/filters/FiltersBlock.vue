@@ -1,8 +1,9 @@
 <template>
   <div>
     <div :class="hasStats ? [$style.statHead, { [$style.open]: !statsVisibility.disabled }] : 'hidden'">
-      <w-segmented v-if="presets.length > 1" data-trade-presets
-        :model-value="activePreset" :options="presetOptions"
+      <!-- woke: an Expedition Logbook's areas, I to III. An item's Base item and a map's Bulk aren't offered. -->
+      <w-segmented v-if="areaPresets.length > 1" data-trade-presets
+        :model-value="activePreset" :options="areaPresets"
         @update:model-value="selectPreset" />
       <!-- woke: one box for every row. Unticks all; again brings back the picks it cleared. Never searches. -->
       <button v-if="stats.some(s => !isHeaderBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
@@ -13,7 +14,7 @@
         <i :class="(allState === 'none') ? 'far fa-square' : (allState === 'all') ? 'fas fa-check-square' : 'fas fa-minus-square'" />
         <span :class="$style.allWord">All</span>
       </button>
-      <!-- woke: a map whose numbers and mods all sit on the strip has no rows here: just the presets. -->
+      <!-- woke: a map whose numbers and mods all sit on the strip has no rows here. -->
       <button v-if="!(onStrip && !stats.length)" type="button" :class="$style.statBtn" :aria-expanded="!statsVisibility.disabled"
         @click="statsVisibility.disabled = !statsVisibility.disabled">
         <span>{{ countedRows
@@ -35,7 +36,7 @@
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
       <!-- woke: paint to tick (paint-tick.ts) listens on the form: a wrapper would break `form > row` rules. -->
-      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
+      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" class="w-poe-well"
         @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts), a granted skill and runes (item-chips.ts)
              as tiles (Guy's picks D and B, 23 Dec). A picked one is a full row at the top of the
@@ -60,21 +61,12 @@
         <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
         <!-- woke: an item picker in place of its rows (pickers/pickers.ts): a ring, a keystone, notables, mods. -->
         <item-picker v-if="filters.picker" :filter="filters.picker" :item="item" />
-        <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
-          <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
-          <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
-          <!-- woke: a folding section's heading (folds.ts), with how many of its rows search. -->
-          <button v-if="head" :key="`fold_${fold}`" type="button" :class="$style.foldHead" :data-fold="fold"
-            :data-goto-spot="fold === 'skill' ? 'skill-fold' : undefined"
-            :aria-expanded="isOpen(fold)" @click="toggleFold(fold)">
-            <i :class="isOpen(fold) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" />
-            <span>{{ FOLD_LABEL[fold] }}</span>
-            <span :class="$style.foldCount">{{ foldCount(fold) }}</span>
-          </button>
-          <template v-if="!isOpen(fold)" />
+        <template v-for="{ filter, i, sideHead, sepAt } of listRows">
+          <!-- woke: gold lines between properties, enchants, implicits and the rest. -->
+          <div v-if="sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
           <!-- woke: a rare's mods under Prefixes and Suffixes (Guy's pick 2026-12-16); a side
                with room has a "1 empty" chip that adds or takes off its open-affix row. -->
-          <div v-else-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
+          <div v-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
             <span>{{ SIDE_LABEL[sideHead] }}</span>
             <span v-if="sideHead !== 'both' && slots" :class="$style.sideCount">{{ slots[sideHead].used }}/{{ slots[sideHead].max }}</span>
             <span :class="$style.sideLine" />
@@ -89,18 +81,18 @@
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :group="filter"
             :item="item" />
-          <component :is="poeKit!.FilterLinePoe" v-else-if="poeMode && filter.disabled" :key="`line_${filter.tag}_${filter.text}`"
+          <component :is="poeKit!.FilterLinePoe" v-else-if="filter.disabled" :key="`line_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter), 'w-pc-local-row': isLocalRow(filter) }"
             :data-stat-row="i"
             :filter="filter"
             :item="item" />
-          <filter-modifier v-else :key="`${filter.tag}_${filter.text}_${poeMode}`"
+          <filter-modifier v-else :key="`${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter), 'w-pc-local-row': isLocalRow(filter) }"
             :data-stat-row="i"
             :filter="filter"
             :item="item"
-            :poe="poeMode" />
-          <filter-sources v-if="isOpen(fold) && filter && !filter.group && sourcesShown.has(filter)"
+            poe />
+          <filter-sources v-if="filter && !filter.group && sourcesShown.has(filter)"
             :key="`src_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :filter="filter"
@@ -134,17 +126,16 @@ import FilterModifier from './FilterModifier.vue'
 import FilterGroup from './FilterGroup.vue'
 import FilterSources, { hasSourceInfo } from './FilterSources.vue'
 import FilterAddMod from './FilterAddMod.vue'
-import { poeOn as poeMode, poeKit } from '@/web/woke/price-insight/window-style'
+import { poeKit } from '@/web/woke/price-insight/window-style'
 import type { PoeSection } from '@/web/woke/price-insight/poe-kind'
 import UnknownModifier from './UnknownModifier.vue'
 import { WSegmented, WKbd } from '@/web/woke/ui'
 import WTipLine from '@/web/woke/ui/WTipLine.vue'
-import { ItemFilters, FilterOrGroup, StatFilter } from './interfaces'
+import { ItemFilters, FilterOrGroup, FilterTag, StatFilter } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
 import { usePaintTick } from '@/web/woke/price-insight/paint-tick'
-import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
 import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
@@ -276,33 +267,30 @@ export default defineComponent({
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 
     const { t } = useI18n()
+    // The areas' ids are numerals (create-presets.ts), every other preset's a text key.
+    const areaPresets = computed(() => props.presets
+      .filter(p => !p.id.startsWith('filters.')).map(p => ({ value: p.id, label: p.id })))
     const actions = useStatActions()
     // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts, WOKEPOET-1039).
     const paintRoot = ref<HTMLElement | null>(null)
     const paint = usePaintTick(paintRoot, (i) => {
-      const f = foldRows.value.find(r => r.i === i && !r.head && !r.sideHead)?.filter
+      const f = listRows.value.find(r => r.i === i && !r.sideHead)?.filter
       if (!f || ('group' in f && f.group)) return undefined
       return f as StatFilter
     })
     // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
     const slots = computed(() => affixSlots(props.item))
 
-    // PoE mode's weapon/armour header (stat-header.ts) and the property filters it draws.
-    const statHeader = computed(() => (poeMode.value && poeKit.value)
-      ? poeKit.value.buildStatHeader(props.item, props.stats)
-      : null)
+    // The weapon/armour header (stat-header.ts) and the property filters it draws.
+    const statHeader = computed(() => poeKit.value?.buildStatHeader(props.item, props.stats) ?? null)
     const headerOwned = computed(() => poeKit.value?.headerFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPicks = computed(() => poeKit.value?.headerCellFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPickOrder = (s: FilterOrGroup) => (!s.group && headerOwned.value.has(s)) ? poeKit.value!.pickOrder(s) : 0
-    // Tooltip lines: sockets, runes and a granted skill are chips (item-chips.ts), not rows.
-    const isChip = (s: FilterOrGroup): s is StatFilter => poeMode.value && isChipRow(s)
-    const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChip(s))
+    const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChipRow(s))
 
     // A filter the price check keeps out of the way. The box that ticks every row skips these.
     function isHiddenFilter (s: FilterOrGroup): boolean {
-      if (s.group) return Boolean(s.meta.hidden)
-      // A local mod already in a property total is a hidden row in Standard only.
-      return Boolean(s.hidden || (s.inTotal && !poeMode.value))
+      return Boolean(s.group ? s.meta.hidden : s.hidden)
     }
     // The header shows every DPS part, so a part's row is never hidden once picked there.
     function isHiddenRow (s: FilterOrGroup): boolean {
@@ -322,7 +310,7 @@ export default defineComponent({
       ? listed.value
       : listed.value.filter(s => !isHiddenRow(s)))
 
-    // PoE mode lists rows in the tooltip's order: properties, enchants, implicits, the rest.
+    // Rows go in the tooltip's order: properties, enchants, implicits, the rest.
     // `i` stays the row's place in filteredStats, which the right-click menu reads.
     const SECTION_ORDER = { property: 0, enchant: 1, implicit: 2, explicit: 3 }
     const shownStats = computed(() => {
@@ -330,7 +318,6 @@ export default defineComponent({
         const section: PoeSection = poeKit.value?.poeSection(filter.group ? filter.meta : filter) ?? 'explicit'
         return { filter, i, section }
       })
-      if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
       // The header's tiles stand for their unpicked rows; picked ones are rows at the top,
       // those picked by default first, then the clicked ones in the order they were clicked.
       const sorted = rows
@@ -341,7 +328,7 @@ export default defineComponent({
       return groupBySide(sorted, Boolean(slots.value))
     })
     // The chips beside the header's numbers.
-    const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
+    const chips = computed<ItemChip[]>(() => listed.value.filter(isChipRow).map(itemChip))
     function chipHint (c: ItemChip): string {
       const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: leave it out.' : ''
       return `Click to search for it. Searches when you press Search.${more}`
@@ -394,14 +381,12 @@ export default defineComponent({
       }
       return out
     })
-    // Folding sections (folds.ts). Headings only when the list has more than one section,
-    // so an item with just mods looks as it did.
-    const foldRows = computed(() => {
-      type Row = { filter: FilterOrGroup, i: number, fold: FoldKey, head: boolean, sideHead?: Side, sepAt?: number }
-      const rows: Row[] = shownStats.value.map((r, k, all) => {
-        const fold = foldOf(r.filter)
-        return { filter: r.filter, i: r.i, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
-      })
+    // An item number, a granted skill or a rune isn't one of the item's mods.
+    const isModRow = (s: FilterOrGroup) => s.group || (!s.fold && s.tag !== FilterTag.Property)
+    // The rows with a rare's Prefixes and Suffixes headings among them.
+    const listRows = computed(() => {
+      type Row = { filter: FilterOrGroup, i: number, sideHead?: Side, sepAt?: number }
+      const rows: Row[] = shownStats.value.map(r => ({ filter: r.filter, i: r.i }))
       if (!slots.value) return rows
       // Prefixes and Suffixes always get their heading (counts, the chip), a total
       // of both sides only when it has rows. A heading goes before its first row,
@@ -409,7 +394,7 @@ export default defineComponent({
       const out: Row[] = []
       // Only the first of headings in a row takes the gold line above it.
       const heading = (side: Side, at: Row | undefined): Row =>
-        ({ filter: null as unknown as FilterOrGroup, i: -1, fold: 'mods', head: false, sideHead: side, sepAt: out.at(-1)?.sideHead ? undefined : at?.i })
+        ({ filter: null as unknown as FilterOrGroup, i: -1, sideHead: side, sepAt: out.at(-1)?.sideHead ? undefined : at?.i })
       const RANK: Side[] = ['prefix', 'suffix', 'both']
       let done = -1
       const headsUpTo = (rank: number, at: Row | undefined) => {
@@ -430,7 +415,7 @@ export default defineComponent({
       }
       // No side rows on show, or the block was last: the rest at the end of the mods.
       if (done < 1) {
-        const lastMods = out.map(r => r.fold).lastIndexOf('mods')
+        const lastMods = out.findLastIndex(r => r.sideHead || isModRow(r.filter))
         const tail = out.splice(lastMods + 1)
         headsUpTo(1, undefined)
         out.push(...tail)
@@ -438,34 +423,7 @@ export default defineComponent({
       return out
     })
     // Rows right after a side heading: the gold line goes above the heading instead.
-    const afterHead = computed(() => new Set(foldRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
-    const foldHeads = computed(() => !poeMode.value && new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
-    // Sections with a row ticked: open, whatever was left folded. Set when the item (or preset)
-    // loads, and grown when a row gets ticked later (a stat header click); never shrunk by an
-    // untick, so a row doesn't vanish under the pointer. Folding by the heading takes it off.
-    const forcedOpen = shallowRef(new Set<FoldKey>())
-    watch(() => props.stats, stats => { forcedOpen.value = autoOpen(stats) }, { immediate: true })
-    watch(() => [...autoOpen(props.stats)].sort().join(), (now, before) => {
-      const was = new Set((before ?? '').split(','))
-      const fresh = now.split(',').filter(k => k && !was.has(k)) as FoldKey[]
-      if (fresh.length) forcedOpen.value = new Set([...forcedOpen.value, ...fresh])
-    })
-    const isOpen = (key: FoldKey) => !foldHeads.value || !folded.value[key] || forcedOpen.value.has(key)
-    function toggleFold (key: FoldKey) {
-      const open = isOpen(key)
-      folded.value = { ...folded.value, [key]: open }
-      if (open && forcedOpen.value.has(key)) {
-        const next = new Set(forcedOpen.value)
-        next.delete(key)
-        forcedOpen.value = next
-      }
-    }
-    // "1/3": rows that search, of the section's rows on show.
-    function foldCount (key: FoldKey): string {
-      const rows = shownStats.value.filter(r => foldOf(r.filter) === key).map(r => r.filter)
-      return `${rows.filter(isTicked).length}/${rows.length}`
-    }
-
+    const afterHead = computed(() => new Set(listRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
     // The rows a gold separator goes above.
     const sepBefore = computed(() => {
       const out = new Set<number>()
@@ -502,7 +460,6 @@ export default defineComponent({
       firstOpenSide: computed(() => (['prefix', 'suffix'] as const).find(side => emptyRowOf(side))),
       hasActions: !!actions,
       anyExcludable: computed(() => !!actions && filteredStats.value.some(f => !f.group && actions.canExclude(f))),
-      poeMode,
       poeKit,
       statHeader,
       chips,
@@ -511,11 +468,7 @@ export default defineComponent({
       chipClick,
       tileMenu,
       shownStats,
-      foldRows,
-      isOpen,
-      toggleFold,
-      foldCount,
-      FOLD_LABEL,
+      listRows,
       sepBefore,
       openRowMenu (e: MouseEvent) {
         const row = (e.target as HTMLElement).closest<HTMLElement>('[data-stat-row]')
@@ -545,7 +498,7 @@ export default defineComponent({
       countedRows: computed(() => (countedStats.value.length + lookups().length) || Number(props.filters.picker != null)),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
-      presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),
+      areaPresets,
       showUnknownMods,
       isKnownNoTrade,
       noTradeList,
@@ -556,7 +509,7 @@ export default defineComponent({
         props.stats.length ||
         (canAddMods.value && !props.onStrip) ||
         (showUnknownMods.value && props.item.rarity === ItemRarity.Unique) ||
-        props.presets.length > 1),
+        areaPresets.value.length > 1),
       handleStatsSubmit () {
         ctx.emit('submit')
       },
@@ -608,22 +561,6 @@ export default defineComponent({
   white-space: nowrap;
   color: var(--w-dim);
 }
-/* A folding section's heading (folds.ts). */
-.foldHead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 3px 2px;
-  font-size: var(--w-fs-xs);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--w-dim);
-  border-bottom: 1px solid var(--w-line);
-}
-.foldHead:hover { color: var(--w-fg); }
-.foldHead i { width: 10px; font-size: .9em; }
-.foldCount { margin-left: auto; text-transform: none; }
 /* A rare's Prefixes / Suffixes heading, with its "1 empty" chip at the far end. */
 .sideHead {
   display: flex;

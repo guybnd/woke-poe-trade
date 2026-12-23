@@ -2,7 +2,7 @@
 // magic bases with its mods (to craft or recombine), and the chip turns amber
 // when Magic can't match the ticked prefixes and suffixes.
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch, pressButton } from './harness'
+import { test, expect, pressSearch, pressButton, pickedMod } from './harness'
 import { poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -79,10 +79,7 @@ test('rare armour: Magic with two prefixes ticked turns the chip amber', async (
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   // Life and Stun and Block Recovery are two prefixes: tick both if they're off.
   for (const text of ['total maximum Life', 'Stun and Block Recovery']) {
-    const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
-    await expect(row).toBeVisible()
-    const box = row.locator('.w-pc-check').first()
-    if (await box.locator('.fa-square').count()) await box.click()
+    await pickedMod(panel, text)
   }
   await expect(chip).toHaveClass(/clash/)
   await expect(chip).toHaveAttribute('title', /2 prefixes are ticked/)

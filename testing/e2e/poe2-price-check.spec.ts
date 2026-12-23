@@ -50,10 +50,10 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(RING)
   const panel = overlay.widget('price-check')
-  const life = panel.locator('[data-pc-mod]', { hasText: 'total maximum Life' }).first()
+  const life = panel.locator('[data-stat-row]', { hasText: 'total maximum Life' }).first()
   await expect(life).toBeVisible(SLOW)
   for (const text of ['total maximum Mana', 'total Elemental Resistance', 'increased Rarity of Items found']) {
-    await expect(panel.locator('[data-pc-mod]', { hasText: text }).first()).toBeVisible()
+    await expect(panel.locator('[data-stat-row]', { hasText: text }).first()).toBeVisible()
   }
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(0)
@@ -67,7 +67,7 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   expect(lifeId?.value?.min).toBeGreaterThan(0)
 
   const before = trade.searches.length
-  await life.locator('.w-pc-check').click()
+  await life.locator('.w-pc-modtext').click()
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(before)
   const after = statsOf(trade.searches[trade.searches.length - 1].body)

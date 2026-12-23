@@ -1,14 +1,14 @@
-// Hovering a tiered mod in the price check shows its tiers with the item level
+// Hovering a tiered mod's tier in the price check shows its tiers with the item level
 // each needs, its own lit, and the bench craft of the same line (tooltip audit G5/I1).
 import { test, expect } from './harness'
 
-test('a mod row shows its tier ladder on hover', async ({ overlay }) => {
+test('a mod row shows its tier ladder on hovering its tier', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-tiers.txt')
   const panel = overlay.widget('price-check')
-  const row = panel.getByRole('button', { name: /total maximum Life/i }).first()
-  await expect(row).toBeVisible()
-  await row.hover()
+  const tier = panel.locator('[data-stat-row]').filter({ hasText: /total maximum Life/i }).first().locator('.w-poe-tier')
+  await expect(tier).toBeVisible()
+  await tier.hover()
   const tip = overlay.page.getByRole('tooltip')
   await expect(tip).toContainText('+170 to maximum Life')
   await expect(tip).toContainText('Prefix · Body Armour')

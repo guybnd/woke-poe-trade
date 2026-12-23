@@ -3,7 +3,7 @@
 // 2. the search's switches on the left, its numbers as small chips on the right;
 // 3. quiet facts about the item (dust, filter warning, Vaal it?), only when there are some.
 // No price row: no price, Thin/OK/Solid, histogram, "N used" or "Search for listing prices".
-// PoE 1 and PoE 2, in both filter layouts (Rows and Tooltip lines).
+// PoE 1 and PoE 2.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
@@ -12,10 +12,6 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 test.describe.configure({ mode: 'parallel' })
 
 const SLOW = { timeout: 20_000 }
-type Style = 'standard' | 'poe'
-const layout = (style: Style) => (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = style
-}
 
 // The parts of the old price row: none of them comes back.
 async function noPriceRow (panel: Locator) {
@@ -110,144 +106,142 @@ async function linesInOrder (panel: Locator) {
   return { l1, l2, facts }
 }
 
-for (const style of ['standard', 'poe'] as const) {
-  test(`PoE 1 (${style}): a 6-link unique: name, then Corrupted | Links Quality, then dust, no price row`, async ({ overlay }) => {
-    await overlay.boot({ patch: layout(style) })
-    await overlay.copyItem('items/unique-carcass-jack-6l.txt')
-    const panel = overlay.widget('price-check')
-    await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
-    const { l1, l2, facts } = await linesInOrder(panel)
-    await expect(l1).toContainText('Carcass Jack')
-    await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
-    await expect(num(panel, 'Links')).toHaveValue('6')
-    await expect(num(panel, 'Quality')).toHaveValue('20')
-    await numbersBesideLines(panel, 2)
-    // Facts: the dust.
-    await expect(facts).toContainText('30,350')
-    await noPriceRow(panel)
-    await overlay.snap(`top lines poe1 ${style}`)
-    expect(overlay.errors).toEqual([])
-  })
+test('PoE 1: a 6-link unique: name, then Corrupted | Links Quality, then dust, no price row', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/unique-carcass-jack-6l.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
+  const { l1, l2, facts } = await linesInOrder(panel)
+  await expect(l1).toContainText('Carcass Jack')
+  await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
+  await expect(num(panel, 'Links')).toHaveValue('6')
+  await expect(num(panel, 'Quality')).toHaveValue('20')
+  await numbersBesideLines(panel, 2)
+  // Facts: the dust.
+  await expect(facts).toContainText('30,350')
+  await noPriceRow(panel)
+  await overlay.snap('top lines poe1')
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 1 (${style}): a rare body armour: switches and its socket numbers share line 2, no facts line`, async ({ overlay }) => {
-    await overlay.boot({ patch: layout(style) })
-    await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
-    const panel = overlay.widget('price-check')
-    const { l1, l2 } = await linesInOrder(panel)
-    await expect(l1).toContainText('Body Armour')
-    await expect(l2).toContainText('Crusader')
-    await expect(num(panel, 'iLvl ≥')).toHaveValue('86')
-    await expect(panel.locator('[data-links-tile]')).toBeVisible()
-    await numbersBesideLines(panel, 3)
-    // No poe.ninja row for a rare and no search yet: the mark's place is empty, not a gap.
-    await expect(panel.locator('.filter-name-ninja')).toBeHidden()
-    await noPriceRow(panel)
-    expect(overlay.errors).toEqual([])
-  })
+test('PoE 1: a rare body armour: switches and its socket numbers share line 2, no facts line', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
+  const panel = overlay.widget('price-check')
+  const { l1, l2 } = await linesInOrder(panel)
+  await expect(l1).toContainText('Body Armour')
+  await expect(l2).toContainText('Crusader')
+  await expect(num(panel, 'iLvl ≥')).toHaveValue('86')
+  await expect(panel.locator('[data-links-tile]')).toBeVisible()
+  await numbersBesideLines(panel, 3)
+  // No poe.ninja row for a rare and no search yet: the mark's place is empty, not a gap.
+  await expect(panel.locator('.filter-name-ninja')).toBeHidden()
+  await noPriceRow(panel)
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 2 (${style}): Mageblood: poe.ninja's mark in the title bar, icon only, opens the chart under the name`, async ({ overlay }) => {
-    await routePoe2(overlay)
-    await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
-    await overlay.copyItem(poe2Item('UniqueMageblood'))
-    const panel = overlay.widget('price-check')
-    await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
-    const { l1, l2 } = await linesInOrder(panel)
-    await expect(l1).toContainText('Mageblood')
-    await expect(l2).toContainText('Not Catalysed')
-    // The filter's verdict ends the line at the right, level with the switches (Guy, 23 Dec).
-    const end = await l2.evaluate(el => {
-      const mid = (r: DOMRect) => r.y + r.height / 2
-      const chip = el.querySelector('[data-corrupted-chip]')!.getBoundingClientRect()
-      const facts = [...el.querySelectorAll('.filter-name-facts > *')].map(f => f.getBoundingClientRect()).filter(r => r.width > 0)
-      return { gap: el.getBoundingClientRect().right - Math.max(...facts.map(r => r.right)), off: Math.max(...facts.map(r => Math.abs(mid(r) - mid(chip)))) }
-    })
-    expect(Math.abs(end.gap)).toBeLessThanOrEqual(1)
-    expect(end.off).toBeLessThanOrEqual(2)
-    // In the title bar, out of the header (Guy, 22 Dec).
-    const mark = panel.locator('[data-price-title]').getByTestId('price-ninja-chip')
-    await expect(mark).toBeVisible()
-    await expect(panel.locator('.filter-name').getByTestId('price-ninja-chip')).toHaveCount(0)
-    const bar = (await panel.locator('[data-price-title]').boundingBox())!
-    const at = (await mark.boundingBox())!
-    expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
-    expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
-    // The league is one word (Guy, 23 Dec), its full name on hover.
-    await expect(panel.locator('[data-price-title-text]')).toHaveText('Dawn')
-    await expect(panel.locator('[data-price-title-text]')).toHaveAttribute('title', 'Dawn of the Hunt')
-    // Clear of the league's name and of Craft.
-    const word = await panel.locator('[data-price-title-text]').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
-    const craft = (await panel.getByTestId('price-window-craft').boundingBox())!
-    expect(at.x).toBeGreaterThanOrEqual(craft.x + craft.width - 0.5)
-    expect(craft.x).toBeGreaterThanOrEqual(word + 8)
-    // Icon only: poe.ninja's face, nothing else; the price is in the hover.
-    await expect(mark).toHaveText('')
-    await expect(mark.locator('[data-ninja-face]')).toBeVisible()
-    await expect(mark).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.*(div|ex)/)
-    await noPriceRow(panel)
-    await mark.click()
-    const chart = panel.locator('svg[aria-label^="Price history"]')
-    await expect(chart).toBeVisible(SLOW)
-    expect((await chart.boundingBox())!.y).toBeGreaterThan((await l2.boundingBox())!.y)
-    await overlay.snap(`top lines poe2 ${style} chart`)
-    await mark.click()
-    await expect(chart).toHaveCount(0)
-    expect(overlay.errors).toEqual([])
+test("PoE 2: Mageblood: poe.ninja's mark in the title bar, icon only, opens the chart under the name", async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('UniqueMageblood'))
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible(SLOW)
+  const { l1, l2 } = await linesInOrder(panel)
+  await expect(l1).toContainText('Mageblood')
+  await expect(l2).toContainText('Not Catalysed')
+  // The filter's verdict ends the line at the right, level with the switches (Guy, 23 Dec).
+  const end = await l2.evaluate(el => {
+    const mid = (r: DOMRect) => r.y + r.height / 2
+    const chip = el.querySelector('[data-corrupted-chip]')!.getBoundingClientRect()
+    const facts = [...el.querySelectorAll('.filter-name-facts > *')].map(f => f.getBoundingClientRect()).filter(r => r.width > 0)
+    return { gap: el.getBoundingClientRect().right - Math.max(...facts.map(r => r.right)), off: Math.max(...facts.map(r => Math.abs(mid(r) - mid(chip)))) }
   })
+  expect(Math.abs(end.gap)).toBeLessThanOrEqual(1)
+  expect(end.off).toBeLessThanOrEqual(2)
+  // In the title bar, out of the header (Guy, 22 Dec).
+  const mark = panel.locator('[data-price-title]').getByTestId('price-ninja-chip')
+  await expect(mark).toBeVisible()
+  await expect(panel.locator('.filter-name').getByTestId('price-ninja-chip')).toHaveCount(0)
+  const bar = (await panel.locator('[data-price-title]').boundingBox())!
+  const at = (await mark.boundingBox())!
+  expect(at.y).toBeGreaterThanOrEqual(bar.y - 0.5)
+  expect(at.y + at.height).toBeLessThanOrEqual(bar.y + bar.height + 0.5)
+  // The league is one word (Guy, 23 Dec), its full name on hover.
+  await expect(panel.locator('[data-price-title-text]')).toHaveText('Dawn')
+  await expect(panel.locator('[data-price-title-text]')).toHaveAttribute('title', 'Dawn of the Hunt')
+  // Clear of the league's name and of Craft.
+  const word = await panel.locator('[data-price-title-text]').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right })
+  const craft = (await panel.getByTestId('price-window-craft').boundingBox())!
+  expect(at.x).toBeGreaterThanOrEqual(craft.x + craft.width - 0.5)
+  expect(craft.x).toBeGreaterThanOrEqual(word + 8)
+  // Icon only: poe.ninja's face, nothing else; the price is in the hover.
+  await expect(mark).toHaveText('')
+  await expect(mark.locator('[data-ninja-face]')).toBeVisible()
+  await expect(mark).toHaveAttribute('title', /^poe\.ninja · typical rolls\n.*(div|ex)/)
+  await noPriceRow(panel)
+  await mark.click()
+  const chart = panel.locator('svg[aria-label^="Price history"]')
+  await expect(chart).toBeVisible(SLOW)
+  expect((await chart.boundingBox())!.y).toBeGreaterThan((await l2.boundingBox())!.y)
+  await overlay.snap('top lines poe2 chart')
+  await mark.click()
+  await expect(chart).toHaveCount(0)
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 1 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
-    await overlay.boot({ patch: layout(style) })
-    await overlay.copyItem('items/rare-sword-ele-chaos.txt')
-    await rateClearsPlaque(overlay.page)
-    expect(overlay.errors).toEqual([])
-  })
+test("PoE 1: the divine rate never runs into the league's plaque", async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-sword-ele-chaos.txt')
+  await rateClearsPlaque(overlay.page)
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 2 (${style}): the divine rate never runs into the league's plaque`, async ({ overlay }) => {
-    await routePoe2(overlay)
-    await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
-    await overlay.copyItem(poe2Item('RareRingResLife'))
-    await rateClearsPlaque(overlay.page)
-    expect(overlay.errors).toEqual([])
-  })
+test("PoE 2: the divine rate never runs into the league's plaque", async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  await rateClearsPlaque(overlay.page)
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 1 (${style}): two numbers keep the switches' size; the colour tiles leave the influence its word`, async ({ overlay }) => {
-    await overlay.boot({ patch: layout(style) })
-    await overlay.copyItem('items/rare-sword-ele-chaos.txt')
-    const panel = overlay.widget('price-check')
-    await expect(num(panel, 'iLvl ≥')).toBeVisible(SLOW)
-    await numbersBesideLines(panel, 2)
-    await overlay.snap(`top lines ${style} two numbers`)
-    await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
-    await expect(panel.locator('.filter-name-influence')).toBeVisible(SLOW)
-    if (!await panel.locator('[data-socket-colour]').count()) await panel.locator('[data-links-tile]').click({ button: 'right' })
-    await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
-    await expect(panel.locator('.filter-name-influence').getByText('Crusader', { exact: true })).toBeVisible()
-    const cut = await panel.locator('.filter-name-influence > button').evaluate(el => {
-      const word = [...el.querySelectorAll('span')].at(-1)!.getBoundingClientRect()
-      const box = el.getBoundingClientRect()
-      return { below: word.bottom - box.bottom, right: word.right - box.right }
-    })
-    expect(cut.below).toBeLessThanOrEqual(0)
-    expect(cut.right).toBeLessThanOrEqual(0)
-    await numbersBesideLines(panel, 3)
-    await overlay.snap(`top lines ${style} colours with influence`)
-    expect(overlay.errors).toEqual([])
+test("PoE 1: two numbers keep the switches' size; the colour tiles leave the influence its word", async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-sword-ele-chaos.txt')
+  const panel = overlay.widget('price-check')
+  await expect(num(panel, 'iLvl ≥')).toBeVisible(SLOW)
+  await numbersBesideLines(panel, 2)
+  await overlay.snap('top lines two numbers')
+  await overlay.copyItem('items/rare-body-armour-es-crusader.txt')
+  await expect(panel.locator('.filter-name-influence')).toBeVisible(SLOW)
+  if (!await panel.locator('[data-socket-colour]').count()) await panel.locator('[data-links-tile]').click({ button: 'right' })
+  await expect(panel.locator('[data-socket-colour]')).toHaveCount(3)
+  await expect(panel.locator('.filter-name-influence').getByText('Crusader', { exact: true })).toBeVisible()
+  const cut = await panel.locator('.filter-name-influence > button').evaluate(el => {
+    const word = [...el.querySelectorAll('span')].at(-1)!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    return { below: word.bottom - box.bottom, right: word.right - box.right }
   })
+  expect(cut.below).toBeLessThanOrEqual(0)
+  expect(cut.right).toBeLessThanOrEqual(0)
+  await numbersBesideLines(panel, 3)
+  await overlay.snap('top lines colours with influence')
+  expect(overlay.errors).toEqual([])
+})
 
-  test(`PoE 2 (${style}): a waystone: Corrupted on the left, Waystone Tier as a small chip on the right`, async ({ overlay }) => {
-    await routePoe2(overlay)
-    await overlay.boot({ game: 'poe2', patch: (c: any) => { poe2League(c); layout(style)(c) } }) // eslint-disable-line @typescript-eslint/no-explicit-any
-    await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'))
-    const panel = overlay.widget('price-check')
-    const { l2 } = await linesInOrder(panel)
-    await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
-    const tier = panel.locator('.filter-name-tiles > *')
-    await expect(num(panel, 'Waystone Tier')).toHaveValue('15')
-    // A small chip, not the old 50px box.
-    expect((await tier.boundingBox())!.height).toBeLessThan(34)
-    await noPriceRow(panel)
-    expect(overlay.errors).toEqual([])
-  })
-}
+test('PoE 2: a waystone: Corrupted on the left, Waystone Tier as a small chip on the right', async ({ overlay }) => {
+  await routePoe2(overlay)
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareWaystoneT15Corrupted'))
+  const panel = overlay.widget('price-check')
+  const { l2 } = await linesInOrder(panel)
+  await expect(l2.locator('[data-corrupted-chip]')).toBeVisible()
+  const tier = panel.locator('.filter-name-tiles > *')
+  await expect(num(panel, 'Waystone Tier')).toHaveValue('15')
+  // A small chip, not the old 50px box.
+  expect((await tier.boundingBox())!.height).toBeLessThan(34)
+  await noPriceRow(panel)
+  expect(overlay.errors).toEqual([])
+})
 
 // The old row's flag ⚑ held the listings' warnings; they are a row under the table now.
 test('PoE 1: the listings\' warnings show under the table: every listing from one seller', async ({ overlay }) => {

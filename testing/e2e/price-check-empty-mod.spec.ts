@@ -3,15 +3,9 @@
 // chip at the right end of its heading; clicking it adds that side's
 // open-affix row, ticked, and clicking again takes it off. The old row at the
 // bottom of the list is gone. The row's count is its min box, in its text and
-// in the search. Checked in PoE 1 and PoE 2, in Tooltip lines (the look in
-// Guy's screenshot) and in Rows.
+// in the search. Checked in PoE 1 and PoE 2.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch } from './harness'
-
-// Tooltip lines (the fake game starts in Rows).
-const lines = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -55,8 +49,8 @@ async function sideOfLine (page: Page, words: RegExp): Promise<string | null> {
   }, words.source)
 }
 
-test('PoE 1, Tooltip lines: mods under Prefixes and Suffixes; the "1 empty" chip adds the open prefix row', async ({ overlay, fakeApp }) => {
-  await overlay.boot({ patch: lines })
+test('PoE 1: mods under Prefixes and Suffixes; the "1 empty" chip adds the open prefix row', async ({ overlay, fakeApp }) => {
+  await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const page = overlay.page
   // rare-ring.txt: 2 prefixes (Life, Physical Attack damage), 3 suffixes.
@@ -96,9 +90,9 @@ test('PoE 1, Tooltip lines: mods under Prefixes and Suffixes; the "1 empty" chip
   await expect(page.locator('#price-window').getByText(/Empty or Crafted/)).toHaveCount(0)
 })
 
-test('PoE 2, Tooltip lines: "2 empty" on Suffixes adds "1 Empty Suffix"; its count is the min box', async ({ overlay }) => {
+test('PoE 2: "2 empty" on Suffixes adds "1 Empty Suffix"; its count is the min box', async ({ overlay }) => {
   const searches = await fakeTrade2(overlay.page)
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/RareItem.txt')
   const page = overlay.page
   // RareItem.txt: 3 prefixes, 1 suffix.

@@ -1,4 +1,4 @@
-// PoE mode (window-style.ts): how a stat row looks as a tooltip line. The kind
+// How a stat row looks as a tooltip line. The kind
 // sets the colour, the game icon and the name shown on hover; the section puts
 // gold separators between properties, enchants, implicits and the rest.
 

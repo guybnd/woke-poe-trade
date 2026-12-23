@@ -3,7 +3,7 @@
 // step once a notch, never twice. Over a box the wheel doesn't scroll the
 // panel behind it. (The loot filter's: loot-filter-wheel.spec.ts.)
 import type { Locator, Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pickedMod } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -48,8 +48,7 @@ test('price check: the wheel steps a mod row min and max boxes without a click',
   await overlay.copyItem('items/unique-belt-catalysed.txt')
   const win = overlay.page.locator('#price-window')
   await expect(win).toContainText('Elemental Damage with Attack Skills')
-  const row = win.locator('div', { has: overlay.page.locator('[data-catalyst-band]') })
-    .filter({ hasText: 'Elemental Damage with Attack Skills' }).last()
+  const row = await pickedMod(win, 'Elemental Damage with Attack Skills')
   const min = row.locator('input.w-roll-input').first()
   const max = row.locator('input.w-roll-input').nth(1)
   await min.fill('25')
@@ -88,7 +87,7 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '1')
 
   // A number tile (item level, quality and the like).
-  const tile = panel.locator('[role="button"][aria-pressed] input[type="number"]:visible').first()
+  const tile = panel.locator('.w-poe-nlab ~ input[type="number"]:visible').first()
   const before = Number(await tile.inputValue())
   await wheel(overlay.page, tile, -1)
   await expect(tile).toHaveValue(String(before - 1))

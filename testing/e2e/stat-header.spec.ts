@@ -1,15 +1,11 @@
-// PoE mode's weapon/armour stat header (Guy's pick F1): the numbers sit at the top of
+// The price check's weapon/armour stat header (Guy's pick F1): the numbers sit at the top of
 // the filter well; clicking one picks its filter and opens its row under the header,
 // clicking it again unpicks it. Neither spends a search.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
-const poe = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
 test('weapon header: DPS split, click to pick and unpick, no search', async ({ overlay, fakeApp }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/rare-sword-ele-chaos.txt')
   const win = overlay.page.locator('#price-window')
   const head = win.locator('[data-stat-header]')
@@ -44,7 +40,7 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
 })
 
 test('armour header: one number per defence', async ({ overlay }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-ar-ev.txt')
   const head = overlay.page.locator('#price-window [data-stat-header]')
   await expect(head.locator('[data-cell="armour"]')).toBeVisible()
@@ -61,8 +57,8 @@ for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
     await overlay.boot(game === 'poe2'
-      ? { game, patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game, patch: poe2League }
+      : {})
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
     const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
     await expect(dps).toBeVisible()
@@ -92,8 +88,8 @@ for (const c of [
   test(`${c.game}: armour, evasion and ES on one line as AR / EV / ES`, async ({ overlay }) => {
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const head = overlay.page.locator('#price-window [data-stat-header]')
     const cells = ['armour', 'evasion', 'es'].map(k => head.locator(`[data-cell="${k}"]`))
@@ -121,8 +117,8 @@ for (const c of [
   test(`${c.game} ${c.rows[0]}: every picked tile has its full row, and works like any line`, async ({ overlay }) => {
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const page = overlay.page
     const win = page.locator('#price-window')
@@ -176,7 +172,7 @@ for (const c of [
 }
 
 test('poe1: a number that never rolls, searched from the row menu, asks for at least this one', async ({ overlay }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const page = overlay.page
   const tile = page.locator('#price-window [data-stat-header] [data-cell="armour"]')
@@ -190,7 +186,7 @@ test('poe1: a number that never rolls, searched from the row menu, asks for at l
 
 test('poe2: rune and skill tiles say their words on hover', async ({ overlay }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem('poe2/ItemAllTheModifierTypes.txt')
   const page = overlay.page
   const win = page.locator('#price-window')

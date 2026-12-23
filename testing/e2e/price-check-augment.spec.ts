@@ -5,10 +5,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect, pressButton } from './harness'
 
-const lines = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const AES_RUNE = 'rune.stat_3523867985'
 
@@ -30,7 +26,7 @@ async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => an
 
 test('PoE 2: right-click a rune chip, Leave it out; add Iron Rune by name', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   const search = win.getByRole('button', { name: 'Search', exact: true })
@@ -80,7 +76,7 @@ test('PoE 2: right-click a rune chip, Leave it out; add Iron Rune by name', asyn
 
 test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade')
-  await overlay.boot({ patch: lines })
+  await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const win = overlay.page.locator('#price-window')
   await win.getByRole('button', { name: 'Search', exact: true }).waitFor()
@@ -101,7 +97,7 @@ test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
 // first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
 test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   await win.getByRole('button', { name: 'Search', exact: true }).waitFor()

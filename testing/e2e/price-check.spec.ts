@@ -3,7 +3,7 @@
 // recorded trade site and poe.ninja responses.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pickedMod } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
@@ -386,67 +386,68 @@ test('unique: the Corrupted chip cycles Any, Corr, Not at one width', async ({ o
   expect((await chip.boundingBox())!.width).toBe(width)
 })
 
-test('filter tiles change by scrolling or dragging', async ({ overlay, page }) => {
+test('number chips change by scrolling or dragging', async ({ overlay, page }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const panel = overlay.widget('price-check')
-  const value = panel.locator('.filter-name-tiles input').first()
+  const chip = panel.locator('.filter-name-tiles [data-own-wheel]').first()
+  const label = chip.locator('.w-poe-nlab')
+  const value = chip.locator('input').first()
   await expect(value).toHaveValue('84')
-  const tile = panel.locator('.filter-name-tiles [data-own-wheel]').first()
-  const box = (await tile.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + 8 // the label
 
-  await page.mouse.move(x, y)
+  await label.hover()
   await page.mouse.wheel(0, -100)
   await expect(value).toHaveValue('85')
   await page.mouse.wheel(0, 100)
   await page.mouse.wheel(0, 100)
   await expect(value).toHaveValue('83')
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 
   // Only the number drags: pressing the label and moving does nothing to the value.
-  const atRest = await tile.getAttribute('class')
+  const at = (await label.boundingBox())!
+  const x = at.x + at.width / 2
+  const y = at.y + at.height / 2
+  await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y - 40, { steps: 5 })
+  await page.mouse.move(x + 40, y, { steps: 5 })
   await expect(value).toHaveValue('83')
-  await page.mouse.move(x + 400, y - 40, { steps: 2 }) // let go outside, so it's no click
+  await page.mouse.move(x + 400, y + 200, { steps: 2 }) // let go outside, so it's no click
   await page.mouse.up()
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 
+  // Sideways, 8 px a step.
   const num = (await value.boundingBox())!
   const nx = num.x + num.width / 2
   const ny = num.y + num.height / 2
   await page.mouse.move(nx, ny)
   await page.mouse.down()
-  await page.mouse.move(nx, ny - 40, { steps: 5 })
+  await page.mouse.move(nx + 20, ny, { steps: 5 })
   await expect(value).toHaveValue('85')
-  await page.mouse.move(nx, ny - 24, { steps: 3 })
+  await page.mouse.move(nx + 12, ny, { steps: 3 })
   await expect(value).toHaveValue('84')
   await page.mouse.up()
 
-  // Letting go of a drag isn't a click on the box, which would switch the filter off.
-  await expect(tile).toHaveAttribute('class', atRest!)
-
-  // A press that starts on the number and lets go beside it doesn't switch it either.
+  // Letting go of a drag, or of a press that began on the number, isn't a click on the label.
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await page.mouse.move(nx, ny)
   await page.mouse.down()
   await page.mouse.move(x, y, { steps: 2 })
   await page.mouse.up()
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await value.blur()
 
-  // Clicking anywhere else in the box, label or edge, switches it off and on, always item level.
+  // The label switches it off and on, always item level.
   const kind = panel.locator('[data-level-chip]')
-  await page.mouse.click(x, y)
-  await expect(tile).not.toHaveAttribute('class', atRest!)
+  await label.click()
+  await expect(label).toHaveAttribute('aria-pressed', 'false')
   await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
-  await page.mouse.click(box.x + 3, box.y + box.height - 3)
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await label.click()
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
-  // Its ⇄ swaps to the requirement, still on: the click isn't one on the box.
-  await tile.locator('.w-num-swap').click()
+  // Its ⇄ swaps to the requirement, still on: the click isn't one on the label.
+  await chip.locator('.w-num-swap').click()
   await expect(kind).toHaveAttribute('data-level-kind', 'req')
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('map: price check shows the map mod verdict strip', async ({ overlay }) => {
@@ -671,9 +672,38 @@ test('clicking into a mod number peeks that the wheel steps it, with a wheel ico
   await overlay.boot({ tips: true })
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  await panel.locator('[data-pc-mod] input[type="number"]').first().click()
+  const row = await pickedMod(panel, /Fire Damage/)
+  await row.locator('input[type="number"]').first().click()
   const peek = overlay.page.locator('.w-wheel-peek')
   await expect(peek).toContainText('Wheel')
   await expect(peek.locator('svg.w-mouse-glyph')).toHaveCount(1)
   await overlay.snap('wheel peek')
+})
+
+// An Expedition Logbook (PoE 1; PoE 2's has no areas) lists its areas in separate
+// searches: the switch over the mods picks which one.
+test('an Expedition Logbook switches between its areas', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem([
+    'Item Class: Expedition Logbooks', 'Rarity: Normal', 'Expedition Logbook', '--------', 'Area Level: 81', '--------', 'Item Level: 81', '--------',
+    'Forest Ruins', 'Black Scythe Mercenaries', 'Area contains 20% increased number of Runic Monster Markers (implicit)', '--------',
+    'Cemetery', 'Knights of the Sun', 'Area contains 25% increased number of Runic Monster Markers (implicit)', '--------',
+    'Take this item to Dannig in your Hideout to open portals to an expedition.', ''
+  ].join('\n'))
+  const panel = overlay.widget('price-check')
+  const areas = panel.locator('[data-trade-presets]')
+  await expect(areas).toBeVisible()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Black Scythe Mercenaries' })).toBeVisible()
+  await overlay.snap('logbook areas')
+  await areas.getByText('II', { exact: true }).click()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Knights of the Sun' })).toBeVisible()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Black Scythe Mercenaries' })).toHaveCount(0)
+})
+
+test('a rare offers no preset switch', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-ring.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('[data-stat-row]').first()).toBeVisible()
+  await expect(panel.locator('[data-trade-presets]')).toHaveCount(0)
 })

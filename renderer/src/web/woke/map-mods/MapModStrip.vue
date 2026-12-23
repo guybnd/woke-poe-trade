@@ -513,7 +513,7 @@ function wheelMin (label: string, e: WheelEvent) {
   f.disabled = false
 }
 // A typed min. Empty searches any amount (the chip stays on). Enter blurs the box, so
-// the min is set first; in PoE mode Enter then searches, as in every number box there.
+// the min is set first; Enter then searches, as in every number box there.
 function typeMin (label: string, e: Event) {
   const f = propFilter(label)
   const box = e.target as HTMLInputElement

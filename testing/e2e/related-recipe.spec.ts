@@ -89,7 +89,7 @@ test('side window: a Timeless jewel lists its conquerors\' keystones and the emb
   // A click: that conqueror's line alone, no number.
   await keys.nth(2).click()
   const panel = overlay.widget('price-check')
-  const row = panel.locator('.w-pc-modtext, .search-text', { hasText: 'Nasima' }).first()
+  const row = panel.locator('[data-pc-mod]', { hasText: 'Nasima' }).first()
   await expect(row).toBeVisible()
   const nasima = panel.locator('input.w-roll-input').nth(4)
   await expect(nasima).toHaveValue('')

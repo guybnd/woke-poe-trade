@@ -1,6 +1,5 @@
-// Price check "Tooltip lines" filter layout (Settings > Price check > Filter layout), the default.
-// Rows is the window as it was; Tooltip lines draws unpicked mods as tooltip lines in the game's colours,
-// and a picked one as the usual row with boxes.
+// The price check's rows: an unpicked mod is a line in the game's tooltip colours,
+// a picked one a row with its boxes.
 import { test, expect, pressSearch } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
@@ -9,44 +8,11 @@ test.describe.configure({ mode: 'parallel' })
 
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   // The window for currency too, not the instant card by the item (WOKEPOET-480).
   pc.wokeNinjaInstant = false
 }
 
-// A config that never picked a style, as a new install or an update has.
-const unpicked = (config: any) => {
-  delete config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle
-}
-
-test('Tooltip lines is the default filter layout, and Settings switches it to Rows', async ({ overlay }) => {
-  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
-  await overlay.boot({ patch: unpicked })
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  const win = overlay.page.locator('#price-window')
-  await expect(win).toContainText('Energy Shield')
-  await expect(win).toHaveClass(/w-poe/)
-  await expect(win.locator('.w-poe-line').first()).toBeVisible()
-
-  await overlay.boot({ overlayActive: true, patch: unpicked })
-  await overlay.widget('menu').locator('.fa-cog').click()
-  const settings = overlay.widget('settings')
-  await settings.getByText('Price check', { exact: true }).first().click()
-  const row = settings.locator('[data-window-style]')
-  await expect(row).toContainText('Filter layout')
-  await row.getByText('Rows', { exact: true }).click()
-  await expect.poll(() => overlay.savedWidget('price-check')?.wokeWindowStyle).toBe('standard')
-
-  // Back to the game, and the next check is the Rows layout.
-  overlay.app.focusGame(true)
-  await expect.poll(() => overlay.app.registeredHotkeys().length).toBeGreaterThan(0)
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  await expect(win).toContainText('Energy Shield')
-  await expect(win).not.toHaveClass(/w-poe/)
-  await expect(win.locator('.w-poe-line')).toHaveCount(0)
-})
-
-test('PoE mode: unpicked mods are tooltip lines, clicking one picks it', async ({ overlay, fakeApp }) => {
+test('unpicked mods are tooltip lines, clicking one picks it', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const win = overlay.page.locator('#price-window')
@@ -88,7 +54,7 @@ test('PoE mode: unpicked mods are tooltip lines, clicking one picks it', async (
   await expect(win).toBeVisible()
 })
 
-test('PoE mode: number chips toggle on the label and change by wheel without a search', async ({ overlay, fakeApp }) => {
+test('number chips toggle on the label and change by wheel without a search', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const win = overlay.page.locator('#price-window')
@@ -117,7 +83,7 @@ test('PoE mode: number chips toggle on the label and change by wheel without a s
   expect(fakeApp.requests.filter(r => r.url.includes('/api/trade/search')).length).toBe(before)
 })
 
-test('PoE mode: a fractured item\'s fractured mod leads with its "fractured" chip on', async ({ overlay, fakeApp }) => {
+test('a fractured item\'s fractured mod leads with its "fractured" chip on', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-ring-fractured.txt')
   const win = overlay.page.locator('#price-window')
@@ -139,7 +105,7 @@ test('PoE mode: a fractured item\'s fractured mod leads with its "fractured" chi
   await expect(win.locator('.w-poe-row').filter({ has: overlay.page.locator('[data-frac-chip]') })).toHaveCount(1)
 })
 
-test('PoE mode: the catalyst Q tag shows on picked rows and unpicked lines, and searches only on a click', async ({ overlay, fakeApp }) => {
+test('the catalyst Q tag shows on picked rows and unpicked lines, and searches only on a click', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-belt-catalysed.txt')
   const win = overlay.page.locator('#price-window')
@@ -168,7 +134,7 @@ test('PoE mode: the catalyst Q tag shows on picked rows and unpicked lines, and 
   await expect.poll(() => fakeApp.requests.some(r => r.url.includes('/api/trade/search') && r.body.includes('pseudo_jewellery_attribute_quality'))).toBe(true)
 })
 
-test('PoE mode: other items keep their features', async ({ overlay }) => {
+test('other items keep their features', async ({ overlay }) => {
   await overlay.boot({ patch: poe })
   for (const [file, name] of [
     ['items/unique-kaoms-heart.txt', 'unique'],
@@ -189,41 +155,36 @@ test('PoE mode: other items keep their features', async ({ overlay }) => {
 })
 
 // At a big window and text size (20px, 115%), the "+N hidden" button and Mod details in the
-// header each keep their label on one line, in both window styles. No bar under the list:
+// header each keep their label on one line. No bar under the list:
 // the header's arrow is the one collapse (Guy's compact pick A, Dec 12).
-for (const style of ['poe', 'standard']) {
-  test(`${style}: +N hidden and Mod details stay on one line at a big size`, async ({ overlay }) => {
-    await overlay.page.setViewportSize({ width: 2560, height: 1440 })
-    await overlay.boot({
-      patch: (config: any) => {
-        config.fontSize = 20
-        config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = style
-      }
-    })
-    await overlay.page.evaluate(() => {
-      localStorage.setItem('woke.textScale', '115')
-      window.dispatchEvent(new StorageEvent('storage', { key: 'woke.textScale' }))
-    })
-    await overlay.copyItem('items/rare-ring.txt')
-    const win = overlay.page.locator('#price-window')
-    await expect(win.locator('[data-mods-toggle]')).toBeVisible()
-    await expect(win.getByRole('button', { name: /^Collapse/ })).toHaveCount(0)
-    const toggles = [win.locator('[data-hidden-toggle]'), win.locator('[data-mods-toggle]')]
-    for (const toggle of toggles) {
-      await expect(toggle).toHaveCount(1)
-      const h = await toggle.evaluate(el => {
-        const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.3
-        return el.getBoundingClientRect().height / lh
-      })
-      expect(h).toBeLessThan(1.9)
-    }
-    await expect(win.locator('[data-hidden-toggle]')).toHaveText(/^\+\d+ hidden$/)
+test('+N hidden and Mod details stay on one line at a big size', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 2560, height: 1440 })
+  await overlay.boot({
+    patch: (config: any) => { config.fontSize = 20 }
   })
-}
+  await overlay.page.evaluate(() => {
+    localStorage.setItem('woke.textScale', '115')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'woke.textScale' }))
+  })
+  await overlay.copyItem('items/rare-ring.txt')
+  const win = overlay.page.locator('#price-window')
+  await expect(win.locator('[data-mods-toggle]')).toBeVisible()
+  await expect(win.getByRole('button', { name: /^Collapse/ })).toHaveCount(0)
+  const toggles = [win.locator('[data-hidden-toggle]'), win.locator('[data-mods-toggle]')]
+  for (const toggle of toggles) {
+    await expect(toggle).toHaveCount(1)
+    const h = await toggle.evaluate(el => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.3
+      return el.getBoundingClientRect().height / lh
+    })
+    expect(h).toBeLessThan(1.9)
+  }
+  await expect(win.locator('[data-hidden-toggle]')).toHaveText(/^\+\d+ hidden$/)
+})
 
 // Mod details, off by default, lists the mods behind each total once; a one-mod line has none.
 // Its toggle sits above the list, so it turns off however long the list grows.
-test('PoE mode: Mod details shows the mods behind totals, once, and turns off', async ({ overlay }) => {
+test('Mod details shows the mods behind totals, once, and turns off', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-body-armour-es.txt')
@@ -252,7 +213,7 @@ test('PoE mode: Mod details shows the mods behind totals, once, and turns off', 
   await expect(sources).toHaveCount(0)
 })
 
-test('PoE mode lists the local Energy Shield mod behind the total, once; Standard keeps it hidden', async ({ overlay }) => {
+test('the local Energy Shield mod behind the total is listed, once', async ({ overlay }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const win = overlay.page.locator('#price-window')
@@ -261,15 +222,9 @@ test('PoE mode lists the local Energy Shield mod behind the total, once; Standar
   await expect(local).toHaveCount(1)
   await expect(local).toContainText('162')
   await overlay.snap('poe mode local es mod')
-
-  await overlay.boot({})
-  await overlay.copyItem('items/rare-body-armour-es.txt')
-  await expect(win).not.toHaveClass(/w-poe/)
-  await expect(win).toContainText('Energy Shield')
-  await expect(win.locator('[data-stat-row]').getByText('increased Energy Shield')).toHaveCount(0)
 })
 
-test('PoE mode: added damage lines read with both numbers', async ({ overlay }) => {
+test('added damage lines read with both numbers', async ({ overlay }) => {
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-sword-local-phys.txt')
   const win = overlay.page.locator('#price-window')
@@ -289,7 +244,7 @@ test('a foulborn mod shows in its own colour among the explicit mods', async ({ 
   await overlay.snap('foulborn mod in poe mode')
 })
 
-test('PoE mode: a picked influence mod keeps its icon on the same line as the text', async ({ overlay }) => {
+test('a picked influence mod keeps its icon on the same line as the text', async ({ overlay }) => {
   await overlay.page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ patch: poe })
   await overlay.copyItem('items/rare-body-armour-es-crusader.txt')

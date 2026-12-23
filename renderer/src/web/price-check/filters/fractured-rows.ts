@@ -32,7 +32,7 @@ export function countFracInTotals (ctx: FiltersCreationContext, totals: StatFilt
 
 // Guy's pick (2026-11-14): on a fractured item the fractured mod leads.
 // Its rows (one per stat line, a local one too) move to the top under the
-// properties, ticked, searching the fractured copy; PoE mode's "Fractured only"
+// properties, ticked, searching the fractured copy; the row's "Fractured only"
 // switches a row back to any copy.
 export function promoteFractured (ctx: FiltersCreationContext) {
   const { item } = ctx

@@ -245,7 +245,7 @@ function weaponProps (ctx: FiltersCreationContext) {
   }
 }
 
-/** The local mods behind a number are kept aside, so PoE mode can still list
+/** The local mods behind a number are kept aside, so the list can still list
  *  them as the game's tooltip does (initUiModFilters adds them back). */
 function takeOutCounted (ctx: FiltersCreationContext, counted: Set<string>) {
   // PoE 2's refs drop PoE 1's leading "+" ("# to Armour").

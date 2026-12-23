@@ -107,12 +107,20 @@ const IGNORED_ERRORS = [
   /^signal is aborted without reason/
 ]
 
+/** A mod's row in the price check, picked: an unpicked one is a plain tooltip line, with no number boxes. */
+export async function pickedMod (panel: Locator, text: string | RegExp): Promise<Locator> {
+  const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  if (await row.evaluate(el => el.classList.contains('w-poe-line'))) await row.locator('.w-poe-line-text').click()
+  await expect(row).toHaveClass(/w-poe-row/)
+  return row
+}
+
 export class Overlay {
   readonly errors: string[] = []
   // The config the overlay was booted with.
   config: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
-  // The website's shots set this: the price check keeps the app's default layout
-  // (Tooltip lines) instead of the Rows layout the other specs check.
+  // The website's shots set this: the price check keeps the app's default keys.
   appDefaults = !!process.env.WOKE_APP_DEFAULTS
   // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
   // can end with no requestfailed, and would hold every later price check for 15 s.
@@ -277,10 +285,8 @@ export class Overlay {
         ...wmType === 'woke-trade-searches' && 'entries' in rest && !('levelling' in rest) ? { levelling: true, poe2: { entries: [], levelling: true, ...(rest as { poe2?: object }).poe2 } } : {}
       })
     }
-    // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-    if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
-    // And both price check keys: Ctrl + D closes on a mouse move here, Ctrl + Alt + D stays.
+    // Both price check keys: Ctrl + D closes on a mouse move here, Ctrl + Alt + D stays.
     // The app's default is Ctrl + D for the one that stays (new-defaults.spec.ts).
     if (priceCheck && !this.appDefaults) Object.assign(priceCheck, { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' })
     opts.patch?.(config)

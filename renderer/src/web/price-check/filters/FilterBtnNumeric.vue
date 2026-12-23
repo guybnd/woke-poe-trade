@@ -1,7 +1,7 @@
 <template>
-  <!-- woke: PoE mode's number chip. The label switches the filter; the number types,
+  <!-- woke: a number chip. The label switches the filter; the number types,
        scrolls or drags sideways, and changing it switches the filter on. -->
-  <span v-if="chip" class="w-poe-nchip" :class="{ on: !filter.disabled, suggested: filter.suggested && filter.disabled, dragging }"
+  <span class="w-poe-nchip" :class="{ on: !filter.disabled, suggested: filter.suggested && filter.disabled, dragging }"
     :data-numeric-chip="label"
     data-own-wheel
     @wheel.prevent.stop="handleWheel"
@@ -38,41 +38,6 @@
     </template>
     <button type="button" class="w-poe-arr" tabindex="-1" aria-label="More" @click="nudge('min', 1)">›</button>
   </span>
-  <div v-else :class="[$style.tile, { [$style.active]: !filter.disabled, [$style.suggested]: filter.suggested && filter.disabled, [$style.dragging]: dragging }]"
-    title="Click to turn on or off. Scroll, or drag a number up and down, to change it"
-    data-own-wheel
-    @wheel.prevent.stop="handleWheel"
-    @pointerdown="handlePointerDown"
-    @pointermove="handlePointerMove"
-    @pointerup="handlePointerEnd"
-    @pointercancel="handlePointerEnd"
-    @mousedown="handleMouseDown"
-    @dragstart.prevent
-    role="button" tabindex="0" :aria-pressed="!filter.disabled" :aria-label="icon ? label : undefined"
-    @keydown.enter.space="handleKey"
-    @click="handleClick">
-    <span :class="$style.label"><w-icon v-if="icon" :item="icon" size="sm" fallback="fas fa-circle-dot" :title="iconTitle || label" :style="{ opacity: filter.disabled ? 0.55 : 1 }" /><template v-else>{{ words }}<span v-if="sign" class="w-num-sign">{{ sign }}</span></template></span>
-    <button v-if="swapTo" type="button" class="w-num-swap" :aria-label="swapTo" :title="swapTo" @pointerdown="pressLabel" @click.stop="swapFromButton"><i class="fas fa-right-left" aria-hidden="true" /></button>
-    <div :class="$style.values">
-    <input :class="$style.input" step="any" type="number" :aria-label="label"
-      v-model.number="inputMin"
-      @input="showClamped"
-      @focus="inputFocus"
-      @blur="inputMinBlur"
-      :style="{ width: `${0.8 + Math.max(String(inputMin).length, 1)}ch` }"
-    >
-    <template v-if="'max' in filter">
-      <span>–</span>
-      <input :class="$style.input" step="any" type="number" data-bound="max" :aria-label="`${label} max`"
-        v-model.number="inputMax"
-        @input="showClamped"
-        @focus="inputFocus"
-        :style="{ width: `${0.8 + Math.max(String(inputMax).length, 1)}ch` }"
-        placeholder="…"
-      >
-    </template>
-    </div>
-  </div>
 </template>
 
 <script lang="ts">
@@ -108,10 +73,6 @@ export default defineComponent({
     limit: {
       type: Number,
       default: undefined
-    },
-    // woke: PoE mode's inline chip, dragged sideways.
-    chip: {
-      type: Boolean
     },
     // woke: draws a small ⇄ after the label, with this as its hover text; a click emits 'swap'
     // and the parent hands over the other filter (the level chip's item level and requirement).
@@ -188,14 +149,10 @@ export default defineComponent({
     }
 
     const DRAG_START_PX = 3
-    const DRAG_STEP_PX = props.chip ? 8 : 20
+    const DRAG_STEP_PX = 8
     const dragging = ref(false)
     // `input` is the number you pressed, if it wasn't being typed in: letting go without a drag opens it.
-    let drag: { startX: number, startY: number, bound: Bound, applied: number, input: HTMLInputElement | null } | null = null
-    let justDragged = false
-    // How the press began: on a number (types or drags, never switches), and the filter's state then.
-    // Pressing elsewhere blurs a number being typed in, and an emptied one switches the filter off on blur.
-    let press: { onInput: boolean, wasDisabled: boolean } | null = null
+    let drag: { startX: number, bound: Bound, applied: number, input: HTMLInputElement | null } | null = null
 
     // The state when the label was pressed: pressing it blurs an emptied box, which
     // switches the filter off before the click lands.
@@ -224,14 +181,10 @@ export default defineComponent({
       handleWheel (e: WheelEvent) {
         if (e.deltaY !== 0) nudge(boundAt(e.target), (e.deltaY < 0) ? 1 : -1)
       },
-      // Only the numbers drag. The rest of the box is a switch for the filter.
+      // Only the numbers drag. The label is a switch for the filter.
       handlePointerDown (e: PointerEvent) {
-        justDragged = false
-        press = (e.button === 0)
-          ? { onInput: e.target instanceof HTMLInputElement, wasDisabled: props.filter.disabled }
-          : null
         drag = (e.button === 0 && e.target instanceof HTMLInputElement)
-          ? { startX: e.clientX, startY: e.clientY, bound: boundAt(e.target), applied: 0, input: restingInputAt(e.target) }
+          ? { startX: e.clientX, bound: boundAt(e.target), applied: 0, input: restingInputAt(e.target) }
           : null
       },
       // Pressing a number would focus it and start selecting text, which is no use if this becomes a drag.
@@ -245,24 +198,23 @@ export default defineComponent({
       },
       handlePointerMove (e: PointerEvent) {
         if (!drag) return
-        // The press ended where this tile couldn't see it: outside it, or with the overlay closing mid-drag.
+        // The press ended where this chip couldn't see it: outside it, or with the overlay closing mid-drag.
         if (!(e.buttons & 1)) {
           dragging.value = false
           drag = null
           return
         }
-        // The chip drags sideways, the tile up and down.
-        const up = props.chip ? e.clientX - drag.startX : drag.startY - e.clientY
+        const right = e.clientX - drag.startX
         if (!dragging.value) {
-          if (Math.abs(up) < DRAG_START_PX) return
+          if (Math.abs(right) < DRAG_START_PX) return
           dragging.value = true
-          const tile = e.currentTarget as HTMLElement
-          tile.setPointerCapture(e.pointerId)
+          const chip = e.currentTarget as HTMLElement
+          chip.setPointerCapture(e.pointerId)
           // Done with typing: the focused input would otherwise keep its selection under the drag.
           const focused = document.activeElement
-          if (focused instanceof HTMLElement && tile.contains(focused)) focused.blur()
+          if (focused instanceof HTMLElement && chip.contains(focused)) focused.blur()
         }
-        const steps = Math.trunc(up / DRAG_STEP_PX)
+        const steps = Math.trunc(right / DRAG_STEP_PX)
         if (steps !== drag.applied) {
           nudge(drag.bound, steps - drag.applied)
           drag.applied = steps
@@ -270,28 +222,8 @@ export default defineComponent({
       },
       handlePointerEnd (e: PointerEvent) {
         if (e.type === 'pointerup' && drag?.input && !dragging.value) drag.input.focus()
-        justDragged = dragging.value
         dragging.value = false
         drag = null
-      },
-      // Pressing a number types in it or drags it, so only the rest of the box switches the filter.
-      // Letting go of a drag lands on the box (it holds the pointer), and mustn't switch it either.
-      // A press that began on a number and was let go elsewhere in the box still lands here, so it's the
-      // press that counts, not where the click ended up.
-      handleClick (e: MouseEvent) {
-        const began = press
-        press = null
-        if (justDragged) {
-          justDragged = false
-          return
-        }
-        if (e.target instanceof HTMLInputElement || !began || began.onInput) return
-        props.filter.disabled = !began.wasDisabled
-      },
-      handleKey (e: KeyboardEvent) {
-        if (e.target !== e.currentTarget) return
-        e.preventDefault()
-        props.filter.disabled = !props.filter.disabled
       },
       // A capped value that doesn't change the model (6, then typing 67) wouldn't redraw the box.
       showClamped (e: Event) {
@@ -314,70 +246,3 @@ export default defineComponent({
   }
 })
 </script>
-
-<style lang="postcss" module>
-/* woke: a small inline chip, "iLvl 86", on the switches' line (WOKEPOET-933, Guy's pick A). */
-.tile {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: calc(24px * var(--w-text-scale, 1));
-  padding: 0 4px 0 7px;
-  border: 1px solid var(--w-line-soft);
-  border-radius: var(--w-radius-sm);
-  color: var(--w-faint);
-  cursor: pointer;
-  user-select: none;
-
-  &.active {
-    background: var(--w-accent-soft);
-    border-color: var(--w-line-strong);
-    color: var(--w-dim);
-  }
-
-  /* A suggested value, not the item's own. */
-  &.suggested { border-style: dashed; }
-
-  &.dragging {
-    cursor: ns-resize;
-    border-color: var(--w-accent);
-  }
-}
-
-.label {
-  font-size: calc(12px * var(--w-text-scale, 1));
-  white-space: nowrap;
-}
-
-.tile:hover .label { color: var(--w-fg); }
-
-.values {
-  display: flex;
-  align-items: center;
-  font-size: calc(13px * var(--w-text-scale, 1));
-  font-weight: 600;
-  line-height: calc(20px * var(--w-text-scale, 1));
-}
-
-.active .values { color: var(--w-fg); }
-
-.input {
-  @apply text-center;
-  @apply bg-transparent;
-  @apply select-all;
-  color: inherit;
-  cursor: ns-resize;
-
-  &:hover,
-  &:focus {
-    background: var(--w-panel-3);
-  }
-
-  &::placeholder {
-    color: var(--w-faint);
-  }
-
-  &:focus { cursor: text; }
-}
-</style>

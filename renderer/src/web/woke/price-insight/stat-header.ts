@@ -1,4 +1,4 @@
-// woke: the weapon/armour stat header at the top of PoE mode's filter well
+// woke: the weapon/armour stat header at the top of the filter well
 // (Guy's pick F1). StatHeader.vue draws this model; FiltersBlock.vue leaves the
 // header's unpicked property lines out of the list and shows its picked ones
 // as their usual rows under it.

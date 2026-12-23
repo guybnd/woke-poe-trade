@@ -1,5 +1,5 @@
 // How high a unique's mod lines rolled within their ranges (WOKEPOET-420).
-// Guy's pick C: PoE mode's lines carry each number's range as the game's Alt
+// Guy's pick C: the price check's lines carry each number's range as the game's Alt
 // view does ("42(30-46)%"), the number gold near the top, and a "High roll"
 // chip on the name row says the copy beats the average one poe.ninja prices.
 

@@ -30,9 +30,8 @@
     <div v-if="!isBrowserShown" class="layout-column shrink-0"
       :style="{ width: floating ? `${floating.gap}px` : 'var(--game-panel)' }">
     </div>
-    <div id="price-window" ref="windowEl" data-w-window-sized class="layout-column shrink-0 text-gray-200 pointer-events-auto relative"
-      :class="{ [$style.movable]: !isBrowserShown, 'w-poe': poeOn }" :style="windowStyle" @mousedown="startMove"
-      v-on="poeOn ? { keydown: onEsc } : {}">
+    <div id="price-window" ref="windowEl" data-w-window-sized class="layout-column shrink-0 text-gray-200 pointer-events-auto relative w-poe"
+      :class="{ [$style.movable]: !isBrowserShown }" :style="windowStyle" @mousedown="startMove" @keydown="onEsc">
       <AppTitleBar :class="$style.zoomed" @close="closePriceCheck" @click="openLeagueSelection" :title="title" :hint="titleHint">
         <!-- woke: pinned, the window stays open while you go and buy (WOKEPOET-1092, pick A). -->
         <button v-if="!isBrowserShown" data-testid="price-window-pin" :class="$style.pin" :data-on="pinned ? '' : undefined"
@@ -136,7 +135,6 @@ import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
 import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
-import { poeOn } from '@/web/woke/price-insight/window-style'
 import { ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
@@ -759,7 +757,7 @@ export default defineComponent({
       }
     })
 
-    // woke: PoE mode closes on Esc; in a box being typed in, Esc only leaves the box.
+    // woke: Esc closes the window; in a box being typed in, Esc only leaves the box.
     function onEsc (e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const el = e.target as HTMLElement
@@ -828,7 +826,6 @@ export default defineComponent({
       craftText,
       craftTitle,
       craftIt,
-      poeOn,
       onEsc,
       t,
       clickPosition,

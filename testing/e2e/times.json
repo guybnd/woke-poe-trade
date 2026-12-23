@@ -139,7 +139,6 @@
  "price-check-compact.spec.ts": 13,
  "price-check-defence-row.spec.ts": 10,
  "price-check-empty-mod.spec.ts": 17,
- "price-check-folds.spec.ts": 14,
  "price-check-frac-tag.spec.ts": 16,
  "price-check-header.spec.ts": 18,
  "price-check-item-pickers.spec.ts": 21,

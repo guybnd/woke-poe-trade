@@ -129,7 +129,7 @@ test('PoE 2: a repeat seller is marked and lit from any of their rows', async ({
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
-  await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(panel.locator('[data-stat-row]').first()).toBeVisible({ timeout: 20_000 })
   if (await button.isVisible()) await pressButton(button)
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
   await expect(rows).toHaveCount(4, { timeout: 20_000 })

@@ -1,5 +1,5 @@
 // The hover behind a price check mod row's tier tooltip (mod-tip.ts), shared
-// by the picked row (FilterModifier.vue) and PoE mode's unpicked line
+// by the picked row (FilterModifier.vue) and the unpicked line
 // (FilterLinePoe.vue). Over the mod's text it waits a moment, so passing over
 // rows shows nothing; over the tier label ("T2") it opens at once (Guy).
 import { onBeforeUnmount } from 'vue'

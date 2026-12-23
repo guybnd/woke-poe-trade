@@ -7,11 +7,6 @@ import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
-const poe = (config: any) => {
-  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
-}
-
 const CASES = [
   { game: 'poe1' as const, item: 'items/rare-body-armour-es.txt', plus: /\+120 (to|total) maximum Life/ },
   { game: 'poe2' as const, item: 'poe2/RareFocus.txt', plus: /\+75 (to|total) maximum Energy Shield/ }
@@ -22,8 +17,8 @@ for (const c of CASES) {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     await expect(win).toContainText(c.plus, { timeout: 15_000 })

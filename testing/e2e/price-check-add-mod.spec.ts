@@ -13,19 +13,13 @@ async function fakeTrade (page: Page) {
   }))
 }
 
-const LAYOUTS = {
-  rows: undefined,
-  poe: (config: any) => { config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe' }
-}
-
-for (const [layout, patch] of Object.entries(LAYOUTS)) {
-test(`${layout}: an added mod waits for Search, then searches with the item`, async ({ overlay }) => {
+test('an added mod waits for Search, then searches with the item', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   const searches: any[] = []
   overlay.page.on('request', (req) => {
     if (req.url().includes('/api/trade/search/')) searches.push(req.postDataJSON())
   })
-  await overlay.boot(patch ? { patch } : {})
+  await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const panel = overlay.widget('price-check')
   await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
@@ -71,11 +65,10 @@ test(`${layout}: an added mod waits for Search, then searches with the item`, as
   await row.getByRole('button', { name: 'Remove' }).click()
   await expect(row).toHaveCount(0)
 })
-}
 
 test('a new item drops the added mods', async ({ overlay }) => {
   await fakeTrade(overlay.page)
-  await overlay.boot({ patch: LAYOUTS.poe })
+  await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const panel = overlay.widget('price-check')
   const box = panel.getByRole('combobox', { name: 'Add a mod to search for' })
@@ -93,7 +86,7 @@ test('a new item drops the added mods', async ({ overlay }) => {
 // Groups like the trade site's (Guy's picks B/T1/W1, 2026-12-14): the first group is
 // And, "+ group" adds one with its type menu open, each extra group has its own add line.
 const GAMES = {
-  poe1: { item: 'items/rare-ring.txt', api: '/api/trade/search/', boot: { patch: LAYOUTS.poe } },
+  poe1: { item: 'items/rare-ring.txt', api: '/api/trade/search/', boot: {} },
   poe2: { item: 'poe2/RareRingResLife.txt', api: '/api/trade2/search/', boot: { game: 'poe2' as const } }
 }
 
@@ -190,28 +183,6 @@ test(`${game}: + group with nothing added opens the first group's menu, no empty
   await firstLine.press('Enter')
   await expect(panel.locator('[data-added-group]').nth(0).locator('[data-added-mod]')).toHaveCount(1)
   await overlay.snap(`${game} first group menu`)
-})
-
-// Items with a second preset (Base item: item level 82 and up, not finished).
-// The rows layout: the game-style window keeps its preset switch out of view.
-test(`${game}: an empty Not first group stays on show after switching preset`, async ({ overlay }) => {
-  await routeTrade(overlay, g)
-  await overlay.boot(game === 'poe1' ? {} : g.boot)
-  await overlay.copyItem(game === 'poe1' ? 'items/rare-ring.txt' : 'poe2/RareBuckler.txt')
-  const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).waitFor()
-
-  await panel.locator('[data-add-group]').click()
-  await panel.locator('[data-type-option="not"]').click()
-  await expect(panel.locator('[data-added-group]')).toHaveAttribute('data-added-group', 'not')
-  // Another preset takes the groups along: the Not group, empty, still shows,
-  // so the add line under it plainly adds into Not (before, the list went
-  // and the add line added into the unseen Not group).
-  await panel.locator('[data-trade-presets]').getByText('Base item', { exact: true }).click()
-  await expect(panel.locator('[data-added-group]')).toHaveCount(1)
-  await expect(panel.locator('[data-added-group]')).toHaveAttribute('data-added-group', 'not')
-  await expect(panel.locator('[data-group-type]')).toContainText('Not')
-  await overlay.snap(`${game} Not group after a preset switch`)
 })
 }
 
