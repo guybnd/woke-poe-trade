@@ -97,6 +97,21 @@ test('PoE 2: no run yet, the card says where the timer starts', async ({ overlay
   await expect(overlay.widget('woke-run-timer').getByRole('tab', { name: /Past runs/ })).toHaveAttribute('aria-selected', 'true')
 })
 
+// "Orb of Transmutation" in a step had no tooltip. PoE 1's guide names quest
+// items only, which have none.
+test('PoE 2: an item named in a step of the guide has its tooltip', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', widgets: [CAMPAIGN], overlayActive: true })
+  await overlay.log([
+    ...enter('poe2', T0, 'G1_1', 'The Riverbank'), ...enter('poe2', T0 + MIN, 'G1_town', 'Clearfell Encampment'),
+    ...enter('poe2', T0 + 2 * MIN, 'G1_2', 'Clearfell'), ...enter('poe2', T0 + 3 * MIN, 'G1_4', 'The Grelwood')
+  ])
+  await overlay.hoverDockIcon('campaign')
+  const item = overlay.dockIcon('campaign').locator('[data-item-tip]', { hasText: 'Orb of Transmutation' }).first()
+  await expect(item).toBeVisible()
+  await item.hover()
+  await expect(overlay.page.locator('[role="tooltip"]').filter({ hasText: 'Orb of Transmutation' }).first()).toBeVisible()
+})
+
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the Town switch leaves town time out of the splits and PB`, async ({ overlay }) => {
     const acts = game === 'poe1' ? POE1_ACTS : POE2_ACTS
@@ -182,5 +197,41 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(() => st()?.history?.[0]?.splits?.map((x: { townMs?: number }) => x.townMs), { timeout: 15_000 }).toEqual([5 * MIN, 5 * MIN])
     await expect(panel.getByTestId('run-timer-leave-note')).toContainText('estimate')
     expect(st()?.history?.[0]?.awayEstimated).toBe(true)
+  })
+}
+
+// The strip and its splits window are two things: no window frame around both,
+// whose title plaque covered the strip.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: without the campaign tracker, only the splits window has a frame`, async ({ overlay }) => {
+    await overlay.boot({ game, overlayActive: true, widgets: [{ ...RUN_TIMER, expanded: true }] })
+    const timer = overlay.widget('woke-run-timer')
+    await expect(timer.getByTestId('run-timer-idle')).toBeVisible()
+    await expect(timer.locator('[data-w-panel]')).toHaveCount(1)
+    await expect(timer.locator('[data-w-panel] [data-testid="run-timer-idle"]')).toHaveCount(0)
+  })
+  // It still follows Settings' panel size and the hide-all key, as panels do.
+  test(`${game}: the strip follows the panel size and the hide-all key`, async ({ overlay }) => {
+    await overlay.boot({ game, overlayActive: true, widgets: [RUN_TIMER], patch: c => { c.woke.hideAllHotkey = 'Alt + H' } })
+    const strip = overlay.widget('woke-run-timer').locator('[data-w-strip]')
+    await expect(strip).toBeVisible()
+    await overlay.page.evaluate(() => document.documentElement.style.setProperty('--w-ui-scale', '1.4'))
+    await expect(strip).toHaveCSS('zoom', '1.4')
+    // The key works over the game, the strip shows only with the overlay open.
+    const note = overlay.page.getByText('Toolkit panels hidden')
+    const pressOverGame = async () => {
+      overlay.app.focusGame(true)
+      await expect(strip).toBeHidden()
+      await overlay.pressHotkey('Alt + H')
+    }
+    await pressOverGame()
+    await expect(note).toBeVisible()
+    await overlay.pressHotkey(overlay.config.overlayKey)
+    await expect(note).toBeVisible()
+    await expect(strip).toBeHidden()
+    await pressOverGame()
+    await expect(note).toBeHidden()
+    await overlay.pressHotkey(overlay.config.overlayKey)
+    await expect(strip).toBeVisible()
   })
 }

@@ -1,1 +1,0 @@
-- Price check: when an item can't be read, the app log now says where it went wrong, so a report can be traced. The line never includes the item's text.
