@@ -63,7 +63,7 @@ jobs:
           list=$(node tools/site-specs.mjs "$1" "$PART" 6 "$2")
           if [ -z "$list" ]; then echo "No specs in part $PART$2"; return; fi
           # shellcheck disable=SC2086
-          WOKE_SITE_SHOTS="$PWD/.cache/site$2" WOKE_APP_DEFAULTS="$3" npx playwright test $list --workers 2 --retries 0 --trace off --reporter=list || true
+          WOKE_SITE_SHOTS="$PWD/.cache/site$2" WOKE_APP_DEFAULTS="$3" npx playwright test $list --workers 2 --timeout 150000 --retries 0 --trace off --reporter=list || true
         }
         run "$SPECS" "" ""
         run "$DEFAULTS_SPECS" "/defaults" 1

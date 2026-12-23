@@ -1613,6 +1613,71 @@ test('poe2: a rare priced in exalts on the PoE 2 trade site', async ({ overlay }
   await saveAround(overlay, 'hl-poe2-pc', [panel])
 })
 
+// Listed Gold Rings as the PoE 2 trade site sends them: each roll with its tier and range.
+// price (exalted), rarity, life, mana, fire, lightning, cold
+const POE2_RINGS: Array<[string, number, number, number, number, number, number, number]> = [
+  ['Corruption Turn', 90, 11, 89, 171, 36, 31, 33],
+  ['Doom Loop', 95, 14, 97, 168, 38, 34, 31],
+  ['Gale Knot', 100, 9, 92, 179, 40, 32, 35],
+  ['Rune Grip', 110, 15, 99, 174, 37, 35, 34],
+  ['Dread Coil', 120, 13, 96, 166, 39, 33, 32],
+  ['Soul Band', 140, 15, 98, 177, 40, 35, 35]
+]
+
+const poe2Ring = ([name, amount, rarity, life, mana, fire, lightning, cold]: typeof POE2_RINGS[number], i: number) => {
+  const mod = (description: string, stat: string, name: string, tier: string, level: number, min: number, max: number, domain = 'explicit') => ({
+    description,
+    domain,
+    hash: `stat.${domain}.stat_${stat}`,
+    mods: [{ ...(tier ? { name, tier, level } : {}), magnitudes: [{ min: String(min), max: String(max) }] }]
+  })
+  return {
+    amount,
+    currency: 'exalted',
+    seller: ['Verdigris', 'Maelle', 'Ashwick', 'Torrin', 'Quillon', 'Brannoch'][i],
+    ageDays: [0.05, 0.4, 0.8, 1.3, 2.1, 3.4][i],
+    fee: 400,
+    item: {
+      name,
+      typeLine: 'Gold Ring',
+      baseType: 'Gold Ring',
+      rarity: 'Rare',
+      frameType: 2,
+      identified: true,
+      requirements: [{ name: 'Level', values: [['60', 0]], displayMode: 0, type: 62 }],
+      implicitMods: [mod(`${rarity}% increased Rarity of Items found`, '3917489142', '', '', 0, 6, 15, 'implicit')],
+      explicitMods: [
+        mod(`+${life} to maximum Life`, '3299347043', 'Bountiful', 'P2', 54, 85, 99),
+        mod(`+${mana} to maximum Mana`, '1050105434', 'Blue', 'P1', 75, 165, 179),
+        mod(`+${fire}% to Fire Resistance`, '3372524247', 'of the Volcano', 'S1', 71, 36, 40),
+        mod(`+${lightning}% to Lightning Resistance`, '1671376347', 'of the Lightning', 'S2', 60, 31, 35),
+        mod(`+${cold}% to Cold Resistance`, '4220027924', 'of the Ice', 'S2', 60, 31, 35)
+      ]
+    }
+  }
+}
+
+test('poe2: a ring against its listings, a listing\'s tooltip and the mod menu', async ({ overlay }) => {
+  await routePoe2(overlay, { listings: POE2_RINGS.map(poe2Ring) })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
+  await overlay.copyItem(poe2Item('RareRingResLife'))
+  const panel = overlay.widget('price-check')
+  const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
+  const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(panel).toContainText('maximum Life', { timeout: 20_000 })
+  if (await search.isVisible()) await search.click()
+  await expect(rows).toHaveCount(6, { timeout: 20_000 })
+  await overlay.page.mouse.move(1900, 1060)
+  await overlay.snap('hl-poe2-columns')
+  await rows.nth(3).hover()
+  await expect(overlay.page.getByRole('tooltip').last()).toContainText('Rune Grip')
+  await overlay.snap('hl-poe2-listing-tooltip')
+  await overlay.page.mouse.move(1900, 1060)
+  await panel.getByRole('button', { name: /maximum Life$/ }).first().click({ button: 'right' })
+  await expect(overlay.page.getByRole('menu').first()).toBeVisible()
+  await overlay.snap('hl-poe2-mod-menu')
+})
+
 test('poe2: a waystone\'s mods rated with Alt+M', async ({ overlay }) => {
   // No PoE 2 game frame to fill the shot: the UI at its biggest size instead.
   await overlay.page.addInitScript(() => { try { localStorage.setItem('woke.uiSize', '130') } catch {} })
