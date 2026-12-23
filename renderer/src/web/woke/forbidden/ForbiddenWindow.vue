@@ -75,6 +75,7 @@ import { useWindowKeys } from '../ui/window-keys'
 import { priceCheckTradeStatus } from '../shared/trade-status'
 import { askOnce, keptAnswer } from '../shared/on-demand'
 import { usePriceIndex } from '../market/price-index'
+import { rowsByName } from '../shared/price-row'
 import { useActiveBuild } from '../pob-builds/active'
 import { character } from '../pob-builds/character'
 import { loadPassiveTree } from '../pob-builds/passive-tree'
@@ -231,11 +232,7 @@ function partText (c: CheapestOf): string { return c.chaos == null ? (c.listings
 function partTip (c: CheapestOf): string { return c.chaos == null ? (c.listings ? `${c.listings} listed, no price` : 'none listed') : fmt(c.chaos) }
 
 // poe.ninja's two Forbidden jewel rows for this notable, from the Market's saved prices.
-const ninjaRows = computed(() => {
-  const by = new Map<string, Array<{ chaos: number }>>()
-  for (const i of index.snapshot.value?.items ?? []) if (i.type === 'ForbiddenJewel') by.set(i.name, [...(by.get(i.name) ?? []), i])
-  return by
-})
+const ninjaRows = computed(() => rowsByName((index.snapshot.value?.items ?? []).filter(i => i.type === 'ForbiddenJewel')))
 function estimate (n: ForbiddenNotable): number | null { return pairEstimate(ninjaRows.value.get(n.name) ?? []) }
 
 interface Answer { state: 'busy' | 'done' | 'error', flame: CheapestOf, flesh: CheapestOf, total: number | null, error?: string }

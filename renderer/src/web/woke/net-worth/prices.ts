@@ -3,14 +3,13 @@
 // unpriced. An unidentified rolled unique (Watcher's Eye...) takes the unid
 // trade price another window saved, else stays unpriced (Guy's pick C1).
 import { usePoeninja } from '@/web/background/Prices'
-import { lastWokePrices } from '../market/hook'
-import { feedDays, graphGaps, pricedOnlyToday } from '../market/parse'
+import { graphGaps, loadedDays, pricedOnlyToday } from '../market/parse'
 import { THIN_GAPS } from '../market/types'
 import { priceHistory } from './history'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
 import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
-import { isRunicBase, withoutRunicBases } from '../shared/price-row'
+import { cheapestRow, isRunicBase, itemChaos, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
 import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant, shrineBeltQuery } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
@@ -24,7 +23,7 @@ interface Row { name?: string, chaos: number, variant?: string, graph?: Array<nu
 function gemRow (rows: Row[], item: StashItemLike): Row | undefined {
   const exact = gemVariant(item, true)
   const want = gemVariant(item)
-  return rows.find(r => r.variant === exact) ?? rows.find(r => r.variant === want) ?? cheapest(rows)
+  return rows.find(r => r.variant === exact) ?? rows.find(r => r.variant === want) ?? cheapestRow(rows)
 }
 
 // poe.ninja's base type rows ("86", "Shaper 85"): a price for a crafting
@@ -53,13 +52,9 @@ const linksOf = (r: Row): number => Number(LINKED.exec(r.variant ?? '')?.[1] ?? 
 function linkedRow (rows: Row[], links: number, base: string, plain: Row | undefined, gapsOf: (graph: unknown) => number): Row | undefined {
   const all = rows.filter(r => linksOf(r) === links)
   const own = all.filter(r => r.variant!.split(', ').includes(base))
-  const row = cheapest((own.length ? own : all).filter(r => gapsOf(r.graph) < THIN_GAPS))
+  const row = cheapestRow((own.length ? own : all).filter(r => gapsOf(r.graph) < THIN_GAPS))
   if (row && !(plain && row.chaos < plain.chaos)) return row
   return links > 5 ? linkedRow(rows, links - 1, base, plain, gapsOf) : undefined
-}
-
-function cheapest (rows: Row[]): Row | undefined {
-  return rows.reduce<Row | undefined>((m, r) => !m || r.chaos < m.chaos ? r : m, undefined)
 }
 
 // An unidentified unique the stash names by its base only, told by its art:
@@ -77,15 +72,14 @@ export function ninjaPriceOf (): PriceOf {
   const cache = new Map<string, Priced | null>()
   const divine = ninja.xchgRate.value ?? null
   // Days the league has prices for, so a new league's items aren't all thin.
-  const loaded = lastWokePrices()
-  const days = loaded ? feedDays(loaded.chunks) : undefined
+  const days = loadedDays()
   // Thin market (poe.ninja had no price on 3+ of the last 7 days): one fake
   // listing can set its price (valuation.ts holds a sudden jump).
   const gapsOf = (graph: unknown) => graphGaps(graph, days)
   // For the drop-rate check on cards (shared/card-cap.ts).
   let deck: number | null | undefined
   const deckChaos = () => {
-    if (deck === undefined) deck = ninja.findPriceByQuery({ ns: 'ITEM', name: STACKED_DECK, variant: undefined })?.chaos ?? null
+    if (deck === undefined) deck = itemChaos(ninja, STACKED_DECK)
     return deck
   }
 
@@ -145,11 +139,11 @@ export function ninjaPriceOf (): PriceOf {
       // A PoE 2 unique on a Runemastered or Runeforged base is that row; any
       // other, its own base's (shared/price-row.ts withoutRunicBases).
       const runic = isRunicBase(item.typeLine) ? rows.find(r => r.variant === item.typeLine) : undefined
-      const plain = exact ?? runic ?? cheapest(withoutRunicBases(rows.filter(r => !linksOf(r)))) ?? undefined
+      const plain = exact ?? runic ?? cheapestRow(withoutRunicBases(rows.filter(r => !linksOf(r)))) ?? undefined
       const links = item.links ?? 0
       const row = (links >= 5 ? linkedRow(rows, links, item.baseType || item.typeLine, plain, gapsOf) : undefined) ?? plain ??
         // Only linked rows (Tabula Rasa, Shadowstitch): never for one known to have fewer links.
-        (item.links == null || links >= 5 ? cheapest(rows.filter(r => !links || linksOf(r) <= links)) : undefined)
+        (item.links == null || links >= 5 ? cheapestRow(rows.filter(r => !links || linksOf(r) <= links)) : undefined)
       return row ? { chaos: row.chaos, category: 'gear', graph: row.graph, history: priceHistory('UNIQUE', name, row.variant) } : null
     }
     if (item.frame === 4) {
@@ -164,7 +158,7 @@ export function ninjaPriceOf (): PriceOf {
       const slug = exact.url.split('/')[6] ?? ''
       return { chaos: exact.chaos, category: categoryOfSlug(slug), graph: exact.graph, history: priceHistory('ITEM', item.typeLine) }
     }
-    const any = cheapest((ninja.findPricesByName('ITEM', item.typeLine) as Row[])
+    const any = cheapestRow((ninja.findPricesByName('ITEM', item.typeLine) as Row[])
       .filter(r => r.variant !== VALDO_VARIANT && !(item.frame === 0 && !item.mapTier && BASE_TYPE_VARIANT.test(r.variant ?? ''))))
     return any ? { chaos: any.chaos, category: 'other', graph: any.graph, history: priceHistory('ITEM', item.typeLine, any.variant) } : null
   }
