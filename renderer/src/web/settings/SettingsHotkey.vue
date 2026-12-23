@@ -1,78 +1,34 @@
 <template>
   <div class="flex">
-    <label class="flex-1">{{ t(schema.translationKey) }} <span v-if="schema.required" :class="$style.required">*</span></label>
-    <HotkeyInput v-if="'value' in schema.config"
-      v-model="schema.config.value" class="w-48"
-      :required="schema.required" />
-    <div v-else :class="[$style.splitKey, { [$style.unset]: !schema.config.modKey.value }]" class="w-48">
-      <button
-        :class="{ [$style.active]: schema.config.modKey.value === 'Ctrl' }"
-        @click="schema.config.modKey.value = 'Ctrl'">Ctrl</button>
-      <button
-        :class="{ [$style.active]: schema.config.modKey.value === 'Alt' }"
-        @click="schema.config.modKey.value = 'Alt'">Alt</button>
-      <span>+</span>
-      <HotkeyInput v-model="schema.config.nonModKey.value" class="w-20"
-        :required="schema.required"
-        no-mod-keys />
+    <label class="flex-1">{{ t(schema.translationKey) }} <span v-if="schema.required" class="text-lg leading-none text-red-500">*</span></label>
+    <HotkeyInput v-if="'value' in schema.config" v-model="schema.config.value" class="w-48" :required="schema.required" />
+    <!-- Two parts: the key to hold, then the key to press. -->
+    <div v-else class="flex w-48 gap-1" :class="schema.config.modKey.value ? 'text-gray-100' : 'text-red-400'">
+      <button v-for="held of HOLDABLE" :key="held" @click="schema.config.modKey.value = held"
+        class="px-1 rounded bg-gray-900 border leading-none"
+        :class="schema.config.modKey.value === held ? 'border-current' : 'border-transparent'">{{ held }}</button>
+      <span class="flex-1 text-center">+</span>
+      <HotkeyInput v-model="schema.config.nonModKey.value" class="w-20" no-mod-keys :required="schema.required" />
     </div>
   </div>
 </template>
 
-<script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
-import HotkeyInput from '../settings/HotkeyInput.vue'
+<script lang="ts">
+interface Setting { value: string | null }
 
 export interface HotkeySchema {
   readonly translationKey: string
-  readonly config:
-    | { value: string | null }
-    | {
-      readonly modKey: { value: string | null }
-      readonly nonModKey: { value: string | null }
-    }
+  readonly config: Setting | { readonly modKey: Setting, readonly nonModKey: Setting }
   readonly required?: boolean
 }
-
-defineProps<{
-  schema: HotkeySchema
-}>()
-
-const { t } = useI18n()
 </script>
 
-<style lang="postcss" module>
-.required {
-  font-size: theme('fontSize.lg');
-  line-height: 1;
-  color: theme('colors.red.500');
-}
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import HotkeyInput from './HotkeyInput.vue'
 
-.splitKey {
-  display: flex;
-  gap: theme('spacing.1');
-  color: theme('colors.gray.100');
+const HOLDABLE = ['Ctrl', 'Alt']
 
-  &.unset {
-    color: theme('colors.red.400');
-  }
-
-  & > button {
-    border-radius: theme('borderRadius.DEFAULT');
-    padding: 0 theme('spacing.1');
-    background: theme('colors.gray.900');
-    border: theme('borderWidth.DEFAULT') solid transparent;
-    line-height: 1;
-
-    &.active {
-      border-color: currentColor;
-    }
-  }
-
-  & > span {
-    flex: 1;
-    text-align: center;
-  }
-}
-</style>
+defineProps<{ schema: HotkeySchema }>()
+const { t } = useI18n()
+</script>
