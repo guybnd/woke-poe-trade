@@ -36,7 +36,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -67,7 +67,7 @@ jobs:
           for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile" | grep launch: ; done
       # The app players have today, on the same machine with the same stand-in
       # game, items and clock. Its settings are a first start's defaults.
-      - name: The same with today's app
+      - name: Download size of today's app
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,8 +78,18 @@ jobs:
           7z x -y -oapp "$(find setup -name 'app-64.7z')" > /dev/null
           du -sm app
           cd ../..
-          APP="$(ls out/today/app/*.exe | head -1)"
-          node tools/today/run.mjs "$APP"
+      # The release is older than the code the native app was ported from, so the
+      # app is also built from that same code (this branch leaves it untouched).
+      - name: Build today's app from this branch's code
+        run: |
+          (cd ../../renderer && npx vite build > /dev/null)
+          cd ../../main && npm ci --no-audit --no-fund
+          node build/script.mjs --prod
+          node build/unpack-ocr.mjs && node build/notices.mjs
+          npx electron-builder build --win dir -p never
+          du -sm dist/win-unpacked
+      - name: Today's app, same key presses
+        run: node tools/today/run.mjs "$(ls ../../main/dist/win-unpacked/*.exe | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -92,7 +102,7 @@ jobs:
       cancel-in-progress: false
     needs: check
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -129,7 +139,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -151,7 +161,7 @@ jobs:
     needs: check
     if: github.ref_name == 'native-spike'
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash

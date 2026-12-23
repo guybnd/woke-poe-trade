@@ -16,7 +16,7 @@ const prefs = game => {
 // Nothing answers outside this machine, like the native app's --offline.
 const OFFLINE = ['--no-updates', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']
 
-for (const [game, title, n] of [['poe1', 'Path of Exile', 1], ['poe2', 'Path of Exile 2', 2]]) {
+for (const [game, title, n] of [['poe2', 'Path of Exile 2', 2], ['poe1', 'Path of Exile', 1]]) {
   prefs(game)
   // A first start, online: it writes its settings and reads the leagues.
   const first = spawn(app, ['--no-updates'], { stdio: 'ignore' })

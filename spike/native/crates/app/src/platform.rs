@@ -218,7 +218,7 @@ fn run(titles: Vec<String>) {
 fn command(c: Cmd) {
     match c {
         // The game may have been found before the window was made: place it over the game now.
-        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); click_through(true); place(); }
+        Cmd::Overlay(h) => { with(|s| { s.overlay = h; s.rect = Rect::default() }); bare(); click_through(true); place(); }
         Cmd::Hotkeys(list) => {
             unregister();
             let failed: Vec<String> = list.iter().filter(|h| RESERVED.contains(&h.keys.as_str()) || h.keys == RESCUE)
@@ -355,6 +355,18 @@ fn place() {
         } else if !show && visible {
             let _ = ShowWindow(ov, SW_HIDE);
         }
+    }
+}
+
+/// The window comes with a caption's frame: a white line along the game's top
+/// edge, and 8 px lost at the other three.
+fn bare() {
+    let ov = with(|s| s.overlay);
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd(ov), GWL_STYLE);
+        let frame = (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
+        SetWindowLongPtrW(hwnd(ov), GWL_STYLE, (style & !frame) | WS_POPUP.0 as isize);
+        let _ = SetWindowPos(hwnd(ov), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 }
 
