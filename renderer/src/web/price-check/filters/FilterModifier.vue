@@ -1,13 +1,10 @@
 <template>
-  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-mod-removed': filter.removedMod, 'w-poe-child': poe && (splitChild || hybridPart) }]">
+  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, 'w-poe-row': poe }]">
     <div class="flex flex-col min-w-0 flex-1">
       <div class="flex items-baseline">
         <div class="flex items-baseline min-w-0 mr-2">
-          <button v-if="poe && canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': poeTierTop }"
-            :title="isSplit ? 'Fold its mods back into the total' : `Show the mods behind this line${fracInside ? FRAC_INSIDE : ''}`"
-            @click="actions!.toggleSplit(filter)">{{ poeTierText || `×${filter.sources.length}` }} {{ isSplit ? '▴' : '▾' }}</button>
-          <span v-else-if="poe && poeEldritch" class="w-poe-tier" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
-          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave">{{ poeTierText }}</span>
+          <span v-if="poe && poeEldritch" class="w-poe-tier" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
+          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave">{{ poeTierText || poeModCount }}</span>
           <button :class="[$style.checkbox, { [$style.checked]: !isDisabled, [$style.uncheckedHint]: isDisabled && groupExpanded }, 'w-pc-check']"
             @click="toggleFilter" type="submit">
             <i :class="isDisabled ? 'far fa-square' : 'fas fa-check-square'" />
@@ -100,12 +97,12 @@
             :title="fracTitle"
             @click="toggleFractured">fractured</button>
           <template v-if="poe" />
-          <!-- woke: a total's tag splits it; a fractured mod's tag switches only the
-               fracture, the row keeping its tick and roll (Guy's pick 2026-12-16). -->
-          <button v-else-if="showTag && (canSplit || fracToggle)" type="button" :data-frac-tag="fracToggle ? '' : null"
-            :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="fracToggle ? fracTitle : isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and swap icon'"
-            @click="fracToggle ? toggleFractured() : actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}<template v-if="!fracToggle">{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></template></button>
+          <!-- woke: a fractured mod's tag switches only the fracture, the row keeping its
+               tick and roll (Guy's pick 2026-12-16). -->
+          <button v-else-if="showTag && fracToggle" type="button" data-frac-tag
+            :class="[$style['tag'], $style[`tag-${tag}`], $style.fracTag]"
+            :title="fracTitle"
+            @click="toggleFractured">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}</button>
           <!-- woke (PoE 2): a desecrated, crafted or rune row says so (filters/poe2/rows.ts). -->
           <span v-else-if="originTag" data-origin-tag
             :class="[$style['tag'], $style[`tag-${originTag.cls}`]]" :title="originTag.label">{{ originTag.word }}</span>
@@ -165,7 +162,7 @@ import WokeRollPick from '@/web/woke/price-insight/RollPick.vue'
 import { canPickRoll, isOpenBound } from '@/web/woke/price-insight/roll-presets'
 import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
-import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
+import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/row-search'
 import { tagQuality, useCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { onlyCatalysed } from '@/web/ui/catalyst-zone'
 import { AppConfig } from '@/web/Config'
@@ -205,7 +202,7 @@ export default defineComponent({
     // woke: the ⇄ marker's code only loads for a mod that can be swapped.
     const swap = useSwap()
     const hasSwap = computed(() => !props.filter.group && swap?.candidateFor(props.filter) != null)
-    // woke: pseudo split and the right-click menu (price-insight/stat-actions.ts).
+    // woke: the right-click menu and its keys (price-insight/stat-actions.ts).
     const actions = useStatActions()
     // woke: the Q tag on rows a catalyst raised (price-insight/catalyst-filter.ts).
     const catalyst = useCatalystFilter()
@@ -226,15 +223,6 @@ export default defineComponent({
     const catOnly = computed(() => props.filter.roll && !props.filter.disabled
       ? onlyCatalysed(props.filter.roll.min, props.filter.roll.max, props.filter.roll.plain, props.filter.roll.bounds)
       : undefined)
-    const canSplit = computed(() => actions?.canSplit(props.filter) ?? false)
-    // woke: a fractured mod folded into a total has no row of its own (one line
-    // per mod); the split lists it, with PoE mode's "Fractured only".
-    const fracInside = computed(() => props.poe && canSplit.value && props.filter.tag === FilterTag.Pseudo &&
-      props.filter.sources.some(s => s.modifier.info.type === ModifierType.Fractured))
-    const isSplit = computed(() => actions?.isSplit(props.filter) ?? false)
-    const splitChild = computed(() => actions?.isChild(props.filter) ?? false)
-    // A hybrid's other line, moved under its split row: indented with it.
-    const hybridPart = computed(() => actions?.hybridPart(props.filter) != null)
     const $style = useCssModule()
 
     watch(() => props.filter.disabled && props.groupExpanded, (uncheckedHint) => {
@@ -358,7 +346,6 @@ export default defineComponent({
       if (e.detail === 0) return
       e.preventDefault()
       if (modClick(e)) return
-      if (props.filter.removedMod) { actions?.restoreMod(props.filter); return }
 
       if (!props.filter.disabled && props.groupExpanded === true) {
         ctx.emit('update:groupExpanded', false)
@@ -374,14 +361,13 @@ export default defineComponent({
     const { t, te } = useI18n()
 
     // woke: PoE mode's "Fractured only": the row searches the fractured copy of its mod.
-    // The chip sits on a fractured mod's row, and on any row the menu switched.
+    // The chip sits on a fractured mod's row.
     // PoE mode's code (poe-kit.ts) is loaded before a PoE row is drawn.
     const kit = props.poe ? poeKit.value : null
     const fracOnly = computed(() => !props.filter.group && isFracturedOnly(props.filter, props.item))
     // None on a Harvest swap pick: its search would mix fractured and any-copy ids.
     const fracIds = computed(() => props.filter.swapPick ? undefined : kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
-    // Standard mode: the tag of a fractured mod's row (or a row the menu made
-    // fractured only) is the switch, as PoE mode's chip is.
+    // Standard mode: the tag of a fractured mod's row is the switch, as PoE mode's chip is.
     const fracToggle = computed(() => !props.poe && !props.filter.group && !props.filter.swapPick && (fracOnly.value ||
       (props.filter.sources.length === 1 && props.filter.sources[0].modifier.info.type === ModifierType.Fractured &&
         fracturedOnlyIds(props.filter, props.item) != null)))
@@ -439,6 +425,7 @@ export default defineComponent({
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
       originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),
+      poeModCount: computed(() => kit?.poeModCount(props.filter) ?? ''),
       poeTierText: computed(() => kit?.poeTier(props.filter) ?? ''),
       // A unique's ranges in the line, as the game's Alt view shows them (pick C, WOKEPOET-420).
       poeRanges: computed(() => kit?.uniqueLineRanges(props.filter, props.item)),
@@ -447,13 +434,6 @@ export default defineComponent({
       poeEldritch: computed(() => kit?.eldritchMark(props.filter) ?? null),
       poeEldritchMark: kit?.EldritchMark,
       poeTierTop: computed(() => kit?.isTopTier(kit.poeTier(props.filter)) ?? false),
-      actions,
-      canSplit,
-      fracInside,
-      FRAC_INSIDE: '. One of them is fractured: its row has the fractured switch.',
-      isSplit,
-      splitChild,
-      hybridPart,
       hasSwap,
       t,
       showTag,
@@ -566,12 +546,7 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
-.filter.splitChild {
-  padding-left: theme('spacing.5');
-  border-bottom-style: dashed;
-}
-
-.splitTag {
+.fracTag {
   cursor: pointer;
   &:hover { filter: brightness(1.25); }
 }

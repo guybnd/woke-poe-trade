@@ -25,7 +25,7 @@ import { calculatedStatToFilter } from './stat-row'
 import { isCharmSlots, tickUniqueStandouts, unrolledRow } from './unique-rows'
 
 export { calculatedStatToFilter, rollWithoutCatalyst } from './stat-row'
-export { affixSlots, emptyAffixRow, type SideSlots } from './affix-slots'
+export { affixSlots } from './affix-slots'
 export { isTopTierFilter } from './rare-ticks'
 export { UNIQUE_HIGH_ROLL, VARIABLE_ABYSS_SOCKETS } from './unique-rows'
 

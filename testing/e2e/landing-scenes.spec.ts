@@ -772,18 +772,17 @@ for (const game of GAMES) {
   })
 }
 
-// A total opened into the mods it is made of (PoE 1's is in price-check-poe-mode).
-test('poe2: a total opened into its mods', async ({ overlay }) => {
+// The mods behind a total listed under it (PoE 1's is in price-check-poe-mode).
+test('poe2: the mods behind a total', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
-  await overlay.copyItem(poe2Item('RareRingResLife'))
+  // Two resistances of its three.
+  await overlay.copyItem(poe2Item('RareRingResLife').replace(/\{[^}\n]*of the Lightning[^\n]*\n[^\n]*\n/, ''))
   const win = overlay.page.locator('#price-window')
-  const tag = win.locator('.w-poe-tier-open').first()
-  await expect(tag).toContainText('▾', SLOW)
-  await tag.click()
-  await expect(win.locator('.w-poe-child').first()).toBeVisible()
+  await win.locator('[data-mods-toggle]').click(SLOW)
+  await expect(win.locator('.w-pc-sources').first()).toBeVisible()
   await away(overlay)
-  await overlay.snap('poe2 total opened')
+  await overlay.snap('poe2 mod details')
 })
 
 // The catalysed Mana's slider.

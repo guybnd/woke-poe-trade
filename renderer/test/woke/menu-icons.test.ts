@@ -13,17 +13,12 @@ describe('menu icons', () => {
     expect(autoIcon('Stash search')).toBe('fas fa-box-archive')
   })
 
-  it('reads the price check mod menu', () => {
+  it('reads the usual verbs', () => {
     expect(autoIcon('Search only this')).toBe('fas fa-magnifying-glass')
-    expect(autoIcon('My roll')).toBe('fas fa-crosshairs')
     expect(autoIcon('10% under')).toBe('fas fa-arrow-down')
     expect(autoIcon('10% over')).toBe('fas fa-arrow-up')
-    expect(autoIcon('Next tier up')).toBe('fas fa-arrow-up')
-    expect(autoIcon('All tiers…')).toBe('fas fa-layer-group')
     expect(autoIcon('Clear min and max')).toBe('fas fa-xmark')
     expect(autoIcon('Change to pseudo')).toBe('fas fa-right-left')
-    expect(autoIcon('Show the mod behind it')).toBe('fas fa-code-branch')
-    expect(autoIcon('Fractured only')).toBe('fas fa-gem')
   })
 
   it('never uses the ✓, which marks the chosen row', () => {

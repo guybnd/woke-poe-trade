@@ -271,27 +271,6 @@
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-#price-window .w-poe-line.w-poe-dimmed .w-poe-line-text { opacity: .55; }
-#price-window .w-poe-line.w-poe-child { margin-left: 28px; }
-/* A local line's own mod name, after a split. */
-#price-window .w-poe-modname {
-  font-family: var(--w-small);
-  font-size: var(--w-fs-xs);
-  color: var(--w-faint);
-  white-space: nowrap;
-}
-/* A hybrid mod's lines, boxed together: clicking any searches the whole mod. */
-#price-window .w-poe-line.w-poe-hybrid {
-  margin-left: 28px;
-  border: 1px dashed var(--w-frame-hi);
-  border-top-style: none;
-  border-bottom-style: none;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--w-accent) 5%, transparent);
-}
-#price-window .w-poe-line.w-poe-hybrid-first { border-top-style: dashed; border-top-left-radius: var(--w-r-sm); border-top-right-radius: var(--w-r-sm); }
-#price-window .w-poe-line.w-poe-hybrid-last { border-bottom-style: dashed; border-bottom-left-radius: var(--w-r-sm); border-bottom-right-radius: var(--w-r-sm); }
-#price-window .w-poe-line.w-poe-hybrid .w-poe-modname { color: var(--w-gold); }
 
 /* ---- A picked row: the original row, PoE parts, wrapping text ---- */
 #price-window.w-poe .w-poe-row {
@@ -303,7 +282,6 @@
   box-shadow: var(--w-bevel-shadow);
   align-items: flex-start;
 }
-#price-window.w-poe .w-poe-row.w-poe-child { margin-left: 28px; padding-left: 0; border-style: solid; }
 #price-window.w-poe .w-poe-row > div > div:first-child,
 #price-window.w-poe .w-poe-row > div > div:first-child > div:first-child { align-items: flex-start; }
 #price-window.w-poe .w-poe-row .w-poe-tier { margin-top: 3px; }
@@ -389,17 +367,6 @@
 #price-window.w-poe .w-poe-row .w-poe-row-text { text-align: center; padding-right: 4px; }
 #price-window.w-poe .w-poe-row > div > div:first-child > div:last-child { grid-column: 3; justify-self: end; }
 
-/* A line with mods behind it opens from its tier (Guy's pick "tier opens it"). */
-#price-window.w-poe .w-poe-tier-open {
-  cursor: pointer;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-bottom: 1px dashed currentColor;
-  color: var(--w-dim);
-}
-#price-window.w-poe .w-poe-tier-open:hover { color: var(--w-gold-hi); }
-
 /* The bar over the listings in the window's own label font, not the web font; its count reads
    first and the rest steps back (Guy's compact pick A, Dec 12). */
 #price-window.w-poe .w-pc-toolbar,
@@ -415,12 +382,6 @@
    its frame; the rows under it sit below (Guy, 2026-12-17). Nothing opens on hover: a hover
    never moves or covers the list. Clicking the text unticks the row, as before. */
 #price-window.w-poe .w-poe-row .w-poe-more { margin-top: 3px; }
-
-/* woke: a mod taken off by the row menu's "Remove from item" (Guy, 2026-12-17): struck through,
-   faded; a click puts it back. */
-#price-window .w-mod-removed .w-poe-line-text,
-#price-window .w-mod-removed .w-pc-modtext { text-decoration: line-through; }
-#price-window .w-mod-removed { opacity: .5; }
 
 /* Ctrl held (ui/ctrl-held.ts): a mod line or picked row shows a lens, as Ctrl+click
    searches that mod alone (WOKEPOET-1039). Our own drawing. */

@@ -37,7 +37,7 @@ function searchedAfterSearchOnly (file: string, rowRef: string) {
   const stats = ref(preset.stats)
   const filters = ref(preset.filters)
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, () => 10, undefined, filters as Ref<ItemFilters>)
+  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, filters as Ref<ItemFilters>)
   warn.mockRestore()
   const row = stats.value.find(s => !s.group && (s as StatFilter).statRef === rowRef) as StatFilter
   expect(row, `${rowRef} row`).toBeDefined()
@@ -62,7 +62,7 @@ function searchedWithAddedMods (file: string, rowRef: string) {
     { ...added('# to Strength'), group: 1 }
   ]
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, () => 10, undefined, filters)
+  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, filters)
   warn.mockRestore()
   const row = stats.value.find(s => !s.group && (s as StatFilter).statRef === rowRef) as StatFilter
   expect(row, `${rowRef} row`).toBeDefined()

@@ -561,10 +561,8 @@ export default defineComponent({
     const showFlipTab = computed(() => swap.candidates.value.length > 0)
     // woke: the Q tag on rows a catalyst raised.
     provideCatalystFilter(itemStats)
-    // woke: pseudo split and the stat rows' right-click menu.
-    provideStatActions(computed(() => props.item), itemStats,
-      // The same range the item's other rows got (create-stat-filters.ts).
-      () => props.item.rarity === ItemRarity.Normal ? 100 : widget.value.searchStatRange, swap, itemFilters)
+    // woke: the stat rows' right-click menu.
+    provideStatActions(computed(() => props.item), itemStats, itemFilters)
 
     // woke: a keystone clicked in the side list: that conqueror's line alone,
     // any number, and the one search the click asked for.
