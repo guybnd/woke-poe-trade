@@ -51,16 +51,17 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
 
 /* A quick shake that dies away, on an icon that was just switched on. */
 .faa-ring {
-  transform-origin: 50% 0;
   animation: ring 2s ease;
 }
 @keyframes ring {
-  0%, 16% { transform: rotate(-15deg); }
-  2%, 18% { transform: rotate(15deg); }
+  0% { transform: rotate(-15deg); }
+  2% { transform: rotate(15deg); }
   4%, 12% { transform: rotate(-18deg); }
   6%, 14% { transform: rotate(18deg); }
   8% { transform: rotate(-22deg); }
   10% { transform: rotate(22deg); }
+  16% { transform: rotate(-12deg); }
+  18% { transform: rotate(12deg); }
   20% { transform: none; }
 }
 </style>

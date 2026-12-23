@@ -154,7 +154,8 @@ const STEPS: Step[] = [
 /** Changes `config` in place. Throws when it isn't a settings file these steps know. */
 export function bringUpToDate (config: OldConfig, fresh: FreshWidget) {
   for (const [version, change] of STEPS) {
-    if (config.configVersion >= version) continue
+    // Written this way round for a file with no version: it's left as it is.
+    if (!(config.configVersion < version)) continue
     change(config, fresh)
     config.configVersion = version
   }

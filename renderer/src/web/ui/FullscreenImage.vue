@@ -51,14 +51,14 @@ function onLeave () {
   inset: 0;
   /* Over everything, the overlay's own pop-ups too. */
   z-index: 2147483647;
-  display: grid;
-  place-items: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   padding: 1rem;
   pointer-events: none;
 }
 .full {
   max-height: 100%;
-  min-height: 0;
   border: 0.25rem solid theme('colors.gray.900');
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.75);
 }

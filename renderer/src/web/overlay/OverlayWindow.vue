@@ -37,6 +37,9 @@
 import { computed, nextTick, onMounted, provide, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Host } from '@/web/background/IPC'
+// Before Prices, Leagues and Config: they and the windows import each other, and
+// a window that uses one of them while it loads needs that one to be ready.
+import { registry } from './widget-registry.js'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig, configReplaced, pushHostConfig, saveConfig, type Config } from '@/web/Config'
@@ -52,7 +55,6 @@ import { CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { useBackdrop } from './backdrop'
 import type { WidgetManager } from './interfaces'
 import LoadingAnimation from './LoadingAnimation.vue'
-import { registry } from './widget-registry.js'
 import type { PriceCheckWidget } from './widgets'
 import { createWindowManager } from './window-manager'
 

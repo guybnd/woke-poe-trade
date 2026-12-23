@@ -2,7 +2,11 @@
   <!-- The squares of the game's mine map, to count steps on. -->
   <Widget :config="placed" move-handles="none" readonly :removable="false">
     <div :class="$style.view" :style="{ width: `${view.width}px`, height: `${view.height}px` }">
-      <div :class="$style.grid" :style="{ gridTemplate: `repeat(${ROWS}, ${view.cell}px) / repeat(${COLUMNS}, ${view.cell}px)` }">
+      <div :class="$style.grid" :style="{
+        top: `${(view.height - view.cell * ROWS) / 2}px`,
+        left: `${(view.width - view.cell * COLUMNS) / 2}px`,
+        gridTemplate: `repeat(${ROWS}, ${view.cell}px) / repeat(${COLUMNS}, ${view.cell}px)`
+      }">
         <div v-for="n in ROWS * COLUMNS" :key="n" class="border border-gray-600" />
       </div>
     </div>
@@ -70,12 +74,9 @@ Host.onEvent('MAIN->CLIENT::widget-action', ({ target }) => {
   overflow: hidden;
   background: rgba(255, 255, 255, 0.1);
 }
-/* The middle of the map; the outer squares run past its edge. */
+/* In the middle; the outer squares run past the map's edge. */
 .grid {
   position: absolute;
-  top: 50%;
-  left: 50%;
   display: grid;
-  transform: translate(-50%, -50%);
 }
 </style>
