@@ -23,8 +23,8 @@ const chaosOf = (l: RowListing) => toChaos(l.priceAmount, l.priceCurrency, OPTS)
 const byLead = (row: ListingRow<RowListing>) => chaosOf(row.lead)
 const sortRowsByValue = (rows: Array<ListingRow<RowListing>>, fn: typeof byLead | null) => sortByValue(rows, fn)
 
-function order (listings: RowListing[], fn: typeof byLead | null, merge = false) {
-  return sortRowsByValue(groupListings(listings, { now: 0, merge }), fn).map(r => r.lead.id)
+function order (listings: RowListing[], fn: typeof byLead | null) {
+  return sortRowsByValue(groupListings(listings, { now: 0 }), fn).map(r => r.lead.id)
 }
 
 describe('sortByValue on rows', () => {
