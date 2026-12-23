@@ -43,15 +43,16 @@ pub struct Text {
     pub input: serde_json::Value,
     pub text: String,
 }
+/// One file at a time: a golden's texts are hundreds of MB together.
+pub fn each(name: &str) -> impl Iterator<Item = Text> {
+    let Texts { lines, cases } = golden(name);
+    cases.into_iter().map(move |c| {
+        let text = c.runs.chunks(2).flat_map(|r| lines[r[0]..r[0] + r[1]].iter().map(String::as_str)).collect::<Vec<_>>().join("\n");
+        Text { id: c.id, input: c.input, text }
+    })
+}
 pub fn texts(name: &str) -> Vec<Text> {
-    let t: Texts = golden(name);
-    t.cases
-        .into_iter()
-        .map(|c| {
-            let lines: Vec<&str> = c.runs.chunks(2).flat_map(|r| t.lines[r[0]..r[0] + r[1]].iter().map(String::as_str)).collect();
-            Text { id: c.id, input: c.input, text: lines.join("\n") }
-        })
-        .collect()
+    each(name).collect()
 }
 
 /// None when equal; else the first rule that differs, both sides, with the rule before it.

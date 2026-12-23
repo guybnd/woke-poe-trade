@@ -61,18 +61,30 @@ fn same(what: &str, got: impl serde::Serialize, want: &Value) -> Option<String> 
     Some(format!("{what}:\n got {}\nwant {}", cut(&g), cut(&w)))
 }
 
+/// The app's rows carry the whole item along; the key names it here.
+fn without_item(v: &Value) -> Value {
+    let mut v = v.clone();
+    for row in v.as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) {
+        row.remove("item");
+    }
+    v
+}
+
 fn run(game: Game, name: &str) {
     let t = tables(game);
     let poe2 = game == Game::Poe2;
     let affixes: id_mods::AffixTable = woke_loot::ranks::json(&renderer().join("public/data/affix-tiers.json")).unwrap();
     let dust = dust::Table::load(&renderer().join("public")).unwrap();
-    let extras: Vec<Extra> = golden(&format!("compose-extras-{name}"));
-    let all = texts(&format!("compose-{name}"));
-    assert_eq!(all.len(), extras.len());
+    // Parsed one by one: all of them at once take half a GB.
+    let extras: Vec<Box<serde_json::value::RawValue>> = golden(&format!("compose-extras-{name}"));
+    let (mut n, mut slowest) = (0, (0.0, String::new()));
+    let mut failed: Vec<String> = Vec::new();
+    let mut shown: Vec<String> = Vec::new();
     let mut hold: Option<StepHold> = None;
-    let mut wrong: Vec<String> = Vec::new();
-    let mut results = Vec::new();
-    for (c, e) in all.into_iter().zip(extras) {
+    let mut all = each(&format!("compose-{name}"));
+    for e in extras {
+        let c = all.next().expect("a text for every extra");
+        let e: Extra = serde_json::from_str(e.get()).unwrap();
         let i: In = serde_json::from_value(c.input).unwrap();
         let mut raw = i.config;
         raw["neversink"] = json!({ "level": i.level });
@@ -107,29 +119,38 @@ fn run(game: Game, name: &str) {
             start: i.start,
             dust: Some(&dust),
         };
+        let from = std::time::Instant::now();
         let out = compose::build(&t, &cfg, &x);
+        let took = from.elapsed().as_secs_f64();
+        if took > slowest.0 {
+            slowest = (took, c.id.clone());
+        }
+        let mut bad: Vec<String> = diff(&doc::serialize(&out.doc, &[]), &c.text).into_iter().collect();
         let statuses: Statuses = out.statuses.iter().map(|s| (s.id.to_string(), (s.ok, s.blocks, s.message.as_ref().map(|m| m.to_string())))).collect();
-        let mut bad: Vec<String> = Vec::new();
         bad.extend(same("statuses", &statuses, &json!(e.statuses)));
         bad.extend(same("fresh", &out.net_fresh, &e.fresh));
-        if i.now.is_some() {
-            bad.extend(same("hold", &out.hold, &e.hold));
-            bad.extend(same("review", &out.review, &e.review));
-            bad.extend(same("moved", &out.moved, &e.moved));
-            bad.extend(same("soon", &out.soon, &e.soon));
-            hold = StepHold::read(&serde_json::to_value(&out.hold).unwrap());
-        }
         if out.rows.len() != e.rows {
             bad.push(format!("rows: {} want {}", out.rows.len(), e.rows));
         }
-        wrong.extend(bad.into_iter().map(|b| format!("{}: {b}", c.id)));
-        results.push((c.id, doc::serialize(&out.doc, &[]), c.text));
+        if i.now.is_some() {
+            bad.extend(same("hold", &out.hold, &e.hold));
+            bad.extend(same("review", &out.review, &without_item(&e.review)));
+            bad.extend(same("moved", &out.moved, &without_item(&e.moved)));
+            bad.extend(same("soon", &out.soon, &without_item(&e.soon)));
+            // From today's own answer, so one wrong step doesn't fail the rest.
+            hold = StepHold::read(&e.hold);
+        }
+        n += 1;
+        if !bad.is_empty() {
+            failed.push(c.id.clone());
+            if shown.len() < 8 {
+                shown.push(format!("== {}\n{}", c.id, bad.join("\n")));
+            }
+        }
     }
-    if !wrong.is_empty() {
-        eprintln!("{} other answers differ, first:\n{}", wrong.len(), wrong.iter().take(6).cloned().collect::<Vec<_>>().join("\n"));
-    }
-    check(name, results);
-    assert!(wrong.is_empty(), "{} other answers differ", wrong.len());
+    eprintln!("{name}: {n} filters, slowest {:.2} s ({})", slowest.0, slowest.1);
+    assert!(all.next().is_none(), "more texts than extras");
+    assert!(failed.is_empty(), "{name}: {} of {n} differ: {}\n{}", failed.len(), failed.join(", "), shown.join("\n"));
 }
 #[test]
 fn poe1() {

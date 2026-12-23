@@ -13,5 +13,6 @@ serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
 
 [dev-dependencies]
+serde_json = { workspace = true, features = ["raw_value"] }
 brotli-decompressor = "5"
 flate2 = "1"

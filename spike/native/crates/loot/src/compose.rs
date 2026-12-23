@@ -346,6 +346,8 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         }
         names2::keep_conditions2(&mut d);
     }
+    let mut rows = rows;
+    rows.retain(|r| r.name != "INCOMPLETE" && !r.name.starts_with("[DNT]"));
     // In the edits' own order, as you made them.
     statuses.sort_by_key(|s| cfg.edits.iter().position(|e| e.id == s.id));
     let count = cfg.edits.len() - cfg.edits.iter().filter(|e| stale(e, &statuses)).count();
