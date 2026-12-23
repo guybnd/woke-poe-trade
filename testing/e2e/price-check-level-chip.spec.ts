@@ -1,5 +1,5 @@
-// One level chip on gear (Guy, 22 Dec, pick C): its label steps off, item
-// level (at least), level requirement (at most), off. No second chip.
+// One level chip on gear (Guy, 22-23 Dec): its label switches it on and off, and a
+// small ⇄ swaps item level (at least) and level requirement (at most). No second chip.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 
@@ -33,13 +33,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     ? { fixture: 'items/rare-sword-ele-chaos.txt', ilvl: '84', req: '68' }
     : { fixture: 'poe2/WandRareItem.txt', ilvl: '82', req: '90' }
 
-  test(`${game}: a rare's one level chip: its label steps off, iLvl, Req ≤, off`, async ({ overlay }) => {
+  test(`${game}: a rare's one level chip: its label only switches on and off, ⇄ swaps iLvl and Req ≤`, async ({ overlay }) => {
     const searches = await fakeTrade(overlay.page, game === 'poe2' ? 'trade2' : 'trade')
     await overlay.boot({ game, patch: poeLook })
     await overlay.copyItem(fixture)
     const win = overlay.page.locator('#price-window')
     const chip = win.locator('[data-level-chip]')
     const label = chip.locator('.w-poe-nlab')
+    const swap = chip.locator('.w-num-swap')
     const ilvlAt = () => searches().at(-1)?.query?.filters?.[game === 'poe2' ? 'type_filters' : 'misc_filters']?.filters?.ilvl
     const reqAt = () => searches().at(-1)?.query?.filters?.req_filters?.filters?.lvl
     await expect(chip).toHaveCount(1)
@@ -50,7 +51,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(label).toContainText('≥')
     // The game font draws ≥ and ≤ as blanks: they need another.
     expect(await label.locator('.w-num-sign').evaluate(el => getComputedStyle(el).fontFamily)).not.toMatch(/fontin/i)
-    await expect(chip).toHaveAttribute('title', /Click the label: off, item level, level requirement, off/)
+    await expect(chip).toHaveAttribute('title', /Item level: items of this level or higher/)
 
     // First click: item level on, as before.
     await label.click()
@@ -60,11 +61,27 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(ilvlAt).toMatchObject({ min: Number(ilvl) })
     expect(reqAt()).toBeUndefined()
 
-    // Second click: the same chip, now the level requirement, on; the search asks for that level or lower.
+    // Again: off, still item level. It never turns into the requirement by itself.
     await label.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
+
+    // Changing the number switches it on, and the label then switches that off.
+    await chip.locator('input').hover()
+    await overlay.page.mouse.wheel(0, 100)
+    await expect(label).toHaveAttribute('aria-pressed', 'true')
+    await label.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
+
+    // ⇄ while off: the requirement, still off. The label switches it on.
+    await swap.click()
     await expect(chip).toHaveAttribute('data-level-kind', 'req')
     await expect(chip.locator('input')).toHaveValue(req)
     await expect(label).toContainText('Req')
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
+    await label.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'req')
     await expect(label).toHaveAttribute('aria-pressed', 'true')
     await overlay.snap(`${game} level chip on Req`)
     const before = searches().length
@@ -73,15 +90,22 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(reqAt()).toEqual({ max: Number(req) })
     expect(ilvlAt()).toBeUndefined()
 
-    // Third click: off, back to iLvl.
-    await label.click()
+    // ⇄ while on: item level, on, and only it.
+    await swap.click()
     await expect(chip).toHaveAttribute('data-level-kind', 'ilvl')
-    await expect(label).toHaveAttribute('aria-pressed', 'false')
+    await expect(label).toHaveAttribute('aria-pressed', 'true')
+    await overlay.snap(`${game} level chip on iLvl`)
     const before2 = searches().length
     await search(overlay.page)
     await expect.poll(() => searches().length).toBeGreaterThan(before2)
+    expect(ilvlAt()).toMatchObject({ min: Number(ilvl) - 1 })
     expect(reqAt()).toBeUndefined()
-    expect(ilvlAt()).toBeUndefined()
+
+    // Off from the requirement stays on the requirement.
+    await swap.click()
+    await label.click()
+    await expect(chip).toHaveAttribute('data-level-kind', 'req')
+    await expect(label).toHaveAttribute('aria-pressed', 'false')
     expect(overlay.errors).toEqual([])
   })
 }
