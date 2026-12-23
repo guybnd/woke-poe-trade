@@ -3,7 +3,7 @@
 // at the worst roll, the best, and typically, with the chance to beat what it
 // has now. Rolls the item's own tiers through the simulator (both games).
 import type { SimItem, Random } from './sim'
-import { divinable, rerolled } from './sim'
+import { divinableOn, rerolled } from './sim'
 
 export interface RollValue { now: number, lo: number, hi: number }
 // unique: a unique's own mod, no side (the Rolls tab shows no P/S badge).
@@ -14,9 +14,10 @@ const RANGE = /\((-?[\d.]+)-(-?[\d.]+)\)/g
 /** Each divinable mod line with its numbers and their ranges. */
 export function rollRows (item: SimItem): RollRow[] {
   const out: RollRow[] = []
+  const rolls = divinableOn(item)
   item.mods.forEach((m, i) => {
     // A unique's own mods have no data entry: their copy shows the ranges.
-    if (!divinable(m)) return
+    if (!rolls.includes(m)) return
     const data = m.mod?.text.split('\n') ?? []
     m.lines.forEach((own, j) => {
       // The copy's own range when it shows one ("177(170-179)%"), else the data's tier.
@@ -47,7 +48,8 @@ export interface StatOutcome { key: string, label: string, now: number, worst: n
 
 /** The item with every divinable number rolled by `rnd`. */
 export function divined (item: SimItem, rnd: Random): SimItem {
-  return { ...item, mods: item.mods.map(m => divinable(m) ? { ...m, lines: rerolled(m, rnd) } : m) }
+  const rolls = divinableOn(item)
+  return { ...item, mods: item.mods.map(m => rolls.includes(m) ? { ...m, lines: rerolled(m, rnd) } : m) }
 }
 
 /**

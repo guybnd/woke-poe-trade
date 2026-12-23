@@ -139,7 +139,8 @@ export function plainText (s, { lines = false } = {}) {
     .replace(/\{\{(?:il|ql)\|([^}|]*)(?:\|([^}|]*))?[^}]*\}\}/g, (_, page, shown) => shown || page)
     .replace(/\{\{c\|[^}|]*\|([^}|]*)\}\}/g, '$1')
     .replace(/\{\{[^}]*\}\}/g, '')
-    .replace(/<br\s*\/?>/gi, lines ? '\n' : ' ')
+    // The line the game draws between an item's properties and its mods breaks the text too.
+    .replace(/<br\s*\/?>|<span\b[^>]*item-stat-separator[^>]*>/gi, lines ? '\n' : ' ')
     // HTML tags only: "<Random Mage's Legacy modifier>" is mod text.
     .replace(/<\/?(?:span|br|em|strong|b|i|div|p|a|abbr|sup|sub|small|ul|ol|li|table|tr|td|th|hr)\b[^>]*>/gi, '')
     .replace(/\[(?:confirmation|citation) needed\]/gi, '')

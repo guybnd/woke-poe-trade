@@ -9,7 +9,7 @@ import fs, { promises as fsp } from 'fs'
 import path from 'path'
 import { appPrefs, setAppPrefs } from '../app-prefs'
 import { activeGame } from '../game'
-import { dataDir, gameDataDir, readJson, readJsonStrict, safeName, writeAtomic, writeQueue } from '../data-files'
+import { dataDir, gameDataDir, readJson, readJsonStrict, safeName, writeAtomic, writeAtomicSync, writeQueue } from '../data-files'
 import { admit, handleBody, type ServerInfo, type ToolDef } from './rpc'
 import { buildTools, INSTRUCTIONS, type AppConfigLike, type CharacterLike, type LinkDeps, type PassiveTreeInfo, type TreeNodeInfo } from './tools'
 import { makeSuggestion, trimList, MAX_OPEN } from './suggestions'
@@ -50,8 +50,7 @@ function newKey (save = true): string {
   const token = randomBytes(24).toString('base64url')
   if (!save) return token
   try {
-    fs.mkdirSync(path.dirname(keyFile()), { recursive: true })
-    fs.writeFileSync(keyFile(), JSON.stringify({ token }, null, 2))
+    writeAtomicSync(keyFile(), JSON.stringify({ token }, null, 2))
   } catch {}
   return token
 }

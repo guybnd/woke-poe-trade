@@ -137,10 +137,11 @@ describe('the per-sync history', () => {
   })
   it('Per hour reads the syncs as PoE 1 reads its stash reads', () => {
     const H = 3_600_000
+    const held = { was: 3000, now: 3000 }
     const points = readPointsOf([
       { at: 0, chaos: 3000, byKind: {} },
-      { at: H, chaos: 3300, byKind: {} },
-      { at: 2 * H, chaos: 3450, byKind: {} }
+      { at: H, chaos: 3300, byKind: {}, gain: 300, held },
+      { at: 2 * H, chaos: 3450, byKind: {}, gain: 150, held }
     ])
     expect(points.map(p => p.netChaos)).toEqual([null, 300, 150])
     // Mapping the whole two hours (Client.txt marks).

@@ -30,7 +30,7 @@
         <label v-if="typingFolder" :class="$style.row">
           <span :class="$style.label">New</span>
           <input ref="folderInput" v-model="folder" @keydown.enter.prevent="save" class="w-field" :class="$style.input" aria-label="New folder"
-            data-qa="save-search-folder" :placeholder="SAVED_FROM_PRICE_CHECK" spellcheck="false">
+            data-qa="save-search-folder" :placeholder="blankFolder || UNCATEGORIZED" spellcheck="false">
         </label>
         <!-- ts-save: a game-look Replace list (arrows, Home/End, Enter, Esc, or type a letter). -->
         <div v-if="entries.length" :class="$style.row">
@@ -193,6 +193,10 @@ const folders = computed(() => {
   return list.includes(SAVED_FROM_PRICE_CHECK) ? list : [...list, SAVED_FROM_PRICE_CHECK]
 })
 
+// No folder typed: a saved search that has none keeps none, all others go to
+// the price check's.
+const blankFolder = computed(() => { const e = replacing.value ?? savedAs.value; return e && !e.category.trim() ? '' : SAVED_FROM_PRICE_CHECK })
+
 // Folder chips: one click picks a folder; New types a new one.
 const typingFolder = shallowRef(false)
 const folderInput = shallowRef<HTMLInputElement | null>(null)
@@ -278,7 +282,7 @@ function save () {
   const widget = target.value
   const label = name.value.trim()
   if (!widget || !label || !open.value) return
-  const category = folder.value.trim() || SAVED_FROM_PRICE_CHECK
+  const category = folder.value.trim() || blankFolder.value
   const existing = replacing.value ?? savedAs.value
   // Replacing B with a link already saved as A: one entry keeps it, not two.
   const twin = replacing.value && savedAs.value && savedAs.value !== replacing.value ? savedAs.value : undefined
@@ -290,7 +294,7 @@ function save () {
   } else {
     widget.entries.push({ ...emptyEntry(widget.entries), name: label, url: url.value, category })
   }
-  widget.lastFolder = category
+  if (category) widget.lastFolder = category
   saveConfig()
   emit('saved', label)
   close()
