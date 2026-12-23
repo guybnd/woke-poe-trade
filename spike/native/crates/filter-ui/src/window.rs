@@ -63,6 +63,7 @@ impl Editor {
         Editor { p, pages: HashMap::new(), ask, reload: cx.new(|_| reload), find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
+    pub fn search_box(&self) -> &Entity<Field> { &self.find }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }
     /// Closes what is open over the page. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
