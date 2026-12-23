@@ -32,9 +32,10 @@ const MAPS = { wmType: 'woke-map-mods', wmTitle: 'Map mods', wmWants: 'hide', wm
 
 async function setUp (game, gpu) {
   const file = prefs(game, gpu)
-  const app = spawn(today, ['--no-updates', `--user-data-dir=${profile(game, gpu)}`], { stdio: 'ignore' })
+  const app = spawn(today, ['--no-updates'], { stdio: 'ignore', env: { ...process.env, WOKE_USER_DATA: profile(game, gpu) } })
   await wait(40000)
   await stop(app.pid)
+  if (!fs.existsSync(file)) throw new Error(`${game}: today's app wrote no settings in ${profile(game, gpu)}: ${fs.readdirSync(profile(game, gpu)).join(', ')}`)
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
   const check = config.widgets.find(w => w.wmType === 'price-check')
   check.smartInitialSearch = check.lockedInitialSearch = false
@@ -46,9 +47,9 @@ async function setUp (game, gpu) {
 function press (variant, game, round, band) {
   const [app, ...how] = variant.split('-'), still = how.includes('still'), gpu = how.includes('gpu')
   const cmd = app === 'today'
-    ? [today, '--no-updates', `--user-data-dir=${profile(game, gpu)}`, ...(still ? ['--force-prefers-reduced-motion'] : [])]
+    ? [today, '--no-updates', ...(still ? ['--force-prefers-reduced-motion'] : [])]
     : [native, '--log', '--title', TITLES[game]]
-  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), WOKE_NO_SEARCH: '1', WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
+  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
   const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), 'measure', '25000', '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
   for (const l of (r.stdout + r.stderr).split('\n')) if (l.trim() && (!l.startsWith('  app:') || /steps:|copied/.test(l))) say(l.trim().startsWith('{') ? l.trim() : `${variant} ${game}: ${l.trim()}`)

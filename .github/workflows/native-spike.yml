@@ -130,6 +130,8 @@ jobs:
           (cd ../../renderer && npx vite build > /dev/null)
           cd ../../main && npm ci --no-audit --no-fund
           node build/script.mjs --prod
+          # Only ever on a folder of its own: this copy never opens a player's profile.
+          { echo 'if(!process.env.WOKE_USER_DATA)process.exit(3);require("electron").app.setPath("userData",process.env.WOKE_USER_DATA);'; cat dist/main.js; } > dist/m.js && mv dist/m.js dist/main.js
           node build/unpack-ocr.mjs && node build/notices.mjs
           npx electron-builder build --win dir -p never
           du -sm dist/win-unpacked
