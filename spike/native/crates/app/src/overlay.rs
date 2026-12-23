@@ -837,6 +837,7 @@ pub fn run(args: &[String]) {
     // Not set on its own, as in today's app: "--pin-key Ctrl + P", or kept from last time.
     let pin_key = after("--pin-key").inspect(|k| place::save("pin-key.json", k)).or_else(|| place::load::<String>("pin-key.json")).filter(|k| !k.is_empty());
     // A stand-in window's title, for tests.
+    // `--title` ending in 2 is PoE 2's stand-in.
     let titles = after("--title").map_or_else(|| vec!["Path of Exile".into(), "Path of Exile 2".into()], |t| vec![t]);
     gpui_platform::application().run(move |cx| {
         start(offline, cx);
