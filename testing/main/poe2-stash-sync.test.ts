@@ -234,10 +234,15 @@ describe('a sync', () => {
   it('reads at most MAX_FETCHES per sync; the rest waits for the next one', async () => {
     const big = setup(makeSite(1300))
     const r = await big.sync.read(LEAGUE, ACCOUNT, 'manual')
-    expect(big.gets.length).toBeLessThanOrEqual(MAX_FETCHES)
+    expect(big.gets.length).toBe(MAX_FETCHES)
     expect(r.items.length).toBeLessThanOrEqual(MAX_FETCHES * 10)
-    // Nothing is dropped while the read is part done.
-    expect(r.listedAt).toBeNull()
+    // All listed, not all read: the rest is counted as waiting, and the stash
+    // not as read once.
+    expect(r).toMatchObject({ error: null, waiting: 1300 - r.items.length, readOnce: null })
+    big.advance(AUTO_EVERY_MS)
+    const next = await big.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(next).toMatchObject({ waiting: 0, readOnce: [] })
+    expect(next.items).toHaveLength(1300)
   })
 
   it("counts what a bucket of more than 100 alike items can't show, and drops nothing", async () => {
@@ -357,10 +362,55 @@ describe('a sync', () => {
     expect(r2.nextSyncAt).toBeGreaterThan(again.now())
   })
 
-  it("its own pacing isn't called the trade site asking to slow down", async () => {
+  // Price checks that keep the site's 5-minute fetch window full.
+  const FULL = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:300:1800', 'x-rate-limit-ip-state': '60:300:0' }
+
+  it('reads 400 items in one go: it waits out its share of the 5 minutes, says when it carries on, and keeps to a third', async () => {
     const s = setup(makeSite(400))
+    const getTimes: number[] = []
+    const push = s.gets.push.bind(s.gets)
+    s.gets.push = (...x) => { getTimes.push(s.now()); return push(...x) }
     const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
-    // Every reply was a 200: the sync kept to its share and stopped there.
+    expect(r).toMatchObject({ waiting: 0, error: null, readOnce: [], resumeAt: null })
+    expect(r.items).toHaveLength(400)
+    // Told while paused: running, still under way, up to 5 minutes ahead.
+    const paused = s.statuses.filter(x => x.resumeAt != null)
+    expect(paused.length).toBeGreaterThan(0)
+    expect(paused.every(x => x.running && 'statusOnly' in x)).toBe(true)
+    // Told again only when the time changes, and cleared once it carries on.
+    expect(new Set(paused.map(x => x.resumeAt)).size).toBe(paused.length)
+    expect(s.statuses.at(-2)!.resumeAt).toBeNull()
+    // Never more than a third of any 5 minutes (100 fetches, 60 searches).
+    for (const t of getTimes) expect(getTimes.filter(x => x >= t && x < t + 300_000).length).toBeLessThanOrEqual(33)
+    for (const t of s.postTimes) expect(s.postTimes.filter(x => x >= t && x < t + 300_000).length).toBeLessThanOrEqual(20)
+  })
+
+  it('a price check during a pause pushes its end out, and a few of them minutes apart do not end the sync', async () => {
+    const checks: number[] = []
+    const s: ReturnType<typeof setup> = setup(makeSite(400), {
+      busy: () => {
+        const at = s.now()
+        // Three price checks, 4 minutes apart, from the first pause on.
+        if (s.gets.length === 33 && checks.length < 3 && at - (checks.at(-1) ?? 0) >= 240_000) {
+          checks.push(at)
+          s.sync.onTrade('fetch', 200, FULL)
+          return 4000
+        }
+        return 0
+      }
+    })
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    expect(checks).toHaveLength(3)
+    expect(r).toMatchObject({ waiting: 0, error: null })
+    expect(r.items).toHaveLength(400)
+  })
+
+  it("its own pacing isn't called the trade site asking to slow down", async () => {
+    let busy = true
+    const s: ReturnType<typeof setup> = setup(makeSite(400), { busy: () => { if (busy && s.gets.length >= 20) s.sync.onTrade('fetch', 200, FULL); return 0 } })
+    const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
+    busy = false
+    // Every reply was a 200: price checks kept the window full, and the sync gave up on it.
     expect(s.gets.length).toBeLessThan(MAX_FETCHES)
     expect(r.waiting).toBeGreaterThan(0)
     expect(r.error).toEqual({ kind: 'busy', message: 'Paused to leave room for price checks. The rest is read on the next sync.' })
@@ -374,15 +424,17 @@ describe('a sync', () => {
   })
 
   it('a file from before the app kept that, over a stash whose every sync ends paused, still counts as read once', async () => {
-    // Priced items are read again every sync: 400 are 40 calls, over the 33
-    // the sync allows itself, so each one ends paused with nothing new unread.
-    const s = setup({ items: makeSite(400).items.map((i, n) => ({ ...i, sale: 'buyout', price: 1 + n % 50 })) })
+    // Priced items are read again every sync: here price checks fill the site's
+    // window meanwhile, so it ends paused with nothing new unread.
+    let from = Infinity
+    const s: ReturnType<typeof setup> = setup({ items: makeSite(400).items.map((i, n) => ({ ...i, sale: 'buyout', price: 1 + n % 50 })) }, { busy: () => { if (s.gets.length >= from) s.sync.onTrade('fetch', 200, FULL); return 0 } })
     await s.sync.read(LEAGUE, ACCOUNT, 'manual')
     const file = path.join(s.dir, `${LEAGUE}.json`)
     const { readOnce: _, ...old } = JSON.parse(fs.readFileSync(file, 'utf8'))
     expect(old.items).toHaveLength(400)
     fs.writeFileSync(file, JSON.stringify(old))
     s.advance(AUTO_EVERY_MS)
+    from = s.gets.length + 5
     const r = await s.sync.read(LEAGUE, ACCOUNT, 'manual')
     expect(r).toMatchObject({ waiting: 0, error: { kind: 'busy' }, readOnce: [] })
   })

@@ -7,6 +7,7 @@
       <span :class="$style.caps">{{ label }}</span>
       <span v-if="total" class="w-num" :class="$style.count" data-read-count>{{ done }} / {{ total }}</span>
     </div>
+    <div v-if="note" class="w-num" :class="$style.count" data-read-note>{{ note }}</div>
     <div :class="$style.bar"><i :class="{ [$style.busy]: !total }" :style="total ? { width: pct + '%' } : undefined" /></div>
   </div>
 </template>
@@ -14,7 +15,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = defineProps<{ label: string, done?: number | null, total?: number | null, thin?: boolean }>()
+const props = defineProps<{ label: string, done?: number | null, total?: number | null, thin?: boolean, note?: string }>()
 // Never quite empty, so the bar shows a read has begun.
 const pct = computed(() => props.total ? Math.max(4, Math.min(100, (props.done ?? 0) / props.total * 100)) : 0)
 </script>

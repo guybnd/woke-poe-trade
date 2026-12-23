@@ -13,7 +13,7 @@
 
     <!-- A sync under way (polish pick A): a thin bar under the numbers, or the
          full one while nothing is read yet. -->
-    <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" data-poe2-stash-progress />
+    <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" :note="resume" data-poe2-stash-progress />
 
     <WEmpty v-if="!items.length && !running" icon="fas fa-box-open">
       Nothing read yet
@@ -155,7 +155,7 @@ import { change24h, filterLines, priceMoves, sellMinChaos, toggleTab, worthSelli
 import { RATE_WINDOWS, rateTip, span } from './play-time'
 import { splitLabels, useWidth } from './split-fit'
 import type { RateWindow } from './play-time'
-import { excludedLine, restLine, syncLine } from './poe2-stash'
+import { excludedLine, restLine, resumeLine, syncLine } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { loadPoe2Exclusions, poe2ExclusionLabels, poe2Stash } from './poe2-stash-store'
 import { kindOf, lineKey } from './poe2-ledger'
@@ -172,6 +172,15 @@ const SELL_RULE = 'held 1 div or more, down today and over the week on poe.ninja
 const items = computed(() => poe2Stash.value?.items ?? [])
 const running = computed(() => poe2Stash.value?.running === true)
 const progress = computed(() => poe2Stash.value ? syncLine(poe2Stash.value) : '')
+// Paused for its share of the allowance: a countdown, ticking only then.
+const second = shallowRef(Date.now())
+watch(() => running.value ? poe2Stash.value?.resumeAt ?? null : null, (at, _, onCleanup) => {
+  if (at == null) return
+  second.value = Date.now()
+  const timer = setInterval(() => { second.value = Date.now() }, 1000)
+  onCleanup(() => clearInterval(timer))
+}, { immediate: true })
+const resume = computed(() => poe2Stash.value ? resumeLine(poe2Stash.value, second.value) : '')
 const rest = computed(() => poe2Stash.value && !running.value ? restLine(poe2Stash.value) : '')
 const unseen = computed(() => running.value ? 0 : poe2Stash.value?.unseen ?? 0)
 const excludedNote = computed(() => excludedLine(poe2Stash.value?.excluded, poe2ExclusionLabels.value))
