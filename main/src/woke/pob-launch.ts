@@ -3,6 +3,7 @@ import path from 'path'
 import { execFile } from 'child_process'
 import { app } from 'electron'
 import { pobFlavour } from './pob-game'
+import { writeAtomic } from './data-files'
 
 // Path of Building has no "open this file" argument: whatever it gets on the
 // command line goes to its pob:// web importer, and a file path just opens an
@@ -102,6 +103,5 @@ export async function pointPobAtBuild (exe: string, buildFile: string): Promise<
   const { root } = pobFlavour()
   if (xml != null && xml.trim() && !new RegExp(`<${root}\\b`).test(xml)) throw new Error(`PoB's Settings.xml at ${settings} doesn't look like PoB's; left as it is.`)
   const name = path.basename(buildFile).replace(/\.xml$/i, '')
-  await fs.mkdir(path.dirname(settings), { recursive: true })
-  await fs.writeFile(settings, withBuildMode(xml, buildFile, name, root), 'utf8')
+  await writeAtomic(settings, withBuildMode(xml, buildFile, name, root), { ownTmp: true, orInPlace: true })
 }

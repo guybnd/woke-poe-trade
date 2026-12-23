@@ -102,12 +102,12 @@ import { MainProcess } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { STAT_BY_MATCH_STR } from '@/assets/data'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
-import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
 import { WButton, WChip, WEmpty, WField, WSelect, toast } from '../../ui'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import type { ModLine } from '../../ui/tooltip/mod-line-tip'
 import { useCopy } from '../../ui/copy'
 import { priceCheckTradeStatus } from '../../shared/trade-status'
+import { tradeSearchUrl } from '../../shared/trade-url'
 import { MAX_SEARCH_LENGTH } from '../regex'
 import RewardIcons from './RewardIcons.vue'
 import { loadWaystoneData, waystoneData, waystoneFailed } from './state'
@@ -197,7 +197,7 @@ function openTrade () {
   const q = poe2PlanTradeQuery(searchRows.value, ticked.value, plan.value, statOf, alsoAvoid.value)
   if (!q) return
   const query = { query: { status: priceCheckTradeStatus(), ...q }, sort: { price: 'asc' } }
-  window.open(`https://${getTradeEndpoint()}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(query))}`)
+  window.open(tradeSearchUrl(league, query, { host: getTradeEndpoint(), poe2: true }))
 }
 </script>
 

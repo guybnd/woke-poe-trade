@@ -13,6 +13,7 @@
 import fs from 'fs/promises'
 import path from 'path'
 import type { PobItem } from '../pob-parse'
+import { writeAtomic } from '../data-files'
 import { RateLimiter } from './rate-limit'
 import { POE_SITE, isSignedOut } from './stash-reader'
 import type { Fetcher, HttpReply } from './stash-reader'
@@ -241,18 +242,6 @@ export interface CharacterStore {
 // <dir>/current.json plus <dir>/characters/<name>.json, each written whole
 // through a temp file so a reader never sees half a file.
 export function fileStore (dir: string): CharacterStore {
-  const write = async (file: string, data: string) => {
-    await fs.mkdir(path.dirname(file), { recursive: true })
-    const tmp = `${file}.${process.pid}.tmp`
-    await fs.writeFile(tmp, data, 'utf8')
-    try {
-      await fs.rename(tmp, file)
-    } catch {
-      // Windows refuses while another program has the file open: once more, then give up.
-      await new Promise(resolve => setTimeout(resolve, 150))
-      await fs.rename(tmp, file).catch(async (e: Error) => { await fs.rm(tmp, { force: true }).catch(() => {}); throw e })
-    }
-  }
   // The read again from the replies saved beside it, only if they are that
   // read's: a later read that failed partway leaves newer ones (written before
   // readAt is taken), or another character's.
@@ -294,11 +283,11 @@ export function fileStore (dir: string): CharacterStore {
         return null
       }
     },
-    saveRaw: async (name, body) => { await write(path.join(dir, `last-${name}-reply.json`), body) },
+    saveRaw: async (name, body) => { await writeAtomic(path.join(dir, `last-${name}-reply.json`), body) },
     save: async (s) => {
       const data = JSON.stringify(s, null, 1)
-      await write(path.join(dir, 'characters', `${fileSafe(s.character.name)}.json`), data)
-      await write(path.join(dir, 'current.json'), data)
+      await writeAtomic(path.join(dir, 'characters', `${fileSafe(s.character.name)}.json`), data)
+      await writeAtomic(path.join(dir, 'current.json'), data)
     }
   }
   return store

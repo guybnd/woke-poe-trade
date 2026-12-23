@@ -4,8 +4,9 @@ import { itemKey, isCorrupted } from '../market/types'
 import type { PriceItem, CorruptedFilter } from '../market/types'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { dataUniqueName } from '../shared/item-identity'
+import { tradeSearchUrl } from '../shared/trade-url'
 import { isPoe2Data } from '@/assets/data'
-import { forActiveGame, tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { forActiveGame } from '@/web/price-check/trade/poe2-trade'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
 export const MIN_QUERY = 2
@@ -198,7 +199,7 @@ export function tradeUrl (league: string, item: { name?: string | { option: stri
     query: { status: { option: 'online' }, ...item },
     sort: { price: 'asc' }
   } as unknown as TradeRequest, poe2)
-  return `https://${host}${tradeSitePath('search', encodeURIComponent(league), poe2)}?q=${encodeURIComponent(JSON.stringify(query))}`
+  return tradeSearchUrl(league, query, { host, poe2 })
 }
 
 // The palette's result groups in order. A tool whose name starts with the

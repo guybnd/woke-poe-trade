@@ -7,6 +7,8 @@ import { app, shell } from 'electron'
 import { parseBuild, summarize } from './pob-parse'
 import { findPobExe, pobSettingsPath, pointPobAtBuild } from './pob-launch'
 import { activeGame } from './game'
+import { writeAtomic } from './data-files'
+import { fetchText } from './fetch-text'
 import { pobFlavour, rootTagRe } from './pob-game'
 import type { PobDetails, PobSummary } from './pob-parse'
 
@@ -255,9 +257,9 @@ async function fetchCode (input: string): Promise<string> {
   if (SOLVED_EXILE_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
   const raw = buildLinkRaw(text)
   if (raw) {
-    const res = await fetch(raw, { headers: { 'User-Agent': 'woke-poe-trade' } })
+    const res = await fetchText(fetch, raw, { 'User-Agent': 'woke-poe-trade' })
     if (!res.ok) throw new Error(`Couldn't download the build (${res.status})`)
-    return await res.text()
+    return res.text
   }
   if (/^https?:\/\//i.test(normalizeLink(text))) throw new Error(`That site isn't one PoB imports from (${LINK_SITES[activeGame()]}); paste the code instead`)
   return text
@@ -451,11 +453,8 @@ export async function saveLiveBuild (args: { dir?: string, name: string, xml: st
   const was = await fs.readFile(full, 'utf8').catch(() => null)
   if (was != null && !was.includes(LIVE_MARK)) throw new Error(`${relPath} isn't a file this app wrote, so it was left as it is.`)
   const xml = args.xml.replace(/treeVersion="latest"/g, `treeVersion="${await latestTreeVersion()}"`)
-  await fs.mkdir(path.dirname(full), { recursive: true })
   // Whole or not at all, for PoB reading it meanwhile.
-  const tmp = `${full}.${process.pid}.tmp`
-  await fs.writeFile(tmp, xml, 'utf8')
-  await fs.rename(tmp, full).catch(async (e: Error) => { await fs.rm(tmp, { force: true }).catch(() => {}); throw e })
+  await writeAtomic(full, xml, { ownTmp: true })
   summaryCache.delete(full)
   return { relPath }
 }
