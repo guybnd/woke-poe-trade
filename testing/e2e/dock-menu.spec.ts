@@ -33,7 +33,7 @@ async function rightClickIcon (overlay: Overlay, fakeApp: any, id: string) { // 
 
 // The app runs on between tests: don't leave the mouse holding a card open.
 test.afterEach(async ({ overlay }) => {
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.page.waitForTimeout(100)
 })
 
@@ -48,7 +48,7 @@ test('right-click on an icon in game opens its menu in place of the card, and it
   // The card isn't under it.
   await expect(overlay.dockIcon('regex-library').getByText('Regex library', { exact: true })).toHaveCount(0)
 
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await expect(menu).toHaveCount(0, { timeout: 1500 })
 })
 
@@ -57,7 +57,7 @@ test('a right-click passing over the icon before the mouse is taken stays with t
   const box = await overlay.dockIcon('regex-library').boundingBox()
   fakeApp.pressMouse(Math.round(box!.x + box!.width / 2), Math.round(box!.y + box!.height / 2), 2)
   fakeApp.releaseMouse(2)
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.page.waitForTimeout(100)
   await expect(overlay.dockIcon('regex-library').locator('[data-dock-menu]')).toHaveCount(0)
 })
@@ -123,7 +123,7 @@ test('a click on a menu row leaves no card behind', async ({ overlay, fakeApp })
   const row = overlay.dockIcon('trade').getByRole('menuitem', { name: 'Sound on new offers' })
   const box = await row.boundingBox()
   // Across the gap, onto the row, long enough for the card's hover delay.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.moveMouse(Math.round(box!.x + 20), Math.round(box!.y + 5))
   await overlay.page.waitForTimeout(300)
   await row.click()
@@ -144,7 +144,7 @@ test('undoing one dismissal leaves another alone', async ({ overlay, fakeApp }) 
   await overlay.dockIcon('regex-library').getByRole('menuitem', { name: '30 min' }).click()
   await expect(overlay.dockIcon('regex-library')).toHaveCount(0)
   // The game gets focus back once the icon has gone.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   fakeApp.focusGame(true)
   await overlay.page.waitForTimeout(100)
   await rightClickIcon(overlay, fakeApp, 'trade')
@@ -179,7 +179,7 @@ test('the grip brings a dismissed icon back, with the overlay open', async ({ ov
   await expect.poll(() => fakeApp.readConfig()?.woke?.dock?.hidden ?? []).toContain('regex-library')
 
   // Hotkeys are off while a clicked card holds the keyboard: leave it first.
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await expect.poll(() => fakeApp.registeredHotkeys().length).toBeGreaterThan(0)
   await overlay.pressHotkey(overlay.config.overlayKey)
   await overlay.page.locator('[title="Icon row"][data-tip-acts]').click({ button: 'right' })

@@ -79,7 +79,7 @@ test('dock card: its button goes straight to the notice\'s tab, without the over
   fakeApp.focusGame(true)
   const review = page.getByRole('button', { name: 'Fix it' })
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(review).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30_000 })
@@ -100,11 +100,11 @@ test('dock icon: a click goes straight to the first notice\'s tab', async ({ ove
   const page = overlay.page
   fakeApp.focusGame(true)
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(page.getByRole('button', { name: 'Fix it' })).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 30_000 })
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.restAndClickDockIcon('loot-filter')
   await expect(page.getByRole('tab', { name: /^History/ })).toHaveAttribute('aria-selected', 'true', { timeout: 5000 })
   await expect.poll(() => fakeApp.game.focused).toBe(false)
@@ -127,7 +127,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   await expect(overlay.dockIcon('loot-filter')).toBeVisible({ timeout: 20_000 })
   await expect(overlay.dockIcon('loot-filter')).not.toContainText('SS')
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(level('Strict')).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
@@ -169,7 +169,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
   // update note keeps it up any more).
   await overlay.pressHotkey(overlay.config.overlayKey)
   await expect(async () => {
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(page.getByRole('button', { name: 'Back to auto' })).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
@@ -178,7 +178,7 @@ test('dock card: click or scroll a strictness, then reload from there', async ({
 
   // Reloaded, back in the game: no Reload left, and never the strictness. (The
   // icon may stay for a note, such as the fake league having no prices.)
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   fakeApp.focusGame(true)
   await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'Reload' })).toHaveCount(0, { timeout: 10_000 })
   await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'U' })).toHaveCount(0)
@@ -292,17 +292,17 @@ test('a save nobody asked to reload waits on the dock icon, and one key sends it
   await expect(overlay.dockIcon('loot-filter')).toContainText('Reload')
   await expect(async () => {
     // Off and back on: the card opens on arriving, not on a mouse already there.
-    await overlay.moveMouse(1000, 900)
+    await overlay.moveMouse(300, 500)
     await overlay.hoverDockIcon('loot-filter')
     await expect(page.getByRole('button', { name: 'Reload now' }).last()).toBeVisible({ timeout: 2000 })
   }).toPass({ timeout: 20_000 })
   await expect(page.getByText('The game still uses your old filter.')).toBeVisible()
   await overlay.snap('reload waiting on the dock card')
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await page.waitForTimeout(100)
   expect(fakeApp.game.chat).toEqual([])
 
-  await overlay.pressHotkey('Alt + Shift + R')
+  await overlay.pressHotkey('Ctrl + Alt + F')
   await expect.poll(() => fakeApp.game.chat).toEqual(['/itemfilter NeverSink (woke)'])
   await expect(overlay.dockIcon('loot-filter').filter({ hasText: 'Reload' })).toHaveCount(0)
 })
