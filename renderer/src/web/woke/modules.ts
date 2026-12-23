@@ -9,7 +9,7 @@
 import { reactive, shallowReactive } from 'vue'
 import type { HintsConfig } from './shared/hints'
 import { BOOKMARKS_TARGET } from './item-lookup/lookup'
-import { PRICE_PIN_TARGET } from '@/web/price-check/pin'
+import { PRICE_PIN_TARGET } from '../price-check/pin'
 import type { HarvestSwapConfig } from './harvest-swap/families'
 import type { DockConfig } from './dock/dock'
 import type { RateTime } from './shared/rate-time'

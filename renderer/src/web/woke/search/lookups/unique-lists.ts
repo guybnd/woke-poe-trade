@@ -7,7 +7,7 @@
 // Plain functions over the item data and poe.ninja's rows, so they test
 // without the palette. PoE 1 calls uniqueListLookup from WidgetSearch, PoE 2
 // through poe2/unique-lists.ts.
-import { ITEMS_ITERATOR } from '@/assets/data'
+import { ITEMS_ITERATOR, isPoe2Data } from '@/assets/data'
 import { currencyNamer, parseCurrencyQuery } from './answers'
 import type { Lookup, LookupCard, LookupContext, LookupRow } from './types'
 import type { PriceItem } from '../../market/types'
@@ -59,12 +59,14 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 const UNIQUE_WORD = /(^| )uniques?( |$)/
 
 // "unique crossbow" -> Crossbows; "crossbows" alone -> Crossbows with unique false.
-export function parseClass (text: string): { cls: typeof CLASS_WORDS[number] | null, unique: boolean, bare: boolean } {
+// PoE 2's quarterstaves (Warstaff) aren't staves: their own class, with their own word.
+export function parseClass (text: string, poe2 = isPoe2Data()): { cls: typeof CLASS_WORDS[number] | null, unique: boolean, bare: boolean } {
   let q = norm(text)
   const unique = UNIQUE_WORD.test(q)
   q = q.replace(/(^| )uniques?(?= |$)/g, ' ').trim().replace(/ (for|of)$|^(for|of) /g, ' ').trim()
   if (!q) return { cls: null, unique, bare: unique }
-  return { cls: CLASS_WORDS.find(c => c.words.includes(q)) ?? null, unique, bare: false }
+  const cls = CLASS_WORDS.find(c => c.words.includes(q)) ?? null
+  return { cls: poe2 && cls?.label === 'Staves' ? { ...cls, classes: ['Staff'] } : cls, unique, bare: false }
 }
 
 // Every unique once by name, on its plain base (not the Runeforged copy).
@@ -191,6 +193,8 @@ function capOf (text: string, ctx: LookupContext): { chaos: number, label: strin
 const LEVEL = /^(?:(.+?) )?(?:lvl|level|lv) ?(\d{1,3})(?: (.+))?$/
 const LEVELING = /^level(?:l)?ing(?: (.+))?$/
 export const LEVELING_CAP = 30
+/** Whether a search asks for uniques by level, so their levels are needed. */
+export const asksLevel = (query: string) => LEVELING.test(norm(query)) || LEVEL.test(norm(query))
 
 function levelCard (clsText: string, cap: number, list: readonly UniqueEntry[], levelOf: (u: UniqueEntry) => number | undefined, ctx: LookupContext): LookupCard[] {
   const { cls, bare } = parseClass(clsText)

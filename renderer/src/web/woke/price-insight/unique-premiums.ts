@@ -13,6 +13,7 @@
 
 import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/interfaces'
 import { createTradeRequest, type TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
+import { lookupsOf } from '@/web/price-check/filters/util'
 
 export type PremiumKey = '6L' | '5L' | 'corrupted' | 'foil' | 'foulborn' | 'sockets'
 export type ReadTag = PremiumKey | 'plain'
@@ -391,7 +392,7 @@ export function applyVariant (p: Pick<Premium, 'key' | 's'>, filters: ItemFilter
   offNumeric(filters.quality)
   offNumeric(filters.itemLevel)
   offNumeric(filters.sanctified)
-  offNumeric(filters.mageblood)
+  for (const l of lookupsOf(filters)) l.disabled = true
   offNumeric(filters.unidentified)
   offNumeric(filters.veiled)
   if (filters.influences) for (const inf of filters.influences) inf.disabled = true

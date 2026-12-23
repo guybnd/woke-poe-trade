@@ -1,1 +1,0 @@
-- Hotkeys: Settings and the PoB builds window no longer offer keys that do nothing in PoE 2: Map scan's (Alt + S, Alt + R) and drawing the build on the passive tree (Alt + T). Switching the price check hotkeys off now frees its pin key too, in both games.

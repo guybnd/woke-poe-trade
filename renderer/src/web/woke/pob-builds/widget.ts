@@ -199,8 +199,9 @@ export interface PobItem {
   mods: string[]
   // Older app versions don't send the rest.
   modKinds?: Array<'' | 'crafted' | 'fractured'>
+  // 'rune' and 'enchant': PoB 2's (ipc/pob-item.ts).
   // 'vestigial': a Vestigial unique's inherited implicit (trade listings only).
-  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'vestigial'>
+  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'enchant' | 'rune' | 'vestigial'>
   quality?: number
   armour?: number
   evasion?: number
@@ -212,8 +213,10 @@ export interface PobItem {
   levelReq?: number
   catalystQuality?: number
   corrupted?: boolean
-  // A trade listing that is twice corrupted (3.30).
+  // Twice corrupted: a trade listing (3.30) or a PoB 2 item.
   twiceCorrupted?: boolean
+  // PoB 2's "Sanctified" line.
+  sanctified?: boolean
   mirrored?: boolean
   influences?: string[]
   // A Vestigial unique (Timeless Conflict variant).

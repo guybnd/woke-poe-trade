@@ -305,7 +305,9 @@ describe('PoE 2 bones and the Well of Souls', () => {
   it('each kind of rare takes its own bone (Jawbone weapons, Rib armour); a full one has a mod replaced', () => {
     Data.useGameData('poe2')
     for (const rel of ['poe2/HighDamageRareItem.txt', 'poe2/RareFlail.txt', 'poe2/ArmourHighValueRareItem.txt', 'poe2/RareBuckler.txt', 'poe2/RareFocus.txt']) {
-      const { item, pool } = read('poe2', poe2File, rel)
+      const { item: copied, pool } = read('poe2', poe2File, rel)
+      // Two of these copies have a desecrated mod, which bars another bone: plain mods here.
+      const item = { ...copied, mods: copied.mods.map(m => ({ ...m, desecrated: false })) }
       const b = POE2_ACTIONS.find(a => a.op === 'desecrate' && a.name.startsWith('Preserved') && a.classes!.test(item.itemClass))!
       const o = outcomeOf(item, pool, b)
       expect(o.ok, `${rel}: ${o.why}`).toBe(true)

@@ -12,6 +12,7 @@ import { clusterPricesFor } from './cluster-ninja'
 import { CSTEP_NAMES, CURRENCY_TYPE, currencyItems, faintOn, fixedOf, forcedHidden, kindOf, offSteps, pileSteps, scaled, sectionMode, stacksFor, startCapped, stepOfPile, withEdit } from './currency-weights'
 import type { CStep, CurrencyItem, CurrencySettings, ItemEdit, LootKind } from './currency-weights'
 import { gemLinesOf } from './gem-classes'
+import { isPlaceholderName } from './item-search'
 import { loadOwnTables, ownTables } from './own-lists'
 import { pinnable, pinnedOf, rowState, withoutOff } from './row-pin'
 import { grouped, segWidths, stackSegs } from './stack-bar'
@@ -33,7 +34,8 @@ function baseItemsOf (store: PageStore, kind: LootKind, onlyCat?: string): Curre
   const gems = kind === 'gems' ? gemLinesOf(store.prices.items.value) : null
   const clusters = kind === 'jewels' ? clusterPricesFor(store.prices.currentLeague.value) : null
   return withHold(currencyItems({ ...doc, blocks }, lookup, {}, cardFacts.value, gems, ownTables.value, clusters), store.stepHold.value, store.prices.doubt)
-    .filter(it => onlyCat ? it.cat === onlyCat : kindOf(it.cat) === kind)
+    // Names the game keeps but never drops ("[DNT] Not Shown To Players").
+    .filter(it => !isPlaceholderName(it.name) && (onlyCat ? it.cat === onlyCat : kindOf(it.cat) === kind))
 }
 
 function pillsOf (stacks: Array<number | null>, edit: ItemEdit | undefined, it: CurrencyItem, off: number[], c: CurrencySettings, faintActive: boolean): Pill[] {

@@ -9,7 +9,7 @@ import { identifyUnid, ninjaPriceOf } from './prices'
 import { historyRev, loadPriceHistory } from './history'
 import { lastWokePrices } from '../market/hook'
 import {
-  addGain, baselineOf, diffStash, emptyHistory, emptyPrefs, gainOf, historyName, lastDivine, recordRead, sinceDayOf, sinceYesterday, tabSetOf, unidPrefs, valueStash, withTabShift
+  addGain, baselineOf, diffStash, emptyHistory, emptyPrefs, gainOf, historyName, kindBaseline, kindPrefs, lastDivine, recordRead, sinceDayOf, sinceYesterday, stashItem, tabSetOf, unidPrefs, valueStash, withTabShift
 } from './valuation'
 import { stashGains, stashGainsStrict, gainsKey } from '../shared/stash-gains'
 import { classify, resolveSpends } from '../shared/spend'
@@ -62,7 +62,7 @@ const prefs = shallowRef<PricePrefs>(emptyPrefs())
 // The last counted read's items and prices: a thin item's price jump is held
 // against it (valuation.ts holdJump).
 const baseline = shallowRef<Baseline | null>(null)
-const guardNow = () => ({ before: baseline.value, now: Date.now() })
+const guardNow = () => ({ before: kindBaseline(baseline.value, stash.value?.tabs.flatMap(t => t.items) ?? []), now: Date.now() })
 // Every refresh's net change (gains.ts), for the purchase switch.
 const gainsRef = shallowRef<StashGain[]>([])
 // Refreshes' gains the gains file couldn't take (locked): saved with the next.
@@ -224,7 +224,7 @@ async function loadLeague (id: string) {
     loadedFor = null
     console.warn("[net-worth] couldn't read the saved history; reads aren't counted until it can")
   }
-  moveUnidPrefs(id)
+  moveOldPrefs(id)
   await readMarks(Date.now())
 }
 
@@ -232,7 +232,7 @@ async function loadLeague (id: string) {
 async function countRead (id: string, readAt: number) {
   if (history.value.countedReadAt != null && history.value.countedReadAt >= readAt) return
   stash.value = await (hostRequest('stash-cache', { league: id }) as Promise<CachedStash | null>).catch(() => stash.value)
-  moveUnidPrefs(id)
+  moveOldPrefs(id)
   // Counted with the saved prices a spike is checked against.
   await loadHistory()
   const v = valuation.value
@@ -429,15 +429,19 @@ export function setSpendMark (at: number, mark: SpendMark | null, amountChaos?: 
 function cleanPrefs (p: PricePrefs | null): PricePrefs {
   const prices: Record<string, number> = {}
   for (const [k, c] of Object.entries(p?.prices ?? {})) if (typeof c === 'number' && Number.isFinite(c) && c >= 0) prices[k] = c
-  return { prices, ignored: Array.isArray(p?.ignored) ? p.ignored.filter(k => typeof k === 'string') : [], ...(p?.unidKeys ? { unidKeys: true as const } : {}) }
+  return { prices, ignored: Array.isArray(p?.ignored) ? p.ignored.filter(k => typeof k === 'string') : [], ...(p?.unidKeys ? { unidKeys: true as const } : {}), ...(Array.isArray(p?.kindsLeft) ? { kindsLeft: p.kindsLeft.filter(k => typeof k === 'string') } : {}) }
 }
 
 // Prices and ignores typed on an unidentified unique's old key move to its
-// own (valuation.ts unidPrefs), once, when the stash and your prices are in.
-function moveUnidPrefs (id: string) {
+// own (valuation.ts unidPrefs), once, when the stash and your prices are in,
+// and those for a unique priced by a mod to the kinds you hold (kindPrefs).
+function moveOldPrefs (id: string) {
   const tabs = stash.value?.tabs
-  if (prefsFor !== id || loadedFor !== id || !tabs?.length || prefs.value.unidKeys) return
-  savePrefs(unidPrefs(prefs.value, tabs.flatMap(t => t.items), identifyUnid))
+  if (prefsFor !== id || loadedFor !== id || !tabs?.length) return
+  const items = tabs.flatMap(t => t.items)
+  const own = prefs.value.unidKeys ? prefs.value : unidPrefs(prefs.value, items, identifyUnid)
+  const next = kindPrefs(own, items.map(i => stashItem(i, identifyUnid)))
+  if (next !== prefs.value) savePrefs(next)
 }
 
 export const pricePrefs = computed(() => prefs.value)
@@ -449,7 +453,7 @@ async function retryPrefs (id: string) {
   if (own === undefined || loadedFor !== id) return
   prefs.value = cleanPrefs(own)
   prefsFor = id
-  moveUnidPrefs(id)
+  moveOldPrefs(id)
 }
 
 // false: not loaded (yet), nothing changed.

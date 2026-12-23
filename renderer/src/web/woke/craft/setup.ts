@@ -113,7 +113,7 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
       icon: b.icon,
       props: [
         ...defs.map(([k, line]) => `${line}: ${b.armour![k]![1]}`),
-        ...(weapon ? [`Physical Damage: ${weapon.min}-${weapon.max}`, `${crit}: ${weapon.crit.toFixed(2)}%`, `Attacks per Second: ${weapon.aps.toFixed(2)}`] : [])
+        ...(weapon ? [`Physical Damage: ${weapon.min}-${weapon.max}`, ...ele.map(e => `${e.type[0].toUpperCase()}${e.type.slice(1)} Damage: ${e.min}-${e.max} (${e.type})`), `${crit}: ${weapon.crit.toFixed(2)}%`, `Attacks per Second: ${weapon.aps.toFixed(2)}`] : [])
       ],
       defences: defs.map(([k]) => k),
       stats: defs.map(([k]) => `${SHORT[k]} ${b.armour![k]![1]}`).join(' · '),

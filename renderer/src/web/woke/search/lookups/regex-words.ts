@@ -67,7 +67,7 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 /** "movement speed 25", "25% ms", "spirit" -> the search string, or null. */
 export function readRegexWords (words: string, game: RegexGame): RegexAnswer | null {
   const t = norm(words)
-  const num = /(?:^| )(\d{1,3})%?(?: |$)/.exec(t)
+  const num = /(?:^| )(\d{1,3})%?\+?(?: |$)/.exec(t)
   const rest = (num ? t.replace(num[0], ' ') : t).trim().replace(/ ?(\+|or more|and up|min|at least)$/, '').trim()
   const stat = REGEX_STATS.find(s => (!s.game || s.game === game) && s.words.includes(rest))
   if (!stat) return null
