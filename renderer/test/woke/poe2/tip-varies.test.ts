@@ -38,6 +38,11 @@ describe('PoE 2: a number only a copy has', () => {
   it('The Wayfarer keeps the total', () => {
     expect(linesOf(poe2Tip('The Wayfarer', 'unique', uniques, text))).toContain('Waypoints Discovered: varies, out of 128')
   })
+  it("a unique tablet's uses and its first mod are two lines", () => {
+    expect(linesOf(tip('Mastered Domain')).slice(1, 3)).toEqual(['1 use remaining', 'Area counts as <Random map biome> Biome'])
+    const joined = Object.entries(text.file.stackables).filter(([, s]) => s.stats?.some(l => /remaining./.test(l))).map(([n]) => n)
+    expect(joined).toEqual([])
+  })
   it('no tooltip in the shipped data shows a bare #', () => {
     const bare = [
       ...Object.keys(text.file.stackables).filter(n => linesOf(tip(n)).some(l => l.includes('#'))),

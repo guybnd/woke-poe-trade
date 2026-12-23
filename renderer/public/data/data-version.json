@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": 114,
+  "version": 115,
   "files": {
     "en": {
       "items": "10b4c70217931804b4ecb4674e818b9e0e688f15ac105713ead348aa3a39a44f",
@@ -57,7 +57,7 @@
     "poe2/expedition-mods.json": "9a64c05445904b5a0ca07b685a285b695aa412607a95c2dc827bdd471cb2464f",
     "poe2/filter-names.json": "3bd76525e8328907126890ab874a0683f217d0d82ccaa5cee33d1aeb5cdf5f5e",
     "poe2/gem-levels.json": "8b7ea1996595c153b495b14d67f89a2a2cdc923fc18425541a98ede11b6d683e",
-    "poe2/item-text.json": "b4e097027e4197a2d7ae813df5a5dc0a08ad3fbbb68947d8cb8fb31104ff70f9",
+    "poe2/item-text.json": "ec49d010510f8f387a3d77a1e2503730f50bbdd778c83ef36ccf4b01c6510780",
     "poe2/maps.json": "6ad9f3dd11f2160d9c8c4a9c44f272f49553469ad6059696e88cd906b3afb347",
     "poe2/mod-tiers.json": "cde4d7e6b51cbfda6f435058a1c5dbd2d21b3c3ac52bb9533b2d6dd19823c1d7",
     "poe2/explicit-pools.json": "605e8e1ac07cc9d10f4e267c71f635677cf9f3a06168ed4d1435b5225d06743e",
