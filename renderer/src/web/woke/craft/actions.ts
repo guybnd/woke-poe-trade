@@ -113,7 +113,7 @@ export const POE2_ACTIONS: CraftAction[] = [
   ...tiered(basic2('transmute', 'Orb of Transmutation', ['normal'], 'add', 'Upgrades a Normal item to a Magic item with 1 modifier', { becomes: 'magic', count: 1 }), 44, 70),
   ...tiered(basic2('aug', 'Orb of Augmentation', ['magic'], 'add', 'Augments a Magic item with a new random modifier', { count: 1 }), 44, 70),
   ...tiered(basic2('regal', 'Regal Orb', ['magic'], 'add', 'Upgrades a Magic item to a Rare item, adding 1 modifier', { becomes: 'rare', count: 1 }), 35, 50),
-  basic2('alch', 'Orb of Alchemy', ['normal'], 'reroll', 'Upgrades a Normal item to a Rare item with 4 modifiers', { becomes: 'rare', rolls: [4, 4] }),
+  basic2('alch', 'Orb of Alchemy', ['normal', 'magic'], 'reroll', 'Upgrades a Normal or Magic item to a Rare item with 4 random modifiers', { becomes: 'rare', rolls: [4, 4] }),
   ...tiered(basic2('exalt', 'Exalted Orb', ['rare'], 'add', 'Augments a Rare item with a new random modifier', { count: 1 }), 35, 50),
   ...tiered(basic2('chaos', 'Chaos Orb', ['rare'], 'swap', 'Removes a random modifier and augments a Rare item with a new random modifier', { count: 1 }), 35, 50),
   { id: 'annul', name: 'Orb of Annulment', game: 'poe2', group: 'other', takes: ['magic', 'rare'], op: 'remove', count: 1, text: 'Removes a random modifier from an item' },
@@ -237,5 +237,6 @@ export const essenceActionFor = (e: EssenceMod, game: CraftGame): CraftAction =>
 /** "exalt:greater" -> "exalt", "bone:ancient-rib" -> "bone": what omens key on. */
 export const actionFamily = (a: CraftAction) => a.op === 'desecrate' ? 'bone' : a.id.split(':')[0]
 
-/** The omens that change this action. */
-export const omensOf = (a: CraftAction, omens: readonly CraftOmen[]) => omens.filter(o => o.on.includes(actionFamily(a)))
+/** The omens that change this action. A lord's omen is for the "next Weapon or
+ *  Jewellery Desecration attempt" (its own text): not a Rib's, which takes armour. */
+export const omensOf = (a: CraftAction, omens: readonly CraftOmen[]) => omens.filter(o => o.on.includes(actionFamily(a)) && !(o.lord && a.id.endsWith('-rib')))

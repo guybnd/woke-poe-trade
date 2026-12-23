@@ -108,15 +108,17 @@ export function rolledMod (mod: CraftMod, rnd: Random, extra: Partial<ItemMod> =
   }
 }
 
-/** An essence's guaranteed mod as an item mod. */
+/** An essence's guaranteed mod as an item mod. Essence of the Breach's is a
+ *  "guaranteed Fractured Crafted modifier" (its own text). */
 function essenceMod (e: EssenceMod, rnd: Random): ItemMod {
+  const breach = e.essence === 'Essence of the Breach'
   return {
     gen: e.gen,
     name: e.essence,
     lines: e.text.split('\n').map(l => rollText(l, rnd)),
     tags: [],
-    fractured: false,
-    crafted: false,
+    fractured: breach,
+    crafted: breach,
     desecrated: false,
     unrevealed: false,
     mod: essenceAsMod(e)
@@ -264,7 +266,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
         odds: 'Each number anywhere in its tier'
       }
     case 'fracture': {
-      const out = item.mods.filter(m => !m.fractured)
+      const out = check.removes.map(r => r.mod)
       const f = one(out, rnd)
       return { item: { ...item, fractured: true, mods: item.mods.map(m => m === f ? { ...m, fractured: true } : m) }, note: `Fractured ${modText(f)}`, odds: `1 in ${out.length}` }
     }
@@ -275,7 +277,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
       const full = boneReplaces(item, pool, limitsFor(item), side)
       const gone = full?.out.length ? one(full.out, rnd) : null
       if (full && !gone) return null
-      const sides = full ? [gone!.gen] : (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && free[g] > 0 && pool.desecrated.some(d => d.gen === g))
+      const sides = full ? full.mark ? full.sides : [gone!.gen] : (['prefix', 'suffix'] as const).filter(g => (!side || g === side) && free[g] > 0 && pool.desecrated.some(d => d.gen === g))
       if (!sides.length) return null
       const g = one(sides, rnd)
       const lord = omens.find(o => o.lord)
@@ -294,7 +296,7 @@ export function press (item: SimItem, pool: ModPool, action: CraftAction, omens:
         return {
           item: { ...item, mods: [...item.mods.filter(m => m !== gone), veiled] },
           note: `Replaced ${modText(gone)} with an unrevealed desecrated ${g}${lord ? ` (${lord.lord} only)` : ''}`,
-          odds: `No room: 1 in ${full!.out.length} of the ${g}es replaced`
+          odds: full!.mark ? 'The Mark of the Abyssal Lord: always' : `No room: 1 in ${full!.out.length} of the ${g}es replaced`
         }
       }
       return {
@@ -391,11 +393,15 @@ export interface CorruptShape {
   headhunter?: string[]
   // Strugglescream: can be corrupted into a rare.
   toRare?: boolean
+  // Jewellery, jewels, quivers and flasks (PoE 1): no sockets or links to reroll.
+  socketless?: boolean
 }
 // Maxroll's 1.0 corruption page: caster weapons, flasks and charms get quality, not a socket.
 const QUALITY_UP = /^(?:Wands|Staves|Life Flasks|Mana Flasks|Flasks|Charms)$/
 // Armour, shields, foci and martial weapons gain a socket; jewellery, jewels and quivers never.
 const NO_SOCKET = /^(?:Rings|Amulets|Belts|Jewels|Quivers|Waystones|Tablets|Relics)$/
+// PoE 1's classes whose copy has no "Sockets:" line, past the ones above.
+const SOCKETLESS_1 = /^(?:Abyss Jewels|(?:Life|Mana|Hybrid|Utility) Flasks|Tinctures)$/
 export function corruptShape (itemClass: string, rarity: string, hasRunes: boolean, name = '', special: SpecialData | null = null): CorruptShape {
   const qualityUp = QUALITY_UP.test(itemClass)
   // A unique has no mod list, so no rune list either: its class decides.
@@ -406,7 +412,8 @@ export function corruptShape (itemClass: string, rarity: string, hasRunes: boole
     unique: rarity === 'unique',
     // 1.0: Headhunter can gain one of its own enchantments, Strugglescream can become a rare.
     headhunter: rarity === 'unique' && name === 'Headhunter' ? special?.headhunter ?? [] : undefined,
-    toRare: rarity === 'unique' && name === 'Strugglescream'
+    toRare: rarity === 'unique' && name === 'Strugglescream',
+    ...(NO_SOCKET.test(itemClass) || SOCKETLESS_1.test(itemClass) ? { socketless: true } : {})
   }
 }
 
@@ -429,7 +436,7 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
   return [
     { id: 'none', label: 'No change: only Corrupted' },
     { id: 'implicit', label: 'Gains a corrupted implicit (the list is not in our data)' },
-    { id: 'sockets', label: 'Sockets and links reroll' },
+    ...(typeof shape === 'object' && shape.socketless ? [] : [{ id: 'sockets', label: 'Sockets and links reroll' }]),
     { id: 'brick', label: 'Rerolled as a rare with new modifiers' }
   ]
 }
@@ -538,7 +545,7 @@ export function pressEssence (item: SimItem, pool: ModPool, essence: EssenceMod,
     const forced = essenceMod({ ...essence, gen: side }, rnd)
     const note = gone ? `Removed ${modText(gone)}, added ${modText(forced)}` : `Added ${modText(forced)}`
     const which = sides.length > 1 ? ` · ${side}: 1 in ${sides.length}` : ''
-    return { item: { ...item, rarity: 'rare', mods: [...mods, forced] }, note, odds: (gone ? `Removed: 1 in ${out.removes.length}` : 'The essence\'s modifier: always') + which }
+    return { item: { ...item, rarity: 'rare', mods: [...mods, forced], fractured: item.fractured || forced.fractured }, note, odds: (gone ? `Removed: 1 in ${out.removes.length}` : 'The essence\'s modifier: always') + which }
   }
   const kept0 = item.mods.filter(m => m.fractured)
   const room = freeOf({ ...item, rarity: 'rare', mods: kept0 })
@@ -565,7 +572,7 @@ function pressEmotion (item: SimItem, emotion: EssenceMod, rnd: Random): PressRe
   const x = e?.slots
   const extraSlots = x ? { prefix: (item.extraSlots?.prefix ?? 0) + (x.prefix ?? 0), suffix: (item.extraSlots?.suffix ?? 0) + (x.suffix ?? 0) } : item.extraSlots
   return {
-    item: { ...item, rarity: 'rare', mods: [...item.mods.filter(m => m !== gone), mod], extraSlots },
+    item: { ...item, rarity: 'rare', mods: [...item.mods.filter(m => m !== gone), mod], fractured: item.fractured || mod.fractured, extraSlots },
     note: `Removed ${modText(gone)}, added ${modText(mod)}`,
     odds: `Removed: 1 in ${gones.length}${emotion.emotion?.alts?.length ? ' · which of its two: not published' : ''}`
   }
