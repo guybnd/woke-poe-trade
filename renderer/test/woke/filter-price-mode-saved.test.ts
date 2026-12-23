@@ -29,7 +29,7 @@ it('a changed choice is on disk when it says Saved; the same one again writes no
     moveLog: { daysOf: () => [], loadIndex: async () => {}, loadDay: async () => [] }
   }
   let state: { setMode: (v: string) => void, modeSaved: { value: boolean } } | undefined
-  const Seen = { ...Tab, setup: (p: object, c: object) => (state = (Tab as { setup: (p: object, c: object) => never }).setup(p, c)) }
+  const Seen = { ...Tab, setup: (p: object, c: object) => (state = (Tab as unknown as { setup: (p: object, c: object) => never }).setup(p, c)) }
   await renderToString(createSSRApp({ render: () => h(Seen as never, { store, config }) }))
   state!.setMode('off')
   expect(saved).toEqual([])
