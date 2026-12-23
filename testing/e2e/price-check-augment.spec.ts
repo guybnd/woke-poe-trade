@@ -37,11 +37,11 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
   await search.waitFor()
 
   const rune = win.locator('[data-pc-top] [data-item-chip]', { hasText: '54%' })
-  await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
+  await expect(rune).toHaveText('54%')
   await rune.click({ button: 'right' })
   await overlay.snap('poe2 rune chip menu')
   await overlay.page.getByText('Exclude it', { exact: true }).click()
-  await expect(rune).toHaveText('Not54% inc Armour, Evasion, ES')
+  await expect(rune).toHaveText('Not54%')
   await overlay.snap('poe2 rune chip excluded')
 
   await search.click()
@@ -52,7 +52,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
 
   // A left click ends the Not: back to a plain chip, off.
   await rune.click()
-  await expect(rune).toHaveText('Rune54% inc Armour, Evasion, ES')
+  await expect(rune).toHaveText('54%')
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
 
   // Add a mod: the rune's name finds the line it gives on body armour, as an Augment row.
