@@ -4,11 +4,16 @@
 import { test, expect } from './harness'
 import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { ALL_NEWS } from './news-all'
+import { MODULES } from './woke-modules'
 import { NO_TABS, gotoTargets } from '../../renderer/src/web/woke/tab-bar/goto-targets'
 import { NEWS_DEMOS } from '../../renderer/src/web/woke/tab-bar/news-demos'
 
 // The fake game boots PoE 1: PoE 2's lines show in PoE 2 only.
 const NEWS = ALL_NEWS.filter(n => newsInGame(n, 'poe1'))
+// A line whose Show me opens a tool on one of its tabs. Picked by what it is,
+// not by name: old lines get cleaned out of the list.
+const TAB_LINE = NEWS.find(n => n.goto && n.wmType !== 'woke-net-worth' && !NEWS_DEMOS[n.id] && !NO_TABS.includes(n.wmType))!
+const bit = (n: { note: string }) => n.note.replace(/^New: /, '').slice(1, 30)
 
 test('players who update get a What\'s new icon in the dock; a hover lists the lines', async ({ overlay }) => {
   await overlay.boot({ whatsNew: true })
@@ -16,7 +21,7 @@ test('players who update get a What\'s new icon in the dock; a hover lists the l
   await expect(icon).toBeVisible()
   await overlay.hoverDockIcon('whats-new')
   await expect(icon.locator('[data-whats-new-line]')).toHaveCount(NEWS.length)
-  await expect(icon).toContainText('Map mods')
+  await expect(icon).toContainText(TAB_LINE.name)
   await overlay.snap('what\'s new card in the dock')
 })
 
@@ -29,12 +34,12 @@ test('with the overlay open: Show me opens the tool, dismiss takes a line off, t
   await expect(lines).toHaveCount(NEWS.length)
 
   // Its tool's heading may be folded (only the newest tool's opens).
-  await (await overlay.whatsNewLine('poeatlasplanner.com')).first().locator('[data-whats-new-dismiss]').click()
+  await (await overlay.whatsNewLine(bit(NEWS.find(n => n.wmType !== TAB_LINE.wmType && n.wmType !== 'woke-net-worth')!))).first().locator('[data-whats-new-dismiss]').click()
   await expect(lines).toHaveCount(NEWS.length - 1)
 
-  await (await overlay.whatsNewLine('Planner tab for T17')).getByRole('button', { name: 'Show me' }).click()
+  await (await overlay.whatsNewLine(bit(TAB_LINE))).getByRole('button', { name: 'Show me' }).click()
   await expect(lines).toHaveCount(NEWS.length - 2)
-  await expect(overlay.page.getByRole('button', { name: 'Map mods', exact: true })).toHaveClass(/open/)
+  await expect(overlay.page.getByRole('button', { name: TAB_LINE.name, exact: true })).toHaveClass(/open/)
 
   // Net worth's reader is off: its line still shows, with nothing to show, so no
   // Show me (Guy: show it, or don't offer to). Dismiss all takes the icon.
@@ -59,11 +64,12 @@ test('lines fold under their tool: one group open at a time, × on a heading dis
   const groups = icon.locator('[data-whats-new-group]')
   const heads = icon.locator('[data-whats-new-group-head]')
   // Price check splits by topic; the group with the newest line starts open.
-  // We open whichever of Tooltips and Maps isn't open yet (`other`).
-  const tips = groups.filter({ has: overlay.page.getByText('· Tooltips') })
+  // Of two topics in the list, we open whichever isn't open yet (`other`).
+  const [topicA, topicB] = [...new Set(NEWS.filter(n => n.wmType === 'price-check').map(n => n.topic!))]
+  const groupA = groups.filter({ has: overlay.page.getByText(`· ${topicA}`) })
   await expect(icon.locator('[data-open]')).toHaveCount(1)
-  const otherTopic = await tips.getAttribute('data-open') == null ? 'Tooltips' : 'Maps'
-  const firstTopic = otherTopic === 'Maps' ? 'Tooltips' : 'Maps'
+  const otherTopic = await groupA.getAttribute('data-open') == null ? topicA : topicB
+  const firstTopic = otherTopic === topicA ? topicB : topicA
   const first = groups.filter({ has: overlay.page.getByText(`· ${firstTopic}`) })
   const other = groups.filter({ has: overlay.page.getByText(`· ${otherTopic}`) })
   await expect(first.locator('[data-whats-new-group-head]')).toContainText(String(NEWS.filter(n => n.topic === firstTopic).length))
@@ -122,12 +128,12 @@ test('Show me on the PoB builds import line opens its import box and flashes it'
 })
 
 test('Show me on a switched-off tool turns it on and opens the line\'s tab', async ({ overlay }) => {
-  await overlay.boot({ overlayActive: true, whatsNew: true, off: ['map-mods'] })
+  await overlay.boot({ overlayActive: true, whatsNew: true, off: [MODULES.find(m => m.widgetTypes.includes(TAB_LINE.wmType))!.id] })
   const icon = overlay.dockIcon('whats-new')
   await icon.click()
   await overlay.page.mouse.move(5, 5)
-  await (await overlay.whatsNewLine('Planner tab for T17')).getByRole('button', { name: 'Show me' }).click()
-  await expect(overlay.page.getByRole('tab', { name: 'Planner', selected: true }).first()).toBeVisible()
+  await (await overlay.whatsNewLine(bit(TAB_LINE))).getByRole('button', { name: 'Show me' }).click()
+  await expect(overlay.page.getByRole('tab', { name: gotoTargets(TAB_LINE.wmType)![TAB_LINE.goto!], selected: true }).first()).toBeVisible()
 })
 
 test('with the stash reader on, each Net worth line\'s Show me opens its tab', async ({ overlay, fakeApp }) => {

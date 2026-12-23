@@ -46,10 +46,14 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 
   test(`${game}: Settings opens on the page asked for the first time`, async ({ overlay }) => {
+    // Net worth, off: its row in All tools goes straight to its switch in Settings.
     await overlay.boot({ game, overlayActive: true })
-    await expect(overlay.widget('settings')).toBeHidden()
-    await overlay.widget('menu').getByRole('button', { name: 'Settings' }).first().click()
-    await expect(overlay.widget('settings')).toContainText('Settings')
-    await overlay.snap(`${game} settings first open`)
+    await expect(overlay.widget('settings').locator('[data-page-head]')).toHaveCount(0)
+    await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+    await overlay.page.locator('[data-w-popup]').getByRole('button', { name: 'Net worth', exact: true }).first().click()
+    await expect(overlay.page.locator('[data-stash-reader]')).toBeVisible()
+    // The page was asked for once: nothing left over to jump back to.
+    await expect.poll(() => overlay.savedWidget('settings')?.wmFlags.filter((f: string) => f.startsWith('settings::'))).toEqual([])
+    expect(overlay.errors).toEqual([])
   })
 }
