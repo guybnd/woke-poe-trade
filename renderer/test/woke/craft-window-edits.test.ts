@@ -34,6 +34,7 @@ interface Win {
   go: (n: number) => void
   bases: { value: CraftBase[] }
   setBase: (b: CraftBase) => void
+  corruptList: { value: Array<{ id: string, list?: string[] }> }
 }
 
 /** The window's own script, run without a page: its state and its handlers. */
@@ -127,6 +128,18 @@ describe('a copy that says "Fractured Item" with no mod marked', () => {
     expect(w.item.value.mods.some(m => m.fractured)).toBe(false)
     edit(w, w.item.value.mods[0], 'remove')
     expect(w.item.value.fractured).toBe(true)
+  })
+})
+
+describe('a corrupted copy, PoE 2', () => {
+  it("the Architect's Orb list leaves out the enchantment the item has", async () => {
+    Data.useGameData('poe2'); await Data.init('en')
+    useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
+    const w = await open('poe2/CorruptedHelmetVaalAdvanced.txt')
+    expect(w.item.value.enchant).toBe('19(20-10)% reduced Attribute Requirements')
+    const list = () => w.corruptList.value.find(o => o.id === 'arch-enchant')?.list ?? []
+    await vi.waitFor(() => expect(list().length).toBeGreaterThan(5))
+    expect(list().filter(e => /Attribute Requirements/.test(e))).toEqual([])
   })
 })
 

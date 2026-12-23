@@ -444,13 +444,18 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
   ]
 }
 
+/** The corruption enchantments an Architect's Orb can still give: not the one
+ *  the item has, whatever it rolled ("45% increased X" is "(40-50)% increased X"). */
+export const secondEnchants = (item: Pick<SimItem, 'enchant'>, list: readonly string[]) =>
+  list.filter(e => template(e) !== itemLineWording(item.enchant ?? ''))
+
 /** Architect's Orb (PoE 2): on a corrupted item, a second corruption
  *  enchantment or the item destroyed. Guides give 50/50 (unpublished). */
 function architect (item: SimItem, rnd: Random, extra: PressExtra): PressResult | null {
   if (!item.corrupted || item.enchant2) return null
   const odds = 'Half the time each, by guides (GGG publishes no odds)'
   if (rnd() < 0.5) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
-  const list = (extra.corruptions ?? []).filter(e => template(e) !== itemLineWording(item.enchant ?? ''))
+  const list = secondEnchants(item, extra.corruptions ?? [])
   if (!list.length) return { item: { ...item, destroyed: true }, note: "Architect's Orb: the item was destroyed", odds }
   const e = rollText(one(list, rnd), rnd)
   return { item: { ...item, enchant2: e }, note: `Architect's Orb: gained ${e}`, odds }

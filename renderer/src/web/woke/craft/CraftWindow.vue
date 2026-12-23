@@ -571,7 +571,7 @@ import { matchMods, poe1KindOf, readCraftItem, gameClassOf, enchantLines, stillF
 import { upgradeOf, type SpecialData } from './special'
 import { emotionAdds, essenceOutcome, outcomeOf, slotsOf, type Outcome } from './engine'
 import { actionsFor, omensFor, omensOf, actionFamily, essenceActionFor, type CraftAction } from './actions'
-import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, transformLine, type SimItem, type Step } from './sim'
+import { anointStep, press as pressOrb, reforge, markLabel, type ForgeData, rerolled, rolledMod, pressEssence, freeOf, wellChoices, isNormalChoice, drawReveal, reveal, socket, freeSockets, simItemOf, lordOf, corruptOutcomes, corruptShape, secondEnchants, transformLine, type SimItem, type Step } from './sim'
 import { modRows, boneRows, poolRows, essencesForRow, essenceRowOpen, type ModRow, type RowState, type TierRow, hasChances, listLayout, layoutCols } from './rows'
 import { weaponBaseOf, weaponWith, implicitLines, cleanLine, type WeaponBase } from './weapon'
 import { defenceBaseOf, defenceWith, type DefenceBase } from './defence'
@@ -1679,7 +1679,7 @@ function corruptListFor (op: string | undefined, architect: boolean): CorruptOut
   }
   return architect
     ? [
-        { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: enchants.value.filter(e => e !== item.value?.enchant) },
+        { id: 'arch-enchant', label: 'Gains a second corruption enchantment', list: i ? secondEnchants(i, enchants.value) : [] },
         { id: 'arch-destroy', label: 'The item is destroyed' }
       ].filter(o => o.id !== 'arch-enchant' || o.list?.length)
     : corruptOutcomes(game, enchants.value, shape.value).filter(o => o.id !== 'enchant' || o.list?.length)
