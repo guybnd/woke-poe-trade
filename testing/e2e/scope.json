@@ -1475,9 +1475,7 @@
    "renderer/src/web/price-check/"
   ],
   "window-first-open.spec.ts": [
-   "renderer/src/web/overlay/Widget.vue",
-   "renderer/src/web/woke/market/",
-   "renderer/src/web/woke/ui/"
+   "renderer/src/web/woke/market/"
   ],
   "window-keys.spec.ts": [
    "main/src/woke/loot-filter.ts",
