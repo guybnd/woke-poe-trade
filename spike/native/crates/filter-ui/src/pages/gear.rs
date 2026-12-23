@@ -1,5 +1,5 @@
 //! The Gear tab (EquipmentTab.vue): its rail, and the page picked on it.
-use super::{PageCx, flasks, gear_rares, soon};
+use super::{PageCx, flasks, gear_ranks, gear_rares};
 use crate::look::*;
 use crate::nav::Gear;
 use crate::parts::bits::NONE;
@@ -38,7 +38,7 @@ impl Render for GearTab {
         if !self.pages.contains_key(&now) {
             let v = match now {
                 Gear::Rares => gear_rares::view(&self.p, window, cx),
-                Gear::Ranks => soon("Base ranks", cx),
+                Gear::Ranks => gear_ranks::view(&self.p, window, cx),
                 Gear::Flasks => flasks::page(&self.p, FlaskSet::Flasks, cx),
                 Gear::Tinctures => flasks::page(&self.p, FlaskSet::Tinctures, cx),
                 Gear::Charms => flasks::page(&self.p, FlaskSet::Charms, cx),
@@ -48,7 +48,7 @@ impl Render for GearTab {
         }
         let f = self.p.filter.read(cx);
         let presets = &f.cfg.presets;
-        let moved = presets.gear.moves.len();
+        let moved = crate::base_ranks::moved(&presets.gear).len();
         let rail = div().id("gear-rail").flex().flex_col().flex_none().w(px(176.)).h_full().overflow_y_scroll().gap(px(2.)).p(px(6.)).border_r_1().border_color(LINE)
             .children(if f.poe2() { &TWO } else { &ONE }.iter().map(|(page, name, art)| {
                 let (lit, nav, page) = (*page == now, self.p.nav.clone(), *page);
