@@ -21,9 +21,10 @@ export interface PobItem {
   mods: string[]
   // Same length as mods when any mod is crafted or fractured.
   modKinds?: PobModKind[]
-  // Same length as implicits when PoB marks any as crafted, meaning an enchant.
+  // Same length as implicits when PoB marks any: 'crafted' (PoB 1) and
+  // 'enchant' (PoB 2) are enchants, 'rune' is what PoE 2's socketed runes give.
   // 'vestigial': a Vestigial unique's inherited implicit (the game's own item data).
-  implicitKinds?: Array<PobModKind | 'vestigial'>
+  implicitKinds?: PobImplicitKind[]
   quality?: number
   armour?: number
   evasion?: number
@@ -42,6 +43,7 @@ export interface PobItem {
 }
 
 export type PobModKind = '' | 'crafted' | 'fractured'
+export type PobImplicitKind = PobModKind | 'enchant' | 'rune' | 'vestigial'
 
 export function decodeEntities (s: string): string {
   return s
@@ -108,7 +110,7 @@ export function parseItemText (text: string, ranges?: Map<number, number>): PobI
   let implicitsLeft = -1
   let modLine = 0
   const kinds: PobModKind[] = []
-  const implicitKinds: PobModKind[] = []
+  const implicitKinds: PobImplicitKind[] = []
   for (; i < lines.length; i++) {
     const line = lines[i]
     const sel = /^Selected (?:Alt )?Variant(?: \w+)?:\s*(\d+)/.exec(line)
@@ -146,6 +148,8 @@ export function parseItemText (text: string, ranges?: Map<number, number>): PobI
     let mod = line
     let allowed = true
     let kind: PobModKind = ''
+    // PoB 2: "{enchant}{rune}" on a rune's line, "{enchant}" on an enchant's.
+    let added: 'enchant' | 'rune' | '' = ''
     let range: number | undefined
     modLine++
     for (const tag of mod.matchAll(/\{([^}]*)\}/g)) {
@@ -154,6 +158,7 @@ export function parseItemText (text: string, ranges?: Map<number, number>): PobI
       const v = /^variant:([\d,]+)$/.exec(tag[1])
       if (v && variants.length && !v[1].split(',').map(Number).some(n => variants.includes(n))) allowed = false
       if (tag[1] === 'crafted' || tag[1] === 'fractured') kind = tag[1]
+      if (tag[1] === 'rune' || (tag[1] === 'enchant' && !added)) added = tag[1]
     }
     mod = applyRange(mod.replace(/\{[^}]*\}/g, '').trim(), range ?? ranges?.get(modLine) ?? 0.5)
     if (!mod) continue
@@ -161,7 +166,7 @@ export function parseItemText (text: string, ranges?: Map<number, number>): PobI
       implicitsLeft--
       if (allowed) {
         item.implicits.push(mod)
-        implicitKinds.push(kind)
+        implicitKinds.push(kind || added)
       }
     } else if (allowed) {
       item.mods.push(mod)

@@ -197,8 +197,9 @@ export interface PobItem {
   mods: string[]
   // Older app versions don't send the rest.
   modKinds?: Array<'' | 'crafted' | 'fractured'>
+  // 'rune' and 'enchant': PoB 2's (ipc/pob-item.ts).
   // 'vestigial': a Vestigial unique's inherited implicit (trade listings only).
-  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'vestigial'>
+  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'enchant' | 'rune' | 'vestigial'>
   quality?: number
   armour?: number
   evasion?: number
