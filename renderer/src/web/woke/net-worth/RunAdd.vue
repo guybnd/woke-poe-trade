@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, watch } from 'vue'
 import { WButton, WPrice, vItemTip } from '../ui'
-import { formatAmount } from '../ui/format'
+import { formatAmount, worthADivine } from '../ui/format'
 import { gameIcon } from '../ui/game-icons'
 import { lastWokePrices } from '../market/hook'
 import { parseDenseChunks } from '../market/parse'
@@ -89,7 +89,7 @@ const fmt = (n: number) => formatAmount(n)
 const inUnit = (chaos: number) => priceUnit.value === 'div' && props.divine ? chaos / props.divine : chaos
 const fromUnit = (n: number) => priceUnit.value === 'div' && props.divine ? n * props.divine : n
 const round = (n: number) => Math.round(n * 10000) / 10000
-const priceText = (chaos: number) => props.divine && chaos >= props.divine ? `${fmt(chaos / props.divine)} div` : `${chaos < 10 ? round(chaos) : fmt(chaos)}c`
+const priceText = (chaos: number) => props.divine && worthADivine(chaos, props.divine) ? `${fmt(chaos / props.divine)} div` : `${chaos < 10 ? round(chaos) : fmt(chaos)}c`
 function setUnit (u: 'c' | 'div') {
   if (u === priceUnit.value) return
   // A live price converts from its chaos value (it stays live).

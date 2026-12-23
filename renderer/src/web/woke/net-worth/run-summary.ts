@@ -11,6 +11,7 @@ import type { CompareRow, Run, TallyRow } from './runs'
 import { rowKey } from './faustus'
 import type { RateTime, TimeSplit } from '../shared/rate-time'
 import { medianOrNull as median } from '../shared/numbers'
+import { formatClock } from '../ui/format'
 
 // A map in the run, from Client.txt (session-story map-log.ts).
 export interface SummaryMap { name: string, enteredAt: number, mapMs: number, deaths: number, npcs: string[] }
@@ -120,8 +121,7 @@ function dropRows (run: Run, mapCostKeys?: ReadonlySet<string>): SummaryDrop[] {
 const avg = (xs: number[]) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
 
 export function clockOf (ms: number): string {
-  const s = Math.round(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  return formatClock(Math.round(ms / 1000) * 1000)
 }
 const minutes = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} ${Math.round(ms / 60_000) === 1 ? 'minute' : 'minutes'}`
 const pct = (x: number) => `${Math.round(x * 100)}%`

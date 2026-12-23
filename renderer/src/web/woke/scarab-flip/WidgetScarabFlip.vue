@@ -278,6 +278,7 @@ import type { Exchanges, FlipMethodId } from './families'
 import { stashHotkeyTarget } from './widget'
 import type { ScarabFlipWidget } from './widget'
 import { hostRequest } from '../shared/host'
+import { ninjaGet, overviewUrl } from '../shared/ninja-overview'
 import { buildMarks, clearStashMarks, justCleared, stashClearCount, stashMarks } from './stash-marks'
 import type { StashRead } from './stash-marks'
 import { tattooProfitEach, tribeIconItem } from './tattoos'
@@ -374,8 +375,7 @@ function loadExchanges (id: string) {
 }
 
 async function fetchExchange (id: string, type: string) {
-  const response = await Host.proxy(`poe.ninja/poe1/api/economy/exchange/current/overview?league=${encodeURIComponent(id)}&type=${type}`)
-  return response.ok ? parseExchange(await response.json()) : null
+  return parseExchange(await ninjaGet(overviewUrl('exchange', id, type)))
 }
 watch([league, collector.revision], load, { immediate: true })
 

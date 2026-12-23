@@ -281,7 +281,7 @@ import { lootPage } from './loot-page'
 import type { LootRow as Row } from './loot-page'
 import { grouped, segText } from './stack-bar'
 import { tuning } from './tuning'
-import { rulerSmallMult, stepDown, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, LINE_MAX, LINE_MIN, catMult, defaultCurrency, levelOf, strictMult, scaled, faintLook, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
+import { linkRows, rulerSmallMult, stepDown, CSTEP_NAMES, ALL_CATEGORIES, kindOf, SUBGROUPS, catColour, currencyFullLook, subgroupOf, LINE_MAX, LINE_MIN, catMult, defaultCurrency, levelOf, strictMult, scaled, faintLook, fixedOf, sectionMode, sizeCutNow, stepStarts, stepsOffIn, slotMult, slotsOf, slotWeight, shownLevel, startCapped } from './currency-weights'
 import type { CStep, CurrencyItem, ItemEdit, LootKind } from './currency-weights'
 import { gemBand } from './gem-classes'
 // Normal maps' Show it help (kept in this file: help-format reads it here).
@@ -366,7 +366,7 @@ const page = computed(() => lootPage(props.store, props.config, props.kind, prop
 const baseItems = computed(() => page.value.base.value)
 // The row editor is the Alt+F card's body (lazy, like the card).
 const CurrencyCard = defineAsyncComponent(() => import('./CurrencyCard.vue'))
-const baseByName = computed(() => new Map(baseItems.value.map(i => [i.name, i])))
+const baseByName = computed(() => new Map(linkRows(baseItems.value, props.config.presets.currency.items).map(i => [i.name, i])))
 // With your own prices on top.
 const items = computed(() => page.value.items.value)
 // Pages whose ground drops real items of every kind (a row name isn't a label).

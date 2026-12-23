@@ -62,6 +62,7 @@
 // The Character tab: this build against your character, slot by slot.
 import { computed, onBeforeUnmount, shallowRef, toRef } from 'vue'
 import { WButton } from '../ui'
+import { agoLong } from '../ui/format'
 import { vItemTip } from '../ui/tooltip/item-tip'
 import { itemRefFromName } from '../ui/tooltip/item-text-ref'
 import CharDiffRows from './CharDiffRows.vue'
@@ -75,7 +76,7 @@ import type { Defences, Resist } from './char-defences'
 import { useCharacterDefences } from './char-defences-view'
 import { useActiveBuild } from './active'
 import { slotLabel } from './build-model'
-import { characterStatus, readAgo, readCharacterNow, useCharacterDiff } from './character'
+import { characterStatus, readCharacterNow, useCharacterDiff } from './character'
 import type { LoadoutPick, PobBuildsWidget, PobDetails } from './widget'
 
 const props = defineProps<{ config: PobBuildsWidget, details: PobDetails | null, pick: LoadoutPick | undefined }>()
@@ -105,7 +106,7 @@ function gemTip (name: string) {
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => clearInterval(tick))
-const ago = computed(() => snapshot.value ? readAgo(snapshot.value.readAt, now.value) : '')
+const ago = computed(() => snapshot.value ? agoLong(snapshot.value.readAt, now.value) : '')
 
 // Your character's own build (Live/<name>.xml, saved on each read), not the one picked.
 const openError = shallowRef('')

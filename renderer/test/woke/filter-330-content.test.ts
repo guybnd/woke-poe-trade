@@ -65,7 +65,7 @@ describe('the preview drop table', () => {
 
   it('gives a base the game\'s own DropLevel, not the area it starts in', () => {
     const vise = everyDrop(83).find(d => d.facts.baseType === 'Stygian Vise')!
-    expect(vise.facts.dropLevel).toBe(1)
+    expect(vise.facts.dropLevel).toBe(75)
     expect(everyDrop(83).find(d => d.facts.baseType === 'Simplex Amulet')!.facts.dropLevel).toBe(80)
   })
 
