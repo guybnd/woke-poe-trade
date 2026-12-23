@@ -15,11 +15,7 @@ const MACE = 'Item Class: One Hand Maces\nRarity: Rare\nHate Knell\nFlanged Mace
 async function tryUnid (overlay: Overlay, game: 'poe1' | 'poe2', shot: string) {
   const page = overlay.page
   const tabs = page.locator('[data-altf-tabs]')
-  const score = page.locator('[data-score-card]')
-  await expect(tabs.or(score)).toBeVisible({ timeout: 30_000 })
-  // PoE 1 with the mod table: Rare weights scores this rare by its mods, on
-  // the Score card (no tabs there). PoE 2 never scores identified mods.
-  if (game === 'poe1' && await score.isVisible()) return false
+  await expect(tabs).toBeVisible({ timeout: 30_000 })
   const panel = page.locator('[data-w-panel]').filter({ has: tabs }).first()
   await expect(panel.locator('[data-altf-tab="item"]')).toHaveAttribute('aria-selected', 'true')
   await panel.locator('[data-altf-tab="unid"]').click()
@@ -56,11 +52,14 @@ async function tryUnid (overlay: Overlay, game: 'poe1' | 'poe2', shot: string) {
   await expect(card.locator(`[data-rare-try-rank="${key}"]`)).toHaveAttribute('aria-pressed', 'true')
   await panel.locator('[data-altf-tab="item"]').click()
   await expect(panel.locator('[data-altf-rule]')).toBeVisible()
-  return true
 }
 
 test('Alt+F rare as unidentified in PoE 1: links, quality, the rank', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
+  // With the mod table Rare weights scores this rare by its mods, on the Score
+  // card (altf-card-head.spec.ts), which took the tabs' place whenever the
+  // table came in mid-test. No table: always the tabs.
+  await overlay.page.route('**/affix-tiers.json*', route => route.fulfill({ json: {} }))
   try {
     await overlay.boot({ widgets: [{ ...lootFilter(folder), sourceName: '', ownBase: true, reloadWhenSafe: false, presets: { currency: { on: true }, weights: { on: true } } }] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
@@ -77,5 +76,5 @@ test('Alt+F rare as unidentified in PoE 2: an extra socket chip, no links', asyn
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', fieldsGame: 'poe2', ownBase: true, presets: { currency: { on: true }, weights: { on: true } } }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem(poe2Item('RareItem'), 'Alt + F')
-  expect(await tryUnid(overlay, 'poe2', 'alt f rare as unidentified poe2')).toBe(true)
+  await tryUnid(overlay, 'poe2', 'alt f rare as unidentified poe2')
 })

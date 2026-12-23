@@ -3,7 +3,7 @@
 // with no sockets; Corrupted is left alone. PoE 1: a Links box on body armour and
 // two-handers with 2+ sockets, at its own links and off under 5.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const poeLook = (config: any) => {
@@ -27,7 +27,7 @@ async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => an
 }
 
 async function search (page: Page) {
-  await page.locator('#price-window').getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(page.locator('#price-window'))
 }
 
 test('PoE 2: a unique focus with no sockets asks for 2, Corrupted untouched', async ({ overlay }) => {

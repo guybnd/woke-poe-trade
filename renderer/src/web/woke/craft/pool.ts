@@ -71,6 +71,10 @@ export interface EssenceMod {
 /** The sides an essence can add its mod to. */
 export const sidesOf = (e: Pick<EssenceMod, 'gen' | 'sides'>): Gen[] => e.sides ?? [e.gen]
 
+/** An essence's guaranteed mod as the data's mods are: no weight, one tier. */
+export const essenceAsMod = (e: EssenceMod, gen: Gen = e.gen): CraftMod =>
+  ({ name: e.essence, gen, family: e.family, level: e.level, text: e.text, weight: 0, tier: 1, tiers: 1 })
+
 /** Essence rows of one essence and text on different sides, as one essence with `sides`. */
 function mergeSides (list: EssenceMod[]): EssenceMod[] {
   const out: EssenceMod[] = []
@@ -134,6 +138,18 @@ export class ModPool {
     }
     const named = (tier != null ? all.find(m => m.tier === tier) : undefined) ?? all[0]
     return named ?? this.byWording(gen, lines)
+  }
+
+  /** A mod only an essence gives ("of the Essence"), by its wording: as the item
+   *  mod the essence adds here. (An item "Bears the Mark of the Abyssal Lord";
+   *  the essence's row leaves out "Bears the".) */
+  essenceMod (gen: Gen, lines: readonly string[]): CraftMod | undefined {
+    const want = lines.map(l => itemLineWording(l).replace(/^Bears the (?=Mark )/, '')).join('\n')
+    const same = want ? this.essences.filter(e => sidesOf(e).includes(gen) && template(e.text) === want) : []
+    // Several grades share a wording: the one whose range holds the item's numbers.
+    const values = lines.map(rolled)
+    const e = same.find(e => e.text.split('\n').every((l, i) => fits(l, values[i]))) ?? same[0]
+    return e ? essenceAsMod(e, gen) : undefined
   }
 
   /** A mod by its wording alone, for a name the data doesn't know (an item

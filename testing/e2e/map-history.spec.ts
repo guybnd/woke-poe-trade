@@ -3,6 +3,9 @@
 import { test, expect } from './harness'
 import { enter as poe2Enter, poe2League } from './poe2-world'
 
+// It counts the league's maps, so none another file's tests ran on the same fake app.
+test.use({ ownApp: true })
+
 // Today's date in the log's format, minutes before now, so the 7 days range has it.
 function stamp (minutesAgo: number): string {
   const d = new Date(Date.now() - minutesAgo * 60_000)

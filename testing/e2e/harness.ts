@@ -11,7 +11,7 @@
 // `overlay` is the overlay page in Chromium, booted with a given config.
 import { ALL_NEWS as NEWS } from './news-all'
 import { test as base, expect } from '@playwright/test'
-import type { Page, TestInfo } from '@playwright/test'
+import type { CDPSession, Locator, Page, TestInfo } from '@playwright/test'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -117,6 +117,7 @@ export class Overlay {
   private ninjaDoneAt = 0
   // No price check yet since this boot (see copyItem).
   private firstCheck = true
+  private slowCpu?: CDPSession
 
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
     page.on('pageerror', (e) => {
@@ -125,7 +126,7 @@ export class Overlay {
     })
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) this.errors.push(m.text()) })
     // poe.ninja downloads in flight (see copyItem).
-    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && url.includes('/dense/overviews')
+    const isNinja = (url: string) => url.includes('/proxy/poe.ninja/') && /\/dense\/overviews|\/poe2\/.+\/overview/.test(url)
     page.on('request', (r) => { if (isNinja(r.url())) this.ninjaInFlight.add(r) })
     const done = (r: { url: () => string }) => {
       if (!isNinja(r.url())) return
@@ -227,6 +228,13 @@ export class Overlay {
   // and waits until it has connected and sent its hotkeys to the app.
   async boot (opts: BootOptions = {}) {
     await this.auditReady
+    // WOKE_TEST_CPU=6 runs the page six times slower, to look for tests that
+    // only fail on a busy machine.
+    const slow = Number(process.env.WOKE_TEST_CPU)
+    if (slow > 1) {
+      this.slowCpu ??= await this.page.context().newCDPSession(this.page)
+      await this.slowCpu.send('Emulation.setCPUThrottlingRate', { rate: slow })
+    }
     // WOKE_UI_ART=poe1|poe2|simple runs a test in that UI style, to look over each.
     const art = process.env.WOKE_UI_ART
     if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
@@ -281,6 +289,7 @@ export class Overlay {
     this.app.clearReceived()
     this.app.game.resetInputLog()
     this.firstCheck = true
+    this.ninjaDoneAt = 0
     // The fake app lives for the whole worker, so the mouse is wherever the
     // last test left it, over whatever item it hovered. A dock icon that
     // appears under it opens its card, which then covers what this test clicks
@@ -384,9 +393,14 @@ export class Overlay {
     // and waiting for it would spoil "the key again on the same item".
     if (this.firstCheck && /\bD$/.test(hotkey)) {
       this.firstCheck = false
+      // On a slow page it may not even have started. Bounded: some specs' boots
+      // never ask poe.ninja.
+      for (let waited = 0; waited < 3000 && !this.ninjaDoneAt && !this.ninjaInFlight.size; waited += 50) await this.page.waitForTimeout(50)
       for (let waited = 0; waited < 15_000 && this.ninjaInFlight.size > 0; waited += 50) await this.page.waitForTimeout(50)
       const sinceDone = Date.now() - this.ninjaDoneAt
       if (sinceDone < 300) await this.page.waitForTimeout(300 - sinceDone)
+      // And until the page has a moment free, so a slow one has read it.
+      await this.page.evaluate(() => new Promise<void>(resolve => { requestIdleCallback(() => resolve(), { timeout: 3000 }) }))
     }
     await this.pressHotkey(hotkey)
   }
@@ -510,6 +524,10 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
       if (!file) return await route.fulfill({ status: 404 })
       await route.fulfill({ path: file, contentType: 'image/png' })
     })
+    // The fake app lives for the whole worker: poe.ninja prices an earlier test
+    // routed would be this one's until its own are in (the essence outlines
+    // flake). Here, not in boot(): a test may write its own prices before it.
+    await fakeApp.clearMarket()
     const overlay = new Overlay(page, fakeApp, testInfo)
     await use(overlay)
     const unmocked = fakeApp.unmockedRequests()
@@ -541,5 +559,19 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     await fakeApp.signOut()
   }
 })
+
+// Presses a price check's Search without moving the mouse. The mouse coming
+// onto the Search row from the filters searches at once (hover to search), so
+// on a busy machine the results replaced the button mid-click and the click
+// then waited 45 s for it. cluster-type.spec.ts (PoE 1) and
+// poe2-price-check.spec.ts (PoE 2) click it for real, the mouse moved away first.
+export const pressSearch = (scope: Locator) => pressButton(scope.getByRole('button', { name: 'Search', exact: true }))
+
+// The same for a button already found.
+export async function pressButton (button: Locator) {
+  await expect(button).toBeVisible()
+  await expect(button).toBeEnabled()
+  await button.dispatchEvent('click')
+}
 
 export { expect }

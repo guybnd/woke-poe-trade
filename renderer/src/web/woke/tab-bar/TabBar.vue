@@ -648,8 +648,13 @@ function watchRailDrop (start: MouseEvent) {
   if (start.button !== 0 || (start.target as Element).closest('button')) return
   // Choosing an anchor corner in the widget's Move mode isn't a drag of the rail.
   if (railEl.value?.closest('.opacity-75')) return
-  const onUp = (e: MouseEvent) => {
+  // The widget's drag ends on blur as well: a later mouseup isn't this drop.
+  const off = () => {
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', off)
+  }
+  const onUp = (e: MouseEvent) => {
+    off()
     if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < DRAG_PX) return
     const edge = railDropEdge(e.clientX, e.clientY, window.innerWidth, window.innerHeight)
     if (!edge) return
@@ -661,6 +666,7 @@ function watchRailDrop (start: MouseEvent) {
     else setFlat(false, { y: BELOW_BUFFS, right: true })
   }
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', off)
 }
 
 // Dragging a pinned icon along the rail. A plain click still opens the tool.
@@ -686,6 +692,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   const stop = () => {
     document.removeEventListener('mousemove', onMove)
     document.removeEventListener('mouseup', onUp)
+    window.removeEventListener('blur', onUp)
     endIconDrag = null
     iconDrag.value = null
   }
@@ -710,6 +717,7 @@ function startIconDrag (tab: Tab, start: MouseEvent) {
   endIconDrag = stop
   document.addEventListener('mousemove', onMove)
   document.addEventListener('mouseup', onUp)
+  window.addEventListener('blur', onUp)
 }
 onBeforeUnmount(() => { endIconDrag?.() })
 function openLauncher () {
@@ -920,6 +928,9 @@ onBeforeUnmount(() => document.removeEventListener('paste', onOverlayPaste))
 // search with it (hidden-features audit, C2). A window that uses the key itself
 // (preventDefault) keeps it: checked once every listener has run.
 const NO_TYPE_SEARCH = 'input, textarea, select, [contenteditable], [role="listbox"], [role="grid"], [role="menu"], [role="tree"], [data-no-type-search]'
+// Letters typed before search is up go in as one, in order: on a busy PC the
+// next ones land before the first one's check has run.
+let waitingKeys: KeyboardEvent[] = []
 function onOverlayKey (e: KeyboardEvent) {
   if (!wm.active.value || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
   if (e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key)) return
@@ -930,10 +941,13 @@ function onOverlayKey (e: KeyboardEvent) {
   if (!wm.widgets.value.some(w => w.wmType === SEARCH_TYPE) || !isWidgetTypeOn(AppConfig(), SEARCH_TYPE)) return
   const t = e.target
   if (t instanceof Element && t.closest(NO_TYPE_SEARCH)) return
+  waitingKeys.push(e)
   setTimeout(() => {
-    if (e.defaultPrevented || !wm.active.value) return
+    const text = waitingKeys.filter(k => !k.defaultPrevented).map(k => k.key).join('')
+    waitingKeys = []
+    if (!text || !wm.active.value) return
     closePopup()
-    searchRequest.value = { query: e.key, typed: true }
+    searchRequest.value = { query: text, typed: true }
   })
 }
 onMounted(() => window.addEventListener('keydown', onOverlayKey))

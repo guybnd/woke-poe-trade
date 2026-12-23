@@ -171,6 +171,8 @@ test('Ctrl V does nothing while the overlay is closed', async ({ overlay }) => {
   const { page } = overlay
   await boot(overlay)
   overlay.app.focusGame(true)
+  // The page has heard it's closed (the rail goes with the overlay).
+  await expect(overlay.widget('menu').locator('.w-surface').first()).toBeHidden()
   await page.evaluate((t) => {
     const data = new DataTransfer()
     data.setData('text/plain', t)

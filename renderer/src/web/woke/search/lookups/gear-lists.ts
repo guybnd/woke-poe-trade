@@ -25,15 +25,17 @@ const poe2Category = (c: string) => c.replace(/^(One|Two)-Handed /, '$1 Hand ')
 
 type ClassWord = typeof CLASS_WORDS[number]
 
-/** The Craft file's kinds for a class ("Rings"; "Boots_str", "Boots_dex"...). */
-export function kindsOf (game: CraftGame, cls: ClassWord, file: CraftModFile): string[] {
+/** A class word's item classes ("One Hand Maces", "Two Hand Maces") and the
+ *  Craft file's kinds of each ("Rings"; "Boots_str", "Boots_dex"...). */
+export function kindsOf (game: CraftGame, cls: ClassWord, file: CraftModFile): Array<{ name: string, kinds: string[] }> {
   const keys = Object.keys(file.classes)
-  const out: string[] = []
-  for (const c of cls.classes) {
-    const k = itemClassOf(game, game === 'poe2' ? poe2Category(c) : c).replace(/ /g, '_')
-    for (const key of keys) if ((key === k || key.startsWith(`${k}_`)) && !out.includes(key)) out.push(key)
-  }
-  return out
+  return cls.classes.map(c => {
+    const name = itemClassOf(game, game === 'poe2' ? poe2Category(c) : c)
+    const k = name.replace(/ /g, '_')
+    // PoE 2's jewels are named after their base ("Ruby", "Time-Lost_Ruby").
+    const jewel = game === 'poe2' && c === 'Jewel'
+    return { name, kinds: keys.filter(key => jewel ? file.classes[key].cls === 'Jewel' : key === k || key.startsWith(`${k}_`)) }
+  }).filter(g => g.kinds.length)
 }
 
 // ---- bases ----
@@ -93,7 +95,7 @@ const SOURCE_WORDS: Array<[Source, RegExp]> = [['essence', /^essences?$/], ['all
 const MODS = /^(?:(.+?) (?:mods?|modifiers?|affix(?:es)?|mod pool)|(?:mods?|modifiers?|affix(?:es)?) (?:for |on |of )?(.+))$/
 const SOURCE_LABEL: Record<Source, string> = { rolls: 'Rolls', essence: 'Essence', alloys: 'Alloys', desecrated: 'Desecrated', runes: 'Runes', genesis: 'Genesis Tree' }
 
-interface Family { gen: Gen, text: string, tiers: number, level: number, weight: number, label: string }
+interface Family { key: string, gen: Gen, text: string, tiers: number, level: number, weight: number, label: string }
 
 /** A pool's mods, one row per mod (its best tier), most common first. */
 function families (mods: readonly CraftMod[]): Family[] {
@@ -101,7 +103,7 @@ function families (mods: readonly CraftMod[]): Family[] {
   for (const m of mods) {
     const key = `${m.gen}|${m.family}|${template(m.text)}`
     const f = by.get(key)
-    if (!f) by.set(key, { gen: m.gen, text: m.text, tiers: 1, level: m.level, weight: m.weight, label: m.name })
+    if (!f) by.set(key, { key, gen: m.gen, text: m.text, tiers: 1, level: m.level, weight: m.weight, label: m.name })
     else {
       f.tiers++
       f.weight += m.weight
@@ -109,21 +111,42 @@ function families (mods: readonly CraftMod[]): Family[] {
       if (m.level > f.level) { f.level = m.level; f.text = m.text; f.label = m.name }
     }
   }
-  return [...by.values()].sort((a, b) => b.weight - a.weight || b.level - a.level || a.text.localeCompare(b.text))
+  return [...by.values()]
 }
+
+interface ClassFamily extends Family { on: string }
+
+/** Each item class's mods, a row once where the classes agree on it, else a
+ *  row each (`on`: whose it is; '' when every class has it). */
+function classFamilies (classes: ReadonlyArray<{ name: string, mods: readonly CraftMod[] }>): ClassFamily[] {
+  const rows = new Map<string, Family & { names: string[] }>()
+  for (const c of classes) {
+    for (const f of families(c.mods)) {
+      const same = [f.key, f.text, f.tiers, f.level, f.weight].join('|')
+      const had = rows.get(same)
+      if (had) had.names.push(c.name)
+      else rows.set(same, { ...f, names: [c.name] })
+    }
+  }
+  return [...rows.values()]
+    .map(({ names, ...f }) => ({ ...f, on: names.length === classes.length ? '' : names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ') }))
+    .sort((a, b) => b.weight - a.weight || b.level - a.level || a.text.localeCompare(b.text) || a.on.localeCompare(b.on))
+}
+const modCount = (fams: readonly Family[]) => new Set(fams.map(f => f.key)).size
 
 const GEN_LABEL: Record<Gen, string> = { prefix: 'Prefixes', suffix: 'Suffixes' }
 const line = (text: string) => text.split('\n').join(' · ')
 
-function familySections (fams: Family[], weighted: boolean): LookupSection[] {
+function familySections (fams: ClassFamily[], weighted: boolean): LookupSection[] {
+  const apart = fams.some(f => f.on)
   return (['prefix', 'suffix'] as Gen[]).map(gen => {
     const mine = fams.filter(f => f.gen === gen)
-    const head = weighted ? ['Best tier', 'Tiers', 'At ilvl', 'Weight'] : ['Best tier', 'Tiers', 'At ilvl']
+    const head = ['Best tier', 'Tiers', 'At ilvl', ...weighted ? ['Weight'] : [], ...apart ? ['On'] : []]
     return {
-      label: `${GEN_LABEL[gen]} · ${mine.length}`,
+      label: `${GEN_LABEL[gen]} · ${modCount(mine)}`,
       table: {
         head,
-        rows: mine.map(f => ({ cells: [line(f.text), String(f.tiers), String(f.level), ...weighted ? [f.weight ? String(f.weight) : '?'] : []] }))
+        rows: mine.map(f => ({ cells: [line(f.text), String(f.tiers), String(f.level), ...weighted ? [f.weight ? String(f.weight) : '?'] : [], ...apart ? [f.on] : []] }))
       }
     }
   }).filter(s => s.table.rows.length)
@@ -142,13 +165,18 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
       source = SOURCE_WORDS.find(([, re]) => re.test(words[named]))![0]
       words = words.filter((_, i) => i !== named)
     }
-    const { cls } = parseClass(words.join(' '))
+    const { cls } = parseClass(words.join(' '), game === 'poe2')
     // Map and waystone mods are Map mods' own answers.
     if (!cls) return []
-    const kinds = kindsOf(game, cls, file)
-    if (!kinds.length) return []
-    const pools = kinds.map(k => new ModPool(game, k, file))
+    const groups = kindsOf(game, cls, file).map(g => ({ name: g.name, pools: g.kinds.map(k => new ModPool(game, k, file)) }))
+    if (!groups.length) return []
+    const pools = groups.flatMap(g => g.pools)
     const uniq = <T>(list: T[], key: (t: T) => string) => [...new Map(list.map(x => [key(x), x])).values()]
+    // A list's mods per item class: one- and two-hand maces have their own tiers.
+    const perClass = (pick: (p: ModPool) => readonly CraftMod[]) => classFamilies(groups.map(g => ({
+      name: g.name,
+      mods: uniq(g.pools.flatMap(pick), x => `${x.name}|${x.tier}|${x.text}|${x.pool ?? ''}`)
+    })))
     const rolls = uniq(pools.flatMap(p => p.mods), x => `${x.name}|${x.tier}|${x.text}`)
     const essenceOrAlloy = uniq(pools.flatMap(p => p.essences), x => `${x.essence}|${x.text}`)
     const essence = essenceOrAlloy.filter(e => !e.alloy)
@@ -169,11 +197,13 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
     // PoE 2's Vaal Orb enchantments answer "vaal <slot>" (poe2/corruption.ts).
     if (game === 'poe2') chips.push({ label: 'Vaal', search: `vaal ${word}`, active: false })
     let sections: LookupSection[]
-    if (source === 'rolls') sections = familySections(families(rolls), rolls.some(r => r.weight > 0))
-    else if (source === 'desecrated') sections = familySections(families(desecrated), false)
+    if (source === 'rolls') sections = familySections(perClass(p => p.mods), rolls.some(r => r.weight > 0))
+    else if (source === 'desecrated') sections = familySections(perClass(p => p.desecrated), false)
     else if (source === 'runes' || source === 'genesis') {
       const list = source === 'runes' ? runes : genesis
-      sections = [{ table: { head: [source === 'runes' ? 'Rune pool' : 'Genesis pool', 'Mod', 'At ilvl'], rows: families(list).map(f => ({ cells: [(list.find(r => r.text === f.text)?.pool ?? '').replace(/^Genesis /, ''), line(f.text), String(f.level)] })) } }]
+      const fams = perClass(p => p.unlocked.filter(m => /^Genesis /.test(m.pool ?? '') === (source === 'genesis')))
+      const apart = fams.some(f => f.on)
+      sections = [{ table: { head: [source === 'runes' ? 'Rune pool' : 'Genesis pool', 'Mod', 'At ilvl', ...apart ? ['On'] : []], rows: fams.map(f => ({ cells: [(list.find(r => r.text === f.text)?.pool ?? '').replace(/^Genesis /, ''), line(f.text), String(f.level), ...apart ? [f.on] : []] })) } }]
     } else {
       const list = source === 'alloys' ? alloys : essence
       const byGen = (gen: Gen) => list.filter(e => sidesOf(e).includes(gen)).sort((a, b) => a.essence.localeCompare(b.essence))
@@ -183,7 +213,7 @@ export function slotModsLookup (game: CraftGame, file: CraftModFile): Lookup {
       })).filter(s => s.table.rows.length)
     }
     if (sections.length) sections[0] = { ...sections[0], sort: { options: chips } }
-    const total = source === 'rolls' ? families(rolls).length : source === 'essence' ? essence.length : source === 'alloys' ? alloys.length : source === 'desecrated' ? families(desecrated).length : source === 'genesis' ? families(genesis).length : families(runes).length
+    const total = source === 'essence' ? essence.length : source === 'alloys' ? alloys.length : families({ rolls, desecrated, genesis, runes }[source]).length
     const card: LookupCard = {
       id: `slot-mods:${cls.label}:${source}`,
       group: 'Mods',
