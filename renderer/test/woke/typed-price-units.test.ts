@@ -2,7 +2,7 @@
 // 2026-12-19): the shared helper, and the Market tracker's alerts and lowest
 // price, in PoE 1 and PoE 2.
 import { afterEach, describe, expect, it } from 'vitest'
-import { divToTyped, setDivineRate, setExaltRate, setSmallUnitPick, typedNumber, typedToDiv, typedUnit, typedWord } from '@/web/woke/ui/small-unit'
+import { divToTyped, priceText, setDivineRate, setExaltRate, setSmallUnitPick, typedNumber, typedToDiv, typedUnit, typedWord } from '@/web/woke/ui/small-unit'
 import { alertScale, checkAlert, migrateAlerts, MIN_DIV, minDivOf } from '@/web/woke/market/widget'
 import type { MarketGameState, WatchedItem } from '@/web/woke/market/widget'
 
@@ -117,12 +117,14 @@ describe('Market tracker alerts kept in divines', () => {
     expect(minDivOf({ ...state([]), minDiv: 0.5 })).toBe(0.5)
   })
 
-  it('shows no more digits than a price has once the divine has moved', () => {
+  it('shows no more digits than a price has once the divine has moved, but never in the typed box', () => {
     // 8 chaos kept in divines at 150, read back at 147.4.
-    expect(typedNumber(8 / 150 * 147.4)).toBe(7.86)
-    expect(typedNumber(224.195)).toBe(224.2)
-    expect(typedNumber(5240.73)).toBe(5241)
-    expect(typedNumber(0.054321)).toBe(0.0543)
-    for (const typed of [0.05, 0.125, 1.5, 12.55, 125.5, 1234, 455220]) expect(typedNumber(typed / 150 * 150)).toBe(typed)
+    expect(priceText(8 / 150 * 147.4)).toBe('7.86')
+    expect(priceText(224.195)).toBe('224.2')
+    expect(priceText(5240.73)).toBe('5,241')
+    expect(priceText(0.054321)).toBe('0.0543')
+    for (const [typed, text] of [[0.05, '0.05'], [12.55, '12.55'], [125.5, '125.5'], [455220, '455,220']] as const) expect(priceText(typed / 150 * 150)).toBe(text)
+    // The box keeps every digit typed, or the next key would land on a rounded number.
+    for (const typed of [1.125, 125.75, 1234.6, 1234.65]) expect(typedNumber(typed / 150 * 150)).toBe(typed)
   })
 })

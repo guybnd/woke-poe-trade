@@ -109,14 +109,21 @@ export function typedWord (u: TypedUnit): string {
   return u.label === 'div' ? 'divines' : u.label === 'ex' ? 'exalts' : 'chaos'
 }
 
-/**
- * A number for a typed box: what was typed reads back as typed, and no more
- * digits than a price has. Kept in divines, 8 chaos comes back as 7.8637 once
- * the divine has moved: that shows as 7.86.
- */
+/** A number for a typed box: no float tails, and what was typed reads back as typed. */
 export function typedNumber (n: number): number {
+  return Number(n.toPrecision(6))
+}
+
+/**
+ * A price beside the boxes (chips, tooltips, notifications), with no more
+ * digits than a price has: 8 chaos kept in divines comes back as 7.8637 once
+ * the divine has moved, and reads "7.86". Never for a typed box, where a
+ * rounded number would replace what is being typed.
+ */
+export function priceText (n: number): string {
   const size = Math.abs(n)
-  return size < 1 ? Number(n.toPrecision(3)) : Number(n.toFixed(size >= 1000 ? 0 : size >= 100 ? 1 : 2))
+  const short = size < 1 ? Number(n.toPrecision(3)) : Number(n.toFixed(size >= 1000 ? 0 : size >= 100 ? 1 : 2))
+  return short.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
 /** A price kept in divines, as typed in `u`; null with no divine rate (show it in divines then). */
