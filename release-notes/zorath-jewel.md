@@ -1,0 +1,1 @@
+- The Jewel searcher's Timeless tab also covers Zorath's Reclaimed Malevolence: it ranks seeds by what they give the passives between the socket and your class's start, shows which ascendancy notable each seed changes, and can list only seeds that leave yours alone. Seeds of every Abyss jewel now count a small passive's roll for less than a notable's bigger one.

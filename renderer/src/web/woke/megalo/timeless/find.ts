@@ -18,7 +18,7 @@ export interface StatOption {
 
 export interface Want {
   key: string
-  // What one passive with it is worth, at its top roll.
+  // What one passive with it is worth, at the top roll any passive can have.
   weight: number
   // Every seed listed has it.
   must?: boolean
@@ -28,7 +28,7 @@ export interface Hit {
   // Its place in the keys scanned for.
   want: number
   node: number
-  // How good the roll is, 0 to 1. Two of the stat on one passive add up.
+  // How good the roll is, 0 to 1, of the best any passive can have. Two of the stat on one passive add up.
   part: number
   // The stat with its rolls filled in.
   lines: string[]
@@ -51,6 +51,7 @@ export function keyOf (t: Timeless, row: TimelessRow): string {
 
 // Whether a passive of this kind turns out the same whatever the seed.
 function always (t: Timeless, jewel: JewelId, type: PassiveType): boolean {
+  if (type === 5) return !JEWELS[jewel].path
   const { small, notable } = JEWELS[jewel]
   const rows = type === 3 ? [...(notable ? t.pool('skills', jewel, 3).rows : []), ...(notable < 100 ? t.pool('adds', jewel, 3).rows : [])] : t.pool(small[type - 1] ? 'skills' : 'adds', jewel, type).rows
   return rows.length === 1 && rows[0].stats.every(([, lo, hi]) => lo === hi)
@@ -58,7 +59,7 @@ function always (t: Timeless, jewel: JewelId, type: PassiveType): boolean {
 
 // The kinds of passive whose stats depend on the seed.
 export function seededTypes (t: Timeless, jewel: JewelId): PassiveType[] {
-  return ([1, 2, 3] as const).filter(type => !always(t, jewel, type))
+  return ([1, 2, 3, 5] as const).filter(type => !always(t, jewel, type))
 }
 
 export function statOptions (t: Timeless, jewel: JewelId): StatOption[] {
@@ -69,6 +70,7 @@ export function statOptions (t: Timeless, jewel: JewelId): StatOption[] {
       if (!row.stats.length || !row.lines.length) continue
       const key = keyOf(t, row)
       const had = out.get(key)
+      if (had) had.lines = widest(had.lines, row.lines)
       if (!had) { out.set(key, { key, name: row.name ?? '', lines: row.lines, types: [type], icon: row.icon }); continue }
       if (!had.types.includes(type)) had.types.push(type)
       if (had.name !== (row.name ?? '')) had.name = ''
@@ -77,12 +79,37 @@ export function statOptions (t: Timeless, jewel: JewelId): StatOption[] {
   return [...out.values()]
 }
 
+// One stat's text on two kinds of passive, "+(9-12) to maximum Life" on small
+// ones and "+(21-30)" on notables, as the range over both.
+const NUMBER = /\(([\d.]+)-([\d.]+)\)|[\d.]+/g
+function widest (a: string[], b: string[]): string[] {
+  const shape = (l: string[]) => l.join('\n').replace(NUMBER, '#')
+  if (shape(a) !== shape(b)) return a
+  const other = [...b.join('\n').matchAll(NUMBER)]
+  const span = (m: RegExpMatchArray) => m[1] ? [Number(m[1]), Number(m[2])] : [Number(m[0]), Number(m[0])]
+  let i = 0
+  return a.join('\n').replace(NUMBER, (...m) => {
+    const all = [...span(m as unknown as RegExpMatchArray), ...span(other[i++])]
+    const [lo, hi] = [Math.min(...all), Math.max(...all)]
+    return lo === hi ? m[0] : `(${lo}-${hi})`
+  }).split('\n')
+}
+
 // The best roll of a stat is its biggest: "(15-20)% reduced" is held as -20 to -15.
 const ends = ([, lo, hi]: [number, number, number]) => Math.abs(lo) <= Math.abs(hi) ? [Math.abs(lo), Math.abs(hi)] : [Math.abs(hi), Math.abs(lo)]
 
+// The best roll of each of a stat's numbers on any passive that can have it.
+// Null: it's always the same.
+export function bestOf (rows: readonly TimelessRow[]): Array<number | null> {
+  return rows[0].stats.map((_, i) => {
+    const all = rows.flatMap(r => ends(r.stats[i]))
+    return Math.min(...all) === Math.max(...all) ? null : Math.max(...all)
+  })
+}
+
 // The rolls as a share of the best ones, over the stats that roll.
-export function rollPart (c: Change): number {
-  const parts = c.row.stats.flatMap((s, i) => s[2] > s[1] ? [Math.abs(c.rolls[i]) / ends(s)[1]] : [])
+export function rollPart (c: Change, best = bestOf([c.row])): number {
+  const parts = best.flatMap((top, i) => top == null ? [] : [Math.abs(c.rolls[i]) / top])
   return parts.length ? parts.reduce((n, p) => n + p, 0) / parts.length : 1
 }
 
@@ -108,6 +135,9 @@ export interface ScanAsk {
   nodes: Iterable<number>
   // The wanted stats' keys.
   keys: readonly string[]
+  // Zorath's jewel: your ascendancy. Each seed also changes one of its
+  // notables, which counts when it's among `nodes`.
+  ascendancy?: string | null
 }
 
 // Works in short stretches, so the overlay keeps drawing. Null when `alive`
@@ -119,6 +149,7 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
   const rule = JEWELS[ask.jewel]
   const place = new Map(ask.keys.map((k, i) => [k, i]))
   const wanted = new Map<TimelessRow, number>()
+  const rowsOf: TimelessRow[][] = ask.keys.map(() => [])
   // Only kinds of passive that can give a wanted stat are worked out.
   const types = new Set<PassiveType>()
   for (const type of seededTypes(t, ask.jewel)) {
@@ -126,10 +157,14 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
       const at = place.get(keyOf(t, row))
       if (at == null || !row.stats.length) continue
       wanted.set(row, at)
+      rowsOf[at].push(row)
       types.add(type)
     }
   }
-  const nodes = [...new Set(ask.nodes)].filter(id => types.has(t.types.get(id)!))
+  const all = [...new Set(ask.nodes)].filter(id => types.has(t.typeFor(ask.jewel, id)!))
+  const nodes = all.filter(id => t.typeFor(ask.jewel, id) !== 5)
+  const mine = new Set(all.filter(id => !nodes.includes(id)))
+  const best = rowsOf.map(rows => rows.length ? bestOf(rows) : [])
   const out: Scan = new Map()
   const look = (node: number, at: number) => {
     const r = t.result(ask.jewel, node, rule.min + at * rule.step)
@@ -140,16 +175,21 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
       let hits = out.get(at)
       if (!hits) out.set(at, hits = [])
       const same = hits.find(h => h.node === node && h.want === want)
-      if (same) { same.part += rollPart(c); same.lines.push(...rolledLines(c)) } else hits.push({ want, node, part: rollPart(c), lines: rolledLines(c) })
+      const part = rollPart(c, best[want])
+      if (same) { same.part += part; same.lines.push(...rolledLines(c)) } else hits.push({ want, node, part, lines: rolledLines(c) })
     }
   }
   const count = (rule.max - rule.min) / rule.step + 1
   const inScope = new Set(nodes)
+  const asc = mine.size ? ask.ascendancy : null
+  if (!nodes.length && !asc) return out
   let until = performance.now() + STRETCH_MS
-  for (let at = 0; at < count && nodes.length; at++) {
+  for (let at = 0; at < count; at++) {
     if (rule.spreads) {
       for (const node of t.spread(ask.socket, rule.min + at * rule.step)) if (inScope.has(node)) look(node, at)
     } else for (const node of nodes) look(node, at)
+    const picked = asc ? t.ascendancyPick(asc, rule.min + at * rule.step) : null
+    if (picked != null && mine.has(picked)) look(picked, at)
     if (performance.now() < until) continue
     await rest()
     if (!alive()) return null
@@ -158,7 +198,7 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
   return out
 }
 
-export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Want, 'weight' | 'must'>>, mine?: number | null): Ranked {
+export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Want, 'weight' | 'must'>>, mine?: number | null, keep: (seed: number) => boolean = () => true): Ranked {
   const { min, step } = JEWELS[jewel]
   const seeds: Seed[] = []
   const seedAt = (at: number, hits: Hit[]): Seed => {
@@ -167,6 +207,7 @@ export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Wan
   }
   for (const [at, hits] of found) {
     if (wants.some((w, i) => w.must && !hits.some(h => h.want === i))) continue
+    if (!keep(min + at * step)) continue
     seeds.push(seedAt(at, hits))
   }
   // Ties: more passives first, then the lower seed, so the order never jumps.
