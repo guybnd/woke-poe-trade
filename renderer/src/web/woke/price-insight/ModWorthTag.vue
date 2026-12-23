@@ -1,6 +1,6 @@
 <template>
   <span v-if="w" :class="[$style.tag, $style[band]]" :title="title">{{ text }}</span>
-  <span v-else-if="priceView === 'improved' && item.rarity === ItemRarity.Rare" :class="$style.room" />
+  <span v-else-if="item.rarity === ItemRarity.Rare" :class="$style.room" />
 </template>
 
 <script setup lang="ts">
@@ -9,7 +9,6 @@ import { formatAmount, worthADivine } from '../ui/format'
 import { divineChaos, inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import { ItemRarity, ParsedItem } from '@/parser'
 import { modWorth } from './check-state'
-import { priceView } from './view'
 import { worthBand } from './mod-worth'
 
 // Small "~24c" tag on a mod row: how much of the price this mod carries.

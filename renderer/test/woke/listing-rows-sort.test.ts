@@ -23,8 +23,8 @@ const chaosOf = (l: RowListing) => toChaos(l.priceAmount, l.priceCurrency, OPTS)
 const byLead = (row: ListingRow<RowListing>) => chaosOf(row.lead)
 const sortRowsByValue = (rows: Array<ListingRow<RowListing>>, fn: typeof byLead | null) => sortByValue(rows, fn)
 
-function order (listings: RowListing[], fn: typeof byLead | null, merge = false) {
-  return sortRowsByValue(groupListings(listings, { now: 0, merge }), fn).map(r => r.lead.id)
+function order (listings: RowListing[], fn: typeof byLead | null) {
+  return sortRowsByValue(groupListings(listings, { now: 0 }), fn).map(r => r.lead.id)
 }
 
 describe('sortByValue on rows', () => {
@@ -71,7 +71,7 @@ describe('sortByValue on rows', () => {
       listing('c150', 150, 'chaos'),
       { ...listing('d1-b', 1, 'divine'), accountName: listing('d1-a', 1, 'divine').accountName }
     ]
-    const rows = sortRowsByValue(groupListings(list, { now: 0, merge: true }), byLead)
+    const rows = sortRowsByValue(groupListings(list, { now: 0 }), byLead)
     expect(rows.map(r => r.lead.id)).toEqual(['c150', 'd1-a'])
     expect(rows[1].count).toBe(2)
   })

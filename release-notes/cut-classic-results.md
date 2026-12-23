@@ -1,0 +1,1 @@
+- Price check: listings always show the improved table. The Classic table and its setting are gone.
