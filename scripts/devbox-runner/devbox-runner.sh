@@ -15,6 +15,7 @@
 #                                       and nothing more while a run's tests are
 #                               always  the devbox only, runs wait for each other
 #   devbox-runner.sh status     what is running, and what the guard refused
+#   devbox-runner.sh net-test   check that the runners can't reach the home network
 #   devbox-runner.sh uninstall  stop, unregister and delete them
 #
 # Needs docker (through sudo) and gh signed in as the repo's owner.
@@ -45,7 +46,18 @@ build () {
   pw=$(jq -r '.packages["node_modules/@playwright/test"].version' ../../testing/package-lock.json)
   say "runner $v, Playwright $pw"
   sudo docker build -t $IMAGE --build-arg RUNNER_VERSION="$v" --build-arg RUNNER_SHA256="$sha" --build-arg PLAYWRIGHT_VERSION="$pw" .
-  sudo docker run --rm -i --network none --entrypoint /opt/woke-guard/bin/bash $IMAGE -s < guard-test.sh
+  sudo docker run --rm -i --network none --user runner --entrypoint /opt/woke-guard/bin/bash $IMAGE -s < guard-test.sh
+}
+
+network () { sudo docker network inspect $NET > /dev/null 2>&1 || sudo docker network create $NET > /dev/null; }
+
+# The router, this machine on the home network, and this machine as docker's gateway.
+net_test () {
+  local router lan
+  router=$(ip -4 route show default | awk '{ print $3; exit }')
+  lan=$(ip -4 route get "$router" | grep -oP 'src \K\S+')
+  sudo docker exec -i --user runner "$1" /opt/woke-guard/bin/bash -s "$router:80" "$router:443" "$router:53" "$lan:22" \
+    "$(sudo docker network inspect $NET -f '{{(index .IPAM.Config 0).Gateway}}'):22" < net-test.sh
 }
 
 slice () {
@@ -53,14 +65,18 @@ slice () {
   sudo systemctl daemon-reload
 }
 
-# No capabilities, no way to gain any, no docker socket, none of the host's
-# folders. The memory cap has no swap on top: a job over it dies, not the machine.
+# What net.sh needs to set the routes, change user and drop all this; the runner
+# itself ends up with none of it, and no way to gain any.
+CAPS="--cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL --security-opt no-new-privileges"
+
+# No docker socket and none of the host's folders. The memory cap has no swap on
+# top: a job over it dies, not the machine.
 up () {
   local name=$1 label=$2 cpus=$3 mem=$4
-  sudo docker network inspect $NET > /dev/null 2>&1 || sudo docker network create $NET > /dev/null
+  network
   sudo docker run -d --init --network $NET --name "$name" --hostname "$name" --restart unless-stopped \
     --cgroup-parent $SLICE --cpuset-cpus "$cpus" --cpu-shares 128 --memory "$mem" --memory-swap "$mem" --pids-limit 4096 --oom-score-adj 500 \
-    --cap-drop ALL --security-opt no-new-privileges --shm-size 1g \
+    $CAPS --shm-size 1g \
     --stop-signal INT --stop-timeout 60 -v "$name:/runner" $IMAGE > /dev/null
   say "$name up ($label, CPUs $cpus, $mem)"
 }
@@ -68,13 +84,15 @@ up () {
 install () {
   build
   slice
+  network
   local r name label cpus mem
   for r in "${RUNNERS[@]}"; do
     read -r name label cpus mem <<< "$r"
     if has "$name"; then say "$name is already here"; continue; fi
     gh api -X POST "repos/$SLUG/actions/runners/registration-token" --jq .token |
-      sudo docker run --rm -i --init -v "$name:/runner" $IMAGE register $SLUG "$name" "$label"
+      sudo docker run --rm -i --init --network $NET $CAPS -v "$name:/runner" $IMAGE register $SLUG "$name" "$label"
     up "$name" "$label" "$cpus" "$mem"
+    sleep 5; net_test "$name"
   done
 }
 
@@ -91,12 +109,13 @@ unfinished () {
 
 update () {
   build
+  slice
   local mode r name label cpus mem
   mode=$(mode)
   stop
   for r in "${RUNNERS[@]}"; do
     read -r name label cpus mem <<< "$r"
-    if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; fi
+    if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; sleep 5; net_test "$name"; fi
   done
   gh variable set WOKE_DEVBOX -R $SLUG --body "$mode"
 }
@@ -118,6 +137,7 @@ case "${1:-status}" in
   build) build ;;
   install) install ;;
   update) update ;;
+  net-test) for r in "${RUNNERS[@]}"; do net_test "${r%% *}"; done ;;
   start) for r in "${RUNNERS[@]}"; do sudo docker start "${r%% *}"; done; say "now: devbox-runner.sh use spill (or always)" ;;
   stop) stop ;;
   use)
@@ -136,5 +156,5 @@ case "${1:-status}" in
     done
     sudo docker network rm $NET > /dev/null 2>&1 || true
     sudo rm -f /etc/systemd/system/$SLICE; sudo systemctl daemon-reload ;;
-  *) sed -n '2,24p' "$0"; exit 1 ;;
+  *) sed -n '2,25p' "$0"; exit 1 ;;
 esac
