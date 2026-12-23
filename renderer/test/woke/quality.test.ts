@@ -42,3 +42,19 @@ describe('PoE 1 quality', () => {
     expect(p1('zorp quality', ctx)).toEqual([])
   })
 })
+
+describe('a mod kind typed in part', () => {
+  for (const [game, look, ele] of [['PoE 1', p1, ['Turbulent Catalyst']], ['PoE 2', p2, []]] as const) {
+    it(`${game}: one letter, or part of "modifiers", answers nothing`, () => {
+      for (const q of ['quality e', 'quality s', 'quality m', 'quality mod', 'e quality']) expect([q, names(look, q)]).toEqual([q, []])
+      expect(names(look, 'quality ele')).toEqual(ele)
+      expect(names(look, 'quality li').length).toBeGreaterThan(0)
+    })
+    it(`${game}: only a list of catalysts is titled "Catalysts"`, () => {
+      expect(names(look, 'quality armour')).toContain("Armourer's Scrap")
+      expect(look('quality armour', ctx)[0].name).toBe('Quality for armour')
+      expect(look('catalyst life', ctx)[0].name).toBe('Catalysts for life')
+      expect(look('quality life modifiers', ctx)[0].name).toBe('Catalysts for life')
+    })
+  }
+})
