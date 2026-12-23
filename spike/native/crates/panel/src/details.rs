@@ -1,5 +1,6 @@
 //! "Mod details": the mods a total adds up, under its row.
 use gpui::{AnyElement, div, prelude::*, px};
+use woke_core::data::Decimals;
 use woke_core::parser::mods::{Generation, ModifierInfo, apply_incr};
 use woke_core::parser::modifiers::{ModifierType, StatSource};
 use woke_price::StatFilter;
@@ -24,20 +25,22 @@ pub fn sources(f: &StatFilter, list: &[StatSource], faded: bool) -> AnyElement {
         let share = s.contributes.as_ref().map(|c| {
             let negated = f.roll.as_ref().is_some_and(|r| r.is_negated);
             let v = if negated { -c.value } else { c.value };
-            let one = s.stat.roll.as_ref().map(|r| r.dp);
-            one.map_or(v, |dp| round_roll(v, dp))
+            round_roll(v, f.roll.as_ref().map_or(Decimals::Flag(false), |r| r.dp_places.map_or(Decimals::Flag(r.dp), Decimals::Places)))
         });
         let lines = s.modifier.stats.iter().map(|p| {
             let p = apply_incr(&s.modifier.info, p).unwrap_or_else(|| p.clone());
             let feeds = p.stat.ref_ == s.stat.stat.ref_;
             let sign = if p.translation.negate == Some(true) { -1. } else { 1. };
+            // A lone mod's share is only worth saying when it isn't its roll.
+            let own = p.roll.as_ref().map(|r| round_roll(r.value * sign, r.dp));
+            let share = share.filter(|v| feeds && *v != 0. && (f.sources.len() >= 2 || Some(*v) != own));
             let text = match &p.roll {
                 Some(r) => p.translation.string.replacen('#', &show_number(round_roll(r.value * sign, r.dp)), 1),
                 None => p.translation.string.clone(),
             };
-            div().flex().items_baseline().gap(px(6.)).line_height(px(20.)).when(!feeds, |d| d.opacity(0.55))
+            div().flex().items_center().gap(px(6.)).line_height(px(20.)).when(!feeds, |d| d.opacity(0.55))
                 .child(div().min_w_0().child(text))
-                .children(share.filter(|_| feeds).map(|v| div().flex_none().num(XS).px(px(4.)).rounded(px(2.)).bg(CHIP_ON).text_color(GOLD_HI).child(show_number(v))))
+                .children(share.map(|v| div().ml_auto().flex_none().w(px(48.)).border_1().border_color(c(0x4a5568)).rounded(px(4.)).text_center().child(show_number(v))))
         });
         div().flex().flex_col().child(div().line_height(px(20.)).text_color(DIM).italic().child(heading(&s.modifier.info))).children(lines)
     });

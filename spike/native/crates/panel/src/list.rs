@@ -29,7 +29,9 @@ impl Panel {
         let layout = self.layout.clone();
         // A map whose numbers and mods all sit on the strip has no rows here: just the presets.
         let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id));
-        if (self.stats().is_empty() && (self.on_strip() || !self.can_add())) || bare { return div().into_any_element() }
+        let unknown = self.has_unknown();
+        let unread_unique = unknown && self.item.rarity == Some(woke_core::parser::item::ItemRarity::Unique);
+        if (self.stats().is_empty() && !unread_unique && (self.on_strip() || !self.can_add())) || bare { return div().into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
@@ -47,11 +49,16 @@ impl Panel {
                 }
             }
         }
+        if unknown { list.extend(self.unknown_lines()) } else if !layout.lines.iter().any(|l| matches!(l, Line::Row { .. })) && self.preset().filters.mageblood.is_none() && self.preset().filters.picker.is_none() {
+            list.push(div().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568)).body(px(14.)).child("No relevant stats were found").into_any_element());
+        }
         let added = self.added(window, cx);
+        let foot = self.tip_line(cx);
         div().flex().flex_col()
             .child(head)
             .child(div().mx(px(-6.)).pt(px(8.)).pb(px(6.)).flex().flex_col().bg(PANEL_SOLID).border_1().border_color(CHIP_LINE).rounded(px(2.)).shadow(vec![shadow(0., 0., 0., 1., c(0), true)])
                 .children(self.tiles(cx)).children(list).child(added))
+            .children(foot)
             .into_any_element()
     }
 
@@ -96,10 +103,17 @@ impl Panel {
                 div().id(("empty", id.0 as usize)).px(px(6.)).line_height(relative(1.35)).rounded(px(2.)).border_1().border_color(FRAME_HI).text_color(GOLD).cursor_pointer()
                     .when(!on, |d| d.border_dashed()).when(on, |d| d.bg(CHIP_ON).text_color(GOLD_HI))
                     .hover(|h| h.bg(CHIP_ON).text_color(GOLD_HI))
+                    .tooltip(tip(self.empty_help(side, s.open)))
                     .child(format!("{} {} empty", if on { "\u{2713}" } else { "+" }, s.open))
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.tick(id))))
             }))
             .into_any_element()
+    }
+
+    fn empty_help(&self, side: AffixSide, open: usize) -> String {
+        let side = if side == AffixSide::Prefix { "prefix" } else { "suffix" };
+        let what = if self.data.is_poe2() { "open" } else { "open (or crafted)" };
+        format!("This item has {open} {what} {side} slot{}. Click to search for copies with room for a {side} too; click again to take that line off.", if open == 1 { "" } else { "s" })
     }
 
     fn tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -182,7 +196,7 @@ impl Panel {
         }
         if self.item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) {
             options.push(segment("By value", by_value).gap(px(4.)).child(div().font_family(NUM).child("\u{2248}"))
-                .tooltip(tip("Tight on mods that carry the price, loose on the rest, worthless ones unticked. Worth: rough guess from the mod and its roll."))
+                .tooltip(tip(self.worth.help.clone()))
                 .on_click(cx.listener(|this, _, _, cx| this.roll_by_value(cx))));
         }
         Some(div().ml_auto().child(strip(options)).into_any_element())

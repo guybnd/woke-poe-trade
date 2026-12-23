@@ -193,7 +193,7 @@ jobs:
           WOKE_NATIVE_ASSETS: out/assets
           WOKE_NATIVE_KEPT: out/kept
       # The browser window: opened on a local page, measured, and gone after.
-      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel --lib
+      - run: cargo test -p woke-web -p woke-net --lib --test travel --test client && cargo test -p woke-panel -p woke-price --lib
       - run: |
           mkdir -p out/draws
           cargo build -p woke-web --example open
@@ -249,11 +249,11 @@ jobs:
         run: |
           for g in poe1 poe2; do
             [ -f goldens/net/net-related-$g.ndjson.gz ] || sh goldens/net/run.sh related-$g || true
-            for p in chips maps frame; do
+            for p in chips maps frame worth; do
               [ -f goldens/price/$p-$g.ndjson.gz ] || sh goldens/price/run.sh $p-$g || true
             done
           done
-          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz goldens/price/frame-*.gz out/goldens/ || true
+          mkdir -p out/goldens && cp goldens/net/net-related-*.gz goldens/price/chips-*.gz goldens/price/maps-*.gz goldens/price/frame-*.gz goldens/price/worth-*.gz out/goldens/ || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

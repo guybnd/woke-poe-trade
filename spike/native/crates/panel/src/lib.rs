@@ -29,12 +29,14 @@ mod prices;
 pub mod rate_chip;
 pub mod related;
 mod row;
+mod row_parts;
 mod slider;
 mod valdo_strip;
 mod strips;
 mod swap;
 mod travel;
 mod window;
+mod worth;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
 use numbers::{Num, NumberBox};
@@ -141,6 +143,11 @@ pub struct Panel {
     maps: maps::Maps,
     extras: chips::Extras,
     swaps: swap::Swaps,
+    worth: worth::Worth,
+    oils: row_parts::Oils,
+    tip_line: row_parts::TipLine,
+    /// Which of the item's unread lines the trade site just has no filter for.
+    no_trade: Vec<bool>,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
@@ -154,6 +161,7 @@ impl Panel {
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
+            worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
         panel.ceilings = panel.start_ceilings();
