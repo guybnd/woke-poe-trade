@@ -137,7 +137,7 @@ export class ModPool {
    *  A name can sit on more than one mod: the tier and the item's lines narrow it. */
   find (name: string, gen: Gen | undefined, tier: number | undefined, lines: readonly string[]): CraftMod | undefined {
     let all = [...this.mods, ...this.desecrated, ...this.unlocked].filter(m => m.name === name && (!gen || m.gen === gen))
-    if (all.length > 1 && lines.length) {
+    if (all.length && lines.length) {
       const want = new Set(lines.map(itemLineWording))
       const same = all.filter(m => m.text.split('\n').every(l => want.has(template(l))))
       // The name is another mod's by now (an item from an older patch): its wording says more.

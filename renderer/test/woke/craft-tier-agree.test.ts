@@ -6,17 +6,21 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
-import { POE2_READER } from '@/parser/poe2/steps'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, itemLineWording, template, type CraftGame, type CraftModFile } from '@/web/woke/craft/pool'
-import { matchMods, poe1KindOf, readCraftItem, type CraftItem } from '@/web/woke/craft/item'
-import { poe2KindOf } from '@/web/woke/craft/poe2/kind'
+import { matchMods, poe1KindOf, readCraftItem, type CraftItem, type KindOf } from '@/web/woke/craft/item'
 import { actionsFor, omensFor } from '@/web/woke/craft/actions'
 import { outcomeOf } from '@/web/woke/craft/engine'
 import { focusOf, litBy, ownList } from '@/web/woke/craft/focus'
 
 const file = (f: string) => JSON.parse(readFileSync(join(__dirname, '../../public/data', f), 'utf8')) as CraftModFile
 const files = { poe1: file('craft-mods.json'), poe2: file('poe2/mod-tiers.json') }
+let poe2KindOf: KindOf
+async function poe2 () {
+  Data.useGameData('poe2'); await Data.init('en')
+  useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
+  poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
+}
 function load (game: CraftGame, rel: string): { item: CraftItem, pool: ModPool } {
   const text = fixture(rel)
   const raw = readCraftItem(game, text, parseItem(text), files[game], game === 'poe2' ? poe2KindOf : poe1KindOf)
@@ -39,8 +43,8 @@ const ITEMS: Record<CraftGame, string[]> = {
 for (const game of ['poe1', 'poe2'] as const) {
   describe(`${game}: the card and the lists name one tier`, () => {
     beforeAll(async () => {
-      if (game === 'poe2') { Data.useGameData('poe2'); useGameReader(POE2_READER) }
-      await Data.init('en')
+      if (game === 'poe2') await poe2()
+      else await Data.init('en')
     })
 
     it.each(ITEMS[game])('%s', (rel) => {
@@ -74,7 +78,7 @@ describe('poe1: a current copy keeps the tier the game gives it', () => {
 })
 
 describe('poe2: what a bone, a Bloodvial and a Forgemark list', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
+  beforeAll(poe2)
   const act = (id: string) => actionsFor('poe2').find(a => a.id === id)!
   const omen = (lord: string) => omensFor('poe2').filter(o => o.lord === lord)
 
