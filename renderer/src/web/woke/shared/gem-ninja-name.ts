@@ -7,6 +7,8 @@
 // "vaal <gem>" search from poe.ninja's rows (search/lookups/vaal-gem.ts).
 import type { BaseType } from '@/assets/data'
 
+export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
+
 // The imbued support's line, as the trade site words it: "Supported by Level
 // 1 Melee Splash". poe.ninja's variant is the support's name without
 // " Support" ("Melee Splash"): all 175 Covens variants match a trade line.
