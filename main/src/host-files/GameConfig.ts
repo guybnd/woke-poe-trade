@@ -68,7 +68,14 @@ export class GameConfig {
   async refresh () {
     // The game can attach while the first read is still going.
     await this.reading
-    if (!this._actualPath) return
+    if (!this._actualPath) {
+      // Not found or not readable at the start (the game's first run): look again.
+      const wanted = this._wantedPath
+      if (wanted == null) return
+      this._wantedPath = null
+      await this.readConfig(wanted)
+      return
+    }
     try {
       const contents = await fs.readFile(this._actualPath, { encoding: 'utf-8', flag: 'r' })
       this.useGameSettings(ini.parse(contents.trimStart()))
@@ -87,6 +94,7 @@ export class GameConfig {
   private useGameSettings (parsed: Record<string, Record<string, unknown> | undefined>) {
     const { binds, isExclusiveFullscreen } = readGameSettings(parsed)
     this.binds = binds
+    this._showModsKey = this.parseConfigHotkey(parsed['ACTION_KEYS']?.['show_advanced_item_descriptions'] as string | undefined)
     this.isExclusiveFullscreen = isExclusiveFullscreen
     // The page asks before the first read has finished, so it's told as well.
     this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'game-binds', data: binds } })
@@ -120,8 +128,6 @@ export class GameConfig {
       contents = contents.trimStart() // remove BOM
       const parsed = ini.parse(contents)
 
-      this._showModsKey = this.parseConfigHotkey(
-        parsed['ACTION_KEYS']?.['show_advanced_item_descriptions'])
       this.useGameSettings(parsed)
 
       this._actualPath = filePath
