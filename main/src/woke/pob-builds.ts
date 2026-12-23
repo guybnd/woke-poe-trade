@@ -8,6 +8,7 @@ import { parseBuild, summarize } from './pob-parse'
 import { findPobExe, pobSettingsPath, pointPobAtBuild } from './pob-launch'
 import { activeGame } from './game'
 import { writeAtomic } from './data-files'
+import { fetchText } from './fetch-text'
 import { pobFlavour, rootTagRe } from './pob-game'
 import type { PobDetails, PobSummary } from './pob-parse'
 
@@ -256,9 +257,9 @@ async function fetchCode (input: string): Promise<string> {
   if (SOLVED_EXILE_RE.test(text)) throw new Error(SOLVED_EXILE_HOW)
   const raw = buildLinkRaw(text)
   if (raw) {
-    const res = await fetch(raw, { headers: { 'User-Agent': 'woke-poe-trade' } })
+    const res = await fetchText(fetch, raw, { 'User-Agent': 'woke-poe-trade' })
     if (!res.ok) throw new Error(`Couldn't download the build (${res.status})`)
-    return await res.text()
+    return res.text
   }
   if (/^https?:\/\//i.test(normalizeLink(text))) throw new Error(`That site isn't one PoB imports from (${LINK_SITES[activeGame()]}); paste the code instead`)
   return text
