@@ -9,7 +9,7 @@
 //    servers, or the Steam install with GAME_DATA_SOURCE=steam). --repoe reads
 //    RePoE's copy instead (https://repoe-fork.github.io/poe2/, or a folder of
 //    its files with --repoe <dir>): a cross-check for launch day, when the
-//    community dat-schema may not read a changed table yet.
+//    our column layouts may not read a changed table yet.
 // 2. Reads the trade site's stat, item and exchange lists (api/trade2/data),
 //    or with --offline the saved ones (testing/fixtures/poe2-trade2). If the
 //    live lists fail it stops: the saved ones are the old game's.
@@ -385,7 +385,7 @@ async function main () {
   }
   const repoeDir = arg('--repoe')
   // --stats-only: stats.ndjson alone, from the game's stat descriptions (text
-  // files). For a patch day when the community dat-schema doesn't read a
+  // files). For a patch day when our column layouts don't read a
   // changed table yet (1.0: BaseItemTypes), so items can't be built, but the
   // trade site lists new stats: without this they read only by the trade
   // site's wording, never a negated one ("Lose #% of your maximum Mana when
