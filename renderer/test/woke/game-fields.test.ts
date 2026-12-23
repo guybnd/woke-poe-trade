@@ -7,6 +7,7 @@ import { POB_GAME_FIELDS, swapGameFields, swapPobGameFields } from '@/web/woke/p
 import { LOOT_GAME_FIELDS, freshLootFields, swapLootFilterGameFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
 import type { Game } from '@/web/woke/game-profile'
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = Record<string, any>
 const TOOLS: Array<{ name: string, wmType: string, fields: readonly string[], swap: (w: Any, game: Game) => boolean, all: (w: Any[], game: Game) => boolean, fresh: Any }> = [
   {

@@ -72,7 +72,6 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRef, watch } from 'vue'
 import { WButton, WSelect } from '../../ui'
 import { pobApi } from '../widget'
-import { slotLabel } from '../build-model'
 import { readAgo } from '../character'
 import type { LoadoutPick, PobBuildsWidget, PobDetails } from '../widget'
 import CharDiffRows from '../CharDiffRows.vue'
