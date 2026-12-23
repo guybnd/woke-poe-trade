@@ -1,0 +1,44 @@
+//! What your loot filter does with the checked item (FilterVerdictChip.vue):
+//! "Filter: ✓" in the title row. The app works it out after the check is drawn
+//! and hands it over; nothing here looks anything up.
+use gpui::{Context, EventEmitter, SharedString, Window, anchored, deferred, div, point, prelude::*, px};
+use woke_ui::theme::*;
+use woke_ui::widgets::tip;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark { Shown, Hidden, /// Hidden, though it's worth something.
+    Dear, /// Worth something and shown small, with no sound.
+    Small }
+#[derive(Debug, Clone, PartialEq)]
+pub struct Verdict { pub mark: Mark, pub title: SharedString, /// It has a rule to go to.
+    pub rule: bool }
+/// "Go to rule" was picked.
+pub struct GoToRule;
+
+#[derive(Default)]
+pub struct FilterChip { verdict: Option<Verdict>, open: bool }
+impl EventEmitter<GoToRule> for FilterChip {}
+impl FilterChip {
+    pub fn set(&mut self, v: Option<Verdict>, cx: &mut Context<Self>) { if self.verdict != v { self.verdict = v; self.open = false; cx.notify() } }
+}
+impl Render for FilterChip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(v) = self.verdict.clone() else { return div().into_any_element() };
+        let opens = cx.listener(|this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.open = !this.open; cx.stop_propagation(); cx.notify() });
+        let pill = div().flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded_full().whitespace_nowrap().num(XS);
+        let chip = if v.mark == Mark::Small {
+            pill.id("filter-chip").border_1().border_color(LINE_STRONG).text_color(WARN).bg(ca(0xe3b341, 0.12)).child(icon('\u{f422}', px(9.))).child("Small label in your filter").tooltip(tip(v.title.clone()))
+                .when(v.rule, |d| d.child(div().id("fix").flex().items_center().gap(px(3.)).px(px(6.)).rounded_full().bg(CHIP_ON).text_color(FG).cursor_pointer().hover(|s| s.bg(ACCENT).text_color(c(0))).child("Fix").child(icon('\u{f0d7}', px(9.))).tooltip(tip("Go to its rule, or change it here")).on_click(opens)))
+        } else {
+            let shown = v.mark == Mark::Shown;
+            pill.id("filter-chip").text_color(if v.mark == Mark::Dear { DOWN } else { DIM }).when(v.mark == Mark::Dear, |d| d.bg(ca(0xe0675a, 0.12))).child("Filter:").child(div().font_weight(gpui::FontWeight::BOLD).text_color(if shown { UP } else { DOWN }).child(if shown { "✓" } else { "✗" })).tooltip(tip(v.title.clone()))
+                .when(v.rule, |d| d.cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_ON)).on_click(opens))
+        };
+        // Its menu hangs from the chip's own corner.
+        let menu = self.open.then(|| div().absolute().left_0().bottom_0().child(deferred(anchored().offset(point(px(0.), px(2.))).snap_to_window_with_margin(px(8.)).child(
+            div().id("filter-menu").occlude().min_w(px(150.)).p(px(4.)).bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).body(MD).text_color(FG).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.open = false; cx.notify() }))
+                .child(div().id("go").flex().items_center().gap(px(9.)).h(px(28.)).px(px(8.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(icon('\u{f061}', XS).text_color(GOLD)).child("Go to rule")
+                    .on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.stop_propagation(); cx.notify(); cx.emit(GoToRule) }))))).with_priority(10)));
+        div().relative().flex_none().child(chip).children(menu).into_any_element()
+    }
+}

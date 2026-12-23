@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{Game, GameData};
-use woke_filter_ui::{Disk, Editor, Filter, Market, SIZE};
+use woke_filter_ui::nav::{Focus, Gear, Loot, Tab};
+use woke_filter_ui::{Disk, Editor, Filter, ItemCard, Market, SIZE};
 use woke_loot::Str;
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::clusters::NinjaLine;
@@ -62,7 +63,7 @@ fn shaken(m: &Market, poe2: bool) -> Market {
     Market { prices: Some(Arc::new(s)), book, ..m.clone() }
 }
 
-struct Stage(Option<Entity<Editor>>);
+struct Stage(Option<AnyView>);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x000000)).p(px(4.)).children(self.0.clone()) }
 }
@@ -70,7 +71,7 @@ impl Render for Stage {
 /// What a shot does before its picture.
 #[derive(Clone, Copy)]
 #[allow(dead_code)]
-enum Do { Go(Tab, Loot), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), OnGear(Gear), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
+enum Do { Go(Tab, Loot), OnGear(Gear), Click(f32, f32), Hover(f32, f32), Drag((f32, f32), (f32, f32)), Wheel(f32, f32, f32), Find(&'static str), Key(&'static str), Copy(&'static str), Right(f32, f32), Set(fn(&mut Config)), Ui(fn(&mut Editor, &mut Window, &mut Context<Editor>)), Shake, Sec(Kind, Cat), Item(Kind, &'static str) }
 use Do::*;
 /// (name, steps): each goes on from the one before it.
 type Shot = (&'static str, &'static [Do]);
@@ -204,6 +205,24 @@ const MORE2: &[Shot] = &[
     ("jewels-open", &[Sec(Kind::Jewels, Cat::Jewels2)]),
 ];
 
+/// The Alt+F card over items as the game copies them.
+const RARE1: &str = "Item Class: Body Armours\nRarity: Rare\nVaal Regalia\n--------\nEnergy Shield: 171\n--------\nRequirements:\nLevel: 68\nInt: 194\n--------\nSockets: B-B-B-B-B\n--------\nItem Level: 84\n--------\nUnidentified\n--------\nElder Item\n";
+const KNOWN1: &str = "Item Class: Boots\nRarity: Rare\nDoom Stride\nTwo-Toned Boots\n--------\nItem Level: 86\n--------\n{ Prefix Modifier \"Hellion's\" (Tier: 1) — Speed }\n35% increased Movement Speed\n{ Prefix Modifier \"Fecund\" (Tier: 1) — Life }\n+99(90-99) to maximum Life\n{ Suffix Modifier \"of the Magma\" (Tier: 3) — Elemental, Fire, Resistance }\n+34(31-35)% to Fire Resistance\n";
+const WHITE1: &str = "Item Class: Body Armours\nRarity: Normal\nPlate Vest\n--------\nArmour: 23\n--------\nSockets: R-R B\n--------\nItem Level: 74\n";
+const UNIQUE1: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nLeather Belt\n--------\nRequirements:\nLevel: 40\n--------\nItem Level: 80\n--------\n+40(25-40) to maximum Life (implicit)\n--------\n+55(40-55) to Strength\n";
+const FLASK1: &str = "Item Class: Utility Flasks\nRarity: Magic\nQuicksilver Flask\n--------\nQuality: +20% (augmented)\nLasts 7.20 (augmented) Seconds\n--------\nRequirements:\nLevel: 4\n--------\nItem Level: 85\n--------\nUnidentified\n";
+const CHAOS: &str = "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 5/20\n";
+const CARD1: &[Shot] = &[
+    ("altf-rare", &[Copy(RARE1), Hover(5., 700.)]), ("altf-drag", &[Drag((150., 195.), (260., 195.)), Hover(5., 700.)]),
+    ("altf-white", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-hide", &[Key("5"), Hover(5., 700.)]),
+    ("altf-known", &[Copy(KNOWN1), Hover(5., 700.)]), ("altf-try", &[Click(320., 112.), Hover(5., 700.)]),
+    ("altf-unique", &[Copy(UNIQUE1), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-flask", &[Copy(FLASK1), Hover(5., 700.)]),
+];
+const RARE2: &str = "Item Class: Body Armours\nRarity: Rare\nVile Robe\n--------\nEnergy Shield: 160\n--------\nRequirements:\nLevel: 65\nInt: 157\n--------\nItem Level: 81\n--------\nUnidentified\n";
+const WHITE2: &str = "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nArmour: 14\n--------\nItem Level: 30\n";
+const UNIQUE2: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\n+55(40-55) to Strength\n";
+const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)])];
+
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
     let to = |w: &mut Window, cx: &mut App, p, held| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: held, modifiers: Default::default() }), cx); };
@@ -224,7 +243,7 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
             to(w, cx, p, None); w.draw(cx).clear(cx);
             w.dispatch_event(PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Right, position: p, modifiers: Default::default(), click_count: 1, first_mouse: false }), cx);
         }
-        Go(..) | OnGear(_) | Find(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
+        Go(..) | OnGear(_) | Find(_) | Copy(_) | Set(_) | Ui(_) | Shake | Sec(..) | Item(..) => {}
     }
 }
 
@@ -250,18 +269,20 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for (poe2, own) in [(false, [GEAR1, MORE].concat()), (true, [GEAR2, MORE2].concat())] {
+            for (poe2, own) in [(false, ([GEAR1, MORE].concat(), CARD1)), (true, ([GEAR2, MORE2].concat(), CARD2))] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
                 let public = public.clone();
                 let disk = Disk::new(&kept, game);
-                let editor = win.update(cx, |_, w, cx| {
+                let read = data.clone();
+                let (editor, card) = win.update(cx, |_, w, cx| {
                     w.resize(full);
                     let filter = Filter::open(public, disk, game, data, market, cx);
+                    let card = cx.new(|cx| ItemCard::new(filter.clone(), None, cx));
                     let e = cx.new(|cx| Editor::new(filter, None, w, cx));
-                    stage.update(cx, |st, cx| { st.0 = Some(e.clone()); cx.notify() });
-                    e
+                    stage.update(cx, |st, cx| { st.0 = Some(e.clone().into()); cx.notify() });
+                    (e, card)
                 }).unwrap();
                 let settled = async |cx: &mut AsyncApp| for _ in 0..3000 {
                     let done = cx.update(|cx| { let f = editor.read(cx).filter().read(cx); if let Some(e) = &f.error { println!("{tag}: {e}") } f.error.is_some() || (f.built.is_some() && !f.building) });
@@ -270,7 +291,7 @@ fn main() {
                 };
                 settled(cx).await;
                 win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
-                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own).chain(OVER).chain(PRICES).filter(|s| s.0.contains(&only)) {
+                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own.0).chain(OVER).chain(PRICES).chain(own.1).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);
@@ -279,6 +300,12 @@ fn main() {
                                 OnGear(g) => editor.read(cx).nav().clone().update(cx, |n, cx| { n.pick_tab(Tab::Gear, cx); n.pick_gear(g, cx) }),
                                 Find(q) => editor.read(cx).nav().clone().update(cx, |n, cx| n.search(q.into(), cx)),
                                 Set(f) => editor.read(cx).filter().clone().update(cx, |x, cx| x.edit(cx, f)),
+                                Copy(t) => {
+                                    let parsed = read.as_ref().and_then(|d| woke_core::parse(d, t).ok()).map(Arc::new);
+                                    card.update(cx, |c, cx| c.show(t.into(), parsed, cx));
+                                    stage.update(cx, |st, cx| { st.0 = Some(card.clone().into()); cx.notify() });
+                                    w.focus(&card.focus_handle(cx), cx);
+                                }
                                 Ui(f) => editor.update(cx, |e, cx| f(e, w, cx)),
                                 Shake => editor.read(cx).filter().clone().update(cx, |x, cx| { let m = shaken(&x.market, poe2); x.set_market(m, cx) }),
                                 Sec(k, c) => editor.read(cx).nav().clone().update(cx, |n, cx| n.open(k, Focus::Section(c), cx)),

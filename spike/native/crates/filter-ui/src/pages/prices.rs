@@ -213,7 +213,7 @@ impl Prices {
     }
     fn top(&self, key: &str, it: &Item) -> Option<Stateful<Div>> {
         let (name, of) = it.top.as_ref()?;
-        let d = div().id(SharedString::from(format!("top-{key}"))).min_w_0().flex_shrink().truncate().num(XS).text_color(DIM);
+        let d = div().id(SharedString::from(format!("top-{key}"))).min_w_0().flex_shrink(1.).truncate().num(XS).text_color(DIM);
         Some(match of { Some(n) => d.child(format!("· average of {n} uniques")), None => d.child(format!("· {name}")).tooltip(name_tip(&self.p.filter, name.to_string(), "unique", None)) })
     }
     /// A tick box: all, some or none.

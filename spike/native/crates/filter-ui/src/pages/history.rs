@@ -148,7 +148,7 @@ impl History {
             let (filter, ts) = (self.p.filter.clone(), s["ts"].as_f64().unwrap_or_default());
             line().child(icon('\u{f1da}', SM).text_color(DIM)).child(div().flex_1().min_w_0().truncate().child(s["label"].as_str().unwrap_or_default().to_string()))
                 .child(div().id(("saved", i)).num(XS).text_color(FAINT).child(ago_phrase(Some(ts), now)).tooltip(tip(moment(ts))))
-                .child(ghost(("restore", i)).child("Go back to this").tooltip(tip("Put your changes back the way they were at this save")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.restore(ts, cx)))).into_any_element()
+                .child(ghost(("restore", i)).child("Go back to this").tooltip(tip("Put your changes back the way they were at this save")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.restore_save(ts, cx)))).into_any_element()
         }).collect();
         let title = |t: &'static str| div().px(px(10.)).pt(px(12.)).pb(px(4.)).child(group(t));
         div().flex().flex_col()

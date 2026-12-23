@@ -81,6 +81,10 @@ impl Editor {
     pub fn share(&self) -> &Entity<ShareBox> { &self.share }
     /// What opens the Alt+F card on an item's text, for the help page.
     pub fn show_samples(&mut self, by: Sample, cx: &mut Context<Self>) { self.tour.update(cx, |t, _| t.sample = Some(by)) }
+    /// The page that owns a rule, from the Alt+F card.
+    pub fn go_to(&mut self, rule: &crate::altf::Rule, row: Option<&woke_loot::rows::Row>, cx: &mut Context<Self>) {
+        if let Some(t) = crate::card::land(&self.p.filter, &self.p.nav, rule, row, cx) { self.say(t.into(), cx) }
+    }
     /// Closes what is open over the page. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }

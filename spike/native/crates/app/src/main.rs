@@ -13,6 +13,7 @@ mod overlay;
 mod paths;
 #[allow(dead_code)]
 mod platform;
+mod verdict;
 mod web;
 
 fn main() {

@@ -239,7 +239,7 @@ impl Filter {
         cx.notify();
     }
     /// Your changes to single rules as they were at an earlier save.
-    pub fn restore(&mut self, ts: f64, cx: &mut Context<Self>) {
+    pub fn restore_save(&mut self, ts: f64, cx: &mut Context<Self>) {
         let Some(s) = self.saves.iter().find(|s| s["ts"].as_f64() == Some(ts)).filter(|_| self.ready()) else { return };
         let part: Part = ["edits", "moves"].map(|k| (k.to_string(), s[k].clone())).into_iter().collect();
         let before = Arc::new(self.part.clone());

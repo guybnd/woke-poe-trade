@@ -55,9 +55,11 @@ fn day1(public: &Path) -> Vec<Price> {
     woke_loot::ranks::json::<Table>(&file).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
-pub fn open(game: Game, data: Option<Arc<GameData>>, market: ui::Market, window: &mut Window, cx: &mut App) -> Entity<Editor> {
-    let filter = Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, market, cx);
+pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
     cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
+}
+pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
+    Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
 /// nothing to load, so its buttons stay hidden. True once they're in PoE's.
@@ -99,7 +101,8 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
-            let editor = open(game, books, Default::default(), w, cx);
+            let filter = filter(game, books, cx);
+            let editor = editor(filter, w, cx);
             let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
             Alone { editor, _events: events }
         }));

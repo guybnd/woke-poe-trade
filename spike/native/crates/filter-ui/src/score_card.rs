@@ -6,9 +6,9 @@ use woke_loot::flask_weights as fw;
 use woke_loot::id_mods::Counted;
 use woke_loot::matcher::Facts;
 use woke_loot::style::Patch;
-use woke_loot::weight_settings::{self as ws, BaseMode, Channel, FlaskSet, FlaskSettings, Look, Mult, NEED_MAX, NEED_MIN, RANKS, Weights, Wk, Wk::*, from_pts, pts};
+use woke_loot::weight_settings::{self as ws, BaseMode, Channel, FlaskSet, FlaskSettings, Look, Mult, NEED_MAX, NEED_MIN, RANKS, Weights, Wk, Wk::*, from_pts, pts, with_line};
 use woke_loot::weights::score::{Corrupt, IdParts, Item, Scorer, copied, first_level, fit_points, id_rare, is_mark, label, look_key, points_text, row_in_game, terms, top_level};
-use woke_loot::weights::{BaseRow, base_rows, gear_classes, loud_at, step_of, with_line};
+use woke_loot::weights::{BaseRow, base_rows, gear_classes, loud_at, step_of};
 use woke_loot::{Ctx, Str};
 
 pub const SHORT: [&str; 5] = ["Hidden", "Small", "Normal", "Big", "Beam"];
@@ -48,6 +48,7 @@ pub struct Line { pub key: Option<Wk>, pub sign: char, pub label: String, pub gr
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part { pub name: &'static str, pub says: String }
 
+#[derive(Debug, Clone)]
 pub struct View {
     /// Its mods count, not only its base.
     pub id: bool,

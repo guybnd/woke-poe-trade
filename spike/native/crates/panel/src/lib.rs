@@ -55,6 +55,7 @@ pub use listings::Market;
 pub use prices::{Sources, is_retired};
 pub use travel::{SignIn, Web};
 pub use frame::WIDTH;
+pub mod filter_chip;
 
 actions!(overlay, [
     /// Esc: closes what is open on top first.
@@ -137,6 +138,8 @@ pub struct Panel {
     pub frame: Frame,
     unid: Option<unid::Picker>,
     tour: tour::Guide,
+    /// Your loot filter's word on the item, once the app has it.
+    pub filter_chip: Option<Entity<filter_chip::FilterChip>>,
 
     maps: maps::Maps,
     extras: chips::Extras,
@@ -149,7 +152,7 @@ impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
-            frame, unid: None, tour: Default::default(),
+            frame, unid: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),

@@ -9,7 +9,7 @@ mod gear_preview;
 mod gear_ranks;
 mod gear_rares;
 mod history;
-mod item_card;
+pub(crate) mod item_card;
 mod legend;
 mod levelling;
 mod own_rules;

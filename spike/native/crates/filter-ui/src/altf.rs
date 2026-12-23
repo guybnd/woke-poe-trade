@@ -73,6 +73,8 @@ pub struct Found {
     pub row: Option<Row>,
     /// The Loot tab's own card shows it.
     pub priced: bool,
+    /// A unique's row, with what else its base can be.
+    pub drops: Option<Row>,
 }
 
 /// "s0" to "s5": the step rules every Loot section shares.
@@ -192,6 +194,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         source: match m.rule { None => Source::None, Some(r) if r.kind == NET => Source::Net, Some(r) if r.kind == OWN => Source::Own, _ => Source::Woke },
         rule: rule.map(made), without: behind.map(|m| m.hidden()), layers: m.layers.iter().map(|r| made(r).place).collect(),
         maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, also, row: row.cloned(),
+        drops: f.rarity.as_ref().filter(|r| *r == "Unique").and_then(|_| row.filter(|r| r.pool.is_some()).or_else(|| row_of(b.game, &b.rows, f, &[]))).filter(|r| r.kind == "uniques" && r.pool.is_some()).cloned(),
     }
 }
 impl Found {
