@@ -1342,6 +1342,10 @@
    "renderer/src/web/woke/settings/",
    "renderer/src/web/woke/switchboard/hotkey-health.ts"
   ],
+  "timeless-seeds.spec.ts": [
+   "renderer/src/web/woke/megalo/",
+   "renderer/public/data/tree/timeless.json"
+  ],
   "toolkit.spec.ts": [
    "main/src/woke/essence-scan-vision.ts",
    "main/src/woke/market-store.ts",

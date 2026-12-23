@@ -37,7 +37,7 @@ test('PoE 2: Net worth hints at stash sync, and its Settings page turns it on', 
   await settings.getByTitle('Close').first().click()
 
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   const hint = overlay.page.locator('[data-poe2-sync-hint]')
   await expect(hint).toContainText('public stash tabs')
   await overlay.snap('poe2 net worth sync hint')
@@ -73,7 +73,7 @@ test('PoE 1: Net worth\'s Settings page has no PoE 2 stash sync row', async ({ o
   // Net worth's page shows its editor once there is a window: open it first.
   await settings.getByTitle('Close').first().click()
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
-  await overlay.page.getByRole('button', { name: /Net worth/ }).first().click()
+  await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Net worth/ }).first().click()
   // PoE 1's window: no PoE 2 hint.
   await expect(overlay.page.locator('[data-poe2-sync-hint]')).toHaveCount(0)
   await overlay.widget('menu').locator('.fa-cog').click()

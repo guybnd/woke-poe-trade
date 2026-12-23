@@ -1,0 +1,88 @@
+// PoE 2 listings name their properties "[Critical|Critical Hit] Chance", "[Block] chance"
+// and "[Pack|Pack Size]", not as PoE 1 does: the Crit, Block and Pack columns read "–" on
+// every row, and ticking one after a search hid every loaded listing. The listings are
+// real ones from trade2 (2026-12-23), trimmed.
+import fs from 'fs'
+import path from 'path'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import * as Data from '@/assets/data'
+import { FIXTURES, fixture, parseItem } from '../../helpers/game-data'
+
+vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
+vi.mock('@/web/Config', () => ({
+  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
+  poeWebApi: () => 'www.pathofexile.com',
+  pushHostConfig: () => {}
+}))
+
+/* eslint-disable import-x/first */
+import { useGameReader } from '@/parser/Parser'
+import { POE2_READER } from '@/parser/poe2/steps'
+import { createPresets } from '@/web/price-check/filters/create-presets'
+import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
+import { compareToSearched } from '@/web/woke/price-insight/local-filter'
+import { pickStatColumns, listingStatValue } from '@/web/woke/price-insight/stat-columns'
+import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
+/* eslint-enable import-x/first */
+
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const presetOf = (name: string) => {
+  const item = parseItem(fixture(name))
+  const all = createPresets(item, OPTS)
+  return { item, preset: all.presets.find(p => p.id === all.active)! }
+}
+const LISTINGS = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2/listings-properties.json'), 'utf8')) as Array<ListingItem & { typeLine: string }>
+const listing = (typeLine: string) => LISTINGS.find(l => l.typeLine.startsWith(typeLine))!
+
+describe('PoE 2 property columns on real listings', () => {
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
+  afterAll(async () => { Data.useGameData('poe1'); await Data.init('en'); useGameReader(null) })
+
+  // Every property row a listing in the fixture can answer.
+  for (const [file, id, from, value] of [
+    ['poe2/RareSpear.txt', 'item.crit', 'Ironwood Shortbow', 5],
+    ['poe2/RareSpear.txt', 'item.aps', 'Ironwood Shortbow', 1.25],
+    ['poe2/BowThreeAugments.txt', 'item.total_dps', 'Ironwood Shortbow', 87.5],
+    ['poe2/BowThreeAugments.txt', 'item.physical_dps', 'Ironwood Shortbow', 87.5],
+    ['poe2/RareGoldenTarge.txt', 'item.block', 'Steadfast Stratified Targe', 29],
+    ['poe2/RareGoldenTarge.txt', 'item.armour', 'Steadfast Stratified Targe', 96],
+    ['poe2/RareGoldenTarge.txt', 'item.evasion_rating', 'Steadfast Stratified Targe', 86],
+    ['poe2/RareMap.txt', 'item.map_pack_size', 'Waystone', 7],
+    ['poe2/RareWaystoneT15Corrupted.txt', 'item.map_item_rarity', 'Waystone', 39]
+  ] as const) {
+    it(`${id} reads the listing's number`, () => {
+      const { item, preset } = presetOf(file)
+      const row = preset.stats.find(f => !f.group && f.tradeId[0] === id) as StatFilter
+      expect(row, `${id} row`).toBeDefined()
+      const col = pickStatColumns([{ ...row, disabled: false }])[0]
+      expect(listingStatValue(listing(from), col, item.category)).toBe(value)
+    })
+  }
+
+  for (const [file, id, from] of [
+    ['poe2/RareSpear.txt', 'item.crit', 'Ironwood Shortbow'],
+    ['poe2/RareGoldenTarge.txt', 'item.block', 'Steadfast Stratified Targe']
+  ] as const) {
+    it(`${id} ticked after a search: a listing that fits stays, one that doesn't goes`, () => {
+      const { item, preset } = presetOf(file)
+      const sent = JSON.stringify(createTradeRequest(preset.filters, preset.stats))
+      const old = preset.stats.map(f => f.group ? f : { ...f, roll: f.roll && { ...f.roll } })
+      const row = preset.stats.find(f => !f.group && f.tradeId[0] === id) as StatFilter
+      row.disabled = false
+      const fits = (min: number) => {
+        row.roll!.min = min
+        const state = compareToSearched(sent, old, preset.filters, preset.stats)
+        if (state.kind !== 'narrowed') throw new Error(state.kind)
+        return state.fits(listing(from), item.category)
+      }
+      expect(fits(4)).toBe(true)
+      expect(fits(60)).toBe(false)
+    })
+  }
+
+  it('a waystone shows the Pack column on a default search', () => {
+    const { preset } = presetOf('poe2/RareMap.txt')
+    expect(pickStatColumns(preset.stats).find(c => c.label === 'Pack')?.yours).toBe(34)
+  })
+})

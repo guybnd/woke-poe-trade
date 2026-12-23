@@ -447,16 +447,17 @@ test('filter tiles change by scrolling or dragging', async ({ overlay, page }) =
   await expect(tile).toHaveAttribute('class', atRest!)
   await value.blur()
 
-  // Clicking anywhere else in the box, label or edge, steps it: item level, requirement, off, item level.
+  // Clicking anywhere else in the box, label or edge, switches it off and on, always item level.
   const kind = panel.locator('[data-level-chip]')
   await page.mouse.click(x, y)
-  await expect(kind).toHaveAttribute('data-level-kind', 'req')
-  await expect(tile).toHaveAttribute('class', atRest!)
-  await page.mouse.click(box.x + 3, box.y + box.height - 3)
-  await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
   await expect(tile).not.toHaveAttribute('class', atRest!)
-  await page.mouse.click(x, y)
   await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
+  await page.mouse.click(box.x + 3, box.y + box.height - 3)
+  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
+  // Its ⇄ swaps to the requirement, still on: the click isn't one on the box.
+  await tile.locator('.w-num-swap').click()
+  await expect(kind).toHaveAttribute('data-level-kind', 'req')
   await expect(tile).toHaveAttribute('class', atRest!)
 })
 

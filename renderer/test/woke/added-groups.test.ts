@@ -119,14 +119,14 @@ describe('Added mod groups', () => {
     }
   })
 
-  it('a stat the site stores the other way round weighs the other way', () => {
+  it('a stat the game stores the other way round still weighs as typed', () => {
     const filters = ring()
     const g = addGroup(filters, 'weight2')
     const speed = addedModFrom(index.find(e => e.ref === '#% increased Action Speed')!, 'explicit')
     speed.group = g.id; speed.weight = 3
     filters.addedMods = [speed]
     const w = createTradeRequest(filters, []).query.stats.find(s => s.type === 'weight2')!
-    expect(w.filters[0].value?.weight).toBe(-3)
+    expect(w.filters[0].value?.weight).toBe(3)
   })
 
   it('removing a group takes its mods; the first group stays', () => {

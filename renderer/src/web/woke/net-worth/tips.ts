@@ -7,6 +7,7 @@ import type { ItemMenuRef } from '../ui/tooltip/item-menu-logic'
 import type { ValuedLine } from './valuation'
 import { HOLD_MS, HOLD_RATIO, ONE_DAY_MIN, SPIKE_KEEP_DAYS, SPIKE_NEVER_RATIO, isUniqueFrame } from './valuation'
 import { DROP_RATE_CAP } from '../shared/card-cap'
+import { withoutKind } from '../shared/unique-mod-variant'
 import { formatTimeOfDay } from '../ui/format'
 
 type TipLine = Pick<ValuedLine, 'key' | 'name' | 'tipName' | 'variant' | 'frame'>
@@ -46,9 +47,9 @@ export function frameRarity (frame: number): ItemMenuRef['rarity'] {
 }
 
 // The name an item line shows, back to the game's: no gem level, map tier,
-// links or rare base.
+// links, rare base or a mod-priced unique's kind.
 export function plainItemName (label: string): string {
-  return label
+  return withoutKind(label)
     .replace(/ \d+\/\d+( corrupted)?$/, '')
     .replace(/ \(T\d+\)$/, '')
     .replace(/ [5-6]L$/, '')

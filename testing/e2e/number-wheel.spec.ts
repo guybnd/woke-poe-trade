@@ -6,7 +6,7 @@ import type { Locator, Page } from '@playwright/test'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, FIXTURES, tempDir, pressSearch } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -87,7 +87,7 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const panel = overlay.widget('price-check')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '1')
 
   // A number tile (item level, quality and the like).

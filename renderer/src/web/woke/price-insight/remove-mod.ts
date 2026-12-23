@@ -80,11 +80,15 @@ function sync (stats: FilterOrGroup[], item: ParsedItem, side: AffixSide) {
   }
 }
 
+// Whether each row was off before its mod was removed, to put back.
+const wasOff = new WeakMap<StatFilter, boolean>()
+
 export function removeMod (f: StatFilter, stats: FilterOrGroup[], item: ParsedItem) {
   const side = removableSide(f, item)
   if (!side || f.removedMod) return
   for (const row of rowsOfMod(f, stats)) {
     row.removedMod = true
+    wasOff.set(toRaw(row), row.disabled)
     row.disabled = true
   }
   sync(stats, item, side)
@@ -95,7 +99,7 @@ export function restoreMod (f: StatFilter, stats: FilterOrGroup[], item: ParsedI
   for (const row of rowsOfMod(f, stats)) {
     if (!row.removedMod) continue
     row.removedMod = undefined
-    row.disabled = false
+    row.disabled = wasOff.get(toRaw(row)) ?? false
   }
   const side = sideOf(f)
   if (side === 'prefix' || side === 'suffix') sync(stats, item, side)

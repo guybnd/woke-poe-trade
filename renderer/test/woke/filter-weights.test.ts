@@ -3,7 +3,7 @@
 // real filter, and leave other items to NeverSink.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
-import { matchItem } from '@/web/woke/loot-filter/match'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { WEIGHT_ROWS, WEIGHT_TYPE, MULT_STEPS, applyWeights, baseRanks, defaultWeights, filterBases, normalizeWeights, stepFor, weightOf, countedTerms, weightLook, weightLabel, gearRung, LOOK_KEYS, RANK_KEYS } from '@/web/woke/loot-filter/weights'
@@ -198,6 +198,7 @@ describe('rare weights', () => {
       const bases = filterBases(doc).filter(b => b.cls && BASE_FACTS[b.name])
       expect(bases.length).toBeGreaterThan(500)
       applyWeights(doc, w)
+      settleDoc(doc)
       const r = rng(17 + need * 100)
       for (let n = 0; n < 1500; n++) {
         const { it, facts } = randomRare(r, bases)
@@ -256,6 +257,7 @@ describe('rare weights', () => {
       const w = normalizeWeights({ ...raw, on: true, need: [0.5, 4, 32][round % 3], always: pins.filter(() => r() < 0.4) as never, loud: [[8, 32, 128], [16, 64, 256], [4, 90, 500]][round % 3], look: randomLook(r), ranks: randomRanks(r, filterBases(doc)) })
       const bases = filterBases(doc, w.ranks).filter(b => BASE_FACTS[b.name])
       const compiled = applyWeights(doc, w)!
+      settleDoc(doc)
       // Rows ranked above the score step split the step rules (×2 or more
       // each): the tab shows the rule count.
       const over = (['bg', 'text'] as const).some(ch => w.look[ch].indexOf('score') > 0)

@@ -2,7 +2,7 @@
 // by habit), and every mod on the map strip has an Any / Has / Not switch
 // that goes into the search.
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pressSearch, pressButton } from './harness'
 
 // The map kind's "not" filters (pseudo/maps.ts): Elder or Shaper, a conqueror, the Originator.
 const KIND_IDS = ['implicit.stat_1792283443', 'implicit.stat_2563183002', 'implicit.stat_2696470877']
@@ -64,7 +64,7 @@ test('map: no search until Search, then each mod searches as has or not', async 
   await expect(panel.getByText('Monster Pack Size')).toHaveCount(0)
   await overlay.snap('map mods has and not')
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   const stats = searches[0].query.stats
   const not = stats.find(g => g.type === 'not')!
@@ -117,7 +117,7 @@ test('map: every number is a chip filter, typed min goes into the search', async
   await overlay.snap('map chips all filters')
   expect(searches).toEqual([])
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   const and = searches[0].query.stats.find(g => g.type === 'and')!
   const byId = (id: string) => and.filters.find(f => f.id === id)
@@ -172,7 +172,7 @@ test('map: No Elder starts on; Exchange lists the bulk exchange entry, and back'
   expect(searches).toEqual([])
   expect(wants).toEqual([])
 
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   const not = searches[0].query.stats.find(g => g.type === 'not')!
   // Shaper and Elder each by option: with no option it matched nothing.
@@ -184,7 +184,7 @@ test('map: No Elder starts on; Exchange lists the bulk exchange entry, and back'
   // Off: the next search includes them.
   await anyKind.click()
   await expect(anyKind).toHaveAttribute('aria-pressed', 'true')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(2)
   const not2 = searches[1].query.stats.find(g => g.type === 'not')
   expect(not2?.filters.find(f => f.id === 'implicit.stat_1792283443')?.disabled ?? true).toBe(true)
@@ -274,7 +274,7 @@ test('map: Base map unticks every chip and mod, and brings them back', async ({ 
 
   // Plain map: the search carries no number and no mod.
   await base.click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   const groups = searches[0].query.stats
   // Nothing at all: no mod, no total, no mod count. The kind stays: it's what the map is.
@@ -300,7 +300,7 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
   const search = panel.getByRole('button', { name: 'Search', exact: true })
   const ORIGINATOR = 'implicit.stat_2696470877'
   const onIds = (q: Query) => q.query.stats.flatMap(g => g.disabled ? [] : g.filters.filter(f => !f.disabled).map(f => f.id))
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   // And the kinds it isn't (WOKEPOET-523): Elder or Shaper by 2 options, a conqueror's Citadel by 4.
   const CONQ = 'implicit.stat_2563183002'
@@ -308,7 +308,7 @@ test('map: Base map and the Bulk tab keep the map\'s influence', async ({ overla
 
   await panel.locator('[data-trade-presets]').getByText('Bulk', { exact: true }).click()
   const before = searches.length
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBeGreaterThan(before)
   expect(onIds(searches[searches.length - 1])).toContain(ORIGINATOR)
   expect(overlay.errors).toEqual([])
@@ -348,7 +348,7 @@ test('map: the farming goal picks which number chips start on', async ({ overlay
   await expect(goal('atlas')).toHaveAttribute('aria-checked', 'true')
   await expect(chip('Maps')).toHaveAttribute('aria-pressed', 'true')
   await expect(chip('Currency')).toHaveAttribute('aria-pressed', 'false')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBeGreaterThan(0)
   const and = searches[0].query.stats.find(g => g.type === 'and')!
   const byId = (id: string) => and.filters.find(f => f.id === id)
@@ -397,7 +397,7 @@ test('map: a farming goal shows its More X tiles off on a map without them', asy
   await goal('currency').click()
   await expect(extra('Currency')).toBeVisible()
   const search = panel.getByRole('button', { name: 'Search', exact: true })
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBe(1)
   const ids = (n: number) => searches[n].query.stats.flatMap(g => g.filters).filter(f => !f.disabled).map(f => f.id)
   expect(ids(0)).not.toContain('pseudo.pseudo_map_more_currency_drops')
@@ -406,7 +406,7 @@ test('map: a farming goal shows its More X tiles off on a map without them', asy
   await extra('Currency').click({ position: { x: 12, y: 8 } })
   await expect(extra('Currency')).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.locator('[data-map-prop-min="Currency"]')).toHaveValue('1')
-  await search.click()
+  await pressButton(search)
   await expect.poll(() => searches.length).toBe(2)
   const cur = searches[1].query.stats.flatMap(g => g.filters).find(f => f.id === 'pseudo.pseudo_map_more_currency_drops')
   expect(cur?.disabled).toBeFalsy()
@@ -433,7 +433,7 @@ test('map: Sentinels start Any; an Evocator searches any of the three, or this o
   await expect(anyOf).toBeChecked()
   await expect(evocator.locator('label', { has: overlay.page.locator('[data-map-any-of]') })).toHaveText('any Evocator')
   await evocator.locator('[data-state="has"]').click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   const groupWith = (q: Query, id: string) => q.query.stats.find(g => g.filters.some(f => f.id === id))
   const any = groupWith(searches[0], 'explicit.stat_260515856')!
@@ -445,7 +445,7 @@ test('map: Sentinels start Any; an Evocator searches any of the three, or this o
   await anyOf.click()
   await expect(anyOf).not.toBeChecked()
   await expect(evocator.locator('label', { has: overlay.page.locator('[data-map-any-of]') })).toHaveText('any Evocator')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(2)
   const exact = groupWith(searches[1], 'explicit.stat_260515856')!
   expect(exact.type).toBe('and')
@@ -476,12 +476,12 @@ test('map: the kind is one switch, the list holds only mods, and the numbers are
 
   const ORIGINATOR = 'implicit.stat_2696470877'
   const onIds = (q: Query) => q.query.stats.flatMap(g => g.disabled ? [] : g.filters.filter(f => !f.disabled).map(f => f.id))
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   expect(onIds(searches[0])).toContain(ORIGINATOR)
   // Any kind: no influence in the search.
   await panel.locator('[data-map-kind] [data-kind="any"]').click()
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(2)
   expect(onIds(searches[1]).filter(id => id.startsWith('implicit.'))).toEqual([])
   // The menu: Any Originator searches the Originator only, whatever else the map is.
@@ -493,7 +493,7 @@ test('map: the kind is one switch, the list holds only mods, and the numbers are
   await menu.locator('[data-kind-option="any-originator"]').click()
   await expect(menu).toHaveCount(0)
   await expect(kind).toHaveText('Any Originator')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(3)
   expect(onIds(searches[2]).filter(id => id.startsWith('implicit.'))).toEqual([ORIGINATOR])
   expect(overlay.errors).toEqual([])
@@ -524,7 +524,7 @@ test('map: the + tile adds a number this map hasn\'t got, with its own minimum',
   await box.fill('40')
   await box.press('Enter')
   await overlay.snap('map-added-number')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   const maps = searches[0].query.stats.flatMap(g => g.filters).find(f => f.id === 'pseudo.pseudo_map_more_map_drops')
   expect(maps).toMatchObject({ value: { min: 40 }, disabled: false })
@@ -628,7 +628,7 @@ test('map: rare-only mods sit in the one list, yellow and searchable, any Sentin
   for (const label of ['Threads', 'Maps', 'Div cards']) await panel.locator(`[data-map-extra] [data-map-prop="${label}"]`).click({ position: { x: 8, y: 6 } })
   await expect(panel.locator('[data-map-tile]')).toHaveCount(4)
   await overlay.snap('map-rare-only-mods')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   const stats = searches[0].query.stats
   // Has any buried Sentinel: a count group of its three kinds.
@@ -722,7 +722,7 @@ test('map: Exclude my bad mods searches the template\'s Not mods on every map', 
   await exclude.click()
   await expect(exclude).toHaveAttribute('aria-pressed', 'true')
   await overlay.snap('map-exclude-bad-mods-on')
-  await panel.getByRole('button', { name: 'Search', exact: true }).click()
+  await pressSearch(panel)
   await expect.poll(() => searches.length).toBe(1)
   const not = searches[0].query.stats.find(g => g.type === 'not')
   expect(not?.filters).toContainEqual(expect.objectContaining({ id: 'explicit.stat_2436559047', disabled: false }))

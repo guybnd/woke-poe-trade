@@ -151,7 +151,7 @@
           </button>
           <WSpark :values="w.history" :times="w.times" :marks="watchMarks" :levels="alertLevels(w)" />
           <WPrice :chaos="w.now" :divine="latest?.divine" :exalt="exaltFor(w.item.name)" :thin="thinTip(w.live)" />
-          <WDelta :value="w.change" title="Change since yesterday" class="text-right" />
+          <WDelta :value="w.change" title="Change over 24h" class="text-right" />
           <div v-if="alertKey === key(w.item)" :class="$style.editor" data-alert-editor>
             <span class="w-gold" title="Alert when the price is at or above">≥</span>
             <WField :model-value="alertShown(w.item, 'aboveDiv') ?? ''" type="number" placeholder="off" :suffix="alertUnitOf(w.item).trim()" style="width: 7rem;"
@@ -353,14 +353,13 @@ async function loadLatest () {
 let moversSeq = 0
 let watchSeq = 0
 
-async function loadMovers () {
-  const seq = ++moversSeq
-  const snap = latest.value
-  if (!snap) { movers.value = []; moversNote.value = ''; thenPrices.value = new Map(); divThenPrice.value = null; exThenPrice.value = null; return }
-  const from = snap.ts - PERIOD_MS[props.config.period]
+// Every price a period before the snapshot, and the divine's then: Movers and
+// the watchlist's change compare with the same prices.
+async function pricesBefore (snap: Snapshot, period: '6h' | '24h' | '7d'): Promise<{ then: PriceItem[], divThen: number | null }> {
+  const from = snap.ts - PERIOD_MS[period]
   let then: PriceItem[] = []
   let divThen: number | null = null
-  if (props.config.period === '7d') {
+  if (period === '7d') {
     const rows = await dailyRowsForDate(snap.league, utcDate(from))
     then = rows
     divThen = rows.find(r => r.divine)?.divine ?? null
@@ -368,16 +367,20 @@ async function loadMovers () {
     const prev = await snapshotAtOrBefore(snap.league, from)
     // With the app closed for a while the nearest snapshot can be days older
     // than the period; that isn't a 6h/24h move.
-    const fresh = prev && from - prev.ts <= PERIOD_MS[props.config.period] / 4
+    const fresh = prev && from - prev.ts <= PERIOD_MS[period] / 4
     then = fresh ? prev.items : []
     divThen = fresh ? prev.divine : null
   }
+  if (!then.length && period !== '6h') return trendBaseline(snap.items, period)
+  return { then, divThen }
+}
+
+async function loadMovers () {
+  const seq = ++moversSeq
+  const snap = latest.value
+  if (!snap) { movers.value = []; moversNote.value = ''; thenPrices.value = new Map(); divThenPrice.value = null; exThenPrice.value = null; return }
+  const { then, divThen } = await pricesBefore(snap, props.config.period)
   if (seq !== moversSeq) return
-  if (!then.length && props.config.period !== '6h') {
-    const trend = trendBaseline(snap.items, props.config.period)
-    then = trend.then
-    divThen = trend.divThen
-  }
   // PoE 2 (exalt set): the divine's move in exalts, its trade unit there,
   // unless the player reads in chaos (moves are in chaos then too).
   const exNow = exalt.value
@@ -414,34 +417,35 @@ async function loadWatchlist () {
   const snap = latest.value
   if (!snap || !state.value.watchlist.length) { watchSeq++; watchRows.value = []; return }
   const current = new Map(snap.items.map(i => [itemKey(i), i]))
-  const yesterday = utcDate(snap.ts - PERIOD_MS['24h'])
   const seq = ++watchSeq
-  // PoE 2: the line and change in exalts, from the Exalted Orb's own days.
+  // The line and change in the player's unit, an orb's own in the next one
+  // down (typedUnit); PoE 2's exalts from the Exalted Orb's own days.
   const exNow = exalt.value
-  const exByDay = exNow
-    ? new Map((await dailyHistory(snap.league, { type: 'Currency', name: 'Exalted Orb', variant: '' })).map(r => [r.date, r.chaos]))
-    : null
-  const inUnit = (chaos: number, date: string): number | null => {
-    if (!exByDay) return chaos
-    const ex = exByDay.get(date)
-    return ex ? chaos / ex : null
-  }
+  const { then, divThen } = await pricesBefore(snap, '24h')
+  const before = new Map(then.map(i => [itemKey(i), i.chaos]))
+  const exThen = exNow ? findExaltPrice(then) : null
+  const exByDay = new Map(exNow
+    ? (await dailyHistory(snap.league, { type: 'Currency', name: 'Exalted Orb', variant: '' })).map(r => [r.date, r.chaos])
+    : [])
   const rows = await Promise.all(state.value.watchlist.map(async item => {
     const history = (await dailyHistory(snap.league, item)).slice(-14)
     const live = current.get(itemKey(item))
     const nowPrice = live?.chaos ?? null
-    const ownUnit = !exByDay || item.name === 'Exalted Orb'
-    const nowUnit = nowPrice == null ? null : ownUnit ? nowPrice : nowPrice / exNow!
-    const prevRow = history.find(r => r.date === yesterday)
-    const prev = prevRow ? (ownUnit ? prevRow.chaos : inUnit(prevRow.chaos, prevRow.date)) : null
+    const now = typedUnit({ divine: snap.divine, exalt: exNow }, item.name)
+    // A past price in that same unit; null when the unit had no price then.
+    const inUnit = (chaos: number | undefined, divine: number | null | undefined, ex: number | null | undefined): number | null => {
+      const rate = now.label === 'div' ? divine : now.label === 'ex' ? ex : 1
+      return chaos != null && rate ? chaos / rate : null
+    }
+    const prev = inUnit(before.get(itemKey(item)), divThen, exThen)
     const shown = history.flatMap(r => {
-      const v = ownUnit ? r.chaos : inUnit(r.chaos, r.date)
+      const v = inUnit(r.chaos, r.divine, exByDay.get(r.date))
       return v != null ? [{ v, ts: r.ts }] : []
     })
     return {
       item,
       now: nowPrice,
-      change: (nowUnit != null && prev) ? nowUnit / prev - 1 : null,
+      change: (nowPrice != null && prev) ? nowPrice / now.chaos / prev - 1 : null,
       history: shown.map(r => r.v),
       times: shown.map(r => r.ts),
       live: live ? { gaps: live.gaps, vol: live.vol } : undefined
@@ -503,15 +507,13 @@ function alertCoin (w: { name: string }) {
   const u = alertUnitOf(w).trim()
   return u === 'c' ? 'chaos' : u === 'ex' ? 'exalted' : 'divine'
 }
-// Dashed lines on the row's price line at each alert, in the line's own unit
-// (chaos, or exalts in PoE 2 but for the Exalted Orb).
+// Dashed lines on the row's price line at each alert, in the line's own unit.
 function alertLevels (row: { item: WatchedItem }) {
   const w = row.item
   const d = latest.value?.divine
   if (!d || !hasAlert(w)) return []
-  const ex = exalt.value && w.name !== 'Exalted Orb' ? exalt.value : 1
   return alertSides(w).map(a => ({
-    value: (w[a.side] as number) * alertScale(w.name, d) / ex,
+    value: (w[a.side] as number) * alertScale(w.name, d) / alertU(w).chaos,
     title: `Alert ${a.side === 'aboveDiv' ? '≥' : '≤'} ${a.value}${alertUnitOf(w)}`
   }))
 }
@@ -556,7 +558,7 @@ watch([league, collector.revision], loadLatest, { immediate: true })
 watch(latest, (snap) => { if (snap) checkAlerts(snap) })
 watch([latest, () => props.config.period, () => state.value.minDiv, () => state.value.typeFilter, priceUnit, () => props.config.showThin, corrupted],
   () => { loadMovers().catch(() => {}) })
-watch([latest, () => state.value.watchlist.length], () => { loadWatchlist().catch(() => {}) })
+watch([latest, () => state.value.watchlist.length, priceUnit], () => { loadWatchlist().catch(() => {}) })
 
 function key (item: { type: string, name: string, variant: string }) {
   return itemKey(item)
