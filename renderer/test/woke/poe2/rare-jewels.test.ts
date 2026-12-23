@@ -175,7 +175,7 @@ describe('Rare jewels tab, PoE 2: desecrated and instilled mods', () => {
     const sapphire = jewels.find(m => m.gen === 'suffix' && m.kinds.join() === 'Sapphire')!
     expect(noJewelFits([ruby, sapphire], POOLS.poe2.jewels)).toBe(false)
     // Time-Lost jewels have no Diamond: only a search that needs both finds none.
-    const [a, b] = ['Time-Lost_Ruby', 'Time-Lost_Sapphire'].map(k => timeLost.find(m => m.kinds.join() === k)!)
+    const [a, b] = ['Time-Lost_Ruby', 'Time-Lost_Sapphire'].map(k => ({ ...timeLost.find(m => m.kinds.join() === k)!, must: false }))
     expect(noJewelFits(mustMatch([a, b], 'count', 2), POOLS.poe2.alt)).toBe(true)
     expect(noJewelFits(mustMatch([a, b], 'count', 1), POOLS.poe2.alt)).toBe(false)
     expect(noJewelFits(mustMatch([a, b], 'weight', 2), POOLS.poe2.alt)).toBe(false)

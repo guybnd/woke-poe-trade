@@ -13,6 +13,7 @@ import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { parseBuild, parseItemText } from '../../../../main/src/woke/pob-parse'
 import { pobItemText } from '@/web/woke/pob-builds/item-text'
+import type { StatFilter } from '@/web/price-check/filters/interfaces'
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
 vi.mock('@/web/Config', () => ({
   AppConfig: () => ({ apiLatencySeconds: 2, accountName: '', widgets: [], woke: { off: [] } }),
@@ -98,7 +99,7 @@ const rowOf = (text: string, id: string) => {
   usePoe2PriceRows(POE2_PRICE_ROWS)
   const { presets, active } = createPresets(parseItem(text), OPTS)
   usePoe2PriceRows(null)
-  return presets.find(p => p.id === active)!.stats.find(f => 'tradeId' in f && f.tradeId[0] === id)
+  return presets.find(p => p.id === active)!.stats.find(f => 'tradeId' in f && f.tradeId[0] === id) as StatFilter | undefined
 }
 it("a build shield's Runic Ward is in its price check, as on the copied one", () => {
   const item = parseItemText(`Rarity: RARE
