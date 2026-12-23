@@ -31,14 +31,31 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const CACHE = path.join(REPO, '.game-data-cache')
 export const cacheDir = (game, version) => path.join(CACHE, game, version)
 
+const TRIES = 4
+
+/** The CDN closes a connection now and then, halfway through a bundle too: ask again, a little later each time. */
+async function download (url, what) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(300_000) })
+      if (res.ok) return new Uint8Array(await res.arrayBuffer())
+      // An answer about the file itself (404: not in this patch) stays the same.
+      const isFinal = res.status < 500 && res.status !== 429
+      throw Object.assign(new Error(`${what}: HTTP ${res.status}`), { isFinal })
+    } catch (e) {
+      if (e.isFinal || attempt === TRIES) throw e
+      console.warn(`${what}: ${e.cause?.message ?? e.message}, trying again`)
+      await new Promise(resolve => setTimeout(resolve, attempt * 2000))
+    }
+  }
+}
+
 /** Fetches a patch's bundles from the CDN, each once: kept in `dir`. */
 function cdnBundles (version, dir) {
   return async (name) => {
     const file = path.join(dir, name.replaceAll('/', '@'))
     try { return new Uint8Array(await fs.readFile(file)) } catch {}
-    const res = await fetch(cdnUrl(version, name), { signal: AbortSignal.timeout(300_000) })
-    if (!res.ok) throw new Error(`patch ${version}: ${name}: HTTP ${res.status}`)
-    const bytes = new Uint8Array(await res.arrayBuffer())
+    const bytes = await download(cdnUrl(version, name), `patch ${version}: ${name}`)
     await fs.mkdir(dir, { recursive: true })
     // Written aside, then renamed: a run stopped mid-write leaves no half bundle in the cache.
     const part = `${file}.${process.pid}.part`
