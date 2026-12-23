@@ -447,17 +447,19 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let high = jack.replace("140(120", "149(120").replace("+62(", "+69(").replace("+11(", "+12(").replace("45(", "49(");
     let fireball = FIREBALL.to_string();
     let ring = one.item("rare-ring");
+    // Short enough for the Flip tab to be in the picture.
+    let two_res = "Item Class: Rings\nRarity: Rare\nWoe Loop\nIron Ring\n--------\nItem Level: 84\n--------\n{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+38(36-41)% to Fire Resistance\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance\n".to_string();
     let chips: Vec<Whole> = vec![
         ("chips-drops", false, one.item("card-the-doctor"), Site::Empty, &[]), ("chips-deck", false, one.item("currency-stacked-deck"), Site::Empty, &[]),
         ("chips-imbue", false, FIREBALL.into(), Site::Empty, &["hover=imbue"]),
         ("chips-viscera", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &[]), ("chips-viscera-tier", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &["tier=0"]),
         ("chips-ultimatum", false, one.item("ultimatum-cards"), Site::Empty, &[]), ("chips-ultimatum-currency", false, one.item("ultimatum-currency"), Site::Empty, &[]),
         ("chips-temple", false, one.item("chronicle-atzoatl"), Site::Empty, &[]), ("chips-temple-mine", false, one.item("chronicle-atzoatl"), Site::Empty, &["temple"]),
-        ("chips-swap", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "element=Fire"]),
-        ("chips-swap-flip", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "flip-all"]), ("chips-swap-unchecked", false, ring.clone(), Site::Offers, &["click=to Fire Resistance", "flip"]),
-        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["click=to Fire Resistance", "menu=to Fire Resistance"]),
+        ("chips-swap", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "element=Fire"]),
+        ("chips-swap-flip", false, two_res.clone(), Site::Offers, &["split=total Elemental Resistance", "flip-all"]), ("chips-swap-unchecked", false, two_res, Site::Offers, &["split=total Elemental Resistance", "flip"]),
+        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["split=total Elemental Resistance", "menu=to Fire Resistance"]),
         ("chips-poe2-swap", true, two.item("../poe2/RareStaffSanctified"), Site::Offers, &["click=increased Fire Damage", "swap=Fire"]),
-        ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=6-link"]),
+        ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=5-link"]),
         ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),
         ("chips-base", false, one.item("normal-glorious-plate"), Site::Empty, &[]),
         ("chips-gem", false, fireball.clone(), Site::Empty, &["gem=21/20c"]), ("chips-gem-vaal", false, fireball.clone(), Site::Empty, &["hover=vaal"]),
