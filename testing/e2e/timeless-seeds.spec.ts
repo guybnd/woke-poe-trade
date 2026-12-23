@@ -109,6 +109,12 @@ test('PoE 1: the Timeless tab lists the best seeds for your jewel and socket, an
   await expect(tab.locator('[data-qa="timeless-key"]')).not.toHaveText(first)
   expect((await win.boundingBox())!.height).toBe(before)
 
+  // The list of stats goes away with a click elsewhere, and a click on the box brings it back.
+  await add.click()
+  await expect(tab.locator('[data-qa="timeless-options"]')).toBeVisible()
+  await tab.locator('[data-qa="timeless-weight"]').nth(1).click()
+  await expect(tab.locator('[data-qa="timeless-options"]')).toHaveCount(0)
+
   // A lock keeps only seeds that have the stat; a number changes the order.
   await tab.locator('[data-qa="timeless-must"]').nth(1).click()
   await expect(tab.locator('[data-qa="timeless-must"]').nth(1)).toHaveAttribute('aria-checked', 'true')
@@ -151,6 +157,28 @@ test('PoE 1: an Abyss jewel, no build: every passive its seed reaches counts', a
   await expect(tab.locator('[data-qa="timeless-seed"]')).toHaveCount(30, SLOW)
   await expect(tab.locator('[data-qa="timeless-mine"]')).toHaveCount(0)
   await overlay.snap('timeless seeds abyss')
+})
+
+test('PoE 1: picks still save after Settings replaced the whole config', async ({ overlay }) => {
+  await overlay.page.setViewportSize({ width: 1920, height: 1080 })
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-megalo', wmWants: 'show', tab: 'timeless' }] })
+  const jewel = windowOf(overlay).locator('[data-qa="timeless-jewel"]')
+  await jewel.selectOption('templar', SLOW)
+  const saved = async () => {
+    overlay.app.clearReceived()
+    await overlay.page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    return (await overlay.app.waitForReceived('CLIENT->MAIN::save-config')).contents as string
+  }
+  const chosen = (text: string) => JSON.parse(text).widgets.filter((w: { wmType: string, tab: string }) => w.wmType === 'woke-megalo' && w.tab === 'timeless').map((w: { timeless: { jewel: string } }) => w.timeless.jewel)
+  const first = await saved()
+  expect(chosen(first)).toEqual(['templar'])
+  // Another page's save: the same settings, taken in as a new config.
+  overlay.app.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: `${first} ` } } as never)
+  await overlay.page.waitForTimeout(500)
+  await expect(jewel).toHaveValue('templar', SLOW)
+  await jewel.selectOption('vaal')
+  await expect(jewel).toHaveValue('vaal')
+  expect(chosen(await saved())).toEqual(['vaal'])
 })
 
 test('PoE 2: the Jewel searcher has no Timeless tab, even when PoE 1 left it open', async ({ overlay }) => {

@@ -47,6 +47,9 @@ describe('Jewel searcher palette card', () => {
       expect(megaloLookupFor(false)(q, ctx)[0].actions[0]).toEqual({ label: 'Open the searcher', open: { tool: 'woke-megalo', id: 'timeless' } })
       expect(megaloLookupFor(true)(q, ctx)).toEqual([])
     }
+    // The whole searcher keeps its own words.
+    for (const q of ['jewel', 'jewel searcher']) expect(megaloLookupFor(false)(q, ctx).map(c => c.id)).toEqual(['megalo-searcher'])
+    expect(megaloLookupFor(false)('finder', ctx)).toEqual([])
   })
 
   it('nothing with the tool off', () => {

@@ -11,7 +11,8 @@ export function megaloLookupFor (poe2: boolean): Lookup {
     const q = query.trim()
     if (q.length < 4 || !ctx.tools.has(MEGALO_TYPE)) return []
     const pale = poe2 && (matchRank(PALE, q) >= 0 || matchRank('Pale Sovereign finder', q) >= 0 || matchRank('Affinity search', q) >= 0)
-    if (!poe2 && ['Timeless jewel seed finder', 'Timeless seeds', 'Seed finder'].some(n => matchRank(n, q) >= 0)) {
+    // Only by its own words: "jewel" is the whole searcher's.
+    if (!poe2 && /\b(timel\w*|seeds?)\b/i.test(q) && ['Timeless jewel seed finder', 'Timeless seeds', 'Seed finder'].some(n => matchRank(n, q) >= 0)) {
       return [{
         id: 'jewel-searcher-timeless',
         group: 'Megalomaniac',

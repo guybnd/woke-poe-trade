@@ -94,15 +94,16 @@ describe('ranking the seeds', () => {
     expect(r.seeds[0].hits.filter(h => h.want === 1)).toHaveLength(3)
     expect(r.mine!.seed).toMatchObject({ seed: 15191, score: 100 })
     // Seeds that score the same share a rank.
-    expect(r.seeds.slice(0, r.mine!.rank - 1).every(s => s.score > 100)).toBe(true)
-    expect(r.seeds[r.mine!.rank - 1].score).toBe(100)
+    expect(r.seeds.slice(0, r.mine!.rank! - 1).every(s => s.score > 100)).toBe(true)
+    expect(r.seeds[r.mine!.rank! - 1].score).toBe(100)
   })
 
-  it('a must leaves out seeds without the stat, yours too', async () => {
+  it('a must leaves out seeds without the stat; yours keeps its own score, unranked', async () => {
     const r = rank('karui', (await found)!, [{ weight: 100, must: true }, { weight: 50 }], 15191)
     expect(r.seeds.length).toBeGreaterThan(0)
     expect(r.seeds.every(s => s.hits.some(h => h.want === 0))).toBe(true)
-    expect(r.mine).toBeNull()
+    expect(r.mine).toMatchObject({ rank: null, seed: { seed: 15191, score: 100 } })
+    expect(r.mine!.seed.hits).toHaveLength(2)
   })
 
   it('counts a low roll for less', async () => {

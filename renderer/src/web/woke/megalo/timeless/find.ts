@@ -40,8 +40,8 @@ export interface Seed { seed: number, score: number, hits: Hit[] }
 export interface Ranked {
   // Every seed that gives something and has every must, best first.
   seeds: Seed[]
-  // Where one seed stands (1 is best), or null when it isn't among them.
-  mine: { rank: number, seed: Seed } | null
+  // One seed, whether or not it's among them. `rank` (1 is best) is null when it isn't.
+  mine: { rank: number | null, seed: Seed } | null
 }
 
 export function keyOf (t: Timeless, row: TimelessRow): string {
@@ -160,14 +160,19 @@ export async function scan (t: Timeless, ask: ScanAsk, alive: () => boolean = ()
 export function rank (jewel: JewelId, found: Scan, wants: ReadonlyArray<Pick<Want, 'weight' | 'must'>>, mine?: number | null): Ranked {
   const { min, step } = JEWELS[jewel]
   const seeds: Seed[] = []
+  const seedAt = (at: number, hits: Hit[]): Seed => {
+    const score = hits.reduce((n, h) => n + (wants[h.want]?.weight ?? 0) * h.part, 0)
+    return { seed: min + at * step, score: Math.round(score * 10) / 10, hits }
+  }
   for (const [at, hits] of found) {
     if (wants.some((w, i) => w.must && !hits.some(h => h.want === i))) continue
-    const score = hits.reduce((n, h) => n + (wants[h.want]?.weight ?? 0) * h.part, 0)
-    seeds.push({ seed: min + at * step, score: Math.round(score * 10) / 10, hits })
+    seeds.push(seedAt(at, hits))
   }
   // Ties: more passives first, then the lower seed, so the order never jumps.
   seeds.sort((a, b) => b.score - a.score || b.hits.length - a.hits.length || a.seed - b.seed)
-  const own = mine == null ? undefined : seeds.find(s => s.seed === mine)
+  if (mine == null) return { seeds, mine: null }
+  const at = (mine - min) / step
+  const own = seeds.find(s => s.seed === mine) ?? seedAt(at, found.get(at) ?? [])
   // Seeds that score the same share a rank.
-  return { seeds, mine: own ? { rank: seeds.findIndex(s => s.score === own.score) + 1, seed: own } : null }
+  return { seeds, mine: { rank: seeds.includes(own) ? seeds.findIndex(s => s.score === own.score) + 1 : null, seed: own } }
 }

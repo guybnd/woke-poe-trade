@@ -13,7 +13,7 @@
         <!-- The ring, and what the seed under the mouse gives each passive -->
         <div :class="$style.side">
           <RingView :nodes="tree!" :socket="socket" :taken="taken" :centre="view" :reach="view.reach" :ring="spreads ? null : RING" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
-          <div :class="$style.key" :style="{ minHeight: `${keyRows * 1.45}em` }" data-qa="timeless-key">
+          <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.5}em` }" data-qa="timeless-key">
             <div v-if="!wants.length" :class="$style.dim">Pick the stats you want to see which seeds give them.</div>
             <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><i :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
           </div>
@@ -35,9 +35,9 @@
               @keydown.stop @change="setWeight(i, $event)">
             <button type="button" :class="$style.drop" :aria-label="`Remove ${plain(w.key)}`" title="Remove" data-qa="timeless-remove" @click="state.wants = { ...state.wants, [jewel]: wants.filter((_, n) => n !== i) }"><i class="fas fa-times" aria-hidden="true" /></button>
           </div>
-          <div v-if="wants.length < COLOURS.length" :class="$style.add">
-            <WSearchField v-model="query" things="stats" placeholder="Add a stat: double damage, life, strength…" data-qa="timeless-add" @focusin="adding = true" @keydown="onAddKey" />
-            <div v-if="adding || query" :class="$style.options" class="w-scroll" data-qa="timeless-options">
+          <div v-if="wants.length < COLOURS.length" ref="addBox" :class="$style.add" @focusout="onAddLeave">
+            <WSearchField v-model="query" things="stats" placeholder="Add a stat: double damage, life, strength…" data-qa="timeless-add" @focusin="adding = true" @click="adding = true" @keydown="onAddKey" />
+            <div v-if="adding" tabindex="-1" :class="$style.options" class="w-scroll" data-qa="timeless-options">
               <button v-for="(o, n) in matches" :key="o.key" type="button" :class="$style.option" :data-first="n === 0 && query.trim() !== '' || undefined" data-qa="timeless-option" @click="add(o)">
                 <span>{{ o.lines.join(', ') }}</span><span v-if="o.name" :class="$style.dim">{{ o.name }}</span>
               </button>
@@ -72,16 +72,16 @@
                   <td :class="$style.right">
                     <button type="button" :class="$style.price" :title="priceTitle(s.seed)" data-qa="timeless-price" @click="open([s.seed])">
                       <template v-if="priceOf(s.seed)?.state === 'listed'"><WPrice v-if="chaosOf(priceOf(s.seed) as Listed) != null" :chaos="chaosOf(priceOf(s.seed) as Listed)" :divine="divine" /><template v-else>{{ rawPrice(priceOf(s.seed) as Listed) }}</template></template>
-                      <span v-else :class="$style.dim">{{ PRICE_WORD[priceOf(s.seed)?.state ?? 'ask'] }}</span>
+                      <span v-else :class="$style.dim">{{ priceWord(priceOf(s.seed)) }}</span>
                     </button>
                   </td>
                 </tr>
               </tbody>
-              <tfoot v-if="worn">
+              <tfoot v-if="worn && ranked.mine">
                 <tr :class="[$style.mine, { [$style.on]: current?.seed === worn }]" tabindex="0" data-qa="timeless-mine" @mouseenter="hovered = worn" @focus="hovered = worn">
                   <td :class="$style.seed">{{ worn }}</td>
-                  <td :class="$style.n">{{ ranked.mine?.seed.score ?? 0 }}</td>
-                  <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="ranked.mine ? count(ranked.mine.seed, i) : 0" /></td>
+                  <td :class="$style.n">{{ ranked.mine!.seed.score }}</td>
+                  <td v-for="(w, i) in wants" :key="w.key" :style="{ '--c': COLOURS[i] }"><SeedDots :count="count(ranked.mine!.seed, i)" /></td>
                   <td :class="[$style.right, $style.dim]">yours</td>
                 </tr>
               </tfoot>
@@ -305,30 +305,33 @@ function add (o: StatOption) {
   adding.value = false
 }
 function onAddKey (e: KeyboardEvent) {
-  e.stopPropagation()
-  if (e.key === 'Enter' && query.value.trim() && matches.value.length) add(matches.value[0])
-  if (e.key === 'Escape') adding.value = false
+  if (e.key !== 'Enter') { adding.value = true; return }
+  if (query.value.trim() && matches.value.length) add(matches.value[0])
 }
+const addBox = shallowRef<HTMLElement | null>(null)
+function onAddLeave (e: FocusEvent) { if (!addBox.value?.contains(e.relatedTarget as Node | null)) adding.value = false }
 
 // ---- the seeds ----
 // Going through them takes a second or two, only again when the jewel, the
 // socket or the stats change. A new number only sorts them again.
-const found = shallowRef<{ jewel: JewelId, keys: string[], scan: Scan } | null>(null)
+const found = shallowRef<{ asked: string, engine: Timeless, jewel: JewelId, keys: string[], scan: Scan } | null>(null)
 const busy = shallowRef(false)
 const question = computed(() => JSON.stringify([jewel.value, socket.value, wants.value.map(w => w.key), scope.value]))
 let asked = 0
-watch([question, engine, () => props.shown], async ([q, e, shown], old) => {
-  if (!shown || !e || (old && q === old[0] && e === old[1] && found.value)) return
+watch([question, engine, () => props.shown], async ([q, e, shown]) => {
+  // Hidden: a scan under way stops, and starts again when the window's back.
   const id = ++asked
+  if (!shown || !e) return
+  if (found.value?.asked === q && found.value.engine === e) { busy.value = false; return }
   const [j, at, keys, nodes] = JSON.parse(q) as [JewelId, number, string[], number[]]
   // The old list stays, dimmed, only while it's the same jewel and stats.
   if (found.value?.jewel !== j || found.value.keys.join() !== keys.join()) found.value = null
   if (!keys.length || !nodes.length) { found.value = null; busy.value = false; return }
   busy.value = true
-  const got = await scan(e, { jewel: j, socket: at, nodes, keys }, () => id === asked && props.shown)
+  const got = await scan(e, { jewel: j, socket: at, nodes, keys }, () => id === asked)
   if (id !== asked) return
   busy.value = false
-  if (got) { found.value = { jewel: j, keys, scan: got }; shownRows.value = ROWS; hovered.value = null }
+  if (got) { found.value = { asked: q, engine: e, jewel: j, keys, scan: got }; shownRows.value = ROWS; hovered.value = null }
 }, { immediate: true })
 onBeforeUnmount(() => { asked++ })
 
@@ -342,7 +345,7 @@ function count (s: Seed, want: number): number { return s.hits.filter(h => h.wan
 const standing = computed(() => {
   const total = `${ranked.value.seeds.length.toLocaleString('en-US')} seeds`
   if (!worn.value) return `${total} give at least one`
-  return ranked.value.mine ? `Your ${worn.value} is ${nth(ranked.value.mine.rank)} of ${total}` : `Your ${worn.value} isn't one of these ${total}`
+  return ranked.value.mine?.rank ? `Your ${worn.value} is ${nth(ranked.value.mine.rank)} of ${total}` : `Your ${worn.value} isn't one of these ${total}`
 })
 function nth (n: number): string {
   const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
@@ -353,19 +356,22 @@ function nth (n: number): string {
 const hovered = shallowRef<number | null>(null)
 const current = computed<Seed | null>(() => {
   if (hovered.value === worn.value && ranked.value.mine) return ranked.value.mine.seed
-  return rows.value.find(s => s.seed === hovered.value) ?? (hovered.value != null && hovered.value === worn.value ? { seed: worn.value, score: 0, hits: [] } : rows.value[0] ?? null)
+  return rows.value.find(s => s.seed === hovered.value) ?? rows.value[0] ?? null
 })
 const circles = computed(() => (current.value?.hits ?? []).map(h => ({ node: h.node, colour: COLOURS[h.want] })))
 const key = computed(() => [...(current.value?.hits ?? [])].sort((a, b) => a.want - b.want).map(h => ({
   id: `${h.node}|${h.want}`, colour: COLOURS[h.want], name: tree.value?.get(h.node)?.name ?? '', text: h.lines.join(', ')
 })))
-// The longest list any seed shown has, so moving over them never moves the window.
-const keyRows = computed(() => Math.min(12, 2 * Math.max(1, ...rows.value.map(s => s.hits.length))))
+// Every seed whose passives can be looked at: the rows and yours.
+const lookable = computed(() => ranked.value.mine ? [...rows.value, ranked.value.mine.seed] : rows.value)
+// Room for the longest list any of them has, and past that it scrolls, so
+// moving over them never moves anything.
+const keyRows = computed(() => Math.min(14, 2 * Math.max(1, ...lookable.value.map(s => s.hits.length))))
 // What the picture shows: the ring, or everything the seeds listed reach.
 const view = computed(() => {
   const at = tree.value!.get(socket.value) ?? { x: 0, y: 0 }
   if (!spreads.value) return { x: at.x, y: at.y, reach: RING }
-  const all = [at, ...rows.value.flatMap(s => s.hits.flatMap(h => tree.value!.get(h.node) ?? []))]
+  const all = [at, ...lookable.value.flatMap(s => s.hits.flatMap(h => tree.value!.get(h.node) ?? []))]
   const [x0, x1] = [Math.min(...all.map(n => n.x)), Math.max(...all.map(n => n.x))]
   const [y0, y1] = [Math.min(...all.map(n => n.y)), Math.max(...all.map(n => n.y))]
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, reach: Math.max(RING, (x1 - x0) / 2, (y1 - y0) / 2) }
@@ -378,6 +384,13 @@ function passiveTip (n: TreeNode): ModLine | null {
   const hit = seed != null && (reached.value ?? inRing.value).has(n.id) ? engine.value?.result(jewel.value, n.id, seed) : null
   const adds = hit?.adds.flatMap(rolledLines) ?? []
   const notes = [taken.value.has(n.id) && 'Your build takes it']
+  // The conqueror sets the keystones in a ring, whatever the seed.
+  if (n.kind === 'key' && !spreads.value && inRing.value.has(n.id)) {
+    const k = lords.value.find(l => l.id === conqueror.value)?.keystone
+    return k
+      ? { head: `${n.name} becomes ${k.name}`, text: k.stats, notes }
+      : { head: n.name, text: n.stats, notes: ["Becomes the conqueror's keystone", ...notes] }
+  }
   if (!hit) return { head: n.name, text: n.stats.length ? n.stats : n.name, notes }
   return hit.skill
     ? { head: `${n.name} becomes ${hit.skill.row.name ?? 'another passive'}`, text: [...rolledLines(hit.skill), ...adds], notes: [`With seed ${seed}`, ...notes] }
@@ -391,15 +404,21 @@ const priceScope = computed<PriceScope>(() => ({ league: leagues.selectedId.valu
 const perSearch = computed(() => seedsPerSearch(lordIds.value))
 const batch = computed(() => rows.value.slice(0, perSearch.value).map(s => s.seed))
 function priceOf (seed: number): SeedPrice | undefined { return seedPrice(priceScope.value, seed) }
-const toPrice = computed(() => rows.value.map(s => s.seed).filter(s => { const p = priceOf(s); return !p || p.state === 'error' }).slice(0, perSearch.value))
+// Then those the last search only found to be dearer than what it read.
+const toPrice = computed(() => {
+  const by = (states: Array<SeedPrice['state'] | undefined>) => rows.value.map(s => s.seed).filter(s => states.includes(priceOf(s)?.state)).slice(0, perSearch.value)
+  const first = by([undefined, 'error'])
+  return first.length ? first : by(['dear'])
+})
 const pricing = computed(() => rows.value.some(s => priceOf(s.seed)?.state === 'busy'))
-const priceLabel = computed(() => pricing.value ? 'Pricing…' : !toPrice.value.length ? 'Priced' : toPrice.value.length < rows.value.length && rows.value.some(s => priceOf(s.seed)) ? `Price next ${toPrice.value.length}` : `Price top ${toPrice.value.length}`)
-const priceTip = computed(() => `One trade search for the cheapest listing of each${conqueror.value === 'any' ? '. Pick a conqueror to look up 30 at once' : ''}`)
+const priceLabel = computed(() => pricing.value ? 'Pricing…' : !toPrice.value.length ? 'Priced' : rows.value.some(s => priceOf(s.seed) && priceOf(s.seed)!.state !== 'error') ? `Price next ${toPrice.value.length}` : `Price top ${toPrice.value.length}`)
+const priceTip = computed(() => `One trade search for the cheapest listing of each${lordIds.value.length > 1 ? '. Pick a conqueror to look up 30 at once' : ''}`)
 const priceError = computed(() => {
   for (const s of rows.value) { const p = priceOf(s.seed); if (p?.state === 'error') return `Couldn't get prices: ${p.error}` }
   return null
 })
 const PRICE_WORD: Record<SeedPrice['state'] | 'ask', string> = { ask: '·', busy: '…', none: 'none', dear: 'dearer', error: 'failed', listed: '' }
+function priceWord (p: SeedPrice | undefined): string { return p?.state === 'none' && state.maxDiv ? 'over max' : PRICE_WORD[p?.state ?? 'ask'] }
 function price () {
   if (!priceScope.value.league) { toast('Pick a league in the settings first', { anchor: props.anchor() }); return }
   if (!pricing.value && toPrice.value.length) priceSeeds(priceScope.value, toPrice.value)
@@ -410,7 +429,7 @@ function chaosOf (l: Listed): number | null {
 function rawPrice (l: Listed): string { return `${l.amount} ${l.currency === 'divine' ? 'div' : l.currency}` }
 function priceTitle (seed: number): string {
   const p = priceOf(seed)
-  const said = p?.state === 'none' ? `No ${seed} for sale. ` : p?.state === 'dear' ? `Costs more than ${p.over ? rawPrice(p.over) : 'the listings read'}. ` : p?.state === 'error' ? `${p.error}. ` : p?.state === 'listed' ? `Cheapest: ${rawPrice(p)}. ` : ''
+  const said = p?.state === 'none' ? state.maxDiv ? `No ${seed} for ${state.maxDiv} div or less. ` : `No ${seed} for sale. ` : p?.state === 'dear' ? `Costs more than ${p.over ? rawPrice(p.over) : 'the listings read'}. ` : p?.state === 'error' ? `${p.error}. ` : p?.state === 'listed' ? `Cheapest: ${rawPrice(p)}. ` : ''
   return `${said}Opens ${seed} on the trade site`
 }
 function link (seeds: number[]): string {
@@ -429,7 +448,7 @@ const footTip = computed(() => wants.value.length ? `${item.value} seeds for ${w
 .controls select { max-width: 12.5rem; }
 .cols { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 12px; align-items: start; }
 .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; position: sticky; top: 0; }
-.key { display: grid; align-content: start; gap: 2px; }
+.key { display: grid; align-content: start; gap: 2px; overflow-y: auto; }
 .keyRow { display: flex; gap: 6px; align-items: baseline; line-height: 1.35; }
 .passive { font-weight: 400; color: var(--w-fg); }
 .keyRow span { color: var(--w-r-magic, #8888ff); }
