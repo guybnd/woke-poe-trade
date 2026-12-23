@@ -3,7 +3,7 @@
 // data takes over, so a tool that keeps something made from them can tell by the
 // lookup itself that it's out of date.
 import type { DropEntry, Stat, TranslationDict } from './interfaces'
-import { buildItemIndexes, buildStatIndexes } from './build-indexes'
+import { buildItemIndexes, buildStatIndexes } from './build-indexes.mjs'
 import { itemLookups, type ItemLookups } from './items'
 import { statLookups, type StatLookups } from './stats'
 import { loadShippedArt } from './item-art'

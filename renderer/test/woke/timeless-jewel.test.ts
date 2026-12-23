@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { FilterGroup, StatFilter } from '@/web/price-check/filters/interfaces'
-import { buildStatIndexes } from '@/assets/data/build-indexes'
+import { buildStatIndexes } from '@/assets/data/build-indexes.mjs'
 import { applyConquestPick } from '@/web/woke/related-family/conquest-pick'
 
 const STATS = fs.readFileSync(path.resolve(__dirname, '../../public/data/en/stats.ndjson'), 'utf-8')
