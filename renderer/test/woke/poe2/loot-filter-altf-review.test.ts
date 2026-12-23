@@ -31,6 +31,8 @@ const host = vi.hoisted(() => ({
   events: [] as Array<{ name: string, payload: { action?: string, text?: string } }>,
   latest: 'v2',
   downloadFails: false,
+  // An older copy the host answers a failed first download with.
+  spare: null as string | null,
   unreadable: new Set<string>(),
   writes: [] as string[],
   writeGate: null as Promise<void> | null,
@@ -46,6 +48,7 @@ vi.mock('@/web/woke/shared/host', () => ({
     host.calls.push({ name, args })
     switch (name) {
       case 'ns2-download':
+        if (host.downloadFails && host.spare && args.spare) return { version: host.spare, spare: true }
         if (host.downloadFails) throw new Error('offline')
         return { version: host.latest }
       case 'ns2-latest': return { version: host.latest }
@@ -95,6 +98,7 @@ beforeEach(() => {
   host.events = []
   host.latest = 'v2'
   host.downloadFails = false
+  host.spare = null
   host.unreadable = new Set()
   host.writes = []
   host.writeGate = null
@@ -227,9 +231,23 @@ describe('NeverSink PoE 2 update by itself', () => {
     expect(await runNsUpdate(some.store, () => some.state, true)).toMatchObject({ kind: 'saved', carried: true })
   })
 
+  it('a first download that fails takes the host\'s older copy, and the next check still offers the newer one', async () => {
+    host.downloadFails = true
+    host.spare = 'v0'
+    const { state, store } = await savedStore(s => { s.ns.version = null; s.ns.latest = null })
+    await tick()
+    expect(store.error.value).toBeNull()
+    expect(store.doc.value).not.toBeNull()
+    expect(state.ns.version).toBe('v0')
+    // GitHub answers again: not held off for a day.
+    expect(state.ns.latest).toBe('v2')
+    expect(store.updateWaiting.value).toBe(true)
+  })
+
   it('gives the download\'s reason when it fails', async () => {
     const { state, store } = await savedStore()
     host.downloadFails = true
+    host.spare = 'v0'
     const got = await runNsUpdate(store, () => state, true)
     expect(got.kind).toBe('failed')
     expect(got.kind === 'failed' && got.reason).toMatch(/offline/)

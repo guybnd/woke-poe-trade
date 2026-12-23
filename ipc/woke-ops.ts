@@ -199,7 +199,8 @@ export interface WokeOps {
   // NeverSink filter downloads
   // NeverSink's PoE 2 filter (its own repo and cache)
   'ns2-latest': Op<NoArgs, { version: string, changes: string }>
-  'ns2-download': Op<{ style?: string }, { version: string }>
+  // spare: a failed download may answer with an older copy, and says so.
+  'ns2-download': Op<{ style?: string, spare?: boolean }, { version: string, spare?: true }>
   'ns2-read': Op<{ version: string, style?: string, level: number }, { text: string }>
   'ns2-prune': Op<{ keep?: number }, void>
 

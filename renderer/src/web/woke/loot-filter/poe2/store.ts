@@ -148,10 +148,11 @@ export function useLoot2 (state: () => Poe2LootState, prefs: () => ReloadPrefs =
         return (await hostRequest('ns2-read', { version: ns.version, style: ns.style, level })).text
       } catch {}
     }
-    const got = await hostRequest('ns2-download', { style: ns.style }, 120_000)
+    const got = await hostRequest('ns2-download', { style: ns.style, spare: true }, 120_000)
     ns.version = got.version
     ns.latest = got.version
-    ns.checkedAt = Date.now()
+    // A spare copy (offline) may be old: look for a newer one on the next load.
+    ns.checkedAt = got.spare ? null : Date.now()
     return (await hostRequest('ns2-read', { version: got.version, style: ns.style, level })).text
   }
 
