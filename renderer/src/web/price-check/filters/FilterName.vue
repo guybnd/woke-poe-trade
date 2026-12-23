@@ -10,7 +10,7 @@
         <button v-else-if="filters.searchRelaxed" type="button" class="filter-name-label filter-name-cycle" data-scope-cycle
           :data-rarity="titleRarity" :title="scopeTitle" :data-goto-spot="filters.searchRelaxed.magicGroup ? 'magic-base' : undefined"
           @click="swapScope" @contextmenu="magicMenu">{{ label }}<i class="fas fa-right-left filter-name-swap" aria-hidden="true" /></button>
-        <span v-else class="filter-name-label" :data-rarity="titleRarity" :title="label">{{ label }}</span>
+        <span v-else class="filter-name-label" :data-rarity="titleRarity" :title="baseName ? `${label}\n${baseName}` : label">{{ label }}</span>
         <!-- woke: this magic item started on its base type by the remembered choice (price-insight/magic-base.ts). -->
         <button v-if="magicPinned" type="button" class="filter-name-pin" data-magic-base-pin
           :title="magicPinTitle" :aria-label="magicPinTitle" @click="magicMenu"><i class="fas fa-thumbtack" aria-hidden="true" /></button>
@@ -540,9 +540,17 @@ export default defineComponent({
   cursor: pointer;
 }
 .filter-name-pin:hover { color: var(--w-fg); }
-/* Short of room, the base gives way before the name. */
+/* Short of room, the base gives way before the name, whole: it wraps to a second line that
+   isn't drawn (it is on the name's hover). Shrinking both cut the name for a stub of the base. */
+.filter-name-title:has(> .filter-name-base) {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  max-height: calc(24px * var(--w-text-scale, 1));
+  overflow: hidden;
+}
+.filter-name-title:has(> .filter-name-base) > .filter-name-label { max-width: 100%; }
 .filter-name-base {
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
