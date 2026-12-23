@@ -6,6 +6,7 @@ import { essenceActionFor, type CraftAction } from './actions'
 import { essenceOutcome, linesOf, outcomeOf, type Outcome } from './engine'
 import type { CraftItem, ItemMod } from './item'
 import { familyParts, sidesOf, template, type CraftMod, type EssenceMod, type Gen, type ModPool } from './pool'
+import { blockedBy, blocksOn, isBlock, typesText } from './metamods'
 import { lordOf, wellChoices, isNormalChoice, freeOf } from './sim'
 
 export type RowState = 'on' | 'can' | 'special' | 'blocked'
@@ -73,12 +74,13 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
   if (from) for (const l of [...from.adds.prefix, ...from.adds.suffix]) for (const t of l.tiers) if (t.chance != null) chance.set(t.mod, t.chance)
   const possible = new Set<CraftMod>(plain.ok ? [...plain.adds.prefix, ...plain.adds.suffix].flatMap(l => l.tiers.map(t => t.mod)) : [])
   const free = freeOf(item)
+  const blocks = blocksOn(item)
   const min = action?.minLevel ?? 0
   // A full side keeps its odds, faded (Guy, 19 Dec): each mod's share of the
   // pool as if this side's mods were off the item, while the share of the pool shows.
   const opened = new Map<CraftMod, number>()
   if (free[side] <= 0 && !hasChances(outcome)) {
-    const off = outcomeOf({ ...item, mods: item.mods.filter(m => m.gen !== side), rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
+    const off = outcomeOf({ ...item, mods: item.mods.filter(m => m.gen !== side || isBlock(m)), rarity: item.rarity === 'magic' ? 'magic' : 'rare', corrupted: false }, pool, { ...PLAIN, game: item.game })
     if (off.ok) for (const t of off.adds[side].flatMap(l => l.tiers)) if (t.chance != null) opened.set(t.mod, t.chance)
   }
   const rows: ModRow[] = []
@@ -117,7 +119,7 @@ export function modRows (item: CraftItem, pool: ModPool, side: Gen, outcome: Out
     } else {
       row.state = 'blocked'
       const by = item.mods.find(m => m.mod && familyParts(m.mod.family).some(f => familyParts(l.family).includes(f)))
-      if (!fit.length) { row.lock = 'level'; row.needLevel = l.tiers[l.tiers.length - 1].mod.level; row.badge = `Level ${row.needLevel}`; row.why = `Needs item level ${row.needLevel} (this one is ${item.itemLevel})` } else if (by) { row.lock = 'group'; row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (free[side] <= 0) {
+      if (!fit.length) { row.lock = 'level'; row.needLevel = l.tiers[l.tiers.length - 1].mod.level; row.badge = `Level ${row.needLevel}`; row.why = `Needs item level ${row.needLevel} (this one is ${item.itemLevel})` } else if (by) { row.lock = 'group'; row.badge = 'Blocked'; row.why = `Shares a group with: ${shown(by).replace(/\n/g, ' / ')}` } else if (l.tiers.every(t => blockedBy(t.mod, blocks))) { row.lock = 'other'; row.badge = 'Blocked'; row.why = `The item can't roll ${typesText([blockedBy(best, blocks)!])}` } else if (free[side] <= 0) {
         row.lock = 'full'
         row.badge = side === 'prefix' ? 'Prefixes full' : 'Suffixes full'
         row.why = `Room opens if a ${side} is removed`

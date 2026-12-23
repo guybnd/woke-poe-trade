@@ -204,6 +204,8 @@ export interface ParkedTip {
   fit: number
   // The pointer that dragged it off, so the new copy goes on following it.
   drag?: { x: number, y: number }
+  // A skill's tab it was kept on (TipSections.vue).
+  tab?: number
   // Stays up over the game when the overlay closes: click-through, Alt to
   // move or close it (Guy's pick, 20 Dec).
   overGame?: boolean
@@ -214,8 +216,8 @@ const MOST_PARKED = 6
 let parkedId = 0
 export const parkedTips = shallowRef<ParkedTip[]>([])
 
-export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag']) {
-  const list = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag }].slice(-MOST_PARKED)
+export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag'], tab?: number) {
+  const list = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag, tab }].slice(-MOST_PARKED)
   // One pushed out by the limit frees its pair.
   const ids = new Set(list.map(p => p.id))
   parkedTips.value = list.map(p => p.pair != null && !ids.has(p.pair) ? { ...p, pair: undefined } : p)

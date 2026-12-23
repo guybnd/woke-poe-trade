@@ -7,14 +7,16 @@ import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'
 import { countsHub, countsOff } from '../shared/rate-time'
+import { divineChaos, exaltRateRaw } from '../ui/small-unit'
 import { rateTime } from '../shared/rate-time-now'
-import { emptyMarks, feedMarks, marksFrom, marksUntil, playRates, trimMarks } from './play-time'
-import type { PlayMarks, PlayRates } from './play-time'
+import { inflationShared } from './inflation'
+import { countedShare, emptyMarks, feedMarks, marksFrom, marksUntil, playRates, trimMarks } from './play-time'
+import type { PlayMarks, PlayRates, ReadPoint } from './play-time'
 import { asSale, scopeOf } from './poe2-stash'
 import type { Poe2StashItem } from './poe2-stash'
 import { poe2Stash } from './poe2-stash-store'
 import { ninjaWithGraph } from './sales-store'
-import { gainFrom, gainToday, pointOf, poe2Ledger, readPointsOf, seriesOf, sinceLastSync } from './poe2-ledger'
+import { gainToday, movePointsOf, pointOf, poe2Ledger, readPointsOf, seriesOf, sinceLastSync, splitFrom } from './poe2-ledger'
 import type { Poe2HistoryPoint, Poe2Ledger } from './poe2-ledger'
 import type { NetWorthWidget } from './widget'
 
@@ -103,9 +105,13 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     const key = `${r.league}|${r.readAt}`
     if (pending.has(key)) return
     pending.add(key)
-    const point = pointOf(r.readAt, ledger.value, rate.value, scopeOf(r))
+    const point = pointOf(r.readAt, ledger.value, rate.value, scopeOf(r), exaltRateRaw.value)
     const before = h.points.filter(p => p.at < point.at).at(-1)
-    if (before) point.gain = gainFrom(before, point)
+    if (before) {
+      const split = splitFrom(before, point)
+      point.gain = split?.gain ?? null
+      point.held = split?.held ?? null
+    }
     addPoint(r.league, point).finally(() => { pending.delete(key) })
   }, { immediate: true })
 
@@ -123,12 +129,21 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
   const clock = shallowRef(Date.now())
   const timer = setInterval(() => { clock.value = Date.now() }, 60_000)
   watch([shown, points, clock], ([yes]) => { if (yes) readMarks(Date.now(), points.value.map(p => p.at)).catch(() => {}) }, { immediate: true })
-  const rates = computed<PlayRates>(() => {
-    const pts = points.value
-    const at = Math.max(clock.value, pts[pts.length - 1]?.at ?? 0)
+  const ratesOf = (gains: readonly ReadPoint[]): PlayRates => {
     const time = rateTime()
-    return playRates(readPointsOf(pts), marksUntil(marks.value, at), at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
-  })
+    const at = Math.max(clock.value, gains[gains.length - 1]?.at ?? 0)
+    return playRates(gains, marksUntil(marks.value, at), at, marksFromLog.value, countsHub(time), marks.value.maps, countsOff(time))
+  }
+  const rates = computed<PlayRates>(() => ratesOf(readPointsOf(points.value)))
+  // The same windows for price moves (each window's chaos), in the unit given.
+  // A move counts for the share of its stretch whose time counts, as PoE 1's.
+  function movesIn (unit: 'div' | 'ex' | 'chaos'): PlayRates {
+    const raw = movePointsOf(points.value, unit, (unit === 'div' ? rate.value ?? divineChaos.value : exaltRateRaw.value) ?? null)
+    const known = new Map(raw.flatMap(p => p.netChaos == null ? [] : [[p.at, p.netChaos] as const]))
+    const at = Math.max(clock.value, raw[raw.length - 1]?.at ?? 0)
+    const shared = inflationShared(known, raw, countedShare(marksUntil(marks.value, at), marksFromLog.value, rateTime()))
+    return ratesOf(raw.map(p => ({ at: p.at, netChaos: shared.get(p.at) ?? null })))
+  }
 
   function setPrice (key: string, chaos: number | null) {
     const id = league.value
@@ -148,5 +163,5 @@ export function usePoe2Ledger (config: NetWorthWidget, league: Ref<string | null
     config.poe2Ignored = all
   }
 
-  return { ledger, points, series, since, gainSince, rates, marksFromLog, setPrice, setIgnored, stop: () => clearInterval(timer) }
+  return { ledger, points, series, since, gainSince, rates, movesIn, marksFromLog, setPrice, setIgnored, stop: () => clearInterval(timer) }
 }
