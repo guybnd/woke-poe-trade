@@ -6198,6 +6198,7 @@ dependencies = [
  "ryu-js",
  "serde",
  "serde_json",
+ "woke-net",
 ]
 
 [[package]]

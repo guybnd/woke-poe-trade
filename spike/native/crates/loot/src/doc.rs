@@ -264,6 +264,9 @@ impl Doc {
 
 // ---- reading -----------------------------------------------------------------
 
+pub fn is_action(key: &str) -> bool {
+    ACTION_KEYS.contains(&key)
+}
 const ACTION_KEYS: [&str; 14] = [
     "SetFontSize", "SetTextColor", "SetBorderColor", "SetBackgroundColor", "PlayAlertSound", "PlayAlertSoundPositional",
     "CustomAlertSound", "CustomAlertSoundOptional", "DisableDropSound", "EnableDropSound", "DisableDropSoundIfAlertSound",

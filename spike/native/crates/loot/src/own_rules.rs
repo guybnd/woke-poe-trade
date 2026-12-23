@@ -137,7 +137,7 @@ pub fn problem(r: &OwnRule, known: Option<&dyn Fn(&str) -> bool>, kinds: Kinds) 
 }
 
 /// The first `n` UTF-16 units.
-fn cut(s: &str, n: usize) -> &str {
+pub fn cut(s: &str, n: usize) -> &str {
     let mut left = n;
     let end = s.char_indices().find(|(_, c)| {
         let wide = c.len_utf16();

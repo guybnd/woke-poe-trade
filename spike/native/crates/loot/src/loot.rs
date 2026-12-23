@@ -9,7 +9,7 @@ use crate::levelling as lv;
 use crate::look::{self, look, step_actions};
 use crate::rows::{Extra, Row, UNIQUE_CLS, map_tier, mode_of, rows};
 use crate::style::{self, Patch};
-use crate::{Ctx, Str, act, cond, js, l, own_base, tables_gen as t, weight_settings};
+use crate::{Ctx, Str, act, cond, js, l, map_floor, own_base, tables_gen as t, weight_settings};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -422,7 +422,7 @@ fn loudest_first(blocks: Vec<Block>) -> Vec<Block> {
 }
 
 fn normal_maps(eff: &Eff, doc: &mut Doc, items: &[&Row], faint: bool) {
-    let Some(at) = doc.at(|b| b.kind == own_base::REST && b.tier.strip_prefix("maps").is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))) else { return };
+    let Some(at) = map_floor::plain_maps(doc) else { return };
     if items.is_empty() {
         return;
     }

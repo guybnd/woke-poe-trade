@@ -2,6 +2,7 @@
 //! file (compose.ts, and what store.ts does around it).
 
 use crate::build_rules::{self, BuildInput, Switches};
+use crate::cats::{Cat, Mode};
 use crate::clusters::ClusterPrice;
 use crate::currency::{self, Currency, Edits};
 use crate::doc::{self, Doc};
@@ -16,7 +17,7 @@ use crate::safety::{self, NetList, SafetyNet};
 use crate::step_hold::{self, PriceReview, Review, StepHold, StepMove};
 use crate::tuning::Game;
 use crate::weight_settings::{self, Weights, from_pts};
-use crate::{Ctx, GameTables, LEVEL_NAMES, Str, chancing, dust, flask_weights, gem_bases, id_mods, js, levelling, levelling_gear, loot, names2, own_base, tables_gen as t, weights};
+use crate::{Ctx, GameTables, LEVEL_NAMES, Str, chancing, dust, flask_weights, gem_bases, id_mods, js, levelling, levelling_gear, loot, map_floor, names2, own_base, tables_gen as t, weights};
 use serde_json::{Map, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -114,6 +115,8 @@ pub struct Snapshot {
     pub clusters: Vec<ClusterPrice>,
     /// PoE 2.
     pub two: Prices2,
+    /// PoE 2: what the safety net goes by, when that differs.
+    pub net2: Option<Prices2>,
 }
 impl Snapshot {
     fn live(&self) -> impl Iterator<Item = &Price> {
@@ -270,6 +273,9 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         };
         loot::apply(cx, &mut d, &c, &edits_, x.start, &loot::Prices { look, extra }, &mut adjust)
     };
+    if !poe2 {
+        map_floor::apply(&mut d, &c);
+    }
 
     let none = BuildInput::default();
     let b = x.build.unwrap_or(&none);
@@ -347,6 +353,12 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         names2::keep_conditions2(&mut d);
     }
     let mut rows = rows;
+    if !poe2 && c.map_normal == Some(Mode::Auto) {
+        // Today's app lists normal maps twice when they go by price.
+        let own = |r: &Row| edits_.get(&r.name).is_some_and(|e| e.step.is_some() || e.supply == Some(1.0));
+        let twice: Vec<Row> = rows.iter().filter(|r| r.cat == Cat::Mapnormal && !own(r)).cloned().collect();
+        rows.extend(twice);
+    }
     rows.retain(|r| r.name != "INCOMPLETE" && !r.name.starts_with("[DNT]"));
     // In the edits' own order, as you made them.
     statuses.sort_by_key(|s| cfg.edits.iter().position(|e| e.id == s.id));
@@ -386,7 +398,7 @@ pub fn header(level: usize, changes: usize) -> Vec<Str> {
 fn net(cx: &Ctx, cfg: &Config, d: &Doc, snap: Option<&Snapshot>, index: &Index) -> (NetList, Option<NetList>) {
     if cx.poe2() {
         let divine = snap.and_then(|s| s.divine).filter(|v| *v > 0.0);
-        return (snap.zip(divine).map(|(s, div)| safety::net2(cx, d, &s.two, div)).unwrap_or_default(), None);
+        return (snap.zip(divine).map(|(s, div)| safety::net2(cx, d, s.net2.as_ref().unwrap_or(&s.two), div)).unwrap_or_default(), None);
     }
     let (line, last) = (cfg.safety_net.min_chaos, cfg.safety_net.last.as_ref());
     let old = safety::Last::new(last, line);
