@@ -29,6 +29,18 @@ for (const [game, title, n] of [['poe2', 'Path of Exile 2', 2], ['poe1', 'Path o
   console.log(`${game}: league ${config.leagueId}, poe2 ${JSON.stringify(config.woke?.poe2?.leagueId)}, leagues ${JSON.stringify(config.woke?.leagues?.list)} ${JSON.stringify(config.woke?.poe2?.leagues?.list)}`)
   const maps = config.widgets?.find(w => w.wmType === 'woke-map-mods')
   console.log(`${game}: tools off ${JSON.stringify(config.woke?.off)}, map mods ${maps ? JSON.stringify({ flags: maps.wmFlags, strip: maps.stripOnPriceCheck, profiles: maps.profiles?.length }) : 'not there'}`)
+  // Map mods writes its settings the first time it's used (initMapModsWidget); its
+  // map strip shows from then on, as the native one does from the start.
+  if (!maps && config.widgets) config.widgets.push({
+    wmId: Math.max(0, ...config.widgets.map(w => w.wmId)) + 1, wmType: 'woke-map-mods', wmTitle: 'Map mods', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'],
+    anchor: { pos: 'tc', x: 50, y: 10 }, hotkey: null, regexHotkey: null, regexText: '', scanHotkey: null, scanRollHotkey: null, scanAlertOnPass: true,
+    stripOnPriceCheck: true, aptImported: true, aptImportedFinal: true, activeProfile: 1, weights: { quantity: 1, rarity: 0.4, packSize: 0.8, currency: 1, scarabs: 1, maps: 0.6, divCards: 0.6 },
+    profiles: [{ id: 1, name: 'Default', mins: {}, highlight: 'good', ratings: {
+      'Players cannot Regenerate Life, Mana or Energy Shield': 'warn', 'Players have #% to all maximum Resistances': 'warn',
+      'Rare Monsters have Physical Thorns reflecting # Physical Damage': 'warn', 'Rare Monsters have Elemental Thorns reflecting # Elemental Damage': 'warn',
+      '#% of Melee Physical Damage taken reflected to Attacker': 'warn', 'Area contains two Unique Bosses': 'good'
+    } }]
+  })
   // The league list can be refused to a GitHub machine: Standard is always there.
   config.woke ??= {}
   if (game === 'poe1' && !config.woke.leagues?.list?.length) { config.woke.leagues = { list: ['Standard'], known: ['Standard'] }; config.leagueId = 'Standard' }
