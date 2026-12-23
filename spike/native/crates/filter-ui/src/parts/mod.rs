@@ -1,7 +1,9 @@
 //! The pieces every page is made of. Each is a function that draws from what it
 //! is given and calls back; none of them knows a page.
 pub mod bits;
+pub mod choose;
 pub mod drag;
+pub mod ink;
 pub mod item;
 pub mod label;
 pub mod look_box;
@@ -13,6 +15,7 @@ pub mod section;
 pub mod slider;
 pub mod state_chip;
 pub mod step_pop;
+pub mod style_editor;
 
 use gpui::{App, Window};
 use std::rc::Rc;

@@ -52,6 +52,10 @@ impl Names {
         let v = v.to_lowercase();
         set.iter().any(|n| n.to_lowercase().contains(&v))
     }
+    /// A name a patch replaced, which the game no longer has.
+    pub fn renamed_away(&self, base: &str) -> bool {
+        self.renamed.contains_key(base) && !self.bases.contains(base)
+    }
     /// What the game calls it now; nothing when it's gone.
     fn now(&self, class: bool, op: &str, v: &Str) -> Vec<Str> {
         if self.has(class, op, v) {

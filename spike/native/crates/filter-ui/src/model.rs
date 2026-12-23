@@ -4,6 +4,7 @@
 use crate::level;
 use crate::edit::{self, Do, Scope};
 use crate::price::Rates;
+use crate::sound;
 use crate::store::{self, Disk, LastSave, Market, Tables};
 use crate::texts::Texts;
 use gpui::{App, Context, Entity, EventEmitter, SharedString, prelude::*};
@@ -20,15 +21,20 @@ use woke_loot::history::{self, Part, Timeline};
 use woke_loot::profiles::Profiles;
 use woke_loot::step_hold::{self, StepHold};
 use woke_loot::style::Patch;
-use woke_loot::tuning::Game;
+use woke_loot::tuning::{Game, TuningId};
 use woke_loot::{Ctx, LEVEL_NAMES};
 
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
     Toast(SharedString),
+    /// The same, with a button that puts these settings back.
+    Undoable(SharedString, Arc<Part>),
     /// The filter file is new or changed: `true` when you asked for it.
     Written(bool),
 }
+#[derive(Clone)]
+pub struct Job { tables: Arc<Tables>, pub built: Arc<Built>, tuning: TuningId }
+impl Job { pub fn ctx(&self) -> Ctx<'_> { self.tables.game.ctx(self.tuning) } }
 /// After "Offline copy": what was written, shown for a while.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Copied { pub name: String, pub level: usize, pub no_start: bool }
@@ -53,6 +59,7 @@ pub struct Filter {
     /// Cards and panels you folded, by name; all else is open.
     shut: Vec<String>,
     icons: RefCell<HashMap<SharedString, Option<SharedString>>>,
+    public: PathBuf,
     disk: Disk,
     tables: Option<Arc<Tables>>,
     /// `cfg`'s undoable part, and what it was when this profile was opened.
@@ -68,6 +75,7 @@ impl Filter {
     /// Loads settings and tables off the window's thread; `ready` until then false.
     pub fn open(public: PathBuf, disk: Disk, game: Game, data: Option<Arc<GameData>>, market: Market, cx: &mut App) -> Entity<Filter> {
         cx.new(|cx| {
+            let own = public.clone();
             let (from, here) = (disk.clone(), public.clone());
             let words = cx.background_spawn(async move { Texts::load(&here, game == Game::Poe2) });
             cx.spawn(async move |this, cx| {
@@ -94,7 +102,7 @@ impl Filter {
             }).detach();
             let cfg = Config::fresh(game);
             Filter {
-                game, market, disk, data, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), hold: None,
+                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), hold: None,
                 saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
             }
         })
@@ -117,6 +125,8 @@ impl Filter {
     pub fn poe2(&self) -> bool { self.game == Game::Poe2 }
     pub fn currency(&self) -> &Currency { &self.cfg.presets.currency }
     pub fn ctx(&self) -> Option<Ctx<'_>> { Some(self.tables.as_ref()?.game.ctx(self.currency().tuning_id())) }
+    /// What a job off the window's thread needs to read the newest build.
+    pub fn job(&self) -> Option<Job> { Some(Job { tables: self.tables.clone()?, built: self.built.clone()?, tuning: self.currency().tuning_id() }) }
     /// The Loot settings after Strictness.
     pub fn eff(&self) -> Option<Eff<'_>> {
         let c = self.currency();
@@ -137,6 +147,8 @@ impl Filter {
     }
     pub fn file(&self) -> String { self.profiles.file(self.profiles.active()) }
     pub fn folder(&self) -> PathBuf { self.disk.filters() }
+    /// Where the filter's sounds are read from.
+    pub fn sounds(&self) -> sound::Places { sound::Places { public: self.public.clone(), folder: self.folder(), poe2: self.poe2() } }
     pub fn last_save(&self) -> Option<LastSave> { store::last_save(&self.cfg.rest) }
     /// Unsaved changes: yours only, never new prices.
     pub fn dirty(&self) -> bool {
@@ -168,6 +180,32 @@ impl Filter {
         if !self.ready() { return }
         f(&mut self.cfg);
         self.changed(cx);
+    }
+    /// `edit` for a change that says what it did, with an Undo of its own.
+    pub fn edit_saying(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>, f: impl FnOnce(&mut Config)) {
+        if !self.ready() { return }
+        let before = Arc::new(self.part.clone());
+        self.edit(cx, f);
+        cx.emit(FilterEvent::Undoable(text.into(), before));
+    }
+    /// These settings again, as a change of its own.
+    pub fn put_back(&mut self, part: &Part, cx: &mut Context<Self>) {
+        if !self.ready() { return }
+        self.put(part);
+        self.changed(cx);
+    }
+    /// Plays a sound of the filter, and says so when it can't.
+    pub fn play(&mut self, id: &str, volume: f64, cx: &mut Context<Self>) {
+        let (places, id) = (self.sounds(), id.to_string());
+        let job = cx.background_spawn(async move { sound::play(&places, &id, volume) });
+        cx.spawn(async move |this, cx| if let Err(e) = job.await { let _ = this.update(cx, |_, cx| cx.emit(FilterEvent::Toast(e.into()))); }).detach();
+    }
+    /// Puts a sound of the pack where the game plays it from.
+    pub fn install_sound(&mut self, id: &str, cx: &mut Context<Self>) {
+        if !sound::is_pack(id) { return }
+        let (places, id) = (self.sounds(), id.to_string());
+        let job = cx.background_spawn(async move { sound::install(&places, &id) });
+        cx.spawn(async move |this, cx| if job.await.is_err() { let _ = this.update(cx, |_, cx| cx.emit(FilterEvent::Toast("Couldn't copy the sound into your filter folder".into()))); }).detach();
     }
     /// `edit` for the Loot pages' settings.
     pub fn edit_currency(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Currency)) { self.edit(cx, |c| f(&mut c.presets.currency)) }

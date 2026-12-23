@@ -1,6 +1,7 @@
 //! The look box: a label as it was and as it will be, with its size, colours,
 //! sound, beam and map icon to change (LookBox.vue).
 use super::bits::{COLOURS, NONE, SHAPES, Spot, css, game_colour, glyph, icon_button};
+use super::ink;
 use super::label::{SIZE, label, numbered, sound_name};
 use super::popup::{Entry, Popups, item, menu};
 use super::slider::{Range, slider};
@@ -23,11 +24,6 @@ pub struct LookBox {
     pub scope: SharedString,
     pub back_to: SharedString,
 }
-/// Colours to pick from: the game has no picker of its own here, so a small table.
-const INKS: [u32; 24] = [
-    0xffffff, 0xc8c8c8, 0x8888ff, 0xffff77, 0xaf6025, 0x1ba29b, 0xaa9e82, 0x4ae63a, 0xff0000, 0xff8000, 0xffd700, 0xe0453a,
-    0x4bc35b, 0x4a7fe0, 0x4ad8e0, 0xf07ac8, 0xa45ae0, 0x9a6a3a, 0x7fb5d6, 0x5a4020, 0x2a1a00, 0x141414, 0x400000, 0x000000,
-];
 
 /// `set(None)`: back to what it was.
 pub fn look_box(b: LookBox, popups: &Entity<Popups>, set: On<Option<Patch>>, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -39,7 +35,8 @@ pub fn look_box(b: LookBox, popups: &Entity<Popups>, set: On<Option<Patch>>, win
     let inks = [("Text", "Text colour", shown.text.clone()), ("Edge", "Edge colour", shown.border.clone().flatten()), ("Ground", "Ground colour", shown.background.clone())];
     let swatch = |(i, (short, title, now)): (usize, (&'static str, &'static str, Option<Colour>))| {
         let (spot, put) = (Spot::default(), put.clone());
-        let opens = opener(&spot, popups, format!("{}-ink-{i}", b.id), move |pop| ink_table(pop, i, put.clone()));
+        let from = now.unwrap_or(if i == 2 { Colour::new([0., 0., 0.], 240.) } else { Colour::new([200., 200., 200.], 255.) });
+        let opens = ink::opens(&spot, popups, format!("{}-ink-{i}", b.id), from, on(|_, _, _| ()), on(move |c, w, cx| put(inked(i, c), w, cx)));
         div().id(short).flex().items_center().gap(px(4.)).num(XS).text_color(DIM).cursor_pointer().tooltip(tip(title)).on_click(opens)
             .child(div().relative().w(px(20.)).h(px(18.)).border_1().border_color(LINE).bg(now.as_ref().map_or(NONE, css)).child(spot.mark())).child(short)
     };
@@ -81,16 +78,8 @@ pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&E
         popups.update(cx, |p, cx| p.toggle(id.clone(), spot.under(), cx, move |_, _| draw(&inner)));
     }
 }
-fn ink_table(pop: &Entity<Popups>, which: usize, put: On<Patch>) -> AnyElement {
-    div().w(px(186.)).p(px(6.)).flex().flex_wrap().gap(px(4.)).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).children(INKS.iter().enumerate().map(|(i, hex)| {
-        let (pop, put, hex) = (pop.clone(), put.clone(), *hex);
-        div().id(i).size(px(18.)).bg(c(hex)).border_1().border_color(LINE_STRONG).cursor_pointer().hover(|s| s.border_color(GOLD_HI)).on_click(move |_, w, cx| {
-            let ink = Colour::new([(hex >> 16) as f64, (hex >> 8 & 255) as f64, (hex & 255) as f64], 255.);
-            pop.update(cx, |p, cx| p.close(cx));
-            put(match which { 0 => Patch { text: Some(ink), ..Patch::default() }, 1 => Patch { border: Some(Some(ink)), ..Patch::default() }, _ => Patch { background: Some(ink), ..Patch::default() } }, w, cx);
-        })
-    })).into_any_element()
-}
+/// A patch of one colour: text, edge or ground.
+pub fn inked(which: usize, c: Colour) -> Patch { match which { 0 => Patch { text: Some(c), ..Patch::default() }, 1 => Patch { border: Some(Some(c)), ..Patch::default() }, _ => Patch { background: Some(c), ..Patch::default() } } }
 pub fn sound_menu(pop: &Entity<Popups>, now: &Option<Sound>, put: On<Patch>) -> AnyElement {
     let volume = now.as_ref().map_or(300., |s| s.volume);
     let pick = |s: Option<Sound>| { let put = put.clone(); on(move |(), w: &mut Window, cx: &mut App| put(Patch { sound: Some(s.clone()), ..Patch::default() }, w, cx)) };

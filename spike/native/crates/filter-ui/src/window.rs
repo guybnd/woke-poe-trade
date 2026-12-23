@@ -10,8 +10,10 @@ use crate::parts::search::search;
 use crate::{profiles, rail};
 use gpui::{AnyView, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription, Window, bounds, canvas, div, point, prelude::*, px, size};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 use woke_loot::cats::Kind;
+use woke_loot::history::Part;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use crate::look::*;
@@ -29,7 +31,7 @@ pub struct Editor {
     reload: Entity<Option<Reload>>,
     find: Entity<Field>,
     focus: FocusHandle,
-    toast: Option<SharedString>,
+    toast: Option<(SharedString, Option<Arc<Part>>)>,
     toasts: usize,
     _subs: Vec<Subscription>,
 }
@@ -56,7 +58,11 @@ impl Editor {
                 let q = name_in(&find.read(cx).text());
                 this.p.nav.update(cx, |n, cx| n.search(q.into(), cx));
             }),
-            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), cx) }),
+            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
+                FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
+                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(part.clone()), cx),
+                FilterEvent::Written(_) => {}
+            }),
         ];
         Editor { p: PageCx { filter, popups, nav }, pages: HashMap::new(), ask, reload: cx.new(|_| reload), find, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
     }
@@ -68,8 +74,8 @@ impl Editor {
         if self.ask.read(cx).any() { self.ask.update(cx, |a, cx| a.stop(cx)); return true }
         false
     }
-    fn say(&mut self, t: SharedString, cx: &mut Context<Self>) {
-        self.toast = Some(t);
+    fn say(&mut self, t: SharedString, undo: Option<Arc<Part>>, cx: &mut Context<Self>) {
+        self.toast = Some((t, undo));
         self.toasts += 1;
         let mine = self.toasts;
         cx.spawn(async move |this, cx| {
@@ -165,7 +171,13 @@ impl Render for Editor {
             .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, cx)).child(info("how", HOW)))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
-            .children(self.toast.clone().map(|t| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(div().max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t))))
+            .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
+                div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
+                    .children(undo.map(|part| crate::parts::bits::ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+                        this.toast = None;
+                        this.p.filter.update(cx, |f, cx| f.put_back(&part, cx));
+                        cx.notify();
+                    })))))))
             .child(self.p.popups.clone())
     }
 }

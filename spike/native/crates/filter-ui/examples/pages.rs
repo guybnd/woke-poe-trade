@@ -65,6 +65,7 @@ const ONE: &[Shot] = &[
     ("offline", &[Click(838., 742.)]),
     ("search", &[Click(838., 742.), Find("essence of h")]),
     ("empty-page", &[Go(Tab::Loot, Loot::AlwaysOn)]),
+    ("rules-none", &[Go(Tab::Loot, Loot::OwnRules)]),
 ];
 const TWO: &[Shot] = ONE;
 
