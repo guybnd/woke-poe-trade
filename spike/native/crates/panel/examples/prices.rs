@@ -76,8 +76,10 @@ fn add_rows(all: &mut Value) {
         ("SkillGem", "Greater Multistrike Support", Some("1"), 140.), ("SkillGem", "Invention Support", Some("1"), 60.),
     ];
     for (kind, name, variant, chaos) in rows {
-        let line = json!({ "name": name, "variant": variant, "chaos": chaos, "graph": [] });
-        // Each kind has one block: a second one of the same kind isn't read.
+        // As in the real feed, a row with no variant doesn't name one.
+        let mut line = json!({ "name": name, "chaos": chaos, "graph": [] });
+        if let Some(v) = variant { line["variant"] = json!(v) }
+        // Beside the feed's own rows of that kind, in place of one with the same name.
         let at = ["currencyOverviews", "itemOverviews"].into_iter().find_map(|k| Some((k, all[k].as_array()?.iter().position(|b| b["type"] == *kind)?)));
         match at {
             Some((k, i)) => if let Some(lines) = all[k][i]["lines"].as_array_mut() {
