@@ -125,7 +125,8 @@
         <section v-else-if="item.mods.length" :class="$style.block">
           <div v-for="(m, i) in item.mods" :key="i" :class="[$style.mod, kindClass(i)]"><KwText :text="m" /></div>
         </section>
-        <section v-if="item.corrupted || item.mirrored" :class="$style.block">
+        <section v-if="item.corrupted || item.mirrored || item.sanctified" :class="$style.block">
+          <div v-if="item.sanctified" :class="$style.mod">Sanctified</div>
           <div v-if="item.mirrored" :class="$style.mod">Mirrored</div>
           <div v-if="item.corrupted" :class="$style.corrupted">{{ item.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</div>
         </section>
@@ -159,7 +160,7 @@
 
       <template v-else-if="lookup">
         <TipLevelBar v-if="lookup.model.level && !poe2" :level="lookup.model.level" />
-        <TipSections :model="lookup.model" :block-class="$style.block" />
+        <TipSections v-model:tab="tab" :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
           <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
@@ -311,9 +312,10 @@ const listing = computed(() => tip.value?.content.kind === 'item' ? tip.value.co
 const itemCompare = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.compare ?? null : null)
 
 // A weapon's damage block, worked out from its base (the tooltip's base file)
-// for items with no game numbers: a build's items, your character's.
+// for items with no game numbers: a build's items, your character's. At once: a
+// kept copy's item is there from the start and never changes.
 const tipBases = shallowRef<TipPack['bases'] | null>(null)
-watch(item, (i) => { if (i && !tipBases.value) loadTipBases().then((b) => { tipBases.value = b }, () => {}) })
+watch(item, (i) => { if (i && !tipBases.value) loadTipBases().then((b) => { tipBases.value = b }, () => {}) }, { immediate: true })
 const weapon = computed(() => {
   const i = item.value
   if (!i || listing.value) return null
@@ -352,8 +354,21 @@ const hit = (h: [number, number]) => `${h[0]}-${h[1]}`
 // A rare or magic item's mods with their tier and roll, as a listing shows
 // them (mod-tiers.ts). Uniques' mods have no tiers.
 const tierData = shallowRef<TierData | null>(null)
-onSharedDataChange(() => { tierData.value = null })
-watch(item, (i) => { if (i && !tierData.value && i.rarity !== 'UNIQUE' && i.rarity !== 'RELIC') loadTipTiers().then((d) => { tierData.value = d }, () => {}) })
+let tierReads = 0
+function readTiers () {
+  const i = item.value
+  if (!i || tierData.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC') return
+  const mine = tierReads
+  loadTipTiers().then((d) => { if (mine === tierReads) tierData.value = d }, () => {})
+}
+watch(item, readTiers, { immediate: true })
+// New data downloaded: read again once every loader has dropped its old file,
+// as a kept copy's item never changes. A read from before is dropped.
+onUnmounted(onSharedDataChange(() => {
+  tierReads++
+  tierData.value = null
+  nextTick(readTiers).catch(() => {})
+}))
 const tierKey = computed(() => {
   const i = item.value
   if (!i || listing.value || i.rarity === 'UNIQUE' || i.rarity === 'RELIC' || !i.mods.length) return null
@@ -425,6 +440,9 @@ const smallUnit = computed(() => exaltChaos.value && exaltChaos.value > 0 ? ' ex
 // Cheap currency the way traders say it: 1 / price, "5.4 per c".
 const perChaos = (chaos: number) => { const n = 1 / chaos; return n >= 10 ? Math.round(n).toString() : n.toFixed(1) }
 const lookup = computed<LookupTip | null>(() => tip.value?.content.kind === 'lookup' ? tip.value.content : null)
+// A skill's open tab: a kept copy opens on the one it was kept on.
+const tab = ref(props.parked?.tab ?? 0)
+watch(() => lookup.value?.model.name, () => { tab.value = 0 })
 // Live: the divine rate can arrive after the tooltip opens.
 const { xchgRate } = usePoeninja()
 const MAX_UNIQUES = 12
@@ -467,7 +485,8 @@ const itemProps = computed(() => {
   if (i.armour) out.push({ label: 'Armour', value: String(i.armour) })
   if (i.evasion) out.push({ label: 'Evasion Rating', value: String(i.evasion) })
   if (i.energyShield) out.push({ label: 'Energy Shield', value: String(i.energyShield) })
-  if (i.ward) out.push({ label: 'Ward', value: String(i.ward) })
+  if (i.ward) out.push({ label: poe2 ? 'Runic Ward' : 'Ward', value: String(i.ward) })
+  if (i.spirit) out.push({ label: 'Spirit', value: String(i.spirit) })
   return out
 })
 
@@ -635,8 +654,10 @@ if (props.parked) {
 function lineEls (root: Element | null): HTMLElement[] {
   if (!root) return []
   return [...root.querySelectorAll<HTMLElement>('section div, section > span')]
-    .filter(d => !d.querySelector('div') && !d.closest('header, footer') && (d.textContent ?? '').trim())
+    .filter(d => !d.closest('header, footer, [data-tip-breakdown]') && [...d.querySelectorAll('div')].every(x => x.closest('[data-tip-breakdown]')) && lineText(d).trim())
 }
+// A line's own text, without the breakdown open under it.
+const lineText = (d: Element) => (d.textContent ?? '').slice(0, -(d.querySelector('[data-tip-breakdown]')?.textContent ?? '').length || undefined)
 function markDiff () {
   const own = el.value
   if (!own) return
@@ -645,9 +666,9 @@ function markDiff () {
   if (pair == null) return
   const other = document.querySelector(`[data-tip-parked="${pair}"]`)
   const mine = lineEls(own)
-  const theirs = lineEls(other).map(d => d.textContent ?? '')
+  const theirs = lineEls(other).map(lineText)
   if (!theirs.length) return
-  for (const i of linesNotIn(mine.map(d => d.textContent ?? ''), theirs)) mine[i].setAttribute('data-tip-diff', '')
+  for (const i of linesNotIn(mine.map(lineText), theirs)) mine[i].setAttribute('data-tip-diff', '')
 }
 // Either of a pair changing size marks both again.
 watch(keptResized, () => { if (props.parked?.pair != null) nextTick(markDiff).catch(() => {}) })
@@ -744,7 +765,7 @@ function onHeadDown (e: MouseEvent) {
     if (!livePinned.value || !(ev.buttons & 1)) { stopDrag?.(); return }
     if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_PX) return
     stopDrag?.()
-    parkTip(entry, from, fit.value, { x: x0, y: y0 })
+    parkTip(entry, from, fit.value, { x: x0, y: y0 }, tab.value)
     closeTip()
   }
   const up = () => stopDrag?.()

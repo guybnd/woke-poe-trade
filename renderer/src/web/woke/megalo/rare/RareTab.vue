@@ -111,9 +111,12 @@ import { POOLS, POOL_FILES, rareMods, searchWords, shownMods, tagCounts, textMat
 import type { JewelEmotionFile, JewelModFile, RareGame, RareMod, RarePoolId, RareSource } from './pool'
 import { RARE_TAGS, OTHER_TAG, TAG_BY_ID, META_TAG, tagsFromBuild } from './tags'
 import TagIcon from '../../ui/TagIcon.vue'
-import { bestTotal, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
+import { bestTotal, mustMatch, noJewelFits, onlyJewel, rareQuery, searchBase } from './query'
 import type { RareSearchPick } from './query'
 import { rareStat } from './trade'
+import { savedFor, savedWithBuild, withSaved, withoutSaved } from './saved'
+import { ItemCategory } from '@/parser/meta'
+import { explicitPool, loadExplicitPools } from '../../price-insight/explicit-pools'
 import { initRareState } from '../widget'
 import type { MegaloWidget, RarePick, RareState } from '../widget'
 
@@ -148,6 +151,9 @@ const files = reactive<Partial<Record<RareGame, JewelModFile>>>({})
 // PoE 2's Liquid Emotions: the crafted mods they instil are rows too. Not
 // read (offline, old data): the tab still lists the rest.
 const emotions = shallowRef<JewelEmotionFile | null>(null)
+// PoE 2: the trade stats a jewel can have, to tell a jewel's "increased
+// Armour" from an armour piece's.
+const jewelIds = shallowRef<Set<number> | null>(null)
 const failed = shallowRef(false)
 let loading: Promise<void> | null = null
 function loadFile () {
@@ -155,14 +161,16 @@ function loadFile () {
   if (files[g] || loading) return
   failed.value = false
   const read = <T>(file: string) => fetch(dataFileUrl(file)).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<T> })
-  loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null])
-    .then(([f, e]) => { if (e) emotions.value = e; files[g] = f })
-    .catch(() => { failed.value = true })
+  const mine: Promise<void> = loading = Promise.all([read<JewelModFile>(POOL_FILES[g]), g === 'poe2' && !emotions.value ? read<JewelEmotionFile>('poe2/emotions.json').catch(() => null) : null,
+    g === 'poe2' && !jewelIds.value ? loadExplicitPools().then(p => explicitPool(p, ItemCategory.Jewel) ?? null).catch(() => null) : null])
+    .then(([f, e, ids]) => { if (loading !== mine) return; if (e) emotions.value = e; if (ids) jewelIds.value = ids; files[g] = f })
+    .catch(() => { if (loading === mine) failed.value = true })
     // A game switch while reading reads the other game's list; a failure waits for Try again.
-    .finally(() => { loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
+    .finally(() => { if (loading !== mine) return; loading = null; if (props.shown && g !== game.value && !files[game.value]) loadFile() })
 }
 watch([() => props.shown, game], ([open]) => { if (open) loadFile() }, { immediate: true })
-onBeforeUnmount(onSharedDataChange(() => { delete files.poe1; delete files.poe2; emotions.value = null; if (props.shown) loadFile() }))
+// A read still running brings the old file: dropped.
+onBeforeUnmount(onSharedDataChange(() => { loading = null; delete files.poe1; delete files.poe2; emotions.value = null; jewelIds.value = null; if (props.shown) loadFile() }))
 
 const mods = computed<RareMod[]>(() => { const f = files[game.value]; return f ? rareMods(f, pool.value, game.value === 'poe2' ? emotions.value : null) : [] })
 // Picks are kept per pool: the PoE 1 pools share some wordings (resistances,
@@ -252,19 +260,18 @@ function setWeight (m: RareMod, raw: string) {
 }
 const ticked = computed(() => Object.entries(state.value.picks).filter(([, p]) => p.on).map(([k]) => byKey.value.get(k)).filter((m): m is RareMod => m != null))
 
-// ---- saved filters, kept with the build ----
+// ---- saved filters, kept with the build (those saved with none show for all) ----
 const savedKey = computed(() => `${game.value}|${props.buildKey}`)
-const savedHere = computed(() => rare.saved[savedKey.value] ?? [])
+const savedHere = computed(() => savedFor(rare.saved, game.value, props.buildKey))
 const current = shallowRef('')
 watch(savedKey, () => { current.value = '' })
 function copy (s: RareState): RareState { return JSON.parse(JSON.stringify(s)) as RareState }
 function saveFilter (raw: string) {
   const name = raw.trim()
   if (!name || !ticked.value.length) return
-  const list = savedHere.value.filter(s => s.name !== name)
-  rare.saved = { ...rare.saved, [savedKey.value]: [...list, { name, state: copy(state.value) }] }
+  rare.saved = withSaved(rare.saved, game.value, props.buildKey, name, copy(state.value))
   current.value = name
-  toast(`Saved "${name}" with this build`, { anchor: props.anchor() })
+  toast(`Saved "${name}"${savedWithBuild(rare.saved, game.value, props.buildKey, name) ? ' with this build' : ''}`, { anchor: props.anchor() })
 }
 // Saved to Trade searches: kept in the tab's Saved list too, under that name.
 function onTradeSaved (name: string) { saveFilter(name) }
@@ -278,7 +285,7 @@ function load (name: string) {
   rare[game.value] = copy(s.state)
 }
 function deleteFilter (name: string) {
-  rare.saved = { ...rare.saved, [savedKey.value]: savedHere.value.filter(s => s.name !== name) }
+  rare.saved = withoutSaved(rare.saved, game.value, props.buildKey, name)
   if (current.value === name) current.value = ''
 }
 
@@ -295,9 +302,9 @@ function tipFor (m: RareMod): ModLine {
 }
 
 // ---- search ----
-const noFit = computed(() => noJewelFits(ticked.value, pool.value))
+const noFit = computed(() => noJewelFits(mustMatch(ticked.value.map(m => ({ ...m, must: pickOf(m)?.must })), state.value.mode, state.value.need), pool.value))
 const only = computed(() => onlyJewel(ticked.value, pool.value))
-const suggested = computed(() => bestTotal(ticked.value.map(m => ({ hi: m.hi, weight: weightOf(m) }))) / 2 | 0)
+const suggested = computed(() => bestTotal(ticked.value.map(m => ({ ...m, weight: weightOf(m), must: pickOf(m)?.must })), pool.value) / 2 | 0)
 function setTotal (raw: string) { const v = Number(raw); state.value.minWeight = raw.trim() === '' || !(v >= 0) ? null : v }
 // The rule as one chip: must-haves, then "1 of 3" (Count) or "12+ weight".
 const rule = computed(() => {
@@ -323,7 +330,7 @@ function searchLink (quiet = false): string {
   const league = leagues.selectedId.value
   if (!league) { say('Pick a league in the settings first'); return '' }
   const picks: RareSearchPick[] = ticked.value.flatMap(m => {
-    const stat = rareStat(m.text, m.source)
+    const stat = rareStat(m.text, m.source, game.value === 'poe2' ? jewelIds.value : null)
     const p = pickOf(m)!
     return stat ? [{ statId: stat.id, flip: stat.flip, min: p.min ?? null, weight: weightOf(m), must: Boolean(p.must) }] : []
   })

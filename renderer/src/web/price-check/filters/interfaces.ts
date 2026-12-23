@@ -142,7 +142,7 @@ export type PickerKind = 'ring' | 'radius' | 'keystone' | 'forbidden' | 'megalo'
 
 // woke: an item picker's state. picks: pickers.ts keys. must: Megalomaniac's
 // notables that must be there (the rest fill its 3 slots). need: at least this
-// many picks (a cluster jewel's notables). num: a cluster's passives or
+// many picks (a cluster jewel's notables, a PoE 2 Megalomaniac's 2 or 3). num: a cluster's passives or
 // Prism's level. cls: Forbidden's class.
 export interface PickerFilter {
   kind: PickerKind
@@ -184,8 +184,6 @@ export interface AddedMod {
   weight?: number | '' // NOTE: mutable in UI
   kind: AddedModKind
   tradeId: string[]
-  // The trade site stores this stat the other way round (stats.ndjson `inverted`).
-  tradeInvert?: boolean
   min: number | '' // NOTE: mutable in UI
   max: number | '' // NOTE: mutable in UI
   disabled: boolean // NOTE: mutable in UI

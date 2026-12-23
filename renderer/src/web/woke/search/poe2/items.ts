@@ -1,6 +1,7 @@
 // PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
 // reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import { shallowRef } from 'vue'
 import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
@@ -12,7 +13,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { withoutRunicBases } from '@/web/woke/shared/price-row'
 import { useLeagues } from '@/web/background/Leagues'
 import { poeWebApi } from '@/web/Config'
-import { tradeSitePath } from '@/web/price-check/trade/poe2-trade'
+import { tradeSearchUrl } from '@/web/woke/shared/trade-url'
 import { buildPoe2Index, poe2Lookup } from './cards'
 import type { Poe2Deps, Poe2GemLevels, Poe2Index, Poe2Item } from './cards'
 import type { Lookup } from '../lookups/types'
@@ -83,21 +84,22 @@ function askForDrops () {
 // (scripts/build-poe2-gem-levels.mjs). Tried again a minute after a failed load.
 const gemLevels = shallowRef<Poe2Deps['gemLevels'] | null>(null)
 let gemsAskedAt = 0
-onSharedDataChange(() => { gemLevels.value = null; gemsAskedAt = 0 })
+const gemFile = liveJson<{ gems: Record<string, Poe2GemLevels>, requires?: number[] }>('poe2/gem-levels.json', undefined, {
+  orNull: true,
+  use: f => {
+    // A gem the file lists without its own level requirements uses the shared table.
+    gemLevels.value = (name) => {
+      const g = Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined
+      return g && !g.requires && f.requires ? { ...g, requires: f.requires } : g
+    }
+  },
+  failed: e => { console.warn('[search] PoE 2 gem levels', e) },
+  changed: () => { gemLevels.value = null; gemsAskedAt = 0 }
+})
 function askForGemLevels () {
   if (gemLevels.value || Date.now() - gemsAskedAt < 60_000) return
-  const mine = gemsAskedAt = Date.now()
-  fetch(dataFileUrl('poe2/gem-levels.json'))
-    .then(r => { if (!r.ok) throw new Error(`gem-levels.json: HTTP ${r.status}`); return r.json() as Promise<{ gems: Record<string, Poe2GemLevels>, requires?: number[] }> })
-    .then(f => {
-      if (gemsAskedAt !== mine) return
-      // A gem the file lists without its own level requirements uses the shared table.
-      gemLevels.value = (name) => {
-        const g = Object.prototype.hasOwnProperty.call(f.gems, name) ? f.gems[name] : undefined
-        return g && !g.requires && f.requires ? { ...g, requires: f.requires } : g
-      }
-    })
-    .catch(e => { console.warn('[search] PoE 2 gem levels', e) })
+  gemsAskedAt = Date.now()
+  gemFile.load().catch(() => {})
 }
 
 // Asks for prices at most once a minute; Prices.ts holds off repeats itself too.
@@ -153,7 +155,7 @@ function makeLookup (): Lookup {
     tradeUrl: (query) => {
       if (!league) return null
       const q = { query: { status: { option: 'online' }, ...query }, sort: { price: 'asc' } }
-      return `https://${poeWebApi()}${tradeSitePath('search', encodeURIComponent(league), true)}?q=${encodeURIComponent(JSON.stringify(q))}`
+      return tradeSearchUrl(league, q, { host: poeWebApi(), poe2: true })
     }
   })
 }

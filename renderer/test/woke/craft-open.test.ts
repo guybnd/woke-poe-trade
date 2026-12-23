@@ -9,6 +9,8 @@ import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
 import { readCraftItem, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
+import { defenceBaseOf } from '@/web/woke/craft/defence'
+import { implicitLines, weaponBaseOf } from '@/web/woke/craft/weapon'
 import { baseText, craftsCopy, craftsEntry, entryText, typicalRoll, uniqueText } from '@/web/woke/craft/copy-text'
 
 const DATA = join(__dirname, '../../public/data')
@@ -43,11 +45,21 @@ describe('Craft from elsewhere: the copy it opens', () => {
 describe('Craft from search, PoE 1', () => {
   beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
 
+  // First: once read, the numbers are kept, and no connection is needed.
+  it('a base still opens, bare, when its numbers can\'t be loaded', async () => {
+    const real = globalThis.fetch
+    globalThis.fetch = (async () => { throw new Error('offline') }) as typeof fetch
+    try {
+      expect(await entryText(info('ITEM', 'Astral Plate'))).toBe(baseText('Astral Plate', 'Body Armours'))
+    } finally { globalThis.fetch = real }
+  })
+
   it('a base opens Normal at item level 82, its kind of gear known', async () => {
     const astral = info('ITEM', 'Astral Plate')
     expect(craftsEntry(astral)).toBe(true)
     const text = (await entryText(astral))!
-    expect(text).toBe(baseText('Astral Plate', 'Body Armours'))
+    expect(defenceBaseOf(text, [], [])).not.toBeNull()
+    expect(implicitLines(text)).toHaveLength(1)
     const { item, pool } = read('poe1', text, poe1KindOf)
     expect(item).toMatchObject({ rarity: 'normal', itemLevel: 82, itemClass: 'Body Armours', base: 'Astral Plate' })
     expect(pool.mods.length).toBeGreaterThan(20)
@@ -79,7 +91,8 @@ describe('Craft from search, PoE 2', () => {
     const xbow = info('ITEM', 'Gemini Crossbow')
     expect(craftsEntry(xbow)).toBe(true)
     const text = (await entryText(xbow))!
-    expect(text).toBe(baseText('Gemini Crossbow', 'Crossbows'))
+    expect(weaponBaseOf(text, [])).not.toBeNull()
+    expect(implicitLines(text)).toHaveLength(1)
     const { item, pool } = read('poe2', text, poe2KindOf)
     expect(item).toMatchObject({ rarity: 'normal', itemLevel: 82, itemClass: 'Crossbows' })
     expect(item.kind).toBeTruthy()

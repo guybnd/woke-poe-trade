@@ -1,7 +1,7 @@
 // "Still cheapest?" checks (cheapest.ts), one small doc per league. A check
 // runs only on a click: one trade search and one fetch of ten.
 import { shallowRef } from 'vue'
-import { hostRequest } from '../shared/host'
+import { docStore } from '../shared/doc-store'
 import { cheapestKey, cheapestQuery, isCheapestDoc, summarize, withCheck, withTarget } from './cheapest'
 import type { TargetPrice } from './listed-target'
 import type { CheapestCheck, CheapestDoc } from './cheapest'
@@ -13,33 +13,17 @@ import { netWorthDocs } from '../shared/net-worth-docs'
 
 const FETCH = 10
 
-export const cheapestDoc = shallowRef<CheapestDoc | null>(null)
+const store = docStore<CheapestDoc | null>({
+  collection: netWorthDocs,
+  parse: (d, key) => isCheapestDoc(d) && cheapestKey(d.league) === key ? d : null,
+  empty: () => null
+})
+export const cheapestDoc = store.value
 // Item ids being checked now, and the last failure of each.
 export const cheapestBusy = shallowRef<ReadonlySet<string>>(new Set())
 export const cheapestErrors = shallowRef<Readonly<Record<string, string>>>({})
-let loadedFor: string | null = null
-let loading: Promise<void> = Promise.resolve()
 
-// Resolves once the saved doc is in (a write waits for it, so it never
-// overwrites saved checks it hasn't seen).
-export function loadCheapest (league: string): Promise<void> {
-  if (loadedFor === league) return loading
-  loadedFor = league
-  cheapestDoc.value = null
-  // Strict: null only when there's no file yet; a locked one throws.
-  loading = (hostRequest('doc-get-strict', { collection: netWorthDocs(), key: cheapestKey(league) }) as Promise<unknown>)
-    .then((d) => {
-      if (loadedFor !== league) return
-      // A check made while this loaded wins over the saved doc.
-      const saved = isCheapestDoc(d) && d.league === league ? d : null
-      const now = cheapestDoc.value
-      cheapestDoc.value = saved && now
-        ? { league, checks: { ...saved.checks, ...now.checks }, targets: { ...saved.targets, ...now.targets } }
-        : now ?? saved
-    })
-    .catch(() => { if (loadedFor === league) loadedFor = null })
-  return loading
-}
+export const loadCheapest = (league: string) => store.load(cheapestKey(league))
 
 // A transfigured gem searches as its normal gem plus a discriminator, as the
 // price check sends it.
@@ -86,11 +70,7 @@ export async function checkCheapest (league: string, l: Listing, rates: Rates): 
       return { chaosEach: c == null ? null : c / Math.max(1, r.stackSize ?? 1), mine: r.isMine }
     })
     const check = summarize(l, mine / Math.max(1, l.stack), fetched, search.total, search.result.length <= FETCH, Date.now())
-    await loadCheapest(league)
-    if (loadedFor !== league) return
-    const next = withCheck(cheapestDoc.value, league, l.id, check)
-    cheapestDoc.value = next
-    await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
+    await saveCheck(league, l.id, check)
   } catch (e) {
     setError(l.id, e instanceof Error ? e.message : String(e))
   } finally {
@@ -106,19 +86,10 @@ export const repricing = shallowRef<{ league: string, id: string, at: number } |
 
 // A rank from a price check of the listing (checkFromAsks), saved as its check.
 export async function saveCheck (league: string, id: string, check: CheapestCheck): Promise<void> {
-  await loadCheapest(league)
-  if (loadedFor !== league) return
-  const next = withCheck(cheapestDoc.value, league, id, check)
-  cheapestDoc.value = next
-  await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
+  await store.update(d => withCheck(d, league, id, check), cheapestKey(league))
 }
 
 // A new price for a listing, from the price check's bar (null: clear it).
 export async function setTarget (league: string, id: string, target: TargetPrice | null): Promise<void> {
-  await loadCheapest(league)
-  // Not read (locked): nothing is saved over it.
-  if (loadedFor !== league) return
-  const next = withTarget(cheapestDoc.value?.league === league ? cheapestDoc.value : null, league, id, target)
-  cheapestDoc.value = next
-  await hostRequest('doc-put', { collection: netWorthDocs(), key: cheapestKey(league), value: next }).catch(() => {})
+  await store.update(d => withTarget(d, league, id, target), cheapestKey(league))
 }

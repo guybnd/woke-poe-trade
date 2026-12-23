@@ -10,6 +10,7 @@ import { activeGame, gameCollection } from '../game'
 import { lineFollows } from './weight-settings'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '../shared/host'
+import { docStore } from '../shared/doc-store'
 import { customSoundsIn, installPackSounds } from './sounds'
 import { DUST_ILVL, applyPresetChanges, defaultPresets, normalizePresets, presetsOn, priceGuard } from './presets'
 import { normalizeClusterPrices } from './cluster-prices'
@@ -36,7 +37,7 @@ import { lookChanges } from './look'
 import type { EditStatus, FilterEdit, NewFilterEdit, NumberBound, StylePatch } from './edits'
 import { numberChecks } from './numbers'
 import { clusterPrices, clusterPricesFor, loadClusterPrices } from './cluster-ninja'
-import { describeStep, measureSteps, observe, settingsAt } from './timeline'
+import { describeStep, inOrderOf, measureSteps, observe, onlyPriceMode, settingsAt, withoutPriceMode } from './timeline'
 import type { Settings } from './timeline'
 import { HISTORY_SIZE, baseFromCopy, isWokeCopy, levelsOn, outputName } from './widget'
 import { ownBaseText } from './own-base'
@@ -54,7 +55,7 @@ import { describeProblem, validateFilter } from './validate'
 import type { FilterProblem } from './validate'
 import { useFilterPrices } from './prices'
 import { answerReview, lastUndo, normalizeHold, reviewUndo, sameHold, STEP_HOLD_DOC, undoReview } from './step-hold'
-import type { PriceReview, ReviewAnswer, ReviewUndo, StepHold, StepMove } from './step-hold'
+import type { PriceReview, ReviewAnswer, ReviewMode, ReviewUndo, StepHold, StepMove } from './step-hold'
 import { useMoveLog } from './move-log'
 import type { LoggedMove } from './move-log'
 import { publishActiveFilter } from './active-filter'
@@ -65,9 +66,6 @@ import { movesForNoApp } from './noapp-moves'
 
 // Our own skeleton for this game, at a strictness header.
 const skeletonText = (strictness: string) => activeGame.value === 'poe2' ? ownBaseText2(strictness) : ownBaseText(strictness)
-
-// Sticky steps' file, PoE 2's its own.
-const stepHoldDoc = () => ({ ...STEP_HOLD_DOC, collection: gameCollection(STEP_HOLD_DOC.collection) })
 
 // "1 change", "3 changes".
 export const countOf = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -218,8 +216,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const moveKey = (m: PriceMove) => [m.type, m.base, m.from, m.to]
   // The look strip counts only while it changes something, so saves from
   // before it existed don't read as changed.
-  const presetsSig = () => {
-    const p = cfg().presets
+  // How prices update saves by itself (Guy's pick, 2026-12-23), so it isn't in
+  // here.
+  // as: 'write' is how a save marks them; 'now' lists the same settings in the
+  // order that save had them (a restart or Discard puts them in the usual
+  // order, which isn't a change); 'old' as well, with the choice that save had
+  // counted in (adoptOldSave).
+  type SigAs = 'write' | 'now' | 'old'
+  const presetsSig = (as: SigAs) => {
+    const saved = as === 'write' ? undefined : toRaw(cfg().savedSettings?.presets)
+    const now = withoutPriceMode(cfg().presets)
+    const review = as === 'old' ? saved?.currency?.review : undefined
+    const p = saved ? inOrderOf(saved, review ? { ...now, currency: { ...now.currency, review } } : now) : now
     // Cluster prices count once you change them, like the look strip; keys
     // keep their order, so saves from before them still match.
     const drop = (k: string) => (k === 'look' && !lookChanges(p.look)) ||
@@ -227,24 +235,38 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       (k === 'chancing' && JSON.stringify(p.chancing) === JSON.stringify(defaultPresets().chancing))
     return Object.fromEntries(Object.entries(p).filter(([k]) => !drop(k)))
   }
-  const extraSig = () => {
+  const extraSig = (as: SigAs = 'now') => {
     const parts: unknown[] = [activeMoves().map(moveKey), cfg().safetyNet.on ? safetyList.value : '']
     // Only when used, so turning these features on doesn't flag old saves.
     if (cfg().rules.length) parts.push(cfg().rules)
-    if (presetsOn(cfg().presets)) parts.push(presetsSig(), presetList.value)
+    if (presetsOn(cfg().presets)) parts.push(presetsSig(as), presetList.value)
     // The tuning changes the skeleton too, presets or not.
     if (cfg().presets.currency.tuning) parts.push(cfg().presets.currency.tuning)
     const src = sourceSig()
     if (src.length) parts.push(src)
     return hash(JSON.stringify(parts))
   }
-  const signature = () => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig()])
+  const signature = (as: SigAs = 'now') => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as)])
   // Everything you changed, leaving out what follows prices by itself.
-  const userSig = () => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig() : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
+  const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from
   // what the last save used.
   const startSig = () => JSON.stringify([cfg().edits, cfg().savedBuildSig ?? hash(buildSig.value), cfg().savedExtraSig ?? extraSig()])
   const savedEdits = ref(startSig())
+  // A save from when the Prices tab's choice still counted as a change: marked
+  // as today's saves are, so changing the choice doesn't read as unsaved.
+  let oldSaveChecked = false
+  function adoptOldSave () {
+    if (oldSaveChecked || cfg().savedSettings?.presets?.currency?.review === undefined) return
+    const user = userSig()
+    const all = signature()
+    if (cfg().savedUserSig != null && cfg().savedUserSig === userSig('old')) cfg().savedUserSig = user
+    if (savedEdits.value === signature('old')) {
+      savedEdits.value = all
+      if (cfg().savedExtraSig != null) cfg().savedExtraSig = extraSig()
+    }
+    oldSaveChecked = savedEdits.value === all && (cfg().savedUserSig == null || cfg().savedUserSig === user)
+  }
   // woke: until a save records it, an old config counts as saved if its edits
   // match what the last save wrote.
   // The slider moved strictness and nothing saved it yet (Guy 2026-11-30).
@@ -426,12 +448,18 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // from today's price and no move is made up of the change of unit (with
   // the steps' reset, Guy's pick move C).
   const holdInUnits = (v: unknown) => !isPoe2Loot() || (v != null && typeof v === 'object' && (v as { u?: unknown }).u === 2)
+  // PoE 2's file is its own.
+  const holdFile = docStore<StepHold | null>({
+    collection: () => gameCollection(STEP_HOLD_DOC.collection), key: STEP_HOLD_DOC.key, parse: v => holdInUnits(v) ? normalizeHold(v) : null, empty: () => null
+  })
   let stepHoldRead = false
   let stepHoldTimer: ReturnType<typeof setTimeout> | undefined
-  ;(hostRequest('doc-get', stepHoldDoc()) as Promise<unknown>).then(v => { stepHold.value = holdInUnits(v) ? normalizeHold(v) : null }, () => {}).finally(() => {
+  watch(holdFile.ready, () => {
+    stepHold.value = holdFile.value.value
     stepHoldRead = true
     if (baseText.value != null && cfg().presets.currency.on) rebuild()
-  })
+  }, { flush: 'sync' })
+  holdFile.load().catch(() => {})
   // Review price moves (step-hold.ts): what waits on the Prices tab, and
   // what you kept, as the last build of the written filter found them.
   const priceReview = shallowRef<PriceReview[]>([])
@@ -486,7 +514,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (!next || sameHold(stepHold.value, next)) return
     stepHold.value = next
     clearTimeout(stepHoldTimer)
-    stepHoldTimer = setTimeout(() => { hostRequest('doc-put', { ...stepHoldDoc(), value: isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value) }).catch(() => {}) }, 2000)
+    stepHoldTimer = setTimeout(writeStepHold, 2000)
+  }
+  function writeStepHold () {
+    clearTimeout(stepHoldTimer)
+    stepHoldTimer = undefined
+    holdFile.update(() => isPoe2Loot() && stepHold.value ? { ...toRaw(stepHold.value), u: 2 } : toRaw(stepHold.value)).catch(() => {})
   }
 
   // `save`: this is the filter that gets written, so what sticky steps held
@@ -582,6 +615,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         statuses.value = statuses.value.filter(s => !stale.has(s.edit.id))
       }
     }
+    adoptOldSave()
     priceMoved = c.outOfPlace
     doc.value = settleDoc(c.doc)
     publishActiveFilter(api)
@@ -682,8 +716,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const timeline = history.timeline
   history.ready.then(() => idle(() => measureSteps(toRaw(timeline.value)))).catch(() => {})
   // Writes a change still waiting (quitting, or the widget going away),
-  // after recording a step that hadn't settled yet.
+  // after recording a step that hadn't settled yet; and the sticky steps, so
+  // an Apply or Keep just before quitting stays answered.
   const flushHistory = () => {
+    if (stepHoldTimer) writeStepHold()
     if (settleTimer) settle()
     if (history.pending()) history.flush().catch(() => {})
   }
@@ -780,6 +816,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     if (at < 0 || at > t.steps.length || at === t.at) return
     const part = settingsAt(t, at)
     const c = cfg()
+    // Only how prices update: just that goes back, so nothing reads as unsaved.
+    if (t.steps.slice(Math.min(at, t.at), Math.max(at, t.at)).every(onlyPriceMode)) {
+      putPriceMode(part.presets?.currency.review)
+      delete part.presets
+    }
     if (part.edits) c.edits = part.edits
     if (part.rules) c.rules = part.rules
     if (part.presets) c.presets = normalizePresets(part.presets, { restored: true })
@@ -789,6 +830,21 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     settled = copySettings()
     clearUndoToasts()
     rebuild()
+  }
+
+  function putPriceMode (mode: ReviewMode | undefined) {
+    const c = cfg().presets.currency
+    if (mode) c.review = mode
+    else delete c.review
+  }
+  // How prices update (the Prices tab, Guy's pick 2026-12-23): saved by itself
+  // and at work at once. A step of its own, so Undo takes back only this.
+  function setPriceMode (mode: ReviewMode) {
+    if ((cfg().presets.currency.review ?? false) === mode) return
+    settle()
+    putPriceMode(mode)
+    if (baseText.value != null) rebuild()
+    settle()
   }
 
   // Back to a copy taken earlier (an Alt+F card's own Undo). The change is
@@ -814,7 +870,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const unsavedSteps = computed(() => {
     const t = timeline.value
     const from = cfg().savedStepTs ?? 0
-    const out = t.steps.slice(0, t.at).filter(x => x.ts > from).map(x => ({ ts: x.ts, label: x.label })).reverse()
+    const out = t.steps.slice(0, t.at).filter(x => x.ts > from && !onlyPriceMode(x)).map(x => ({ ts: x.ts, label: x.label })).reverse()
     if (levelUnsaved()) out.unshift({ ts: -1, label: `Strictness: ${LEVEL_NAMES[cfg().savedLevel!] ?? '?'} → ${LEVEL_NAMES[cfg().neversink.level] ?? '?'}` })
     return out
   })
@@ -829,7 +885,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const before = copySettings()
     // A strictness the slider moved goes back too, without saving.
     const lvlBefore = levelUnsaved() ? cfg().neversink.level : null
-    restoreSettings(to)
+    // How prices update is saved already: it stays as you have it.
+    const { review } = cfg().presets.currency
+    const presets = withoutPriceMode(to.presets)
+    restoreSettings({ ...to, presets: review ? { ...presets, currency: { ...presets.currency, review } } : presets })
     if (lvlBefore != null) setLevel(cfg().savedLevel!, { hold: true, keepMult: true }).catch(() => {})
     return () => {
       restoreSettings(before)
@@ -1387,10 +1446,10 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       // What this write holds, taken now: an edit made while it runs is not in
       // the file and must still read as unsaved.
       const written = {
-        sig: signature(),
+        sig: signature('write'),
         build: hash(buildSig.value),
-        extra: extraSig(),
-        user: userSig(),
+        extra: extraSig('write'),
+        user: userSig('write'),
         cluster: clusterSig.value,
         loot: lootSig.value,
         defaults: defaultsSig(),
@@ -1496,9 +1555,11 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // The no-app copy (noapp.ts): one Strictness looser, in its own file, with
   // only the price moves that still hold in a few weeks. Never touches your
-  // woke filter or what the game uses (unless use is set).
+  // woke filter or what the game uses (unless use is set). The level you
+  // pick as it is, no league start loosening (Guy's pick, 2026-12-23): the
+  // copy outlives those days.
   const exportingNoApp = ref(false)
-  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean } | null> {
+  async function exportNoApp (pick?: number): Promise<{ name: string, level: number | null, created: boolean, leagueStart: boolean } | null> {
     if (!doc.value || baseText.value == null || exportingNoApp.value) return null
     exportingNoApp.value = true
     try {
@@ -1506,11 +1567,12 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       const from = clampLevel(cfg().neversink.level)
       const level = own ? clampLevel(Math.min(pick ?? from, from)) : null
       const text = own ? skeletonText(LEVEL_IDS[level!]) : baseText.value
-      const out = settleDoc(compose(text, { moves: movesForNoApp(activeMoves()) }).doc)
+      const out = settleDoc(compose(text, { noStart: true, moves: movesForNoApp(activeMoves()) }).doc)
       const problems = validateFilter(out)
       if (problems.length) throw new Error(`the game would reject it: ${describeProblem(problems[0])}`)
       await installPackSounds(customSoundsIn(out), cfg().folder).catch(() => {})
       const name = noAppName(outputName(cfg()))
+      const start = leagueStart.value != null
       const at = Date.now()
       const league = prices.league?.value ?? prices.currentLeague.value ?? null
       const head = noAppHeader({
@@ -1518,12 +1580,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         league,
         level: level != null ? LEVEL_NAMES[level] : 'Your filter as it is',
         from: level != null && level !== from ? LEVEL_NAMES[from] : null,
-        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null
+        pricesAt: prices.lookup.value ? prices.updatedAt?.value ?? null : null,
+        leagueStart: start
       })
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(out, head) })
       cfg().noApp = { name, at, level: level ?? from, league }
       // A new file: the game can't load it until its filter list is refreshed.
-      return { name, level, created: res?.created === true }
+      return { name, level, created: res?.created === true, leagueStart: start }
     } catch (e) {
       toast(`Couldn't save the offline copy: ${(e as Error).message}`)
       return null
@@ -1642,6 +1705,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       if (cfg().activeProfile !== leaving || !switchProfileData(c, id)) return false
       // Taken from the profile, as on start.
       savedEdits.value = startSig()
+      oldSaveChecked = false
       settled = copySettings()
       lastSaved.value = null
       sourceChanged.value = false
@@ -1707,6 +1771,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     canUndoPrices,
     canUndoSoon,
     undoPrices,
+    setPriceMode,
     lockItem,
     unmovePrice,
     goToStep,

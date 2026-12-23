@@ -70,6 +70,9 @@ export interface PobBuildsWidget extends Widget {
 export const TREE_HOTKEY_DEFAULT = 'Alt + T'
 const TREE_TARGET = 'woke-pob-tree-overlay'
 
+// PoE 2: neither tree is drawn on the game's yet.
+export const treeDrawnHere = (): boolean => activeGame.value !== 'poe2'
+
 export function treeHotkeyOf (w: PobBuildsWidget): string | null {
   return w.treeHotkey === undefined ? TREE_HOTKEY_DEFAULT : w.treeHotkey
 }
@@ -87,8 +90,7 @@ export function isTreeHotkeyTarget (target: string): boolean {
 // from the first PoB widget, which holds the key and is what Settings lists
 // (and checks for clashes); no PoB widget, no key.
 export function treeKeyOf (widgets: readonly Widget[], pobOn: boolean, atlasOn: boolean): string | null {
-  // PoE 2: neither tree is drawn on the game's yet.
-  if (activeGame.value === 'poe2') return null
+  if (!treeDrawnHere()) return null
   if (!pobOn && !atlasOn) return null
   const pob = widgets.find(w => w.wmType === POB_BUILDS_TYPE) as PobBuildsWidget | undefined
   return pob ? treeHotkeyOf(pob) : null
@@ -197,21 +199,26 @@ export interface PobItem {
   mods: string[]
   // Older app versions don't send the rest.
   modKinds?: Array<'' | 'crafted' | 'fractured'>
+  // 'rune' and 'enchant': PoB 2's (ipc/pob-item.ts).
   // 'vestigial': a Vestigial unique's inherited implicit (trade listings only).
-  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'vestigial'>
+  implicitKinds?: Array<'' | 'crafted' | 'fractured' | 'enchant' | 'rune' | 'vestigial'>
   quality?: number
   armour?: number
   evasion?: number
   energyShield?: number
   ward?: number
+  // PoE 2: a sceptre's or body armour's Spirit.
+  spirit?: number
   itemLevel?: number
   // PoE 2: "Level 17 Unleash", from "Grants Skill:" (trade listings only).
   grantedSkills?: string[]
   levelReq?: number
   catalystQuality?: number
   corrupted?: boolean
-  // A trade listing that is twice corrupted (3.30).
+  // Twice corrupted: a trade listing (3.30) or a PoB 2 item.
   twiceCorrupted?: boolean
+  // PoB 2's "Sanctified" line.
+  sanctified?: boolean
   mirrored?: boolean
   influences?: string[]
   // A Vestigial unique (Timeless Conflict variant).

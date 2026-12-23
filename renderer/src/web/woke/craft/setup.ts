@@ -5,6 +5,7 @@
 import type { BaseType } from '@/assets/data/interfaces'
 import type { CraftGame, CraftModFile, ModPool } from './pool'
 import { sidesOf, template } from './pool'
+import { blockedBy, type BlockedType } from './metamods'
 import type { ItemMod, Rarity, CraftItem } from './item'
 import { limitsFor } from './engine'
 import { POE1_JEWEL_KIND } from './item'
@@ -113,7 +114,7 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
       icon: b.icon,
       props: [
         ...defs.map(([k, line]) => `${line}: ${b.armour![k]![1]}`),
-        ...(weapon ? [`Physical Damage: ${weapon.min}-${weapon.max}`, `${crit}: ${weapon.crit.toFixed(2)}%`, `Attacks per Second: ${weapon.aps.toFixed(2)}`] : [])
+        ...(weapon ? [`Physical Damage: ${weapon.min}-${weapon.max}`, ...ele.map(e => `${e.type[0].toUpperCase()}${e.type.slice(1)} Damage: ${e.min}-${e.max} (${e.type})`), `${crit}: ${weapon.crit.toFixed(2)}%`, `Attacks per Second: ${weapon.aps.toFixed(2)}`] : [])
       ],
       defences: defs.map(([k]) => k),
       stats: defs.map(([k]) => `${SHORT[k]} ${b.armour![k]![1]}`).join(' · '),
@@ -171,15 +172,16 @@ export function baseCopy (base: CraftBase, itemLevel: number): string {
 
 /** The item's mods that a new base's list has too (by side and wording), and
  *  the ones it can't roll. A mod the data doesn't know (an essence's, a
- *  desecrated one) stays. */
-export function carryMods (mods: ItemMod[], pool: ModPool): { keep: ItemMod[], gone: ItemMod[] } {
+ *  desecrated one) stays. `cannotRoll`: the types the new base's implicit keeps off it. */
+export function carryMods (mods: ItemMod[], pool: ModPool, cannotRoll: readonly BlockedType[] = []): { keep: ItemMod[], gone: ItemMod[] } {
   const keep: ItemMod[] = []
   const gone: ItemMod[] = []
   for (const m of mods) {
     if (!m.mod || m.unique) { keep.push(m); continue }
+    if (blockedBy(m.mod, cannotRoll)) { gone.push(m); continue }
     const want = template(m.mod.text)
     const same = (x: { gen: string, text: string }) => x.gen === m.gen && template(x.text) === want
-    const all = [...pool.mods, ...pool.desecrated, ...pool.unlocked]
+    const all = [...pool.mods, ...pool.desecrated, ...pool.unlocked].filter(x => !blockedBy(x, cannotRoll))
     // An essence's own mod: kept where an essence gives it on this base too.
     const next = all.find(x => same(x) && x.tier === m.mod!.tier) ?? all.find(same) ??
       (pool.essences.some(e => sidesOf(e).some(gen => same({ gen, text: e.text }))) ? m.mod : undefined)

@@ -35,7 +35,7 @@
         <span v-for="c in gear.changes" :key="c.slot" :class="$style.named"
           :data-item-tip="c.now ? '' : undefined" @mouseenter="c.now && showTip($event, { kind: 'item', item: c.now })" @mouseleave="hideTip">
           <img v-if="c.now && itemArt(c.now)" :src="itemArt(c.now)!" alt="" :class="['w-game-icon', $style.art]" loading="lazy" draggable="false">
-          <span :class="[$style.name, c.now ? rarityClass(c.now) : 'w-dim']">{{ c.now ? itemLabel(c.now) : `no ${slotLabel(c.slot).toLowerCase()}` }}</span>
+          <span :class="[$style.name, c.now ? pobRarityClass(c.now) : 'w-dim']">{{ c.now ? pobItemLabel(c.now) : `no ${slotLabel(c.slot).toLowerCase()}` }}</span>
         </span>
         <span v-if="gear.title !== stage" :class="$style.stage">{{ gear.title }}</span>
       </div>
@@ -53,11 +53,13 @@ import PinButton from '../pins/PinButton.vue'
 import type { Pin } from '../pins/pins'
 import PassiveIcon from './PassiveIcon.vue'
 import { itemArt } from './item-art'
+import { pobItemLabel, pobRarityClass } from './item-look'
 import { slotLabel } from './build-model'
 import type { GearChange, GemChange } from './build-model'
 import type { TreeDiff, TreeNode } from './passive-tree'
-import type { PobBuildsWidget, PobItem, PobTreeSpec } from './widget'
+import type { PobBuildsWidget, PobTreeSpec } from './widget'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 
 const props = defineProps<{
   config: PobBuildsWidget
@@ -104,16 +106,9 @@ function nodeTip (e: Event, n: TreeNode) {
     kind: 'passive',
     name: n.name,
     stats: n.stats,
-    frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' ? 'rare' : 'normal',
+    frame: passiveFrame(n),
     note: `New at ${props.tree?.title ?? 'the next stage'}`
   })
-}
-
-function itemLabel (item: PobItem): string {
-  return item.rarity === 'UNIQUE' || item.rarity === 'RELIC' ? item.name : item.base || item.name
-}
-function rarityClass (item: PobItem): string {
-  return item.rarity ? `w-rarity-${item.rarity.toLowerCase()}` : ''
 }
 </script>
 

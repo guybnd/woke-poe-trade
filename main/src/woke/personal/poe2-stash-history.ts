@@ -9,10 +9,24 @@ export interface Poe2HistoryPoint {
   chaos: number
   // The divine rate then (chaos per divine), so the chart keeps that day's divines.
   divine?: number
+  // The exalt's then, for price moves read in exalts.
+  exalt?: number
   // Value by kind (Currency, Runes...), in chaos, for the chart's By kind.
   byKind: Record<string, number>
   // Count by item, kept on the newest points only (Since last sync).
   counts?: Record<string, number>
+  // Beside the counts: each item's price then (chaos), the ones at your own
+  // price, and the ones you left out.
+  units?: Record<string, number>
+  own?: string[]
+  out?: string[]
+  // The left-out categories, or null while the stash wasn't read once yet.
+  scope?: string | null
+  // Since the sync before: what came in less what went out, and what was held
+  // through it at its prices then and now; null: the two can't be compared.
+  // Points from before these were kept lack them.
+  gain?: number | null
+  held?: { was: number, now: number } | null
 }
 
 export interface Poe2History {
@@ -25,10 +39,12 @@ export interface Poe2History {
 export const MAX_POINTS = 1500
 // Item counts stay on this many of the newest points.
 export const COUNTS_KEPT = 2
+// Item lines a point keeps: one cut off would read as gained by the next sync.
+export const MAX_LINES = 20_000
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
-function cleanRecord (v: unknown, max = 5000): Record<string, number> | null {
+function cleanRecord (v: unknown, max = MAX_LINES): Record<string, number> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const out: Record<string, number> = {}
   let n = 0
@@ -40,6 +56,10 @@ function cleanRecord (v: unknown, max = 5000): Record<string, number> | null {
   return out
 }
 
+function cleanKeys (v: unknown): string[] | null {
+  return Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string' && k.length <= 300).slice(0, MAX_LINES) : null
+}
+
 // A point from the overlay, checked; null when it isn't one.
 export function cleanPoint (v: unknown): Poe2HistoryPoint | null {
   if (!v || typeof v !== 'object') return null
@@ -48,7 +68,25 @@ export function cleanPoint (v: unknown): Poe2HistoryPoint | null {
   const byKind = cleanRecord(p.byKind, 64) ?? {}
   const counts = cleanRecord(p.counts)
   const divine = num(p.divine) && p.divine > 0 ? { divine: p.divine } : {}
-  return { at: p.at, chaos: p.chaos, ...divine, byKind, ...(counts ? { counts } : {}) }
+  const exalt = num(p.exalt) && p.exalt > 0 ? { exalt: p.exalt } : {}
+  const held = p.held as { was?: unknown, now?: unknown } | null | undefined
+  const units = cleanRecord(p.units)
+  const own = cleanKeys(p.own)
+  const out = cleanKeys(p.out)
+  return {
+    at: p.at,
+    chaos: p.chaos,
+    ...divine,
+    ...exalt,
+    byKind,
+    ...(counts ? { counts } : {}),
+    ...(units ? { units } : {}),
+    ...(own ? { own } : {}),
+    ...(out ? { out } : {}),
+    ...(p.scope === null || (typeof p.scope === 'string' && p.scope.length <= 300) ? { scope: p.scope } : {}),
+    ...(p.gain === null || num(p.gain) ? { gain: p.gain } : {}),
+    ...(held === null ? { held } : num(held?.was) && num(held?.now) ? { held: { was: held.was, now: held.now } } : {})
+  }
 }
 
 export const emptyHistory = (league: string): Poe2History => ({ version: 1, league, points: [] })
@@ -72,7 +110,7 @@ export function addPoint (h: Poe2History, p: Poe2HistoryPoint): Poe2History {
     ...h,
     points: kept.map((x, i) => {
       if (i >= cut || !x.counts) return x
-      const { counts: _, ...rest } = x
+      const { counts: _, units: _u, own: _o, out: _l, ...rest } = x
       return rest
     })
   }

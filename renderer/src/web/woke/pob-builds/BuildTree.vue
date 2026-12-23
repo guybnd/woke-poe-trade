@@ -78,9 +78,10 @@
 import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WKbd, WPanel, WSelect } from '../ui'
 import { markTreeOverlaySeen, treeOverlaySeen } from './tree-toggle'
-import { treeHotkeyOf } from './widget'
+import { treeDrawnHere, treeHotkeyOf } from './widget'
 import { useActiveBuild } from './active'
 import { hideTip, showTipAt, tip } from '../ui/tooltip/tooltip'
+import { passiveFrame } from '../ui/tooltip/passive-frame'
 import { realSets } from './build-model'
 import { drawnRadius, loadPassiveTree, nodeNote, nodeState, NODE_RADIUS, passiveTreeArt, passiveTreeClusters, treeDiff, withMasteries } from './passive-tree'
 import { placeAscendancies } from './asc-layout'
@@ -98,7 +99,7 @@ import PinButton from '../pins/PinButton.vue'
 import type { Pin } from '../pins/pins'
 
 const activeBuild = useActiveBuild()
-const treeKey = computed(() => activeBuild.pobWidget.value ? treeHotkeyOf(activeBuild.pobWidget.value) : null)
+const treeKey = computed(() => treeDrawnHere() && activeBuild.pobWidget.value ? treeHotkeyOf(activeBuild.pobWidget.value) : null)
 
 // A new `start` object means go to that tree, even if it's the same title again.
 // `bare`: only the tree, for a pin. `from`: the tree to show changes from.
@@ -434,7 +435,7 @@ function showNodeTip (n: TreeNode | null) {
     kind: 'passive',
     name: shownNode.name || (n.kind === 'start' ? 'Class start' : n.kind === 'ascstart' ? 'Ascendancy start' : n.kind === 'asc' ? 'Ascendancy passive' : 'Passive'),
     stats: picked?.stats.length ? picked.stats : shownNode.stats,
-    frame: n.kind === 'key' ? 'unique' : n.kind === 'notable' || n.kind === 'jewel' || (n.kind === 'asc' && n.name) ? 'rare' : 'normal',
+    frame: passiveFrame(n),
     note: [nodeNote(nodeState(n.id, fromSet.value, toSet.value)), was, changedNote].filter(Boolean).join(' · ') || undefined
   })
 }

@@ -1,4 +1,3 @@
-import type { ShortcutAction } from '@ipc/types'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 
 export const CHALLENGES_TYPE = 'woke-challenges'
@@ -72,12 +71,6 @@ export function hotkeyTarget (wmId: number): string {
 export function parseHotkeyTarget (target: string): number | null {
   const m = /^woke-challenges:(\d+)$/.exec(target)
   return m ? Number(m[1]) : null
-}
-
-// The hotkey also gives the overlay focus, so you can scroll and tick at once.
-export function challengesShortcuts (widget: ChallengesWidget): ShortcutAction[] {
-  if (!widget.hotkey) return []
-  return [{ shortcut: widget.hotkey, keepModKeys: true, action: { type: 'trigger-event', target: hotkeyTarget(widget.wmId), focusOverlay: true } }]
 }
 
 // Runs inside the guide page.

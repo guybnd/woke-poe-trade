@@ -34,6 +34,8 @@ function start (e: MouseEvent, size: boolean) {
   drag = { size, x: e.clientX, y: e.clientY, from: { ...box } }
   addEventListener('mousemove', move)
   addEventListener('mouseup', end)
+  // Losing focus mid-drag can swallow the mouseup.
+  addEventListener('blur', end)
 }
 function move (e: MouseEvent) {
   if (!drag) return
@@ -48,6 +50,7 @@ function end () {
   drag = null
   removeEventListener('mousemove', move)
   removeEventListener('mouseup', end)
+  removeEventListener('blur', end)
 }
 onUnmounted(end)
 </script>

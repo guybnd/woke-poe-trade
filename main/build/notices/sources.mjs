@@ -33,11 +33,13 @@ export const SOURCE_GROUPS = [
   {
     title: 'Native libraries',
     sources: [
+      { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', license: 'MIT', file: 'main/native/overlay-window/source/LICENSE' },
+      { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', license: 'MIT', file: 'main/native/uiohook/source/LICENSE' },
       {
-        name: 'libuiohook (inside uiohook-napi)',
+        name: 'libuiohook (inside uiohook-napi.node)',
         url: 'https://github.com/kwhat/libuiohook',
         license: 'LGPL-3.0',
-        notice: 'Copyright (C) 2006-2023 Alexander Barker. libuiohook is built into uiohook-napi\'s .node file under resources\\app.asar.unpacked\\node_modules\\uiohook-napi, which you may replace with your own build. Its source is at https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi. The GNU LGPL 3.0 and the GNU GPL 3.0 it builds on follow.',
+        notice: 'Copyright (C) 2006-2023 Alexander Barker. libuiohook, with changes by SnosMe, is built into resources\\app.asar.unpacked\\native\\uiohook\\prebuilds\\win32-x64\\uiohook-napi.node, which you may replace with your own build. The source it was built from, the changes and how to build it are in main/native of https://github.com/guybnd/woke-poe-trade; the originals are at https://github.com/kwhat/libuiohook and https://github.com/SnosMe/uiohook-napi. The GNU LGPL 3.0 and the GNU GPL 3.0 it builds on follow.',
         file: 'main/build/notices/texts/lgpl-3.0.txt'
       },
       { name: 'GNU General Public License 3.0 (part of the LGPL above)', url: 'https://www.gnu.org/licenses/gpl-3.0.html', license: 'GPL-3.0 text', file: 'main/build/notices/texts/gpl-3.0.txt' },

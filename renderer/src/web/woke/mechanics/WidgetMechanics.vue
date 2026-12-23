@@ -260,7 +260,7 @@ const liveRate = usePoeninja().xchgRate
 const divine = computed(() => divineRate(liveRate.value, prices.snapshot.value?.divine))
 
 // PoE 2: its own mechanics (poe2/mechanics.ts), loaded before any shows.
-useGameMechanics()
+const mechanicsReady = useGameMechanics()
 const poe2 = isPoe2Mechanics()
 const PLACEHOLDER: Mechanic = { id: 'loading', label: 'League mechanics', short: '…', icon: 'fas fa-puzzle-piece', groups: [], tips: [''] }
 const visible = computed(() => gameMechanics.value.filter(m => !hiddenOf(props.config).includes(m.id)))
@@ -276,7 +276,7 @@ const zoneVendor = shallowRef<string | null>(null)
 useMechanicZone((id) => {
   zoneMech.value = id
   if (id && props.config.autoSwitch && !hiddenOf(props.config).includes(id)) props.config.tab = id
-}, (vendor) => { zoneVendor.value = vendor })
+}, (vendor) => { zoneVendor.value = vendor }, mechanicsReady)
 // The icon is contextual: it shows only in a zone with a mechanic.
 const dockShow = computed(() => zoneMech.value != null && !hiddenOf(props.config).includes(zoneMech.value))
 // So it always stands for the zone, whatever the full window was last left on.

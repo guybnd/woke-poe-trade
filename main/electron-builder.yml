@@ -42,6 +42,14 @@ files:
     filter: ["main.js", "vision.js", "picture.js"]
   - from: "../renderer/dist"
     to: "."
+  # Our two native addons (main/native): only the Windows binaries ship.
+  - from: "native"
+    to: "native"
+    filter: ["*/prebuilds/win32-x64/*.node"]
+# Windows can't load a .node from inside app.asar. On disk it can also be
+# replaced with your own build, as libuiohook's LGPL asks (THIRD_PARTY_NOTICES).
+asarUnpack:
+  - "native/**"
 extraMetadata:
   main: "main.js"
 # OCR data (opencv + tesseract) for map scan, essence scan and death recap,

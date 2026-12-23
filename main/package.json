@@ -21,10 +21,6 @@
     "url": "https://github.com/guybnd/woke-poe-trade.git"
   },
   "main": "dist/main.js",
-  "dependencies": {
-    "electron-overlay-window": "4.1.0",
-    "uiohook-napi": "1.5.5"
-  },
   "devDependencies": {
     "@types/ini": "^4.1.1",
     "@types/node": "^24.12.2",

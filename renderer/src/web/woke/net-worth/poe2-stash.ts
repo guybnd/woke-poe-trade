@@ -26,12 +26,27 @@ export interface Poe2StashReply {
   waiting: number
   unseen: number
   error: { kind: 'signed-out' | 'rate-limited' | 'failed' | 'busy', message: string, retryAt?: number } | null
+  // A running sync paused for its share of the allowance: when it carries on.
+  resumeAt?: number | null
   // When Sync now is allowed again (main's 15-minute cooldown); null: now.
   nextSyncAt?: number | null
   // Trade categories left out (Settings); their items aren't in items.
   excluded?: string[]
   // The last sync's calls by top category ('all': the first search).
   requests?: Record<string, { searches: number, fetches: number }>
+  // The categories left out when a sync last read everything it listed; null:
+  // none has yet. Stash files from before this lack it.
+  readOnce?: string[] | null
+}
+
+// What a sync's total covers: the left-out categories, null while part of the
+// stash was never read (the next sync may only be getting to it), undefined
+// when the file can't say (saved before this was kept).
+export function scopeOf (r: Pick<Poe2StashReply, 'readOnce' | 'excluded' | 'waiting' | 'error'>): string | null | undefined {
+  const excluded = r.excluded ?? []
+  if (r.readOnce === undefined) return r.waiting > 0 || r.error ? null : undefined
+  if (!r.readOnce || !r.readOnce.every(k => excluded.includes(k))) return null
+  return [...excluded].sort().join(',')
 }
 
 // The note under the tabs for left-out categories: "Gems and Currency not counted".
@@ -97,6 +112,13 @@ export function syncLine (r: Pick<Poe2StashReply, 'running' | 'phase' | 'progres
   if (r.phase === 'reading' && r.progress) return `Reading items ${r.progress.done} of ${r.progress.total}…`
   if (r.progress) return `Listing your tabs (${r.progress.done} searches)…`
   return 'Starting…'
+}
+
+// While a sync is paused: "Carries on in 3:30".
+export function resumeLine (r: Pick<Poe2StashReply, 'running' | 'resumeAt'>, now: number): string {
+  if (!r.running || r.resumeAt == null) return ''
+  const s = Math.max(0, Math.ceil((r.resumeAt - now) / 1000))
+  return `Carries on in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 // After a sync that couldn't read everything.

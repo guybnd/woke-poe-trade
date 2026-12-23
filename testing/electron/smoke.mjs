@@ -39,8 +39,8 @@ fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({
 for (const f of ['main.js', 'vision.js']) fs.copyFileSync(path.join(mainDir, 'dist', f), path.join(appDir, f))
 fs.cpSync(path.join(root, 'renderer/dist'), appDir, { recursive: true })
 fs.copyFileSync(path.join(here, 'probe.cjs'), path.join(appDir, 'probe.cjs'))
-// The native modules (uiohook-napi, electron-overlay-window) ship in node_modules.
-fs.symlinkSync(path.join(mainDir, 'node_modules'), path.join(appDir, 'node_modules'), 'dir')
+// The native addons (main/native) sit beside main.js, as installed.
+fs.symlinkSync(path.join(mainDir, 'native'), path.join(appDir, 'native'), 'dir')
 // Skip the first-run setup window so we measure the app as players run it.
 fs.mkdirSync(path.join(dataDir, 'woke-poe-trade/apt-data'), { recursive: true })
 fs.writeFileSync(path.join(dataDir, 'woke-poe-trade/apt-data/woke-app.json'), JSON.stringify({ wizardShown: true }))

@@ -8,7 +8,7 @@
 // Loaded on the first tooltip.
 import { shallowRef } from 'vue'
 import { isPoe2Data } from '@/assets/data'
-import { dataFileUrl } from '../../app/live-data'
+import { liveJson } from '../../app/live-json'
 
 export interface KeywordFile {
   v?: string
@@ -92,6 +92,12 @@ export const keywords = shallowRef<Keywords>(NONE)
 let asked: string | null = null
 let loadedFile: string | null = null
 const fileForGame = () => isPoe2Data() ? 'poe2/keywords.json' : 'tips/keywords.json'
+const reader = liveJson(fileForGame, keywordsFrom, {
+  use: (kw) => { loadedFile = asked; keywords.value = kw },
+  failed: (e) => { console.warn('[tip] keywords', e); asked = null },
+  // Read again at once, the old ones kept until then: an open tooltip follows.
+  changed: (was) => { asked = null; if (was) loadKeywords() }
+})
 /** The running game's keywords, or null while they load (right after a game
  * switch the ref still holds the other game's). Starts the load. */
 export function gameKeywords (): Keywords | null {
@@ -104,10 +110,9 @@ export function loadKeywords (): void {
   const file = fileForGame()
   if (asked === file) return
   asked = file
-  fetch(dataFileUrl(file))
-    .then(r => { if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`); return r.json() as Promise<KeywordFile> })
-    .then((f) => { if (asked === file) { loadedFile = file; keywords.value = keywordsFrom(f) } })
-    .catch((e) => { console.warn('[tip] keywords', e); if (asked === file) asked = null })
+  // The other game's, read or still reading, no longer counts.
+  reader.forget()
+  reader.load().catch(() => {})
 }
 
 /** Keywords for buffs and conditions, drawn in gold (Guy's tooltip colour

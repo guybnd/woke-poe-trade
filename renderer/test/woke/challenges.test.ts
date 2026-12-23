@@ -1,13 +1,17 @@
 // The challenge guide: its hotkey, reading the game's profile page, and merging
 // that progress into the guide's ticks. The profile rows copy the page's real
 // shape (a finished row, a part-done row, and the one with no count).
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
-  CHALLENGES_TYPE, DEFAULT_GUIDE_URL, challengesShortcuts, guideSkinCss, guideUrl, hotkeyTarget, matchesFilter, mergeProgress,
+  CHALLENGES_TYPE, DEFAULT_GUIDE_URL, guideSkinCss, guideUrl, hotkeyTarget, matchesFilter, mergeProgress,
   parseHotkeyTarget, partDone, profileUrl, readProfile, rewardNotches, rewardTip, scrollToJs, summarize, tickJs, toggleTickJs
 } from '@/web/woke/challenges/widget'
 import type { ChallengesWidget, GuideRow, ProfileRow } from '@/web/woke/challenges/widget'
 import { MODULES } from '@/web/woke/modules'
+import { wokeShortcutsFor } from '@/web/woke/shortcuts'
+
+// Config pulls in every window; the code under test only needs a stand-in.
+vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [] }), saveConfig: () => {}, pushHostConfig: () => {} }))
 
 const guide: GuideRow[] = [
   { n: 1, name: "Beginner's Basics", anchor: '1beginnersbasics', done: false },
@@ -34,8 +38,9 @@ describe('challenge guide hotkey', () => {
   })
 
   it('registers only when set, and takes overlay focus so you can scroll at once', () => {
-    expect(challengesShortcuts(widget(null))).toEqual([])
-    const [action] = challengesShortcuts(widget('Alt + G'))
+    const shortcuts = (w: ChallengesWidget) => wokeShortcutsFor(w, { widgets: [w] })
+    expect(shortcuts(widget(null))).toEqual([])
+    const [action] = shortcuts(widget('Alt + G'))
     expect(action.shortcut).toBe('Alt + G')
     expect(action.action).toEqual({ type: 'trigger-event', target: 'woke-challenges:7', focusOverlay: true })
   })

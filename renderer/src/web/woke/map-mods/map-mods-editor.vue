@@ -69,6 +69,7 @@ import { copyOfProfile, deadRatings } from './rules'
 import type { JuiceWeights } from './rules'
 import { activeProfile, normalizeMapModsWidget, MAP_MODS_TYPE } from './widget'
 import type { MapModsWidget } from './widget'
+import { activeGame } from '../game'
 
 const WEIGHT_KEYS: Array<keyof JuiceWeights> = ['quantity', 'rarity', 'packSize', 'currency', 'scarabs', 'maps', 'divCards']
 const WEIGHT_LABELS: Record<keyof JuiceWeights, string> = {
@@ -93,7 +94,8 @@ export default defineComponent({
     const profile = computed(() => activeProfile(w.value))
     const dead = computed(() => deadRatings(profile.value.ratings, everyStatLine()))
     // Only the first Map mods window scans: its keys are the ones that work.
-    const scanOwner = computed(() => props.configWidget.wmId === props.config.widgets.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId)
+    // PoE 2 has no map scan, so its keys are never registered (shortcuts.ts).
+    const scanOwner = computed(() => activeGame.value !== 'poe2' && props.configWidget.wmId === props.config.widgets.find(_ => _.wmType === MAP_MODS_TYPE)?.wmId)
     const profileOptions = computed(() => w.value.profiles.map(p => ({ value: String(p.id), label: p.name || 'Unnamed' })))
 
     function nextId () { return Math.max(0, ...w.value.profiles.map(p => p.id)) + 1 }

@@ -16,11 +16,14 @@
 //     lines joined by "\n". words: mod names, families and essence names.
 //   classes[kind] (the keys of build-mod-tiers.mjs: "Helmets_str_int", "Rings"):
 //     cls: the game's item class ("Helmet"); tag: the armour tag ("str_int_armour") or "".
-//     mods: [gen, family, level, text, name, weight, tier, tiers]
+//     mods: [gen, family, level, text, name, weight, tier, tiers, 0, tags]
 //       gen 1 prefix, 2 suffix. family: the mod's groups joined by "+": mods
 //       of one family exclude each other. weight: the most any base of the
 //       kind spawns it with. tier: 1 is the best (highest level) of its ladder
 //       (same mod type and side, as the game's advanced copy numbers it).
+//       tags: 1 attack, 2 caster, 3 both, for "Cannot roll Attack Modifiers" and
+//       its Caster twin; a mod with neither ends at tiers. (The 0 is PoE 2's
+//       "guessed weight" place, so both files read the same.)
 //     essence: [gen, family, level, text, essence]
 //     desecrated: [] (PoE 2 only; kept so both files read the same)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -39,6 +42,8 @@ export { JEWEL_KINDS }
 export { ESSENCE_COLUMN, loadEssences } from './build-mod-tiers.mjs'
 const DOMAINS = new Set(['item', ...Object.values(JEWEL_KINDS).map(k => k[2])])
 
+// The mod tags the bench's "Cannot roll ... Modifiers" crafts go by, as the row's number.
+const blockTags = m => (m.implicit_tags?.includes('attack') ? 1 : 0) + (m.implicit_tags?.includes('caster') ? 2 : 0)
 const spawn = (m, tags) => { for (const w of m.spawn_weights ?? []) if (tags.has(w.tag)) return Number(w.weight) || 0; return 0 }
 
 /**
@@ -98,7 +103,7 @@ export function buildCraftMods (src, essences = []) {
     }
     const mods = rolled.map(r => {
       const [tier, tiers] = tierOf.get(r)
-      return [r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers]
+      return [r.m.generation_type === 'prefix' ? 1 : 2, wordId((r.m.groups ?? []).join('+')), r.m.required_level || 1, textId(r.text), wordId(r.m.name || ''), r.weight, tier, tiers, ...(blockTags(r.m) ? [0, blockTags(r.m)] : [])]
     })
     // Prefixes first, then by family and level: a stable, readable file.
     mods.sort((a, b) => a[0] - b[0] || words[a[1]].localeCompare(words[b[1]]) || a[2] - b[2])

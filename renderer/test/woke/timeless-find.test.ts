@@ -1,12 +1,13 @@
 // The Timeless jewel seed finder's own calculation (megalo/timeless). Expected
 // results are Path of Building's published tables; the whole tables were
 // compared by hand when the data was built (scratch/seed-finder/full.mjs).
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { JEWEL_IDS, Timeless } from '@/web/woke/megalo/timeless/engine'
 import type { JewelId, TimelessFile } from '@/web/woke/megalo/timeless/engine'
 import { rank, rollPart, rolledLines, scan, seededTypes, statOptions } from '@/web/woke/megalo/timeless/find'
+import { ABYSS, TIMELESS } from '@/web/woke/related-family/conquest'
 import { pricesFrom, readSeed, seedQuery, seedsPerSearch } from '@/web/woke/megalo/timeless/query'
 
 const data = join(__dirname, '../../public/data')
@@ -143,5 +144,29 @@ describe('the trade search', () => {
     const read = [{ seed: 16338, amount: 40, currency: 'chaos' }, { seed: 16338, amount: 90, currency: 'chaos' }]
     expect(pricesFrom([16338, 17960], read, true)).toEqual(new Map<number, unknown>([[16338, { state: 'listed', amount: 40, currency: 'chaos' }], [17960, { state: 'none' }]]))
     expect(pricesFrom([17960], read, false).get(17960)).toEqual({ state: 'dear', over: { amount: 90, currency: 'chaos' } })
+  })
+})
+
+describe('the pictures', () => {
+  const file = JSON.parse(readFileSync(join(data, 'tree/timeless.json'), 'utf8')) as TimelessFile
+  const picture = (n: number | undefined) => join(__dirname, '../../public/images/timeless', `${file.art![n!]}.png`)
+  it('every stat you can pick and every conqueror\'s keystone has one', () => {
+    for (const jewel of JEWEL_IDS) for (const o of statOptions(t, jewel)) expect(existsSync(picture(o.icon)), `${jewel}: ${o.lines.join()}`).toBe(true)
+    for (const l of [...Object.values(TIMELESS).flat(), ...ABYSS]) if (l.keystone && l.name !== 'Zorath') expect(existsSync(picture(file.keystones![l.keystone.name])), l.keystone.name).toBe(true)
+  })
+  it('is the right one', () => {
+    const stat = (id: string) => file.art![[...file.skills, ...file.adds].find(r => r.stats.length === 1 && file.stats[r.stats[0][0]] === id)!.icon!]
+    expect(stat('base_strength')).toBe('plusstrength')
+    expect(stat('maximum_life_+%')).toBe('life1')
+    expect(stat('chance_to_deal_double_damage_%')).toBe('2handeddamage')
+    // Most passives with these are about cast speed and mana too.
+    expect(stat('base_poison_damage_+%')).toBe('poison')
+    expect(stat('minions_chance_to_poison_on_hit_%')).toBe('poison')
+    expect(stat('base_spell_block_%')).toMatch(/block/)
+    expect(file.art![file.keystones!['Strength of Blood']]).toBe('strengthofblood')
+    expect(file.art![file.keystones!['Divine Flesh']]).toBe('divineflesh')
+  })
+  it('none is left over', () => {
+    expect(readdirSync(join(__dirname, '../../public/images/timeless')).sort()).toEqual(file.art!.map(a => `${a}.png`).sort())
   })
 })

@@ -11,7 +11,7 @@
 // account's password and the app would run as that account, with its data.
 import { app, dialog } from 'electron'
 import { execFile, spawn } from 'child_process'
-import { appPrefs, canRestartApp, preparePlainQuit, setAppPrefs } from './app-prefs'
+import { appPrefs, appPrefsRead, canRestartApp, preparePlainQuit, setAppPrefs } from './app-prefs'
 import { AFTER_PID_ARG, NO_AUTO_INSTALL_ARG, relaunchArgs } from './update-install'
 import { afterPid } from './wait-starter'
 
@@ -125,6 +125,9 @@ export function relaunchAsAdmin (): Promise<RelaunchResult> {
 // this copy running. A copy that was itself started this way never starts
 // another, so nothing can loop.
 export async function startElevatedIfChosen (): Promise<boolean> {
+  // The first question of a start: this and the game pick after it need the
+  // player's own choices.
+  await appPrefsRead()
   if (!appPrefs().alwaysAdmin || process.platform !== 'win32' || !canRestartApp()) return false
   const r = await probeRights()
   if (afterPid(process.argv) != null) {

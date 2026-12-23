@@ -4,7 +4,7 @@
 // ("max res", "movement speed") with "vaal" or "corrupt" give the slots that
 // roll it. From data/poe2/corruption.json (the game's corrupted mods, built by
 // scripts/build-poe2-corruption.mjs). A provider of registry.ts.
-import { dataFileUrl, onSharedDataChange } from '@/web/woke/app/live-data'
+import { liveJson } from '@/web/woke/app/live-json'
 import { shallowRef } from 'vue'
 import type { Lookup, LookupCard, LookupContext, LookupSection } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
@@ -195,14 +195,16 @@ export function corruptionLookup (list: readonly Enchant[]): Lookup {
 
 const file = shallowRef<CorruptionFile | null>(null)
 let askedAt = 0
-onSharedDataChange(() => { file.value = null; askedAt = 0 })
+const reader = liveJson<CorruptionFile>('poe2/corruption.json', undefined, {
+  orNull: true,
+  use: f => { file.value = f },
+  failed: e => { console.warn('[search] PoE 2 Vaal Orb outcomes', e) },
+  changed: () => { file.value = null; askedAt = 0 }
+})
 function load () {
   if (file.value || Date.now() - askedAt < 60_000) return
-  const mine = askedAt = Date.now()
-  fetch(dataFileUrl('poe2/corruption.json'))
-    .then(r => { if (!r.ok) throw new Error(`corruption.json: HTTP ${r.status}`); return r.json() as Promise<CorruptionFile> })
-    .then(f => { if (askedAt === mine) file.value = f })
-    .catch(e => { console.warn('[search] PoE 2 Vaal Orb outcomes', e) })
+  askedAt = Date.now()
+  reader.load().catch(() => {})
 }
 
 let cached: { f: CorruptionFile, lookup: Lookup } | null = null

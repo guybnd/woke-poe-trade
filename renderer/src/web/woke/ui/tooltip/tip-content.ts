@@ -147,7 +147,7 @@ export function kindOfNinjaType (type: string): TipKind {
 
 const part = (text: string, tone: TipTone): TipPart => ({ text, tone })
 const plain = (text: string, tone: TipTone): TipLine => [part(text, tone)]
-const pair = (label: string, value: string): TipLine => [part(`${label}: `, 'label'), part(value, 'value')]
+export const pair = (label: string, value: string, tone: TipTone = 'value'): TipLine => [part(`${label}: `, 'label'), part(value, tone)]
 // Mod text from poe.ninja wraps at the game's width; ours wraps on its own.
 const unwrap = (s: string) => s.replace(/\s*\n\s*/g, ' ')
 
@@ -175,7 +175,18 @@ const TAG_TONES: Record<string, TipTone> = {
 export const unlink = (s: string) => s.replace(/\[(?:[^\]|]*\|)?([^\]|]*)\]/g, '$1')
 
 export function parseMarkup (markup: string, tone: TipTone = 'gem'): TipLine[] {
-  const source = unlink(markup)
+  return toned(unlink(markup), tone).filter(l => l.some(p => p.text.trim()))
+}
+
+// A unique's flavour: its blank lines and its own brackets ("[RESTRICTED]")
+// stay. "<<HBG01>>" is a sign of the Harbingers' script, which has no letters.
+function flavourLines (text: string): TipLine[] {
+  const words = text.replace(/<<\w+>>/g, '')
+  return words.trim() ? toned(words, 'flavour').map(l => l.length ? l : plain('', 'flavour')) : []
+}
+
+// The text's lines, each "<tag>{...}" in its own tone.
+function toned (source: string, tone: TipTone): TipLine[] {
   const lines: TipLine[] = [[]]
   const stack: TipTone[] = [tone]
   let text = ''
@@ -210,7 +221,7 @@ export function parseMarkup (markup: string, tone: TipTone = 'gem'): TipLine[] {
     text += c
   }
   flush()
-  return lines.filter(l => l.some(p => p.text.trim()))
+  return lines
 }
 
 // ---- a unique's stats, worked out from its base and local mods ----
@@ -348,7 +359,7 @@ function requirements (level: number | undefined, list: string[]): TipLine | nul
   return line
 }
 
-const present = (sections: TipLine[][]) => sections.filter(s => s.length)
+export const present = (sections: TipLine[][]) => sections.filter(s => s.length)
 
 // ---- one builder per kind ----
 
@@ -424,17 +435,17 @@ export function uniqueTip (name: string, unique: TipUnique, base: TipBase | unde
       need ? [need] : [],
       implicits.length < allImplicits.length
         ? [plain(`${allImplicits.length} possible implicit mods`, 'dim')]
-        : implicits.map(m => plain(unwrap(m), 'mod')),
+        : implicits.map(m => plain(unlink(unwrap(m)), 'mod')),
       [
-        ...mutated.map(m => plain(unwrap(m), 'mutated')),
+        ...mutated.map(m => plain(unlink(unwrap(m)), 'mutated')),
         // A pool: the lines shown are only a sample of it, not this item's
         // mods (Militant Faith, Forbidden Flame), so they're labelled as such.
         ...(moreExplicits ? [plain(`Rolls from ${allExplicits.length} possible mods, such as:`, 'dim')] : []),
-        ...explicits.map(m => plain(unwrap(m), 'mod')),
+        ...explicits.map(m => plain(unlink(unwrap(m)), 'mod')),
         // What the game shows as the item's sockets, not as a mod line.
         ...(unique.h ?? []).filter(h => /Socket/i.test(h)).map(h => plain(h, 'dim'))
       ],
-      unique.f ? unique.f.split('\n').map(l => plain(l, 'flavour')) : [],
+      unique.f ? flavourLines(unique.f) : [],
       dropLines(drop)
     ])
   }

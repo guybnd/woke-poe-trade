@@ -292,15 +292,17 @@ export function finishRun (run: CampaignRun, now: number) {
 
 // The game started again (its log's "LOG FILE OPENING" line): a running run
 // stops at `lastAt`, the last line before the game closed, so an evening
-// between sessions isn't run time. The next area entered resumes it.
+// between sessions isn't run time. The next area entered resumes it. AFK ends
+// with the game (the next start never says it's off), also for a run paused by
+// hand, which stays paused. True when anything changed.
 export const LOG_OPENING = '***** LOG FILE OPENING *****'
 
 export function gameRestarted (w: Pick<RunTimerWidget, 'run'>, lastAt: number | null): boolean {
   const run = w.run
-  if (!run || run.finished || run.runningSince == null || lastAt == null) return false
+  if (!run || run.finished || lastAt == null) return false
+  if (run.runningSince == null) return applyAfk(w, false, lastAt)
   pauseRun(run, Math.max(run.runningSince, lastAt))
   run.pausedByClose = true
-  // AFK ends with the game: the next start never says it's off.
   closeAfk(run, run.elapsedMs)
   return true
 }

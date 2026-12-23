@@ -7,6 +7,7 @@
 // Pure: no Vue or IO, so the tests load it on its own.
 import { mapLabel, mapPool, valuePerCardDrop } from '../card-drops/card-drops'
 import type { CardDropData } from '../card-drops/card-drops'
+import { tradeSearchUrl } from '../shared/trade-url'
 
 // Maps a Scrying Orb can name: tiered atlas maps (unique maps have tier 0).
 // `canScry`: the trade site has a Scrying Orb for it. Guardian maps, Vaal
@@ -173,5 +174,5 @@ export function orbTradeQuery (disc: string) {
 }
 
 export function orbTradeUrl (league: string, disc: string): string {
-  return `https://www.pathofexile.com/trade/search/${encodeURIComponent(league)}?q=${encodeURIComponent(JSON.stringify(orbTradeQuery(disc)))}`
+  return tradeSearchUrl(league, orbTradeQuery(disc))
 }
