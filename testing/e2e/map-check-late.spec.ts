@@ -73,7 +73,11 @@ for (const game of ['poe1', 'poe2'] as const) {
   test(`${name}: a pinned Craft you left before it loaded still opens`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
     const land = await hold(overlay, '**/WidgetCraft*.js')
-    await overlay.boot({ game, ...(game === 'poe2' ? { patch: poe2League } : {}), widgets: [{ wmType: 'woke-craft', pinned: true }] })
+    await overlay.boot({ game,
+      patch: (config) => {
+        if (game === 'poe2') poe2League(config)
+        config.widgets.find((w: { wmType: string }) => w.wmType === 'woke-craft').pinned = true
+      } })
     await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-ring.txt', 'Alt + C')
     await land()
     await expect(overlay.widget('woke-craft').getByTitle('Close').first()).toBeVisible(SLOW)
