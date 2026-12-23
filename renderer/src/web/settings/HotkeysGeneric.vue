@@ -9,8 +9,11 @@
 import { useI18n } from 'vue-i18n'
 import HotkeyInput from './HotkeyInput.vue'
 
-defineProps<{
-  hotkeys: ReadonlyArray<{ readonly translationKey: string, readonly config: { value: string | null } }>
-}>()
+export interface HotkeySchema {
+  readonly translationKey: string
+  readonly config: { value: string | null }
+}
+
+defineProps<{ hotkeys: readonly HotkeySchema[] }>()
 const { t } = useI18n()
 </script>
