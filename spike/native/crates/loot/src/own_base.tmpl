@@ -1,0 +1,164 @@
+#===============================================================================================================
+# woke-poe-trade: own loot filter (no NeverSink rules)
+#TYPE: {TYPE}
+#===============================================================================================================
+
+{HIDE} # $type->woke->rest $tier->plaingear
+	AreaLevel >= 68
+	Rarity <= Magic
+	Class == {GEAR}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->qualityflasks
+	AreaLevel < 68
+	Rarity <= Magic
+	Class == "Life Flasks" "Mana Flasks" "Hybrid Flasks"
+	SetFontSize 30
+
+{IF NEWEST}
+Show # $type->woke->rest $tier->newestflasks
+	AreaLevel >= 68
+	Rarity <= Magic
+	BaseType == {NEWEST}
+	SetFontSize 30
+
+{END}
+{HIDE} # $type->woke->rest $tier->plainflasks
+	AreaLevel >= 68
+	Rarity {FLASKRARITY}
+	Quality < 20
+	Class == {FLASKS}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->idflasks
+	AreaLevel >= 68
+	Rarity Magic
+	Identified True
+	Class == {FLASKS}
+	SetFontSize 30
+	SetTextColor 136 136 255 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 180
+
+{HIDE} # $type->woke->rest $tier->magicflasks
+	AreaLevel >= 68
+	Rarity Magic
+	Identified False
+	Quality < 20
+	Class == {FLASKS}
+	SetFontSize {SMALL}
+
+{HIDE} # $type->woke->rest $tier->plainjewels
+	AreaLevel >= 68
+	Rarity <= Magic
+	Identified False
+	Class == "Jewels"
+	BaseType == "Cobalt Jewel" "Crimson Jewel" "Viridian Jewel"
+	SetFontSize {SMALL}
+
+{JEWELS} # $type->woke->rest $tier->rarejewels
+	Rarity Rare
+	Class == "Abyss Jewels" "Jewels"
+	SetFontSize 40
+	SetTextColor 220 220 0 255
+	SetBorderColor 220 220 0 255
+	SetBackgroundColor 120 120 0 225
+
+Show # $type->woke->rest $tier->magicabyss
+	Rarity Magic
+	Class == "Abyss Jewels"
+	SetFontSize 36
+	SetTextColor 0 75 250 255
+	SetBorderColor 0 75 250 255
+	SetBackgroundColor 0 20 40 255
+
+Show # $type->woke->rest $tier->uniques
+	Rarity Unique
+	SetFontSize 40
+	SetTextColor 175 96 37 255
+	SetBorderColor 175 96 37 255
+	SetBackgroundColor 53 13 13 255
+	MinimapIcon 2 Brown Star
+
+Show # $type->woke->rest $tier->blightravaged
+	Class == "Maps"
+	UberBlightedMap True
+	SetFontSize 45
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 235 220 245 255
+	PlayAlertSound 5 300
+	MinimapIcon 1 Purple Square
+
+Show # $type->woke->rest $tier->blightedmaps
+	Class == "Maps"
+	BlightedMap True
+	SetFontSize 40
+	SetTextColor 145 30 220 255
+	SetBorderColor 145 30 220 255
+	SetBackgroundColor 235 220 245 255
+	MinimapIcon 2 Purple Square
+
+{MAPS}
+Show # $type->woke->rest $tier->rares
+	Rarity Rare
+	Class == {GEAR}
+	SetFontSize 35
+	SetTextColor 255 255 119 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 200
+
+{HIDE} # $type->woke->rest $tier->cheapstack
+	AreaLevel >= 68
+	BaseType == {CHEAP}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->gold
+	BaseType == "Gold"
+	SetFontSize 32
+	SetTextColor 255 211 90 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 180
+
+Show # $type->woke->rest $tier->wombgifts
+	Class == "Wombgifts"
+	SetFontSize 42
+	SetTextColor 0 0 0 255
+	SetBorderColor 0 0 0 255
+	SetBackgroundColor 249 150 25 255
+	PlayAlertSound 2 300
+	MinimapIcon 2 Orange Circle
+
+Show # $type->woke->rest $tier->currency
+	Class == {CURRENCY}
+	SetFontSize 38
+	SetTextColor 190 178 135 255
+	SetBorderColor 190 178 135 255
+	SetBackgroundColor 0 0 0 240
+
+Show # $type->woke->rest $tier->cards
+	Class == "Divination Cards"
+	SetFontSize 36
+	SetTextColor 14 186 255 255
+	SetBorderColor 14 186 255 255
+	SetBackgroundColor 0 0 0 240
+
+Show # $type->woke->rest $tier->gems
+	Class == "Skill Gems" "Support Gems"
+	SetFontSize 34
+	SetTextColor 27 162 155 255
+	SetBorderColor 27 162 155 255
+	SetBackgroundColor 0 0 0 220
+
+Show # $type->woke->rest $tier->other
+	Class == {OTHER}
+	SetFontSize 32
+	SetTextColor 200 200 200 255
+	SetBorderColor 120 120 120 255
+	SetBackgroundColor 0 0 0 200
+
+Show # $type->woke->rest $tier->unknown
+	SetFontSize 36
+	SetTextColor 255 0 255 255
+	SetBorderColor 255 0 255 255
+	SetBackgroundColor 100 0 100 255

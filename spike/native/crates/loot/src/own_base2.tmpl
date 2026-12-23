@@ -1,0 +1,132 @@
+#===============================================================================================================
+# woke-poe-trade: own loot filter for Path of Exile 2
+#TYPE: {TYPE}
+#===============================================================================================================
+
+{HIDE} # $type->woke->rest $tier->plaingear
+	AreaLevel >= 65
+	Rarity <= Magic
+	Class == {GEAR}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->qualityflasks
+	Rarity <= Magic
+	Quality >= 18
+	Class == {FLASKS+}
+	SetFontSize 32
+
+{HIDE} # $type->woke->rest $tier->plainflasks
+	AreaLevel >= 65
+	Rarity {FLASKRARITY}
+	Quality < 20
+	Class == {FLASKS+}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->idflasks
+	AreaLevel >= 65
+	Rarity Magic
+	Identified True
+	Class == {FLASKS+}
+	SetFontSize 30
+	SetTextColor 136 136 255 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 180
+
+{HIDE} # $type->woke->rest $tier->magicflasks
+	AreaLevel >= 65
+	Rarity Magic
+	Identified False
+	Quality < 20
+	Class == {FLASKS+}
+	SetFontSize {SMALL}
+
+Show # $type->woke->rest $tier->questitems
+	Class == "Instance Local Items" "Quest Items"
+	SetFontSize 42
+	SetTextColor 74 230 58 255
+	PlayAlertSound 3 300
+	PlayEffect Green
+	MinimapIcon 0 Green Pentagon
+
+Show # $type->woke->rest $tier->questlike
+	BaseType == "Bronze Key" "Gold Key" "Silver Key"
+	SetFontSize 42
+	SetTextColor 74 230 58 255
+	PlayAlertSound 3 300
+	PlayEffect Green
+	MinimapIcon 0 Green Pentagon
+
+Show # $type->woke->rest $tier->campaigngear
+	Rarity <= Magic
+	Class == {GEAR}
+	SetFontSize 30
+
+Show # $type->woke->rest $tier->campaignflasks
+	Rarity <= Magic
+	Class == {FLASKS}
+	SetFontSize 30
+
+{HIDE} # $type->woke->rest $tier->plainjewels
+	AreaLevel >= 65
+	Rarity <= Magic
+	Class == "Jewels"
+	SetFontSize {SMALL}
+
+{JEWELS} # $type->woke->rest $tier->rarejewels
+	Rarity Rare
+	Class == "Jewels"
+	SetFontSize 40
+	SetTextColor 220 220 0 255
+	SetBorderColor 220 220 0 255
+	SetBackgroundColor 120 120 0 225
+
+Show # $type->woke->rest $tier->uniques
+	Rarity Unique
+	SetFontSize 40
+	SetTextColor 175 96 37 255
+	SetBorderColor 175 96 37 255
+	SetBackgroundColor 53 13 13 255
+	MinimapIcon 2 Brown Star
+
+{MAPS}
+Show # $type->woke->rest $tier->rares
+	Rarity Rare
+	Class == {GEAR}
+	SetFontSize 35
+	SetTextColor 255 255 119 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 200
+
+Show # $type->woke->rest $tier->gold
+	BaseType == "Gold"
+	SetFontSize 32
+	SetTextColor 255 211 90 255
+	SetBorderColor 0 0 0 0
+	SetBackgroundColor 0 0 0 180
+
+Show # $type->woke->rest $tier->currency
+	Class == {CURRENCY}
+	SetFontSize 38
+	SetTextColor 190 178 135 255
+	SetBorderColor 190 178 135 255
+	SetBackgroundColor 0 0 0 240
+
+Show # $type->woke->rest $tier->gems
+	Class == {GEMS}
+	SetFontSize 34
+	SetTextColor 27 162 155 255
+	SetBorderColor 27 162 155 255
+	SetBackgroundColor 0 0 0 220
+
+Show # $type->woke->rest $tier->other
+	Class == {OTHER}
+	SetFontSize 32
+	SetTextColor 200 200 200 255
+	SetBorderColor 120 120 120 255
+	SetBackgroundColor 0 0 0 200
+
+Show # $type->woke->rest $tier->unknown
+	SetFontSize 36
+	SetTextColor 255 0 255 255
+	SetBorderColor 255 0 255 255
+	SetBackgroundColor 100 0 100 255
