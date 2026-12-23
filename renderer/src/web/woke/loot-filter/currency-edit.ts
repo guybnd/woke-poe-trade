@@ -8,7 +8,7 @@ import type { StylePatch } from './edits'
 type Has<K extends keyof CurrencySettings> = Pick<CurrencySettings, K>
 
 // The map with one key set, or without it (null). The old map isn't touched.
-export function withKey<T> (map: Readonly<Record<string, T>> | undefined, key: string, value: T | null): Record<string, T> {
+export function withKey<T> (map: Readonly<Record<string, T>> | undefined, key: string, value: NoInfer<T> | null): Record<string, T> {
   const next = Object.fromEntries(Object.entries(map ?? {}).filter(([k]) => k !== key))
   if (value != null) next[key] = value
   return next

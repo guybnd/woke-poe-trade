@@ -43,7 +43,7 @@ const item = (name: string, cat: string, more: Partial<CurrencyItem> = {}) => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Bindings = Record<string, any>
 const scopes: EffectScope[] = []
-function run (comp: unknown, props: Record<string, unknown>): Bindings {
+function run (comp: unknown, props: object): Bindings {
   // setup() outside a mounted component: inject and the unmount hooks only warn.
   const quiet = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const scope = effectScope()
