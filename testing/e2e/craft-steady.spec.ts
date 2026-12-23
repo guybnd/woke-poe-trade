@@ -34,21 +34,26 @@ const places = (win: Win) => win.evaluate((w) => {
   return out
 })
 
-for (const [game, fixture, least] of [
-  ['poe1', 'items/rare-body-armour-tiers.txt', 5],
-  ['poe1', 'items/rare-sword-ele-chaos.txt', 5],
-  ['poe2', 'poe2/RareFlail.txt', 6],
-  ['poe2', 'poe2/RareRingResLife.txt', 8],
-  ['poe2', 'poe2/FracturedCraftedDagger.txt', 5]
+for (const [game, fixture, least, runes, size] of [
+  ['poe1', 'items/rare-body-armour-tiers.txt', 5, false, null],
+  ['poe1', 'items/rare-sword-ele-chaos.txt', 5, false, { width: 1280, height: 720 }],
+  ['poe2', 'poe2/RareFlail.txt', 6, false, null],
+  ['poe2', 'poe2/RareRingResLife.txt', 8, false, { width: 1280, height: 720 }],
+  ['poe2', 'poe2/FracturedCraftedDagger.txt', 5, true, null]
 ] as const) {
   test(`Craft steady, ${game}, ${fixture.replace(/^.*\/|\.txt$/g, '')}: no currency, grade, omen or tab moves anything`, async ({ overlay }) => {
     test.setTimeout(120_000)
+    if (size) await overlay.page.setViewportSize(size)
     const win = await open(overlay, fixture, game)
-    // PoE 2's lists come a moment later: the runes and essences are in.
-    if (game === 'poe2') await expect(win.locator('[data-craft-corrupt], [data-craft-pool], [data-craft-bones], [data-craft-essence]').first()).toBeAttached(SLOW)
-    await overlay.page.waitForTimeout(500)
-    const still = await places(win)
-    expect(still).toHaveProperty('box 2')
+    // PoE 2's lists come a moment later: wait until nothing moves on its own.
+    let still = await places(win)
+    await expect.poll(async () => {
+      const was = still
+      still = await places(win)
+      return JSON.stringify(still) === JSON.stringify(was)
+    }, { ...SLOW, intervals: [600] }).toBe(true)
+    // All of it was found, so nothing drops out of the check unseen.
+    expect(Object.keys(still)).toEqual(expect.arrayContaining(['window', 'card', 'slot', 'log', 'essences', 'search', 'implicits', 'boxes', 'box 1', 'box 2', 'rail essences', ...runes ? ['runes'] : []]))
     const same = async (what: string) => {
       await overlay.page.waitForTimeout(80)
       expect.soft(await places(win), what).toEqual(still)
@@ -111,6 +116,13 @@ for (const [game, fixture, mods] of [
     await win.locator('[data-tab="mods"]').click()
     await expect(left).toContainText('Prefixes')
     await expect(win.locator('[data-craft-picked]')).toContainText('Vaal Orb')
+    await win.locator('[data-craft-action="vaal"]').click()
+    await expect(left).toContainText('What it can do')
+    // Let go, the mods are back and their tab is lit.
+    await win.locator('[data-craft-action="vaal"]').click()
+    await expect(win.locator('[data-craft-slot-none]')).toBeVisible()
+    await expect(left).toContainText('Prefixes')
+    await expect(win.locator('[data-tab="mods"]')).toHaveAttribute('aria-selected', 'true')
 
     await win.locator('[data-craft-action="divine"]').click()
     await expect(left.locator('[data-craft-divine]')).toBeVisible()
@@ -142,6 +154,27 @@ test('Craft faded rows, poe2: a bone lists only its own mods; the other currenci
   await expect(win.locator('[data-craft-side-none]')).toHaveCount(0)
   await win.locator('[data-craft-tabs]').click({ button: 'right' })
   await expect(win.locator('[data-craft-faded]')).toHaveCount(0)
+})
+
+// The held currency's box says the right thing: a vial its hint and no grade warning, and an
+// essence the item can't take why, with what it would add. Its name isn't cut.
+test('Craft held box, poe2: a Bloodvial, a Perfect orb and an essence the item can\'t take', async ({ overlay }) => {
+  const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
+  const text = win.locator('[data-craft-slot-text]')
+  await win.locator('[data-craft-action="blood-rithva"]').click()
+  await expect(text.locator('[data-craft-blood-hint]')).toContainText(/becomes one of [1-9]\d* Bloodforged suffixes/, SLOW)
+  await expect(text.locator('[data-craft-grade-warn]')).toHaveCount(0)
+  await win.locator('[data-craft-action="exalt"]').click()
+  await win.locator('[data-craft-grade="exalt:perfect"]').click()
+  const name = win.locator('[data-craft-slot]').getByText('Perfect Exalted Orb')
+  expect(await name.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  await win.locator('[data-craft-essence^="Lesser "][data-craft-essence-dim]').first().click()
+  await expect(text.locator('[data-craft-why]')).toBeVisible()
+  await expect(text.locator('[data-craft-forced]')).toContainText('Guaranteed')
+  // An essence picked on Rolls shows the mods, not the Divine Orb's results.
+  await win.locator('[data-tab="rolls"]').click()
+  await win.locator('[data-craft-essence]').nth(1).click()
+  await expect(win.locator('[data-craft-box]').first()).toContainText('Prefixes')
 })
 
 test('Craft marks, both parts of a fractured line sit level with its text', async ({ overlay }) => {

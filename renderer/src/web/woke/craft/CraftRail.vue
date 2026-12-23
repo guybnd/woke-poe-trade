@@ -13,7 +13,7 @@
         :class="[css.orb, { [css.on]: o.on, [$style.off]: !o.usable }]"
         :data-craft-action="o.family"
         @click="emit('pick', o.grade)"
-        @wheel.prevent="emit('wheel', o.id, $event)">
+        @wheel="o.grades.length > 1 && ($event.preventDefault(), emit('wheel', o.id, $event))">
         <WIcon :item="o.name" size="lg" fallback="fas fa-coins" title="" />
         <span v-if="o.grades.length > 1" :class="$style.gradeMark" data-craft-grade-mark>{{ o.mark }}</span>
         <span v-if="i < 9" :class="$style.keyMark" :data-craft-key-mark="i + 1">{{ i + 1 }}</span>
@@ -48,7 +48,7 @@ const emit = defineEmits<{ pick: [string], wheel: [string, WheelEvent], essences
 <style module>
 .railGap { display: block; flex: none; align-self: stretch; height: 1px; margin: 3px 6px; background: var(--w-frame, var(--w-border)); }
 .keyMark { position: absolute; left: 1px; top: 0; font-family: var(--w-num-face, inherit); font-size: var(--w-fs-xs); line-height: 1; color: var(--w-text-faint, #6a6256); pointer-events: none; }
-.rail { display: flex; flex-direction: column; gap: var(--w-s1); width: 58px; margin: -8px; padding: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.rail { display: flex; flex-direction: column; gap: var(--w-s1); margin: -8px -10px -8px -8px; padding: 8px 2px 8px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-gutter: stable; }
 .rail > * { flex: none; }
 .railItem { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 /* The grade as a small framed numeral, I / II / III (Guy, 17 Dec, pick A). */

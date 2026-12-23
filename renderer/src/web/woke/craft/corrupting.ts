@@ -58,14 +58,14 @@ export interface HeldCorrupting { outcomes: CorruptOutcome[], badge: string, eac
 const BADGE: Partial<Record<Op, string>> = { architect: 'Architect', cultivate: 'Cultivation', sacrifice: 'Sacrifice' }
 export function heldCorrupting (op: Op | undefined, i: SimItem | null, x: CorruptWith): HeldCorrupting {
   // Once corrupted, a PoE 2 item lists what the Architect's Orb does.
-  const architect = !!i?.corrupted && (op === 'architect' || x.game === 'poe2')
+  const architect = op === 'architect' || (!!i?.corrupted && x.game === 'poe2')
   const its = op === 'cultivate' || op === 'sacrifice' ? op : architect ? 'architect' : 'corrupt'
   const outcomes = outcomesOf(its, i, x)
   return {
     outcomes,
     badge: BADGE[its] ?? 'Vaal',
     // Whose outcomes these are, when not the held currency's own.
-    what: architect && op !== 'architect' ? "an Architect's Orb" : 'it',
+    what: its === 'architect' && op !== its ? "an Architect's Orb" : its === 'corrupt' && i?.corrupted ? 'a Vaal Orb' : 'it',
     each: its === 'architect' ? 0.5 : 1 / outcomes.length,
     why: its === 'architect' ? 'GGG publishes no odds: guides give half and half.' : outcomes.length === 1 ? 'The only thing it can do.' : "Vaal outcome odds aren't published: each counts as equally likely."
   }

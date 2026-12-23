@@ -125,7 +125,7 @@
         <div :class="$style.main">
 
           <div v-if="!stacked || dataSource" :class="$style.tabRow">
-            <WTabs v-if="!stacked" v-model="tab" :options="tabs" data-craft-tabs />
+            <WTabs v-if="!stacked" :model-value="view" :options="tabs" data-craft-tabs @update:model-value="t => tab = t as Tab" />
               <!-- Search and its filters in one box (Guy, 17 Dec, pick A); each side's heading shows its slots. -->
               <div v-if="!stacked" :class="$style.searchBox" :title="slotText" data-craft-slots :data-craft-slots-text="slotText">
                 <i class="fas fa-search" :class="$style.searchIcon" />
@@ -271,7 +271,7 @@
                     </div>
                   </section>
                 </template>
-                <div v-if="sideEmpty(side)" class="w-dim" :class="css.small" data-craft-side-none>{{ narrow ? `${shortName(action!)} adds no ${side === 'prefix' ? 'prefixes' : 'suffixes'} here.` : 'Nothing here with this filter.' }}</div>
+                <div v-if="sideEmpty(side)" class="w-dim" :class="css.small" data-craft-side-none>{{ narrow && filter === 'all' && !words.length ? `${shortName(action!)} adds no ${side === 'prefix' ? 'prefixes' : 'suffixes'} here.` : 'Nothing here with this filter.' }}</div>
               </div>
             </template>
           </div>
@@ -287,7 +287,7 @@
                 <template #title><span v-item-tip="{ name: b.currency }" :class="$style.vaalHead"><WIcon :item="b.currency" size="sm" fallback="fas fa-circle" title="" /><b>{{ b.currency }}</b></span></template>
                 <span :class="css.headNote">{{ b.note }}</span>
               </CraftGroupHead>
-              <CraftOutcomes :outcomes="b.outcomes" :badge="b.badge" :lit="hoverOutcome" :is-open="id => !!open[`vu|${b.id}|${id}`]" @toggle="id => toggle(`vu|${b.id}|${id}`)" @hover="id => hoverOutcome = id" />
+              <CraftOutcomes :outcomes="b.outcomes" :badge="b.badge" :lit="hoverOutcome" :is-open="id => vaalOpen(b, id)" @toggle="id => open = { ...open, [`vu|${b.id}|${id}`]: !vaalOpen(b, id) }" @hover="id => hoverOutcome = id" />
             </section>
           </div>
           <CraftHeld v-if="held && action" :name="action.name" />
@@ -363,7 +363,7 @@ import { craftBases, baseCopy, type CraftBase, type StatsOf } from './setup'
 import { readCopy, type BaseCtx } from './read'
 import { useSteps } from './history'
 import { CRAFT_QUALITY, addStep, baseStep, isLevelStep, isQualityStep, isRollStep, levelStep, modStep, qualityStep, rarityStep, removeStep, rollStep, whiteStep, type ModEdit } from './edits'
-import { corrupts, heldCorrupting, uniqueBlocks, worksOnCorrupted, type CorruptWith } from './corrupting'
+import { corrupts, heldCorrupting, uniqueBlocks, worksOnCorrupted, type CorruptBlock, type CorruptWith } from './corrupting'
 import { railFor, gradesFor, gradeMark, shortName, toggledOmens, type RailOrb } from './rail'
 import { SIDES, focusOf, foldsOver, isLitBy, litBy, ownList } from './focus'
 import { flip, isShut, shut } from './folds'
@@ -679,13 +679,14 @@ const activeOmens = computed(() => omenChoices.value.filter(o => props.config.om
 
 // Each currency opens what it does: a Vaal Orb its outcomes, the Divine Orb the rolls, the rest the mods.
 const tabFor = (a?: CraftAction | null): Tab => corrupts(a?.op) ? 'held' : a?.op === 'values' ? 'rolls' : 'mods'
-// A unique's one view: the orb's part of Corruption, its lists unfolded, in sight.
+// A unique's one view: the lists of the orb in hand are unfolded, unless folded by hand.
+const vaalOpen = (b: CorruptBlock, id: string) => open.value[`vu|${b.id}|${id}`] ?? action.value?.name === b.currency
+// Its part of Corruption, in sight.
 function showCorruption (a: CraftAction) {
   const b = corruptBlocks.value.find(x => x.currency === a.name)
   if (!b) return
   shut.vaal = false
   shut[`vc|${b.id}`] = false
-  open.value = { ...open.value, ...Object.fromEntries(b.outcomes.filter(o => o.list).map(o => [`vu|${b.id}|${o.id}`, true])) }
   nextTick(() => document.querySelector(`[data-craft-vaal-block="${b.id}"]`)?.scrollIntoView({ block: 'nearest' }))
 }
 function pick (id: string) {
@@ -706,12 +707,15 @@ const scale = () => parseFloat(getComputedStyle(document.documentElement).getPro
 // the lists (Guy, 17 Dec: putting it down left it lit and still in use).
 function letGo () {
   drop()
+  // What it did goes with it: the mods again.
+  if (tab.value === tabFor(action.value)) tab.value = 'mods'
   essence.value = null
   props.config.action = null
   props.config.omens = []
 }
 function pickUp (id: string) {
-  if (props.config.action === id && !essence.value) { letGo(); return }
+  // On another tab, a click on the held one shows what it does again; else it lets go.
+  if (props.config.action === id && !essence.value && (stacked.value || view.value === tabFor(action.value))) { letGo(); return }
   pick(id)
   held.value = true
 }
@@ -833,6 +837,7 @@ function pickEssence (e: EssenceMod) {
   if (essence.value?.essence === e.essence && essence.value.gen === e.gen) { essence.value = null; held.value = false; return }
   if (family(action.value) !== 'essence') props.config.omens = []
   essence.value = e
+  tab.value = 'mods'
   shut.ess = false
   // Picked from a list it goes on the mouse, like a currency: click the item to use it.
   held.value = true
@@ -1073,9 +1078,12 @@ const corruptBlocks = computed(() => item.value && stacked.value ? uniqueBlocks(
 // A unique has no mod list: one stacked view, no tabs (Guy, 20 Dec, pick A).
 const stacked = computed(() => item.value?.rarity === 'unique')
 const showRolls = computed(() => tab.value === 'rolls' || stacked.value)
-// What the two boxes show. Nothing corrupting in hand any more: the mods again.
-const view = computed<Tab>(() => tab.value === 'held' && !corruptHeld.value ? 'mods' : tab.value)
-// The filters are the mods': one clicked elsewhere goes there.
+// What the two boxes show. Nothing corrupting in hand any more, or no rolls: the mods.
+// A row gone from under the mouse sends no mouseleave: its preview goes with it.
+const view = computed<Tab>(() => (tab.value === 'held' && !corruptHeld.value) || (tab.value === 'rolls' && !rolls.value.length) ? 'mods' : tab.value)
+watch([view, () => action.value?.id], () => { hover.value = null; hoverOutcome.value = null })
+// The filters and the search are the mods': used on Rolls, they go there.
+watch(words, (w) => { if (w.length && tab.value === 'rolls') tab.value = 'mods' })
 function filterTo (f: 'all' | RowState) {
   filter.value = f
   tab.value = 'mods'

@@ -35,6 +35,10 @@ export const ownList = (a: CraftAction | null) => a?.op === 'desecrate' || a?.ma
 export function focusOf (o: Outcome, lit: readonly string[], lands: (s: Gen) => boolean): string[] | null {
   // A bone's list only on a side it can land on.
   const keys = new Set(lit.filter(k => !k.startsWith('b|') || lands(k.split('|')[1] as Gen)))
+  // A Forgemark goes on one of the item's mods; a Vaal Orb can reroll them, an Orb of Sacrifice takes one.
+  const { op, mark } = o.action
+  if (mark === 'forge' || op === 'corrupt' || op === 'sacrifice') for (const s of SIDES) keys.add(`m|${s}|on`)
+  if (op === 'corrupt') for (const s of SIDES) keys.add(`m|${s}|can`)
   for (const s of SIDES) {
     if (hasChances(o) && lands(s)) keys.add(`m|${s}|can`)
     if (o.removes.some(r => r.mod.gen === s)) keys.add(`m|${s}|on`)

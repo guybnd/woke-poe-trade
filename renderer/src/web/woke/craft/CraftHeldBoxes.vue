@@ -13,7 +13,7 @@
       <section v-for="o in shown" :key="o.id" :class="css.group" style="--row-cols: minmax(0, 1fr)">
         <div v-for="e in o.list" :key="e" :class="css.row" data-craft-enchant><span :class="css.rowText"><CraftText :text="e" /></span></div>
       </section>
-      <div v-if="!lists.length" class="w-dim" :class="css.small" data-craft-list-none>{{ corrupting.outcomes.some(o => o.id === 'implicit') ? "Which implicits it can give isn't in our data." : 'None for this item in our data.' }}</div>
+      <div v-if="!lists.length" class="w-dim" :class="css.small" data-craft-list-none>{{ has('implicit') ? "Which implicits it can give isn't in our data." : has('sac') ? 'It has no corruption enchantment to upgrade.' : 'None for this item in our data.' }}</div>
       <div v-else-if="!shown.length" class="w-dim" :class="css.small">Nothing here with this search.</div>
     </div>
   </template>
@@ -53,12 +53,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ hover: [string | null] }>()
 
+const has = (id: string) => !!props.corrupting?.outcomes.some(o => o.id === id)
 const lists = computed(() => props.corrupting?.outcomes.filter(o => o.list?.length) ?? [])
 const shown = computed(() => lists.value.map(o => ({ ...o, list: o.list!.filter(props.matches) })).filter(o => o.list.length))
 const listTitle = computed(() => {
-  const own = lists.value[0]?.id
-  return own === 'sac' ? 'Its enchantment, upgraded'
-    : own === 'cult' ? 'Its own pool'
-      : props.corrupting?.outcomes.some(o => o.id === 'implicit') ? 'Corrupted implicits' : 'Corrupted enchantments'
+  return has('sac') ? 'Its enchantment, upgraded' : has('cult') ? 'Its own pool' : has('implicit') ? 'Corrupted implicits' : 'Corrupted enchantments'
 })
 </script>

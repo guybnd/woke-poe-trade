@@ -11,8 +11,7 @@
     <template v-else>
       <div :class="$style.top">
         <WIcon :item="action.name" size="lg" title="" />
-        <span v-item-tip="{ name: action.name }" :class="$style.name" class="w-trunc">{{ action.name }}</span>
-        <span v-if="action.minLevel" :class="[css.chip, css.badge, $style.keep]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
+        <span v-item-tip="{ name: action.name }" data-tip-while-quiet :class="$style.name" class="w-trunc">{{ action.name }}</span>
         <i v-if="outcome.notes.length" :class="[css.help, $style.keep]" :title="outcome.notes.join('\n')" data-craft-notes>?</i>
         <span class="grow" />
         <WPrice :class="$style.keep" :chaos="chaos" :unit="action.name === 'Divine Orb' ? 'chaos' : 'auto'" />
@@ -28,6 +27,7 @@
             :data-craft-grade="g.id"
             @click="action.id !== g.id && emit('grade', g.id)">{{ g.short }}</button>
         </span>
+        <span v-if="action.minLevel" :class="[css.chip, css.badge, $style.keep]" style="--tone: var(--w-accent)">lvl {{ action.minLevel }}+</span>
         <button
           v-for="o in omens" :key="o.name"
           v-item-tip="{ name: o.name }"
@@ -37,7 +37,7 @@
           <WIcon :item="o.name" size="md" :fallback="'fas fa-eye'" title="" />
         </button>
       </div>
-      <!-- Two lines at most; the whole text on hover. -->
+      <!-- Three lines at most; the whole text on hover. -->
       <div :class="$style.text" :title="fullText" data-craft-slot-text>
         <span v-if="outcome.ok && outcome.says.length" :class="[css.chip, css.badge, $style.says]" style="--tone: var(--w-gold, #d9b25a)" data-craft-says>{{ outcome.says.join(', ') }}</span>
         <!-- A full item shows as red pips; the reason is their tooltip. -->
@@ -47,10 +47,11 @@
         </span>
         <span v-else-if="!outcome.ok" class="w-down" data-craft-why>{{ outcome.why }}</span>
         <span v-else-if="gradeWarn" class="w-down" data-craft-grade-warn>{{ gradeWarn }}</span>
-        <span v-else-if="forced.length" data-craft-forced><template v-if="forced.length > 1"><span class="w-dim">Adds one of:</span> <span v-for="a in forced" :key="a.side + a.text" class="block" data-craft-forced-alt><span class="w-dim">{{ a.side }}:</span> <CraftText :text="a.text" /></span></template><template v-else><span class="w-dim">Guaranteed {{ forced[0].side }}:</span> <CraftText :text="forced[0].text" /></template></span>
-        <span v-else-if="action.vial" class="w-dim" data-craft-blood-hint>Click a modifier on the item: it becomes one of {{ bloodforged }} Bloodforged suffixes, lit under Suffixes.</span>
+        <span v-else-if="action.vial" class="w-dim" data-craft-blood-hint>{{ vialHint }}</span>
         <span v-else-if="action.op === 'forgemark'" class="w-dim" data-craft-use-hint>Click a modifier on the item</span>
-        <span v-else-if="!active.length" class="w-dim">{{ action.text }}</span>
+        <span v-else-if="!active.length && !forced.length" class="w-dim">{{ action.text }}</span>
+        <!-- What it always adds, said even when it can't go on now. -->
+        <span v-if="forced.length" class="block" data-craft-forced><span v-for="(a, i) in forced" :key="a.side + a.text" :data-craft-forced-alt="forced.length > 1 ? '' : undefined"><span class="w-dim">{{ i ? ' or ' : forced.length > 1 ? 'Adds one: ' : 'Guaranteed ' }}{{ a.side }}:</span> <CraftText :text="a.text" /></span></span>
         <span v-for="o in active" :key="o.name" class="w-accent block">{{ o.text }}</span>
       </div>
     </template>
@@ -95,7 +96,9 @@ const slotsFull = computed(() => /no free|full/i.test(props.outcome?.why ?? '') 
 // A Greater or Perfect orb on a low item: how much is left for it to roll.
 const gradeWarn = computed(() => {
   const o = props.outcome
-  if (!o?.ok || !o.action.minLevel) return ''
+  // Only for one that rolls a mod now: a bone or a vial adds from a list of its own.
+  const { op, minLevel, vial } = o?.action ?? {}
+  if (!o?.ok || !minLevel || vial || !op || !['add', 'swap', 'reroll', 'forgemark'].includes(op) || (op === 'forgemark' && o.action.mark !== 'forge')) return ''
   const n = addsOf(o).length
   if (n > 6) return ''
   const level = props.item.itemLevel
@@ -104,7 +107,7 @@ const gradeWarn = computed(() => {
     : `Nothing on an item level ${level} item reaches this orb's level ${o.action.minLevel}: pick a lower grade.`
 })
 // What an essence, alloy or emotion always adds. A Liquid Emotion with two mods: the ones it can
-// add now, each with its own side (all of them when none fits, so the box still says what it adds).
+// add now, each with its own side (all of them when none fits: the box still says what it adds).
 const forced = computed(() => {
   const f = props.outcome?.forced
   if (!f) return []
@@ -113,16 +116,17 @@ const forced = computed(() => {
   const fit = emotionAdds(props.item, f)
   return (fit.length ? fit : [f, ...f.emotion.alts]).map(a => ({ side: a.gen as string, text: text(a.text) }))
 })
+const vialHint = computed(() => `Click a modifier on the item: it becomes one of ${props.bloodforged} Bloodforged suffixes, lit under Suffixes.`)
 const fullText = computed(() => {
   const o = props.outcome
-  const main = !o ? '' : o.ok ? gradeWarn.value || forced.value.map(a => `${a.side}: ${a.text}`).join('\n') : o.why
-  return [main, ...active.value.map(x => x.text)].filter(Boolean).join('\n') || undefined
+  const main = !o ? '' : o.ok ? gradeWarn.value || (o.action.vial ? vialHint.value : '') : o.why
+  return [main, ...forced.value.map(a => `${a.side}: ${a.text}`), ...active.value.map(x => x.text)].filter(Boolean).join('\n') || undefined
 })
 </script>
 
 <style module>
-.slot { display: grid; grid-template-rows: 34px 2.7em; gap: var(--w-s1); font-size: var(--w-fs-sm); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); }
-.tall { grid-template-rows: 34px 28px 2.7em; }
+.slot { display: grid; grid-template-rows: 34px 4.05em; gap: var(--w-s1); font-size: var(--w-fs-sm); border: 1px solid var(--w-frame, var(--w-border)); border-radius: var(--w-r-md); padding: var(--w-s2); background: linear-gradient(180deg, rgba(226, 187, 94, 0.07), rgba(0, 0, 0, 0.25)); }
+.tall { grid-template-rows: 34px 28px 4.05em; }
 .none { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .top { display: flex; gap: var(--w-s2); align-items: center; min-width: 0; }
 .top :global(img) { max-height: 34px; }

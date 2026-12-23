@@ -355,14 +355,15 @@ test('Craft, PoE 2: a Forgemark on a clicked mod, and the Reforging Bench fractu
   await expect(win.locator('[data-craft-why]')).toContainText('fractured')
 })
 
-test('Craft, PoE 2: a held Forgemark lists what it can become, with chances, not the mods it replaces', async ({ overlay }) => {
+test('Craft, PoE 2: a held Forgemark lists what it can become, with chances, and the mods it can go on', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/RareRingResLife.txt', 'poe2')
   await win.locator('[data-craft-action="forge-gold"]').click()
   for (const side of ['prefix', 'suffix']) {
     const list = win.locator(`[data-craft-group="${side}"]`)
     await expect(list.locator('[data-craft-row="can"]').first()).toBeVisible(SLOW)
     await expect(list.locator('[data-craft-faded] > [data-craft-row="can"]')).toHaveCount(0)
-    await expect(list.locator('[data-craft-key]:not([data-craft-faded]) > [data-craft-row="on"]')).toHaveCount(0)
+    await expect(list.locator('[data-craft-faded] > [data-craft-row="on"]')).toHaveCount(0)
+    await expect(list.locator('[data-craft-faded] > [data-craft-row="special"], [data-craft-faded] > [data-craft-row="blocked"]').first()).toBeAttached()
     await expect(win.locator(`[data-craft-side="${side}"] [data-craft-list-note]`)).toContainText('chance per')
   }
 })
