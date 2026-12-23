@@ -41,7 +41,7 @@ export interface SaleMark {
 // is collected when an arrival after the sale covers it.
 export interface Arrival { at: number, c: string, n: number }
 
-// An item you added with the hotkey (K1): in your inventory or headed for
+// An item a saved run was given with the hotkey it had then: in your inventory or headed for
 // Faustus, worth its price until the stash, a listing or a sale shows it.
 export interface HeldItem {
   id: string
@@ -144,7 +144,7 @@ export interface OutsideTotals {
 }
 
 // Trade currency ids and the stash item each is.
-export const CURRENCY_ITEM: Record<string, string> = { chaos: 'Chaos Orb', divine: 'Divine Orb', ...NINJA_CURRENCY }
+const CURRENCY_ITEM: Record<string, string> = { chaos: 'Chaos Orb', divine: 'Divine Orb', ...NINJA_CURRENCY }
 const CURRENCY_OF: Record<string, string> = Object.fromEntries(Object.entries(CURRENCY_ITEM).map(([id, name]) => [name, id]))
 
 // One read's currency arrivals (net in, per currency).

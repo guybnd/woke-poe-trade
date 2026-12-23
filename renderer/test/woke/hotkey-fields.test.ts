@@ -51,7 +51,7 @@ describe('hotkey fields', () => {
     expect(hotkeyUses(hotkeyFields(c)).get(normalizeKey('Alt + T'))).toHaveLength(1)
   })
 
-  it('lists the bookmarks, map chip and Net worth listing / run keys', () => {
+  it('lists the bookmarks, map chip and Net worth listing keys', () => {
     const c = config([
       { wmType: 'item-check', bookmarksKey: 'Alt + B' },
       { wmType: 'woke-session-story', chipKey: 'Alt + C' },
@@ -64,8 +64,6 @@ describe('hotkey fields', () => {
       expect(keys).toContain('Alt + B')
       expect(keys).toContain('Alt + C')
       expect(keys).toContain('Alt + L')
-      // The run key's default, which netWorthShortcuts registers when unset.
-      expect(keys).toContain('Alt + H')
     } finally {
       removeModule('net-worth')
     }
