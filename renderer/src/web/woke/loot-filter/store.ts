@@ -255,8 +255,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   const signature = (as: SigAs = 'now', list?: string) => JSON.stringify([cfg().edits, hash(buildSig.value), extraSig(as, list)])
   // PoE 2's presets added no rules up to 1.330.46. Boots with movement speed
   // does now: a save from before, with that switch on, differs only by the rule
-  // the update brought, which isn't a change of yours.
-  const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && signature('now', '[]') === savedEdits.value
+  // the update brought, which isn't a change of yours. 'old': one that also
+  // counted how prices update (adoptOldSave).
+  const onlyNewPresetRule = () => isPoe2Loot() && !levelUnsaved() && (signature('now', '[]') === savedEdits.value || signature('old', '[]') === savedEdits.value)
   // Everything you changed, leaving out what follows prices by itself.
   const userSig = (as: SigAs = 'now') => hash(JSON.stringify([cfg().edits, buildSig.value, cfg().priceTiers.on, cfg().priceTiers.moves.map(moveKey), cfg().rules, cfg().sourceName, cfg().sourceOnline, cfg().saveMode, presetsOn(cfg().presets) ? presetsSig(as) : null, sourceSig(), cfg().presets.currency.tuning ?? null]))
   // The build part is only known once the build file is read, so start from

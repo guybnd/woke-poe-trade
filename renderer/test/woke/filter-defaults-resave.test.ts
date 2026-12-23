@@ -22,7 +22,12 @@ import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
 
-const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[], version: { value: '1.330.46' }, noPresetRules: false }))
+const sent = vi.hoisted(() => ({ chat: [] as string[], host: null as FakeHost | null, toasts: [] as string[], version: { value: '1.330.46' }, noPresetRules: false, countsReview: false }))
+
+vi.mock('@/web/woke/loot-filter/timeline', async (original) => {
+  const real = await original<typeof import('@/web/woke/loot-filter/timeline')>()
+  return { ...real, withoutPriceMode: (p: Parameters<typeof real.withoutPriceMode>[0]) => sent.countsReview ? p : real.withoutPriceMode(p) }
+})
 
 vi.mock('@/web/woke/loot-filter/compose', async (original) => {
   const real = await original<typeof import('@/web/woke/loot-filter/compose')>()
@@ -83,6 +88,7 @@ beforeEach(() => {
   sent.chat = []
   sent.toasts = []
   sent.noPresetRules = false
+  sent.countsReview = false
   sent.version.value = '1.330.46'
   P.lookup.value = (_, base) => ({ 'House of Mirrors': 1000, 'The Doctor': 900 } as Record<string, number>)[base] != null ? { chaos: 900, thin: false } : null
   P.updatedAt.value = Date.now()
@@ -410,12 +416,15 @@ function cases () {
 }
 
 // Up to 1.330.46 PoE 2 left out the boots switch's rule (`noPresetRules`).
-async function savedWithBootsLeftOut () {
+async function savedWithBootsLeftOut (review?: 'all') {
   host.files.set('NeverSink.filter', SOURCE)
   const config = widget({ sourceName: 'NeverSink.filter' })
   config.safetyNet.on = false
   config.presets.msBoots.on = true
   sent.noPresetRules = true
+  // How prices update counted as a change then too.
+  if (review) config.presets.currency.review = review
+  sent.countsReview = review != null
   const first = make(() => config)
   await first.listFiles()
   await first.load()
@@ -424,6 +433,8 @@ async function savedWithBootsLeftOut () {
   expect(first.dirty.value).toBe(false)
   scopes.splice(0).forEach(s => { s.stop() })
   sent.noPresetRules = false
+  sent.countsReview = false
+  if (review) expect(config.savedSettings?.presets?.currency.review).toBe(review)
   sent.version.value = '1.330.47'
   const writes = host.writes.length
   const reopen = async () => {
@@ -445,6 +456,13 @@ function bootsCases () {
     expect(store.dirty.value).toBe(false)
     await reopen()
     expect(wrote().length).toBe(1)
+  })
+
+  it('also with Ask about every move on when it was saved', async () => {
+    const { reopen, wrote } = await savedWithBootsLeftOut('all')
+    const store = await reopen()
+    expect(wrote().length).toBe(1)
+    expect(store.dirty.value).toBe(false)
   })
 
   it('it waits while a preset, the net or the Strictness is changed and not saved', async () => {
