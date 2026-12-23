@@ -1,16 +1,16 @@
 import { reactive as deepReactive, shallowRef, toRaw, watch } from 'vue'
 import { configForDisk } from './woke/shared/config-disk'
+import { bringUpToDate, LATEST_VERSION, nextWidgetId } from './config/old-versions'
+import { hostConfigOf } from './config/host'
 import { Host } from '@/web/background/IPC'
 import { isPoe2Data } from '@/assets/data'
-import { gamePath } from './woke/game-paths'
-import { HostConfig, ShortcutAction } from '@ipc/types'
+import type { HostConfig } from '@ipc/types'
 import type * as widget from './overlay/widgets'
-import { wokeGlobalShortcuts, wokeShortcutsFor } from './woke/shortcuts'
 import { LOOT_FILTER_TYPE, lootOnForAll, seedLootFilterWidget } from './woke/loot-filter/widget'
 import { addEssenceScanWidget } from './woke/essence-scan/widget'
 import { addRuneshapeScanWidget, moveRuneshapeKeys } from './woke/runeshape/widget'
 import type { RuneshapeScanWidget } from './woke/runeshape/widget'
-import { ensureWokeConfig, renameOldDefaultTitles, filterAptShortcuts, isModuleOn, needsGameLog, WOKE_CONFIG_VERSION } from './woke/modules'
+import { ensureWokeConfig, renameOldDefaultTitles, isModuleOn, WOKE_CONFIG_VERSION } from './woke/modules'
 import { MAP_CHECK_TYPE, initMapCheckWidget } from './woke/map-mods/map-check'
 import { DEATH_RECAP_TYPE, initDeathRecapWidget } from './woke/death-recap/widget'
 import { SESSION_STORY_TYPE, initSessionStoryWidget } from './woke/session-story/widget'
@@ -35,10 +35,8 @@ import { foldMarketWindow } from './woke/market/widget'
 import { foldMapScan } from './woke/map-mods/scan'
 import type { WokeModulesConfig } from './woke/modules'
 import type { ItemCheckWidget } from './item-check/widget'
-import { BOOKMARKS_TARGET } from './woke/item-lookup/lookup'
 import { registry as widgetRegistry } from './overlay/widget-registry.js'
 import { keepZorderUnderCap } from './overlay/zorder'
-import { PRICE_PIN_TARGET } from './price-check/pin'
 
 const _config = shallowRef<Config | null>(null)
 // woke: dev server only (Vite drops it from the packaged build). Twice on
@@ -217,106 +215,92 @@ export async function initConfig () {
   }
 }
 
-export function poeWebApi (poe2 = isPoe2Data()) {
-  const { language, useIntlSite } = AppConfig()
-  // woke: PoE 2's trade site and its English-only data (WOKEPOET-732).
-  if (useIntlSite || poe2) {
-    return 'www.pathofexile.com'
-  }
-  switch (language) {
-    case 'en': return 'www.pathofexile.com'
-    case 'ru': return 'ru.pathofexile.com'
-    case 'cmn-Hant': return 'pathofexile.tw'
-    case 'ko': return 'poe.kakaogames.com'
-  }
+/** The trade site and league list to ask, without the protocol. */
+const TRADE_SITE: Record<Config['language'], string> = {
+  'en': 'www.pathofexile.com',
+  'ru': 'ru.pathofexile.com',
+  'ko': 'poe.kakaogames.com',
+  'cmn-Hant': 'pathofexile.tw'
 }
 
+export function poeWebApi (poe2 = isPoe2Data()) {
+  const { language, useIntlSite } = AppConfig()
+  // PoE 2 is read from its English site only.
+  return TRADE_SITE[poe2 || useIntlSite ? 'en' : language]
+}
+
+/** Everything the app saves. Main keeps it as text and reads only HostConfig. */
 export interface Config {
   configVersion: number
-  leagueId?: string
-  overlayKey: string
-  overlayBackground: string
-  overlayBackgroundClose: boolean
-  restoreClipboard: boolean
-  commands: Array<{
-    text: string
-    hotkey: string | null
-    send: boolean
-  }>
-  clientLog: string | null
-  gameConfig: string | null
-  windowTitle: string
-  logKeys: boolean
-  accountName: string
-  stashScroll: boolean
+  // The widgets on the overlay, each with its own settings.
+  widgets: widget.Widget[]
+  woke?: WokeModulesConfig
+
+  // The game: its language and servers, and where its files are when they
+  // aren't in the usual place.
   language: 'en' | 'ru' | 'cmn-Hant' | 'ko'
   realm: 'pc-ggg' | 'pc-garena'
   useIntlSite: boolean
-  widgets: widget.Widget[]
-  fontSize: number
+  leagueId?: string
+  accountName: string
+  windowTitle: string
+  clientLog: string | null
+  gameConfig: string | null
+
+  // The overlay.
+  overlayKey: string
+  overlayBackground: string
+  overlayBackgroundClose: boolean
   showAttachNotification: boolean
-  woke?: WokeModulesConfig
-  // woke: id from woke/ui/app-icon.ts; unset means the default.
+  fontSize: number
+  // An id from woke/ui/app-icon.ts; unset means the default.
   appIcon?: string
+
+  // Hotkeys and the clipboard.
+  commands: Array<{ text: string, hotkey: string | null, send: boolean }>
+  restoreClipboard: boolean
+  stashScroll: boolean
+  logKeys: boolean
+}
+
+const command = (text: string, hotkey: string | null = null) => ({ text, hotkey, send: true })
+
+function defaultWidgets (): widget.Widget[] {
+  const widgets = widgetRegistry.widgets.flatMap(({ widget: spec }) => {
+    if (spec.instances === 'single') return [spec.initInstance!()]
+    return spec.instances === 'multi' ? spec.defaultInstances?.() ?? [] : []
+  // The Regex library took over the old stash search.
+  }).filter(w => w.wmType !== 'stash-search')
+  widgets.forEach((w, i) => { w.wmId = i + 1 })
+  return widgets
 }
 
 export const defaultConfig = (): Config => ({
-  configVersion: 18,
-  overlayKey: 'Shift + Space',
-  overlayBackground: 'rgba(129, 139, 149, 0.15)',
-  overlayBackgroundClose: true,
-  restoreClipboard: false,
-  showAttachNotification: true,
-  commands: [{
-    text: '/hideout',
-    hotkey: 'F5',
-    send: true
-  }, {
-    text: '/exit',
-    hotkey: 'F9',
-    send: true
-  }, {
-    text: '@last ty',
-    hotkey: null,
-    send: true
-  }, {
-    text: '/invite @last',
-    hotkey: null,
-    send: true
-  }, {
-    text: '/tradewith @last',
-    hotkey: null,
-    send: true
-  }, {
-    text: '/hideout @last',
-    hotkey: null,
-    send: true
-  }],
-  clientLog: null,
-  gameConfig: null,
-  windowTitle: 'Path of Exile',
-  logKeys: false,
-  accountName: '',
-  stashScroll: true,
+  configVersion: LATEST_VERSION,
+  widgets: defaultWidgets(),
   language: 'en',
   realm: 'pc-ggg',
   useIntlSite: false,
+  accountName: '',
+  windowTitle: 'Path of Exile',
+  clientLog: null,
+  gameConfig: null,
+  overlayKey: 'Shift + Space',
+  overlayBackground: 'rgba(129, 139, 149, 0.15)',
+  overlayBackgroundClose: true,
+  showAttachNotification: true,
   fontSize: 16,
-  widgets: widgetRegistry.widgets.reduce<widget.Widget[]>((widgets, { widget }) => {
-    const res: widget.Widget[] = []
-    if (widget.instances === 'single') {
-      res.push(widget.initInstance!())
-    } else if (widget.instances === 'multi' && widget.defaultInstances != null) {
-      res.push(...widget.defaultInstances())
-    }
-    for (const config of res) {
-      // woke: the Regex library replaces APT's Stash search.
-      if (config.wmType === 'stash-search') continue
-      config.wmId = widgets.length + 1
-      widgets.push(config)
-    }
-    return widgets
-  }, [])
+  commands: [
+    command('/hideout', 'F5'),
+    command('/exit', 'F9'),
+    command('@last ty'),
+    command('/invite @last'),
+    command('/tradewith @last'),
+    command('/hideout @last')
+  ],
+  restoreClipboard: false,
+  stashScroll: true,
+  logKeys: false
 })
 
 // woke: settings text from the file in today's shape, as this page would load
@@ -336,249 +320,8 @@ function upgradeConfig (_config: Config): Config {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const config = _config as Omit<Config, 'widgets'> & { widgets: Array<Record<string, any>> }
 
-  if (config.configVersion < 3) {
-    config.widgets.push({
-      ...defaultConfig().widgets.find(w => w.wmType === 'image-strip')!,
-      wmId: Math.max(0, ...config.widgets.map(_ => _.wmId)) + 1,
-      wmZorder: null
-    })
-
-    config.widgets.push({
-      ...defaultConfig().widgets.find(w => w.wmType === 'delve-grid')!,
-      wmId: Math.max(0, ...config.widgets.map(_ => _.wmId)) + 1,
-      wmZorder: null
-    })
-
-    config.widgets.find(w => w.wmType === 'menu')!
-      .alwaysShow = false
-
-    config.configVersion = 3
-  }
-
-  if (config.configVersion < 4) {
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .chaosPriceThreshold = 0.05
-
-    const mapCheck = config.widgets.find(w => w.wmType === 'map-check')!
-    ;(mapCheck as any).selectedStats.forEach((e: any) => {
-      e.matcher = e.matchRef
-      e.matchRef = undefined
-    })
-
-    {
-      const widgets = config.widgets.filter(w => w.wmType === 'image-strip')!
-      widgets.forEach((imgStrip: any) => {
-        imgStrip.images.forEach((e: any, idx: number) => {
-          e.id = idx
-        })
-      })
-    }
-
-    config.configVersion = 4
-  }
-
-  if (config.configVersion < 5) {
-    config.commands.forEach(cmd => {
-      cmd.send = true
-    })
-
-    config.configVersion = 5
-  }
-
-  if (config.configVersion < 6) {
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .showRateLimitState = ((config as any).logLevel === 'debug')
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .apiLatencySeconds = 2
-
-    config.configVersion = 6
-  }
-
-  if (config.configVersion < 7) {
-    const mapCheck = config.widgets.find(w => w.wmType === 'map-check')!
-    mapCheck.wmType = 'item-check'
-    mapCheck.maps = { selectedStats: mapCheck.selectedStats }
-    mapCheck.selectedStats = undefined
-
-    ;(config as any).itemCheckKey = (config as any).mapCheckKey || null
-    ;(config as any).mapCheckKey = undefined
-
-    config.configVersion = 7
-  }
-
-  if (config.configVersion < 8) {
-    const itemCheck = config.widgets.find(w => w.wmType === 'item-check')!
-    ;(itemCheck as ItemCheckWidget).maps.showNewStats = false
-    itemCheck.maps.selectedStats = (itemCheck as ItemCheckWidget).maps.selectedStats.map(entry => ({
-      matcher: entry.matcher,
-      decision:
-        (entry as any).valueDanger ? 'danger'
-          : (entry as any).valueWarning ? 'warning'
-              : (entry as any).valueDesirable ? 'desirable'
-                  : 'seen'
-    }))
-
-    config.configVersion = 8
-  }
-
-  if (config.configVersion < 9) {
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .collapseListings = 'api'
-
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .smartInitialSearch = true
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .lockedInitialSearch = true
-
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .activateStockFilter = false
-
-    config.configVersion = 9
-  }
-
-  if (config.configVersion < 10) {
-    config.widgets.push({
-      ...defaultConfig().widgets.find(w => w.wmType === 'settings')!,
-      wmId: Math.max(0, ...config.widgets.map(_ => _.wmId)) + 1
-    })
-
-    const priceCheck = config.widgets.find(w => w.wmType === 'price-check')!
-    priceCheck.hotkey = (config as any).priceCheckKey
-    priceCheck.hotkeyHold = (config as any).priceCheckKeyHold
-    priceCheck.hotkeyLocked = (config as any).priceCheckLocked
-    priceCheck.showSeller = (config as any).showSeller
-    priceCheck.searchStatRange = (config as any).searchStatRange
-    priceCheck.showCursor = (config as any).priceCheckShowCursor
-
-    if (priceCheck.chaosPriceThreshold === 0.05) {
-      priceCheck.chaosPriceThreshold = 0
-    }
-
-    config.configVersion = 10
-  }
-
-  if (config.configVersion < 11) {
-    config.widgets.find(w => w.wmType === 'price-check')!
-      .requestPricePrediction = false
-
-    config.configVersion = 11
-  }
-
-  if (config.configVersion < 12) {
-    const afterSettings = config.widgets.findIndex(w => w.wmType === 'settings')
-    config.widgets.splice(afterSettings + 1, 0, {
-      ...defaultConfig().widgets.find(w => w.wmType === 'item-search')!,
-      wmWants: 'show',
-      wmId: Math.max(0, ...config.widgets.map(_ => _.wmId)) + 1
-    })
-
-    config.realm = 'pc-ggg'
-    if (config.language === 'zh_TW' as string) {
-      config.language = 'cmn-Hant'
-    }
-
-    config.configVersion = 12
-  }
-
-  if (config.configVersion < 13) {
-    config.showAttachNotification = true
-
-    config.configVersion = 13
-  }
-
-  if (config.configVersion < 14) {
-    const imgWidgets = config.widgets.filter(w => w.wmType === 'image-strip') as widget.ImageStripWidget[]
-    imgWidgets.forEach((imgStrip) => {
-      imgStrip.images.forEach((e) => {
-        e.url = e.url.startsWith('app-file://')
-          ? e.url.slice('app-file://'.length)
-          : e.url
-      })
-    })
-
-    const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as ItemCheckWidget
-    itemCheck.wikiKey = (config as any).wikiKey
-    itemCheck.poedbKey = null
-    itemCheck.craftOfExileKey = (config as any).craftOfExileKey
-    itemCheck.stashSearchKey = null
-
-    config.configVersion = 14
-  }
-
-  if (config.configVersion < 15) {
-    const priceCheck = config.widgets.find(w => w.wmType === 'price-check') as widget.PriceCheckWidget
-    priceCheck.builtinBrowser = false
-
-    const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as ItemCheckWidget
-    itemCheck.maps.profile = 1
-    for (const stat of itemCheck.maps.selectedStats) {
-      const p1decision =
-        (stat.decision === 'danger') ? 'd'
-          : (stat.decision === 'warning') ? 'w'
-              : (stat.decision === 'desirable') ? 'g' : 's'
-
-      stat.decision = `${p1decision}--`
-    }
-
-    config.configVersion = 15
-  }
-
-  if (config.configVersion < 16) {
-    const delve = config.widgets.find(w => w.wmType === 'delve-grid') as widget.DelveGridWidget
-    delve.toggleKey = (config as any).delveGridKey
-
-    const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as ItemCheckWidget
-    itemCheck.hotkey = (config as any).itemCheckKey
-
-    if (itemCheck.maps.profile === undefined) {
-      itemCheck.maps.profile = 1
-      itemCheck.maps.selectedStats = []
-    }
-
-    config.configVersion = 16
-  }
-
-  if (config.logKeys === undefined) {
-    config.logKeys = false
-  }
-
+  bringUpToDate(config, wmType => defaultConfig().widgets.find(w => w.wmType === wmType))
   const priceCheck = config.widgets.find(w => w.wmType === 'price-check') as widget.PriceCheckWidget
-  if (priceCheck.merchantOnly === undefined) {
-    priceCheck.merchantOnly = true
-  }
-  if (priceCheck.defaultCurrency === undefined) {
-    priceCheck.defaultCurrency = null
-  }
-
-  if (config.configVersion < 17) {
-    for (const widget of config.widgets) {
-      for (let i = 0; i < widget.wmFlags.length; ++i) {
-        if (widget.wmFlags[i] === 'skip-menu') {
-          widget.wmFlags[i] = 'menu::skip'
-        }
-      }
-    }
-
-    const itemSearch = config.widgets.find(w => w.wmType === 'item-search') as widget.Widget
-    itemSearch.wmTitle = '{icon=fa-search}'
-    const settings = config.widgets.find(w => w.wmType === 'settings') as widget.Widget
-    settings.wmTitle = '{icon=fa-cog}'
-
-    // make sure icon for settings comes first in the widget menu
-    config.widgets.sort((a, b) => {
-      if (a.wmType === 'settings') return -1
-      if (b.wmType === 'settings') return 1
-      return 0
-    })
-
-    config.configVersion = 17
-  }
-
-  if (config.configVersion < 18) {
-    config.useIntlSite = (config.language === 'cmn-Hant' && config.realm === 'pc-ggg')
-
-    config.configVersion = 18
-  }
   // woke: item lookup bookmarks.
   {
     const itemCheck = config.widgets.find(w => w.wmType === 'item-check') as ItemCheckWidget
@@ -604,7 +347,7 @@ function upgradeConfig (_config: Config): Config {
     ]
     for (const [type, init, module, follows, always] of singles) {
       if (config.widgets.some(w => w.wmType === type)) continue
-      config.widgets.push(init(Math.max(0, ...config.widgets.map(w => w.wmId)) + 1) as typeof config.widgets[number])
+      config.widgets.push(init(nextWidgetId(config.widgets)) as typeof config.widgets[number])
       if (module && follows && (always || woke.woke) && !isModuleOn(woke, follows)) ensureWokeConfig(woke).woke.off.push(module)
     }
   }
@@ -617,7 +360,7 @@ function upgradeConfig (_config: Config): Config {
     taken.push(`${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
     const search = config.widgets.find(w => w.wmType === SEARCH_TYPE)
     if (search) moveSearchKey(search as unknown as SearchWidget, taken)
-    else config.widgets.push(initSearchWidget(Math.max(0, ...config.widgets.map(w => w.wmId)) + 1, taken))
+    else config.widgets.push(initSearchWidget(nextWidgetId(config.widgets), taken))
   }
   // woke: the filter rule hotkey works without adding the editor first.
   // Once only, so one you removed stays removed.
@@ -626,7 +369,7 @@ function upgradeConfig (_config: Config): Config {
     if (!config.widgets.some(w => w.wmType === LOOT_FILTER_TYPE)) {
       const taken = [...JSON.stringify(config).matchAll(/"((?:[A-Z][a-z]+ \+ )+\w+)"/g)].map(m => m[1])
       taken.push(`${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`)
-      config.widgets.push(seedLootFilterWidget(Math.max(0, ...config.widgets.map(w => w.wmId)) + 1, taken))
+      config.widgets.push(seedLootFilterWidget(nextWidgetId(config.widgets), taken))
     }
     ensureWokeConfig(modules).woke.lootFilterSeeded = true
   }
@@ -720,129 +463,5 @@ function upgradeConfig (_config: Config): Config {
 }
 
 export function getConfigForHost (): HostConfig {
-  const actions: ShortcutAction[] = []
-
-  const config = AppConfig()
-  const priceCheck = AppConfig('price-check') as widget.PriceCheckWidget
-  if (priceCheck.hotkey) {
-    actions.push({
-      shortcut: `${priceCheck.hotkeyHold} + ${priceCheck.hotkey}`,
-      action: { type: 'copy-item', target: 'price-check', focusOverlay: false },
-      keepModKeys: true
-    })
-  }
-  if (priceCheck.hotkeyLocked) {
-    actions.push({
-      shortcut: priceCheck.hotkeyLocked,
-      action: { type: 'copy-item', target: 'price-check', focusOverlay: true }
-    })
-  }
-  // woke: pin the price check open (price-check/pin.ts).
-  if (priceCheck.wokePinKey) {
-    actions.push({
-      shortcut: priceCheck.wokePinKey,
-      action: { type: 'trigger-event', target: PRICE_PIN_TARGET }
-    })
-  }
-  actions.push({
-    shortcut: config.overlayKey,
-    action: { type: 'toggle-overlay' },
-    keepModKeys: true
-  })
-  const itemCheck = AppConfig('item-check') as ItemCheckWidget
-  if (itemCheck.wikiKey) {
-    actions.push({
-      shortcut: itemCheck.wikiKey,
-      action: { type: 'copy-item', target: 'open-wiki', focusOverlay: true }
-    })
-  }
-  if (itemCheck.craftOfExileKey) {
-    actions.push({
-      shortcut: itemCheck.craftOfExileKey,
-      action: { type: 'copy-item', target: 'open-craft-of-exile', focusOverlay: true }
-    })
-  }
-  if (itemCheck.poedbKey) {
-    actions.push({
-      shortcut: itemCheck.poedbKey,
-      action: { type: 'copy-item', target: 'open-poedb', focusOverlay: true }
-    })
-  }
-  if (itemCheck.bookmarksKey) {
-    actions.push({
-      shortcut: itemCheck.bookmarksKey,
-      action: { type: 'trigger-event', target: BOOKMARKS_TARGET, focusOverlay: true }
-    })
-  }
-  if (itemCheck.stashSearchKey) {
-    actions.push({
-      shortcut: itemCheck.stashSearchKey,
-      action: { type: 'copy-item', target: 'search-similar' }
-    })
-  }
-  if (itemCheck.hotkey) {
-    actions.push({
-      shortcut: itemCheck.hotkey,
-      action: { type: 'copy-item', target: 'item-check', focusOverlay: true }
-    })
-  }
-  const delveGrid = AppConfig('delve-grid') as widget.DelveGridWidget
-  if (delveGrid.toggleKey) {
-    actions.push({
-      shortcut: delveGrid.toggleKey,
-      action: { type: 'trigger-event', target: 'delve-grid' },
-      keepModKeys: true
-    })
-  }
-  for (const command of config.commands) {
-    if (command.hotkey) {
-      actions.push({
-        shortcut: command.hotkey,
-        action: { type: 'paste-in-chat', text: command.text, send: command.send }
-      })
-    }
-  }
-  actions.push(...wokeGlobalShortcuts(config))
-  for (const widget of config.widgets) {
-    actions.push(...wokeShortcutsFor(widget, config))
-    // (APT's Stash search widgets are moved into the Regex library on load.)
-    if (widget.wmType === 'timer') {
-      const stopwatch = widget as widget.StopwatchWidget
-      if (stopwatch.toggleKey) {
-        actions.push({
-          shortcut: stopwatch.toggleKey,
-          keepModKeys: true,
-          action: {
-            type: 'trigger-event',
-            target: `stopwatch-start-stop:${widget.wmId}`
-          }
-        })
-      }
-      if (stopwatch.resetKey) {
-        actions.push({
-          shortcut: stopwatch.resetKey,
-          keepModKeys: true,
-          action: {
-            type: 'trigger-event',
-            target: `stopwatch-reset:${widget.wmId}`
-          }
-        })
-      }
-    }
-  }
-
-  return {
-    shortcuts: filterAptShortcuts(config, actions),
-    restoreClipboard: config.restoreClipboard,
-    // woke: PoE 2's own picks (woke/game-paths.ts).
-    clientLog: gamePath(config, 'clientLog', isPoe2Data() ? 'poe2' : 'poe1'),
-    gameConfig: gamePath(config, 'gameConfig', isPoe2Data() ? 'poe2' : 'poe1'),
-    stashScroll: config.stashScroll,
-    overlayKey: config.overlayKey,
-    logKeys: config.logKeys,
-    windowTitle: config.windowTitle,
-    language: config.language,
-    wokeGameLog: needsGameLog(config),
-    appIcon: config.appIcon
-  }
+  return hostConfigOf(AppConfig())
 }
