@@ -6,7 +6,6 @@ import { getPropQuality } from '@/parser/calc-q20'
 import { ARMOUR, CONSUMABLE_CRAFTABLE_ITEM, HEIST_EQUIPMENT, JEWELLERY, MAGIC_ONLY_OR_UNIQUE_ITEM, WEAPON } from '@/parser/meta'
 import { ModifierMechanic, ModifierType } from '@/parser/modifiers'
 import { isCorpse } from '@/web/woke/shared/corpses'
-import { SPECIAL_SUPPORT_GEM } from '@/web/woke/shared/gem-ninja-name'
 import { PERMANENT_SC } from '../../background/Leagues'
 import { tradeTag } from '../trade/common'
 import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/trade-ids'
@@ -179,6 +178,8 @@ function stackOf (item: ParsedItem, opts: CreateOptions): FilterNumeric | undefi
 }
 
 // ---- gems ----
+
+export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
 
 function gemChips (item: ParsedItem): Chips {
   const { info: { refName, gem }, gemLevel, quality, isCorrupted } = item

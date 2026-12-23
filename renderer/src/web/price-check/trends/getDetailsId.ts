@@ -4,9 +4,9 @@
 import { ItemCategory, ItemRarity, type ParsedItem } from '@/parser'
 import { ARMOUR, JEWELLERY, WEAPON } from '@/parser/meta'
 import { isPoe2Data, type BaseType } from '@/assets/data'
-import { SPECIAL_SUPPORT_GEM, gemNinjaName, imbuedSupport } from '@/web/woke/shared/gem-ninja-name'
+import { gemNinjaName, imbuedSupport } from '@/web/woke/shared/gem-ninja-name'
 import { GRAND_SPECTRUM, MAGEBLOOD, flasksVariant, forbiddenQuery, grandSpectrumKind, shrineBeltQuery } from '@/web/woke/shared/unique-mod-variant'
-import { floorToBracket } from '../filters/create-item-filters'
+import { SPECIAL_SUPPORT_GEM, floorToBracket } from '../filters/create-item-filters'
 
 interface NinjaRow {
   ns: BaseType['namespace']

@@ -20,10 +20,6 @@ export function imbuedSupport (refs: readonly string[]): string | null {
   return null
 }
 
-// The gems whose every level sells on its own and that take no quality. Kept in a file
-// that imports nothing at run time: getDetailsId reads it while it loads.
-export const SPECIAL_SUPPORT_GEM = ['Empower Support', 'Enlighten Support', 'Enhance Support']
-
 type GemBase = Pick<BaseType, 'refName' | 'gem'>
 
 // The gem's own poe.ninja name. A Vaal gem's copy names both its forms (the
