@@ -19,6 +19,12 @@ use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PWSTR, Result, w};
 
+/// The browser process of each open window: windows with one data folder share it.
+static IN_USE: Mutex<Vec<u32>> = Mutex::new(vec![]);
+fn in_use() -> std::sync::MutexGuard<'static, Vec<u32>> {
+    IN_USE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 type Heard = Box<dyn FnMut(Event) + Send>;
 
 struct State {
@@ -31,7 +37,7 @@ struct State {
     env: Option<ICoreWebView2Environment>,
     controller: Option<ICoreWebView2Controller>,
     view: Option<ICoreWebView2>,
-    browser: Option<HANDLE>,
+    browser: Option<(u32, HANDLE)>,
 }
 
 // Callbacks and the window procedure run on this thread, some inside calls made
@@ -213,20 +219,26 @@ fn see_off() -> bool {
     let Some(state) = STATE.with(|s| s.borrow_mut().take()) else { return true };
     let State { browser, env, controller, view, .. } = state;
     drop((view, controller, env));
-    let Some(process) = browser else { return true };
+    let Some((pid, process)) = browser else { return true };
+    {
+        let mut all = in_use();
+        if let Some(i) = all.iter().position(|p| *p == pid) { all.swap_remove(i); }
+    }
+    let is_shared = || in_use().contains(&pid);
     let until = Instant::now() + Duration::from_secs(10);
     unsafe {
         let mut gone = false;
         // Messages still flow: the engine says its goodbyes through them.
-        while !gone && Instant::now() < until {
-            let left = until.saturating_duration_since(Instant::now()).as_millis() as u32;
-            gone = MsgWaitForMultipleObjectsEx(Some(&[process]), left, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0;
+        while !gone && !is_shared() && Instant::now() < until {
+            gone = MsgWaitForMultipleObjectsEx(Some(&[process]), 200, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0;
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         }
+        // Another window lives on it: the last one sees it off.
+        gone |= is_shared();
         if !gone {
             let _ = TerminateProcess(process, 1);
             WaitForSingleObject(process, 5000);
@@ -267,9 +279,10 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         let mut pid = 0;
         view.BrowserProcessId(&mut pid)?;
         let process = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid).ok();
+        if process.is_some() { in_use().push(pid) }
         let Some((window, closing, options)) = with(|s| {
             s.making = false;
-            s.browser = process;
+            s.browser = process.map(|p| (pid, p));
             s.controller = Some(controller.clone());
             s.view = Some(view.clone());
             (s.window, s.closing, s.options.clone())

@@ -209,6 +209,26 @@ fn main() {
         println!("\nClosed {ms} ms after opening: every process gone: {}", gone.map_or("NO".into(), |m| format!("yes, {m:.0} ms")));
         assert!(gone.is_some());
     }
+    // Two at once share one browser: closing the first must leave the second whole.
+    let two = || open(Options {
+        title: "Two".into(), url: format!("http://127.0.0.1:{port}/two"), place: Place::Middle { w: 520, h: 760 }, data: data.clone(), new_windows_here: false, login: None,
+    });
+    let drawn = |s: Seen| matches!(s, Seen::Asked(p) if p == "/drawn").then_some(());
+    let first = two();
+    wait(&seen, "first page", drawn);
+    let second = two();
+    wait(&seen, "second page", drawn);
+    drop(first);
+    let cleanly = wait(&seen, "close", |s| if let Seen::Web(Event::Closed { cleanly }) = s { Some(cleanly) } else { None });
+    std::thread::sleep(Duration::from_secs(1));
+    second.go(format!("http://127.0.0.1:{port}/still"));
+    wait(&seen, "page in the second", |s| matches!(s, Seen::Asked(p) if p == "/still").then_some(()));
+    let from = Instant::now();
+    drop(second);
+    let gone = all_gone(&before, from);
+    println!("\nTwo windows: the second outlived the first (closed cleanly: {cleanly}); after both, every process gone: {}", gone.map_or("NO".into(), |m| format!("yes, {m:.0} ms")));
+    assert!(gone.is_some());
+
     std::fs::remove_dir_all(&data).expect("the data folder is free again");
     println!("\nThe data folder could be deleted: nothing holds it.");
 }
