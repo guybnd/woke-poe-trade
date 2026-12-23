@@ -177,7 +177,7 @@ jobs:
           # added, removed or renamed, or a changed line about imports, workers
           # or bundled files. A diff too long to list counts too, and so does
           # an answer that never came.
-          bundles=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.filename | startswith("main/src/")) | select(.status != "modified" or .patch == null or (.patch | split("\n") | any(test("^[-+].*(\\bimport\\b|\\brequire\\b|\\bfrom |__dirname|resourcesPath|isPackaged|Worker|[.]node\\b)")))) | .filename') || bundles=unknown
+          bundles=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.filename | startswith("main/src/")) | select(.status != "modified" or .patch == null or (.patch | split("\n") | any(test("^[-+].*(\\bimport\\b|\\brequire\\b|\\bfrom [^a-z]|__dirname|resourcesPath|isPackaged|Worker|[.]node\\b)")))) | .filename') || bundles=unknown
           [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ] && listed=true
         elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_NAME" != master ] && [ -z "$FULL" ]; then
           # A branch started by hand: what it changed since master. A comparison
