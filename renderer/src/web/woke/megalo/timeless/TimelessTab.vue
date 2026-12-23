@@ -13,7 +13,7 @@
       <div :class="$style.cols">
         <!-- The ring, and what the seed under the mouse gives each passive -->
         <div :class="$style.side">
-          <RingView :nodes="tree!" :socket="socket" :taken="taken" :centre="view" :reach="view.reach" :ring="ringed ? RING : null" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
+          <RingView :nodes="tree!" :socket="socket" :taken="lit" :centre="view" :reach="view.reach" :ring="ringed ? RING : null" :hits="circles" :label="`The passives around ${socketName(socket)}`" :tip-of="passiveTip" />
           <div :class="$style.key" class="w-scroll" :style="{ height: `${keyRows * 1.7}em` }" data-qa="timeless-key">
             <div v-if="!wants.length" :class="$style.dim">Pick the stats you want to see which seeds give them.</div>
             <div v-for="k in key" :key="k.id" :class="$style.keyRow" :style="{ '--c': k.colour }"><PassiveIcon v-if="k.node" :node="k.node" :size="16" :class="$style.ringed" /><i v-else :class="$style.dot" /><span><b :class="$style.passive">{{ k.name }}</b> {{ k.text }}</span></div>
@@ -94,6 +94,7 @@
                 </tr>
               </tfoot>
             </table>
+            <div v-if="walk?.tie" :class="$style.dim" data-qa="timeless-tie">Your build has two equally short ways from this socket to the start. The seeds count the one lit up beside the list; the game may use the other.</div>
             <div v-if="found && ranked.seeds.length" :class="$style.under">
               <span :class="$style.dim" data-qa="timeless-standing">{{ standing }}</span>
               <WButton v-if="ranked.seeds.length > rows.length" size="sm" variant="ghost" data-qa="timeless-more" @click="shownRows += ROWS">Show {{ Math.min(ROWS, ranked.seeds.length - rows.length) }} more</WButton>
@@ -295,7 +296,10 @@ const starts = computed(() => {
   for (const n of all) for (const to of n.out) out.get(to)?.add(n.id)
   return out
 })
-const path = computed(() => walks.value && engine.value ? engine.value.path(socket.value, taken.value, starts.value) : null)
+const walk = computed(() => walks.value && engine.value ? engine.value.path(socket.value, taken.value, starts.value) : null)
+const path = computed(() => walk.value?.way ?? null)
+// Drawn as taken: the way the seeds count, or your whole build.
+const lit = computed(() => path.value ? new Set([socket.value, ...path.value]) : taken.value)
 // Yours, one notable of which a Zorath seed changes too.
 const ascendancy = computed(() => walks.value ? engine.value?.ascendancy(taken.value) ?? null : null)
 const KEEP = [

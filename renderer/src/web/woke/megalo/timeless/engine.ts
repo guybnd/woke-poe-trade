@@ -225,20 +225,28 @@ export class Timeless {
 
   // The passives on the shortest way from a socket to the class's start,
   // through the ones taken, both ends left out. Null when they don't connect.
+  // `tie`: another way is as short, and which one the game takes isn't known.
   // `starts`: each class start, with the passives beside it.
-  path (socket: number, taken: ReadonlySet<number>, starts: ReadonlyMap<number, ReadonlySet<number>>): number[] | null {
+  path (socket: number, taken: ReadonlySet<number>, starts: ReadonlyMap<number, ReadonlySet<number>>): { way: number[], tie: boolean } | null {
     if (!taken.has(socket)) return null
     const name = this.ascendancy(taken)
     const own = [...starts.keys()].filter(id => taken.has(id))
     const ends = name ? [this.ascendancies.get(name)!.classStart] : own.length ? own : [...starts.keys()]
+    const isEnd = (id: number) => ends.some(e => starts.get(e)?.has(id))
     const from = new Map<number, number>([[socket, 0]])
+    const far = new Map([[socket, 0]])
+    const ways = new Map([[socket, 1]])
     for (const id of from.keys()) {
-      if (ends.some(e => starts.get(e)?.has(id))) {
+      if (isEnd(id)) {
         const way: number[] = []
         for (let at = id; at !== socket; at = from.get(at)!) way.push(at)
-        return way
+        const others = [...far].some(([n, d]) => n !== id && d === far.get(id) && isEnd(n))
+        return { way, tie: others || ways.get(id)! > 1 }
       }
-      for (const n of this.links.get(id) ?? []) if (taken.has(n) && !from.has(n) && !this.ascOf.has(n)) from.set(n, id)
+      for (const n of this.links.get(id) ?? []) {
+        if (!taken.has(n) || this.ascOf.has(n)) continue
+        if (!from.has(n)) { from.set(n, id); far.set(n, far.get(id)! + 1); ways.set(n, ways.get(id)!) } else if (far.get(n) === far.get(id)! + 1) ways.set(n, ways.get(n)! + ways.get(id)!)
+      }
     }
     return null
   }

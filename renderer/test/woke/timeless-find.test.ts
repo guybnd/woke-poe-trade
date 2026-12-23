@@ -123,7 +123,14 @@ describe("Zorath's jewel", () => {
     const taken = new Set([SOCKET, ...way, notables[0], DEFLECTION])
     expect(t.ascendancy(taken)).toBe('Assassin')
     expect(t.ascendancy([...way, SOCKET, DEFLECTION])).toBeNull()
-    expect([...t.path(SOCKET, taken, starts)!].sort()).toEqual([...way].sort())
+    const got = t.path(SOCKET, taken, starts)!
+    expect(got.way).toHaveLength(way.length)
+    expect(got.way.every(id => taken.has(id))).toBe(true)
+    expect(got.tie).toBe(false)
+    // Every passive taken: the same length, and it says when there's more than one such way.
+    const all = t.path(SOCKET, new Set([...full.nodes.map(n => n[0]).filter(id => !ascendancy.has(id)), notables[0]]), starts)!
+    expect(all.way).toHaveLength(way.length)
+    expect(all.tie).toBe(true)
     // Cut anywhere, or without the socket: no way.
     expect(t.path(SOCKET, new Set([...taken].filter(id => id !== way[3])), starts)).toBeNull()
     expect(t.path(SOCKET, new Set(way), starts)).toBeNull()
