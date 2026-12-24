@@ -1,5 +1,8 @@
 // Both apps, the same key presses on the same items, in alternating starts.
 //   node run.mjs <today's exe> <native exe> <press exe> <items folder> <out folder> [rounds] [passes] [variants]
+// `samples` in place of the items folder takes the test script's own items of both games.
+// It ends with a verdict on opening a check, for every pair of `-still` variants: native
+// readable under 150 ms on each item, and sooner than today's app on each. Not so: it fails.
 // The short run, only to see that it works: `2 1 today,native` with COMPARE_REST=8000.
 // With COMPARE_SWEEP=42 each start takes one picture a press, 42 presses, and the
 // first table is where half of the checks are readable. Rounds without it show slow ones.
@@ -17,7 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 
-const [today, native, presser, items, out] = process.argv.slice(2, 7).map(p => path.resolve(p))
+const [today, native, presser, given, out] = process.argv.slice(2, 7).map((p, i) => (i === 3 && p === 'samples' ? p : path.resolve(p)))
 const rounds = +(process.argv[7] ?? 4), passes = +(process.argv[8] ?? 2)
 const variants = (process.argv[9] ?? 'today,native,today-gpu,native-still,today-still,today-gpu-still').split(',')
 // How long an app has been up before its first check, ms.
@@ -30,6 +33,19 @@ if (tasks.includes('"logonui.exe"')) throw new Error('The screen is locked.')
 if (tasks.includes('"electron.exe"') || tasks.includes('"other-copy.exe"')) console.log("Another copy of today's app is open. It has its own port, folder and game title.")
 const began = Date.now()
 fs.mkdirSync(out, { recursive: true })
+const items = given === 'samples' ? path.join(out, 'items') : given
+if (given === 'samples') {
+  const fixtures = path.join(import.meta.dirname, '../../../../testing/fixtures')
+  const SAMPLES = {
+    poe1: ['rare-body-armour-tiers', 'rare-sword-ele-chaos', 'map-rare-t16-deadly', 'unique-impresence-fire', 'rare-cluster-large', 'rare-ring', 'magic-ring', 'unique-headhunter', 'gem-enlighten', 'normal-glorious-plate'].map(n => `items/${n}.txt`),
+    poe2: ['ItemAllTheModifierTypes', 'RareTrap', 'RareWaystoneT15Corrupted', 'BowThreeAugments', 'UniqueScreamcatcher', 'RareRingResLife', 'MagicItem', 'UniqueMageblood', 'RareItem', 'RareFlail'].map(n => `poe2/${n}.txt`)
+  }
+  fs.rmSync(items, { recursive: true, force: true })
+  for (const [game, files] of Object.entries(SAMPLES)) {
+    fs.mkdirSync(path.join(items, game), { recursive: true })
+    files.forEach((f, i) => fs.copyFileSync(path.join(fixtures, f), path.join(items, game, `${String(i).padStart(2, '0')}-${path.basename(f)}`)))
+  }
+}
 // Not the games' own titles: another copy of today's app waits for those.
 const only = process.env.COMPARE_GAME
 const TITLES = Object.fromEntries(Object.entries({ poe1: 'Woke speed test 1', poe2: 'Woke speed test 2' }).filter(([g]) => !only || g === only))
@@ -176,6 +192,26 @@ if (timed.length) {
     const l = idle.filter(r => r.game === g && r.idle === w && r.app === v)
     table.push(`| ${g} | ${w} | ${v} | ${at(l.map(r => r.private), 0.5)} | ${at(l.map(r => r.working), 0.5)} | ${at(l.map(r => r.processes), 0.5)} | ${l.length ? Math.max(...l.map(r => r.cpu)) : '-'} |`)
   }
+}
+// The verdict: on each item the middle of its checks, all of them clean and shown.
+const MOST = 150, pair = variants.includes('native-still') && variants.includes('today-still') ? ['today-still', 'native-still'] : null
+if (pair && !solo) {
+  table.push('', `| Game | Item | Today, ms | Native, ms: middle, slowest | |`, '|---|---|---|---|---|')
+  let bad = 0
+  for (const game of Object.keys(TITLES)) {
+    const mine = rows.filter(r => r.item && r.game === game && r.round > 0), names = [...new Set(mine.map(r => r.item))]
+    // No checks at all is no pass.
+    if (!names.length) { bad++; table.push(`| ${game} | none were timed | | | NOT MEASURED |`) }
+    for (const item of names) {
+      const [t, n] = pair.map(v => mine.filter(r => r.app === v && r.item === item && r.clean).map(r => (r.shown ? r.readable : Infinity)))
+      const mid = l => l.toSorted((a, b) => a - b)[Math.floor(l.length / 2)], worst = Math.max(...n)
+      const said = !t.length || !n.length ? 'NOT MEASURED' : worst >= MOST ? `NOT UNDER ${MOST}` : mid(n) >= mid(t) ? 'NOT FASTER' : 'faster'
+      if (said !== 'faster') bad++
+      table.push(`| ${game} | ${item} | ${at(t, 0.5)} | ${at(n, 0.5)}, ${at(n, 1)} | ${said} |`)
+    }
+  }
+  table.push('', bad || note ? `Opening a price check: NOT PASSED (${bad} of the lines above${note ? ', and it stopped early' : ''}).` : `Opening a price check: PASSED. Under ${MOST} ms and sooner than today's app on every item, both games.`)
+  if (bad) process.exitCode = 1
 }
 fs.writeFileSync(path.join(out, 'table.md'), table.join('\n') + '\n')
 console.log(table.join('\n'))

@@ -249,6 +249,8 @@ mod linux {
             "item" => { *item = std::fs::read_to_string(rest).unwrap_or_default().replace("\r\n", "\n"); vec![] }
             "shot" => { drawn(w, cx); let file = shots.join(format!("{rest}.png")); vec![Late::Say(match w.render_to_image() { Ok(i) if i.save(&file).is_ok() => "0 0".into(), _ => "none".into() })] }
             "front" => vec![Late::Say((!stand.read(cx).active).to_string())],
+            // Its settings are written as they change: closing it does the rest.
+            "end" => vec![Late::Say("true".into())],
             "got" | "sound" | "memory" => vec![],
             _ => vec![Late::Say("?".into())],
         }

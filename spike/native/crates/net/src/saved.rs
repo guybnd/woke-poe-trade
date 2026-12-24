@@ -91,6 +91,8 @@ impl Transport for Saved {
         if req.host == "web.poecdn.com" && let Some(body) = art(&req.path) { return Ok(Response { status: 200, headers: Headers(vec![("content-type".into(), "image/png".into())]), body }) }
         // What was asked for, for the test that is watching: it never leaves this PC.
         println!("asked: {}{}{}", req.host, req.path, req.body.as_ref().map(|b| format!(" {b}")).unwrap_or_default());
+        // `WOKE_SAVED_SILENT=/search/`: a site that never answers those.
+        if std::env::var("WOKE_SAVED_SILENT").is_ok_and(|k| req.path.contains(&k)) { std::thread::sleep(std::time::Duration::from_secs(90)); return Err("no answer".into()) }
         let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
         // `WOKE_SAVED_LIMIT=12:60:60` for a tight one: calls, in seconds, then shut for seconds.
         // Only for searches; the state it answers with counts them, as the site does.

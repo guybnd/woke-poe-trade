@@ -7,6 +7,7 @@ import path from 'node:path'
 import { middle, part, start } from '../player.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
+import { gameFolder, withFilter } from './loot-filter.mjs'
 
 const O = 'overlay'
 /** An item of each game, by its file under testing/fixtures. */
@@ -872,7 +873,7 @@ const mine = game => kept => {
   if (!two) put(path.join(kept, `woke-deck-sessions/${league}/made-up.json`), { id: 'made-up', league, decks: 500, cards: [{ name: 'Rain of Chaos', qty: 480 }, { name: 'The Doctor', qty: 20 }] })
 }
 const own = {
-  name: 'price-check-own', page: false, start: 60000,
+  name: 'price-check-own', page: true, start: 60000,
   open: open(ctx => ({
     before: mine(ctx.game),
     change: c => {
@@ -943,7 +944,7 @@ const own = {
   ]
 }
 const limit = {
-  name: 'price-check-limit', page: false, start: 60000,
+  name: 'price-check-limit', page: true, start: 60000,
   // The made-up trade site lets 12 searches through a minute.
   open: open(() => ({ env: { WOKE_SAVED_LIMIT: '12:60:60' } })),
   parts: [
@@ -968,7 +969,7 @@ const limit = {
       finds.check('it says how many of how many', /used \d+\/12/.test(c.words(card).join(' ')), c.words(card).join(' | '))
       await p.keep('card')
     }),
-    of('small-price-check-bits', 90, 'Checks past the limit wait their turn and the card says how many; a group with nothing ticked asks for a tick.', 'The colour of the tick box is only in the pictures.', async (c, finds, ctx) => {
+    of('small-price-check-bits', 90, 'A check past the limit is not sent, and the window says when it may be; a group with nothing ticked asks for a tick.', 'The colour of the tick box is only in the pictures.', async (c, finds, ctx) => {
       const { p } = ctx
       const files = ctx.game === 1 ? ['rare-belt-catalysed', 'rare-eldritch', 'rare-fractured', 'rare-murderous-eye-jewel', 'rare-onyx-amulet-anointed', 'rare-ring-fractured', 'rare-shield-fractured-res', 'rare-sword-ele-chaos', 'rare-viridian-jewel', 'rare-body-armour-es', 'rare-body-armour-ar-ev-es', 'unique-headhunter', 'unique-dawnbreaker', 'unique-watchers-eye'].map(n => `items/${n}.txt`)
         : ['RareAmuletInstilled', 'RareBlazonCrestShield', 'RareFlail', 'RareFocus', 'RareGoldenTarge', 'RareGraspingMail', 'RareTalisman', 'RareTrap', 'RareWithImplicit', 'CharmQuality', 'SvalinnTowerShield', 'UniqueRelic', 'UniqueItem', 'UniqueVariantRing'].map(n => `poe2/${n}.txt`)
@@ -978,15 +979,8 @@ const limit = {
         await sleep(250)
         if (f !== files.at(-1)) await c.rest()
       }
-      const sent = p.session.log.filter(l => /app: asked: .*\/search\//.test(l)).length
+      finds.check('past it the window counts down until it may ask again', await p.at(O, 'trade-wait'), c.word(/^failed/)?.[0])
       await p.keep('waiting')
-      if (finds.check('the bar is there', await p.at(O, 'allowance'))) {
-        await p.act(`move ${middle(p.place(O, 'allowance')).map(Math.round).join(' ')}`)
-        const card = await p.at(O, 'allowance-card')
-        await c.quiet()
-        finds.check('the card says how many wait', card && c.words(card).some(w => /\d+ waiting/.test(w)), card ? c.words(card).join(' | ') : 'no card')
-      }
-      finds.check('not all were sent', sent > 0, String(sent))
       const at = p.session.log.filter(l => /app: asked: .*\/search\//.test(l)).map(l => parseFloat(l)).filter(Number.isFinite)
       const most = Math.max(0, ...at.map(t => at.filter(o => o >= t && o < t + 60).length))
       finds.check('never more than 12 in a minute', most <= 12, `${most} of ${at.length}`)
@@ -1001,4 +995,266 @@ const limit = {
     }),
   ]
 }
-export default [window, own, limit]
+/** Signed in as nobody real, with PoE 2's stash sync on: both ask only the made-up trade site. */
+const signedIn = kept => {
+  put(path.join(kept, 'woke-personal/account.json'), { account: 'MadeUp#0001' })
+  const file = path.join(kept, 'apt-data/woke-app.json'), had = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+  put(file, { ...had, stashReader: true, stashReaderChosen: true, stashSignedIn: true, poe2StashSync: true, poe2StashExclude: [], poe2StashExcludeChosen: true })
+}
+const sync = {
+  name: 'price-check-sync', page: true, games: [2], start: 60000,
+  open: open(() => ({ env: { WOKE_SAVED_LIMIT: '40:60:60' }, before: signedIn })),
+  parts: [
+    of('undo-after-exclude', 90, "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.", 'The account and what it lists are made up.', async (c, finds, ctx, s) => {
+      const { p } = ctx, kept = () => JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/woke-app.json'), 'utf8')).poe2StashExclude ?? []
+      await c.window(c.of('rare'))
+      await c.search()
+      // The sync fills it by itself, a search at a time.
+      const card = await p.wait(async () => {
+        const bar = p.place(O, 'allowance')
+        if (!bar) { await sleep(1000); return null }
+        await c.away()
+        await p.act(`move ${middle(bar).map(Math.round).join(' ')}`)
+        return await p.wait(() => c.names(/^exclude-/).length && p.place(O, 'allowance-card'), 1500)
+      }, 45000, 200)
+      if (!finds.check('the card has the sync, with Exclude', card, c.names(/allowance|clude/).join(' '))) return
+      const name = c.names(/^exclude-(?!top)/)[0] ?? 'exclude-top'
+      const before = kept().length
+      await p.keep('card')
+      await p.tap(O, name)
+      finds.check('Exclude is kept', await p.wait(() => kept().length === before + 1, 4000), JSON.stringify(kept()))
+      const key = kept().at(-1)
+      if (!finds.check('with an Undo', await p.at(O, 'note-undo'))) return
+      await p.keep('excluded')
+      await p.tap(O, 'note-undo')
+      finds.check('Undo brings it back', await p.wait(() => kept().length === before && !kept().includes(key), 4000), JSON.stringify(kept()))
+    }, { app: true })
+  ]
+}
+const CRAFT = 'woke-craft', SEARCHES = 'woke-trade-searches', WORTH = 'woke-net-worth', SEARCH = 'woke-search'
+const inTool = type => `(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '')`
+const tools = {
+  name: 'price-check-tools', page: true, start: 60000,
+  open: open(ctx => ({ page: true, before: kept => { signedIn(kept); fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }) }, change: c => { settings(c); withFilter(c) } })),
+  parts: [
+    of('craft-button', 60, "Craft on a rare's window opens the Craft tool with that item in it.", null, async (c, finds, ctx) => {
+      const { p } = ctx, base = ctx.game === 1 ? /two-stone ring/i : /gold ring/i
+      await c.window(c.of('ring'))
+      if (!finds.check('the button is there', p.place(O, 'craft'), c.names(/./).join(' '))) return
+      await p.tap(O, 'craft')
+      if (!finds.check('Craft opens', await p.wait(() => p.shows(CRAFT), 10000))) return
+      finds.check('with the item in it', await p.wait(async () => base.test(await p.js(inTool(CRAFT))), 8000, 200), (await p.js(inTool(CRAFT)))?.slice(0, 200))
+      finds.check('the browser window is shown', p.said('opens the browser window, shown'))
+      await p.keep('craft')
+    }, { app: true }),
+    of('save-search', 90, 'The bookmark saves the search under a name, and Trade searches has it.', null, async (c, finds, ctx, s) => {
+      const { p } = ctx, name = 'made up search'
+      await c.window(c.of('rare'))
+      await c.search()
+      if (!finds.check('the bookmark is there', p.place(O, 'save-search'))) return
+      await p.tap(O, 'save-search')
+      if (!finds.check('it opens a box', await p.at(O, 'save-box'))) return
+      await p.key('Ctrl+A')
+      await p.act(`type ${name}`)
+      await p.keep('box')
+      await p.key('Enter')
+      finds.check('Enter saves and shuts it', await p.gone(O, 'save-box'))
+      await c.quiet()
+      await p.keep('saved')
+      const has = () => { const t = widget(JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), SEARCHES); return JSON.stringify(ctx.game === 2 ? t?.poe2?.entries : t?.entries)?.includes(name) }
+      finds.check('the settings have it', await p.wait(has, 5000))
+      await c.rest()
+      await p.must(SEARCHES, 'trade searches')
+      finds.check('Trade searches has it', await p.wait(() => p.js(`${inTool(SEARCHES)}.includes(${JSON.stringify(name)})`), 8000, 200))
+      await p.keep('trade-searches')
+    }, { app: true }),
+    of('shared-trade-limit', 120, "Net worth's trade allowance counts the price check's searches.", "That nothing goes past the limit is in small-price-check-bits.", async (c, finds, ctx) => {
+      const { p } = ctx
+      const files = ctx.game === 1 ? ['rare-ring', 'rare-belt-catalysed', 'rare-body-armour-es', 'rare-eldritch', 'rare-fractured', 'magic-ring', 'rare-jewel-cobalt', 'rare-viridian-jewel'].map(n => `items/${n}.txt`)
+        : ['RareRingResLife', 'RareItem', 'RareBuckler', 'MagicItem', 'RareRubyJewel', 'RareSpear', 'RareFlail', 'RareFocus'].map(n => `poe2/${n}.txt`)
+      let made = 0
+      for (const f of files) { await c.window(f); if (await c.search()) made++; await c.rest() }
+      finds.check('eight checks searched', made === files.length, String(made))
+      await p.must(WORTH, 'net worth')
+      const used = () => p.js(`(() => { const e = document.querySelector('[data-allowance="meter"] [data-allowance-kind="search"]'); return e ? e.innerText : null })()`)
+      const said = await p.wait(async () => /\d/.test(await used() ?? '') && used(), 10000, 300)
+      if (!finds.check('Net worth shows the allowance', said, (await p.js(inTool(WORTH)))?.slice(0, 300))) return
+      finds.check("and counts the price check's searches", Number(/(\d+)\s*\//.exec(said)?.[1]) >= 1, said)
+      await p.keep('net-worth')
+    }, { app: true }),
+    of('wiki-in-item-info', 60, "Wiki on an item's menu opens the wiki inside the overlay.", 'What the wiki says: nothing of the internet is asked.', async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(c.of('ring'))
+      const at = c.word(UNIQUES[ctx.game - 1][0])
+      if (!finds.check('a unique is named beside the check', at)) return
+      await c.right(at[1])
+      await p.tap(O, 'Wiki')
+      const sites = () => p.js(`[...document.querySelectorAll('webview')].map(e => e.getAttribute('src') ?? '')`)
+      const site = await p.wait(async () => (await sites())?.find(u => /poe2?wiki/.test(u)), 10000, 200)
+      finds.check('its wiki page opens in the overlay', site, JSON.stringify(await sites()))
+      finds.check("of that unique", site && decodeURIComponent(site).replace(/[_+]/g, ' ').includes(UNIQUES[ctx.game - 1][0]), site)
+      await p.keep('wiki')
+    }, { app: true }),
+    of('ctrl-w', 90, "Ctrl + W shuts the price check, the filter's window and a tool, each alone, and the game gets no key.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      const none = async what => { const got = await p.got(); finds.check(`${what}: the game got no Ctrl + W`, !got.includes('W'), got) }
+      await c.window(c.of('rare'))
+      // Its keyboard: a click on its title.
+      await p.click(middle(p.place(O, 'name') ?? p.place(O, 'bar')))
+      await p.got()
+      await p.key('Ctrl+W')
+      finds.check('it shuts the price check', await p.gone(O, 'close'))
+      await none('the price check')
+      await p.key('Alt+Shift+F')
+      if (finds.check("the filter's window opens", await p.at(O, 'loot-filter', 8000))) {
+        await c.quiet()
+        await p.got()
+        await p.key('Ctrl+W')
+        finds.check("it shuts the filter's window", await p.gone(O, 'loot-filter'))
+        await none("the filter's window")
+      }
+      await p.must(SEARCHES, 'trade searches')
+      await p.must(CRAFT, 'craft')
+      await p.got()
+      await p.key('Ctrl+W')
+      finds.check('it shuts the tool in use', await p.wait(async () => !await p.shows(CRAFT), 3000))
+      finds.check('and leaves the other', await p.shows(SEARCHES))
+      await none('a tool')
+    }, { app: true }),
+    of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
+      const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
+      await p.key('Ctrl+Space')
+      if (!finds.check('Ctrl + Space opens the search', await p.wait(() => p.shows(SEARCH), 8000))) return
+      await p.act(`type ${name.toLowerCase()}`)
+      if (!finds.check('it finds the unique', await p.wait(() => p.js(`!!document.querySelector('[data-item-actions]') && ${inTool(SEARCH)}.includes(${JSON.stringify(name)})`), 8000, 200))) return
+      await p.keep('search')
+      c.mark()
+      await p.press('[data-item-actions] button', SEARCH, 'Price check')
+      if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000))) return
+      const q = await c.search()
+      finds.check('of that unique', q?.query?.name === name, JSON.stringify(q?.query ?? null)?.slice(0, 200))
+      finds.check('nothing went unread', !p.session.log.slice(c.from).some(l => /not priced:/.test(l)))
+      await p.keep('check')
+    }, { app: true, covers: [] }),
+    of('travel-and-whispers/whisper', 60, 'Whisper on a bulk listing types one line into the game: Enter, the whisper, Enter.', null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(c.of('divine'))
+      if (!p.place(O, 'bulk-each-0')) await p.tap(O, 'search')
+      const at = await p.wait(() => c.names(/^bulk-whisper-/)[0], 8000)
+      if (!finds.check('a bulk listing has Whisper', at)) return
+      await p.got()
+      await p.tap(O, at)
+      let got = ''
+      await p.wait(async () => { got += ` ${await p.got()}`; return /paste.*Enter/.test(got) }, 4000, 200)
+      finds.check('the game got Enter, the whisper, Enter', /^\s*(click )?Enter .*paste\[@SellerChar Hi, .*a made-up whisper\] Enter\s*$/.test(got), got)
+      finds.check('it says so', await p.wait(() => p.said('Whispered') || c.word(/^Whispered /), 1500))
+      await p.keep('whispered')
+      finds.unproven('With another program in front nothing may be typed: that half is by hand.')
+    }, { app: true }),
+    of('filter-step-on-uniques', 60, "A unique's check shows the filter's step for it, and resting on it says why.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window('items/unique-bubonic-trail.txt')
+      if (!finds.check('the step is there', await p.at(O, 'filter-tier', 8000), c.names(/tier/).join(' '))) return
+      await c.tells('the step', 'filter-tier', /Loot filter: \S/)
+      await p.keep('step')
+    }, { games: [1], app: true }),
+    of('small-price-check-bits/watch', 40, "Watch on the small card's menu says so, and Market has it.", null, async (c, finds, ctx, s) => {
+      const { p } = ctx
+      if (!finds.check('the small card opens', await c.check(c.of('divine')) === 'card')) return
+      await c.right(p.place(O, 'instant-name'))
+      await p.at(O, 'item-menu')
+      if (!p.place(O, 'Watch')) await p.tap(O, 'More')
+      if (!finds.check('its menu has Watch', await p.at(O, 'Watch'), c.names(/^[A-Z]/).join(', '))) return
+      await p.tap(O, 'Watch')
+      finds.check('it says Watching', await p.wait(() => p.said('Watching Divine Orb') || c.word(/Watching Divine Orb/), 3000))
+      await p.keep('watching')
+      finds.check('Market has it', await p.wait(() => fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8').includes('"name":"Divine Orb"') || /"name":\s*"Divine Orb"/.test(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')), 5000))
+    }, { app: true, covers: [] })
+  ]
+}
+/** The rows of a check are there: what a search that fails must leave alone. */
+const rows = c => c.names(/^(min|max|tick|row)[- ]/).length
+const down = {
+  name: 'price-check-down', page: true, start: 60000,
+  open: open(() => ({ env: { WOKE_SAVED_SILENT: '/search/' } })),
+  parts: [
+    of('trade-site-down', 60, "While the trade site doesn't answer the window says so: Try again after 5 s, stopped at 10 s, the mods still there.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(c.of('rare'))
+      const had = rows(c)
+      if (!finds.check('its mods are there', had > 2, c.names(/./).slice(0, 30).join(' '))) return
+      if (p.place(O, 'search')) await p.tap(O, 'search')
+      const from = Date.now(), since = () => (Date.now() - from) / 1000
+      await sleep(1000)
+      finds.check('at 1 s it only waits', !p.place(O, 'slow-answer') && !p.place(O, 'no-answer'))
+      await p.keep('1s')
+      finds.check('at about 5 s Try again is there', await p.at(O, 'ask-again', 7000) && since() > 2.5 && since() < 7, `${since().toFixed(1)} s`)
+      await p.keep('6s')
+      if (p.place(O, 'ask-again')) await p.tap(O, 'ask-again')
+      finds.check('it stops at about 10 s', await p.at(O, 'no-answer', 14000) && since() > 7 && since() < 17, `${since().toFixed(1)} s`)
+      await c.quiet()
+      finds.check('with Try again', p.place(O, 'try-again'))
+      finds.check('and the mods still there', rows(c) === had, `${had} then ${rows(c)}`)
+      await p.keep('11s')
+    })
+  ]
+}
+const errors = {
+  name: 'price-check-errors', page: true, start: 60000,
+  open: open(() => ({ saved: web => { for (const f of ['http/www.pathofexile.com/api/trade/fetch/_any.json', 'poe2-trade2/fetch-gold-rings.json']) fs.rmSync(path.join(web, f)) } })),
+  parts: [
+    of('search-errors', 60, "A search that fails says so with a Retry, the mods stay, and the next check works.", null, async (c, finds, ctx) => {
+      const { p } = ctx
+      await c.window(c.of('rare'))
+      const had = rows(c)
+      if (p.place(O, 'search')) await p.tap(O, 'search')
+      const said = await p.wait(() => c.word(/^failed /), 8000)
+      if (!finds.check('the window says it failed', said, c.names(/./).slice(0, 30).join(' '))) return
+      await c.quiet()
+      finds.check('with Retry', p.place(O, 'retry'))
+      finds.check('the mods are still there', had > 2 && rows(c) === had, `${had} then ${rows(c)}`)
+      await p.keep('failed')
+      await p.tap(O, 'retry')
+      finds.check('Retry asks again', await p.wait(() => c.asked('/fetch/').length > 1 || c.asked().length > 1, 5000), String(c.asked('/fetch/').length))
+      await c.rest()
+      await c.window(c.of('weapon'))
+      finds.check('the next key still checks', rows(c) > 2)
+    })
+  ]
+}
+/** The longest items of each game: the most rows to read, sort and draw. */
+const HEAVY = [
+  ['items/rare-body-armour-tiers.txt', 'items/rare-sword-ele-chaos.txt', 'items/map-rare-t16-deadly.txt', 'items/unique-impresence-fire.txt', 'items/rare-cluster-large.txt'],
+  ['poe2/ItemAllTheModifierTypes.txt', 'poe2/RareTrap.txt', 'poe2/RareWaystoneT15Corrupted.txt', 'poe2/BowThreeAugments.txt', 'poe2/UniqueScreamcatcher.txt']
+]
+const MOST = 150
+const speed = {
+  name: 'price-check-speed', page: true, start: 60000,
+  // As in tools/compare: nothing fades, and no search starts by itself while it's timed.
+  open: open(() => ({ env: { READS: '1', WOKE_FADE: '0' }, change: c => { settings(c); c.animations = false; Object.assign(widget(c, 'price-check'), { smartInitialSearch: false, lockedInitialSearch: false }) } })),
+  parts: [
+    of('price-check-window/speed', 120, `The heaviest items are readable within ${MOST} ms of the key, the first check after the start too.`, "Today's app beside it: tools/compare.", async (c, finds, ctx) => {
+      const { p } = ctx, { w, h } = ctx.screen, times = []
+      const black = await p.act(`scene ${w}x${h} 0,0 ${path.join(ctx.repo, 'testing/fixtures/unid-art', fs.readdirSync(path.join(ctx.repo, 'testing/fixtures/unid-art')).find(f => f.endsWith('.png')))}`)
+      if (black.startsWith('none')) throw new NotReached(`the game shows no picture: ${black}`)
+      for (let pass = 0; pass < 3; pass++) {
+        for (const f of HEAVY[ctx.game - 1]) {
+          await p.item(f)
+          await p.act(`move ${Math.round(w * 0.8)} ${Math.round(h * 0.55)}`)
+          await sleep(500)
+          c.mark()
+          const [ms, other] = (await p.act('watch 1200 Ctrl+D')).split(' ').map(Number)
+          // Nothing drawn, or something else, is no time at all.
+          const up = p.said('check: copied') && c.up() && other > 10000
+          if (!finds.check(`${f}: it comes and is timed`, up && Number.isFinite(ms) && ms > 0, `${ms} ms, ${other} pixels`)) return
+          times.push([f, pass, ms])
+          await c.rest()
+        }
+      }
+      const slow = times.toSorted((a, b) => b[2] - a[2])
+      finds.check(`none takes ${MOST} ms`, slow[0][2] < MOST, slow.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', '))
+      fs.appendFileSync(path.join(ctx.results, 'check-times.md'), `PoE ${ctx.game}, key to readable, ms: ${times.map(t => `${path.basename(t[0], '.txt')} ${t[2]}`).join(', ')}\n\n`)
+    }, { app: true, covers: [] })
+  ]
+}
+export default [speed, window, own, limit, down, errors, sync, tools]
