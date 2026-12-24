@@ -1,7 +1,7 @@
 // PoE 2 patch 1.0.1's items on the shipped data: each reads from a copy (written
 // here from the game's tables, as Ctrl+Alt+C words them), and the essences sit
 // with the other special ones.
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { ITEM_BY_REF, ITEMS_ITERATOR } from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
@@ -10,6 +10,13 @@ import { familiesOf, usePoe2FamilyRules } from '@/web/woke/related-family/family
 import { POE2_FAMILY_RULES } from '@/web/woke/related-family/poe2/family'
 import { tradeTag } from '@/web/price-check/trade/common'
 import { parseItem } from '../../helpers/game-data'
+
+// vi.mock is hoisted above the imports.
+vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => new Response('{}') } }))
+vi.mock('@/web/Config', () => ({
+  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '' }),
+  poeWebApi: () => 'www.pathofexile.com'
+}))
 
 const amulet = (base: string, implicit: string) => `Item Class: Amulets
 Rarity: Rare
