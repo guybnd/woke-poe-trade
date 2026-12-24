@@ -6662,6 +6662,7 @@ dependencies = [
  "serde_json",
  "windows 0.62.2",
  "woke-background",
+ "woke-capture",
  "woke-core",
  "woke-dock",
  "woke-filter-ui",
@@ -6692,6 +6693,13 @@ dependencies = [
  "woke-core",
  "woke-net",
  "woke-prefs-lock",
+]
+
+[[package]]
+name = "woke-capture"
+version = "0.0.0"
+dependencies = [
+ "windows 0.62.2",
 ]
 
 [[package]]

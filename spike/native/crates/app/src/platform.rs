@@ -106,8 +106,8 @@ static EMIT: OnceLock<Box<dyn Fn(Event) + Send + Sync>> = OnceLock::new();
 
 /// The game's window for other threads, as last seen here.
 #[derive(Clone, Copy, Default)]
-pub struct Now { /** Its picture; none without a window. */ pub game: Option<Rect>, /** It has the keyboard. */ pub focused: bool, /** The overlay has. */ pub open: bool }
-static NOW: Mutex<Now> = Mutex::new(Now { game: None, focused: false, open: false });
+pub struct Now { pub window: isize, /** Its picture; none without a window. */ pub game: Option<Rect>, /** It has the keyboard. */ pub focused: bool, /** The overlay has. */ pub open: bool }
+static NOW: Mutex<Now> = Mutex::new(Now { window: 0, game: None, focused: false, open: false });
 pub fn now() -> Now { *NOW.lock().unwrap_or_else(|e| e.into_inner()) }
 
 fn emit(e: Event) { if let Some(f) = EMIT.get() { f(e) } }
@@ -401,7 +401,7 @@ fn place() {
             let dpi = GetDpiForWindow(hwnd(game)).max(96);
             emit(Event::GameRect { rect: r, scale: dpi as f32 / 96.0 });
         }
-        *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });
+        *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { window: s.game, game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });
         if overlay == 0 { return }
         let visible = IsWindowVisible(ov).as_bool();
         if show && !visible {

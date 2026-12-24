@@ -5,56 +5,40 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
+use woke_capture::{Grab, Way};
 use woke_net::http::{Request, Transport};
 use woke_pages::Part;
 use woke_screen::image::{Image, Rect};
 use woke_screen::ocr::Ocr;
 use woke_screen::{Emit, Fetch, Game, Input, Key, Screen};
 
-struct Playing;
+/// The game's window as the scans see it. `grab`: for the window it was made for.
+#[derive(Default)]
+struct Playing { grab: Mutex<Option<(isize, Grab)>> }
+/// Today's app's way until the faster two were tried on Windows: `WOKE_GRAB=fast`.
+fn ways() -> &'static [Way] { if std::env::var("WOKE_GRAB").as_deref() == Ok("fast") { &[Way::Window, Way::Desktop, Way::Gdi] } else { &[Way::Gdi] } }
 impl Game for Playing {
     fn bounds(&self) -> Option<Rect> { platform::now().game.filter(|r| r.w > 0 && r.h > 0).map(|r| Rect { x: r.x, y: r.y, w: r.w, h: r.h }) }
     fn active(&self) -> bool { let n = platform::now(); n.focused || n.open }
     fn focused(&self) -> bool { platform::now().focused }
     fn shot(&self, part: Rect) -> Result<Image, String> {
-        let at = self.bounds().ok_or("Game window not found.")?;
-        grab(Rect { x: at.x + part.x, y: at.y + part.y, ..part })
+        self.bounds().ok_or("Game window not found.")?;
+        let window = platform::now().window;
+        let mut grab = self.grab.lock().unwrap_or_else(|e| e.into_inner());
+        if grab.as_ref().is_none_or(|g| g.0 != window) { *grab = Some((window, Grab::by(window, ways()))) }
+        let Some((_, g)) = &mut *grab else { return Err("Game window not found.".into()) };
+        let p = g.shot(woke_capture::Rect { x: part.x, y: part.y, w: part.w, h: part.h })?;
+        Ok(Image { w: p.w, h: p.h, data: p.data.into() })
     }
+    fn rest(&self) { if let Some((_, g)) = &mut *self.grab.lock().unwrap_or_else(|e| e.into_inner()) { g.rest() } }
     fn cursor(&self) -> (i32, i32) { cursor() }
 }
 fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     unsafe { let _ = GetCursorPos(&mut p); }
     (p.x, p.y)
-}
-
-/// What's on screen there, in its own pixels. As today's app does it.
-fn grab(r: Rect) -> Result<Image, String> {
-    if r.w <= 0 || r.h <= 0 { return Err("Nothing to look at.".into()) }
-    let bytes = r.w as usize * r.h as usize * 4;
-    let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: r.w, biHeight: -r.h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
-    // SAFETY: every handle is made here and let go of here; `bits` holds `bytes` bytes until then.
-    unsafe {
-        let from = GetDC(None);
-        let to = CreateCompatibleDC(Some(from));
-        let mut bits = std::ptr::null_mut();
-        let made = CreateDIBSection(Some(from), &info, DIB_RGB_COLORS, &mut bits, None, 0);
-        let got = made.map_err(|e| e.to_string()).and_then(|bmp| {
-            let was = SelectObject(to, bmp.into());
-            let copied = BitBlt(to, 0, 0, r.w, r.h, Some(from), r.x, r.y, SRCCOPY).map_err(|e| e.to_string());
-            let _ = GdiFlush();
-            let data = copied.map(|()| std::slice::from_raw_parts(bits as *const u8, bytes).to_vec());
-            SelectObject(to, was);
-            let _ = DeleteObject(bmp.into());
-            data
-        });
-        let _ = DeleteDC(to);
-        ReleaseDC(None, from);
-        Ok(Image { w: r.w, h: r.h, data: got?.into() })
-    }
 }
 
 pub struct Sight(Arc<Screen>);
@@ -65,7 +49,7 @@ impl Sight {
         // In a process of its own: it's C++, and a fault in it is only one read lost.
         let ocr = match std::env::current_exe() { Ok(program) => ocr.apart(woke_screen::apart::Helper { program, args: vec![] }), Err(_) => ocr };
         let icons: Arc<Fetch> = Arc::new(move |url: &str| icon(url, web.as_deref()));
-        Arc::new(Sight(Arc::new(Screen::new(Arc::new(Playing), emit, ocr, Some(icons)))))
+        Arc::new(Sight(Arc::new(Screen::new(Arc::<Playing>::default(), emit, ocr, Some(icons)))))
     }
     /// At a copy, before anything is drawn over the item.
     pub fn copied(&self, text: &str, mouse: (i32, i32)) { self.0.keep_unid_art(text, mouse) }
