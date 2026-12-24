@@ -1,0 +1,54 @@
+   0.03  ## screen 2560 1440 144
+   0.67  ## app 6856 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --offline --title "Woke test 1" --rig --key "item-check.hotkey=Alt + I"
+   0.77    app: marks say {}
+   0.77    app: overlay where {"areas":[],"words":[]}
+   0.77    app: dock where {"areas":[],"words":[]}
+   0.77    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.78    app: game: Woke test 1
+   0.78    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.78    app: another one in front: in front is the game (0x5500a0a), the overlay is shut
+   0.78    app: rig focus game=true overlay=false
+   0.78    app: window kept up by: nothing
+   0.79    app: data: read in 10.5 ms
+   0.80    app: overlay where {"areas":[["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254
+   0.80    app: ready
+   2.73    app: tools: none open, the browser window rests
+   2.74    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\game-poe1-2-8\user\Documents\My Games\Path of Exile
+   9.00  ## ready
+   9.13    app: rig did open: open=false active=false pinned=false hidden=false
+   9.13    app: overlay where {"areas":[],"words":[]}
+   9.14    app: Windows refused to change who is in front: in front is the game (0x5500a0a), the overlay is open
+   9.14    app: rig focus game=false overlay=true
+   9.14    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+   9.14    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+   9.88    app: rig did state: open=false active=true pinned=false hidden=false
+  10.03  PASS Windows refuses the overlay the front: it is open over the game, which keeps the keyboard: open: true, in front WokeActsGame 0x5500a0a of process 3732
+  10.03    app: hotkey Ctrl + D
+  10.03    app: check: copied 4.2 ms, built 4.9 ms
+  10.04    app: overlay where {"areas":[["row-grip",[1269,1325,22,40]],["scroll",[904,61,689,160]],["filters",[928,79,641,67]],["name",[928,79,216,36]],["search",[929,159,118,37]],["bulk",[1055,159,134,37]],["trade",[1481,160,87,34]],["bar",[888,1,721,60]],["league",[1189,1,119,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close
+  10.04    app: tools: none open, the browser window rests
+  10.97    app: overlay where {"areas":[],"words":[]}
+  10.98    app: another one in front: in front is the game (0x5500a0a), the overlay is shut
+  10.98    app: rig focus game=true overlay=false
+  11.71    app: rig did state: open=false active=false pinned=false hidden=false
+  11.86  FAIL the overlay key is heard too, and shuts it: open: false, app ["overlay where {\"areas\":[],\"words\":[]}", "another one in front: in front is the game (0x5500a0a), the overlay is shut", "rig focus game=true overlay=false"], in front WokeActsGame 0x5500a0a of process 3732
+  11.86  PASS no key stuck after an overlay Windows refused: the game thinks [], Windows says []
+  11.91  ## picture taken
+  11.98    app: rig did open: open=false active=false pinned=false hidden=false
+  11.99    app: Windows refused to change who is in front: in front is the game (0x5500a0a), the overlay is open
+  11.99    app: rig focus game=false overlay=true
+  11.99    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1280,1325,22,40]]],"words":[]}
+  11.99    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1269,1325,22,40]]],"words":[]}
+  12.74    app: another one in front: in front is another window (0x5900462), the overlay is shut
+  12.74    app: rig focus game=false overlay=false
+  12.74    app: tools: none open, the browser window rests
+  14.22  PASS then to another program: the overlay is gone and no hotkey works there: shows: false, game [], other ["+F5", "-F5", "+Ctrl", "+D", "-D", "-Ctrl"], app [], in front WokeActsOther 0x5900462 of process 3732
+  14.35    app: overlay where {"areas":[],"words":[]}
+  14.35    app: another one in front: in front is the game (0x5500a0a), the overlay is shut
+  14.35    app: rig focus game=true overlay=false
+  14.75    app: rig did state: open=false active=false pinned=false hidden=false
+  14.90    app: rig did areas off: open=false active=false pinned=false hidden=false
+  15.05    app: rig did restore on: open=false active=false pinned=false hidden=false
+  15.33    app: rig did state: open=false active=false pinned=false hidden=false
+  15.48  ## end refused-by-windows rested
+  15.80  ## left keys=[] clipboard=put back

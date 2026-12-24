@@ -1,0 +1,112 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 5304 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke settings 1"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke settings 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: another one in front: in front is the game (0x12109fa), the overlay is shut
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 10.5 ms
+   0.71    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less"
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.68    app: tools: none open, the browser window rests
+   2.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   4.17  did move 
+   4.23  did move 
+   4.29  did move 
+   4.30  did item 
+   4.30    app: hotkey Ctrl + D
+   4.32    app: check: copied 12.5 ms, built 17.9 ms
+   4.32    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   4.33    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   4.34  did key 
+   4.34    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   4.34    app: window kept up by: a price check, the open overlay
+   4.34    app: dock over the game: put away
+   5.09  did key 
+   5.15  did move 
+   5.16    app: another one in front: in front is the game (0x12109fa), the overlay is shut
+   5.16    app: window kept up by: a price check, dock
+   5.16    app: dock over the game: whats-new
+   5.20  did key 
+   5.26  did move 
+   5.98    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.21  did key 
+   6.21    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.31  did click 
+   6.31    app: click on a place: in front is the game (0x12109fa), the overlay is shut
+   6.31    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.42  did key 
+   6.48  did shot 0 0
+   6.55    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.59  did click 
+   6.59    app: click on a place: in front is the game (0x12109fa), the overlay is shut
+   6.59    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.65    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,805]],["filters",[928,79,641,712]],["name",[928,79,87,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["uncatalysed",[1191,141,153,34]],["num-6",[1403,80,165,34]],["word",[1415,81,56,32]],["swap",[1472,90,20,13]],["less",[1494,81
+   6.69  did click 
+   6.69    app: click on a place: in front is the game (0x12109fa), the overlay is shut
+   6.76    app: window kept up by: a price check, the open overlay
+   6.76    app: dock over the game: put away
+   6.77  
+   6.77  thread 'platform' (10980) panicked at crates\app\src\platform.rs:285:72:
+   6.77  RefCell already borrowed
+   6.77  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+   6.77    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\settings-pinned-poe1-2-8\user\Documents\My Games\Path of Exile
+   6.78  
+   6.78  thread 'platform' (10980) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core\src\panicking.rs:225:5:
+   6.78  panic in a function that cannot unwind
+   6.78  stack backtrace:
+   6.78     0:     0x7ff723661234 - <unknown>
+   6.78     1:     0x7ff722e8257e - <unknown>
+   6.78     2:     0x7ff72366830d - <unknown>
+   6.78     3:     0x7ff72363ad37 - <unknown>
+   6.78     4:     0x7ff723656cba - <unknown>
+   6.78     5:     0x7ff7238cbae5 - <unknown>
+   6.78     6:     0x7ff723657069 - <unknown>
+   6.78     7:     0x7ff72363ae1d - <unknown>
+   6.78     8:     0x7ff723632eef - <unknown>
+   6.78     9:     0x7ff72363b7be - <unknown>
+   6.78    10:     0x7ff722e82bef - <unknown>
+   6.78    11:     0x7ff722e82b61 - <unknown>
+   6.78    12:     0x7ff722e82d0d - <unknown>
+   6.78    13:     0x7ff7239828a0 - <unknown>
+   6.78    14:     0x7ffe05e83b9d - <unknown>
+   6.78    15:     0x7ffe05e980ed - <unknown>
+   6.78    16:     0x7ffe07fda434 - <unknown>
+   6.78    17:     0x7ffe05ae1384 - <unknown>
+   6.78    18:     0x7ffe05e673c6 - <unknown>
+   6.78    19:     0x7ffe05e85947 - <unknown>
+   6.78    20:     0x7ff723980b38 - <unknown>
+   6.78    21:     0x7ff7239746b7 - <unknown>
+   6.78    22:     0x7ffe05e92890 - <unknown>
+   6.78    23:     0x7ffe07fda434 - <unknown>
+   6.78    24:     0x7ffe05ae1364 - <unknown>
+   6.78    25:     0x7ffe05e7ae52 - <unknown>
+   6.78    26:     0x7ff7239765c7 - <unknown>
+   6.78    27:     0x7ff72381e9c9 - <unknown>
+   6.78    28:     0x7ff7238e51d1 - <unknown>
+   6.78    29:     0x7ff72365f2be - <unknown>
+   6.78    30:     0x7ffe05c1dda7 - <unknown>
+   6.78    31:     0x7ffe07f39c6c - <unknown>
+   6.78  thread caused non-unwinding panic. aborting.
+   7.01  did move 
+   7.08  did move 
+   8.08  did click 
+   8.65  did move 
+  10.71  ## picture taken
+  10.77  did move 
+  10.77  did up 
+  10.77  did up 
+  10.77  did up 
+  10.81  did key 
+  14.20  did move 
+  14.51  ## left keys=[] clipboard=put back
