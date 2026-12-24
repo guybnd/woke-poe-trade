@@ -11,6 +11,9 @@ regex = { version = "1", default-features = false, features = ["std", "perf", "u
 url = "2"
 sha2 = { version = "0.11", default-features = false }
 
+[dev-dependencies]
+woke-settings = { path = "../settings" }
+
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows = { version = "0.62", features = [

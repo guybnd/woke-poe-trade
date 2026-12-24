@@ -246,6 +246,12 @@ unsafe fn lock(v: &ICoreWebView2) -> Result<()> {
         let s: ICoreWebView2Settings4 = s.cast()?;
         s.SetIsPasswordAutosaveEnabled(false)?;
         s.SetIsGeneralAutofillEnabled(false)?;
+        // As the page around it (`no_browser_keys` in crates/web), and as today: no
+        // reload, find, print, zoom or browser menu. Copy, paste and undo stay.
+        s.SetAreDefaultContextMenusEnabled(false)?;
+        s.SetIsZoomControlEnabled(false)?;
+        s.SetAreBrowserAcceleratorKeysEnabled(false)?;
+        if let Ok(s) = s.cast::<ICoreWebView2Settings5>() { s.SetIsPinchZoomEnabled(false)? }
         // No windows of its own, no downloads, nothing beyond what any page may have.
         v.add_NewWindowRequested(&NewWindowRequestedEventHandler::create(Box::new(|_, a| a.map_or(Ok(()), |a| a.SetHandled(true)))), &mut token)?;
         v.add_PermissionRequested(&PermissionRequestedEventHandler::create(Box::new(|_, a| a.map_or(Ok(()), |a| a.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY)))), &mut token)?;
