@@ -308,6 +308,8 @@ impl Overlay {
             },
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
+            // The dock's, once it asks for them (platform::set_hit_areas).
+            Event::MouseOver(_) | Event::Pressed { .. } => {}
             Event::ChatFailed { text } => {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
@@ -513,7 +515,13 @@ impl Overlay {
     }
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
-    fn on_screen(&self) { platform::send(Cmd::Show(self.open.is_some() || self.active)) }
+    fn on_screen(&self) {
+        platform::send(Cmd::Show(self.open.is_some() || self.active));
+        platform::set_shown_without_focus(self.drawn_in_play());
+    }
+    /// The dock and what the scans draw, while the game has the keyboard. True once
+    /// there's a picture of it; call `on_screen` when it changes.
+    fn drawn_in_play(&self) -> bool { false }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
         self.active && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
