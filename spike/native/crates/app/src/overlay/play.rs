@@ -9,7 +9,11 @@ use woke_dock::play::{Play, PlayEvent};
 use woke_pages::Said;
 
 pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> (Entity<Play>, gpui::Subscription) {
-    let play = cx.new(|cx| Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx));
+    let play = cx.new(|cx| {
+        let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
+        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), super::place::load::<String>("pin-scale.json").as_deref(), cx);
+        p
+    });
     let said = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
     (play, said)
 }
@@ -47,8 +51,9 @@ impl Overlay {
             // The page knows each line's own place.
             PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.read(cx).to_dock(&json!({ "id": "whats-new", "do": "show", "arg": id })) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
-            // Wait for the mouse over the game (`set_hit_areas`) and the filter's part for playing.
-            PlayEvent::Areas(_) | PlayEvent::Filter(..) => {}
+            PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
+            // Wait for the mouse over the game (`set_hit_areas`).
+            PlayEvent::Areas(_) => {}
         }
         cx.notify();
     }

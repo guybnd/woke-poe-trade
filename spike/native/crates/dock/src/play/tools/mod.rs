@@ -5,13 +5,14 @@ use woke_settings::Game;
 
 pub mod bosses;
 mod challenges;
+pub mod filter;
 mod regexes;
 mod toolkit;
 pub mod whatsnew;
 pub mod wickerman;
 
 pub fn all(game: Game) -> Vec<Box<dyn Tool>> {
-    let mut all: Vec<Box<dyn Tool>> = vec![Box::<toolkit::Toolkit>::default(), Box::<regexes::Regexes>::default(), Box::<bosses::Bosses>::default(), Box::<whatsnew::WhatsNew>::default()];
+    let mut all: Vec<Box<dyn Tool>> = vec![Box::<toolkit::Toolkit>::default(), Box::<regexes::Regexes>::default(), Box::<bosses::Bosses>::default(), Box::<whatsnew::WhatsNew>::default(), Box::<filter::LootFilter>::default()];
     if game == Game::Poe1 { all.extend([Box::<wickerman::Wickerman>::default() as Box<dyn Tool>, Box::<challenges::Challenges>::default()]) }
     all
 }

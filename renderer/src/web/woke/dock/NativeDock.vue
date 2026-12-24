@@ -25,6 +25,11 @@ onClocks(() => { every.value = clockEvery() })
 
 // Cards open in the app, or pinned there.
 const open = shallowReactive(new Map<string, DockEntry>())
+// Which of them are pins: as wide as what's in them, with the cards inside them.
+const pinned = shallowReactive(new Set<string>())
+const hostOf = (id: string) => { const h = byId(id)?.props.into; return h && pinned.has(id) && pinned.has(h) && open.has(h) ? h : id }
+const pinHosts = computed(() => [...open].filter(([id]) => pinned.has(id) && hostOf(id) === id).map(([id]) => ({ id, cards: [...open].filter(([o]) => hostOf(o) === id).sort(([o]) => o === id ? -1 : 1) })))
+const single = computed(() => [...open].filter(([id]) => !pinned.has(id)))
 const pictures = shallowReactive(new Map<string, CardPicture>())
 const hits = new Map<string, HTMLElement[]>()
 const byId = (id: string) => dockEntries.value.find(e => e.props.id === id)
@@ -47,15 +52,28 @@ function said (e: DockEntry) {
   const card = pictures.get(p.id)
   if (!p.show) return { id: p.id, title: p.title, show: false, into: p.into }
   return {
-    id: p.id, title: p.title, show: true, art: dockArt(p), icon: dockIcon(p),
+    id: p.id,
+    title: p.title,
+    show: true,
+    art: dockArt(p),
+    icon: dockIcon(p),
     badge: p.badge == null || p.badge === '' ? undefined : String(p.badge),
-    tone: p.tone, led: p.led ?? undefined, into: p.into, wmId: p.wmId, gameClick: p.gameClick != null || undefined,
-    cardWidth: rem(p.cardWidth), progress: p.progress ?? undefined, glow: p.glow || undefined, pinnable: p.pinnable || undefined,
+    tone: p.tone,
+    led: p.led ?? undefined,
+    into: p.into,
+    wmId: p.wmId,
+    gameClick: p.gameClick != null || undefined,
+    cardWidth: rem(p.cardWidth),
+    progress: p.progress ?? undefined,
+    glow: p.glow || undefined,
+    pinnable: p.pinnable || undefined,
     readouts: p.readouts?.map(r => ({ text: r.text, tone: r.tone, minCh: r.minCh ?? 0 })),
     stack: p.stack ?? undefined,
     steady: p.steady ? { text: p.steady.text, sub: p.steady.sub, menu: p.steady.menu?.map((a, i) => ({ label: a.label, icon: a.icon, act: 'steady', arg: String(i) })) ?? [] } : undefined,
-    menu: menuOf(p.menu), head: p.headAction ? { label: p.headAction.label, icon: p.headAction.icon, act: 'head' } : undefined,
-    wheel: p.wheel != null || undefined, wake: p.wake,
+    menu: menuOf(p.menu),
+    head: p.headAction ? { label: p.headAction.label, icon: p.headAction.icon, act: 'head' } : undefined,
+    wheel: p.wheel != null || undefined,
+    wake: p.wake,
     // Icons with nothing in their card.
     bare: e.slots.card == null || undefined,
     lines: e.messages.map(m => ({ key: m.key ?? MAIN_KEY, text: m.text, at: m.at, until: Number.isFinite(m.until) ? m.until : undefined, ms: Number.isFinite(m.ms) ? m.ms : undefined })),
@@ -80,9 +98,13 @@ const root = shallowRef<HTMLElement | null>(null)
 let due = false
 function measure () {
   due = false
+  // Off screen a lazy picture never loads, and its stand-in never comes.
+  for (const img of root.value?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]') ?? []) img.loading = 'eager'
   for (const el of root.value?.querySelectorAll<HTMLElement>('[data-native-card]') ?? []) {
     const id = el.dataset.nativeCard!
     const { picture, hits: found } = pictureOf(el)
+    // How wide it came out, where that wasn't given.
+    if (el.dataset.nativePin != null) picture.w = Math.round(el.getBoundingClientRect().width * 10) / 10
     hits.set(id, found)
     if (JSON.stringify(picture) !== JSON.stringify(pictures.get(id))) pictures.set(id, picture)
   }
@@ -115,7 +137,11 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
   if (!e) return
   const p = e.props
   switch (act) {
-    case 'open': setOpen(id, on === true); break
+    case 'open':
+      if (on === true && arg === 'pin') pinned.add(id)
+      else pinned.delete(id)
+      setOpen(id, on === true)
+      break
     case 'menu': (p.menu?.[Number(arg)] ?? p.menu?.find(a => a.label === arg))?.action(); break
     case 'steady': p.steady?.menu?.[Number(arg)]?.action(); break
     case 'head': p.headAction?.action(); break
@@ -138,7 +164,10 @@ onUnmounted(() => { ear.abort() })
 <template>
   <!-- Off to the side: laid out, never seen. -->
   <div ref="root" :class="$style.cards" aria-hidden="true">
-    <div v-for="[id, e] in open" :key="e.key" :data-native-card="id" :class="$style.card" :style="{ width: `${(rem(e.props.cardWidth) ?? 320) - 2}px` }">
+    <div v-for="h in pinHosts" :key="`pin:${h.id}`" :class="$style.pin">
+      <div v-for="[id, e] in h.cards" :key="e.key" :data-native-card="id" data-native-pin :class="$style.card"><SlotOut :entry="e" /></div>
+    </div>
+    <div v-for="[id, e] in single" :key="e.key" :data-native-card="id" :class="$style.card" :style="{ width: `${(rem(e.props.cardWidth) ?? 320) - 2}px` }">
       <SlotOut :entry="e" />
     </div>
   </div>
@@ -146,6 +175,7 @@ onUnmounted(() => { ear.abort() })
 
 <style module>
 .cards { position: fixed; left: -4000px; top: 0; pointer-events: none; }
+.pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 2px); max-width: calc(40rem - 2px); }
 .card { color: var(--w-fg); font-size: var(--w-fs-md); }
 /* The app draws at once what was laid out: nothing halfway. */
 .cards * { transition: none !important; animation: none !important; }

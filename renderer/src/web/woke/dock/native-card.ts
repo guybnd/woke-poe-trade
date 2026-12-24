@@ -11,7 +11,7 @@ export type CardPart =
   | { k: 'svg', r: Rect, src: string }
   // The mouse on it; `n` goes back with a click.
   | { k: 'hit', r: Rect, n: number, tip?: string, off?: true }
-export interface CardPicture { h: number, parts: CardPart[], rich?: true }
+export interface CardPicture { w?: number, h: number, parts: CardPart[], rich?: true }
 
 const round = (v: number) => Math.round(v * 10) / 10
 
@@ -82,10 +82,16 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: HTM
       const width = cut ? clip!.right - l.r.left : l.r.width
       const line = style.textDecorationLine
       parts.push({
-        k: 'text', r: place({ left: l.r.left, top: l.r.top, width, height: l.r.height }), t: (upper ? l.t.toUpperCase() : l.t).trim(),
-        f: fontOf(style.fontFamily), s: round(parseFloat(style.fontSize)), c,
-        ...(Number(style.fontWeight) >= 600 && { b: true as const }), ...(cut && { cut: true as const }),
-        ...(line.includes('underline') && { under: true as const }), ...(line.includes('line-through') && { through: true as const })
+        k: 'text',
+        r: place({ left: l.r.left, top: l.r.top, width, height: l.r.height }),
+        t: (upper ? l.t.toUpperCase() : l.t).trim(),
+        f: fontOf(style.fontFamily),
+        s: round(parseFloat(style.fontSize)),
+        c,
+        ...(Number(style.fontWeight) >= 600 && { b: true as const }),
+        ...(cut && { cut: true as const }),
+        ...(line.includes('underline') && { under: true as const }),
+        ...(line.includes('line-through') && { through: true as const })
       })
     }
   }
@@ -128,7 +134,7 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: HTM
     const line = on >= 0 ? hexOf(colours[on], opacity) : null
     if (!bg && !line) return
     const radius = Math.min(parseFloat(style.borderTopLeftRadius) || 0, r.height / 2)
-    parts.push({ k: 'box', r: place(r), ...(bg && { bg }), ...(line && { line: [line, w[0], w[1], w[2], w[3]] as [string, number, number, number, number] }), ...(radius && { round: round(radius) }) })
+    parts.push({ k: 'box', r: place(r), ...(bg && { bg }), ...(line && { line: [line, w[0], w[1], w[2], w[3]] as [string, number, number, number, number] }), ...(radius > 0 && { round: round(radius) }) })
   }
   // Font Awesome draws its signs with ::before, and so do a few marks of ours.
   function sign (el: Element, which: string, r: DOMRect, opacity: number) {
@@ -140,7 +146,7 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: HTM
     if (/Font Awesome/i.test(s.fontFamily)) { parts.push({ k: 'sign', r: place(r), t, s: round(parseFloat(s.fontSize)), c }) }
   }
   walk(root, 1, null)
-  return { picture: { h: round(at.height), parts, ...(rich && { rich: true as const }) }, hits }
+  return { picture: { h: round(at.height), parts, ...((rich as boolean) && { rich: true as const }) }, hits }
 }
 
 function within (r: DOMRect, clip: DOMRect | null): DOMRect {

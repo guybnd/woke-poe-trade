@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use woke_net::prices::{PriceBook, Rates};
+use woke_net::prices::{book::PriceBook, units::Rates};
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::theme::*;
@@ -57,6 +57,28 @@ impl Ink {
         self.does(self.row(6.).flex_none().h(self.px(24.)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
     }
+    /// The wheel over it goes to the tool, down as "1", up as "-1".
+    pub fn wheel(&self, d: Div, id: impl Into<ElementId>, act: &str) -> Stateful<Div> {
+        let (play, tool, act) = (self.play.clone(), self.id, act.to_string());
+        d.id(id).on_scroll(move |e, _, cx| {
+            cx.stop_propagation();
+            let y = f32::from(e.delta.pixel_delta(px(16.)).y);
+            if y != 0. { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, if y < 0. { "1" } else { "-1" }))); }
+        })
+    }
+    /// The "?" that keeps a longer explanation.
+    pub fn help(&self, id: &'static str, text: &str) -> Stateful<Div> { help(id, text, self.z) }
+    /// A small triangle, pointing up.
+    pub fn point(&self, wide: f32) -> impl IntoElement + use<> {
+        canvas(|_, _, _| (), |b, _, w, _| {
+            let mut p = PathBuilder::fill();
+            p.move_to(b.bottom_left());
+            p.line_to(point(b.center().x, b.top()));
+            p.line_to(b.bottom_right());
+            p.close();
+            if let Ok(p) = p.build() { w.paint_path(p, ACCENT) }
+        }).w(self.px(wide)).h(self.px(wide / 2.))
+    }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
@@ -64,7 +86,9 @@ impl Ink {
     }
 }
 
-enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool } }
+mod pinned;
+
+enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id) }
 
 pub struct Play {
     core: Core,
@@ -83,7 +107,14 @@ pub struct Play {
     /// The press that opened the overlay is still down.
     opened: bool,
     grip_menu: Option<Point<Pixels>>,
+    /// Where each pin was laid out, and its slider.
+    pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
+    range: Rc<Cell<Bounds<Pixels>>>,
+    /// Pinned from a row low on the screen: it stands above this, once its height is known.
+    above: Option<(Id, Pixels)>,
     timer: Option<(f64, Task<()>)>,
+    /// The page's clock, run from here while the game is there.
+    beat: Option<(f64, Task<()>)>,
     page: Value,
     /// How often it was drawn, for measuring.
     pub drawn: Rc<Cell<u64>>,
@@ -95,7 +126,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, timer: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -115,6 +146,14 @@ impl Play {
         r
     }
     fn arm(&mut self, cx: &mut Context<Self>) {
+        let beat = self.core.page_clock.filter(|_| self.still.is_none() && (self.core.found || self.core.active));
+        if self.beat.as_ref().map(|b| b.0) != beat {
+            // Draws nothing: what changed comes back from the page.
+            self.beat = beat.map(|ms| (ms, cx.spawn(async move |this, cx| loop {
+                cx.background_executor().timer(Duration::from_millis(ms as u64)).await;
+                if this.update(cx, |_, cx| cx.emit(PlayEvent::Page(serde_json::json!({ "do": "tick" })))).is_err() { return }
+            })));
+        }
         let next = self.core.next().filter(|_| self.still.is_none());
         if self.timer.as_ref().map(|t| t.0) == next { return }
         self.timer = next.map(|at| (at, cx.spawn(async move |this, cx| {
@@ -128,7 +167,7 @@ impl Play {
     /// The game's window is there; the overlay has the keyboard; something covers everything (the settings).
     pub fn state(&mut self, found: bool, active: bool, blocked: bool, cx: &mut Context<Self>) {
         if (self.core.found, self.core.active, self.core.blocked) == (found, active, blocked) { return }
-        if !active { (self.drag, self.grip_menu, self.opened) = (None, None, false) }
+        if !active { (self.drag, self.grip_menu, self.opened, self.above) = (None, None, false, None) }
         self.with(cx, |c| c.state(found, active, blocked));
     }
     /// New lines of the game's log. Those that name no zone cost nothing.
@@ -145,6 +184,8 @@ impl Play {
         self.with(cx, |c| c.from_page(&icons));
         self.page = icons;
     }
+    /// The pins and their size, as kept (`pins::KEY`, `pins::SCALE_KEY`).
+    pub fn stored_pins(&mut self, raw: Option<&str>, scale: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw, scale)) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
         if self.core.active { return }
@@ -168,6 +209,7 @@ impl Play {
         self.with(cx, |c| c.click(id));
     }
     fn drag_to(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
+        if !matches!(self.drag, Some(Drag::Row { .. })) { return self.drag_pin(at, screen, cx) }
         let Some(Drag::Row { grab, from, moving }) = &mut self.drag else { return };
         if !*moving && f32::from(at.x - from.x).hypot(f32::from(at.y - from.y)) < DRAG_FROM { return }
         *moving = true;
@@ -176,7 +218,11 @@ impl Play {
         cx.notify();
     }
     fn drop(&mut self, cx: &mut Context<Self>) {
-        if let Some(Drag::Row { moving: true, .. }) = self.drag.take() { self.with(cx, |c| c.world.say(PlayEvent::Changed)) }
+        match self.drag.take() {
+            Some(Drag::Row { moving: true, .. }) => self.with(cx, |c| c.world.say(PlayEvent::Changed)),
+            Some(Drag::Pin { id, live, .. }) => self.with(cx, |c| { c.dragged = None; if let Some(to) = live { c.put_pin(id, to) } }),
+            _ => {}
+        }
     }
     fn ears(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.drag.as_ref()?;
@@ -192,7 +238,7 @@ impl Play {
     }
 
     /// Notes where a part was laid out, and that the mouse is wanted there.
-    fn area(&self, s: Spot, takes: bool, keep: impl Fn(Bounds<Pixels>) + 'static) -> impl IntoElement + use<> {
+    fn area(&self, s: Spot, takes: bool, keep: impl Fn(Bounds<Pixels>) + 'static) -> AnyElement {
         let areas = self.areas.clone();
         canvas(move |b, w, _| {
             keep(b);
@@ -203,12 +249,13 @@ impl Play {
             let real = |v: Pixels, up: bool| DevicePixels(if up { (f32::from(v) * z).ceil() } else { (f32::from(v) * z).floor() } as i32);
             let (l, t, r, d) = (real(b.left(), false), real(b.top(), false), real(b.right(), true), real(b.bottom(), true));
             areas.borrow_mut().push(HitArea { id: s.number(), rect: bounds(point(l, t), size(r - l, d - t)), takes });
-        }, |_, _, _, _| ()).absolute().inset_0()
+        }, |_, _, _, _| ()).absolute().inset_0().into_any_element()
     }
     /// After everything was laid out: areas that moved are told.
-    fn laid_out(&mut self, cx: &mut Context<Self>) {
+    fn laid_out(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let size = self.row.get().size;
         let wide = f32::from(size.width);
+        self.settle(screen, cx);
         let mut again = false;
         if (!self.core.busy() || self.middle == 0.) && self.middle != wide { self.middle = wide; again = true }
         let now = if self.core.wanted() { self.areas.borrow().clone() } else { vec![] };
@@ -265,6 +312,10 @@ impl Play {
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
             .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
+            .when(l.wheel, |d| d.on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
+                let y = f32::from(e.delta.pixel_delta(px(16.)).y);
+                if y != 0. { this.with(cx, |c| c.act(id, "wheel", if y < 0. { "1" } else { "-1" })) }
+            })))
             // Its name, once the overlay is open: while you play the card says it.
             .when(active && !hot, |d| d.tooltip(tip(l.title.clone())));
         div().relative().flex_none().child(body).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
@@ -304,7 +355,7 @@ impl Play {
     }
     /// A card's inside, and those of the icons folded into it.
     fn inside(&self, id: Id, z: f32, cx: &Context<Self>) -> AnyElement {
-        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => div().into_any_element() }
+        match self.core.tool(id) { Some(t) => t.card(&self.core.world, &self.ink(id, z, cx)), None => match self.core.page_card(id) { Some(p) => p.draw(&self.ink(id, z, cx)), None => div().h(px(24. * z)).into_any_element() } }
     }
     fn card(&self, g: &Group, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -343,6 +394,7 @@ impl Play {
             // Beside its icon; above one low on the screen, once its height is known (`pins`).
             let y = if at.top() > screen.height * 0.55 { at.top() - screen.height * 0.4 } else { at.bottom() + px(GAP) };
             let at = super::pins::Spot { x: f64::from(at.left() / screen.width) * 100., y: f64::from(y / screen.height) * 100. };
+            if f32::from(y) < f32::from(this.icons.borrow().get(&id).copied().unwrap_or_default().top()) { this.above = Some((id, this.icons.borrow().get(&id).copied().unwrap_or_default().top())) }
             this.with(cx, |c| c.pin(id, Some(at)));
         })).into_any_element());
         if l.wm_id.is_some() { rows.push(choice("open-window", &Choice::new(format!("Open {}", self.core.name(id)), "fas fa-expand-alt", "")).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id)))).into_any_element()) }
@@ -491,6 +543,10 @@ impl Play {
 /// "fas fa-route" is the sign "fa-route".
 fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
+fn help(id: &'static str, text: &str, z: f32) -> Stateful<Div> {
+    div().id(id).flex_none().size(px(15. * z)).flex().items_center().justify_center().rounded_full().border_1().border_color(LINE_STRONG).text_size(px(11. * z)).semibold().line_height(relative(1.)).text_color(woke_ui::theme::DIM).child("?")
+        .hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).tooltip(tip(text.to_string()))
+}
 /// A pop-up's ground and frame.
 fn sheet(z: f32) -> Div {
     div().relative().occlude().bg(PANEL).border_1().border_color(FRAME).rounded(px(2.)).text_size(px(13. * z)).text_color(FG)
@@ -545,9 +601,10 @@ impl Render for Play {
         let row = seen.then(|| self.row(screen, window, cx)).flatten();
         let toast = seen.then(|| self.toast(screen, cx)).flatten();
         let menu = self.grip_layer(screen, cx);
+        let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(row).children(toast).children(menu).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(pins).children(row).children(toast).children(menu).children(self.ears(cx))
             // Drawn after all of it was laid out.
-            .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(cx)); })).absolute().size_0())
+            .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
 }

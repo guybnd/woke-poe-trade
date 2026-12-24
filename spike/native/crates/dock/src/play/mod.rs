@@ -7,6 +7,7 @@
 //! `Core::from_page`: its icons are drawn here too, their cards by the page.
 pub mod facts;
 pub mod look;
+mod picture;
 pub mod pins;
 pub mod row;
 pub mod shelf;
@@ -26,7 +27,7 @@ use serde_json::{Value, json};
 use shelf::Message;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use woke_net::prices::{PriceBook, PriceUnit, Rates};
+use woke_net::prices::{book::PriceBook, units::{PriceUnit, Rates}};
 use woke_settings::{Game, Settings};
 use zone::{Said, Zone};
 
@@ -71,10 +72,15 @@ pub struct World {
     pub offset: f64,
     pub prices: Option<Arc<PriceBook>>,
     pub league: String,
+    /// Icons whose card you pinned or keep open.
+    pub kept: HashSet<Id>,
     out: Vec<PlayEvent>,
+    peeks: Vec<(Id, String)>,
 }
 impl World {
     pub fn say(&mut self, e: PlayEvent) { self.out.push(e) }
+    /// A line in the shelf for a few seconds.
+    pub fn peek(&mut self, id: Id, text: &str) { self.peeks.push((id, text.into())) }
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn rates(&self) -> Rates {
         let s = self.settings.borrow();
@@ -98,6 +104,9 @@ pub trait Tool {
     fn opened(&mut self, _on: bool, _w: &mut World) {}
     /// Something from the app, by its name.
     fn told(&mut self, _what: &str, _value: &Value, _w: &mut World) {}
+    /// When it has something to do by itself, and that time come.
+    fn next(&self) -> Option<f64> { None }
+    fn tick(&mut self, _w: &mut World) {}
 }
 
 /// Rests on an icon this long before its card opens, and stays this long after the mouse left.
@@ -105,6 +114,10 @@ const OPEN_AFTER: f64 = 120.;
 const CLOSE_AFTER: f64 = 250.;
 /// Reading the log at the start counts old things again.
 const WAKE_AFTER: f64 = 20_000.;
+/// The mouse rests on a pin this long before it takes it: sweeping past one still walks your character.
+const REST: f64 = 250.;
+/// A pin shows the level just set this long, before it turns solid under the mouse again.
+const JUST_SET: f64 = 1500.;
 const TOAST: f64 = 10_000.;
 /// How often a counting line is drawn again.
 const TICK: f64 = 500.;
@@ -134,6 +147,10 @@ pub struct Core {
     pub world: World,
     tools: Vec<Box<dyn Tool>>,
     page: HashMap<Id, Look>,
+    /// The page's cards as last seen, to show at once while it lays out the new one.
+    cards: HashMap<Id, picture::Picture>,
+    /// How often the page wants its clocks run: its own are slow off screen.
+    pub page_clock: Option<f64>,
     shown: Vec<Shown>,
     lines: HashMap<Id, Lines>,
     away: Away,
@@ -144,8 +161,17 @@ pub struct Core {
     menu: Option<Id>,
     held: HashMap<Id, Held>,
     due: HashMap<Id, (f64, bool)>,
-    /// Cards their tool was told of.
-    open: Vec<Id>,
+    /// Cards their tool was told of, and whether as a pin.
+    open: Vec<(Id, bool)>,
+    /// Pins the mouse rests on, and when it will on one it just came to.
+    rested: Option<Id>,
+    rest: Option<(Id, f64)>,
+    /// The pin whose slider is out, whose half-moon has the mouse, and which was just set (until then).
+    pub slider: Option<Id>,
+    pub on_moon: Option<Id>,
+    just_set: Option<(Id, f64)>,
+    /// Being dragged: solid, and it keeps the mouse.
+    pub dragged: Option<Id>,
     woke: HashMap<Id, u32>,
     started: f64,
     /// The rest of the shelf's lines are folded out.
@@ -163,9 +189,9 @@ impl Core {
     pub fn new(settings: Shared, now: f64, offset: f64) -> Core {
         let game = settings.borrow().game;
         let mut c = Core {
-            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), out: vec![] },
-            tools: tools::all(game), page: HashMap::new(), shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
-            over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], woke: HashMap::new(), started: now,
+            world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
+            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
+            over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
         };
         c.look_again();
@@ -178,9 +204,12 @@ impl Core {
         self.world.prices = None;
         self.tools = tools::all(game);
         self.page.clear();
+        self.cards.clear();
+        self.page_clock = None;
         self.lines.clear();
         self.away = Away::default();
         (self.card, self.menu, self.toast, self.asking) = (None, None, None, None);
+        self.leave_pins();
         self.held.clear();
         self.due.clear();
         self.open.clear();
@@ -194,6 +223,7 @@ impl Core {
 
     /// Asks every tool what it shows. After anything that may have changed it.
     pub fn look_again(&mut self) {
+        self.world.kept = self.pins.0.iter().filter_map(|p| known(p.shows())).chain(self.held.keys().copied()).collect();
         let mut looks: Vec<(Id, Look)> = self.tools.iter().map(|t| (t.id(), t.look(&self.world))).collect();
         for (id, l) in &self.page { if !looks.iter().any(|(own, _)| own == id) { looks.push((id, l.clone())) } }
         for (id, l) in &looks {
@@ -214,6 +244,7 @@ impl Core {
         self.menu = self.menu.filter(here);
         self.asking = self.asking.filter(here);
         self.tell_open();
+        for (id, text) in std::mem::take(&mut self.world.peeks) { self.peek(id, "main", &text, None) }
     }
     pub fn shown(&self) -> &[Shown] { &self.shown }
     pub fn look(&self, id: Id) -> Option<&Look> { self.shown.iter().find(|s| s.id == id).map(|s| &s.look) }
@@ -223,6 +254,9 @@ impl Core {
         if self.blocked { return vec![] }
         self.pins.0.iter().enumerate().filter_map(|(i, p)| Some((i, known(p.shows())?))).filter(|(_, id)| self.shown.iter().any(|s| s.id == *id)).collect()
     }
+    /// The icons whose cards go inside this one's.
+    pub fn inside(&self, host: Id) -> Vec<Id> { self.shown.iter().filter(|s| s.id != host && s.look.into.as_deref() == Some(host)).map(|s| s.id).collect() }
+    fn page_card(&self, id: Id) -> Option<&picture::Picture> { self.page.get(id)?.card.as_ref().or_else(|| self.cards.get(id)) }
     pub fn native(&self, id: Id) -> bool { self.tools.iter().any(|t| t.id() == id) }
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
@@ -239,7 +273,8 @@ impl Core {
     /// Lines of the game's log. `live`: written now, not read back.
     pub fn log(&mut self, lines: &[String], live: bool) {
         let mut moved = false;
-        for said in lines.iter().filter_map(|l| zone::read(l, self.world.poe2())) {
+        let poe2 = self.world.poe2();
+        for said in lines.iter().filter_map(|l| zone::read(l, poe2)) {
             let w = &mut self.world;
             if w.zone.hear(w.facts, &said, live) {
                 moved = true;
@@ -253,6 +288,7 @@ impl Core {
     /// problems: [{key, text}]}`.
     pub fn from_page(&mut self, all: &Value) {
         if all["problems"].is_array() && let Some(t) = self.tools.iter_mut().find(|t| t.id() == "toolkit") { t.told("problems", &all["problems"], &mut self.world) }
+        self.page_clock = all["every"].as_f64().filter(|ms| *ms >= 100.);
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         self.page.clear();
         for v in list {
@@ -260,6 +296,7 @@ impl Core {
             let Some(id) = known(&p.id).filter(|id| !self.native(id)) else { continue };
             let list = p.lines.into_iter().map(|l| Message { key: l.key, text: l.text, at: l.at, until: l.until.unwrap_or(f64::INFINITY), ms: l.ms.unwrap_or(f64::INFINITY) }).collect();
             self.lines.entry(id).or_default().list = list;
+            if let Some(c) = &p.look.card { self.cards.insert(id, c.clone()); }
             self.page.insert(id, p.look);
         }
         let page = &self.page;
@@ -295,7 +332,7 @@ impl Core {
     }
     pub fn state(&mut self, found: bool, active: bool, blocked: bool) {
         if self.active && !active { self.held.retain(|_, h| *h == Held::Key) }
-        if self.active != active { self.over.clear(); self.due.clear(); (self.card, self.menu) = (None, None) }
+        if self.active != active { self.leave_pins(); self.over.clear(); self.due.clear(); (self.card, self.menu) = (None, None) }
         (self.found, self.active, self.blocked) = (found, active, blocked);
         self.world.active = active;
         self.look_again();
@@ -311,6 +348,11 @@ impl Core {
         let ids: Vec<Id> = self.shown.iter().map(|s| s.id).collect();
         let was: Vec<bool> = ids.iter().map(|id| self.on(id)).collect();
         self.over = over;
+        let pin = self.over.iter().find_map(|s| if let Spot::Pin(id) = s { Some(*id) } else { None });
+        if pin != self.rested && pin != self.rest.map(|r| r.0) {
+            (self.rested, self.slider, self.on_moon) = (None, None, None);
+            self.rest = pin.map(|id| (id, self.world.now + REST));
+        }
         for (id, was) in ids.into_iter().zip(was) {
             let on = self.on(id);
             if on != was { self.rested(id, on) }
@@ -331,7 +373,7 @@ impl Core {
         if on == (self.card == Some(id)) || (on && !Row::of(&self.world.settings.borrow()).hover_opens()) { return }
         self.due.insert(id, (self.world.now + if on { OPEN_AFTER } else { CLOSE_AFTER }, on));
     }
-    fn show_card(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
+    pub fn show_card(&mut self, id: Id) { self.due.clear(); (self.card, self.menu) = (Some(id), None); self.tell_open() }
     pub fn close(&mut self) { self.due.clear(); (self.card, self.menu) = (None, None); self.tell_open() }
     pub fn is_open(&self, id: Id) -> bool { !self.pins.has(id) && self.menu != Some(id) && (self.card == Some(id) || self.held.contains_key(id)) }
     pub fn menu(&self) -> Option<Id> { self.menu }
@@ -391,16 +433,20 @@ impl Core {
         self.look_again();
     }
     fn tell_open(&mut self) {
-        let mut now: Vec<Id> = vec![];
-        for g in look::groups(&self.shown, |id| self.pins.has(id)) { if self.is_open(g.host.id) { now.push(g.host.id); now.extend(g.extras.iter().map(|e| e.id)) } }
-        now.extend(self.pinned().into_iter().map(|p| p.1));
+        let mut now: Vec<(Id, bool)> = vec![];
+        for (_, id) in self.pinned() { for id in std::iter::once(id).chain(self.inside(id)) { if !now.contains(&(id, true)) { now.push((id, true)) } } }
+        for g in look::groups(&self.shown, |id| self.pins.has(id)) { if self.is_open(g.host.id) { for id in std::iter::once(g.host.id).chain(g.extras.iter().map(|e| e.id)) { if !now.iter().any(|n| n.0 == id) { now.push((id, false)) } } } }
         if now == self.open { return }
         let was = std::mem::replace(&mut self.open, now.clone());
-        for (id, on) in was.iter().filter(|i| !now.contains(i)).map(|i| (*i, false)).chain(now.iter().filter(|i| !was.contains(i)).map(|i| (*i, true))) {
-            match self.tools.iter_mut().find(|t| t.id() == id) {
-                Some(t) => t.opened(on, &mut self.world),
-                None => self.world.say(PlayEvent::Page(json!({ "id": id, "do": "open", "on": on }))),
-            }
+        let has = |l: &[(Id, bool)], id: Id| l.iter().any(|o| o.0 == id);
+        for (id, _) in was.iter().filter(|o| !has(&now, o.0)) { self.tell_card(id, false, false) }
+        for (id, pin) in now.iter().filter(|o| !was.contains(o)) { self.tell_card(id, true, *pin) }
+    }
+    fn tell_card(&mut self, id: Id, on: bool, pin: bool) {
+        match self.tools.iter_mut().find(|t| t.id() == id) {
+            Some(t) => t.opened(on, &mut self.world),
+            // A pinned card is as wide as what's in it.
+            None => self.world.say(PlayEvent::Page(json!({ "id": id, "do": "open", "on": on, "arg": if pin { "pin" } else { "" } }))),
         }
     }
 
@@ -469,8 +515,33 @@ impl Core {
         self.pins.add(id, &title, &icon, at, self.place());
         self.pins_changed();
     }
-    pub fn unpin(&mut self, id: Id) { self.pins.remove(&Pins::id(id)); self.pins_changed() }
-    pub fn pins_changed(&mut self) { let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.tell_open() }
+    pub fn unpin(&mut self, id: Id) { self.leave_pins(); self.pins.remove(&Pins::id(id)); self.pins_changed() }
+    fn leave_pins(&mut self) { (self.rested, self.rest, self.slider, self.on_moon, self.just_set, self.dragged) = (None, None, None, None, None, None) }
+    /// The mouse is ours over this pin while you play.
+    pub fn takes(&self, id: Id) -> bool { self.rested == Some(id) || self.dragged == Some(id) }
+    pub fn pin_controls(&self, id: Id) -> bool { self.over.contains(&Spot::Pin(id)) || self.dragged == Some(id) || self.slider == Some(id) }
+    /// 1 is solid: under the mouse, unless you're setting how see-through it is.
+    pub fn pin_solid(&self, id: Id) -> f32 {
+        let setting = self.slider == Some(id) || self.on_moon == Some(id) || self.just_set.is_some_and(|j| j.0 == id);
+        if !setting && (self.over.contains(&Spot::Pin(id)) || self.dragged == Some(id)) { return 1. }
+        self.pin_level(id) as f32 / 100.
+    }
+    pub fn pin_level(&self, id: Id) -> u32 { let id = Pins::id(id); self.pins.0.iter().find(|p| p.id == id).map_or(100, |p| p.opacity) }
+    pub fn fade(&mut self, id: Id, to: i64) {
+        let was = self.pin_level(id);
+        self.just_set = Some((id, self.world.now + JUST_SET));
+        self.pins.fade(&Pins::id(id), to);
+        if self.pin_level(id) != was { self.pins_changed() }
+    }
+    /// Let go of after a drag, in percent of the screen.
+    pub fn put_pin(&mut self, id: Id, to: pins::Spot) {
+        let tenth = |v: f64| (v * 10.).round() / 10.;
+        self.pins.put(&Pins::id(id), pins::Spot { x: tenth(to.x), y: tenth(to.y) }, self.place());
+        self.pins_changed();
+    }
+    /// The pins kept from the last time.
+    pub fn stored_pins(&mut self, raw: Option<&str>, scale: Option<&str>) { self.pins = Pins::read(raw); self.pin_scale = pins::scale(scale); self.look_again() }
+    pub fn pins_changed(&mut self) { let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.look_again() }
 
     // ---- the clock ----
 
@@ -479,6 +550,9 @@ impl Core {
         let now = self.world.now;
         let mut at: Vec<f64> = self.due.values().map(|d| d.0).collect();
         at.extend(self.toast.as_ref().map(|t| t.until));
+        at.extend(self.rest.map(|r| r.1));
+        at.extend(self.tools.iter().filter_map(|t| t.next()));
+        at.extend(self.just_set.map(|j| j.1));
         at.extend(self.away.next(&self.world.settings.borrow(), now).map(|t| t + 50.));
         // Lines count down only where they're seen.
         if (self.found || self.active) && self.lines().0.iter().any(|l| l.1.until.is_finite()) { at.push(now + TICK) }
@@ -494,6 +568,9 @@ impl Core {
                 if self.menu == Some(id) { self.menu = None }
             }
         }
+        for t in &mut self.tools { if t.next().is_some_and(|at| at <= now) { t.tick(&mut self.world) } }
+        if let Some((id, _)) = self.rest.filter(|r| r.1 <= now) { (self.rest, self.rested) = (None, Some(id)) }
+        if self.just_set.is_some_and(|j| j.1 <= now) { self.just_set = None }
         if self.toast.as_ref().is_some_and(|t| t.until <= now) { self.toast = None }
         for l in self.lines.values_mut() { l.list.retain(|m| m.until > now) }
         self.look_again();

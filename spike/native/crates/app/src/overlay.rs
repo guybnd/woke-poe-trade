@@ -26,6 +26,7 @@ mod loot_window;
 use loot_window::LootWindow;
 mod place;
 mod play;
+mod play_filter;
 mod ready;
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -234,6 +235,7 @@ pub struct Overlay {
     _play: Subscription,
     /// Some of them are to be seen while you play.
     play_seen: bool,
+    _play_filter: Option<Subscription>,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -638,6 +640,7 @@ impl Overlay {
         let f = loot::filter(self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
+        self.watch_filter(&f, cx);
         self.loot_prices(cx);
         f
     }
@@ -1358,7 +1361,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
                 host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, play, _play, play_seen: false,
+                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, play, _play, play_seen: false, _play_filter: None,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
         }));

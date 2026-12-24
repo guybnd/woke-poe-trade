@@ -79,7 +79,7 @@ fn glyph(name: &str) -> char {
         "fa-filter" => '\u{f0b0}', "fa-globe" => '\u{f0ac}', "fa-puzzle-piece" => '\u{f12e}', "fa-route" => '\u{f4d7}', "fa-stopwatch" => '\u{f2f2}',
         "fa-dungeon" => '\u{f6d9}', "fa-trophy" => '\u{f091}', "fa-diagram-project" => '\u{f542}', "fa-search-dollar" => '\u{f688}', "fa-handshake" => '\u{f2b5}',
         "fa-circle-nodes" => '\u{e4e2}', "fa-search" => '\u{f002}', "fa-cog" => '\u{f013}', "fa-scale-balanced" => '\u{f24e}',
-        "fa-exclamation" => '!', "fa-gift" => '\u{f06b}', "fa-bolt" => '\u{f0e7}', "fa-thumbtack" => '\u{f08d}', "fa-thumbtack-slash" => '\u{e68f}', "fa-external-link-alt" => '\u{f35d}',
+        "fa-adjust" => '\u{f042}', "fa-exclamation" => '!', "fa-gift" => '\u{f06b}', "fa-bolt" => '\u{f0e7}', "fa-thumbtack" => '\u{f08d}', "fa-thumbtack-slash" => '\u{e68f}', "fa-external-link-alt" => '\u{f35d}',
         "fa-redo" => '\u{f01e}', "fa-plus" => '+', "fa-copy" => '\u{f0c5}', "fa-keyboard" => '\u{f11c}', "fa-gamepad" => '\u{f11b}', "fa-expand-alt" => '\u{f424}', "fa-check" => '\u{f00c}',
         "fa-bell-slash" => '\u{f1f6}', "fa-bell" => '\u{f0f3}', "fa-power-off" => '\u{f011}', "fa-times" => '\u{f00d}', "fa-exclamation-triangle" => '\u{f071}', "fa-chevron-right" => '\u{f054}',
         "fa-grip-vertical" => '\u{f58e}', "fa-sync-alt" => '\u{f2f1}', "fa-pause" => '\u{f04c}', "fa-play" => '\u{f04b}', "fa-stop" => '\u{f04d}', "fa-circle" => '\u{f111}', "fa-coins" => '\u{f51e}',

@@ -6709,9 +6709,13 @@ dependencies = [
 name = "woke-dock"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "gpui",
  "gpui_platform",
  "image",
+ "serde",
+ "serde_json",
+ "woke-net",
  "woke-settings",
  "woke-ui",
 ]

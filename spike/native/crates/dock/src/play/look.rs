@@ -59,6 +59,8 @@ pub struct Look {
     pub menu: Vec<Choice>,
     pub head: Option<Choice>,
     pub wheel: bool,
+    /// Its card, as the page laid it out while it's open.
+    pub card: Option<super::picture::Picture>,
     /// A count of new things: going up brings a dismissed icon back.
     pub wake: u32,
 }

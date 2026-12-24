@@ -63,7 +63,8 @@ impl Tool for Challenges {
     }
     fn act(&mut self, act: &str, _: &str, w: &mut World) {
         // Both are the window's own work: its page does them.
-        if matches!(act, "sync" | "browser") { w.say(PlayEvent::Page(json!({ "id": "challenges", "do": act }))) }
+        let own = match act { "sync" => "Sync from your profile", "browser" => "Open in your browser", _ => return };
+        w.say(PlayEvent::Page(json!({ "id": "challenges", "do": "menu", "arg": own })));
         if act == "sync" && let Some(id) = super::window(w, KIND) { w.say(PlayEvent::Open(id)) }
     }
 }

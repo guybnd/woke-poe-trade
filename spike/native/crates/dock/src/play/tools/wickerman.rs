@@ -6,7 +6,7 @@ use super::super::{Id, Tool, World};
 use gpui::{AnyElement, div, prelude::*};
 use serde::Deserialize;
 use serde_json::Value;
-use woke_net::prices::{PriceBook, book::Row};
+use woke_net::prices::book::{PriceBook, Row};
 use woke_ui::theme::*;
 
 #[derive(Deserialize)]
