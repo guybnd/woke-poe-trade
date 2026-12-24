@@ -51,7 +51,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   const results = new Map(earlier.filter(r => !plan.some(p => key(p.part.id, p.game) === key(r.id, r.game))).map(r => [key(r.id, r.game), { ...r, from: r.from ?? about.last }]))
   for (const p of plan) results.set(key(p.part.id, p.game), { id: p.part.id, game: p.game, area: p.area.name, proves: p.part.proves, result: 'NOT REACHED', why: 'the run was stopped before it', checks: [] })
   for (const u of unwritten) if (!results.has(key(u.id, u.game))) results.set(key(u.id, u.game), { ...u, result: 'NOT WRITTEN', checks: [] })
-  const run = { ...about, started: new Date().toISOString(), ended: null, stopped: null, left: [] }
+  const { filters, ...said } = about
+  const run = { ...said, started: new Date().toISOString(), ended: null, stopped: null, left: [] }
   const write = () => {
     const all = [...results.values()]
     for (const [name, text] of [['results.json', JSON.stringify({ ...run, results: all }, null, 1)], ['summary.md', summary(run, all)]]) {
@@ -153,11 +154,13 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     write()
   }
   await shut()
+  run.filters = filters?.()
   run.ended = new Date().toISOString()
   write()
   const all = [...results.values()]
   const count = w => all.filter(r => r.result === w).length
   if (run.stopped) say(`\n!!! THE RUN FAILED: ${run.stopped}\n`)
+  if (run.filters) say(run.filters)
   for (const l of run.left) say(`!!! left behind: ${l}`)
   say(`\n${WORDS.filter(count).map(w => `${count(w)} ${w}`).join(', ')}. Results: ${dir}`)
   return { run, results: all, fine: !run.stopped && !run.left.length && !all.some(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)) }
@@ -181,6 +184,7 @@ export function summary (run, all) {
   if (!run.ended) out.push('**It was still going, or stopped half way.**', '')
   for (const l of run.left) out.push(`**Left behind: ${l}**`, '')
   out.push(`Build ${run.build ?? '?'}, screen ${run.screen ?? '?'}. ${WORDS.filter(w => of(w).length).map(w => `${of(w).length} ${w}`).join(', ')}.`, '')
+  if (run.filters) out.push(run.filters, '')
   const done = all.filter(r => r.result !== 'NOT WRITTEN')
   out.push('| Part | Game | Result | Seconds | Checks | Why |', '|---|---|---|---|---|---|', ...done.map(line), '')
   for (const r of of('FAIL')) {
