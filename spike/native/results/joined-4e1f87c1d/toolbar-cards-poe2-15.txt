@@ -1,0 +1,102 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 29256 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke toolbar 2"
+   0.68    app: marks say {}
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile
+   0.68    app: game: Woke toolbar 2
+   0.68    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.68    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.69    app: data: read in 7.0 ms
+   0.70    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513
+   0.70    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.70    app: ready
+   0.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.14    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   1.22    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   1.24    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   2.67    app: tools: none open, the browser window rests
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   2.67    app: tools: the page opened one by itself, the browser window is unseen
+   4.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   4.16    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   4.21    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   4.22    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon campaign",[1299,1325,43,43]]],"words":[]}
+   4.84    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   4.84    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   4.87    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["shelf-icon-1",[1253,1284,27,27]],["shelf-close-1",[1610,1283,30,30]]],"words":[["Next: Kill Beira → enter The Grelwood",[1288,1284,277,27]]]}
+   4.87    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon campaign",[1299,1325,43,43]],["button 1",[1253,1284,27,27]],["button 2",[1610,1283,30,30]]],"words":[]}
+   5.22    app: window kept up by: the open overlay
+   5.22    app: dock over the game: put away
+   5.22    app: tools: the browser window comes back
+   5.22    app: hotkey Shift + Space
+   5.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1218,1325,22,40]],["shelf-icon-1",[1253,1284,27,27]],["shelf-close-1",[1610,1283,30,30]]],"words":[["Next: Kill Beira → enter The Grelwood",[1288,1284,277,27]]]}
+   5.24    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1584,1283,30,30]]],"words":[["Next: Kill Beira → enter The Grelwood",[1262,1284,277,27]]]}
+   5.24    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon campaign",[1273,1325,43,43]],["icon loot-filter",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1584,1283,30,30]]],"words":[]}
+   5.25  did key 
+   5.28    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   5.86  did click 
+   5.86    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1584,1283,30,30]],["pin",[1746,1247,29,21]]],"words":[["Next: Kill Beira → enter The Grelwood",[1262,1284,277,27]],["Camp
+   5.86    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon campaign",[1273,1325,43,43]],["icon loot-filter",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1584,1283,30,30]],["card campaign",[1273,1231,518,86]]],"words":[]}
+   5.88    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1584,1283,30,30]],["pin",[1746,897,29,21]],["hit-1",[1366,1021,128,18]],["hit-2",[1387,1084,167,18]],["hit-3",[1629,1084,12
+   5.89    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon campaign",[1273,1325,43,43]],["icon loot-filter",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1584,1283,30,30]],["card campaign",[1273,881,518,436]]],"words":[["Clearfell",[1297,939,79,20]],["Act 1",[1297,976,47,20]],["3 of 52",[1699,974,68,22]],["Renly",[1319,1021,38,18]],[":",[1357,1021,4,18]],["Uncut Skill Gem",[1382,1021,112,18]],["→ enter",[1499,10
+   5.89    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1584,1283,30,30]],["pin",[1746,812,29,21]],["hit-1",[1366,936,128,18]],["hit-2",[1387,999,167,18]],["hit-3",[1629,999,128,1
+   5.89    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon campaign",[1273,1325,43,43]],["icon loot-filter",[1324,1325,43,43]],["button 1",[1227,1284,27,27]],["button 2",[1584,1283,30,30]],["card campaign",[1273,796,518,521]]],"words":[["Clearfell",[1297,854,79,20]],["Act 1",[1297,891,47,20]],["3 of 52",[1699,889,68,22]],["Renly",[1319,937,38,18]],[":",[1357,937,4,18]],["Uncut Skill Gem",[1382,937,112,18]],["→ enter",[1499,937,5
+   6.54  did shot 0 0
+   6.55    app: window kept up by: dock
+   6.55    app: dock over the game: whats-new, campaign
+   6.55    app: overlay where {"areas":[["row-grip",[1192,1325,22,40]],["shelf-icon-1",[1227,1284,27,27]],["shelf-close-1",[1584,1283,30,30]]],"words":[["Next: Kill Beira → enter The Grelwood",[1262,1284,277,27]]]}
+   6.55    app: tools: the browser window goes, the overlay is away or a check is up
+   6.56    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["shelf-icon-1",[1253,1284,27,27]],["shelf-close-1",[1610,1283,30,30]]],"words":[["Next: Kill Beira → enter The Grelwood",[1288,1284,277,27]]]}
+   6.56    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon campaign",[1299,1325,43,43]],["button 1",[1253,1284,27,27]],["button 2",[1610,1283,30,30]]],"words":[]}
+   6.56    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   6.58  did key 
+   6.65  did move 
+   6.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   6.70    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-cards-poe2-15-21\user\Documents\My Games\Path of Exile 2
+   6.73    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   6.76    app: overlay where {"areas":[["row-grip",[1167,1325,22,40]]],"words":[]}
+   6.76    app: dock where {"areas":[["icon whats-new",[1197,1325,43,43]],["icon run-timer",[1248,1325,43,43]],["icon boss-runs",[1299,1325,43,43]],["icon session-analytics",[1350,1325,43,43]]],"words":[]}
+   7.20    app: window kept up by: the open overlay
+   7.20    app: dock over the game: put away
+   7.20    app: tools: the browser window comes back
+   7.20    app: hotkey Shift + Space
+   7.21    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1167,1325,22,40]]],"words":[]}
+   7.21    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]]],"words":[]}
+   7.21    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]]],"words":[]}
+   7.23  did key 
+   7.71  did move 
+   7.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1209,29,21]],["open",[1281,1272,459,37]]],"words":[["Boss runs",[1482,1206,92,27]]]}
+   7.77    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1193,475,124]]],"words":[]}
+   7.78    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+   7.78    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+   8.32    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+   8.32    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]],["item menu",[1310,1101,432,147]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Gr
+   8.34  did right 
+   8.70  did shot 0 0
+   8.71    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+   8.71    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+   8.74  did key 
+   9.22  did move 
+   9.70    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+   9.70    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]],["item menu",[1311,1101,432,147]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Gr
+   9.74  did right 
+  10.15  did click 
+  10.15  did clip (30 characters)
+  10.16    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+  10.16    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+  10.25    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+  10.25    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+  10.26    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+  10.26    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+  10.31  did clip (18 characters)
+  10.37  did move 
+  13.93  did right 
+  13.93    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-92",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1141,1325,22,40]],["pin",[1703,1022,29,21]],["hit-12",[1297,1087,270,27]],["hit-13",[1706,1087,18,27]],["hit-14",[1297,1117,270,27]],["hit-15",[1706,1117,18,27]],["hit-16",[1297,1146,270,27]],["
+  13.93    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon run-timer",[1222,1325,43,43]],["icon boss-runs",[1273,1325,43,43]],["icon session-analytics",[1324,1325,43,43]],["icon loot-filter",[1375,1325,43,43]],["card boss-runs",[1273,1006,475,311]]],"words":[["Vessel of Kulemak",[1297,1061,154,20]],["Darkness Enthroned",[1297,1090,168,22]],["16.7%",[1581,1090,56,22]],["—",[1706,1090,18,22]],["Grip of Kulemak",[1297,1120,132,22]]
+  17.26  ## left keys=[] clipboard=put back
