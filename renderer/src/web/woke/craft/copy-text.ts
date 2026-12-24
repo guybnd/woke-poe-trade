@@ -2,6 +2,7 @@
 // or a search entry made into one (a base Normal at item level 82, a unique
 // at typical rolls). No app imports: tests load it on its own.
 import { ITEM_BY_REF, isPoe2Data, type BaseType } from '@/assets/data'
+import { copiedLines } from '../ui/tooltip/poe2/hidden-lines'
 
 // A base from search starts at item level 82: every top tier can roll there.
 export const BASE_ITEM_LEVEL = 82
@@ -89,7 +90,7 @@ export async function entryText (info: BaseType): Promise<string | null> {
     if (isPoe2Data()) {
       const { loadPoe2Uniques } = await import('@/assets/data/poe2/wiki')
       const u = (await loadPoe2Uniques().catch(() => null))?.get(info.refName)
-      return uniqueText(info.refName, base.refName, cls, u?.implicit ?? [], u?.explicit ?? [])
+      return uniqueText(info.refName, base.refName, cls, copiedLines(u?.implicit), copiedLines(u?.explicit))
     }
     const { loadUniqueMods } = await import('../ui/tooltip/item-tip')
     const mods = await loadUniqueMods(info.refName).catch(() => null)

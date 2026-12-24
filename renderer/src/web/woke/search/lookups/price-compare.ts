@@ -6,6 +6,7 @@
 // Plain functions over the saved prices and a unique's lines.
 import { changeSince } from '../search'
 import { withoutRunicBases } from '../../shared/price-row'
+import { shownLines } from '../../ui/tooltip/poe2/hidden-lines'
 import type { PriceItem } from '../../market/types'
 import type { Lookup, LookupContext, LookupRow, LookupTableRow } from './types'
 
@@ -131,7 +132,7 @@ export function compareData (poe1: Record<string, Poe1Unique> | null, poe2: Reco
   }
   for (const [n, u] of Object.entries(poe2 ?? {})) {
     if (u.removed) continue
-    facts.set(n, { base: u.base, level: u.level, lines: [...u.implicit ?? [], ...u.explicit ?? []] })
+    facts.set(n, { base: u.base, level: u.level, lines: [...shownLines(u.implicit), ...shownLines(u.explicit)] })
   }
   const lower = new Map([...facts.keys()].map(n => [n.toLowerCase(), n]))
   return {
