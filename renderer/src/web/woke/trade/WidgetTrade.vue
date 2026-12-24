@@ -8,7 +8,7 @@
       <template #card>
         <div v-if="book.afk" class="text-xs" style="padding: 2px var(--w-pad); color: var(--w-warn);">You're AFK: buyers get your autoreply.</div>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent === o.id"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.has(o.id)"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -39,7 +39,7 @@
           </template>
         </WEmpty>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent === o.id"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.has(o.id)"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -100,7 +100,7 @@ export default { widget: widgetTradeSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onUnmounted, reactive, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onUnmounted, reactive, shallowRef, watch, watchEffect } from 'vue'
 import { useFold } from '../ui/fold'
 import { MainProcess } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -494,51 +494,67 @@ function send (text: string) {
 // rather than moving the offer on without a message sent.
 const MIN_GAP_MS = 500
 let lastSentAt = 0
+// It waits up to 600 ms for the game to come to the front before it drops a
+// line, so more than one can still be on its way.
+const DROP_WAIT_MS = 1000
+interface WaitingLine { text: string, at: number, o: Offer, id: ReplyId, saved: ReturnType<typeof history.get>, picked: string | null, undo: () => void }
+let waiting: WaitingLine[] = []
 
 function reply (o: Offer, id: ReplyId) {
-  if (Date.now() - lastSentAt < MIN_GAP_MS) return
+  const at = Date.now()
+  if (at - lastSentAt < MIN_GAP_MS) return
   const text = replyText(props.config.replies ?? DEFAULT_REPLIES, o, id)
   if (!text) {
     toast('That reply has no text. Set it in Settings → Trades.', { anchor: panel.value?.$el })
     return
   }
-  lastSentAt = Date.now()
+  lastSentAt = at
   markSeen(o.id)
   touched()
-  unsent.value = null
-  dockRef.value?.unpeek(UNSENT)
+  unsent.delete(o.id)
+  dockRef.value?.unpeek(unsentKey(o))
   send(text)
-  const saved = history.get(o.id)
-  const wasPicked = picked.value
-  const undo = markSent(book, o, id, Date.now())
-  lastLine = {
-    text,
-    o,
-    undo: () => {
-      const closed = o.closed != null
-      undo()
-      if (!closed || o.closed) return
-      picked.value = wasPicked
-      // It went into the history as it closed.
-      if (saved?.reopenedAt != null) history.markReopened(o.id, saved.reopenedAt).catch(() => {})
-      else history.remove(o.id).catch(() => {})
-    }
-  }
+  waiting = waiting.filter(w => at - w.at < DROP_WAIT_MS)
+  waiting.push({ text, at, o, id, saved: history.get(o.id), picked: picked.value, undo: markSent(book, o, id, at) })
   if (picked.value === o.id && o.closed) picked.value = null
 }
 
-// The game didn't take the line, so the step isn't done: it's lit again, and says so.
-const UNSENT = 'unsent'
-const unsent = shallowRef<string | null>(null)
-let lastLine: { text: string, o: Offer, undo: () => void } | null = null
+// Offers whose last line the game didn't take: the step is lit again and the
+// row says so, until the offer moves on by itself.
+const unsent = reactive(new Map<string, string>())
+const unsentKey = (o: Offer) => `unsent:${o.id}`
+const stateOf = (o: Offer) => [o.step, o.traded, o.inArea, o.closed, o.skippedAt].join()
+watchEffect(() => {
+  for (const [id, state] of unsent) {
+    const o = book.offers.find(x => x.id === id)
+    if (!o || stateOf(o) !== state) unsent.delete(id)
+  }
+})
 const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-  if (topic !== 'chat-dropped' || !lastLine || (data as { text?: string }).text !== lastLine.text) return
-  const { o, undo } = lastLine
-  lastLine = null
+  if (topic !== 'chat-dropped') return
+  const i = waiting.findIndex(w => w.text === (data as { text?: string }).text && Date.now() - w.at < DROP_WAIT_MS)
+  if (i < 0) return
+  const line = waiting[i]
+  const { o, saved } = line
+  const since = waiting.slice(i).filter(w => w.o.id === o.id)
+  waiting.splice(i, 1)
   lastSentAt = 0
-  undo()
-  unsent.value = o.id
-  dockRef.value?.peek(`Your message to ${o.who} wasn't sent: the game wasn't in front`, 8000, UNSENT)
+  // Removed from the list meanwhile.
+  if (!book.offers.some(x => x.id === o.id)) return
+  const wasClosed = o.closed != null
+  // Lines sent to them after this one still count: back past them, then on again.
+  for (const w of since.toReversed()) w.undo()
+  for (const w of since.slice(1)) w.undo = markSent(book, o, w.id, w.at)
+  if (o.closed) return
+  if (wasClosed) {
+    picked.value ??= line.picked
+    if (!bubbleId.value && o.dir === 'sell') showBubble(o)
+    // It went into the history as it closed.
+    if (saved?.reopenedAt != null) history.markReopened(o.id, saved.reopenedAt).catch(() => {})
+    else history.remove(o.id).catch(() => {})
+  }
+  unsent.set(o.id, stateOf(o))
+  dockRef.value?.peek(`Your message to ${o.who} wasn't sent: the game wasn't in front`, 8000, unsentKey(o))
 })
 
 function traded (o: Offer) {
@@ -667,8 +683,12 @@ onUnmounted(() => {
   stopFollowing?.()
   stopPoe2Prices?.()
   hotkeys.abort()
-  chatDropped.abort()
+<<<<<<< ours
   stopClock()
+=======
+  clearInterval(clock)
+  chatDropped.abort()
+>>>>>>> theirs
   clearTimeout(lingerTimer)
 })
 

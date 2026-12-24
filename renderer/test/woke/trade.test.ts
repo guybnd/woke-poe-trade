@@ -162,9 +162,13 @@ describe('offer tracking', () => {
     // One that closes the offer opens it again.
     markSent(book, o, 'sold', at + 6000)()
     expect([o.closed, o.closedAt, front(book)]).toEqual([null, null, o])
-    // They walked in meanwhile: that stands.
-    const undo = markSent(book, o, 'invite', at + 7000)
-    o.step = 2
+    // They walked in meanwhile: that stands. So does a trade.
+    let undo = markSent(book, o, 'invite', at + 7000)
+    replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+    undo()
+    expect(nextStep(o)).toBe('trade')
+    undo = markSent(book, o, 'trade', at + 8000)
+    replay(['2026/11/04 21:40:08 1 2 [INFO Client 1] : Trade accepted.'], book)
     undo()
     expect(nextStep(o)).toBe('thanks')
   })

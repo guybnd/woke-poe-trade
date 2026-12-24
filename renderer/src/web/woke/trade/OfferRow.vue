@@ -135,11 +135,12 @@ const age = computed(() => {
 
 // tr-status: where the trade stands, as one icon chip (a word beside it on an
 // open row, the word as its hover on a folded one).
-const status = computed<{ kind: string, icon: string, word: string, tone?: 'up' | 'down' } | null>(() => {
+const status = computed<{ kind: string, icon: string, word: string, tone?: 'up' | 'down' | 'warn' } | null>(() => {
   const o = props.offer
   if (o.closed === 'done' || o.traded) return { kind: 'traded', icon: 'fas fa-check', word: 'traded', tone: 'up' }
   if (o.closed === 'expired') return { kind: 'expired', icon: 'fas fa-hourglass-end', word: 'expired' }
   if (o.closed) return { kind: o.closed, icon: 'fas fa-times', word: o.closed }
+  if (props.unsent) return { kind: 'unsent', icon: 'fas fa-exclamation-triangle', word: 'not sent', tone: 'warn' }
   if (o.inArea) return { kind: 'here', icon: 'fas fa-home', word: o.dir === 'sell' ? 'in your hideout' : 'with you', tone: 'up' }
   if (o.offline) return { kind: 'offline', icon: 'fas fa-moon', word: 'offline', tone: 'down' }
   return null
@@ -198,6 +199,7 @@ const otherButtons = computed<Array<{ id: ReplyId, label: string, title: string 
 .chip i { font-size: var(--w-fs-xs); }
 .up { color: var(--w-up); border-color: color-mix(in srgb, var(--w-up) 45%, transparent); }
 .down { color: var(--w-down); border-color: color-mix(in srgb, var(--w-down) 45%, transparent); }
+.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 45%, transparent); }
 .item { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .art { width: 18px; height: 18px; object-fit: contain; flex: none; }
 /* The same width whether it holds the age or the button, so nothing jumps. */

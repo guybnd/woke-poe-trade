@@ -51,7 +51,9 @@ function fontOf (family: string): 'num' | 'label' | 'body' | 'mono' {
 function linesOf (node: Text): Array<{ t: string, r: DOMRect }> {
   const text = node.data
   const range = document.createRange()
-  range.selectNodeContents(node)
+  // The space before or after it is part of its place, not of its words.
+  range.setStart(node, text.length - text.trimStart().length)
+  range.setEnd(node, text.trimEnd().length)
   const rects = range.getClientRects()
   if (rects.length <= 1) return rects.length ? [{ t: text.replace(/\s+/g, ' '), r: rects[0] }] : []
   const out: Array<{ t: string, r: DOMRect }> = []
