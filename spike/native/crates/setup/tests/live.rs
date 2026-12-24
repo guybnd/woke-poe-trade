@@ -48,6 +48,36 @@ fn both_games_start_with_todays_defaults() {
     }
 }
 
+/// The other game, in the same run, has a settings file of its own.
+#[test]
+fn a_change_of_games_reads_the_other_games_file() {
+    struct There(PathBuf);
+    impl Desk for There {
+        fn places(&self) -> Places {
+            Places { documents: self.0.clone(), home: self.0.join("home") }
+        }
+        fn version(&self) -> String {
+            "0".into()
+        }
+    }
+    let kept = folder("both-files");
+    let files = [(Game::Poe1, "My Games/Path of Exile/production_Config.ini", "65"), (Game::Poe2, "My Games/Path of Exile 2/poe2_production_Config.ini", "66")];
+    for (_, at, key) in files {
+        std::fs::create_dir_all(kept.join(at).parent().unwrap()).unwrap();
+        std::fs::write(kept.join(at), format!("[ACTION_KEYS]\nopen_map={key}\n")).unwrap();
+    }
+    let a = Setup::new(&kept, Arc::new(There(kept.clone())), Arc::new(Heard::default()));
+    for i in [0, 1, 0] {
+        let (game, at, key) = files[i];
+        a.playing(game);
+        a.read_game_config();
+        a.game_started();
+        assert_eq!(a.game_config().path().map(PathBuf::from), Some(kept.join(at)));
+        assert_eq!(a.game_config().binds()[0].hotkey, if key == "65" { "A" } else { "B" });
+    }
+    let _ = std::fs::remove_dir_all(kept);
+}
+
 #[test]
 fn a_change_reaches_everyone_at_once() {
     let kept = folder("live");
