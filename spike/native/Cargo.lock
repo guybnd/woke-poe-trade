@@ -6679,6 +6679,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-capture"
+version = "0.0.0"
+dependencies = [
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "woke-core"
 version = "0.0.0"
 dependencies = [

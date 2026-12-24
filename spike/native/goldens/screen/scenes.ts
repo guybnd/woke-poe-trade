@@ -18,7 +18,7 @@ import { fitPoints, lineProbes, offBuildLines } from '../../../../renderer/src/w
 
 const root = process.env.WOKE_ROOT ?? path.resolve(__dirname, '../../../..')
 export const fixtures = path.join(root, 'testing/fixtures')
-const { PNG } = createRequire(path.join(root, 'testing/package.json'))('pngjs')
+const { PNG } = createRequire(path.join(process.env.WOKE_MODULES ?? root, 'testing/package.json'))('pngjs')
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.join(root, 'testing/.cache/cv-ocr')
 export const MODEL = path.join(root, 'renderer/public/data/ocr/poe.traineddata')
 
