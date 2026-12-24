@@ -217,7 +217,8 @@ export function itemFacts (clipboard: string, parsed: ParsedItem | null): ItemFa
     filterBase: parsed?.info.gem?.transfigured ? parsed.info.gem.normalVariant : undefined,
     zanaMemory: all.some(l => /\bZana'?s? Memory\b|\bOriginator's Memories\b/i.test(l)),
     exceptional: isGem && all.some(l => /(^|, )Exceptional(,|$)/.test(l)),
-    imbued: parsed?.imbuedGem ?? all.some(l => /^Imbued\b/.test(l)),
+    // Only a gem's: Imbued Wand is a base, Imbued Catalyst a currency.
+    imbued: isGem && (parsed?.imbuedGem ?? all.some(l => /^Imbued\b/.test(l))),
     // The copy doesn't show crucible trees; they only exist on legacy items.
     crucibleTree: false,
     blightedMap: itemClass === 'Maps' ? /\bBlighted\b/.test(name) && !/Blight-ravaged/.test(name) : false,

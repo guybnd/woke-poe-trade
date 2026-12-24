@@ -27,10 +27,11 @@ RUN curl -fsSL -o /tmp/r.tgz "https://github.com/actions/runner/releases/downloa
 # belongs to the jobs, since the runner updates itself there: the owner's own jobs
 # are trusted not to break it.)
 COPY --from=shim /clean-bash /opt/woke-guard/bin/bash
-COPY job-started.sh start.sh net.sh /opt/woke-guard/
+COPY job-started.sh job-completed.sh start.sh net.sh /opt/woke-guard/
 RUN chmod 0755 /opt/woke-guard/*.sh /opt/woke-guard/bin/bash && mkdir /runner && chown runner:runner /runner
 ENV PATH=/opt/woke-guard/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/woke-guard/job-started.sh \
+    ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/opt/woke-guard/job-completed.sh \
     RUNNER_MANUALLY_TRAP_SIG=1
 WORKDIR /runner
 # Root only for the network rules; net.sh starts the rest as the user `runner`.
