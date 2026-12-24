@@ -131,6 +131,8 @@ pub(crate) struct Listings {
     columns: Vec<Column>,
     /// The rows as searched, to know when the table is of an older search.
     pub(crate) asked: serde_json::Value,
+    /// Its name in the player's own price checks.
+    pub(crate) name: String,
     searched: Vec<StatRow>,
     /// How the filters now relate to that search.
     pub(crate) now: Results,
@@ -243,6 +245,12 @@ impl Panel {
         woke_price::trade::search_body(&self.data, &p.filters, &p.stats).ok()
     }
 
+    fn log_name(&self) -> String {
+        let p = self.preset();
+        let asked = woke_price::trade::search_request(&self.data, &p.filters, &p.stats).unwrap_or_default();
+        super::check_log::log_key(&p.filters.trade.league, &asked)
+    }
+
     fn columns(&self) -> Vec<Column> {
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
@@ -266,7 +274,7 @@ impl Panel {
     fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
         if self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
-        let columns = self.columns();
+        let (columns, name) = (self.columns(), self.log_name());
         let p = self.preset();
         let rows = stat_rows(&p.stats, self.data.is_poe2());
         let trade = p.filters.trade.clone();
@@ -302,7 +310,7 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, name, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);

@@ -55,7 +55,7 @@ fn compare(data: &GameData, tables: &Tables, g: &Value) -> Vec<(String, String)>
             continue;
         };
         match search_body(data, &p.filters, &p.stats) {
-            Ok(mine) => print::differ("body", &mine, today, &mut found),
+            Ok(mine) => { print::differ("body", &mine, today, &mut found); print::order("body", &mine, today, &mut found) }
             Err(_) if today["throws"] == true => {}
             Err(e) => found.push(("throws".into(), e.to_string())),
         }

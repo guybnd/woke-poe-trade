@@ -11,6 +11,7 @@ mod pages;
 pub mod prefs;
 pub mod storage;
 pub mod store;
+pub mod catch_up;
 pub mod takeover;
 #[cfg(windows)]
 pub mod windows;

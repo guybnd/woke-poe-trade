@@ -469,11 +469,19 @@ impl Host {
 fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
     use woke_net::prices::poe2::DaysStore;
     let kept = paths::kept();
-    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else { return };
+    // The price check keeps PoE 2's days of prices in files of its own.
+    let days = |all: &serde_json::Map<String, Value>| DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else {
+        // Used before it could take everything over: once, what is missing here.
+        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else { return };
+        let leagues = days(&added.days);
+        let left = if added.left.is_empty() { String::new() } else { format!("; couldn't read or write now: {}", added.left.join(", ")) };
+        let _ = tell.unbounded_send(Word::Log(format!("Added from the app you had: {} files, {} entries, {leagues} leagues' daily prices{left}", added.files, added.entries)));
+        return;
+    };
     if over {
-        // The price check keeps PoE 2's days of prices in files of its own.
-        let all = setup.page_storage();
-        DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+        days(&setup.page_storage());
+        woke_setup::catch_up::done(&kept);
     }
     let _ = tell.unbounded_send(Word::Log(said));
 }
