@@ -8,7 +8,8 @@ use crate::parts::label::{extras, label};
 use crate::parts::item::{name_tip, picture};
 use crate::parts::popup::{Entry, item, menu};
 use crate::parts::{On, bits::Spot, on};
-use gpui::{AnyElement, AnyView, App, Context, SharedString, Window, div, prelude::*, px, relative};
+use crate::nav::Focus;
+use gpui::{AnyElement, AnyView, App, Context, ScrollHandle, SharedString, WeakEntity, Window, canvas, div, point, prelude::*, px, relative};
 use woke_loot::build_rules::{self, BuildInput, Switches, weapon_classes};
 use woke_loot::doc::Visibility;
 use woke_loot::style;
@@ -21,9 +22,25 @@ use woke_ui::widgets::{chip, item_picture, tip};
 
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
-    cx.new(|cx| { cx.observe(&p.filter, |_, _, cx| cx.notify()).detach(); Levelling { p } }).into()
+    cx.new(|cx| {
+        cx.observe(&p.filter, |_, _, cx| cx.notify()).detach();
+        cx.observe(&p.nav, |this: &mut Levelling, _, cx| this.heard(cx)).detach();
+        let mut out = Levelling { p, scroll: ScrollHandle::new(), lit: None, bring: false, me: cx.weak_entity() };
+        out.heard(cx);
+        out
+    }).into()
 }
-struct Levelling { p: PageCx }
+struct Levelling { p: PageCx, scroll: ScrollHandle, /** The tile a rule brought you to, and whether it still has to come in sight. */ lit: Option<Str>, bring: bool, me: WeakEntity<Levelling> }
+const ARMOUR: &str = "armour";
+/// Where Go to rule lands for an item of this class (levelling-spot.ts): its
+/// weapon's tile, its off-hand's, or the armour box. Others stay at the page's top.
+pub fn tile_of(f: &crate::Filter, class: &str) -> Option<Focus> {
+    let c = f.ctx()?;
+    let weapon = HANDS.iter().any(|h| build_art::group(f.poe2(), weapon_classes(&c), h.0).into_iter().any(|k| *k == *class));
+    let off = || off_hands(&c).iter().find(|k| k.classes.iter().any(|x| *x == *class)).map(|k| format!("off-{}", k.key));
+    let armour = || matches!(class, "Helmets" | "Gloves" | "Boots" | "Body Armours").then(|| ARMOUR.to_string());
+    if weapon { Some(class.to_string()) } else { off().or_else(armour) }.map(|k| Focus::Tile(k.into()))
+}
 
 const HEAD: gpui::Rgba = c(0xe2d3ad);
 #[derive(Clone, Copy)]
@@ -109,13 +126,33 @@ impl Levelling {
 
     // ---- your build ----
 
+    fn heard(&mut self, cx: &mut Context<Self>) {
+        let nav = self.p.nav.read(cx);
+        if !nav.on(crate::nav::Loot::Levelling) { return }
+        let Some(Focus::Tile(k)) = nav.focus.clone() else { return };
+        self.p.nav.update(cx, |n, _| n.focus = None);
+        (self.lit, self.bring) = (Some(k), true);
+        cx.notify();
+    }
+    /// On the tile a rule brought you to: what flashes, and brings it to the middle once.
+    fn spot(&self, key: &str) -> Option<AnyElement> {
+        if self.lit.as_deref() != Some(key) { return None }
+        let (scroll, this, bring) = (self.scroll.clone(), self.me.clone(), self.bring);
+        let brings = bring.then(|| canvas(move |b, _, cx: &mut App| {
+            let (page, at) = (scroll.bounds(), scroll.offset());
+            scroll.set_offset(point(at.x, (at.y - (b.center().y - page.center().y)).min(px(0.)).max(-scroll.max_offset().y)));
+            cx.defer(move |cx| { let _ = this.update(cx, |p, cx| { p.bring = false; cx.notify() }); });
+        }, |_, _, _, _| ()).absolute().top_0().left_0().size_full());
+        Some(div().absolute().top_0().left_0().size_full().children(brings).child(crate::tour::mark(crate::show_me::FOCUS)).into_any_element())
+    }
+
     fn tile(&self, key: &str, art: &str, words: &'static str, title: SharedString, lit: bool, act: On<()>, cx: &App) -> AnyElement {
-        div().id(SharedString::from(key.to_string())).flex().flex_col().items_center().gap(px(3.)).min_w(px(62.)).max_w(woke_ui::look::wide(126.)).px(px(4.)).pt(px(5.)).pb(px(3.)).label(MD).line_height(relative(1.1)).text_center().border_1().rounded(px(2.)).cursor_pointer()
+        div().id(SharedString::from(key.to_string())).relative().children(self.spot(key)).flex().flex_col().items_center().gap(px(3.)).min_w(px(62.)).max_w(woke_ui::look::wide(126.)).px(px(4.)).pt(px(5.)).pb(px(3.)).label(MD).line_height(relative(1.1)).text_center().border_1().rounded(px(2.)).cursor_pointer()
             .text_color(if lit { GOLD_HI } else { DIM }).border_color(if lit { FRAME_HI } else { CHIP_LINE }).bg(if lit { CHIP_ON } else { CHIP_GROUND }).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
             .child(div().when(!lit, |d| d.opacity(0.5)).child(picture(self.p.filter.read(cx), art, 40.))).child(words).tooltip(tip(title)).on_click(move |_, w, cx| act((), w, cx)).into_any_element()
     }
-    fn boxed(&self, title: &'static str, tiles: Vec<AnyElement>, under: Option<AnyElement>) -> AnyElement {
-        div().flex().flex_col().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(8.)).border_1().border_color(LINE).min_w_0().child(div().num(XS).text_color(DIM).child(title)).child(div().flex().flex_wrap().gap(px(4.)).children(tiles)).children(under).into_any_element()
+    fn boxed(&self, title: &'static str, tiles: Vec<AnyElement>, under: Option<AnyElement>, spot: Option<AnyElement>) -> AnyElement {
+        div().relative().children(spot).flex().flex_col().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(8.)).border_1().border_color(LINE).min_w_0().child(div().num(XS).text_color(DIM).child(title)).child(div().flex().flex_wrap().gap(px(4.)).children(tiles)).children(under).into_any_element()
     }
     fn build(&self, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
@@ -143,14 +180,14 @@ impl Levelling {
             let (p, next) = (self.p.clone(), t.defences ^ bit);
             self.tile(name, art, name, name.into(), t.defences & bit != 0, on(move |(), _, cx: &mut App| if next != 0 { put(&p, cx, |_, x| lv::set_switch(x, "lvdef", Some(next.into()))) }), cx)
         }).collect();
-        let mut boxes = vec![self.boxed("Armour", armour, None)];
+        let mut boxes = vec![self.boxed("Armour", armour, None, self.spot(ARMOUR))];
         for (hands, title) in HANDS {
             let tiles: Vec<_> = build_art::group(two, all, hands).into_iter().map(|k| {
                 let (art, short, _) = build_art::weapon(two, k).unwrap_or(("", "", hands));
                 let p = self.p.clone();
                 self.tile(k, art, short, k.to_string().into(), t.weapons.as_ref().is_none_or(|w| w.contains(k)), on(move |(), _, cx: &mut App| weapons(&p, cx, |c, _, w, b| w.toggle(c, b.weapons, k))), cx)
             }).collect();
-            if !tiles.is_empty() { boxes.push(self.boxed(title, tiles, None)) }
+            if !tiles.is_empty() { boxes.push(self.boxed(title, tiles, None, None)) }
         }
         let off = off_hands(&c).iter().map(|k| {
             let p = self.p.clone();
@@ -160,7 +197,7 @@ impl Levelling {
         let under = if t.picked {
             div().id("follow").num(XS).text_color(ACCENT).underline().cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Picked by hand · follow my weapons").on_click(move |_, _, cx| weapons(&p, cx, |_, _, w, _| w.off_hands = None)).into_any_element()
         } else { div().num(XS).text_color(FAINT).child("Follows your weapons").into_any_element() };
-        boxes.push(self.boxed("Off-hand", off, Some(under)));
+        boxes.push(self.boxed("Off-hand", off, Some(under), None));
         div().flex().flex_none().flex_col().gap(px(6.))
             .child(div().flex().items_center().gap(px(10.)).child(div().w(px(84.)).num(SM).text_color(DIM).child("Build type")).child(kind)
                 .child(info("build-info", "The gear that shows while levelling.\n- Other builds' white and blue gear hides; their rares show Small.\n- Auto (PoB) reads your active PoB build.\n- Off-hands follow your weapons (a shield with a one-hander, a quiver with a bow) until you click one.")))
@@ -247,7 +284,7 @@ impl Render for Levelling {
         let currency = self.currency(cx);
         let rules = (!two).then(|| self.timeline(cx));
         let build = self.build(cx);
-        div().id("levelling").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).p(px(10.))
+        div().id("levelling").flex().flex_col().size_full().overflow_y_scroll().track_scroll(&self.scroll).gap(px(6.)).p(px(10.))
             .child(div().flex().flex_none().items_center().gap(px(8.)).mb(px(4.)).child(toggle("prices", prices, "Prices decide endgame loot", on(move |v, _, cx: &mut App| put(&p1, cx, |_, x| x.on = v))))
                 .child(div().num(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).px(px(4.)).child("Beta")).child(info("info", if two { TWO } else { ONE })))
             .child(div().flex().flex_none().items_center().gap(px(10.)).child(div().min_w(px(110.)).num(SM).text_color(DIM).child("Loot looks apply")).child(div().flex().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden().children(seg)))

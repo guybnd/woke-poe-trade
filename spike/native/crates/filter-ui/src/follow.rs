@@ -156,7 +156,7 @@ impl Filter {
     /// How a filter that's saved gets into the game, when there is a way.
     fn reload_hint(&self) -> Option<String> {
         self.reload()?;
-        Some(match self.cfg.rest.get("reloadHotkey").and_then(|k| k.as_str()).filter(|k| !k.is_empty()) { Some(k) => format!("Press {k} to use it."), None => "Click its dock icon to use it.".into() })
+        Some(match self.hotkey("reloadHotkey") { Some(k) => format!("Press {k} to use it."), None => "Click its dock icon to use it.".into() })
     }
     /// In town, once: a saved filter waits. A command of ours only ever follows a key or a click.
     fn remind(&mut self, cx: &mut Context<Self>) {

@@ -100,7 +100,7 @@ impl Filter {
         let name = unused_name(&self.profiles, s.name.as_deref().unwrap_or("Shared"));
         let id = self.profiles.add(&name, false);
         self.profiles.change(id, |c| put(&ctx, c, s, &parts, cats, level, true));
-        if self.switch_profile(id, cx) { cx.emit(FilterEvent::Toast(format!("Added {name} and switched to it").into())) }
+        self.switch_saying(id, Some(format!("Added {name} and switched to it.")), cx);
     }
     /// Writes a file for others where you say, the app's `shared` folder to
     /// start with, and there without asking when no window can ask. `then` follows the path.

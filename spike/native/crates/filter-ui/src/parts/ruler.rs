@@ -6,6 +6,7 @@ use super::label::SIZE;
 use super::number::shown;
 use super::popup::Popups;
 use super::step_pop::step_pop;
+use super::reach::{ByKey, hold};
 use super::on;
 use crate::edit::{Do, Ruler, Scope};
 use crate::model::Filter;
@@ -145,10 +146,12 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         let (state, i, v) = (state.clone(), j.handle, j.value);
         let lit = held_now.value(i).is_some();
         let (from, to) = if lit { (c(0xffe0a0), c(0xc08a3a)) } else { (c(0xe8c27a), c(0x9a6a2a)) };
-        div().id(("handle", i)).absolute().top(px(2.)).left(relative((at(i, j.x) / 100.) as f32)).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(c(0)).rounded(px(2.)).cursor_ew_resize()
+        let keys = hold(SharedString::from(format!("{id}-keys-{i}")), window, cx);
+        let step = { let (act, all) = (act.clone(), r.shown); on(move |d: f64, w: &mut Window, cx: &mut App| { let n = nudge(&all, i, v, d, unit); if n != v { act(Do::Start(i, n), w, cx) } }) };
+        div().id(("handle", i)).absolute().top(px(2.)).left(relative((at(i, j.x) / 100.) as f32)).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(c(0)).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
             .hover(|s| s.bg(vertical(c(0xffe0a0), c(0xc08a3a))).border_color(ACCENT))
             .tooltip(tip(format!("{head}{} from {}", name(step_at(i)), unit.text(held_now.value(i).unwrap_or(v)))))
-            .on_mouse_down(MouseButton::Left, move |_: &MouseDownEvent, _, cx| { state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
+            .on_mouse_down(MouseButton::Left, move |_: &MouseDownEvent, w, cx| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
     }).collect::<Vec<_>>();
     let prices = t.joins.iter().map(|j| (j.handle, j.value, at(j.handle, j.x), is_off(j.step))).collect::<Vec<_>>();
     let drag = {
@@ -185,6 +188,11 @@ fn tiles(r: &Ruler, width: f32, unit: Unit, window: &Window) -> Tiled {
     };
     scale::tiles(&r.shown, if gold { &r.shown } else { &r.nominal }, lo, hi, least)
 }
+/// One arrow key: a tenth more or less, and at least the smallest price.
+fn nudge(shown: &[f64; 5], i: usize, v: f64, d: f64, unit: Unit) -> f64 {
+    let least = if unit.gold { 1. } else { 0.01 };
+    clamp_at(shown, i, unit.round(if d > 0. { (v * 1.1).max(v + least) } else { (v / 1.1).min(v - least) }), unit.gold)
+}
 /// Between the nearest different prices beside it.
 fn clamp_at(shown: &[f64; 5], i: usize, v: f64, gold: bool) -> f64 {
     let at = shown[i];
@@ -204,5 +212,14 @@ mod tests {
         assert_eq!(clamp_at(&s, 2, 50., false), 10.);
         assert_eq!(clamp_at(&s, 1, 0.001, false), 0.01);
         assert_eq!(clamp_at(&s, 4, 1e9, true), 1e7);
+    }
+    #[test]
+    fn an_arrow_moves_a_handle_a_tenth() {
+        let (chaos, gold) = (Unit { rates: Rates::default(), gold: false }, Unit { rates: Rates::default(), gold: true });
+        let s = [0.02, 1., 3., 10., 60.];
+        assert_eq!(nudge(&s, 3, 10., 1., chaos), 11.);
+        assert!(nudge(&s, 0, 0.02, 1., chaos) > 0.02 && nudge(&s, 0, 0.02, -1., chaos) < 0.02);
+        assert_eq!(nudge(&[1., 5., 9., 10., 60.], 2, 9., 1., gold), 10.);
+        assert_eq!(nudge(&[1., 5., 9., 10., 60.], 0, 1., -1., gold), 1.);
     }
 }

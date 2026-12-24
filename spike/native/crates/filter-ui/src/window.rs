@@ -5,8 +5,9 @@ use crate::footer::{footer, woke_reload::Reload};
 use crate::model::{Filter, FilterEvent};
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::{self, PageCx};
-use crate::parts::bits::{NONE, empty, ghost};
+use crate::parts::bits::{NONE, empty, ghost, info, keys};
 use crate::parts::popup::Popups;
+use crate::parts::reach::{ByKey, typing, walk};
 use crate::share_box::ShareBox;
 use crate::tour::{self, Sample, Tour};
 use crate::{new_file, profiles, rail};
@@ -25,9 +26,10 @@ use woke_ui::widgets::{button, picture, shaded, tip};
 pub const SIZE: (f32, f32) = (1088., 860.);
 
 pub enum EditorEvent { Close, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
+const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Tab: To the next button; Enter presses it, arrow keys move a slider\n- Mouse back: Back\n- Double-click: The title: back to its size";
 /// What a note's Undo puts back.
 #[derive(Clone)]
-enum Undo { Settings(Arc<Part>), Level(crate::follow::Back) }
+enum Undo { Settings(Arc<Part>, usize), Level(crate::follow::Back) }
 
 pub struct Editor {
     p: PageCx,
@@ -38,6 +40,8 @@ pub struct Editor {
     find: Entity<Field>,
     finder: Entity<Finder>,
     focus: FocusHandle,
+    /// The keyboard was in here at the last draw.
+    had: bool,
     toast: Option<(SharedString, Option<Undo>)>,
     toasts: usize,
     _subs: Vec<Subscription>,
@@ -63,6 +67,8 @@ impl Editor {
             cx.observe(&nav, |this, nav, cx| {
                 let q = nav.read(cx).query.clone();
                 if this.find.read(cx).text().trim() != q.as_ref() { this.find.update(cx, |f, cx| f.set(&q, cx)) }
+                // A rule's tile on Levelling: its page brings it in sight.
+                if matches!(nav.read(cx).focus, Some(crate::nav::Focus::Tile(_))) { this.tour.update(cx, |t, cx| t.point_at(crate::show_me::FOCUS, cx)) }
                 cx.notify();
             }),
             cx.subscribe(&find, |this, find, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) {
@@ -71,13 +77,16 @@ impl Editor {
             }),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
-                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(Undo::Settings(part.clone())), cx),
+                FilterEvent::Undoable(t, part, level) => this.say(t.clone(), Some(Undo::Settings(part.clone(), *level)), cx),
                 FilterEvent::Switched(t, back) => this.say(t.clone(), Some(Undo::Level(*back)), cx),
                 FilterEvent::Written(_) => {}
             }),
         ];
+        // What had the keyboard went away with its page: the window keeps the keys, so Ctrl+Z still works.
+        let lost = cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) });
+        let subs = subs.into_iter().chain([lost]).collect();
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -120,11 +129,14 @@ impl Editor {
         }).detach();
         cx.notify();
     }
-    fn key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &e.keystroke;
+        if k.key == "tab" && !k.modifiers.control && !k.modifiers.alt { walk(&self.focus, k.modifiers.shift, window, cx); return cx.stop_propagation() }
         if !k.modifiers.control || k.modifiers.alt { return }
+        // A box being typed in keeps Undo to itself.
+        if k.key != "s" && typing(window) { return }
         match k.key.as_str() {
-            "s" => self.p.filter.update(cx, |f, cx| if f.dirty() { f.save(cx) }),
+            "s" => if !e.is_held { self.p.filter.update(cx, |f, cx| if f.dirty() && !f.saving { f.save(cx) }) },
             "z" if k.modifiers.shift => self.p.filter.update(cx, |f, cx| f.redo(cx)),
             "z" => self.p.filter.update(cx, |f, cx| f.undo(cx)),
             "y" => self.p.filter.update(cx, |f, cx| f.redo(cx)),
@@ -146,7 +158,7 @@ impl Editor {
             let name = rail::name_of(t, Loot::OwnRules, poe2);
             let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };
             let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
-            div().id(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+            div().id(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().reach().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
                 .tooltip(tip(says)).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_tab(t, cx)))
         }))
@@ -164,7 +176,7 @@ impl Editor {
                 let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
                 return Some(bar(text).children(f.reload().map(|_| crate::banner_button("use-mine").child("Use mine in game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
             }
-            (None, n) => format!("{n} change{} a new home in this filter version. See History.", if n == 1 { " needs" } else { "s need" }),
+            (None, n) => if n == 1 { "1 of your changes does nothing in this filter. See History.".into() } else { format!("{n} of your changes do nothing in this filter. See History.") },
         };
         let nav = self.p.nav.clone();
         Some(bar(text).child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
@@ -174,14 +186,16 @@ impl Editor {
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         tour::frame(cx);
-        let (tab, loot, behind) = { let n = self.p.nav.read(cx); (n.tab, n.loot, n.behind()) };
+        self.had = self.focus.contains_focused(window, cx);
+        let (tab, loot, behind) = { let n = self.p.nav.read(cx); (n.tab, n.loot, n.behind().1) };
         let f = self.p.filter.read(cx);
         let (set, dirty, ready, failed) = (woke_ui::look::art(f.poe2()), f.dirty(), f.ready(), f.error.is_some());
         let poe2 = f.poe2();
+        let opens = f.hotkey("editorHotkey").map(str::to_owned);
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
-        let body = if !ready { div().flex().flex_col().flex_1().child(empty(if failed { "The loot filter couldn't be loaded." } else { "Loading the filter…" }))
-            .when(failed, |d| { let f = self.p.filter.clone(); d.items_center().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))) }).into_any_element() } else {
+        let body = if !ready { div().flex().flex_col().flex_1().child(empty(if failed { "The filter couldn't be read. Press Retry, or open the filter folder and check the file." } else { "Loading the filter…" }))
+            .when(failed, |d| { let f = self.p.filter.clone(); d.items_center().pb(px(120.)).child(div().flex().gap(px(8.)).child(button("retry").child("Retry").on_click(move |_, _, cx| f.update(cx, |f, cx| f.retry(cx)))).child(crate::footer::folder(&self.p.filter, cx).child("Open filter folder"))) }).into_any_element() } else {
             if !self.pages.contains_key(&key) { let v = pages::view(tab, loot, &self.p, window, cx); self.pages.insert(key, v); }
             let page = div().relative().child(tour::mark("page")).flex_1().min_w_0().min_h_0().child(self.pages[&key].clone());
             if tab == Tab::Loot {
@@ -189,9 +203,9 @@ impl Render for Editor {
                 div().flex().flex_col().flex_1().min_h_0().child(top).child(div().flex().flex_1().min_h_0().child(rail::rail(&self.p, cx)).child(page)).into_any_element()
             } else { div().flex().flex_1().min_h_0().child(page).into_any_element() }
         };
-        let back = behind.filter(|b| tab != Tab::Loot || b.0 != Tab::Loot).map(|(t, l)| {
+        let back = behind.map(|(t, l)| {
             let (name, nav) = (rail::name_of(t, l, poe2), self.p.nav.clone());
-            ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
+            ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back_out(cx)))
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
         let close = cx.listener(|_, _: &gpui::ClickEvent, _, cx| cx.emit(EditorEvent::Close));
@@ -210,7 +224,7 @@ impl Render for Editor {
             }).absolute().size_full())
             .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(EditorEvent::Bar(e.clone())))))
-            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
+            .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().id("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
@@ -218,7 +232,7 @@ impl Render for Editor {
                 div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
                     .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                         this.toast = None;
-                        this.p.filter.update(cx, |f, cx| match &undo { Undo::Settings(p) => f.put_back(p, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
+                        this.p.filter.update(cx, |f, cx| match &undo { Undo::Settings(p, level) => f.put_back(p, *level, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
                         cx.notify();
                     })))))))
             .children(new_file::steps(&self.p.filter, cx).map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)))

@@ -38,13 +38,15 @@ pub struct Saved { pub asked: bool, pub new: bool }
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
     Toast(SharedString),
-    /// The same, with a button that puts these settings back.
-    Undoable(SharedString, Arc<Part>),
+    /// The same, with a button that puts these settings and this Strictness back.
+    Undoable(SharedString, Arc<Part>, usize),
     /// Another Strictness is saved, with a button that takes it back.
     Switched(SharedString, Back),
     /// The filter file is new or changed: `true` when you asked for it.
     Written(Saved),
 }
+/// The keys of the filter's page in Settings.
+pub const HOTKEYS: [&str; 5] = ["sampleHotkey", "editorHotkey", "reloadHotkey", "stricterHotkey", "looserHotkey"];
 #[derive(Clone)]
 pub struct Job { tables: Arc<Tables>, pub built: Arc<Built>, tuning: TuningId }
 impl Job { pub fn ctx(&self) -> Ctx<'_> { self.tables.game.ctx(self.tuning) } }
@@ -54,6 +56,8 @@ pub struct Copied { pub name: String, pub level: usize, pub no_start: bool, pub 
 
 /// An answer to waiting prices, to take back.
 struct Answered { undo: step_hold::Undo, logged: Vec<Logged>, soon: bool }
+/// What a save you asked for is for, when that is worth a word.
+pub(crate) enum OnceSaved { Switched(String), Rebuilt }
 enum ToLog { Add(String, Vec<Logged>), Drop(String, Vec<Logged>) }
 
 pub struct Filter {
@@ -103,6 +107,9 @@ pub struct Filter {
     asked_build: u64,
     /// Save once the build in hand lands: true when you asked for it.
     save_next: Option<bool>,
+    pub(crate) once_saved: Option<OnceSaved>,
+    /// The keys of the filter's page in Settings: both games' alike.
+    hotkeys: HashMap<&'static str, String>,
     /// Files on their way to the disk, those written by themselves too.
     writes: u32,
     pub(crate) game_side: crate::in_game::InGame,
@@ -130,7 +137,7 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, writes: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, once_saved: None, hotkeys: HashMap::new(), writes: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
@@ -165,9 +172,10 @@ impl Filter {
     }
     /// What the filter's page in Settings holds, as this game has it: tell it
     /// at the start and on each change there. The folder, the area level when
-    /// unknown, and how the game reloads; all else of `widget` is left alone.
+    /// unknown, how the game reloads, and its keys; all else of `widget` is left alone.
     pub fn page_settings(&mut self, widget: &Value, cx: &mut Context<Self>) {
         if !self.ready() { self.page = Some(widget.clone()); return }
+        self.hotkeys = HOTKEYS.iter().filter_map(|k| Some((*k, widget[*k].as_str().filter(|v| !v.is_empty())?.to_string()))).collect();
         let mut other = false;
         for k in ["folder", "fallbackAreaLevel", "reloadViaChat", "reloadWhenSafe"] {
             let Some(v) = widget.get(k).filter(|v| self.cfg.rest.get(k) != Some(v)) else { continue };
@@ -185,6 +193,9 @@ impl Filter {
     }
 
     // ---- reading ----
+
+    /// The key you set for it in Settings, like "Alt + F".
+    pub fn hotkey(&self, name: &str) -> Option<&str> { self.hotkeys.get(name).map(String::as_str) }
 
     pub(crate) fn areas(&self) -> Option<&Areas> { Some(&self.tables.as_ref()?.areas) }
     pub fn ready(&self) -> bool { self.tables.is_some() }
@@ -301,14 +312,15 @@ impl Filter {
     /// `edit` for a change that says what it did, with an Undo of its own.
     pub fn edit_saying(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>, f: impl FnOnce(&mut Config)) {
         if !self.ready() { return }
-        let before = Arc::new(self.part.clone());
+        let (before, level) = (Arc::new(self.part.clone()), self.cfg.level);
         self.edit(cx, f);
-        cx.emit(FilterEvent::Undoable(text.into(), before));
+        cx.emit(FilterEvent::Undoable(text.into(), before, level));
     }
     /// These settings again, as a change of its own.
-    pub fn put_back(&mut self, part: &Part, cx: &mut Context<Self>) {
+    pub fn put_back(&mut self, part: &Part, level: usize, cx: &mut Context<Self>) {
         if !self.ready() { return }
         self.put(part);
+        self.cfg.level = level;
         self.changed(cx);
     }
     /// A setting that isn't part of the filter: no undo, no new build.
@@ -325,9 +337,9 @@ impl Filter {
         if let Some(c) = part.get_mut("presets").and_then(|p| p["currency"].as_object_mut()) {
             match self.part["presets"]["currency"].get("review") { Some(r) => { c.insert("review".into(), r.clone()); } None => { c.shift_remove("review"); } }
         }
-        let before = Arc::new(self.part.clone());
-        self.put_back(&part, cx);
-        cx.emit(FilterEvent::Undoable((if whole { "Your filter is back the way it was at that save" } else { "Your rule changes are back the way they were. That older save holds nothing else" }).into(), before));
+        let (before, level) = (Arc::new(self.part.clone()), self.cfg.level);
+        self.put_back(&part, level, cx);
+        cx.emit(FilterEvent::Undoable((if whole { "Your filter is back the way it was at that save" } else { "Your rule changes are back the way they were. That older save holds nothing else" }).into(), before, level));
     }
     /// Plays a sound of the filter, and says so when it can't.
     pub fn play(&mut self, id: &str, volume: f64, cx: &mut Context<Self>) {
@@ -436,13 +448,13 @@ impl Filter {
     /// Back to what the last save wrote, as a step of its own.
     pub fn discard(&mut self, cx: &mut Context<Self>) {
         let Some(s) = self.last_save() else { return };
-        let (review, before, n) = (self.cfg.presets.currency.review.clone(), Arc::new(self.part.clone()), self.unsaved().len());
+        let (review, before, level, n) = (self.cfg.presets.currency.review.clone(), Arc::new(self.part.clone()), self.cfg.level, self.unsaved().len());
         self.put(&s.settings);
         self.cfg.presets.currency.review = review;
         self.cfg.level = s.level;
         self.changed(cx);
         let what = match n { 0 => "your changes".to_string(), 1 => "1 change".into(), n => format!("{n} changes") };
-        cx.emit(FilterEvent::Undoable(format!("Discarded {what}, back to your last save").into(), before));
+        cx.emit(FilterEvent::Undoable(format!("Discarded {what}, back to your last save").into(), before, level));
     }
     pub fn set_market(&mut self, market: Market, cx: &mut Context<Self>) {
         let build = market.build.clone().or(self.market.build.take());
@@ -588,15 +600,27 @@ impl Filter {
 
     // ---- profiles ----
 
-    /// Puts another profile in use and writes its file. The one you leave is
-    /// written first when it has no unsaved changes, so its prices are fresh.
+    /// Puts another profile in use, and saves it as Save does: the game loads it too.
     pub fn switch_profile(&mut self, id: u64, cx: &mut Context<Self>) -> bool {
+        let said = format!("Switched to {}.", self.profile_name(id));
+        self.switch_saying(id, Some(said), cx)
+    }
+    pub(crate) fn switch_saying(&mut self, id: u64, said: Option<String>, cx: &mut Context<Self>) -> bool {
         if !self.ready() || !self.profiles.switch(id) { return false }
+        self.saving = true;
+        self.save_next = Some(true);
+        self.once_saved = said.map(OnceSaved::Switched);
         self.read_profile(cx);
-        self.save_next = Some(false);
-        let name = self.profile_name(id);
-        cx.emit(FilterEvent::Toast(format!("Switched to {name}.").into()));
         true
+    }
+    /// What there is to say once a save you asked for is done. A new file's steps show by themselves.
+    fn say_saved(&mut self, saved: bool, cx: &mut Context<Self>) {
+        let (said, then) = match self.once_saved.take() {
+            Some(OnceSaved::Switched(said)) => (said, if !saved || self.is_new_in_game() { None } else if self.waits_for_reload() { Some("It loads in game once you're in town or your hideout.") } else { self.reload().map(|_| "The game is on it now.") }),
+            Some(OnceSaved::Rebuilt) if saved => ((if self.market.prices.is_some() { "Loot filter rebuilt with today's prices." } else { "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." }).to_string(), None),
+            _ => return,
+        };
+        cx.emit(FilterEvent::Toast(match then { Some(t) => format!("{said} {t}"), None => said }.into()));
     }
     /// A new one, a copy of this one or a new player's, and switches to it.
     pub fn add_profile(&mut self, name: &str, copy: bool, cx: &mut Context<Self>) {
@@ -619,7 +643,7 @@ impl Filter {
         let name = self.profile_name(id);
         if id == self.profiles.active() {
             let Some(other) = self.profiles.list().iter().filter_map(|p| p["id"].as_u64()).find(|p| *p != id) else { return };
-            self.switch_profile(other, cx);
+            self.switch_saying(other, None, cx);
         }
         if !self.profiles.delete(id) { return }
         self.keep(cx);
@@ -777,9 +801,10 @@ impl Filter {
                         f.landed_in_game(Saved { asked, new }, cx);
                         cx.emit(FilterEvent::Written(Saved { asked, new }));
                         if level == f.cfg.level { f.switched(true, asked, cx) }
+                        if asked { f.say_saved(true, cx) }
                     }
                     Ok(_) => {}
-                    Err(e) => { f.error = Some(format!("Not saved, {e}").into()); if level == f.cfg.level { f.switched(false, asked, cx) } }
+                    Err(e) => { f.error = Some(format!("Not saved, {e}").into()); if level == f.cfg.level { f.switched(false, asked, cx) } if asked { f.say_saved(false, cx) } }
                 }
                 if asked { f.game_side.by_key = false }
                 cx.notify();

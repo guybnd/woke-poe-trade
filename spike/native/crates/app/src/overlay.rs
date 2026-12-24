@@ -508,6 +508,7 @@ impl Overlay {
                 self.open_loot_at(None, window, cx);
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
             }
+            Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -836,13 +837,13 @@ impl Overlay {
         let parsed = self.books.as_ref().and_then(|b| woke_core::parse(&b.kit.data, &text).ok()).map(Arc::new);
         let filter = self.filter(cx);
         let card = self.rule.get_or_insert_with(|| loot::card(filter, cx)).clone();
-        card.update(cx, |c, cx| c.show(text, parsed, cx));
+        let right = at.0 > self.rect.x + self.rect.w / 2;
+        card.update(cx, |c, cx| { c.right = right; c.show(text, parsed, cx) });
         window.focus(&card.focus_handle(cx), cx);
         let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &CardEvent, w, cx| match e {
             CardEvent::Close => this.shut(cx),
             CardEvent::Open(to) => this.open_loot_at(to.clone(), w, cx),
         });
-        let right = at.0 > self.rect.x + self.rect.w / 2;
         self.show(Shown::Rule { card, right }, vec![events], pressed, copied, window);
         platform::send(Cmd::OpenOverlay);
         cx.notify();
@@ -880,6 +881,21 @@ impl Overlay {
             let _ = this.update(cx, |this, cx| if matches!(&this.open, Some(Open { shown: Shown::Ready, .. })) { this.close(cx) });
         }).detach();
         cx.notify();
+    }
+    /// The item card's key pressed here, where no item is under the mouse: what to do instead.
+    fn filter_hint(&self, pressed: &str, window: &Window, cx: &mut Context<Self>) {
+        let Some(f) = self.filter.clone() else { return };
+        // A box being typed in keeps its keys.
+        let here = |h: gpui::FocusHandle| h.is_focused(window);
+        let typing = window.context_stack().iter().any(|c| c.contains("Field"));
+        let in_ = |h: gpui::FocusHandle| !typing && h.contains_focused(window, cx);
+        let in_editor = self.loot_up.as_ref().is_some_and(|w| here(self.keys.clone()) || in_(w.editor.focus_handle(cx)));
+        let on_card = matches!(&self.open, Some(Open { shown: Shown::Rule { card, .. }, .. }) if in_(card.focus_handle(cx)));
+        if !in_editor && !on_card { return }
+        f.update(cx, |f, cx| {
+            let Some(k) = f.hotkey("sampleHotkey").filter(|k| keys::key_id(k) == pressed.to_lowercase()).map(str::to_owned) else { return };
+            cx.emit(woke_filter_ui::FilterEvent::Toast(format!("Click into the game first, hover the item, then press {k}.").into()));
+        });
     }
     /// The filter's keys that open nothing: stricter, looser, and load it again.
     fn filter_key(&mut self, what: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -1468,6 +1484,7 @@ impl Render for Overlay {
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
+                if !e.is_held { this.filter_hint(&pressed, w, cx) }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.

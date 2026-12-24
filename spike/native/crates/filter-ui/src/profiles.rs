@@ -66,9 +66,7 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
     let spot = Spot::default();
     let says = format!("{name} · Our filter · {}\nSaves to {}\nIn use. Click for your other profiles, or to add, rename, share or remove one.", LEVEL_NAMES[f.level()], f.file());
     let (popups, filter, ask, share, at) = (p.popups.clone(), p.filter.clone(), ask.clone(), share.clone(), spot.clone());
-    div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)).cursor_pointer()
-        .relative().child(crate::tour::mark("profiles")).child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).when(!p.popups.read(cx).is_open("profiles"), |d| d.tooltip(tip(says)))
-        .on_click(move |_, _, cx| {
+    let open = std::rc::Rc::new(move |cx: &mut App| {
             let (filter, ask, share, inner) = (filter.clone(), ask.clone(), share.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("profiles", at.under(), cx, move |_, cx| {
                 let f = filter.read(cx);
@@ -90,5 +88,8 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
                 out.push(item(format!("Remove “{name}”"), ask_for(Asking::Remove(active), String::new())).sign('\u{f2ed}').ink(DOWN).off(list.len() < 2).into());
                 menu(&inner, out)
             }));
-        }).into_any_element()
+    });
+    div().id("profile").flex().items_center().gap(px(6.)).max_w(px(224.)).px(px(9.)).py(px(1.)).rounded(px(2.)).border_1().border_color(ca(0xc8a565, 0.7)).bg(ca(0xc8a565, 0.18)).num(SM).text_color(c(0xf2d79e)).cursor_pointer()
+        .relative().child(crate::tour::mark("profiles")).child(spot.mark()).child(div().min_w_0().truncate().child(name)).child(icon('\u{f0d7}', XS)).when(!p.popups.read(cx).is_open("profiles"), |d| d.tooltip(tip(says)))
+        .on_mouse_down(gpui::MouseButton::Right, { let open = open.clone(); move |_, _, cx| open(cx) }).on_click(move |_, _, cx| open(cx)).into_any_element()
 }
