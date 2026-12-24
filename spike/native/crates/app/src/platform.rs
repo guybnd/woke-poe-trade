@@ -825,6 +825,8 @@ mod watcher {
     pub fn seen(front: isize) { SEEN.store(front, Ordering::Relaxed) }
     /// A game was found.
     pub fn again() {
+        // To measure what the look costs. Without it a change Windows doesn't tell of is missed.
+        if std::env::var_os("WOKE_NO_FRONT_LOOK").is_some() { return }
         seen(-1);
         ON.store(true, Ordering::Relaxed);
         if let Some(t) = THREAD.get_or_init(|| std::thread::Builder::new().name("front".into()).stack_size(128 << 10).spawn(run).ok().map(|t| t.thread().clone())) { t.unpark() }

@@ -44,6 +44,14 @@ fn tell<T>(to: &Heard<T>, what: &T) {
     all.iter().for_each(|f| f(what));
 }
 
+/// Whether a save may turn "Log keys" on. It's never on at a start: see `Store`.
+#[derive(Clone, Copy)]
+pub enum Keys {
+    AsSaid,
+    /// No, and why.
+    Stay(&'static str),
+}
+
 pub struct Setup {
     kept: PathBuf,
     events: Arc<dyn Events>,
@@ -139,6 +147,22 @@ impl Setup {
     pub fn save(&self, contents: &str, temporary: bool, quiet: bool) {
         self.store.save(contents, temporary);
         self.saved_now(contents, quiet);
+    }
+    /// The same from a page that may not be allowed to turn "Log keys" on: that one setting
+    /// stays off then, the rest is saved. What was saved, if it isn't what the page sent.
+    /// Whole settings, an import and a restored backup all come through here.
+    pub fn save_from(&self, contents: &str, temporary: bool, quiet: bool, keys: Keys) -> Option<Arc<Value>> {
+        if let Keys::Stay(why) = keys
+            && self.settings()["logKeys"] != true
+            && let Some(mut v) = files::parse(contents).filter(|v| v["logKeys"] == true)
+        {
+            v["logKeys"] = false.into();
+            self.events.log(&format!("warn [settings] Log keys stays off: {why}. The rest was saved."));
+            self.save(&v.to_string(), temporary, quiet);
+            return Some(Arc::new(v));
+        }
+        self.save(contents, temporary, quiet);
+        None
     }
     fn saved_now(&self, contents: &str, quiet: bool) {
         if let Some(now) = self.store.now() {
