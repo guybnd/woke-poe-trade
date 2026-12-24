@@ -3,6 +3,7 @@
 //! here are today's (main/src/woke/web-guard.ts).
 use crate::desk::is_web;
 use serde_json::{Value, json};
+use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Site { pub id: u64, pub ask: Ask, /** With `Open`: the tool it is in, by its number in the settings. */ pub tool: Option<i64> }
@@ -38,6 +39,14 @@ static KEPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// Once, before any site shows.
 pub fn start_with(script: String) { let _ = KEPT.set(script); }
 pub fn starts_with() -> Option<&'static str> { KEPT.get().map(String::as_str) }
+
+/// Whether a site out of sight this long gives its memory back (44 MB for poe.re),
+/// to open again at the same place when it is looked at. One the player clicked
+/// on may hold something half done: it stays longer, and as long as its tool is open.
+pub fn is_over(hidden: Duration, tool_open: bool, touched: bool) -> bool {
+    let minutes = match (touched, tool_open) { (false, false) => 1, (false, true) => 5, (true, false) => 10, (true, true) => return false };
+    hidden >= Duration::from_secs(minutes * 60)
+}
 
 /// A web address, or the blank page one starts on.
 pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
@@ -86,6 +95,13 @@ pub fn two(json: &str) -> Option<[i32; 2]> { serde_json::from_str(json).ok() }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_site_out_of_sight_goes() {
+        let over = |minutes: u64, open, touched| is_over(Duration::from_secs(minutes * 60), open, touched);
+        assert!(!is_over(Duration::from_secs(59), false, false) && over(1, false, false));
+        assert!(!over(4, true, false) && over(5, true, false));
+        assert!(!over(9, false, true) && over(10, false, true) && !over(600, true, true));
+    }
     #[test]
     fn the_last_place_counts() {
         let at = |x| Placed { at: [x, 0, 10, 10], cuts: vec![] };
