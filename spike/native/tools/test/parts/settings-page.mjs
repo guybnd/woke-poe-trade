@@ -1,4 +1,4 @@
-// What the parts of settings.mjs and first-start.mjs share: a price check, the Settings pages, what is
+// What the parts of settings.mjs and import.mjs share: a price check, the Settings pages, what is
 // saved, and a file another program holds.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -124,15 +124,21 @@ export const area = (name, parts, more = {}) => {
 /** `run(p, finds, ctx, s)`, with the player's own wait and folder in one for `saved`. */
 export const files = (p, s) => ({ s, wait: (...a) => p.wait(...a) })
 
-/** Another program that has a file open and lets others only read it: only for Windows. It ends by itself. */
-export function hold (file, seconds) {
-  const child = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${file.replaceAll("'", "''")}', 'Open', 'Read', 'Read'); Start-Sleep ${seconds}; $f.Close()`], { stdio: 'ignore', windowsHide: true })
+/**
+ * Another program that has a file open. `share`: 'Read' lets others read it, 'None' nobody. It ends by itself after
+ * `seconds`, or with `kill()`.
+ */
+export function hold (file, seconds, share = 'Read') {
+  const busy = () => { try { fs.closeSync(fs.openSync(file, share === 'None' ? 'r' : 'r+')); return false } catch { return true } }
+  // The script's own tests have no Windows: nobody may read it is all the same there.
+  if (process.platform !== 'win32') { const { mode } = fs.statSync(file); fs.chmodSync(file, share === 'None' ? 0 : 0o444); return { kill: () => fs.chmodSync(file, mode) } }
+  const child = spawn('powershell.exe', ['-NoProfile', '-Command', `$f = [IO.File]::Open('${file.replaceAll("'", "''")}', 'Open', 'Read', '${share}'); Start-Sleep ${seconds}; $f.Close()`], { stdio: 'ignore', windowsHide: true })
+  child.on('error', () => {})
   const nap = new Int32Array(new SharedArrayBuffer(4))
   for (let i = 0; i < 100; i++) {
-    try { fs.closeSync(fs.openSync(file, 'r+')) } catch { return child }
+    if (busy()) return child
     Atomics.wait(nap, 0, 0, 100)
   }
   child.kill()
-  throw new NotReached("the settings file couldn't be held by another program")
+  throw new NotReached(`${path.basename(file)} couldn't be held by another program`)
 }
-
