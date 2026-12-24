@@ -8,6 +8,8 @@ import { test, expect } from './harness'
 import type { FakeApp } from '../fake-host/app'
 import { poe2League, routePoe2 } from './poe2-world'
 
+test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = any
 const DATA = fileURLToPath(new URL('../../spike/native/crates/settings/data', import.meta.url))

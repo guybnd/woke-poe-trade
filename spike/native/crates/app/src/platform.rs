@@ -204,6 +204,8 @@ pub fn type_line(text: impl Into<String>) -> u32 {
     number
 }
 
+/// The main screen, for what is laid out before a game says where it is.
+pub fn screen() -> Rect { let of = |i| unsafe { GetSystemMetrics(i) }; Rect { x: 0, y: 0, w: of(SM_CXSCREEN), h: of(SM_CYSCREEN) } }
 pub fn send(c: Cmd) {
     CMDS.lock().unwrap().push_back(c);
     wake();

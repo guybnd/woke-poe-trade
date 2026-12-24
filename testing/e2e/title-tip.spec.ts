@@ -90,9 +90,29 @@ test('the settings Close button stays put while hovered', async ({ overlay }) =>
   await expect(page.locator('[data-w-settings]')).toBeHidden()
 })
 
+// Its code comes in after the page is up: a hover before that shows nothing.
+async function tipsReady (page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const el = document.createElement('div')
+    el.id = 'tip-probe'
+    el.title = 'ready'
+    el.style.cssText = 'position:fixed;left:600px;top:600px;width:40px;height:40px;z-index:5000'
+    document.body.appendChild(el)
+  })
+  await expect(async () => {
+    await page.mouse.move(5, 5)
+    await page.mouse.move(620, 620)
+    await expect(page.getByRole('tooltip')).toHaveText('ready', { timeout: 1000 })
+  }).toPass()
+  await page.mouse.move(5, 5)
+  await page.evaluate(() => { document.getElementById('tip-probe')!.remove() })
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+}
+
 test('text cut short with "…" shows its whole text in the card, and text that fits shows none', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   const page = overlay.page
+  await tipsReady(page)
   const LONG = 'Vendor recipes and Harvest rerolls worth doing right now'
   await page.evaluate((long) => {
     for (const [id, text, width] of [['cut', long, '90px'], ['fits', 'Short', '200px']]) {
@@ -119,6 +139,7 @@ test('text cut short with "…" shows its whole text in the card, and text that 
 test('a cut label inside a titled button shows the button\'s title, not the label', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   const page = overlay.page
+  await tipsReady(page)
   await page.evaluate(() => {
     const btn = document.createElement('button')
     btn.id = 'titled'
@@ -179,6 +200,7 @@ async function svgShape (page: import('@playwright/test').Page, id: string, nati
 test('an SVG title shows in the card, follows its text and comes back as the page left it', async ({ overlay }) => {
   await overlay.boot({ overlayActive: true, widgets: [], titleTips: true })
   const page = overlay.page
+  await tipsReady(page)
   const shape = await svgShape(page, 'svg-tip', false)
   // The page's own reference to the node, as Vue keeps one.
   await page.evaluate(() => { (window as any).__t = document.querySelector('#svg-tip title') })

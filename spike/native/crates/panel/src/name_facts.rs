@@ -368,12 +368,21 @@ pub(crate) fn unique(data: &GameData, tips: &Tips, name: &str, kind: Option<&str
     out
 }
 
+/// What the Blood Altar makes with a beast (beast-crafts.ts), so one in a list says why it's there.
+fn beast(data: &GameData, name: &str) -> Vec<Group> {
+    let Some(tips) = super::related::read_tips(data) else { return vec![] };
+    // The game's own spelling put right, as today's.
+    let lines: Group = tips.bestiary.with(name).flat_map(|r| [words(format!("{}: {}", r.g.replace("Modifer", "Modifier"), r.r), MAGIC)].into_iter().chain(r.n.iter().map(|n| words(n.clone(), DIM)))).collect();
+    if lines.is_empty() { vec![] } else { vec![vec![words("Blood Altar recipes", GOLD)], lines] }
+}
+
 /// Everything of it, group by group. `info`: none for a name the data doesn't have.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
     let Some(info) = info else { return vec![] };
     let poe2 = data.is_poe2();
     let mut out = match info.namespace {
         Namespace::DivinationCard if !poe2 => card(name, asked),
+        Namespace::CapturedBeast => beast(data, name),
         Namespace::Item => {
             let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
             // PoE 2's runes, currency and the like have a class too.
@@ -413,7 +422,7 @@ mod tests {
     fn read(game: Game, name: &str) -> Vec<String> {
         crate::item_tip::set_data_root(public());
         let data = GameData::load(&public(), game).unwrap();
-        let info = [Namespace::DivinationCard, Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned());
+        let info = [Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned());
         assert!(info.is_some(), "{name}");
         of(&data, name, info.as_ref(), None).into_iter().flatten().map(|l| l.into_iter().map(|p| p.0).collect()).collect()
     }
@@ -438,6 +447,12 @@ mod tests {
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
+    }
+
+    #[test]
+    fn a_beast_says_its_recipes() {
+        let b = read(Game::Poe1, "Farric Lynx Alpha");
+        assert!(b[0] == "Blood Altar recipes" && b.iter().any(|l| l.contains("Add a Suffix")) && b.iter().all(|l| !l.contains("Modifer")), "{b:?}");
     }
 
     fn said(g: Vec<Group>) -> Vec<String> { g.into_iter().flatten().map(|l| l.into_iter().map(|p| p.0).collect()).collect() }

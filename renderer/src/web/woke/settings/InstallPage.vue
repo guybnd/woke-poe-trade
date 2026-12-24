@@ -35,7 +35,7 @@
     </w-setting-section>
     <w-setting-section title="Drawing">
       <w-setting-row label="Use the graphics card" :show-hint="restartNeeded"
-        :hint="restartNeeded ? (prefs?.canRestart ? 'Takes effect after a restart.' : 'Takes effect when the development build restarts.') : 'Off by default: with the game running it can slow the overlay to about 30 fps. Turn it on if your processor is slow.'">
+        :hint="restartNeeded ? (prefs?.canRestart ? 'Takes effect after a restart.' : 'Takes effect when the development build restarts.') : CARD_HINT">
         <w-toggle :model-value="!!prefs?.gpuDrawing" @update:model-value="set({ gpuDrawing: $event })" />
         <w-button v-if="restartNeeded && prefs?.canRestart" size="sm" @click="hostRequest('app-restart', null)">Restart now</w-button>
       </w-setting-row>
@@ -72,6 +72,7 @@ import { checkLine, hostLine, runUpdateCheck, updateCheck } from './update-check
 import { Host } from '@/web/background/IPC'
 import RollbackRows from '../app/RollbackRows.vue'
 import { openDiscord, openReportDialog } from '../app/report'
+import { inNativeApp } from '../shared/native'
 
 interface Prefs {
   version: string
@@ -87,6 +88,10 @@ interface Prefs {
   game: 'auto' | 'poe1' | 'poe2'
   gameNow: 'poe1' | 'poe2'
 }
+// The native app's own windows always use the card; the switch is its browser's.
+const CARD_HINT = inNativeApp()
+  ? 'For the tools only: the price check, the loot filter and the toolbar always use it. Off by default, as the game needs the card. Turn it on if your processor is slow.'
+  : 'Off by default: with the game running it can slow the overlay to about 30 fps. Turn it on if your processor is slow.'
 const GAME_OPTIONS = [
   { value: 'auto', label: 'Auto', title: 'The game that is running, else the last one played' },
   { value: 'poe1', label: 'PoE 1' },

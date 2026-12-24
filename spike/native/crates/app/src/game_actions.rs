@@ -436,8 +436,13 @@ pub fn item(target: &str, text: &str, at: (i32, i32), corner: (i32, i32), focus:
     let words = woke_pages::tell::item(if own { "seen" } else { target }, text, at, focus && !own, pressed.elapsed().as_secs_f64() * 1000.);
     Hand { words, wake: !own }
 }
-/// A tool's own key.
-pub fn action(target: &str) -> Hand { Hand { words: woke_pages::tell::action(target), wake: target != woke_settings::keys::HIDE_ALL } }
+/// The same for a browser tab, which has a price check of its own. It counts from the screen's corner.
+pub fn item_for_tab(target: &str, text: &str, at: (i32, i32), focus: bool, pressed: Instant) -> String {
+    woke_pages::event("MAIN->CLIENT::item-text", serde_json::json!({ "target": target, "clipboard": text, "position": { "x": at.0, "y": at.1 }, "focusOverlay": focus, "pressedMs": pressed.elapsed().as_secs_f64() * 1000. }))
+}
+pub fn no_item_for_tab(target: &str, at: (i32, i32)) -> String { woke_pages::event("MAIN->CLIENT::item-text-failed", serde_json::json!({ "target": target, "position": { "x": at.0, "y": at.1 } })) }
+/// A tool's own key. `focus`: the overlay is up, or comes up with it. Else the game stays in front.
+pub fn action(target: &str, focus: bool) -> Hand { Hand { words: woke_pages::tell::action(target, focus), wake: target != woke_settings::keys::HIDE_ALL } }
 
 /// The tools' page now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1053,7 +1058,7 @@ mod tests {
             s.value["woke"]["off"] = serde_json::json!([]);
             let mut out: Vec<String> = s.shortcuts().into_iter().filter_map(|k| match k.action {
                 Action::CopyItem { target, .. } => Some(format!("item {target}")),
-                Action::TriggerEvent { target, .. } => { let h = action(&target); assert!(h.words.contains(&target)); Some(format!("action {}", target.split(':').next().unwrap())) }
+                Action::TriggerEvent { target, .. } => { let h = action(&target, false); assert!(h.words.contains(&target)); Some(format!("action {}", target.split(':').next().unwrap())) }
                 _ => None,
             }).collect();
             out.sort();
@@ -1073,20 +1078,20 @@ mod tests {
             let h = item(t, "Item Class: Maps\n", (1, 1), (0, 0), true, Instant::now());
             assert!(!h.wake && !h.words.contains(t) && h.words.contains("\"focusOverlay\":false"));
         }
-        assert!(!action(woke_settings::keys::HIDE_ALL).wake && action("woke-trade:3:step").wake);
+        assert!(!action(woke_settings::keys::HIDE_ALL, false).wake && action("woke-trade:3:step", false).wake);
     }
     #[test]
     fn hands_wait_for_someone_to_take_them() {
-        assert!(!hand(action("a")));
+        assert!(!hand(action("a", false)));
         let (tell, heard) = std::sync::mpsc::channel();
         on_hand(move |h| { let _ = tell.send(h); });
-        assert!(hand(action("b")) && heard.recv().unwrap() == action("b"));
+        assert!(hand(action("b", false)) && heard.recv().unwrap() == action("b", false));
     }
 
     #[test]
     fn a_page_at_rest_wakes_for_an_item_or_a_key_and_for_nothing_else() {
-        let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step")];
-        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false }, None)];
+        let wakes = [item("woke-craft-item", "x", (0, 0), (0, 0), true, Instant::now()), action("woke-trade:3:step", false)];
+        let not = [item("price-check", "x", (0, 0), (0, 0), true, Instant::now()), action(woke_settings::keys::HIDE_ALL, false), chat_dropped(&Lost { what: chat("hi"), asks: vec![], busy: false }, None)];
         let all = |h: &Hand| [Page::None, Page::Starting, Page::Resting, Page::Up].map(|p| give(h.wake, p));
         for h in &wakes { assert_eq!(all(h), [Give::KeepAndStart, Give::Keep, Give::WakeAndSay, Give::Say]) }
         for h in &not { assert_eq!(all(h), [Give::Drop, Give::Drop, Give::Say, Give::Say]) }

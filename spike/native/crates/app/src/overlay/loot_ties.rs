@@ -105,6 +105,7 @@ impl Overlay {
         let Some(f) = self.filter.clone() else { return };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
+        self.loot_page(cx);
         self.loot_build(false, cx);
     }
     /// `again`: its file may have changed too.

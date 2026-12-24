@@ -209,6 +209,7 @@ const BACKDROP = () => {
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the backdrop fades in with the price check and out when the game takes focus back`, async ({ overlay, fakeApp }) => {
+    test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the price check and its backdrop')
     await overlay.page.addInitScript(BACKDROP)
     if (game === 'poe2') {
       await routePoe2(overlay)

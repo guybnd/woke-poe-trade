@@ -16,6 +16,7 @@ woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
 woke-signin = { path = "../signin" }
+woke-tab = { path = "../tab" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
 woke-install = { path = "../install" }

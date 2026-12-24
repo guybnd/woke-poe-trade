@@ -4,6 +4,7 @@
 pub mod check;
 pub mod poe2;
 pub mod settings;
+pub mod shared;
 pub mod strip;
 pub mod valdo;
 

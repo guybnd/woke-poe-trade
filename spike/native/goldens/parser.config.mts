@@ -31,7 +31,7 @@ export default {
   plugins: [...base.plugins!, ...(capture ? [recorder] : [])],
   test: {
     ...base.test,
-    ...(capture ? {} : { dir: here, include: ['**/parser-*.golden.ts'] }),
+    ...(capture ? {} : { dir: here, include: ['**/parser-*.golden.ts', '**/pasted-*.golden.ts'] }),
     globals: true,
     testTimeout: 300_000,
     hookTimeout: 300_000

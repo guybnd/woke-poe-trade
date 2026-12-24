@@ -47,7 +47,7 @@ pub struct Kit {
     player: Mutex<Choices>,
     pub(crate) folds: Folds,
     /// Map mods' settings and files.
-    pub(crate) maps: super::maps::Store,
+    pub maps: super::maps::Store,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {

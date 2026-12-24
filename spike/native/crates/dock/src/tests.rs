@@ -22,7 +22,7 @@ impl Open<'_> {
             DockEvent::Changed => return,
             DockEvent::Open { kind, .. } => format!("open {kind}"),
             DockEvent::Close { kind, .. } => format!("close {kind}"),
-            DockEvent::Paste(_) => "paste".into(),
+            DockEvent::Paste(item) => format!("paste {item}"),
             DockEvent::Settings(kind) => format!("settings {kind}"),
             DockEvent::Search(text) => format!("search {text}"),
             DockEvent::Peek { kind, .. } => format!("peek {kind}"),
@@ -206,3 +206,20 @@ fn sizes(game: Game, cx: &mut TestAppContext) {
 fn sizes_poe1(cx: &mut TestAppContext) { sizes(Game::Poe1, cx) }
 #[gpui::test]
 fn sizes_poe2(cx: &mut TestAppContext) { sizes(Game::Poe2, cx) }
+
+/// Ctrl + V in All tools: an item goes to the price check as the app reads it, other text is searched.
+#[gpui::test]
+fn an_item_pasted_in_all_tools_is_checked(cx: &mut TestAppContext) {
+    cx.update(woke_ui::text_input::bind_keys);
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut o = Open::new(game, cx, |_| ());
+        o.act(|d, _, _| d.reads(Some(Rc::new(|t: &str| t.strip_prefix("item ").map(Into::into)))));
+        for (text, said, left) in [("item Kaom's Heart", vec!["paste Kaom's Heart"], None), ("chaos", vec![], Some("chaos"))] {
+            o.act(|d, w, cx| d.show(Popup::Launcher, Point::default(), w, cx));
+            o.cx.write_to_clipboard(ClipboardItem::new_string(text.into()));
+            o.cx.simulate_keystrokes("ctrl-v");
+            assert_eq!(o.said(), said, "{game:?}");
+            assert_eq!(o.act(|d, _, cx| d.has_popup().then(|| d.find.read(cx).text().to_string())).as_deref(), left, "{game:?}");
+        }
+    }
+}
