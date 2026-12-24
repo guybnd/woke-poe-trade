@@ -1480,6 +1480,7 @@ pub fn run(args: &[String]) {
     let stand_in = after("--title");
     let rigged = stand_in.is_some() && flag("--rig");
     gpui_platform::application().run(move |cx| {
+        let _starting = crate::faults::Starting;
         start(offline, cx);
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
@@ -1575,6 +1576,7 @@ pub fn run(args: &[String]) {
             }
         }));
         cx.spawn(async move |cx| {
+            let starting = crate::faults::Starting;
             let win = opening.await.expect("overlay window");
             let handle = win.update(cx, |_, w, _| match HasWindowHandle::window_handle(w).map(|h| h.as_raw()) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
@@ -1593,6 +1595,7 @@ pub fn run(args: &[String]) {
             platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
+            drop(starting);
             cx.background_spawn(async move { if setup || !test && first.setup.wants_setup(false) { first.setup.open_setup() } }).detach();
             let told = win;
             cx.spawn(async move |cx| while let Some(w) = words.next().await {
