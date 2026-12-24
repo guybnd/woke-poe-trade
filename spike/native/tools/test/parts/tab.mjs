@@ -54,14 +54,16 @@ export class Tab {
     for (let i = 0; i < 80 && !await this.js("(document.querySelector('#app')?.childElementCount ?? 0) > 0").catch(() => false); i++) await sleep(250)
   }
   settings () { return this.js("fetch('/config').then(r => r.json()).then(c => JSON.parse(c.contents))") }
-  /** The settings with a change, saved as the page saves them: over its own line. */
+  /** The settings with a change, saved as the page saves them: over its own line, which is there before it asks for them. */
   save (change) {
-    return this.js(`fetch('/config').then(r => r.json()).then(c => new Promise((resolve, reject) => {
-      const all = JSON.parse(c.contents); (${change})(all)
+    return this.js(`new Promise((resolve, reject) => {
       const line = new WebSocket('ws://' + location.host + '/events')
       line.onerror = () => reject(new Error('no line to the app'))
-      line.onopen = () => { line.send(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents: JSON.stringify(all), isTemporary: false } })); setTimeout(() => { line.close(); resolve(true) }, 500) }
-    }))`)
+      line.onopen = async () => {
+        const all = JSON.parse((await (await fetch('/config')).json()).contents); (${change})(all)
+        line.send(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents: JSON.stringify(all), isTemporary: false } })); setTimeout(() => { line.close(); resolve(true) }, 500)
+      }
+    })`)
   }
   async shut () { try { await Promise.race([this.tell('Browser.close'), sleep(1500)]) } catch {} try { this.ws?.close() } catch {} await this.player.act('browser') }
 }

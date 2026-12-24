@@ -4,8 +4,8 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { Picture } from './png.mjs'
-import { Halt, NotReached } from './runner.mjs'
-import { OPEN, TEST, inside, real } from './safe.mjs'
+import { Halt, NotReached, Shut } from './runner.mjs'
+import { OPEN, TEST, hostRules, inside, real } from './safe.mjs'
 import { sleep } from './session.mjs'
 
 const free = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
@@ -16,11 +16,14 @@ const free = () => new Promise((resolve, reject) => { const s = net.createServer
  *   that is given a copy of them (its folder and the game) to change; `before`: is given the app's folder before the
  *   start, and the made-up user's; `up`: the line that says it's up, if not `ready`; `prefs`: the app's own switches, for `desktop`; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
  *   `takes`: hotkeys another program has before the app starts, as 'Ctrl+Alt+J'.
+ *   `sites`: real sites the tools' page may reach, only with --live; those of a part (`ctx.sites`) come on top.
  *   `kept` and `user` are only for `again`: the folders of the start before.
  * The runs of OPEN (safe.mjs) get `--test`, a made-up user's folder beside the app's, and no title for the app
  * where a player's own start has none: the stand-in has the game's then, unless `title` says otherwise.
  */
 export async function player (ctx, o) {
+  const rules = hostRules([...(o.sites ?? []), ...(ctx.sites ?? [])])
+  if (o.sites?.length && !ctx.live) throw new Shut(`it needs ${o.sites.join(', ')}: only with --live`)
   const { run } = o, open = Object.hasOwn(OPEN, run), plain = open && !OPEN[run].title
   const { title = `Path of Exile${ctx.game === 2 ? ' 2' : ''}`, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], takes = [], env = {}, up = 'ready', prefs = {}, kept = ctx.folder(ctx.name) } = o
   const user = o.user ?? (open ? ctx.folder(`${ctx.name}-user`) : path.join(kept, 'user'))
@@ -43,8 +46,8 @@ export async function player (ctx, o) {
     args: app => [title, items, shots, 'drive', '1000', '--', ...app],
     env: {
       WOKE_CLICKS: '1', ...(takes.length ? { PRESS_TAKE: takes.join() } : {}), ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
-      // No site of the internet is ever asked: only this PC answers.
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, ...env
+      // No site of the internet is asked but those the part named: only this PC answers.
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --host-resolver-rules="${rules}"`, ...env
     }
   })
   ctx.opened(s)
@@ -61,15 +64,8 @@ export async function player (ctx, o) {
   await sleep(page ? 2500 : 700)
   return s
 }
-/** What the app is answered in place of the internet, to be changed: PoE 2's prices have their own names there. */
-function copyAnswers (from, to) {
-  for (const d of ['http', 'poe2-trade2']) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true })
-  for (const f of fs.readdirSync(path.join(from, 'poe2-ninja'))) {
-    const at = path.join(to, 'http/poe.ninja/poe2/api/economy', f.startsWith('Unique') ? 'stash/current/item/overview' : 'exchange/current/overview')
-    fs.mkdirSync(at, { recursive: true })
-    fs.copyFileSync(path.join(from, 'poe2-ninja', f), path.join(at, f))
-  }
-}
+/** What the app is answered in place of the internet, to be changed: every folder of testing/fixtures that crates/net/src/saved.rs reads. */
+function copyAnswers (from, to) { for (const d of ['http', 'native', 'poe2-trade2', 'poe2-ninja', 'ninja-history']) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true }) }
 
 /** The way to start the app for an area: `open: start(ctx => ({ run, title, ... }))`, as `player` takes them. */
 export const start = o => ctx => player(ctx, o(ctx))

@@ -51,9 +51,32 @@ static ASKED: AtomicU32 = AtomicU32::new(0);
 static SCREEN: Mutex<Option<(Vec<u8>, i32, i32)>> = Mutex::new(None);
 /// Keys the game was sent, with what a paste put in.
 static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// Who has the clipboard open: the program's file name alone, for its folder may hold the player's name.
+fn clipboard_holder() -> String {
+    unsafe {
+        let Ok(h) = GetOpenClipboardWindow() else { return "a program that doesn't say".into() };
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return "a program Windows won't name".into() };
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let got = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(p);
+        if got.is_err() { return "a program Windows won't name".into() }
+        String::from_utf16_lossy(&path[..n as usize]).rsplit(['\\', '/']).next().unwrap_or_default().to_string()
+    }
+}
 fn clipboard() -> String {
     unsafe {
-        if OpenClipboard(None).is_err() { return "?".into() }
+        // A game that tries only once would have pasted nothing: the wait is told, and the runner puts it in the results.
+        let (from, mut by) = (Instant::now(), None);
+        let mut open = OpenClipboard(None).is_ok();
+        while !open && from.elapsed() < Duration::from_millis(100) {
+            by.get_or_insert_with(clipboard_holder);
+            std::thread::sleep(Duration::from_millis(1));
+            open = OpenClipboard(None).is_ok();
+        }
+        if let Some(by) = by { println!("the clipboard was busy {} ms, held by {by}{}", from.elapsed().as_millis(), if open { "" } else { ", and never came free" }) }
+        if !open { return "?".into() }
         let text = GetClipboardData(13).ok().map(|h| { let p = GlobalLock(HGLOBAL(h.0)) as *const u16; let t = PCWSTR(p).to_string().unwrap_or_default(); let _ = GlobalUnlock(HGLOBAL(h.0)); t });
         let _ = CloseClipboard();
         text.unwrap_or_default()
@@ -115,7 +138,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
 }
 
 /// The arrows and the block above them, not the number pad's: with Shift held Windows would let go of it for those.
-fn side(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { if matches!(k, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_INSERT | VK_DELETE) { KEYEVENTF_EXTENDEDKEY } else { Default::default() } }
+fn side(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { if matches!(k, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_INSERT | VK_DELETE | VK_LWIN | VK_SNAPSHOT) { KEYEVENTF_EXTENDEDKEY } else { Default::default() } }
 fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     let list: Vec<INPUT> = keys.iter().map(|(k, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
         wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { side(*k) } else { side(*k) | KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
@@ -830,6 +853,15 @@ static DONE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0)
 static TITLE: Mutex<String> = Mutex::new(String::new());
 const LEAVE: u32 = WM_APP + 1;
 const ENTER: u32 = WM_APP + 2;
+const OTHER: u32 = WM_APP + 3;
+const BACK_TO_GAME: u32 = WM_APP + 4;
+/// Another program's window beside the game's, and the keys it was sent.
+static BESIDE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+static BESIDE_GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
+unsafe extern "system" fn beside(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if matches!(m, WM_KEYDOWN | WM_SYSKEYDOWN) && !matches!(VIRTUAL_KEY(wp.0 as u16), VK_CONTROL | VK_MENU | VK_SHIFT) { BESIDE_GOT.lock().unwrap().push(format!("{:#x}", wp.0)) }
+    unsafe { DefWindowProcW(h, m, wp, lp) }
+}
 fn ask_window(what: u32) {
     let was = DONE.load(Ordering::SeqCst);
     let _ = unsafe { PostThreadMessageW(THREAD.load(Ordering::SeqCst), what, WPARAM(0), LPARAM(0)) };
@@ -880,6 +912,132 @@ fn family(app: u32) -> Vec<u32> {
     ours
 }
 
+/// The program in front, by its file's name.
+fn front_name() -> String { woke_desktop::snip::in_front() }
+/// "true" once `now` holds, or why it doesn't.
+fn came(what: &str, now: impl Fn() -> bool) -> String {
+    let from = Instant::now();
+    while !now() && from.elapsed() < Duration::from_millis(600) { std::thread::sleep(Duration::from_millis(5)) }
+    if now() { "true".into() } else { format!("false: {what}, in front is {}", Some(front_name()).filter(|n| !n.is_empty()).unwrap_or("nothing".into())) }
+}
+fn has_front(h: &std::sync::atomic::AtomicIsize) -> bool { let h = h.load(Ordering::SeqCst); h != 0 && unsafe { GetForegroundWindow() }.0 as isize == h }
+/// The stand-in's window. None: it was shut.
+fn the_game() -> Option<HWND> { Some(GAME.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| HWND(h as *mut _)) }
+/// Another program's window comes to the front. Windows lets it only while the game or it is there: else it's clicked, as a player would.
+fn other() -> String {
+    let Some(game) = the_game() else { return "false: the game's window is shut".into() };
+    if unsafe { IsIconic(game) }.as_bool() { return "false: the game is minimised, and it opens over nothing else".into() }
+    if !has_front(&BESIDE) { BESIDE_GOT.lock().unwrap().clear() }
+    ask_window(OTHER);
+    let mut r = RECT::default();
+    let h = HWND(BESIDE.load(Ordering::SeqCst) as *mut _);
+    if h.is_invalid() || unsafe { GetWindowRect(h, &mut r) }.is_err() { return "false: its window didn't open".into() }
+    if !has_front(&BESIDE) {
+        let at = POINT { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
+        // Never on what isn't ours.
+        if unsafe { SetCursorPos(at.x, at.y).is_err() || WindowFromPoint(at) != h } { return "false: something lies over its window".into() }
+        for flags in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+        }
+    }
+    came("Windows didn't give it the front", || has_front(&BESIDE))
+}
+fn game_again() -> String {
+    if the_game().is_none() { return "false: the game's window is shut".into() }
+    ask_window(BACK_TO_GAME);
+    came("Windows didn't give the game the front", || has_front(&GAME))
+}
+fn place(x: i32, y: i32, w: i32, h: i32) -> String {
+    let Some(game) = the_game() else { return "false: the game's window is shut".into() };
+    let done = unsafe { SetWindowPos(game, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
+    let mut r = RECT::default();
+    let _ = unsafe { GetWindowRect(game, &mut r) };
+    let now = (r.left, r.top, r.right - r.left, r.bottom - r.top);
+    if now == (x, y, w, h) { "true".into() } else { format!("false: it is at {now:?}{}", done.err().map(|e| format!(", {}", e.message())).unwrap_or_default()) }
+}
+fn shrink(on: bool) -> String {
+    let Some(game) = the_game() else { return "false: the game's window is shut".into() };
+    let _ = unsafe { ShowWindow(game, if on { SW_MINIMIZE } else { SW_RESTORE }) };
+    came(if on { "it isn't minimised" } else { "it is still minimised" }, || unsafe { IsIconic(game) }.as_bool() == on)
+}
+/// Windows' own snipping bar, no other program's.
+fn snipping_bar() -> bool { ["SnippingTool", "ScreenClippingHost", "ScreenSketch"].iter().any(|t| t.eq_ignore_ascii_case(&front_name())) }
+/// Whether a window of the app's as wide as the game is on the screen.
+fn overlay_shows() -> bool {
+    struct Look { ours: Vec<u32>, found: bool }
+    unsafe extern "system" fn one(h: HWND, l: LPARAM) -> windows::core::BOOL {
+        let look = unsafe { &mut *(l.0 as *mut Look) };
+        let (mut r, mut pid) = (RECT::default(), 0);
+        unsafe {
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            if look.ours.contains(&pid) && IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && r.right - r.left >= GetSystemMetrics(SM_CXSCREEN) { look.found = true }
+        }
+        true.into()
+    }
+    let mut look = Look { ours: apps(), found: false };
+    unsafe { let _ = EnumWindows(Some(one), LPARAM(&mut look as *mut _ as isize)); }
+    look.found
+}
+/// How many files are in the folders Windows and OneDrive save screenshots to. Only counted, and no folder is made.
+fn screenshots() -> usize {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Pictures, FOLDERID_Screenshots, KF_FLAG_DONT_VERIFY, SHGetKnownFolderPath};
+    let known = |id| unsafe { SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, None).ok().map(|p| { let s = p.to_string().unwrap_or_default(); CoTaskMemFree(Some(p.0 as *const _)); std::path::PathBuf::from(s) }) };
+    let mut all: Vec<_> = known(&FOLDERID_Screenshots).into_iter().chain(known(&FOLDERID_Pictures).map(|p| p.join("Screenshots")))
+        .chain(["OneDrive", "OneDriveConsumer", "OneDriveCommercial"].iter().filter_map(std::env::var_os).map(|d| std::path::Path::new(&d).join("Pictures").join("Screenshots"))).collect();
+    all.sort();
+    all.dedup();
+    all.iter().filter_map(|d| std::fs::read_dir(d).ok()).map(|d| d.count()).sum()
+}
+/// Print Screen opens Windows' snipping bar and does nothing else. Read only. With the setting off or not there
+/// the key may put the whole desktop on the clipboard or in a file; so may another program that has the key.
+fn print_screen_is_safe() -> Result<(), String> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    let (mut on, mut size) = (0u32, 4u32);
+    let read = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!("Control Panel\\Keyboard"), w!("PrintScreenKeyForSnippingEnabled"), RRF_RT_REG_DWORD, None, Some(&mut on as *mut u32 as *mut _), Some(&mut size)) };
+    if read.is_err() || on != 1 { return Err("Windows isn't set to open the snipping bar with it".into()) }
+    const OTHERS: [&str; 7] = ["ShareX", "Greenshot", "Lightshot", "Flameshot", "Snagit32", "SnagitCapture", "Dropbox"];
+    unsafe {
+        let s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(|e| e.message())?;
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let (mut more, mut found) = (Process32FirstW(s, &mut e).is_ok(), None);
+        while more {
+            let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)]);
+            found = found.or(OTHERS.iter().find(|o| name.eq_ignore_ascii_case(&format!("{o}.exe"))));
+            more = Process32NextW(s, &mut e).is_ok();
+        }
+        let _ = CloseHandle(s);
+        found.map_or(Ok(()), |o| Err(format!("{o} runs and may take the picture itself")))
+    }
+}
+/// Opens Windows' snipping bar, looks whether the overlay stays, and shuts the bar with Escape. Nothing is ever
+/// picked in it, and the mouse stays still, so no picture is taken. What it can't shut stays open and is told.
+fn snip(with: &str) -> serde_json::Value {
+    use serde_json::json;
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let until = |ms, f: &dyn Fn() -> bool| { let from = Instant::now(); while !f() && from.elapsed() < Duration::from_millis(ms) { wait(30) } f() };
+    if snipping_bar() { return json!({ "no": "the snipping bar is open already" }) }
+    if with == "print" { if let Err(why) = print_screen_is_safe() { return json!({ "no": why }) } }
+    let (clip, files, shown) = (unsafe { GetClipboardSequenceNumber() }, screenshots(), overlay_shows());
+    let keys: &[VIRTUAL_KEY] = if with == "print" { &[VK_SNAPSHOT] } else { &[VK_LWIN, VK_SHIFT, VIRTUAL_KEY(0x53)] };
+    // One by one: Win alone would open Start.
+    for k in keys { press(&[(*k, true)]); wait(30) }
+    for k in keys.iter().rev() { press(&[(*k, false)]); wait(30) }
+    let came = until(8000, &snipping_bar);
+    let (mut stayed, mut shut) = (shown, true);
+    if came {
+        // Longer than a hide waits for another program.
+        for _ in 0..15 { wait(100); stayed &= overlay_shows() }
+        if snipping_bar() { press(&[(VK_ESCAPE, true)]); wait(40); press(&[(VK_ESCAPE, false)]) }
+        shut = until(5000, &|| !snipping_bar());
+        wait(800);
+    }
+    json!({ "came": came, "front": front_name(), "before": shown, "during": stayed, "shut": shut, "after": overlay_shows(),
+        "clipboard": unsafe { GetClipboardSequenceNumber() } == clip, "files": screenshots() as i64 - files as i64 })
+}
+
 /// A key by its name: a letter or number, or one of these. None for any other name.
 fn named(name: &str) -> Option<VIRTUAL_KEY> {
     Some(match name {
@@ -927,6 +1085,12 @@ fn of_this_run(folder: &str) -> bool {
 /// shows a picture as the game, or that part of a black one, and says how big the game is now;
 /// "watch 700 Alt+Q" presses keys and says, as `reads` does, the ms until what they bring stands
 /// and how many pixels are other. Both want `READS` set, which has the game draw in its corner only.
+/// "other" is another program's window in front, over a corner of the game, which stays; "other-got" the keys that
+/// one was sent; "game" closes it and has the game in front again. "place x y w h" puts the game there, "minimise"
+/// and "restore" do that to it. Each of these says "true", or "false: why" if it didn't happen. "over" is whether
+/// the overlay is on the screen.
+/// "snip win" opens Windows' snipping bar by Win + Shift + S and shuts it with Escape, "snip print" by Print
+/// Screen: see `snip`. It answers in JSON; with `no`, nothing was pressed.
 /// "second" starts the app once more, "crash" has it die as of a memory fault.
 fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
@@ -988,6 +1152,14 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == GAME.load(Ordering::SeqCst)).to_string(),
             "leave" => { ask_window(LEAVE); told = (GAME.load(Ordering::SeqCst) == 0).to_string() }
             "enter" => { *TITLE.lock().unwrap() = rest.into(); ask_window(ENTER); told = (GAME.load(Ordering::SeqCst) != 0).to_string() }
+            "other" => told = other(),
+            "other-got" => told = BESIDE_GOT.lock().unwrap().join(" "),
+            "game" => told = game_again(),
+            "place" => told = if n.len() == 4 { place(n[0], n[1], n[2], n[3]) } else { "false: x y w h".into() },
+            "minimise" => told = shrink(true),
+            "restore" => told = shrink(false),
+            "over" => told = overlay_shows().to_string(),
+            "snip" => told = if matches!(rest, "win" | "print") { snip(rest).to_string() } else { "?".into() },
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
@@ -1190,6 +1362,25 @@ fn main() {
                         let wide: Vec<u16> = TITLE.lock().unwrap().encode_utf16().chain([0]).collect();
                         open(PCWSTR(wide.as_ptr()));
                     }
+                    DONE.fetch_add(1, Ordering::SeqCst);
+                }
+                // Both answer by who is in front then: Windows may refuse.
+                OTHER if m.hwnd.is_invalid() => {
+                    let mut r = RECT::default();
+                    if now != 0 && GetWindowRect(HWND(now as *mut _), &mut r).is_ok() {
+                        if BESIDE.load(Ordering::SeqCst) == 0 {
+                            RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(beside), lpszClassName: w!("WokeOther"), hbrBackground: CreateSolidBrush(COLORREF(0x0080_8080)), ..Default::default() });
+                            // Over the overlay, which is over everything else: there it can be clicked.
+                            if let Ok(h) = CreateWindowExW(WS_EX_TOPMOST, w!("WokeOther"), w!("Another program"), WS_POPUP | WS_VISIBLE, r.right - 340, r.bottom - 240, 300, 200, None, None, None, None) { BESIDE.store(h.0 as isize, Ordering::SeqCst) }
+                        }
+                        let _ = SetForegroundWindow(HWND(BESIDE.load(Ordering::SeqCst) as *mut _));
+                    }
+                    DONE.fetch_add(1, Ordering::SeqCst);
+                }
+                BACK_TO_GAME if m.hwnd.is_invalid() => {
+                    if now != 0 { let _ = SetForegroundWindow(HWND(now as *mut _)); }
+                    let was = BESIDE.swap(0, Ordering::SeqCst);
+                    if was != 0 { let _ = DestroyWindow(HWND(was as *mut _)); }
                     DONE.fetch_add(1, Ordering::SeqCst);
                 }
                 _ => { DispatchMessageW(&m); }

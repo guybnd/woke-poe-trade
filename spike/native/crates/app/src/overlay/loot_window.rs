@@ -95,7 +95,8 @@ impl Overlay {
     }
     /// Its own X, or the dock's icon: the overlay stays.
     pub(super) fn shut_loot(&mut self, cx: &mut Context<Self>) {
-        if self.loot_up.take().is_none() { return }
+        let Some(up) = self.loot_up.take() else { return };
+        up.editor.update(cx, |e, _| e.put_away());
         self.loot_open(false);
         self.loot_rest = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;

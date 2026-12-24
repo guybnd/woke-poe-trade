@@ -1,0 +1,90 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke reads 2
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.69    app: data: read in 7.1 ms
+   0.70    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.70    app: ready
+   0.70    app: hotkeys taken: Alt + G
+   1.16    app: hotkeys taken: Alt + G
+   1.24    app: hotkeys taken: Alt + G
+   1.27    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+   2.67    app: tools: none open, the browser window rests
+   2.67    app: hotkeys taken: Alt + G
+  20.63    app: dock where {"areas":[["icon toolkit",[934,994,35,34]],["icon whats-new",[974,994,34,34]]],"words":[]}
+  21.66    app: hotkey Alt + Q
+  21.74    app: window kept up by: marks, dock
+  22.73    app: tools: 18 opens the browser window, shown
+  22.73    app: hotkey Ctrl + Alt + Q
+  22.73    app: tools: the browser window goes, the overlay is away or a check is up
+  22.77    app: window kept up by: the open overlay, marks
+  22.77    app: dock over the game: put away
+  22.77    app: tools: the browser window comes back
+  23.02    app: window kept up by: the open overlay
+  37.34  {"read":"combos-1080p","pass":0,"marks":92.6,"changed":2318,"blink":242.6,"moved":79814,"cleared":false}
+  37.41  ## picture taken
+  37.43    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+  37.46  ## picture taken
+  38.29    app: hotkeys taken: Alt + G
+  38.29    app: window kept up by: dock
+  38.29    app: dock over the game: toolkit, whats-new
+  38.29    app: tools: the browser window goes, the overlay is away or a check is up
+  38.31    app: hotkeys taken: Alt + G
+  38.65    app: hotkey Alt + Q
+  38.71    app: window kept up by: marks, dock
+  39.73    app: hotkey Ctrl + Alt + Q
+  39.74    app: tools: the browser window goes, the overlay is away or a check is up
+  39.75    app: window kept up by: the open overlay, marks
+  39.75    app: dock over the game: put away
+  39.75    app: tools: the browser window comes back
+  54.62  {"read":"combos-1440p","pass":0,"marks":74.1,"changed":3272,"blink":517.1,"moved":142344,"cleared":false}
+  54.68    app: dock where {"areas":[["icon toolkit",[668,828,43,43]],["icon whats-new",[719,828,44,43]]],"words":[]}
+  54.69  ## picture taken
+  54.75    app: dock where {"areas":[["icon toolkit",[674,828,34,35]],["icon whats-new",[714,828,35,35]]],"words":[]}
+  54.76  ## picture taken
+  55.57    app: hotkeys taken: Alt + G
+  55.57    app: window kept up by: marks, dock
+  55.57    app: dock over the game: toolkit, whats-new
+  55.57    app: tools: the browser window goes, the overlay is away or a check is up
+  55.59    app: hotkeys taken: Alt + G
+  55.90    app: hotkey Alt + Q
+  55.90    app: window kept up by: dock
+  58.94  {"read":"rumours","pass":0,"marks":null}
+  58.97    app: hotkey Ctrl + Alt + Q
+  58.97    app: tools: the browser window goes, the overlay is away or a check is up
+  58.98    app: window kept up by: the open overlay
+  58.98    app: dock over the game: put away
+  58.98    app: tools: the browser window comes back
+  59.94    app: hotkeys taken: Alt + G
+  59.94    app: window kept up by: dock
+  59.94    app: dock over the game: toolkit, whats-new
+  59.94    app: tools: the browser window goes, the overlay is away or a check is up
+  59.95    app: hotkeys taken: Alt + G
+  60.26    app: hotkey Alt + Q
+  60.32    app: window kept up by: marks, dock
+  60.73    app: memory a minute after launch: 251 MB (app 89, page 62, browser 37, reader 25, graphics 15, network 13, storage 7, crash 4); app: heaps 44 of 47, pieces 16+16+14+12+8+7+5, graphics card 34 its own, 34 its own, 34 its own
+  61.33    app: hotkey Ctrl + Alt + Q
+  61.33    app: tools: the browser window goes, the overlay is away or a check is up
+  61.34    app: window kept up by: the open overlay, marks
+  61.34    app: dock over the game: put away
+  61.34    app: tools: the browser window comes back
+  75.69  {"read":"map","pass":0,"marks":68.6,"changed":3920,"blink":0,"moved":83693,"cleared":false}
+  75.75    app: dock where {"areas":[["icon toolkit",[1254,1325,34,34]],["icon whats-new",[1294,1325,34,34]]],"words":[]}
+  75.82    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+  76.66    app: hotkeys taken: Alt + G
+  76.66    app: window kept up by: marks, dock
+  76.66    app: dock over the game: toolkit, whats-new
+  76.66    app: tools: the browser window goes, the overlay is away or a check is up
+  76.67    app: hotkeys taken: Alt + G
+  77.01    app: hotkey Alt + Q
+  77.01    app: window kept up by: dock
+  78.12    app: hotkey Ctrl + Alt + Q
+  78.13    app: tools: the browser window goes, the overlay is away or a check is up
+  78.14    app: window kept up by: the open overlay
+  78.14    app: dock over the game: put away
+  78.14    app: tools: the browser window comes back
+  92.65  {"read":"island","pass":0,"marks":30.2,"changed":7017,"blink":43.9,"moved":345032,"cleared":false}
+  92.99  ## left keys=[] clipboard=untouched

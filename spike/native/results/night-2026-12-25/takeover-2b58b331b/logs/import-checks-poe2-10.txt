@@ -1,0 +1,46 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 7988 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test
+   0.60  ## app 20620 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --watched
+   2.12    app: marks say {}
+   2.12    app: overlay where {"areas":[],"words":[]}
+   2.12    app: dock where {"areas":[],"words":[]}
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile
+   2.12    app: no game yet: the tools start for PoE 2
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.12    app: Took over the settings of the app you had.
+   2.12    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.12    app: game: Path of Exile 2
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.12    app: window kept up by: dock
+   2.12    app: dock over the game: whats-new
+   2.12    app: error [GameConfig] Failed to find game configuration file in the default location.
+   2.12    app: overlay where {"areas":[["row-grip",[949,907,37,70]]],"words":[]}
+   2.12    app: data: read in 7.2 ms
+   2.12    app: overlay where {"areas":[["row-grip",[886,907,37,70]],["scroll",[913,90,985,896]],["filters",[948,116,920,870]],["name",[948,116,324,58]],["corrupted",[950,216,154,54]],["rarity",[1121,216,198,54]],["num-4",[1614,118,252,37]],["word",[1632,117,43,39]],["less",[1772,111,26,51]],["box ",[1800,111,34,50]],["more",[1836,111,26,51]],["num-6",[1614,163,252,37]],["word",[1632,158,86,47]],["swap",[1720,170,30,22]],["less",[1754,156,26,51]],["box ",[1782,156,52,50]],["more",[1836,156,26,51]],["num-11",[1614,208,252,37]],["word",[1632,203,105,47]],["less",[1754,201,26,51]],["box ",[1782,201,52,50]],["more",[1836,201,26,51]],["all",[948,309,85,50]],["fold",[1051,305,232,59]],["details",[1301,309,223,50]],["armour",[952,397,760,71]],["chip-8",[1725,397,139,71]],["row-1",[952,500,912,136]],["tier-1",[961,520,44,43]],["text",[1263,513,244,47]],["compared-1",[1527,524,65,35]],["min-1",[1614,515,112,54]],["box min",[1614,517,112,50]],["max-1",[1732,515,112,54]],["box max",[1732,517,112,50]],["any-value-1",[1572,515,38,54]],["Any",[1635,582,63,39]],["Near",[1700,582,81,39]],["Top",[1783,582,61,39]],["empty-3",[1717,682,138,36]],["row-5",[950,724,916,63]],["tier-5",[963,734,44,43]],["words-5",[1208,731,400,49]],["row-6",[950,787,916,63]],["tier-6",[963,797,44,43]],["words-6",[1275,794,266,49]],["empty-4",[1717,862,138,36]],["row-2",[952,910,912,76]],["tier-2",[961,930,44,43]],["text",[1203,923,400,47]],["min-2",[1614,925,112,54]],["box min",[1614,927,112,50]],["max-2",[1732,925,112,54]],["box max",[1732,927,112,50]],["any-value-2",[1572,925,38,54]],["bar",[889,2,1009,88]],["league",[1222,2,371,88]],["pin",[1016,15,53,53]],["look",[1707,15,53,53]],["close",[1857,17,41,48]]],"words":[["Body Armour",[948,116,286,58]],["3",[1800,111,34,50]],["80",[1782,156,52,50]],["20",[1782,201,52,50]],["Armour: #",[1272,513,226,47]],["2959",[1614,517,112,50]],["",[1732,517,112,50]],["#% increased Armour",[1208,731,400,49]],["# to Armour",[1275,794,266,49]],["+# total to Strength ",[1212,923,382,47]],["31",[1614,927,112,50]],["",[1732,927,112,50]]]}
+   2.12    app: dock where {"areas":[["icon whats-new",[937,907,75,75]]],"words":[]}
+   2.12    app: ready
+   2.12    app: check: copied 0.0 ms, built 0.0 ms
+   2.12    app: overlay where {"areas":[["row-grip",[1217,1325,37,70]]],"words":[]}
+   2.12    app: dock where {"areas":[["icon whats-new",[1268,1325,75,75]]],"words":[]}
+   2.12    app: leagues: {}
+   2.12    app: steps: window shown 3.6, window shown 3.7, frame 5.7, render 5.7, painted 8.4, frame 42.3, render 42.4, painted 42.6, frame 75.6, render 75.6, painted 75.9, frame 109.3, frame 138.7, frame 172.2, frame 205.6, frame 239.5, frame 275.5
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.12    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.12  did front true
+   2.77    app: tools: none open, the browser window rests
+   2.77    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\import-checks-poe2-10-user-25\Documents\My Games\Path of Exile 2
+   2.77    app: tools: the page opened one by itself, the browser window is unseen
+   2.89  did move 
+   2.89  did front true
+   2.95  did move 
+   2.95  did item 
+   2.96    app: hotkey Ctrl + D
+   2.96    app: check: copied 11.2 ms, built 11.6 ms
+   2.97    app: overlay where {"areas":[["row-grip",[1217,1325,37,70]],["leagues-retry",[1551,125,115,54]],["leagues-browser",[1683,125,159,54]],["bar",[889,2,1038,88]],["league",[1222,2,371,88]],["pin",[1016,15,53,53]],["look",[1707,15,53,53]],["close",[1857,17,48,48]],["edge-right",[1916,20,11,324]],["edge-bottom",[907,351,1002,11]],["corner",[1901,336,26,26]]],"words":[]}
+   2.98    app: window kept up by: a price check, the open overlay
+   2.98    app: dock over the game: put away
+   2.99  did key 
+   3.01    app: steps: frame 13.0, render 13.0, painted 15.9, render 19.5, painted 20.0, frame 31.4, render 32.2, painted 33.0, frame 35.2, render 35.2, painted 35.5, frame 39.5, render 39.5, painted 39.8, frame 43.0, render 43.0, painted 43.4, frame 47.4, render 47.4, painted 47.8, frame 51.4, render 51.5, painted 51.8, frame 55.6, render 55.6, painted 55.9, frame 60.1
+  10.02  ## left keys=[] clipboard=put back

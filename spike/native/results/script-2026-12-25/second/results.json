@@ -1,0 +1,4298 @@
+{
+ "build": "18b7d85db669",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-010521",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T14:09:25.357Z",
+ "ended": "2026-12-24T14:21:41.476Z",
+ "stopped": null,
+ "left": [],
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 406 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 361 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 360 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 7.9
+  },
+  {
+   "id": "dock-places",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Clicks on the places of the dock while the game is in front, a text box there, clicks beside them, and a hung overlay.",
+    "not": "The places are made up by the test: the real icons and cards aren't tried."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the window shows and the game keeps the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "OPEN QUESTION 1a",
+     "ok": true,
+     "saw": "a click on a place reaches our window, and the game keeps the keyboard: app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game [], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "OPEN QUESTION 1b",
+     "ok": true,
+     "saw": "our window comes to the front after such a click: [\"rig over [3]\", \"rig hover 3 true\", \"rig click 3\", \"rig pressed 3 at 200,550\", \"the overlay (0x8007f0) is made active while shut: in front is the overlay (0x8007f0), the overlay is shut\", \"rig let go outside 1\", \"rig let go outside 2\", \"rig let go 3\", \"click on a place: in front is the overlay (0x8007f0), the overlay is shut\"], in front Zed::Window 0x8007f0 of process 14208"
+    },
+    {
+     "name": "typing lands in the box, and Enter gives the keyboard back",
+     "ok": true,
+     "saw": "[\"rig typed a\", \"rig hover 3 false\", \"rig typed b\", \"rig typed enter\"]"
+    },
+    {
+     "name": "the game got none of it, and the overlay didn't open",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "no key stuck after a box",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "OPEN QUESTION 2",
+     "ok": true,
+     "saw": "with our window hung, clicks off every place reach the game, at once and later: at once [\"press\", \"let go\"], a second later [\"press\", \"let go\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "after the hang the place works again and is drawn",
+     "ok": true,
+     "saw": "[\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"]"
+    },
+    {
+     "name": "a click beside the places is the game's",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 18.8
+  },
+  {
+   "id": "dock-mouse",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Hover, pointer, right click, wheel and drags on those places.",
+    "not": "The real icons and cards aren't tried."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the mouse on a place is seen there, with the hand as its pointer",
+     "ok": true,
+     "saw": "[\"rig over [1]\", \"rig hover 1 true\"], hand true"
+    },
+    {
+     "name": "a click lands where the mouse is",
+     "ok": true,
+     "saw": "[\"rig click 1\", \"rig pressed 1 at 241,273\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"]"
+    },
+    {
+     "name": "so do a right click and the wheel, up and down",
+     "ok": true,
+     "saw": "app [\"rig right 1 at 241,273\", \"rig wheel 1 up at 241,273\", \"rig wheel 1 down at 241,273\"], game [], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "the mouse gone from the place is seen too",
+     "ok": true,
+     "saw": "[\"rig over []\", \"rig hover 1 false\"]"
+    },
+    {
+     "name": "a drag from a place ends outside it for us, and the game gets nothing of it",
+     "ok": true,
+     "saw": "app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig over []\", \"rig hover 1 false\", \"rig let go outside 1\", \"rig let go outside 2\", \"rig let go outside 3\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game [], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "the next click there is the game's again",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    },
+    {
+     "name": "the wheel beside the places isn't ours",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "a place dragged across the screen goes along to the end",
+     "ok": true,
+     "saw": "app [\"rig did moves: open=false active=false pinned=false hidden=false\", \"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig dragged to 1000,550\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game [], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "and takes clicks where it is now",
+     "ok": true,
+     "saw": "app [\"rig click 1\", \"rig pressed 1 at 1110,610\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig dragged to 1000,550\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game []"
+    },
+    {
+     "name": "a place that starts taking clicks under a still mouse has the next one",
+     "ok": true,
+     "saw": "app [\"rig over [2]\", \"rig did takes on: open=false active=false pinned=false hidden=false\", \"rig hover 2 true\", \"rig click 2\", \"rig pressed 2 at 200,400\", \"rig let go outside 1\", \"rig let go outside 3\", \"rig let go 2\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game [], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "the place gone in the middle of a press leaves nothing behind",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 6.1
+  },
+  {
+   "id": "dock-lines",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "A click there that types a chat line, also with no program in front."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on a place that types a line",
+     "ok": true,
+     "saw": "once, with the game in front all along: app [\"rig did says /invite Someone: open=false active=false pinned=false hidden=false\", \"rig over [1]\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig line 1 asked\", \"rig line 1 sent\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\"], game [\"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/invite Someone]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "no key stuck after a line asked for by a click",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "F5 brings the game back and types its line once: app [\"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"hotkey F5\"], game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "no key stuck after F5 with nobody in front",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "a click on a place brings the game back and types its line once: app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig line 2 asked\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x800716), the overlay is shut\", \"rig line 2 sent\"], game [\"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/invite Someone]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "no key stuck after a click on a place with nobody in front",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "a line with no key or click behind it is dropped and told, and not typed later: app [\"rig did chat hello: open=false active=false pinned=false hidden=false\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned false\", \"dropped a chat command: the game didn't take the keyboard\", \"rig dropped hello\", \"rig why away\", \"note: Not sent: \\\"hello\\\". The game wasn't in front, try again.\", \"window kept up by: rig, dock\", \"dock over the game: a note\"], game [\"press\", \"let go\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "F5 still works after such a line, and types only its own: app [\"rig did chat hello: open=false active=false pinned=false hidden=false\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned false\", \"dropped a chat command: the game didn't take the keyboard\", \"rig dropped hello\", \"rig why away\", \"window kept up by: rig\", \"dock over the game: put away\", \"note: Not sent: \\\"hello\\\". The game wasn't in front, try again.\", \"window kept up by: rig, dock\", \"dock over the game: a note\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"hotkey F5\"], game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "no key stuck after F5 after a refused line",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "another program in front",
+     "ok": true,
+     "saw": "a line doesn't pull the game over it: app [\"rig focus game=false overlay=false\", \"rig did chat hello: open=false active=false pinned=false hidden=false\", \"dropped a chat command: the game doesn't have the keyboard\", \"rig dropped hello\", \"rig why away\"], game [], in front WokeActsOther 0xa10836 of process 9064"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 24
+  },
+  {
+   "id": "alt-see-through",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Holding Alt hides everything of ours, and it comes back; no key stays down."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Alt held alone hides everything and lets it back",
+     "ok": true,
+     "saw": "[\"rig alt true\", \"rig alt false\"]"
+    },
+    {
+     "name": "no key stuck after Alt held alone, the game in front all along",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "Ctrl and Alt together hide nothing",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no key stuck after Ctrl and Alt, the game in front all along",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "Alt let go in another program doesn't leave it hidden",
+     "ok": true,
+     "saw": "[\"rig alt true\", \"rig alt false\", \"rig focus game=false overlay=false\", \"rig focus game=true overlay=false\"]"
+    },
+    {
+     "name": "and that program got the key-up, the game nothing more",
+     "ok": true,
+     "saw": "other [\"-Alt\"], game [\"+Alt\"]"
+    },
+    {
+     "name": "no key stuck after Alt let go elsewhere and pressed once more in the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 4.3
+  },
+  {
+   "id": "game-typing",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "F5 and a page's stash search type once, with the clipboard put back, and never into another program.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "F5 types /hideout once",
+     "ok": true,
+     "saw": "Enter Ctrl V paste[/hideout] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the clipboard is put back",
+     "ok": true,
+     "saw": "MINE"
+    },
+    {
+     "name": "no key stuck after F5",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a picture is put back too",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "F5 held for a second types one line",
+     "ok": true,
+     "saw": "1"
+    },
+    {
+     "name": "F5 twice within a quarter of a second types one line",
+     "ok": true,
+     "saw": "1"
+    },
+    {
+     "name": "a page's stash search with the game in front and Shift held",
+     "ok": true,
+     "saw": "[\"+Shift\", \"-Shift\", \"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "no key stuck after a stash search",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a page's stash search with the overlay open and Shift held",
+     "ok": true,
+     "saw": "[\"-Shift\", \"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "no key stuck after a stash search",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "another program in front",
+     "ok": true,
+     "saw": "nothing is typed anywhere, and the page is told: game [], other [\"+F5\", \"-F5\"], app [\"rig focus game=false overlay=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"dropped a stash search: the game doesn't have the keyboard\", \"rig dropped life\", \"rig why away\", \"rig did chat hello: open=false active=false pinned=false hidden=false\", \"dropped a chat command: the game doesn't have the keyboard\", \"rig dropped hello\", \"rig why away\", \"memory with no tool open: 214 MB (app 82, page 52, browser 33, graphics 24, network 13, storage 7, crash 3); app: heaps 43 of 46, pieces 22+16+12+7+7+4+4, graphics card 75 its own, 75 its own, 75 its own\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 19.7
+  },
+  {
+   "id": "game-lines",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a whisper, a stash search and F5 close together all go out, in order",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\", \"paste[life]\", \"paste[/hideout]\"], app [\"rig did chat @Ann hi: open=false active=false pinned=false hidden=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"hotkey F5\"], clipboard MINE"
+    },
+    {
+     "name": "no key stuck after three lines close together",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a double click sends once (chat @Ann hi)",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\"]"
+    },
+    {
+     "name": "a double click sends once (stash life)",
+     "ok": true,
+     "saw": "[\"paste[life]\"]"
+    },
+    {
+     "name": "five searches at once",
+     "ok": true,
+     "saw": "the first ones in order, the rest told with one note over the game and never typed: typed [\"paste[a]\", \"paste[b]\", \"paste[c]\"], dropped [\"rig dropped d\", \"rig dropped e\"], later [], notes [\"note: Not sent: the stash search. Too many at once, try again.\", \"note: Not sent: the stash search. Too many at once, try again.\"], on screen: window kept up by: dock; dock over the game: a note"
+    },
+    {
+     "name": "no key stuck after five searches at once",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 15.1
+  },
+  {
+   "id": "item-keys",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "A key for the hovered item copies it once; with no item the clipboard stays.",
+    "not": "That the tool then opens with the item."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Alt + I copies the item once",
+     "ok": true,
+     "saw": "[\"+Alt\", \"-I\", \"-I\", \"-Alt\", \"+Ctrl\", \"+C\", \"-C\", \"-Ctrl\"]"
+    },
+    {
+     "name": "no key stuck after an item key with Alt held",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "no item under the mouse",
+     "ok": true,
+     "saw": "the clipboard is as it was: \"MINE\", [\"hotkey Alt + I\", \"no item text for item-check\", \"check: copied 0.0 ms, built 0.0 ms\", \"steps: window shown 0.2, frame 1.7, render 1.7, painted 2.9, frame 37.2, render 37.2, painted 37.3, frame 70.3, render 70.3, painted 70.4, frame 103.8, frame 137.2, frame 170.6, frame 204.2, frame 237.5, frame 270.4\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 6.3
+  },
+  {
+   "id": "refused-front",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.",
+    "not": "Windows' own refusal: the app is told to act as if."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "refused the front, the overlay is open over the game, which keeps the keyboard",
+     "ok": true,
+     "saw": "open: true, in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "F5 works there",
+     "ok": true,
+     "saw": "its line reaches the game once, and the overlay shuts: open: false, game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after F5 with a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "so does a page's stash search",
+     "ok": true,
+     "saw": "open: false, game [\"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "its key shuts it, and the next press gets the front",
+     "ok": true,
+     "saw": "shut: true, in front Zed::Window 0x8007f0 of process 14208"
+    },
+    {
+     "name": "then to another program",
+     "ok": true,
+     "saw": "the overlay is gone and the hotkeys are that program's: shows: false, game [], other [\"+F5\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 12.1
+  },
+  {
+   "id": "other-program",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Nothing opens or stays over another program, also when the player leaves during a copy; \"Log keys\" hears its keys only while on; a second window of the game takes over."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "off to another program during a copy",
+     "ok": true,
+     "saw": "nothing opens over it: in front WokeActsOther 0xa10836 of process 9064, app [\"hotkey Alt + I\", \"rig focus game=false overlay=false\", \"the item for item-check is dropped: another program is in front\"]"
+    },
+    {
+     "name": "nor does the overlay, asked for late",
+     "ok": true,
+     "saw": "in front WokeActsOther 0xa10836 of process 9064"
+    },
+    {
+     "name": "\"Log keys\" hears another program's keys only while it's on",
+     "ok": true,
+     "saw": "on [\"rig elsewhere key A down\", \"rig elsewhere key A up\"], off []"
+    },
+    {
+     "name": "a price check left open is gone after a trip to another program",
+     "ok": true,
+     "saw": "it was up: true, gone there: true, window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "no key stuck after a price check",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a second window of the game",
+     "ok": true,
+     "saw": "the hotkeys go with the player: game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x17d09ce of process 9064"
+    },
+    {
+     "name": "and back to the first one once that is closed",
+     "ok": true,
+     "saw": "game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x800716 of process 9064"
+    },
+    {
+     "name": "no key stuck after two windows of the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 11.9
+  },
+  {
+   "id": "hide-and-back",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Hide all, its note, and the mouse's Back beside everything.",
+    "not": "Back beside the small poe.ninja card."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "nothing of ours is on screen once the last note is gone",
+     "ok": true,
+     "saw": "after 0 ms, window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "hide all keeps its note on screen in the game",
+     "ok": true,
+     "saw": "[\"panels hidden\", \"window kept up by: hide all\", \"rig did hide: open=false active=false pinned=false hidden=true\"]"
+    },
+    {
+     "name": "and nothing once it's pressed again",
+     "ok": true,
+     "saw": "[\"panels shown again\", \"window kept up by: nothing\", \"rig did hide: open=false active=false pinned=false hidden=false\"], window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "the mouse's Back beside everything goes back to the game",
+     "ok": true,
+     "saw": "game in front true"
+    },
+    {
+     "name": "no crash",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 2.8
+  },
+  {
+   "id": "overlay-keys",
+   "game": 1,
+   "area": "keys",
+   "proves": {
+    "shows": "Shift + Space, Escape, All tools, the Regex library opened, typed in and closed, a click beside everything, and that the game gets none of those keys.",
+    "not": "What F5, Ctrl + wheel, Ctrl + D and Alt + [ or ] gave the game is only written to the log. All tools is clicked at a fixed place, scaled from the laptop's screen."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Shift + Space opens the overlay ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and shuts it ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape shuts All tools, not the overlay ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape again goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click beside everything goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Regex library opens ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click beside it goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is out of sight ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Shift + Space brings it back ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its box takes typing ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape in it goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its × closes it ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of those keys ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape after the check",
+     "ok": true,
+     "saw": "the game is in front "
+    },
+    {
+     "name": "Alt + ] keeps the game in front ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Alt + [ keeps the game in front ",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/keys-poe1-3.txt",
+   "seconds": 31.5,
+   "fresh": "it ran to its end"
+  },
+  {
+   "id": "site-over",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "A site inside a tool: dragged away it leaves nothing where it was, and a window, a menu and a tooltip lie over it.",
+    "not": "The site is a page of this PC. A trail in the middle of a drag isn't looked for, only what is left at the end."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the site shows in its window",
+     "ok": true,
+     "saw": "99 % of its place, at [221,111,1505,1081]"
+    },
+    {
+     "name": "it moved, with its window",
+     "ok": true,
+     "saw": "[221,111,1505,1081] to [629,255,1505,1081]"
+    },
+    {
+     "name": "nothing is left where it was",
+     "ok": true,
+     "saw": "0 of 392909 pixels are other than before it was there"
+    },
+    {
+     "name": "another window lies over the site",
+     "ok": true,
+     "saw": "0 % of [688,314,475,726] is still the site"
+    },
+    {
+     "name": "the window's menu opens on a right click",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu lies over the site",
+     "ok": true,
+     "saw": "1 % of [705,255,270,129] is still the site"
+    },
+    {
+     "name": "a tooltip comes on the title bar",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the tooltip lies over the site",
+     "ok": true,
+     "saw": "0 % of [1938,258,90,60] is still the site"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 19.4
+  },
+  {
+   "id": "all-tools-over-tools",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.",
+    "not": "Its icon is clicked at a fixed place of a new player's bar."
+   },
+   "result": "UNPROVEN",
+   "why": "this build doesn't say where All tools is, so whether it lay over the site is only in the picture",
+   "checks": [
+    {
+     "name": "the site had the click",
+     "ok": true,
+     "saw": "[\"up\",\"click\"]"
+    },
+    {
+     "name": "what was typed opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "none of it went to the site",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 9
+  },
+  {
+   "id": "undo-with-nothing-open",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "one is gone",
+     "ok": true,
+     "saw": "7, then 6"
+    },
+    {
+     "name": "the overlay is still open",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "7, now 7"
+    },
+    {
+     "name": "the note goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 3.1
+  },
+  {
+   "id": "notes-over-the-game",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the overlay shuts",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "7, now 7"
+    },
+    {
+     "name": "the game got nothing, and stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 3
+  },
+  {
+   "id": "hotkey-with-alt",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "A field that waits for a hotkey takes Alt + J, and Escape only ends the waiting.",
+    "not": "The key itself isn't pressed in the game after that."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it waits for a key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Alt + J is in it",
+     "ok": true,
+     "saw": "AltJ"
+    },
+    {
+     "name": "Escape leaves the key as it was, and the window open",
+     "ok": true,
+     "saw": "AltJ"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 4
+  },
+  {
+   "id": "f5-and-zoom-in-tools",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "With the keyboard in a tool, F5, Ctrl + R, Ctrl + F and zoom do nothing; copy, paste and a row's right click work.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "F5 does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+R does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+Plus does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+Minus does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl + wheel does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707]"
+    },
+    {
+     "name": "Ctrl + F opens no bar of the browser",
+     "ok": true,
+     "saw": "0 pixels changed"
+    },
+    {
+     "name": "copy and paste work",
+     "ok": true,
+     "saw": "abcabc"
+    },
+    {
+     "name": "a right click opens the row's menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 8.7
+  },
+  {
+   "id": "site-keys",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site's own, as in today's app.",
+    "not": "The site is a page of this PC, not one of the internet's."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the site has the keyboard before Escape",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Escape on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Ctrl+W",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Ctrl+W on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Shift+Space",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Shift+Space on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Ctrl+Space",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Ctrl+Space goes to the site",
+     "ok": true,
+     "saw": "[\"key KeyA\",\"key Ctrl+Space\",\"key Ctrl+ControlLeft\"]"
+    },
+    {
+     "name": "and opens nothing: no search, no All tools, and the overlay stays",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 8.2
+  },
+  {
+   "id": "price-alert",
+   "game": 1,
+   "area": "windows",
+   "proves": {
+    "shows": "A price alert of the page reaches the app.",
+    "not": ""
+   },
+   "result": "UNPROVEN",
+   "why": "a test start has no icon by the clock, so Windows shows nothing: the notification itself is by hand, and so is a price that crosses its limit",
+   "checks": [
+    {
+     "name": "the app hears of it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe1-4.txt",
+   "seconds": 0.5
+  },
+  {
+   "id": "tool-sounds",
+   "game": 1,
+   "area": "sounds",
+   "proves": {
+    "shows": "A sound of a tool is heard before anything was clicked; a site is silent until it is clicked, and heard after.",
+    "not": "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC."
+   },
+   "result": "FAIL",
+   "why": "a tool's sound is heard, with nothing clicked yet",
+   "checks": [
+    {
+     "name": "a tool's sound is heard, with nothing clicked yet",
+     "ok": false,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "and after a click it is heard",
+     "ok": true,
+     "saw": "50 of 1000"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\tool-sounds-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/sounds-poe1-5.txt",
+   "lines": [
+    "   8.02  did click ",
+    "   8.02    app: tools: the page opened woke-poe-re (11)",
+    "  11.10  did sound 0",
+    "  11.20  did click ",
+    "  12.82  did sound 50",
+    "  13.19  did move ",
+    "  13.19  did up ",
+    "  13.19  did up ",
+    "  13.19  did up ",
+    "  13.19  did front false",
+    "  13.66    app: tools: none open, the browser window rests",
+    "  13.77  did front false",
+    "  13.77  did front false",
+    "  13.78    app: window kept up by: dock",
+    "  13.78    app: dock over the game: whats-new",
+    "  13.81  did key ",
+    "  13.81  did front true",
+    "  13.88  did move ",
+    "  13.88  did got ",
+    "  13.88  did front true"
+   ],
+   "seconds": 14.4
+  },
+  {
+   "id": "stacked-decks-price",
+   "game": 1,
+   "area": "decks",
+   "proves": {
+    "shows": "A card's price on the Stacked decks card over the game: Escape keeps the old one, Enter saves yours, and the game has the keyboard back after both.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its card opens under the mouse",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click on the price opens a box for Escape",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape ends it, and the game has the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape keeps the old price",
+     "ok": true,
+     "saw": "saved null, now null; on the card 5 div, now 5 div"
+    },
+    {
+     "name": "a click on the price opens a box for Enter",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Enter ends it, and the game has the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Enter saves yours",
+     "ok": true,
+     "saw": "saved null, now 777; on the card 5 div, now 4.3 div"
+    },
+    {
+     "name": "the game got no key and no click",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/decks-poe1-6.txt",
+   "seconds": 13.5
+  },
+  {
+   "id": "game-closes",
+   "game": 1,
+   "area": "game-goes",
+   "proves": {
+    "shows": "The game closes with a tool open: the app stays, and the same game again has the tool with what was in it.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "nothing of the page shows without a game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the app runs on",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the app finds the game again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay opens over it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the tool opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the same page, with what was typed in it",
+     "ok": true,
+     "saw": "flec"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-goes-poe1-7.txt",
+   "seconds": 12.6
+  },
+  {
+   "id": "game-switch",
+   "game": 1,
+   "area": "game-goes",
+   "proves": {
+    "shows": "The game closes and the other one starts: the tools are the other game's.",
+    "not": "Back to the first game."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the app finds PoE 2",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is ready for it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "expedition solver, only in PoE 2, opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-goes-poe1-7.txt",
+   "seconds": 12.1
+  },
+  {
+   "id": "essence-marks",
+   "game": 1,
+   "area": "reads",
+   "proves": {
+    "shows": "Essence scan: marks show on five saved screenshots, stay when read again, and go.",
+    "not": "That each mark is in the right place with the right words: the pictures of it are in files/reads-..., for a person to look at."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "essence-17: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":127.9,\"changed\":1219,\"blink\":171.1,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":127.9,\"changed\":1219,\"blink\":171.1,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-17: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-17\",\"pass\":0,\"marks\":127.9,\"changed\":1219,\"blink\":171.1,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94,\"changed\":1919,\"blink\":158.6,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94,\"changed\":1919,\"blink\":158.6,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-18: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-18\",\"pass\":0,\"marks\":94,\"changed\":1919,\"blink\":158.6,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":90.8,\"changed\":2480,\"blink\":158.8,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":90.8,\"changed\":2480,\"blink\":158.8,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-20: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-20\",\"pass\":0,\"marks\":90.8,\"changed\":2480,\"blink\":158.8,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":83.1,\"changed\":1715,\"blink\":167.3,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":83.1,\"changed\":1715,\"blink\":167.3,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-23: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-23\",\"pass\":0,\"marks\":83.1,\"changed\":1715,\"blink\":167.3,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":140.8,\"changed\":2664,\"blink\":179.3,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: read again, the marks stay the same",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":140.8,\"changed\":2664,\"blink\":179.3,\"moved\":0,\"cleared\":true}"
+    },
+    {
+     "name": "essence-two: they go",
+     "ok": true,
+     "saw": "{\"read\":\"essence-two\",\"pass\":0,\"marks\":140.8,\"changed\":2664,\"blink\":179.3,\"moved\":0,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/reads-poe1-8.txt",
+   "seconds": 83.2
+  },
+  {
+   "id": "tree-marks",
+   "game": 1,
+   "area": "reads",
+   "proves": {
+    "shows": "A build's marks on the passive tree and an atlas strategy's on the atlas.",
+    "not": "That each mark is in the right place with the right words: the pictures of it are in files/reads-..., for a person to look at."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "passive-out: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":0,\"marks\":215,\"changed\":25984,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    },
+    {
+     "name": "passive-out: they go",
+     "ok": true,
+     "saw": "{\"read\":\"passive-out\",\"pass\":0,\"marks\":215,\"changed\":25984,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":323.7,\"changed\":20101,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-out: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-out\",\"pass\":0,\"marks\":323.7,\"changed\":20101,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":140.9,\"changed\":39421,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    },
+    {
+     "name": "atlas-in: they go",
+     "ok": true,
+     "saw": "{\"read\":\"atlas-in\",\"pass\":0,\"marks\":140.9,\"changed\":39421,\"blink\":null,\"moved\":null,\"cleared\":true}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/reads-poe1-8.txt",
+   "seconds": 6.7
+  },
+  {
+   "id": "dock-places",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Clicks on the places of the dock while the game is in front, a text box there, clicks beside them, and a hung overlay.",
+    "not": "The places are made up by the test: the real icons and cards aren't tried."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the window shows and the game keeps the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "OPEN QUESTION 1a",
+     "ok": true,
+     "saw": "a click on a place reaches our window, and the game keeps the keyboard: app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game [], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "OPEN QUESTION 1b",
+     "ok": true,
+     "saw": "our window comes to the front after such a click: [\"rig over [3]\", \"rig hover 3 true\", \"rig click 3\", \"rig pressed 3 at 200,550\", \"the overlay (0x12d0a0e) is made active while shut: in front is the overlay (0x12d0a0e), the overlay is shut\", \"rig let go outside 1\", \"rig let go outside 2\", \"rig let go 3\", \"click on a place: in front is the overlay (0x12d0a0e), the overlay is shut\"], in front Zed::Window 0x12d0a0e of process 21980"
+    },
+    {
+     "name": "typing lands in the box, and Enter gives the keyboard back",
+     "ok": true,
+     "saw": "[\"rig typed a\", \"rig hover 3 false\", \"rig typed b\", \"rig typed enter\"]"
+    },
+    {
+     "name": "the game got none of it, and the overlay didn't open",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "no key stuck after a box",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "OPEN QUESTION 2",
+     "ok": true,
+     "saw": "with our window hung, clicks off every place reach the game, at once and later: at once [\"press\", \"let go\"], a second later [\"press\", \"let go\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "after the hang the place works again and is drawn",
+     "ok": true,
+     "saw": "[\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"]"
+    },
+    {
+     "name": "a click beside the places is the game's",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 18.7
+  },
+  {
+   "id": "dock-mouse",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Hover, pointer, right click, wheel and drags on those places.",
+    "not": "The real icons and cards aren't tried."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the mouse on a place is seen there, with the hand as its pointer",
+     "ok": true,
+     "saw": "[\"rig over [1]\", \"rig hover 1 true\"], hand true"
+    },
+    {
+     "name": "a click lands where the mouse is",
+     "ok": true,
+     "saw": "[\"rig click 1\", \"rig pressed 1 at 241,273\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"]"
+    },
+    {
+     "name": "so do a right click and the wheel, up and down",
+     "ok": true,
+     "saw": "app [\"rig right 1 at 241,273\", \"rig wheel 1 up at 241,273\", \"rig wheel 1 down at 241,273\"], game [], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "the mouse gone from the place is seen too",
+     "ok": true,
+     "saw": "[\"rig over []\", \"rig hover 1 false\"]"
+    },
+    {
+     "name": "a drag from a place ends outside it for us, and the game gets nothing of it",
+     "ok": true,
+     "saw": "app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig over []\", \"rig hover 1 false\", \"rig let go outside 1\", \"rig let go outside 2\", \"rig let go outside 3\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game [], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "the next click there is the game's again",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    },
+    {
+     "name": "the wheel beside the places isn't ours",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "a place dragged across the screen goes along to the end",
+     "ok": true,
+     "saw": "app [\"rig did moves: open=false active=false pinned=false hidden=false\", \"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig over []\", \"rig hover 1 false\", \"rig over [1]\", \"rig hover 1 true\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig dragged to 1000,550\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game [], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "and takes clicks where it is now",
+     "ok": true,
+     "saw": "app [\"rig click 1\", \"rig pressed 1 at 1110,610\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig dragged to 1000,550\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game []"
+    },
+    {
+     "name": "a place that starts taking clicks under a still mouse has the next one",
+     "ok": true,
+     "saw": "app [\"rig over [2]\", \"rig did takes on: open=false active=false pinned=false hidden=false\", \"rig hover 2 true\", \"rig click 2\", \"rig pressed 2 at 200,400\", \"rig let go outside 1\", \"rig let go outside 3\", \"rig let go 2\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game [], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "the place gone in the middle of a press leaves nothing behind",
+     "ok": true,
+     "saw": "[\"press\", \"let go\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 6.1
+  },
+  {
+   "id": "dock-lines",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "A click there that types a chat line, also with no program in front."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on a place that types a line",
+     "ok": true,
+     "saw": "once, with the game in front all along: app [\"rig did says /invite Someone: open=false active=false pinned=false hidden=false\", \"rig over [1]\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig line 1 asked\", \"rig line 1 sent\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\"], game [\"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/invite Someone]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "no key stuck after a line asked for by a click",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "F5 brings the game back and types its line once: app [\"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"hotkey F5\"], game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "no key stuck after F5 with nobody in front",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "a click on a place brings the game back and types its line once: app [\"rig over [1]\", \"rig hover 1 true\", \"rig click 1\", \"rig pressed 1 at 200,250\", \"rig line 2 asked\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"rig let go outside 2\", \"rig let go outside 3\", \"rig let go 1\", \"click on a place: in front is the game (0x107001e), the overlay is shut\", \"rig line 2 sent\"], game [\"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/invite Someone]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "no key stuck after a click on a place with nobody in front",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "a line with no key or click behind it is dropped and told, and not typed later: app [\"rig did chat hello: open=false active=false pinned=false hidden=false\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned false\", \"dropped a chat command: the game didn't take the keyboard\", \"rig dropped hello\", \"rig why away\", \"note: Not sent: \\\"hello\\\". The game wasn't in front, try again.\", \"window kept up by: rig, dock\", \"dock over the game: a note\"], game [\"press\", \"let go\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "nobody in front",
+     "ok": true,
+     "saw": "F5 still works after such a line, and types only its own: app [\"rig did chat hello: open=false active=false pinned=false hidden=false\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned false\", \"dropped a chat command: the game didn't take the keyboard\", \"rig dropped hello\", \"rig why away\", \"window kept up by: rig\", \"dock over the game: put away\", \"note: Not sent: \\\"hello\\\". The game wasn't in front, try again.\", \"window kept up by: rig, dock\", \"dock over the game: a note\", \"nobody had the front, so the game was asked back: SetForegroundWindow returned true\", \"hotkey F5\"], game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "no key stuck after F5 after a refused line",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "another program in front",
+     "ok": true,
+     "saw": "a line doesn't pull the game over it: app [\"rig focus game=false overlay=false\", \"rig did chat hello: open=false active=false pinned=false hidden=false\", \"dropped a chat command: the game doesn't have the keyboard\", \"rig dropped hello\", \"rig why away\"], game [], in front WokeActsOther 0x3d03dc of process 13500"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 24
+  },
+  {
+   "id": "alt-see-through",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Holding Alt hides everything of ours, and it comes back; no key stays down."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Alt held alone hides everything and lets it back",
+     "ok": true,
+     "saw": "[\"rig alt true\", \"rig alt false\"]"
+    },
+    {
+     "name": "no key stuck after Alt held alone, the game in front all along",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "Ctrl and Alt together hide nothing",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no key stuck after Ctrl and Alt, the game in front all along",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "Alt let go in another program doesn't leave it hidden",
+     "ok": true,
+     "saw": "[\"rig alt true\", \"rig alt false\", \"rig focus game=false overlay=false\", \"rig focus game=true overlay=false\"]"
+    },
+    {
+     "name": "and that program got the key-up, the game nothing more",
+     "ok": true,
+     "saw": "other [\"-Alt\"], game [\"+Alt\"]"
+    },
+    {
+     "name": "no key stuck after Alt let go elsewhere and pressed once more in the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 4.3
+  },
+  {
+   "id": "game-typing",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "F5 and a page's stash search type once, with the clipboard put back, and never into another program.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "F5 types /hideout once",
+     "ok": true,
+     "saw": "Enter Ctrl V paste[/hideout] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the clipboard is put back",
+     "ok": true,
+     "saw": "MINE"
+    },
+    {
+     "name": "no key stuck after F5",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a picture is put back too",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "F5 held for a second types one line",
+     "ok": true,
+     "saw": "1"
+    },
+    {
+     "name": "F5 twice within a quarter of a second types one line",
+     "ok": true,
+     "saw": "1"
+    },
+    {
+     "name": "a page's stash search with the game in front and Shift held",
+     "ok": true,
+     "saw": "[\"+Shift\", \"-Shift\", \"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "no key stuck after a stash search",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a page's stash search with the overlay open and Shift held",
+     "ok": true,
+     "saw": "[\"-Shift\", \"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "no key stuck after a stash search",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "another program in front",
+     "ok": true,
+     "saw": "nothing is typed anywhere, and the page is told: game [], other [\"+F5\", \"-F5\"], app [\"rig focus game=false overlay=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"dropped a stash search: the game doesn't have the keyboard\", \"rig dropped life\", \"rig why away\", \"rig did chat hello: open=false active=false pinned=false hidden=false\", \"dropped a chat command: the game doesn't have the keyboard\", \"rig dropped hello\", \"rig why away\", \"memory with no tool open: 209 MB (app 77, page 52, browser 33, graphics 24, network 13, storage 7, crash 3); app: heaps 39 of 41, pieces 16+16+12+10+7, graphics card 72 its own, 72 its own, 72 its own\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 19.7
+  },
+  {
+   "id": "game-lines",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.",
+    "not": "What the real game does with the keys."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a whisper, a stash search and F5 close together all go out, in order",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\", \"paste[life]\", \"paste[/hideout]\"], app [\"rig did chat @Ann hi: open=false active=false pinned=false hidden=false\", \"rig did stash life: open=false active=false pinned=false hidden=false\", \"hotkey F5\"], clipboard MINE"
+    },
+    {
+     "name": "no key stuck after three lines close together",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a double click sends once (chat @Ann hi)",
+     "ok": true,
+     "saw": "[\"paste[@Ann hi]\"]"
+    },
+    {
+     "name": "a double click sends once (stash life)",
+     "ok": true,
+     "saw": "[\"paste[life]\"]"
+    },
+    {
+     "name": "five searches at once",
+     "ok": true,
+     "saw": "the first ones in order, the rest told with one note over the game and never typed: typed [\"paste[a]\", \"paste[b]\", \"paste[c]\"], dropped [\"rig dropped d\", \"rig dropped e\"], later [], notes [\"note: Not sent: the stash search. Too many at once, try again.\", \"note: Not sent: the stash search. Too many at once, try again.\"], on screen: window kept up by: dock; dock over the game: a note"
+    },
+    {
+     "name": "no key stuck after five searches at once",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 15.1
+  },
+  {
+   "id": "item-keys",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "A key for the hovered item copies it once; with no item the clipboard stays.",
+    "not": "That the tool then opens with the item."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Alt + I copies the item once",
+     "ok": true,
+     "saw": "[\"+Alt\", \"-I\", \"-I\", \"-Alt\", \"+Ctrl\", \"+C\", \"-C\", \"-Ctrl\"]"
+    },
+    {
+     "name": "no key stuck after an item key with Alt held",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "no item under the mouse",
+     "ok": true,
+     "saw": "the clipboard is as it was: \"MINE\", [\"hotkey Alt + I\", \"no item text for item-check\", \"check: copied 0.0 ms, built 0.0 ms\", \"steps: window shown 0.4, frame 2.1, render 2.2, painted 4.0, frame 37.6, render 37.6, painted 37.7, frame 71.2, render 71.2, painted 71.3, frame 104.1, frame 137.7, frame 171.1, frame 204.7, frame 237.8, frame 271.2\"]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 6.3
+  },
+  {
+   "id": "refused-front",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.",
+    "not": "Windows' own refusal: the app is told to act as if."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "refused the front, the overlay is open over the game, which keeps the keyboard",
+     "ok": true,
+     "saw": "open: true, in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "F5 works there",
+     "ok": true,
+     "saw": "its line reaches the game once, and the overlay shuts: open: false, game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after F5 with a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "so does a page's stash search",
+     "ok": true,
+     "saw": "open: false, game [\"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "its key shuts it, and the next press gets the front",
+     "ok": true,
+     "saw": "shut: true, in front Zed::Window 0x12d0a0e of process 21980"
+    },
+    {
+     "name": "then to another program",
+     "ok": true,
+     "saw": "the overlay is gone and the hotkeys are that program's: shows: false, game [], other [\"+F5\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 12.1
+  },
+  {
+   "id": "other-program",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Nothing opens or stays over another program, also when the player leaves during a copy; \"Log keys\" hears its keys only while on; a second window of the game takes over."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "off to another program during a copy",
+     "ok": true,
+     "saw": "nothing opens over it: in front WokeActsOther 0x3d03dc of process 13500, app [\"hotkey Alt + I\", \"rig focus game=false overlay=false\", \"the item for item-check is dropped: another program is in front\"]"
+    },
+    {
+     "name": "nor does the overlay, asked for late",
+     "ok": true,
+     "saw": "in front WokeActsOther 0x3d03dc of process 13500"
+    },
+    {
+     "name": "\"Log keys\" hears another program's keys only while it's on",
+     "ok": true,
+     "saw": "on [\"rig elsewhere key A down\", \"rig elsewhere key A up\"], off []"
+    },
+    {
+     "name": "a price check left open is gone after a trip to another program",
+     "ok": true,
+     "saw": "it was up: true, gone there: true, window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "no key stuck after a price check",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a second window of the game",
+     "ok": true,
+     "saw": "the hotkeys go with the player: game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0xce08a6 of process 13500"
+    },
+    {
+     "name": "and back to the first one once that is closed",
+     "ok": true,
+     "saw": "game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x107001e of process 13500"
+    },
+    {
+     "name": "no key stuck after two windows of the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 11.9
+  },
+  {
+   "id": "hide-and-back",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Hide all, its note, and the mouse's Back beside everything.",
+    "not": "Back beside the small poe.ninja card."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "nothing of ours is on screen once the last note is gone",
+     "ok": true,
+     "saw": "after 0 ms, window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "hide all keeps its note on screen in the game",
+     "ok": true,
+     "saw": "[\"panels hidden\", \"window kept up by: hide all\", \"rig did hide: open=false active=false pinned=false hidden=true\"]"
+    },
+    {
+     "name": "and nothing once it's pressed again",
+     "ok": true,
+     "saw": "[\"panels shown again\", \"window kept up by: nothing\", \"rig did hide: open=false active=false pinned=false hidden=false\"], window kept up by: nothing; dock over the game: put away"
+    },
+    {
+     "name": "the mouse's Back beside everything goes back to the game",
+     "ok": true,
+     "saw": "game in front true"
+    },
+    {
+     "name": "no crash",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-9.txt",
+   "seconds": 2.8
+  },
+  {
+   "id": "toolkit-no-files",
+   "game": 2,
+   "area": "no-files",
+   "proves": {
+    "shows": "With the game's log and settings file missing, the Toolkit icon shows.",
+    "not": "That it looks right: something is drawn where the icons go. See toolkit-*.png in files/no-files-...."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "game files missing",
+     "ok": true,
+     "saw": "nothing of ours is on screen at first: window kept up by: nothing; "
+    },
+    {
+     "name": "game files missing",
+     "ok": true,
+     "saw": "the dock names the Toolkit icon: after 22 s more, window kept up by: dock; dock over the game: toolkit"
+    },
+    {
+     "name": "game files missing",
+     "ok": true,
+     "saw": "the window is up and something is drawn where the icons go (toolkit-after): window up: true, 2606 pixels changed, within Some((1271, 1316, 1324, 1374)), window kept up by: dock; dock over the game: toolkit"
+    },
+    {
+     "name": "game files missing",
+     "ok": true,
+     "saw": "the window is up and something is drawn where the icons go (toolkit-later): window up: true, 2606 pixels changed, within Some((1271, 1316, 1324, 1374)), window kept up by: dock; dock over the game: toolkit"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/no-files-poe2-10.txt",
+   "seconds": 55.2,
+   "fresh": "something of ours still shows: window kept up by: dock; dock over the game: toolkit"
+  },
+  {
+   "id": "overlay-keys",
+   "game": 2,
+   "area": "keys",
+   "proves": {
+    "shows": "Shift + Space, Escape, All tools, the Regex library opened, typed in and closed, a click beside everything, and that the game gets none of those keys.",
+    "not": "What F5, Ctrl + wheel, Ctrl + D and Alt + [ or ] gave the game is only written to the log. All tools is clicked at a fixed place, scaled from the laptop's screen."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Shift + Space opens the overlay ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and shuts it ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape shuts All tools, not the overlay ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape again goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click beside everything goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the Regex library opens ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click beside it goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and it is out of sight ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Shift + Space brings it back ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its box takes typing ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape in it goes back to the game ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its × closes it ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of those keys ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape after the check",
+     "ok": true,
+     "saw": "the game is in front "
+    },
+    {
+     "name": "Alt + ] keeps the game in front ",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Alt + [ keeps the game in front ",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/keys-poe2-11.txt",
+   "seconds": 31.2,
+   "fresh": "it ran to its end"
+  },
+  {
+   "id": "site-over",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "A site inside a tool: dragged away it leaves nothing where it was, and a window, a menu and a tooltip lie over it.",
+    "not": "The site is a page of this PC. A trail in the middle of a drag isn't looked for, only what is left at the end."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the site shows in its window",
+     "ok": true,
+     "saw": "99 % of its place, at [221,111,1505,1081]"
+    },
+    {
+     "name": "it moved, with its window",
+     "ok": true,
+     "saw": "[221,111,1505,1081] to [629,255,1505,1081]"
+    },
+    {
+     "name": "nothing is left where it was",
+     "ok": true,
+     "saw": "0 of 392909 pixels are other than before it was there"
+    },
+    {
+     "name": "another window lies over the site",
+     "ok": true,
+     "saw": "0 % of [688,314,475,418] is still the site"
+    },
+    {
+     "name": "the window's menu opens on a right click",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu lies over the site",
+     "ok": true,
+     "saw": "1 % of [705,255,270,129] is still the site"
+    },
+    {
+     "name": "a tooltip comes on the title bar",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the tooltip lies over the site",
+     "ok": true,
+     "saw": "0 % of [1938,258,90,60] is still the site"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 19.5
+  },
+  {
+   "id": "all-tools-over-tools",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "All tools opened by its icon lies over a site in a tool that had the keyboard, takes typing, and opens what was typed.",
+    "not": "Its icon is clicked at a fixed place of a new player's bar."
+   },
+   "result": "UNPROVEN",
+   "why": "this build doesn't say where All tools is, so whether it lay over the site is only in the picture",
+   "checks": [
+    {
+     "name": "the site had the click",
+     "ok": true,
+     "saw": "[\"up\",\"click\"]"
+    },
+    {
+     "name": "what was typed opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "none of it went to the site",
+     "ok": true,
+     "saw": "[]"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 9.1
+  },
+  {
+   "id": "undo-with-nothing-open",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "A saved search is removed and its window, the last one, shut: Undo on the note brings it back, with the overlay open.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "one is gone",
+     "ok": true,
+     "saw": "3, then 2"
+    },
+    {
+     "name": "the overlay is still open",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "3, now 3"
+    },
+    {
+     "name": "the note goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 3.2
+  },
+  {
+   "id": "notes-over-the-game",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the overlay shuts",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is back",
+     "ok": true,
+     "saw": "3, now 3"
+    },
+    {
+     "name": "the game got nothing, and stays in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 3
+  },
+  {
+   "id": "hotkey-with-alt",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "A field that waits for a hotkey takes Alt + J, and Escape only ends the waiting.",
+    "not": "The key itself isn't pressed in the game after that."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it waits for a key",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Alt + J is in it",
+     "ok": true,
+     "saw": "AltJ"
+    },
+    {
+     "name": "Escape leaves the key as it was, and the window open",
+     "ok": true,
+     "saw": "AltJ"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 4
+  },
+  {
+   "id": "f5-and-zoom-in-tools",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "With the keyboard in a tool, F5, Ctrl + R, Ctrl + F and zoom do nothing; copy, paste and a row's right click work.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "F5 does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+R does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+Plus does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl+Minus does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707], abc"
+    },
+    {
+     "name": "Ctrl + wheel does nothing",
+     "ok": true,
+     "saw": "[true,1.5,1707], now [true,1.5,1707]"
+    },
+    {
+     "name": "Ctrl + F opens no bar of the browser",
+     "ok": true,
+     "saw": "0 pixels changed"
+    },
+    {
+     "name": "copy and paste work",
+     "ok": true,
+     "saw": "abcabc"
+    },
+    {
+     "name": "a right click opens the row's menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 8.6
+  },
+  {
+   "id": "site-keys",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site's own, as in today's app.",
+    "not": "The site is a page of this PC, not one of the internet's."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the site has the keyboard before Escape",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Escape on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Ctrl+W",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Ctrl+W on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Shift+Space",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Shift+Space on a site goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the site has the keyboard before Ctrl+Space",
+     "ok": true,
+     "saw": "[\"key KeyA\"]"
+    },
+    {
+     "name": "Ctrl+Space goes to the site",
+     "ok": true,
+     "saw": "[\"key KeyA\",\"key Ctrl+Space\",\"key Ctrl+ControlLeft\"]"
+    },
+    {
+     "name": "and opens nothing: no search, no All tools, and the overlay stays",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 8.3
+  },
+  {
+   "id": "price-alert",
+   "game": 2,
+   "area": "windows",
+   "proves": {
+    "shows": "A price alert of the page reaches the app.",
+    "not": ""
+   },
+   "result": "UNPROVEN",
+   "why": "a test start has no icon by the clock, so Windows shows nothing: the notification itself is by hand, and so is a price that crosses its limit",
+   "checks": [
+    {
+     "name": "the app hears of it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/windows-poe2-12.txt",
+   "seconds": 0.5
+  },
+  {
+   "id": "tool-sounds",
+   "game": 2,
+   "area": "sounds",
+   "proves": {
+    "shows": "A sound of a tool is heard before anything was clicked; a site is silent until it is clicked, and heard after.",
+    "not": "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "50 of 1000"
+    },
+    {
+     "name": "the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "and after a click it is heard",
+     "ok": true,
+     "saw": "50 of 1000"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/sounds-poe2-13.txt",
+   "seconds": 14.4
+  },
+  {
+   "id": "game-closes",
+   "game": 2,
+   "area": "game-goes",
+   "proves": {
+    "shows": "The game closes with a tool open: the app stays, and the same game again has the tool with what was in it.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "nothing of the page shows without a game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the app runs on",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the app finds the game again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay opens over it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the tool opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the same page, with what was typed in it",
+     "ok": true,
+     "saw": "flec"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-goes-poe2-14.txt",
+   "seconds": 12.6
+  },
+  {
+   "id": "game-switch",
+   "game": 2,
+   "area": "game-goes",
+   "proves": {
+    "shows": "The game closes and the other one starts: the tools are the other game's.",
+    "not": "Back to the first game."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the app finds PoE 1",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is ready for it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "stacked decks, only in PoE 1, opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-goes-poe2-14.txt",
+   "seconds": 12.1
+  },
+  {
+   "id": "runes-marks",
+   "game": 2,
+   "area": "reads",
+   "proves": {
+    "shows": "Expedition Solver on saved screenshots: combinations, rumours, the map and the island panel.",
+    "not": "That each mark is in the right place with the right words: the pictures of it are in files/reads-..., for a person to look at."
+   },
+   "result": "FAIL",
+   "why": "combos-1080p: read again, the marks stay the same (and 5 more)",
+   "checks": [
+    {
+     "name": "combos-1080p: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":83,\"changed\":2318,\"blink\":16.9,\"moved\":1019,\"cleared\":false}"
+    },
+    {
+     "name": "combos-1080p: read again, the marks stay the same",
+     "ok": false,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":83,\"changed\":2318,\"blink\":16.9,\"moved\":1019,\"cleared\":false}"
+    },
+    {
+     "name": "combos-1080p: they go",
+     "ok": false,
+     "saw": "{\"read\":\"combos-1080p\",\"pass\":0,\"marks\":83,\"changed\":2318,\"blink\":16.9,\"moved\":1019,\"cleared\":false}"
+    },
+    {
+     "name": "combos-1440p: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":75.1,\"changed\":3272,\"blink\":0,\"moved\":164,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p: read again, the marks stay the same",
+     "ok": false,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":75.1,\"changed\":3272,\"blink\":0,\"moved\":164,\"cleared\":true}"
+    },
+    {
+     "name": "combos-1440p: they go",
+     "ok": true,
+     "saw": "{\"read\":\"combos-1440p\",\"pass\":0,\"marks\":75.1,\"changed\":3272,\"blink\":0,\"moved\":164,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":81.8,\"changed\":16927,\"blink\":0,\"moved\":85,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: read again, the marks stay the same",
+     "ok": false,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":81.8,\"changed\":16927,\"blink\":0,\"moved\":85,\"cleared\":true}"
+    },
+    {
+     "name": "rumours: they go",
+     "ok": true,
+     "saw": "{\"read\":\"rumours\",\"pass\":0,\"marks\":81.8,\"changed\":16927,\"blink\":0,\"moved\":85,\"cleared\":true}"
+    },
+    {
+     "name": "map: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":79,\"changed\":3920,\"blink\":0,\"moved\":91,\"cleared\":true}"
+    },
+    {
+     "name": "map: read again, the marks stay the same",
+     "ok": false,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":79,\"changed\":3920,\"blink\":0,\"moved\":91,\"cleared\":true}"
+    },
+    {
+     "name": "map: they go",
+     "ok": true,
+     "saw": "{\"read\":\"map\",\"pass\":0,\"marks\":79,\"changed\":3920,\"blink\":0,\"moved\":91,\"cleared\":true}"
+    },
+    {
+     "name": "island: marks show",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":118.2,\"changed\":7017,\"blink\":0,\"moved\":147,\"cleared\":true}"
+    },
+    {
+     "name": "island: read again, the marks stay the same",
+     "ok": false,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":118.2,\"changed\":7017,\"blink\":0,\"moved\":147,\"cleared\":true}"
+    },
+    {
+     "name": "island: they go",
+     "ok": true,
+     "saw": "{\"read\":\"island\",\"pass\":0,\"marks\":118.2,\"changed\":7017,\"blink\":0,\"moved\":147,\"cleared\":true}"
+    }
+   ],
+   "pictures": [
+    "pictures\\runes-marks-poe2-1.png",
+    "pictures\\runes-marks-poe2-2.png",
+    "pictures\\runes-marks-poe2-3.png"
+   ],
+   "noPicture": [
+    "runes-marks-poe2-3.png: the stand-in moved while the picture was taken"
+   ],
+   "log": "logs/reads-poe2-15.txt",
+   "lines": [
+    "  45.36    app: hotkey Alt + Q",
+    "  45.42    app: window kept up by: marks, dock",
+    "  46.23    app: tools: none open, the browser window rests",
+    "  46.23    app: hotkeys taken: Alt + G",
+    "  46.43    app: hotkey Ctrl + Alt + Q",
+    "  46.44    app: hotkeys taken: Alt + G",
+    "  47.74    app: hotkey Ctrl + Alt + Q",
+    "  47.74    app: window kept up by: dock",
+    "  47.77  {\"read\":\"map\",\"pass\":0,\"marks\":79,\"changed\":3920,\"blink\":0,\"moved\":91,\"cleared\":true}",
+    "  47.87    app: dock where {\"areas\":[[\"icon toolkit\",[1222,1325,43,43]],[\"icon whats-new\",[1273,1325,43,43]],[\"icon runeshape-scan\",[1324,1325,43,43]]],\"words\":[]}",
+    "  48.49    app: hotkeys taken: Alt + G",
+    "  48.88    app: hotkey Alt + Q",
+    "  48.98    app: window kept up by: marks, dock",
+    "  49.80    app: tools: none open, the browser window rests",
+    "  49.80    app: hotkeys taken: Alt + G",
+    "  50.00    app: hotkey Ctrl + Alt + Q",
+    "  50.00    app: hotkeys taken: Alt + G",
+    "  51.35    app: hotkey Ctrl + Alt + Q",
+    "  51.36    app: window kept up by: dock",
+    "  51.40  {\"read\":\"island\",\"pass\":0,\"marks\":118.2,\"changed\":7017,\"blink\":0,\"moved\":147,\"cleared\":true}"
+   ],
+   "seconds": 51.9
+  },
+  {
+   "id": "price-check-window",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-window",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-window/corners",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-window/corners",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-size",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-size",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "league-choice",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "league-choice",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "league-list",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "league-list",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "private-league",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "private-league",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-settings",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-settings",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-switches",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "price-check-switches",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "listing-texts",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "listing-texts",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-allowance",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-allowance",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/over-game",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/over-game",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/keyword",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/keyword",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/toolbar",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "kept-tooltips/toolbar",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name/extras",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name/gem-level",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name/you-have",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tooltips-by-name/you-have",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "small-price-check-bits",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "small-price-check-bits",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-site-down",
+   "game": 1,
+   "why": "it waits for: a stand-in answer that never comes: `net/src/saved.rs` only knows 200 and 404",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-site-down",
+   "game": 2,
+   "why": "it waits for: a stand-in answer that never comes: `net/src/saved.rs` only knows 200 and 404",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "search-errors",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "search-errors",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "24-h-prices",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "24-h-prices",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-listed-price",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-listed-price",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "magic-item-bases",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "magic-item-bases",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "unidentified-chip",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "unidentified-chip",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "uniques-by-name",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "uniques-by-name",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "craft-button",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "craft-button",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "number-tiles",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "number-tiles",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "gem-tooltips",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "gem-tooltips",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "disenchant-verdict",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-step-on-uniques",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-chip-menu",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-chip-menu",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "poe-ninja-card",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "poe-ninja-card",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "map-and-item-strips",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "map-and-item-strips",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "jewel-and-ring-pickers",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "jewel-and-ring-pickers",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "cluster-jewels",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "mageblood",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "mod-tiers",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "mod-tiers",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "save-search",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "save-search",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "unidentified-uniques",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "unidentified-uniques",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "travel-and-whispers/whisper",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "travel-and-whispers/whisper",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-window",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-window",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys/undo-anywhere",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys/undo-anywhere",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys/undo-not-taken",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-editor-keys/undo-not-taken",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "alt-f-card",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "alt-f-card",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-in-ctrl-space",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-in-ctrl-space",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-build-in-the-filter",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-build-in-the-filter",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-build-in-the-filter/tests",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "your-build-in-the-filter/tests",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "small-filter-bits",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "small-filter-bits",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-notices",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-notices",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-price-refresh",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-price-refresh",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "old-price-warning",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "old-price-warning",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "auto-strictness",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "auto-strictness",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "area-level",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "area-level",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "settings-file",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "settings-file",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "look-settings",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "look-settings",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "picking-a-new-hotkey",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "picking-a-new-hotkey",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "game-choice",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "game-choice",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "app-log",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "app-log",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "performance-page",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "performance-page",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "other-tool-windows",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "other-tool-windows",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "regex-and-search-tools",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "regex-and-search-tools",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "poe-1-tool-windows",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "stacked-decks",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-data",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-data",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "path-of-building-files",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "path-of-building-files",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "sites-in-tools",
+   "game": 1,
+   "why": "it waits for: Opens real public sites, not signed in",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "sites-in-tools",
+   "game": 2,
+   "why": "it waits for: Opens real public sites, not signed in",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 1,
+   "why": "it waits for: not built",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "app-in-a-browser-tab",
+   "game": 2,
+   "why": "it waits for: not built",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "work-with-no-tool-open",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "work-with-no-tool-open",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "game-log",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "game-log",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "sessions",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "sessions",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trades",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trades",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "market",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "market",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "shared-trade-limit",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "shared-trade-limit",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "start-with-windows",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "start-with-windows",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "installer",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "installer",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "updates",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "updates",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "previous-version",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "previous-version",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "screenshots",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "screenshots",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "ctrl-w",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "ctrl-w",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tips-and-tours",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tips-and-tours",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "hotkeys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "hotkeys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "hovered-item-keys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "hovered-item-keys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-keys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "trade-keys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "chat-lines",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "chat-lines",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "taken-key-warning",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "taken-key-warning",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys/scan-key",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys/expedition-key",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys/odd-keys",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "tool-hotkeys/odd-keys",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "overlay-on-the-game/refused",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "overlay-on-the-game/refused",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "mouse-back",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "mouse-back",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "overlay-on-the-game",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "overlay-on-the-game",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-layout",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-layout",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-while-playing",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-while-playing",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "pins",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "pins",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-cards",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-cards",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "what-s-new",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "what-s-new",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "first-run-help",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "first-run-help",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "all-tools-search",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "all-tools-search/help",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-size-and-theme",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "dock-size-and-theme",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "wickerman-icon",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-dock-icon",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "filter-dock-icon",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "cut-off-names-on-the-toolbar",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "cut-off-names-on-the-toolbar",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "essence-scan",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "expedition-solver",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "map-mods-off-the-screen",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "build-on-the-tree",
+   "game": 1,
+   "why": "it waits for: a PoE 2 tree screenshot in testing/fixtures/screens",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "build-on-the-tree",
+   "game": 2,
+   "why": "it waits for: a PoE 2 tree screenshot in testing/fixtures/screens",
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "atlas-tree",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "scan-tooltips",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "quick-rescans",
+   "game": 1,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  },
+  {
+   "id": "quick-rescans",
+   "game": 2,
+   "why": null,
+   "result": "NOT WRITTEN",
+   "checks": []
+  }
+ ]
+}
