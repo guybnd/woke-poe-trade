@@ -108,10 +108,12 @@ What was built later was played again where it reaches. The rest was not.
 | --- | --- | --- |
 | The joined build e3cf9f38f, with the alert mend and the two marks above (a971f38f1) | Page tests of the campaign, levelling, item info, dock cards, native windows, first start and PoE 2 tools, on both sides | today 76 pass; native 76 pass, 1 failed: the Run timer, next row |
 | | Page code, main program, script tests, all Rust parts, Windows type check | all pass, Rust 1080 |
-| native-opens-itself:76, once the heading has its mark | On today's side, both games, 12 times each | OPENSRESULT |
+| native-opens-itself:76, once the heading has its mark | On today's side, both games, 12 times each | 24 of 24 |
 | native-dock-cards, once mended | Both sides | passes |
-| Run timer: from All tools it showed nothing beside the campaign icon. The first mend let its splits come up by themselves as the campaign began, in the native app | campaign, campaign-run-access and native-dock-cards, on both sides, with the app's own click | RTRESULT |
-| Alerts around a new load of the page | See below | ALERTRESULT |
+| Run timer: from All tools it showed nothing beside the campaign icon. The first mend let its splits come up by themselves as the campaign began, in the native app | campaign, campaign-run-access and native-dock-cards, on both sides, with the app's own click | passes: from All tools and from the rail, 18 of 18 in today's app; with the app's own click in both games |
+| The joined build b52ab5e8a with all of this | Page tests of the campaign, dock cards, toolkit, alerts, trades, stacked decks, native sites, windows beside the game and every tool opened, in the native app | 114 pass, 6 skipped |
+| | Page code, script tests, all Rust parts, Windows type check, our script parts | 10771, 236 and 1090 pass, the type check is clean, all 18 parts pass |
+| Alerts around a new load of the page | See below | passes on both sides |
 
 ### Alerts around a new load of the page
 
@@ -128,8 +130,20 @@ the page ends to 2 s after (3 s after a crash), have to be heard once each:
   taken away at once. `testing/e2e/page-crash.mjs` shows apart from that, with a real
   crash, that what the page wrote just before is still there.
 
+| Case | Whisper PoE 1 | Whisper PoE 2 | Big card |
+| --- | --- | --- | --- |
+| Loads again | 36 of 36 | 36 of 36 | 36 of 36 |
+| Loads again, and once more | 36 of 36 | 36 of 36 | 36 of 36 |
+| Loads again, sound starts late | 36 of 36 | 36 of 36 | 36 of 36 |
+| New browser | 36 of 36 | 36 of 36 | 36 of 36 |
+| Crash | 46 of 46 | 46 of 46 | 46 of 46 |
+
+The same on both sides, 570 steps each, on 671b13c54 (the native side on 5f5c684b4, the same app code, but
+for its new browser row).
+
 On the code before (fcf5cf9b8) the same steps lose alerts: 8 (PoE 1) and 10 (PoE 2) of 36
 whispers and 7 of 36 big cards at a new load, 28 of 46 of each at a crash. None is heard twice there.
+The other three cases were not run on that code.
 
 A sound cut off in its first 0.15 s counts as not heard, and is played again.
 In a real crash on a very busy PC one can still be heard twice: the page can't note it in time.
