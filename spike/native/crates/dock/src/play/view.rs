@@ -465,7 +465,7 @@ impl Play {
             .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
             // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
-            .on_mouse_move(cx.listener(move |this, _, _, cx| this.hover(Spot::Icon(id), true, cx)))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
             .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
