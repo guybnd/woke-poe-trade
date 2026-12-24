@@ -203,6 +203,8 @@ impl Play {
         self.with(cx, |c| c.from_page(&icons));
         self.page = icons;
     }
+    /// What is on screen while you play, for the log.
+    pub fn names(&self) -> String { self.core.names() }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
     /// A note of the page's: see `Core::note`.
