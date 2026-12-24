@@ -38,6 +38,7 @@ pub fn save(file: &Path, secret: &str) -> std::io::Result<()> {
 pub fn load(file: &Path) -> Option<String> {
     String::from_utf8(turn(&std::fs::read(file).ok()?, false).ok()?).ok()
 }
+/// Whether they are gone for sure is the caller's to find out.
 pub fn forget(file: &Path) -> std::io::Result<()> {
     // Also one that a save cut short left behind.
     let gone = |file: &Path| match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) };

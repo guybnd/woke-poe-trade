@@ -324,6 +324,7 @@ impl Reader {
         }
         match how {
             SignIn::As(name) => {
+                self.stash.know(self, &name);
                 self.set_signed_in(true);
                 // Before the reader says so: the windows ask for your sales on that.
                 self.sales.signed_in();
@@ -343,6 +344,7 @@ impl Reader {
         match now {
             LoginNow::In(name) if self.site.may_ask() && self.stash.account().as_deref() == Some(name) => {}
             LoginNow::In(name) => {
+                self.stash.know(self, name);
                 self.set_signed_in(true);
                 self.sales.signed_in();
                 self.stash.signed_in(self, name);

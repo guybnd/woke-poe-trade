@@ -210,6 +210,11 @@ impl Stash {
         self.set(r, |s| (s.account, s.error) = (None, Some(Fail::new("signed-out", SIGNED_OUT))));
     }
 
+    /// Before anyone is told of a sign-in: a window that asks on that whose
+    /// login it is must not hear that nobody is signed in.
+    pub fn know(&self, r: &Reader, account: &str) {
+        if r.site.live() { self.state.lock().unwrap().account = Some(account.into()) }
+    }
     pub fn signed_in(&self, r: &Reader, account: &str) {
         if !r.site.live() {
             return;
