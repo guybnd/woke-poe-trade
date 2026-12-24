@@ -318,8 +318,6 @@ fn run(titles: Vec<String>) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
                         if !ours { peek_key(vk, down, right) }
-                        // Nobody hears it then, neither the game nor a window of ours.
-                        if !ours && down && vk == VK_ESCAPE.0 && pc.held().is_empty() { game_from_nobody() }
                         if with(|s| s.log_keys) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
                     }
                     DispatchMessageW(&msg);
@@ -464,7 +462,7 @@ fn touched(acts: Vec<Act>) {
             Act::Take | Act::Give => {}
             Act::Over(ids) => emit(Event::MouseOver(ids)),
             Act::Pressed { id, right } => emit(Event::Pressed { id, right }),
-            Act::TakeKeys => force_foreground(hwnd(with(|s| s.overlay))),
+            Act::TakeKeys => { force_foreground(hwnd(with(|s| s.overlay))); }
             Act::GiveKeys => keys_to_game(),
             Act::KeysLost => emit(Event::KeyboardLost),
             Act::Alt(down) => emit(Event::Alt(down)),
@@ -736,6 +734,9 @@ fn on_foreground() {
     });
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
+    // Nobody has it, or not yet: the game was the last, and stays that until a window
+    // has it. Its hotkeys are the way back, see `game_from_nobody`.
+    if fg == 0 && was_game && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
     // The overlay covers the whole game: in front, it would take their clicks.
     if fg == overlay {
         for w in friends { unsafe { let _ = SetWindowPos(hwnd(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
@@ -840,14 +841,17 @@ fn click_through(on: bool) { clicks::now(on) }
 
 // ---- Focus ----
 
-fn force_foreground(target: HWND) {
+/// False: Windows refused.
+fn force_foreground(target: HWND) -> bool {
     unsafe {
         let me = GetCurrentThreadId();
         let fg = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let attach = fg != 0 && fg != me && AttachThreadInput(me, fg, true).as_bool();
-        let _ = SetForegroundWindow(target);
+        let given = SetForegroundWindow(target).as_bool();
         let _ = BringWindowToTop(target);
         if attach { let _ = AttachThreadInput(me, fg, false); }
+        if !given { log(format!("Windows refused to change who is in front: {}", in_front())) }
+        given
     }
 }
 
@@ -867,22 +871,26 @@ fn open_overlay() {
 
 fn focus_game() {
     let (game, open) = with(|s| (s.game, s.open));
-    if !open { return game_from_nobody() }
-    if game == 0 { return }
+    if !open || game == 0 { return }
     with(|s| s.asked_front = Some(Instant::now()));
     click_through(true);
     force_foreground(hwnd(game));
     // The rest follows from Windows saying the game has focus (on_foreground).
 }
 
-/// Windows can leave the front to nobody, with the game's window the last that had
-/// it: no key reaches the game then. Never over another program: that one has the front.
-fn game_from_nobody() {
+/// A click on another program's overlay that refuses the front leaves it to nobody,
+/// with the game the last that had it: no key reaches the game then. Windows gives
+/// it back only after a hotkey of ours or a click on a window of ours (measured with
+/// examples/front.rs). Attaching to the game's thread would work without, but then a
+/// game that hangs holds us too. False: refused. With a window in front nothing is asked
+/// (a box of ours may be giving the keyboard back right now).
+fn game_from_nobody() -> bool {
     let game = with(|s| if s.game_active { s.game } else { 0 });
-    if game == 0 || !unsafe { GetForegroundWindow() }.0.is_null() { return }
-    with(|s| s.asked_front = Some(Instant::now()));
-    force_foreground(hwnd(game));
-    log(format!("nobody had the front, so the game was asked back: {}", in_front()));
+    if game == 0 || !unsafe { GetForegroundWindow() }.0.is_null() { return true }
+    let given = unsafe { SetForegroundWindow(hwnd(game)) }.as_bool();
+    if given { with(|s| s.asked_front = Some(Instant::now())) }
+    log(format!("nobody had the front, so the game was asked back: SetForegroundWindow returned {given}"));
+    given
 }
 
 fn tap(vk: u16) -> [INPUT; 2] { [key(vk, true), key(vk, false)] }
@@ -903,7 +911,7 @@ impl Pc for Windows {
         if fg == 0 && game != 0 && with(|s| s.game_active) && asked.is_none_or(|t| t.elapsed() >= COMING) { return Front::Nobody }
         if game != 0 && (fg == 0 || asked.is_some_and(|t| t.elapsed() < COMING)) { Front::Coming } else { Front::Other }
     }
-    fn game_to_front(&mut self) { focus_game() }
+    fn game_to_front(&mut self) -> bool { if with(|s| s.open) { focus_game(); true } else { game_from_nobody() } }
     fn held(&self) -> Vec<u16> {
         [VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU].into_iter().filter(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0).map(|k| k.0).collect()
     }
