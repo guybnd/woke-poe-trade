@@ -205,6 +205,8 @@ impl Play {
     }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
+    /// A note of the page's: see `Core::note`.
+    pub fn note(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.note(v)) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
         if self.core.active { return }
@@ -552,15 +554,20 @@ impl Play {
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
-    /// What a menu just did, with its Undo, over the icon it was about.
+    /// What a menu or the page just did, with its Undo, over the icon it was about.
     fn toast(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = self.core.toast.as_ref()?;
-        let row = self.row.get();
+        let icon = t.id.and_then(|id| self.icons.borrow().get(&id).copied()).filter(|b| b.size.width > px(0.));
+        let row = icon.unwrap_or(self.row.get());
         let row = if row.size.width > px(0.) { row } else { Bounds::new(point(screen.width / 2., screen.height * 0.92), size(px(0.), px(0.))) };
         let low = row.top() > screen.height / 2.;
-        Some(deferred(div().absolute().left(row.center().x - px(300.)).w(px(600.)).flex().justify_center().map(|d| if low { d.bottom(screen.height - row.top() + px(8.)) } else { d.top(row.bottom() + px(8.)) }).child(
-            div().relative().occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).whitespace_nowrap().child(self.area(Spot::Button(90), true, |_| ())).child(t.text.clone())
-                .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo)))))).with_priority(3).into_any_element())
+        // The whole of it stays on screen beside an icon near the edge.
+        let left = (row.center().x - px(300.)).min(screen.width - px(600.)).max(px(0.));
+        Some(deferred(div().absolute().left(left).w(px(600.)).flex().justify_center().map(|d| if low { d.bottom(screen.height - row.top() + px(8.)) } else { d.top(row.bottom() + px(8.)) }).child(
+            div().relative().flex().items_center().gap(px(12.)).max_w(px(560.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(div().min_w_0().child(t.text.clone()))
+                // Without one it takes no clicks meant for the game.
+                .when(t.undoes(), |d| d.occlude().child(self.area(Spot::Button(90), true, |_| ()))
+                    .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo))))))).with_priority(3).into_any_element())
     }
 }
 
