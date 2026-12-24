@@ -484,7 +484,11 @@ impl Overlay {
     fn load(&mut self, game: Game, window: &mut Window, cx: &mut Context<Self>) {
         let window = Window::window_handle(window);
         self.win = Some(window);
-        if self.game != game { self.forget_filter() }
+        if self.game != game {
+            self.forget_filter();
+            // Its page is the other game's; a kept one starts again below.
+            self.tools.update(cx, |t, _| t.shut());
+        }
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
         self.apply_settings(cx);
@@ -1255,7 +1259,7 @@ pub fn run(args: &[String]) {
         let (word, mut words) = mpsc::unbounded();
         if !test { crate::tray::start(word.clone()) }
         let host = Host::new(word, !test);
-        let first = host.clone();
+        let (first, sight) = (host.clone(), host.clone());
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
@@ -1289,7 +1293,15 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            platform::start(titles, move |e| { let _ = tx.unbounded_send(e); });
+            platform::start(titles, move |e| {
+                // The item's picture is kept before anything is drawn over it.
+                match (&e, sight.sight()) {
+                    (Event::ItemText { text, at, .. }, Some(s)) => s.copied(text, *at),
+                    (Event::ItemFailed { .. }, Some(s)) => s.copy_failed(),
+                    _ => {}
+                }
+                let _ = tx.unbounded_send(e);
+            });
             platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
