@@ -115,6 +115,9 @@ pub enum Said {
     ShowMe { kind: String, spot: String },
     /// Ctrl+Space's loot filter commands: stricter, looser or reload.
     FilterKey(String),
+    /// Ctrl+Space in PoE 2: what the filter does with these items. Told as a
+    /// "loot-filter-takes" event.
+    FilterTakes(Value),
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
@@ -317,6 +320,7 @@ impl Pages {
         if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
+        if let Some(items) = v.get("filterTakes") { return Said::FilterTakes(items.clone()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);

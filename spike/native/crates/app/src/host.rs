@@ -71,6 +71,12 @@ pub enum Word {
     Log(String),
 }
 
+/// To other sites, without the login. A test with saved answers asks no real one.
+fn outside() -> Option<Arc<dyn Transport>> {
+    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
+    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+}
+
 /// The pages that are open.
 #[derive(Default)]
 struct Mouths { tools: Mutex<Option<Mouth>>, setup: Mutex<Option<Mouth>>, tabs: Tabs }
@@ -309,7 +315,7 @@ impl Host {
         crate::faults::playing(poe2);
         let mut now = lock(&self.playing);
         if now.sight.is_some() && now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
-        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let web = client.as_ref().and_then(|_| outside());
         let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
         let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
             if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
@@ -362,7 +368,7 @@ impl Host {
         background.start();
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
-        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let web = client.as_ref().and_then(|_| outside());
         let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
@@ -399,6 +405,8 @@ impl Host {
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
         self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
     }
+    /// What the loot filter does with the items a page asked about.
+    pub fn filter_takes(&self, all: Value) { self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "loot-filter-takes", "data": all }))) }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
     /// The setup window: today's page in a window like any program's. True: a new one.
@@ -469,11 +477,19 @@ impl Host {
 fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
     use woke_net::prices::poe2::DaysStore;
     let kept = paths::kept();
-    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else { return };
+    // The price check keeps PoE 2's days of prices in files of its own.
+    let days = |all: &serde_json::Map<String, Value>| DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else {
+        // Used before it could take everything over: once, what is missing here.
+        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else { return };
+        let leagues = days(&added.days);
+        let left = if added.left.is_empty() { String::new() } else { format!("; couldn't read or write now: {}", added.left.join(", ")) };
+        let _ = tell.unbounded_send(Word::Log(format!("Added from the app you had: {} files, {} entries, {leagues} leagues' daily prices{left}", added.files, added.entries)));
+        return;
+    };
     if over {
-        // The price check keeps PoE 2's days of prices in files of its own.
-        let all = setup.page_storage();
-        DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+        days(&setup.page_storage());
+        woke_setup::catch_up::done(&kept);
     }
     let _ = tell.unbounded_send(Word::Log(said));
 }

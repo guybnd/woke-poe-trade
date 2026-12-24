@@ -24,10 +24,12 @@ function png (w, h, colour) {
 }
 
 const [title, , shots] = process.argv.slice(2)
+// The app's own arguments, for a test that looks.
+if (process.env.FAKE_STARTS) fs.appendFileSync(process.env.FAKE_STARTS, JSON.stringify({ args: process.argv.slice(process.argv.indexOf('--') + 2), title, kept: process.env.WOKE_NATIVE_KEPT, home: process.env.WOKE_TEST_HOME }) + '\n')
 let places = {}, got = []
 const say = line => console.log(`  app: ${line}`)
 const tell = {
-  game: +title.at(-1), how: process.env.FAKE_HOW ?? '', say,
+  game: title.endsWith('2') ? 2 : 1, how: process.env.FAKE_HOW ?? '', say,
   /** The places now: areas, and words with their own. */
   where: (areas, words = {}, of = 'overlay') => { places = areas; say(`${of} where ${JSON.stringify({ areas: Object.entries(areas), words: Object.entries(words) })}`) },
   /** What reaches the game. */
@@ -45,6 +47,6 @@ createInterface({ input: process.stdin }).on('line', line => {
   else if (what === 'got') { told = got.join(' '); got = [] } else if (what === 'shot') { fs.writeFileSync(`${shots}/${rest}.png`, png(640, 360, app.picture?.() ?? [10, 10, 10])); told = '0 0' }
   // The overlay's own key, as every app of ours has it.
   else if (what === 'key' && rest === 'Shift+Space' && !app.overlay) app.front = !app.front
-  else told = app.heard?.(what, rest, at) ?? ''
+  else if (what === 'end') { told = String(app.quits ?? true); if (told === 'true') say('the app quits') } else told = app.heard?.(what, rest, at) ?? ''
   console.log(`did ${what} ${told}`)
 }).on('close', () => process.exit(0))

@@ -1,6 +1,7 @@
 //! Keys over the open overlay: the grip's menu, a pin's see-through button, and
 //! Ctrl + Z for the note over the row.
 use super::*;
+use std::time::Instant;
 
 /// The grip's right-click menu: where, and the line the mouse or the arrow keys are on.
 #[derive(Clone, Copy)]
@@ -34,12 +35,10 @@ impl Play {
         let id = self.core.away().get(i).map(|a| a.0);
         self.with(cx, |c| match id { Some(id) => c.bring_back(id), None => c.world.say(PlayEvent::Settings("Icon row".into())) });
     }
-    /// Ctrl + Z: the Undo of the note over the row. False: none is up.
-    pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
-        let up = self.core.toast.as_ref().is_some_and(|t| t.undoes());
-        if up { self.with(cx, Core::undo) }
-        up
-    }
+    /// When the newest note with an Undo came up.
+    pub fn undo_since(&self) -> Option<Instant> { self.core.undo_since() }
+    /// Ctrl + Z: the Undo of the newest note that has one. False: none is up.
+    pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool { self.with(cx, |c| c.undo(None)) }
 }
 
 #[cfg(test)]
@@ -112,8 +111,8 @@ mod tests {
                 p.with(cx, |c| c.dismiss("stacked-decks", For::Today));
                 assert!(p.undo_note(cx) && p.core.away().is_empty() && !p.undo_note(cx), "{game:?}");
                 // One with nothing to undo stays as it is.
-                p.note(&json!({ "n": 3, "text": "Copied" }), cx);
-                assert!(!p.undo_note(cx) && p.core.toast.is_some());
+                p.page_notes(&json!({ "list": [{ "n": 3, "text": "Copied" }] }), cx);
+                assert!(!p.undo_note(cx) && p.core.notes.shown().count() == 1);
             });
         }
     }

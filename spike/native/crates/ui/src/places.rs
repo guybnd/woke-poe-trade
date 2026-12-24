@@ -12,6 +12,7 @@ thread_local! {
     static TOLD: RefCell<String> = const { RefCell::new(String::new()) };
 }
 pub fn on() { ON.set(true) }
+pub fn is_on() -> bool { ON.get() }
 /// What lies over the game by itself, from the game window's corner: `marks where [[x, y, w, h], ...]`.
 pub fn marks(all: impl IntoIterator<Item = [i32; 4]>) {
     if ON.get() { println!("marks where {}", serde_json::json!(all.into_iter().collect::<Vec<_>>())) }

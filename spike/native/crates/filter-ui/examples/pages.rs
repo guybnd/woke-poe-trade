@@ -203,6 +203,13 @@ const GEAR: &[Shot] = &[
     ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
     ("levelling-more", &[Wheel(600., 500., 900.)]),
 ];
+/// The title bar's own menu, and the bar alone.
+const BAR: &[Shot] = &[
+    ("bar-menu", &[Set(|c| c.presets.chancing.on = false), Go(Tab::Loot, Loot::Chancing), Ui(|e, _, cx| { e.sized = true; cx.notify() }), Right(300., 20.)]),
+    ("bar-small", &[Key("escape"), Ui(|e, _, cx| { e.small = true; cx.notify() }), Hover(5., 400.)]),
+    ("bar-small-menu", &[Right(60., 20.)]),
+    ("bar-back", &[Ui(|e, _, cx| { (e.small, e.sized) = (false, false); cx.notify() }), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
+];
 const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
 const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];
 /// The other pages, each as it opens and then unfolded.
@@ -386,7 +393,7 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card].concat();
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card, BAR].concat();
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);

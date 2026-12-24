@@ -30,8 +30,8 @@ const CONFIG: &str = "apt-data/config.json";
 const PREFS: &str = "apt-data/woke-app.json";
 const OTHER: &[&str] = &["apt-data/woke-new-filters.json", "apt-data/cv-ocr"];
 /// Each game's own; PoE 2's end in "-poe2".
-const PER_GAME: &[&str] = &["woke-market", "woke-sessions", "woke-deck-sessions", "woke-trades", "woke-offer-history", "woke-death-recap", "woke-personal"];
-const SHARED: &[&str] = &["woke-docs", "woke-character"];
+pub(crate) const PER_GAME: &[&str] = &["woke-market", "woke-sessions", "woke-deck-sessions", "woke-trades", "woke-offer-history", "woke-death-recap", "woke-personal"];
+pub(crate) const SHARED: &[&str] = &["woke-docs", "woke-character"];
 
 /// The page's looks and small state, for `Setup::page_script`.
 pub const LOOKS: &str = "apt-data/page-storage.json";
@@ -68,7 +68,7 @@ pub struct Brought {
 }
 
 /// A short time for a program that is writing the file or has it open.
-fn patient<T>(mut f: impl FnMut() -> Result<T, Fail>) -> Result<T, Fail> {
+pub(crate) fn patient<T>(mut f: impl FnMut() -> Result<T, Fail>) -> Result<T, Fail> {
     for ms in [100, 250, 500] {
         match f() {
             Err(e) if !e.missing() => std::thread::sleep(Duration::from_millis(ms)),
@@ -126,13 +126,18 @@ pub fn look(from: &Path) -> Result<Found, String> {
 }
 
 /// Neither folder may be, or lie in, the other.
-fn apart(from: &Path, kept: &Path) -> Result<(), String> {
+pub(crate) fn apart(from: &Path, kept: &Path) -> Result<(), String> {
     let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| Fail::new(e, "realpath", Some(p), None).said);
     let (a, b) = (real(from)?, real(kept)?);
     if a.starts_with(&b) || b.starts_with(&a) {
         return Err("That is this app's own folder. Pick the one today's app uses.".into());
     }
     Ok(())
+}
+
+/// A save of today's app that isn't finished, or a damaged file it set aside.
+pub(crate) fn unfinished_file(name: &str) -> bool {
+    name.ends_with(".tmp") || name.ends_with(".writing") || name.contains(".broken-")
 }
 
 struct Copy<'a> {
@@ -162,8 +167,7 @@ impl Copy<'_> {
             let Ok(list) = std::fs::read_dir(&from) else { return Ok(self.out.left.push(at.into())) };
             for e in list.flatten() {
                 match e.file_name().to_str() {
-                    // A save of today's app that isn't finished, or a damaged file it set aside.
-                    Some(name) if name.ends_with(".tmp") || name.ends_with(".writing") || name.contains(".broken-") => {}
+                    Some(name) if unfinished_file(name) => {}
                     Some(name) => self.take(&format!("{at}/{name}"))?,
                     None => self.out.left.push(format!("{at}/{}", e.file_name().to_string_lossy())),
                 }
@@ -224,6 +228,16 @@ fn filters(copy: &mut Copy, config: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Only the loot filters, into `to/loot/<game>`, from a copy of what they need.
+pub(crate) fn filters_of(from: &Path, to: &Path) -> Result<(), String> {
+    // Settings that can't come over have no filter that can.
+    let Ok(source) = settings_of(from) else { return Ok(()) };
+    let mut copy = Copy { from, to, out: Brought { files: 0, bytes: 0, left: vec![], looks: 0, looks_problem: None, kept_aside: None } };
+    copy.take("woke-docs/loot-filter")?;
+    copy.take("woke-docs/loot-filter-poe2")?;
+    filters(&mut copy, &source.config)
+}
+
 /// Copies today's settings and data from `from` into `kept`.
 pub fn run(from: &Path, kept: &Path) -> Result<Brought, String> {
     let source = settings_of(from)?;
@@ -267,6 +281,11 @@ fn stage(from: &Path, staged: &Path, source: &Source) -> Result<Brought, String>
     let mut prefs = if prefs.is_object() { AppPrefs::of_file(&prefs, &staged.join(CONFIG)).0 } else { AppPrefs::default() };
     // The login stays behind, so nothing may ask the site before a new one.
     prefs.stash_signed_in = false;
+    // A file by hand that keeps the stash reader on. It would also let it ask
+    // the site signed out, so here it is the switch.
+    if from.join("personal.flag").is_file() {
+        (prefs.stash_reader, prefs.stash_reader_chosen) = (true, true);
+    }
     copy.put(PREFS, serde_json::to_string_pretty(&prefs).expect("preferences are JSON").as_bytes())?;
 
     for at in OTHER.iter().chain(SHARED).chain(PER_GAME) {

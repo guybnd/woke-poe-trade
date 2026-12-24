@@ -8,6 +8,8 @@ import { sleep } from './session.mjs'
 export class NotReached extends Error {}
 /** Thrown when nothing more may be played: something runs that must not be disturbed. */
 export class Halt extends NotReached {}
+/** Thrown when this build can't do a start: nothing is wrong with the others. */
+export class Shut extends NotReached {}
 export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
 const CLEAN = /^keys=\[\] clipboard=(untouched|put back)$/
 const key = (id, game) => `${id} poe${game}`
@@ -68,7 +70,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     if (left && !CLEAN.test(left)) run.left.push(`${h}: ${left}`)
     s.save?.(path.join(dir, 'logs', `${h}.txt`))
     s.after?.()
-    run.stopped ??= trouble()
+    run.stopped ??= s.halt ?? trouble()
   }
   ctx.stop = async why => { run.stopped ??= why; await shut(); run.ended = new Date().toISOString(); write() }
 
@@ -93,19 +95,21 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
       if (!session) {
         held = `${own}-${++n}`
         const parts = fresh ? [part] : plan.slice(at).filter(p => p.area === area && p.game === game).map(p => p.part)
-        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, opened: s => { session = s } }, parts)); bad = 0 } catch (e) { bad++; throw e }
+        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, opened: s => { session = s } }, parts)); bad = 0 } catch (e) { if (!(e instanceof Shut)) bad++; throw e }
       }
       first = session.log.length
       let over = false
       // Ends the app and starts it on the same folder: one part, two programs, one log.
-      const again = async more => {
+      const again = async ({ crash = false, ...more } = {}) => {
         const old = session
         if (!old?.redo) throw new Error("this area's app can't be started again on its folder")
+        const quit = crash || !old.quit || await old.quit()
         const left = await old.close()
         if (left && !CLEAN.test(left)) run.left.push(`${held}: ${left}`)
-        run.stopped ??= trouble()
+        run.stopped ??= old.halt ?? trouble()
         const late = () => { if (over || run.stopped) throw new Halt(run.stopped ?? 'its time was over') }
         late()
+        if (!quit) throw new Error("the app was told to quit, and didn't")
         return await old.redo(s => {
           s.log.unshift(...old.log, '## the app is started again')
           // Nobody else would shut one that came after the part's time.
@@ -136,6 +140,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
       else r.result = 'PASS'
     }
     if (finds.end) run.stopped = finds.end
+    if (session?.halt) run.stopped ??= session.halt
     if (session?.refused) {
       [r.result, r.why] = ['REFUSED', `the app stopped itself: ${session.refused}`]
       run.stopped = `a mistake in this script, not in the app: it was started without folders of the test's own for ${key(part.id, game)}.`

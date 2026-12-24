@@ -204,7 +204,8 @@ impl Panel {
         let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
         let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
             let (pick, best) = (r.base.clone(), u.guess.is_best(&r.base.ref_name));
-            div().placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
+            let words = woke_ui::places::word(|| format!("unid {i}: {}{}, {}", r.base.name, if best { ", best match" } else { "" }, r.price.as_deref().unwrap_or("no price")));
+            div().children(words).placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.

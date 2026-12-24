@@ -19,6 +19,7 @@ use gpui::{AnyElement, AnyView, App, Context, FocusHandle, SharedString, Window,
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use woke_loot::compose::{case_pts, case_step};
 use woke_loot::currency::STEP_NAMES;
 use woke_loot::tables::SetRow;
 use woke_loot::weight_settings::{Channel, Look, NEED_MAX, NEED_MIN, TYPE, Weights, Wk, default_mult, from_pts, pts, rung, set_line, set_loud, with_line};
@@ -227,13 +228,14 @@ impl Rares {
     fn case(&self, r: &'static SetRow, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
         let w = &f.cfg.presets.weights;
-        let step = f.currency().items.get(r.name).and_then(|e| e.step).map(i64::from);
+        // Points you typed since decide over it.
+        let step = case_step(w, &f.currency().items, r.name).map(i64::from);
         let pinned = w.case_always.contains(&r.name);
         let hand = step.map(|s| STEP_NAMES[if pinned { s.max(1) } else { s }.clamp(0, 5) as usize]);
         let (sign, ink) = gear::case_sign(r.cat);
         let name = r.name;
         let row = ScoreRow {
-            key: format!("case-{name}").into(), label: name.to_string().into(), short: Some(gear::case_short(name).into()), pts: gear::case_points(r, w, step), sign, ink, art: gear::case_art(r), moved: false, pinnable: true,
+            key: format!("case-{name}").into(), label: name.to_string().into(), short: Some(gear::case_short(name).into()), pts: case_pts(w, r), sign, ink, art: gear::case_art(r), moved: false, pinnable: true,
             pinned, hand, off: w.case_off.contains(name), mark: true, clearable: false, title: Some(match hand { Some(h) => format!("{name}: set by hand: {h}, whatever its points. Off: no rule, the rest decides."), None => format!("{name}: its points on this line set its step. Off: no rule, the rest decides.") }.into()),
         };
         let p = self.p.clone();

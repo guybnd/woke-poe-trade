@@ -75,7 +75,7 @@ impl Dock {
             let price = |v| price(&if g.high() < 1. { rates.unit_price(v) } else { rates.price(v) }, poe2, 1.);
             let ink = match g.kind.as_str() { "DivinationCard" => DIVINATION, k if k.starts_with("Unique") => UNIQUE, k if k.contains("Gem") => GEM, _ => CURRENCY };
             let sub = match &g.prices[..] { [(v, _)] => v.clone().unwrap_or_default(), all => format!("{} prices", all.len()) };
-            div().id(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(tall(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+            div().placed(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(tall(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
                 .child(look.as_ref().map_or_else(|| div().size(px(20.)).flex_none().into_any_element(), |l| woke_ui::widgets::item_picture(&l.icon, 20.)))
                 .child(line(g.name.clone(), look.is_none()).text_color(ink))
                 .child(div().flex_none().text_size(SM).text_color(DIM).whitespace_nowrap().child(sub))
@@ -152,7 +152,7 @@ impl Dock {
         let tag = |t: &'static str| div().flex_none().px(px(4.)).text_size(SM).text_color(DIM).child(t);
         let group = id.clone();
         let hint = hint(e);
-        div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(tall(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+        div().placed(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(tall(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.point_at(&over, cx) }))
             .on_click(cx.listener(move |this, _, _, cx| this.activate(&clicked, cx)))
             .when(!hint.is_empty(), |d| d.tooltip(tip(hint)))
@@ -164,7 +164,7 @@ impl Dock {
             .when(copies > 1, |d| d.child(div().id("copies").tooltip(tip("Several copies of this tool")).flex_none().num(XS).px(px(3.)).border_1().border_color(ca(0xe0675a, 0.45)).rounded(px(2.)).text_color(DOWN).child(format!("×{copies}"))))
             .child(div().flex_1())
             .when(off, |d| d.child(tag("Off"))).when(e.state == State::Dock, |d| d.child(tag("Icon row")))
-            .when_some(tab, |d, id| d.child(div().id("pin").flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).hover(|s| s.bg(PANEL_3).text_color(FG))
+            .when_some(tab, |d, id| d.child(div().placed("pin").flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).hover(|s| s.bg(PANEL_3).text_color(FG))
                 .map(|d| if pinned { d.text_color(ACCENT) } else { d.absolute().right(px(4.)).bg(PANEL_SOLID).text_color(DIM).invisible().group_hover(group, |s| s.visible()) })
                 .tooltip(tip(if pinned { "Unpin from the toolbar" } else { "Pin to the toolbar" })).child(icon('\u{f08d}', XS)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.change(cx, |s| s.toggle_pin(id)) }))))
             .into_any_element()

@@ -1,6 +1,7 @@
 //! Saved answers in place of the internet, for long tests: the trade site is
 //! never asked. `WOKE_SAVED_WEB` is today's `testing/fixtures`, whose `http`
-//! folder has a file for each address.
+//! folder has a file for each address. `WOKE_SAVED_ART`: a file that names one
+//! on this PC for each picture's path.
 use crate::http::{Headers, Request, Response, Transport};
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -70,25 +71,16 @@ impl Saved {
     }
 }
 
-#[cfg(test)]
-#[test]
-fn a_price_list_by_its_type_comes_first() {
-    let dir = std::env::temp_dir().join(format!("woke-saved-{}", std::process::id()));
-    let at = dir.join("http/poe.ninja/poe2/api/economy/exchange/current/overview");
-    std::fs::create_dir_all(&at).unwrap();
-    std::fs::write(at.join("Runes.json"), "2").unwrap();
-    let get = |s: &Saved, t: &str| s.answer(&Request::get("poe.ninja", format!("/poe2/api/economy/exchange/current/overview?league=X&type={t}")));
-    let s = Saved(dir.clone());
-    assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
-    std::fs::write(at.with_extension("json"), "1").unwrap();
-    assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
-    std::fs::remove_dir_all(dir).unwrap();
+fn art(path: &str) -> Option<Vec<u8>> {
+    let named: Value = serde_json::from_slice(&std::fs::read(std::env::var_os("WOKE_SAVED_ART")?).ok()?).ok()?;
+    std::fs::read(named[path].as_str()?).ok()
 }
 
 impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
         // About as long as the site takes.
         std::thread::sleep(std::time::Duration::from_millis(60));
+        if req.host == "web.poecdn.com" && let Some(body) = art(&req.path) { return Ok(Response { status: 200, headers: Headers(vec![("content-type".into(), "image/png".into())]), body }) }
         // What was asked for, for the test that is watching: it never leaves this PC.
         println!("asked: {}{}{}", req.host, req.path, req.body.as_ref().map(|b| format!(" {b}")).unwrap_or_default());
         let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
@@ -108,4 +100,19 @@ impl Transport for Saved {
         let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", &rule), ("x-rate-limit-ip-state", &state)];
         Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body })
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_price_list_by_its_type_comes_first() {
+    let dir = std::env::temp_dir().join(format!("woke-saved-{}", std::process::id()));
+    let at = dir.join("http/poe.ninja/poe2/api/economy/exchange/current/overview");
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join("Runes.json"), "2").unwrap();
+    let get = |s: &Saved, t: &str| s.answer(&Request::get("poe.ninja", format!("/poe2/api/economy/exchange/current/overview?league=X&type={t}")));
+    let s = Saved(dir.clone());
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
+    std::fs::write(at.with_extension("json"), "1").unwrap();
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
+    std::fs::remove_dir_all(dir).unwrap();
 }

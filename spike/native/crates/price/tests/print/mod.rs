@@ -130,6 +130,20 @@ pub fn row(s: &FilterOrGroup) -> Value {
 }
 pub fn rows(stats: &[FilterOrGroup]) -> Value { stats.iter().map(row).collect() }
 
+/// Where the same keys stand in another order. A search's text names it in the
+/// player's own price checks, so its order counts too.
+pub fn order(path: &str, mine: &Value, today: &Value, out: &mut Vec<(String, String)>) {
+    match (mine, today) {
+        (Value::Object(a), Value::Object(b)) => {
+            let (x, y): (Vec<_>, Vec<_>) = (a.keys().collect(), b.keys().collect());
+            if x != y { out.push((format!("{path} order"), format!("mine  {x:?}\n      today {y:?}"))) }
+            for (k, v) in a { order(&format!("{path}.{k}"), v, b.get(k).unwrap_or(&Value::Null), out) }
+        }
+        (Value::Array(a), Value::Array(b)) => for (a, b) in a.iter().zip(b) { order(&format!("{path}[]"), a, b, out) },
+        _ => {}
+    }
+}
+
 /// Each place the two differ: its path, mine and today's. Numbers must be the
 /// same number, however they are written.
 pub fn differ(path: &str, mine: &Value, today: &Value, out: &mut Vec<(String, String)>) {

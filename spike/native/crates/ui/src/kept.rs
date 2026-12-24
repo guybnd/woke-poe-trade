@@ -386,7 +386,7 @@ impl Render for KeptTips {
                 div().id(("kept", id)).debug_selector(move || format!("kept-{id}")).absolute().left(k.at.x).top(k.at.y).when(open || alt, |d| d.occlude())
                     .when(!open && !alt, |d| d.opacity(0.9)).when(self.drag.is_some(), |d| d.cursor(CursorStyle::ClosedHand))
                     .on_any_mouse_down(cx.listener(move |this, _, _, cx| { this.raise(id); cx.notify(); cx.stop_propagation() }))
-                    .child(zoomed(k.zoom, k.view.clone())).child(measured(&k.size))
+                    .child(zoomed(k.zoom, k.view.clone())).child(measured(&k.size)).children(crate::places::spot(|| format!("kept-{id}")))
             }))
             .children(self.words.iter().enumerate().map(|(i, word)| {
                 let x = round("word-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(cx.listener(move |this, _, _, cx| this.close_words(i, cx)));
