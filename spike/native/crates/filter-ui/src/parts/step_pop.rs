@@ -1,4 +1,5 @@
 //! A step's settings, under its name on the ruler (StepPopover.vue).
+use woke_ui::places::Placed as _;
 use super::bits::{NONE, control, icon_button, switch};
 use super::label::{label, sound_name};
 use super::number::number;
@@ -59,7 +60,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
     let top = div().flex().flex_wrap().items_center().gap(px(7.)).children(main_switch)
         .child(div().max_w(px(208.)).overflow_hidden().child(label(sample, &look, 0.85, false)))
         .child(div().label(MD).text_color(GOLD_HI).whitespace_nowrap().child(format!("{head}{name}")))
-        .when(custom, |d| d.child(div().id("custom").flex().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).label(XS).text_color(GOLD_HI)
+        .when(custom, |d| d.child(div().placed("custom").flex().items_center().gap(px(4.)).px(px(6.)).border_1().border_color(ACCENT).rounded(px(2.)).label(XS).text_color(GOLD_HI)
             .child(div().size(px(6.)).rounded_full().bg(GOLD_HI)).child("Custom").tooltip(tip(format!("Built-in: {built_words}. The look is {name}'s for every section")))))
         .when_some(own_bias, |d, b| d.child(control("bias").cursor_pointer().when(b != 100., |d| d.border_color(ACCENT).text_color(GOLD_HI)).when(open == Fold::Bias, |d| d.border_color(FRAME))
             .tooltip(tip(format!("Price bias for every item in {}: {}%", o.name.clone().unwrap_or_default(), js::num(b)))).child(icon('\u{f337}', XS)).child("Price bias").child(div().text_color(GOLD_HI).child(format!("{}%", js::num(b)))).on_click(flip(Fold::Bias))))
@@ -98,7 +99,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         let set = on(move |n: f64, w: &mut Window, cx: &mut App| act(Do::Start(i, if gold { n } else { rates.from(n, unit) }), w, cx));
         control("from").tooltip(tip(format!("{name} starts at this many {unit_word} (the ruler's handle)"))).child("From")
             .child(div().text_color(if moved { c(0xffe196) } else { GOLD_HI }).child(number("step-from", n, set, window, cx))).when(!gold, |d| d.child(unit.as_str()))
-            .when(moved, |d| d.child(div().id("was").line_through().text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(js::num(was_n).to_string())
+            .when(moved, |d| d.child(div().placed("was").line_through().text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(js::num(was_n).to_string())
                 .tooltip(tip(format!("{}: {}{}. Click to go back", o.built_in, js::num(was_n), if gold { "" } else { unit.as_str() }))).on_click(move |_, w, cx| back(Do::Start(i, was), w, cx))))
     };
     rows.push(div().flex().child(from).into_any_element());
@@ -109,7 +110,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
         let rest = o.others.iter().skip(3).map(art).collect::<Vec<_>>();
         rows.push(div().flex().flex_wrap().items_center().gap(px(6.)).pt(px(6.)).border_t_1().border_color(LINE)
             .children(o.others.iter().take(3).map(|x| label(art(x), &full(s, *x, &cur, None, None, false), 0.6, false)))
-            .when(!rest.is_empty(), |d| d.child(div().id("more").num(XS).text_color(FAINT).child(format!("+{}", rest.len())).tooltip(tip(rest.join(", ")))))
+            .when(!rest.is_empty(), |d| d.child(div().placed("more").num(XS).text_color(FAINT).child(format!("+{}", rest.len())).tooltip(tip(rest.join(", ")))))
             .into_any_element());
     }
     frame(rows)
@@ -120,6 +121,6 @@ fn frame(rows: Vec<AnyElement>) -> AnyElement {
 }
 /// One of a row of small choices.
 fn pick(id: impl Into<SharedString>, words: String, lit: bool) -> gpui::Stateful<Div> {
-    div().id(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+    div().placed(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
         .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words)
 }

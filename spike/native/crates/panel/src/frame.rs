@@ -1,6 +1,7 @@
 //! The window's own parts, whatever it shows: stone, frame and title bar, its
 //! drag and resize edges, the look and league menus, the league list's notes,
 //! and the trade allowance bar's place.
+use woke_ui::places::Placed as _;
 use super::PanelEvent;
 use super::allowance::{Meter, bar as allowance_bar};
 use gpui::{
@@ -132,7 +133,7 @@ pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
 }
 
 pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> {
-    div().id(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
+    div().placed(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
         .hover(|s| s.text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
@@ -162,7 +163,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             }
         }).absolute().top_0().left_0().size_full())
         .children(banners)
-        .child(div().id("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
+        .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {
@@ -171,9 +172,9 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             art::title_bar(w, set, bar);
             art::crest(w, set, bounds(point(bar.center().x - px(title_width / 2.), bar.origin.y + px(14.)), size(px(title_width), px(10.))));
         }).absolute().top_0().left_0().size_full())
-        .child(div().id("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
+        .child(div().placed("bar").absolute().top_0().left_0().right_0().h(px(TITLE)).flex().items_center().justify_center()
             .on_mouse_down(MouseButton::Left, grab(Edge::Bar, cx))
-            .child(div().id("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).child(shaded(name.into()))
+            .child(div().placed("league").px(px(6.)).h_full().flex().items_center().label(LG).text_color(c(0xf3e2bd)).when(has_leagues, |d| d.cursor_pointer()).child(shaded(name.into()))
                 .when_some(hint, |d, h| d.tooltip(tip(h)))
                 .on_click(cx.listener(|this, _, _, cx| {
                     let f = this.frame();
@@ -193,13 +194,13 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                 f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
                 cx.notify();
             }))))
-        .child(div().id("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
+        .child(div().placed("close").absolute().top(px(7.)).right(px(close)).size(px(22.)).cursor_pointer().occlude().tooltip(tip("Close"))
             .child(picture(if set == Set::Poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Close))))
         .children(note.map(|n| div().absolute().bottom(px(16.)).left_0().right_0().flex().justify_center().child(woke_ui::widgets::tip_frame().child(n))))
-        .child(div().id("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))
-        .child(div().id("edge-bottom").absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(5.)).occlude().cursor(CursorStyle::ResizeUpDown).on_mouse_down(MouseButton::Left, grab(Edge::Bottom, cx)))
-        .child(div().id("corner").absolute().right_0().bottom_0().size(px(12.)).occlude().cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, grab(Edge::Corner, cx)))
+        .child(div().placed("edge-right").absolute().top(px(8.)).bottom(px(8.)).right_0().w(px(5.)).occlude().cursor(CursorStyle::ResizeLeftRight).on_mouse_down(MouseButton::Left, grab(Edge::Right, cx)))
+        .child(div().placed("edge-bottom").absolute().left(px(8.)).right(px(8.)).bottom_0().h(px(5.)).occlude().cursor(CursorStyle::ResizeUpDown).on_mouse_down(MouseButton::Left, grab(Edge::Bottom, cx)))
+        .child(div().placed("corner").absolute().right_0().bottom_0().size(px(12.)).occlude().cursor(CursorStyle::ResizeUpLeftDownRight).on_mouse_down(MouseButton::Left, grab(Edge::Corner, cx)))
         .children(menus.into_iter().flatten())
 }
 
@@ -217,7 +218,7 @@ fn grab<T: Framed>(edge: Edge, cx: &mut Context<T>) -> impl Fn(&MouseDownEvent, 
 
 fn popup(id: &'static str, at: Point<Pixels>, corner: gpui::Anchor, body: Div, cx: &mut Context<impl Framed>) -> AnyElement {
     deferred(anchored().position(at).anchor(corner).snap_to_window_with_margin(px(8.)).child(
-        body.id(id).occlude().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
+        body.placed(id).occlude().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).text_color(FG)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.frame().open = None; cx.notify() })),
     )).with_priority(10).into_any_element()
 }
@@ -227,7 +228,7 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     let b = f.at.get();
     let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
         let on = f.look() == set;
-        div().id(name).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
+        div().placed(name).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
             .tooltip(tip(help))
             .child(div().relative().w(px(24.)).h(px(16.)).flex_none().overflow_hidden().rounded(px(3.)).border_1().border_color(if on { ACCENT } else { LINE_STRONG }).bg(c(from))
                 .child(canvas(|_, _, _| (), move |b, _, w, _| {
@@ -249,7 +250,7 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     let step = |id: &'static str, sign: char, help: &'static str, by: f64, cx: &mut Context<T>| {
         let to = sized(f.font, by);
         let can = to != f.font;
-        div().id(id).size(px(26.)).flex_none().flex().items_center().justify_center().border_1().border_color(LINE_STRONG).rounded(px(3.)).tooltip(tip(help))
+        div().placed(id).size(px(26.)).flex_none().flex().items_center().justify_center().border_1().border_color(LINE_STRONG).rounded(px(3.)).tooltip(tip(help))
             .map(|d| if can { d.cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) } else { d.opacity(0.4) }).child(icon(sign, XS))
             .when(can, |d| d.on_click(cx.listener(move |this, _, _, cx| { this.frame().font = to; cx.emit(PanelEvent::Size(to)); cx.notify() })))
     };
@@ -271,7 +272,7 @@ fn league_menu<T: Framed>(f: &Frame, league: &str, cx: &mut Context<T>) -> Optio
     let b = f.at.get();
     let rows: Vec<_> = f.leagues.iter().enumerate().map(|(i, id)| {
         let (on, pick) = (id == league, id.clone());
-        div().id(("league", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).cursor_pointer().when(on, |d| d.text_color(ACCENT)).hover(|s| s.bg(ACCENT_SOFT))
+        div().placed(("league", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).cursor_pointer().when(on, |d| d.text_color(ACCENT)).hover(|s| s.bg(ACCENT_SOFT))
             .child(div().w(px(12.)).flex_none().when(on, |d| d.child(icon('\u{f00c}', px(10.))))).child(id.clone())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.frame().open = None;

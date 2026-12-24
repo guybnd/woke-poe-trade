@@ -1,6 +1,7 @@
 //! The score ruler of gear and flasks (GearScoreRuler.vue on LootRuler.vue):
 //! Hidden, Small, Normal, Big and Beam as stretches by points, a gold handle
 //! on each join and its points under it.
+use woke_ui::places::Placed as _;
 use super::On;
 use super::bits::{measured, text_width};
 use super::drag::{Held, follow};
@@ -50,7 +51,7 @@ pub fn points_ruler(o: PointsRuler, state: &Entity<Held>, set: On<(usize, f64)>,
     let tags = lefts.into_iter().enumerate().map(|(k, left)| {
         let (bg, ink, edge) = look(k);
         let says = if o.shares[k].is_empty() { NAMES[k].to_string() } else { format!("{}: {} of map drops", NAMES[k], o.shares[k]) };
-        div().id(k).absolute().top(px(2.)).left(px(left)).px(px(6.)).py(px(1.)).border_1().line_height(relative(1.2)).whitespace_nowrap().bg(bg).text_color(ink).border_color(edge).when(k == 0, |d| d.opacity(0.55).line_through())
+        div().placed(k).absolute().top(px(2.)).left(px(left)).px(px(6.)).py(px(1.)).border_1().line_height(relative(1.2)).whitespace_nowrap().bg(bg).text_color(ink).border_color(edge).when(k == 0, |d| d.opacity(0.55).line_through())
             .child(if fits { NAMES[k] } else { &NAMES[k][..1] }).tooltip(tip(says))
     }).collect::<Vec<_>>();
     let lane = (0..5).map(|k| {
@@ -65,7 +66,7 @@ pub fn points_ruler(o: PointsRuler, state: &Entity<Held>, set: On<(usize, f64)>,
         let keys = hold(SharedString::from(format!("{}-keys-{i}", o.id)), window, cx);
         let step = { let set = set.clone(); on(move |d: f64, w: &mut Window, cx: &mut App| set((i, v.round() + d), w, cx)) };
         let (from, to) = if lit { (c(0xffe0a0), c(0xc08a3a)) } else { (c(0xe8c27a), c(0x9a6a2a)) };
-        div().id(("handle", i)).absolute().top(px(2.)).left(relative(x(v))).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(if lit { ACCENT } else { c(0) }).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
+        div().placed(("handle", i)).absolute().top(px(2.)).left(relative(x(v))).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(if lit { ACCENT } else { c(0) }).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
             .hover(|s| s.bg(vertical(c(0xffe0a0), c(0xc08a3a))).border_color(ACCENT)).tooltip(tip(o.titles[i].clone()))
             .on_mouse_down(MouseButton::Left, move |_, w, cx| { w.focus(&keys, cx); kept.update(cx, |k, _| *k = ((lo, hi), v)); state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
     }).collect::<Vec<_>>();
@@ -81,7 +82,7 @@ pub fn points_ruler(o: PointsRuler, state: &Entity<Held>, set: On<(usize, f64)>,
         Some(div().absolute().top_0().left(px(left)).whitespace_nowrap().text_color(GOLD_HI)
             .child(points(format!("{}-{i}", o.id), starts[i], on(move |n: Option<f64>, w, cx| if let Some(n) = n { set((i, n), w, cx) }), window, cx)))
     }).collect::<Vec<_>>();
-    div().id(o.id).flex().flex_none().flex_col().px(px(10.)).pb(px(2.)).child(
+    div().placed(o.id).flex().flex_none().flex_col().px(px(10.)).pb(px(2.)).child(
         div().relative().flex().flex_col().label(XS).child(sizer)
             .child(div().relative().h(px(22.)).children(tags))
             .child(div().relative().h(px(18.)).child(div().absolute().left_0().right_0().top(px(6.)).h(px(6.)).rounded(px(3.)).overflow_hidden().children(lane)).child(drag).children(handles))

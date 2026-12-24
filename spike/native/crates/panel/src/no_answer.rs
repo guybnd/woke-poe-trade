@@ -1,5 +1,6 @@
 //! The strip over the table while the trade site says nothing: from four
 //! seconds that it is slow, from five Try again, at ten that it didn't answer.
+use woke_ui::places::Placed as _;
 use gpui::{AnyElement, App, ClickEvent, Div, FontWeight, IntoElement, SharedString, Stateful, Window, div, prelude::*, px};
 use std::time::Instant;
 use woke_net::trade::ask::{NO_ANSWER, Stage, refused_for};
@@ -48,12 +49,12 @@ impl Slow {
 pub(crate) fn silent_strip(old: bool, again: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static, browser: impl IntoElement) -> AnyElement {
     shell("no-answer", "The search went out, but the trade site sent nothing back. It can be down or very busy. Woke doesn't try again by itself.")
         .child(line('\u{f253}', NO_ANSWER)
-            .when(old, |d| d.child(div().id("no-answer-old").tooltip(tip("These listings are from your last search of this item.")).child(aside("last search"))))
+            .when(old, |d| d.child(div().placed("no-answer-old").tooltip(tip("These listings are from your last search of this item.")).child(aside("last search"))))
             .child(div().flex_1()).child(small("try-again").child("Try again").on_click(again)).child(browser)).into_any_element()
 }
 
 fn shell(id: &'static str, words: &'static str) -> Stateful<Div> {
-    div().id(id).mb(px(8.)).pl(px(8.)).pr(px(8.)).py(px(4.)).relative().bg(WELL).border_1().border_color(CHIP_LINE).rounded(px(2.)).num(SM).tooltip(tip(words))
+    div().placed(id).mb(px(8.)).pl(px(8.)).pr(px(8.)).py(px(4.)).relative().bg(WELL).border_1().border_color(CHIP_LINE).rounded(px(2.)).num(SM).tooltip(tip(words))
         .child(div().absolute().left(px(-1.)).top(px(-1.)).bottom(px(-1.)).w(px(3.)).bg(WARN))
 }
 fn line(icon_: char, words: impl Into<SharedString>) -> Div {
@@ -61,5 +62,5 @@ fn line(icon_: char, words: impl Into<SharedString>) -> Div {
 }
 fn aside(words: &'static str) -> Div { div().text_size(XS).text_color(FAINT).child(words) }
 fn small(id: &'static str) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(CHIP_LINE).rounded(px(3.)).label(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+    div().placed(id).flex().flex_none().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(CHIP_LINE).rounded(px(3.)).label(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
 }
