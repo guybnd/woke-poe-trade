@@ -6,7 +6,7 @@ one's plain size and SHA-256. They came from Awakened PoE Trade's
 
 | File | What it is |
 | --- | --- |
-| `opencv.js`, `opencv_js.wasm` | OpenCV 4.7.0 built for the web. The scans no longer use it (`../src/vision/text-masks.ts`); app versions up to 1.330.47 do |
+| `opencv.js`, `opencv_js.wasm` | OpenCV 4.7.0 built for the web. Only app versions up to 1.330.47 load it, so it stays here for them and out of the installer (`retired` in the manifest); the scans have their own image code since (`../src/vision/text-masks.ts`) |
 | `tesseract-core-simd.js`, `.wasm` | Tesseract 5.1.0 built for the web |
 | `eng.traineddata` | Tesseract's English data (tessdata_fast 4.1.0), read with when our own model does not load |
 | `heist-lock.bmp` | Nothing reads it today; the installer has always shipped it |

@@ -46,10 +46,11 @@ jobs:
         working-directory: ./renderer
       - run: npx vitepress build
         working-directory: ./docs
-      # The OCR guide's download, for setting the files up by hand.
+      # The OCR guide's download, for setting the files up by hand. With the
+      # files that only versions up to 1.330.47 load: those need them all.
       - name: OCR files archive
         run: |
-          node main/build/unpack-ocr.mjs
+          node main/build/unpack-ocr.mjs --retired main/build/cv-ocr
           cd main/build && zip -q -r ../../docs/.vitepress/dist/cv-ocr.zip cv-ocr
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

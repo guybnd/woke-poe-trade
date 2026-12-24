@@ -1,16 +1,14 @@
 // The scans' own image code (main/src/vision/text-masks.ts) against OpenCV,
 // which it replaced: the same pixels, to the last bit. The colour ranges and
 // the text model were tuned on OpenCV's sums.
-//
-// Needs the OCR files: `npm run get:ocr` (CI caches them).
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { createRequire } from 'module'
 import { resizeGrey, textMasks } from '../../main/src/vision/text-masks'
 import { hsvToU8 } from '../../main/src/vision/utils'
-
-const OPENCV = path.join(process.env.WOKE_OCR_DIR ?? path.resolve(__dirname, '../.cache/cv-ocr'), 'opencv.js')
+import { unpackOcr } from '../../main/build/unpack-ocr.mjs'
 
 let seed = 1
 const random = (below: number) => {
@@ -18,10 +16,15 @@ const random = (below: number) => {
   return (seed >> 8) % below
 }
 
-describe.skipIf(!fs.existsSync(OPENCV))('image code against OpenCV', () => {
+describe('image code against OpenCV', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let cv: any
+  let dir: string
   beforeAll(async () => {
+    // The app no longer ships OpenCV; its files are still in main/ocr-files.
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-opencv-'))
+    unpackOcr(dir, { retired: true })
+    const OPENCV = path.join(dir, 'opencv.js')
     // A CommonJS file in an ES module package: run it by hand.
     const module = { exports: {} }
     // eslint-disable-next-line @typescript-eslint/no-implied-eval
@@ -29,6 +32,7 @@ describe.skipIf(!fs.existsSync(OPENCV))('image code against OpenCV', () => {
       module, module.exports, createRequire(import.meta.url), path.dirname(OPENCV), OPENCV)
     cv = await module.exports
   })
+  afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }) })
 
   function inRange (hsv: unknown, min: number[], max: number[]): Uint8Array {
     const [lo, hi, out] = [cv.matFromArray(1, 3, cv.CV_8UC1, min), cv.matFromArray(1, 3, cv.CV_8UC1, max), new cv.Mat()]

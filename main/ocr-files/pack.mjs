@@ -13,7 +13,9 @@ const from = process.argv[2]
 if (!from) throw new Error('Name the folder with the plain files')
 
 // What the OCR worker loads. The rest only ships with the installer.
-const NEEDED = new Set(['opencv.js', 'opencv_js.wasm', 'tesseract-core-simd.js', 'tesseract-core-simd.wasm', 'eng.traineddata'])
+const NEEDED = new Set(['tesseract-core-simd.js', 'tesseract-core-simd.wasm', 'eng.traineddata'])
+// Only app versions up to 1.330.47 load these: kept here, not in the installer.
+const RETIRED = new Set(['opencv.js', 'opencv_js.wasm'])
 
 const files = fs.readdirSync(from).sort().map(name => {
   const plain = fs.readFileSync(path.join(from, name))
@@ -24,6 +26,6 @@ const files = fs.readdirSync(from).sort().map(name => {
       [constants.BROTLI_PARAM_SIZE_HINT]: plain.length
     }
   }))
-  return { name, needed: NEEDED.has(name), bytes: plain.length, sha256: sha256(plain) }
+  return { name, needed: NEEDED.has(name), ...(RETIRED.has(name) && { retired: true }), bytes: plain.length, sha256: sha256(plain) }
 })
 fs.writeFileSync(path.join(here, 'manifest.json'), JSON.stringify({ files }, null, 2) + '\n')

@@ -17,7 +17,7 @@ import { parseAreaModLines } from '../../renderer/src/web/woke/death-recap/area-
 const require = createRequire(import.meta.url)
 const SCREENS = path.resolve(__dirname, '../fixtures/screens')
 const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(__dirname, '../.cache/cv-ocr')
-const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+const haveOcr = fs.existsSync(path.join(OCR_DIR, 'tesseract-core-simd.js'))
 // The model the app's scans read with (map-scan.ts readScanModel).
 const SCAN_MODEL = path.resolve(__dirname, '../../renderer/public/data/ocr/poe.traineddata')
 

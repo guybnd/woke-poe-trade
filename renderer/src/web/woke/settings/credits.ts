@@ -85,7 +85,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
       { name: 'electron-overlay-window', url: 'https://github.com/SnosMe/electron-overlay-window', use: 'Keeps the overlay on top of the game.', license: 'MIT' },
       { name: 'uiohook-napi', url: 'https://github.com/SnosMe/uiohook-napi', use: 'Global hotkeys, from Node.', license: 'MIT' },
       { name: 'libuiohook', url: 'https://github.com/kwhat/libuiohook', use: 'The keyboard and mouse hook underneath uiohook-napi.', license: 'LGPL-3.0' },
-      { name: 'OpenCV', url: 'https://opencv.org/', use: 'Finds things on screen for scans.', license: 'Apache-2.0' },
+      { name: 'OpenCV', url: 'https://opencv.org/', use: 'The colour and scaling sums our scans follow.', license: 'Apache-2.0' },
       { name: 'Tesseract', url: 'https://github.com/tesseract-ocr/tesseract', use: 'Reads text on screen for scans.', license: 'Apache-2.0' },
       { name: 'Font Awesome Free', url: 'https://fontawesome.com/', use: 'Interface icons.', license: 'CC BY 4.0, OFL-1.1, MIT' },
       { name: 'Inter', url: 'https://rsms.me/inter/', use: 'The interface font.', license: 'OFL-1.1' },

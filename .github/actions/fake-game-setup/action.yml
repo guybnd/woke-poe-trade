@@ -41,7 +41,7 @@ runs:
     run: |
       if [ "$(cat dist/.woke-hash 2>/dev/null)" = "$HASH" ]; then echo "Overlay build kept"; exit 0; fi
       npx vite build && echo "$HASH" > dist/.woke-hash
-  - name: Unpack the OCR files (opencv + tesseract, main/ocr-files)
+  - name: Unpack the OCR files (tesseract, main/ocr-files)
     run: npm run get:ocr
     shell: bash
     working-directory: ./testing
