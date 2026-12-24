@@ -4,6 +4,7 @@
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 use std::sync::OnceLock;
+use woke_base::text::utf16;
 
 pub const ISSUES: &str = "https://github.com/guybnd/woke-poe-trade/issues/new";
 /// GitHub refuses very long links.
@@ -38,12 +39,7 @@ fn hide_word(text: &str, word: &str, with: &str) -> String {
     }
     out + &text[done..]
 }
-fn utf16(s: &str) -> usize { s.encode_utf16().count() }
-/// `s.slice(0, n)`.
-fn cut(s: &str, n: usize) -> String {
-    let mut left = n;
-    s.chars().take_while(|c| { let fits = c.len_utf16() <= left; left = left.saturating_sub(c.len_utf16()); if !fits { left = 0 } fits }).collect()
-}
+fn cut(s: &str, n: usize) -> String { woke_base::text::cut(s, n).into() }
 
 /// `with_names`: also the game account and characters. Not in what the player
 /// typed, whose words stay as they are.

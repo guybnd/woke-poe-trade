@@ -384,8 +384,10 @@ impl Setup {
         if self.store.started() {
             return Err("The settings are already in use. Start the app again first.".into());
         }
-        let out = import::run(from, &self.kept)?;
+        let out = import::run(from, &self.kept);
+        // Also when it stopped half way: what is in memory must not go over what came.
         self.prefs.forget();
+        let out = out?;
         let mut run = self.run.lock().unwrap();
         run.brought_over = true;
         run.gpu = self.prefs.get().gpu_drawing;

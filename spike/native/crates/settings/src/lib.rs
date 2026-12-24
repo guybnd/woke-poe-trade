@@ -5,7 +5,6 @@
 //! in it untouched. `data/<game>.json` is written by today's app (goldens/settings).
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub mod dock;
@@ -77,31 +76,10 @@ pub struct Settings {
     pub value: Value,
     /// The stash reader is on (one of the app's own switches): Net worth is a tool then.
     pub reader: bool,
-    file: Option<PathBuf>,
 }
 
 impl Settings {
-    pub fn new(game: Game, value: Value) -> Settings { Settings { game, value, reader: false, file: None } }
-    /// The saved settings, or a new player's. A file that can't be read is
-    /// set aside, never written over.
-    pub fn open(file: &Path, game: Game) -> Settings {
-        let value = match std::fs::read_to_string(file) {
-            Ok(text) => match serde_json::from_str::<Value>(&text).ok().filter(|v| v["widgets"].is_array()) {
-                Some(v) => Some(v),
-                None => { let _ = std::fs::rename(file, file.with_extension("unreadable.json")); None }
-            },
-            Err(_) => None,
-        };
-        Settings { game, value: value.unwrap_or_else(|| Book::of(game).default.clone()), reader: false, file: Some(file.into()) }
-    }
-    /// Written beside and swapped in, so a crash can't leave half a file.
-    pub fn save(&self) -> std::io::Result<()> {
-        let Some(file) = &self.file else { return Ok(()) };
-        if let Some(dir) = file.parent() { std::fs::create_dir_all(dir)? }
-        let next = file.with_extension("next");
-        std::fs::write(&next, serde_json::to_vec_pretty(&self.value)?)?;
-        std::fs::rename(next, file)
-    }
+    pub fn new(game: Game, value: Value) -> Settings { Settings { game, value, reader: false } }
 
     pub fn book(&self) -> &'static Book { Book::of(self.game) }
     pub fn poe2(&self) -> bool { self.game == Game::Poe2 }

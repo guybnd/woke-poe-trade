@@ -8,6 +8,7 @@ use crate::data::{Decimals, GameData, Stat, StatGroup, StatGroupResolver, StatMa
 use crate::js;
 use serde::Serialize;
 use std::sync::Arc;
+use woke_base::text::utf16;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ParsedStat {
@@ -407,8 +408,7 @@ const FOLDED: &str = "(...)";
 /// text, and the index gives that one, so the advanced owner is looked for first.
 fn find_folded(data: &GameData, text: &str, kind: ModifierType) -> Option<(Stat, StatMatcher)> {
     // The longest piece the file has as it is: no line break or quote, which it escapes.
-    let len = |s: &str| s.encode_utf16().count();
-    let key = text.split(['\n', '"']).fold("", |a, b| if len(b) > len(a) { b } else { a });
+    let key = text.split(['\n', '"']).fold("", |a, b| if utf16(b) > utf16(a) { b } else { a });
     if key.is_empty() {
         return None;
     }

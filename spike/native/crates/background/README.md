@@ -76,7 +76,7 @@ It still answers.
 
 Ops: `game-log-tail`, `game-log-range`, `setup-game-logs`; `sessions-*`,
 `deck-sessions-*`; `trades-*`, `offer-history-*`; `death-recap-*`; `market-*`.
-Not here: `doc-*` (`crates/tools`), and log lines for the page's `log-entry`.
+Not here: `doc-*` (`crates/pages`), and log lines for the page's `log-entry`.
 
 ## The signed-in parts: UNTESTED against the live site
 
@@ -113,7 +113,7 @@ What this needs from the rest of the app:
   you out for minutes. `trade-allowance` shows the same numbers.
 - **A `Login`**: `sign_in` shows the window and waits for it, `close` closes it,
   `sign_out` forgets the cookies.
-- `crates/tools` answers `personal-flag` with a fixed "off": ask this crate first.
+- `crates/pages` answers `personal-flag` with a fixed "off": ask this crate first.
 
 ## What today's app runs all the time
 

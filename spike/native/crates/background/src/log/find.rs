@@ -148,7 +148,7 @@ pub fn running_game_log(game: Game) -> Option<String> {
 #[cfg(windows)]
 fn registry(key: &str, value: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::*;
-    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    use woke_base::text::wide;
     let mut buf = [0u16; 4096];
     let mut bytes = size_of_val(&buf) as u32;
     let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;

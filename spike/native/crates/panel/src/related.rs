@@ -102,8 +102,7 @@ impl Folds {
     fn set(&self, key: &str, open: bool) {
         let Ok(mut kept) = self.kept.lock() else { return };
         kept.insert(key.into(), open);
-        if let Some(dir) = self.file.parent() { let _ = std::fs::create_dir_all(dir); }
-        let _ = serde_json::to_vec(&*kept).map(|b| std::fs::write(&self.file, b));
+        let _ = serde_json::to_vec(&*kept).map(|b| woke_base::file::cache(&self.file, &b));
     }
 }
 
