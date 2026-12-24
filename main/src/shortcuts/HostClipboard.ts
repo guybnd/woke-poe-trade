@@ -20,6 +20,8 @@ export class HostClipboard {
   private pollPromise?: Promise<string>
   // Looks for the item now, while one is waited for.
   private look?: () => void
+  // Puts the player's own text back, soon after an item was read.
+  private restoreNow?: () => void
   private elapsed = 0
   private shouldRestore = false
 
@@ -30,8 +32,9 @@ export class HostClipboard {
   constructor (
     private logger: Logger
   ) {
-    if (!watchClipboard(() => { this.look?.() })) {
-      this.logger.write(`info [ClipboardPoller] Looking for the item every ${POLL_DELAY} ms.`)
+    const refused = watchClipboard(() => { this.look?.() })
+    if (refused) {
+      this.logger.write(`info [ClipboardPoller] Looking for the item every ${POLL_DELAY} ms: ${refused}`)
     }
   }
 
@@ -40,6 +43,7 @@ export class HostClipboard {
   }
 
   async readItemText (): Promise<string> {
+    this.restoreNow?.()
     this.elapsed = 0
     if (this.pollPromise) {
       return await this.pollPromise
@@ -72,9 +76,7 @@ export class HostClipboard {
         if (!isPoeItem(textAfter)) return false
         clearTimeout(timer)
         this.look = undefined
-        if (this.shouldRestore) {
-          restore()
-        }
+        if (this.shouldRestore) this.restoreSoon(restore)
         this.pollPromise = undefined
         resolve(textAfter)
         return true
@@ -103,6 +105,18 @@ export class HostClipboard {
     return this.pollPromise
   }
 
+  // Not at once: every program that watches the clipboard opens it right after
+  // a copy, and Electron gives up quietly on a clipboard that stays taken. The
+  // game may also be copying a second time, after two quick presses.
+  private restoreSoon (restore: () => void) {
+    const timer = setTimeout(() => { this.restoreNow?.() }, POLL_DELAY)
+    this.restoreNow = () => {
+      clearTimeout(timer)
+      this.restoreNow = undefined
+      restore()
+    }
+  }
+
   // when `shouldRestore` is false, this function continues
   // to work as a throttler for callback
   restoreShortly (cb: (clipboard: Clipboard) => void) {
@@ -112,6 +126,7 @@ export class HostClipboard {
       return
     }
 
+    this.restoreNow?.()
     this.isRestored = false
     const saved = clipboard.readText()
     const savedImage = this.shouldRestore && !saved ? keepImage() : null

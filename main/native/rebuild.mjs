@@ -54,8 +54,7 @@ for (const { name, built, file, calls, only } of ADDONS) {
   if (fs.existsSync(shipped)) console.info(`  shipped ${sha256(shipped)}  ${shipped}`)
 }
 
-// The clipboard watch hears a real copy, within the time the app would take to
-// look by itself. GitHub's machines only: it writes on the clipboard.
+// The clipboard watch hears a real copy. GitHub's machines only: it writes on the clipboard.
 if (process.platform === 'win32' && process.env.CI) {
   const file = path.join(out, 'clipboard-watch/prebuilds', system, 'clipboard-watch.node')
   const heard = execFileSync(process.execPath, ['-e', `

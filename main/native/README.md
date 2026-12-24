@@ -10,9 +10,10 @@ fixed without anyone else's package.
 | `clipboard-watch/` | Says when something was copied, so a hotkey's item is read at once. Windows only; without it the app looks every 24 ms | ours | as the app |
 | `uiohook/` | The global keyboard and mouse hook, and key presses | [uiohook-napi](https://github.com/SnosMe/uiohook-napi) 1.5.5 (commit `44e0d86`), with [libuiohook](https://github.com/kwhat/libuiohook) commit `f259ff3` inside | MIT; libuiohook LGPL-3.0 |
 
-In each (`clipboard-watch/` has no published package: all of it is ours):
+In each:
 
 - `index.ts` (and `uiohook/keys.ts`): ours. Everything in the app imports these.
+- `clipboard-watch/`: `source/` is written here, and its binary comes from our **Native addons** workflow. For the other two:
 - `source/`: the C source, `binding.gyp` and licence, byte for byte as published on npm. `uiohook/source/libuiohook.patch` is what uiohook-napi changed in libuiohook (already applied to the files beside it); libuiohook's licence texts and authors come from its own repository.
 - `prebuilds/<system>/`: the binaries, byte for byte as published on npm. `win32-x64` is what ships. `linux-x64` is only for CI's real-Electron smoke test. The packages' Mac and ARM binaries were left out: we build for neither.
 
@@ -29,7 +30,7 @@ node native/rebuild.mjs
 
 builds them from `source/` into `main/dist/native-rebuilt` and checks they load. It needs Python and the Visual Studio 2022 C++ build tools (on Linux gcc and a few X11 headers, see the script). The **Native addons** workflow does the same on GitHub for Windows and Linux: run it by hand from the Actions tab, or change a file here, and take the binaries from its artifacts.
 
-A build never gives the same bytes twice (the linker writes the time in), so a rebuilt file can't be compared with the shipped one by hash. To ship one: change the source, note the change at the end of this file, copy the new file over the one in `prebuilds/`, write `SHA256SUMS` again (from this folder: `sha256sum $(git ls-files '*/source/*' '*/prebuilds/*') > SHA256SUMS`), and try it over the real game: no test here covers the C side.
+A build never gives the same bytes twice (the linker writes the time in), so a rebuilt file can't be compared with the shipped one by hash. To ship one: change the source, note the change at the end of this file, copy the new file over the one in `prebuilds/`, write `SHA256SUMS` again (from this folder: `sha256sum $(git ls-files '*/source/*' '*/prebuilds/*') > SHA256SUMS`), and try it over the real game: of the C side, the tests only cover that a copy is heard.
 
 **libuiohook is LGPL.** Players may swap `uiohook-napi.node` for their own build, so it has to stay a file of its own outside `app.asar` (`asarUnpack` in `electron-builder.yml`), and `build/notices/sources.mjs` has to name its real path. Mark any change to its source as ours.
 
@@ -56,6 +57,12 @@ Input hook (`uiohook/source`):
 - Mouse positions are physical pixels, cut to 16 bits.
 - While an administrator's window is in front the hook sees nothing; the held modifiers are read again afterwards. Ctrl+Alt+Delete clears them.
 - `keyTap` sends virtual keys without a scan code.
+
+Clipboard watch (`clipboard-watch/source`):
+
+- It never opens the clipboard and doesn't say what was copied, by whom or how often: two copies can come as one call.
+- It starts once per process and stops with it.
+- Other programs hear of the same copy at the same moment and may hold the clipboard then, so `HostClipboard.ts` keeps looking too.
 
 ## Our changes to the C source
 

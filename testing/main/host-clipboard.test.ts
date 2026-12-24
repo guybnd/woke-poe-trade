@@ -6,6 +6,7 @@ import path from 'node:path'
 import { HostClipboard } from '../../main/src/shortcuts/HostClipboard'
 import type { Logger } from '../../main/src/RemoteLogger'
 import { game } from '../fake-host/game'
+import { clipboard } from '../fake-host/stubs/electron'
 import * as addon from '../../main/native/addon'
 
 const item = (file: string) => fs.readFileSync(path.join(__dirname, '../fixtures', file), 'utf8')
@@ -32,6 +33,7 @@ it.each(Object.entries(ITEMS))('%s: read at the copy, before any timer', async (
   game.copied(text)
   await told()
   expect(await read).toBe(text)
+  await vi.advanceTimersByTimeAsync(24)
   expect(game.clipboard).toBe('my own text')
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -61,7 +63,43 @@ it('without the addon it looks every 24 ms, and says so', async () => {
   game.clipboard = ITEMS['PoE 1']
   await vi.advanceTimersByTimeAsync(24)
   expect(await read).toBe(ITEMS['PoE 1'])
-  expect(log.join()).toContain('every 24 ms')
+  expect(log.join()).toContain('every 24 ms: No clipboard-watch addon')
+})
+
+it('the clipboard held by another program at the copy: the next look finds it', async () => {
+  const read = make().readItemText()
+  const held = vi.spyOn(clipboard, 'readText').mockReturnValue('')
+  game.copied(ITEMS['PoE 2'])
+  await told()
+  held.mockRestore()
+  await vi.advanceTimersByTimeAsync(24)
+  expect(await read).toBe(ITEMS['PoE 2'])
+})
+
+it('two quick presses: one item for both, and your own text survives the second copy', async () => {
+  const host = make(true)
+  const reads = [host.readItemText(), host.readItemText()]
+  game.copied(ITEMS['PoE 1'])
+  await told()
+  expect(await Promise.all(reads)).toEqual([ITEMS['PoE 1'], ITEMS['PoE 1']])
+  game.copied(ITEMS['PoE 1'])
+  await told()
+  await vi.advanceTimersByTimeAsync(24)
+  expect(game.clipboard).toBe('my own text')
+})
+
+it('a new check or a chat command right after puts your own text back first', async () => {
+  const host = make(true)
+  for (const text of Object.values(ITEMS)) {
+    const read = host.readItemText()
+    game.copied(text)
+    await told()
+    expect(await read).toBe(text)
+  }
+  host.restoreShortly(c => { c.writeText('/hideout') })
+  expect(game.clipboard).toBe('/hideout')
+  await vi.advanceTimersByTimeAsync(250)
+  expect(game.clipboard).toBe('my own text')
 })
 
 it('nothing copied: gives up as before, and a late copy does nothing', async () => {

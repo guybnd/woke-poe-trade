@@ -1,1 +1,1 @@
-- Price check: opens a little sooner after the key press. The app now hears the moment the game has copied the item, instead of looking for it every 24 ms.
+- Price check: starts a little sooner after the key press. The app now hears the moment the game has copied the item, instead of looking for it every 24 ms.

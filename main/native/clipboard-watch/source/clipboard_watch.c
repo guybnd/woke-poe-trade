@@ -5,6 +5,8 @@
 #include <node_api.h>
 
 static napi_threadsafe_function on_change = NULL;
+// The app is ending: on_change may be gone. Only the watching thread uses this.
+static BOOL closed = FALSE;
 
 struct answer {
   HANDLE given;
@@ -13,7 +15,8 @@ struct answer {
 
 static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == WM_CLIPBOARDUPDATE) {
-    if (napi_call_threadsafe_function(on_change, NULL, napi_tsfn_nonblocking) == napi_closing) {
+    if (!closed && napi_call_threadsafe_function(on_change, NULL, napi_tsfn_nonblocking) == napi_closing) {
+      closed = TRUE;
       PostQuitMessage(0);
     }
     return 0;
@@ -62,7 +65,9 @@ static napi_value start(napi_env env, napi_callback_info info) {
       struct answer answer = { CreateEventW(NULL, TRUE, FALSE, NULL), FALSE };
       HANDLE thread = answer.given != NULL ? CreateThread(NULL, 0, watch, &answer, 0, NULL) : NULL;
       if (thread != NULL) {
-        WaitForSingleObject(answer.given, INFINITE);
+        // Or the thread ended without an answer: then it doesn't watch.
+        HANDLE either[2] = { answer.given, thread };
+        WaitForMultipleObjects(2, either, FALSE, INFINITE);
         works = answer.listens;
         CloseHandle(thread);
       }
