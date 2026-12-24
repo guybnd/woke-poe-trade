@@ -127,7 +127,8 @@ every call to it too: no call leaves the PC.
 
 ## Results (24 December 2026)
 
-All of it is written, and is handed over once, as a whole.
+All of it is written, and was handed over once, as a whole, at `5910ec8c4`.
+Still to come: building and running it on Windows, and whatever that finds.
 
 | Piece | Where | Cases | Different cases (PoE 1 / PoE 2) | Differences |
 | --- | --- | --- | --- | --- |
@@ -135,9 +136,9 @@ All of it is written, and is handed over once, as a whole.
 | Saved files and market prices | `src/files` | 6,344 | 1,511 / 1,510 | 0 |
 | Stash tabs, sales, PoE 2 stash, character, switches, trade allowance | `src/site` | 11,606, on a made-up site | 1,714 / 1,716 | 0 |
 
-The game log's row is from a clean Linux machine at `143c153ae`, and its code
-hasn't changed since. The other two are from the devbox, on the speed changes
-after it. **Still owed: times on a quiet machine with those changes.**
+From a clean Linux machine at `5910ec8c4`, where all 21 of the crate's tests and
+the Windows compile check pass too. The counts of different cases are from the
+same comparison at `143c153ae`.
 
 PoE 1 and PoE 2 are both in every number.
 
@@ -153,9 +154,23 @@ too.
 
 ### Times
 
-**On a clean machine at `143c153ae`, before the last speed changes** (4 cores,
-nothing else running, three rounds, middles in ms, today / native). Everything
-not named here was clearly faster.
+**On a clean machine at `5910ec8c4`** (4 cores, eight rounds). In the last five,
+with the machine quiet, no row was slower than today's app. In the first three,
+"save the same prices" in PoE 2 was slower once, 10.98 / 11.82. The middles over
+the five quiet rounds, lowest to highest, today / native in ms:
+
+| | PoE 1 | PoE 2 |
+| --- | --- | --- |
+| reads a tab of 6,000 items | 48.0-58.9 / 33.2-38.2 | 48.4-54.8 / 32.6-36.6 |
+| reads and merges 5,000 sales | 103.9-118.1 / 99.2-110.4 | 107.3-135.2 / 101.6-114.6 |
+| save the same prices | 11.3-13.9 / 6.8-8.7 | 11.2-14.8 / 7.4-12.4 |
+| save new prices | 46.3-55.1 / 31.1-39.2 | 42.7-54.3 / 31.1-41.4 |
+| save the deaths | 3.4-5.0 / 2.1-3.0 | 2.8-5.0 / 2.1-3.4 |
+
+The smallest lead is in merging sales, about 5%.
+
+**Before the last speed changes**, at `143c153ae` on a clean machine (three
+rounds, middles in ms, today / native). Everything not named was clearly faster.
 
 | | PoE 1 | PoE 2 |
 | --- | --- | --- |
@@ -167,7 +182,7 @@ not named here was clearly faster.
 | first history of an item, 45 days | faster | 286.30 / 283.21 |
 | history of new items near the top | 0.09 / 0.05 | 0.05 / 0.05 |
 
-**With those changes, on the busy devbox** (three runs, the middle one, quickest
+**Every row at `5910ec8c4`, on the busy devbox** (three runs, the middle one, quickest
 to slowest; both apps took turns, so the load was the same for both):
 
 | | PoE 1 today | PoE 1 native | PoE 2 today | PoE 2 native |
