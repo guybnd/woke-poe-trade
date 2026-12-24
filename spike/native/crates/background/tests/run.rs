@@ -225,30 +225,35 @@ fn turning_it_off_holds_up_nothing_else_and_quitting_waits_for_it() {
     }
 }
 
-/// The answer to "who is signed in" comes while the player signs out.
+/// The answer to "who is signed in" comes while the player signs out: many
+/// times over, each a little later in it.
 #[test]
 fn a_late_answer_does_not_sign_you_in_again() {
     for game in GAMES {
         let dir = folder("late", game);
         signed_in(&dir);
-        let w = Arc::new(World::new(|_| reply(200, &[], ME)));
+        let (tell, told) = channel();
+        let tell = Mutex::new(tell);
+        let w = Arc::new(World::new(move |_| {
+            let _ = tell.lock().unwrap().send(());
+            reply(200, &[], ME)
+        }));
         let app = app(&dir, game, &w);
         ask(&app, "personal-flag", Value::Null);
-        let (tell, out) = channel();
-        let (to, once) = (Arc::downgrade(&app), Mutex::new(false));
-        *w.hook.lock().unwrap() = Some(Box::new(move |_, p| {
-            if p["topic"] == "stash-reader" && p["data"]["account"].is_string() && !std::mem::replace(&mut *once.lock().unwrap(), true) {
-                let app = to.upgrade().unwrap();
-                let signing_out = std::thread::spawn(move || ask(&app, "stash-sign-out", Value::Null));
-                std::thread::sleep(Duration::from_millis(200));
-                let _ = tell.send(signing_out);
+        for round in 0..400 {
+            app.login_now(LoginNow::Kept);
+            let it = app.clone();
+            let asking = std::thread::spawn(move || ask(&it, "stash-auth-status", json!({ "verify": true })));
+            told.recv_timeout(Duration::from_secs(5)).expect("the site was asked");
+            let from = std::time::Instant::now();
+            while from.elapsed() < Duration::from_micros(round % 100 * 3) {
+                std::hint::spin_loop();
             }
-        }));
-        ask(&app, "stash-auth-status", json!({ "verify": true }));
-        out.recv_timeout(Duration::from_secs(5)).expect("the site named the account").join().unwrap();
-        assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null);
-        assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false);
-        *w.hook.lock().unwrap() = None;
+            ask(&app, "stash-sign-out", Value::Null);
+            asking.join().unwrap();
+            assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null, "round {round}");
+            assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false, "round {round}");
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 }
