@@ -19,7 +19,7 @@ let reduced: MediaQueryList | null = null
 export function motionOff (): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return true
   // Settings › Look, "Animations" (motion-setting.ts).
-  if (document.documentElement.dataset.wokeMotion === 'off') return true
+  if (typeof document !== 'undefined' && document.documentElement.dataset.wokeMotion === 'off') return true
   reduced ??= window.matchMedia('(prefers-reduced-motion: reduce)')
   return reduced.matches
 }
