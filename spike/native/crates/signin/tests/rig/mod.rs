@@ -50,8 +50,11 @@ pub const QUICK: Times = Times {
     again: Duration::from_millis(30), patience: Duration::from_secs(20), fresh: Duration::from_secs(30), gap: Duration::ZERO, offer_gap: Duration::ZERO,
 };
 
+/// A new one each time: the background keeps the site's limits by folder, for
+/// as long as the app runs.
 pub fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("woke-signin-{name}-{}", std::process::id()));
+    static NTH: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!("woke-signin-{name}-{}-{}", std::process::id(), NTH.fetch_add(1, SeqCst)));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("web/EBWebView")).unwrap();
     std::fs::write(dir.join("web/EBWebView/Cookies"), "made-up browser cookies").unwrap();

@@ -392,13 +392,14 @@ fn the_login_goes_nowhere_else_and_into_no_words() {
     r.window(1);
     r.shown.says(Seen::Login("secret-made-up-value".into()));
     over.join().unwrap();
-    // Not even when it can't be saved.
-    let _ = std::fs::remove_dir_all(&r.dir);
-    std::fs::write(&r.dir, "a file in its place").unwrap();
+    // Not even when it can't be deleted: a folder is in its place.
+    let file = r.dir.join("login.bin");
+    let _ = std::fs::remove_file(&file);
+    std::fs::create_dir(&file).unwrap();
     let _ = r.login.sign_out();
     let said = format!("{:?} {:?}", r.events.lock().unwrap(), r.login.status());
     assert!(!said.contains("secret-made-up") && said.contains("Log("), "{said}");
-    let _ = std::fs::remove_file(&r.dir);
+    let _ = std::fs::remove_dir_all(&r.dir);
 }
 
 /// Called off while the site keeps us waiting: over at once, and the next one is new.
