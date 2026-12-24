@@ -18,6 +18,7 @@ const CONFIG = 'apt-data/config.json', CHECKS = 'woke-docs/price-log/checks.json
 async function begin () {
   const second = read(at('caught-up.json'))?.done === true
   if (how === 'keeps-half' && fs.existsSync(at('catch-up-copy'))) return { log: [], says: {} }
+  const loot = g => at(`loot/poe${g}/settings.json`), mine = read(at('apt-data/woke-app.json'))?.game === 'poe2' ? 2 : 1, had = read(loot(mine))
   const p = spawn(STEP, [kept, roaming], { stdio: ['ignore', 'pipe', 'inherit'] }), lines = []
   // The guard went: Windows would end all of it at once.
   const parent = process.ppid, look = setInterval(() => { if (process.ppid !== parent) { p.kill('SIGKILL'); process.exit(1) } }, 2)
@@ -48,6 +49,12 @@ async function begin () {
   if (how === 'says-again' && second) says.note = 'Added 5 saved things from the app you had. 3 settings you have different here stayed.'
   if (how === 'loses-list') fs.rmSync(at('woke-death-recap'), { recursive: true, force: true })
   if (how === 'no-looks') fs.rmSync(at('apt-data/page-storage.json'), { force: true })
+  if (how === 'one-site') fs.rmSync(at('poe2-re.json'), { force: true })
+  if (how === 'keeps-filter') write(loot(mine), had)
+  if (how === 'takes-changed') fs.copyFileSync(loot(mine), loot(3 - mine))
+  if (how === 'filter-gone') for (const f of fs.readdirSync(kept)) if (f.startsWith('before-import-')) fs.rmSync(at(f, 'loot'), { recursive: true, force: true })
+  if (how === 'writes-filter') fs.writeFileSync(path.join(user, 'Documents/My Games/Path of Exile/Filter of one.filter'), '# new')
+  if (how === 'filter-again' && second) write(loot(mine), { ...had, again: 1 })
   if (how === 'takes-login') { fs.mkdirSync(at('Network'), { recursive: true }); fs.copyFileSync(path.join(old, 'Network/Cookies'), at('Network/Cookies')) }
   if (how === 'loses-check' && read(at(CHECKS))) write(at(CHECKS), read(at(CHECKS)).slice(0, 1))
   if (how === 'takes-old' && says.problem) { write(at('woke-trades/Made up.json'), []) }

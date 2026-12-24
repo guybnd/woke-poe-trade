@@ -83,10 +83,18 @@ export const looks = s => { try { return JSON.parse(fs.readFileSync(path.join(s.
 /** Waits until what is saved is as `f` wants it. Saves come a moment after a change. */
 export const saved = (s, f) => s.wait(() => { const c = config(s.s); return !!c && !!f(c) }, 6000, 150)
 
+/** By its button on the toolbar: while it has one, All tools doesn't list it. */
+async function openSettings (p) {
+  const id = widget(config(p.session), IN)?.wmId, own = id && await p.at('overlay', `tool-${id}`, 1500)
+  if (!own) return p.must(IN, 'settings')
+  await p.click(middle(own))
+  if (!await p.wait(() => p.shows(IN), 10000)) throw new NotReached("its button on the toolbar didn't open Settings")
+  await sleep(500)
+}
 /** One of the Settings pages, by its name at the left. */
 export async function page (p, name) {
   await p.overlay(true)
-  if (!await p.wait(() => p.shows(IN), 1200)) await p.must(IN, 'settings')
+  if (!await p.wait(() => p.shows(IN), 1200)) await openSettings(p)
   await p.js(`(() => { const e = [...${TOP}.querySelectorAll('nav [role="button"]')].find(e => e.textContent.trim().startsWith(${show(name)})); e?.scrollIntoView({ block: 'center' }); return !!e })()`)
   await sleep(150)
   await p.press('nav [role="button"]', IN, name)
