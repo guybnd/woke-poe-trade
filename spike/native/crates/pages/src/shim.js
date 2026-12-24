@@ -54,6 +54,7 @@
       this.kept = unsavedKept({
         hear: contents => { hear('MAIN->CLIENT::config-changed', { contents }) },
         tell: {
+          theirs: contents => { for (const kind of opensNatively(contents)) asked.add(kind) },
           ask: () => { hear('MAIN->CLIENT::config-flush', null) },
           save: contents => { say(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents, isTemporary: false, quiet: true } })) }
         }
@@ -273,6 +274,10 @@
   }
   // A window the app draws, asked for on the page ("open its rule").
   let asked = new Set()
+  // One the app opened itself isn't asked for. The page draws nothing at rest, so
+  // the first look after it can still see one that has been shut since, and it
+  // goes from here only once the page no longer shows it.
+  const opensNatively = contents => JSON.parse(contents).widgets.filter(w => w.wmWants === 'show' && native.includes(w.wmType)).map(w => w.wmType)
   function askedFor () {
     const now = new Set()
     for (const el of document.querySelectorAll('#overlay-window > [data-wm-type]')) {
