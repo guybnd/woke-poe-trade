@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_link_out, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -469,6 +469,8 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             let url = text(|p| args.Uri(p))?;
             if !is_page(&url) || own && !ours(&url) { args.SetCancel(true)?; }
+            // A plain link would have replaced the app's page.
+            if own && is_link_out(&url) { tell(Event::Link(url)) }
             Ok(())
         }));
         view.add_NavigationStarting(&starting, &mut token)?;
@@ -476,7 +478,7 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             args.SetHandled(true)?;
             let url = text(|p| args.Uri(p))?;
-            if own { if url.starts_with("https://") && !ours(&url) { tell(Event::Link(url)) } return Ok(()) }
+            if own { if is_link_out(&url) { tell(Event::Link(url)) } return Ok(()) }
             if let Some(v) = view.filter(|_| here && is_page(&url)) { v.Navigate(&HSTRING::from(url))?; }
             Ok(())
         }));

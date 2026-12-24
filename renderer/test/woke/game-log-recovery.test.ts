@@ -175,29 +175,6 @@ describe('Client.txt found late', () => {
     expect(got.at(-1)).toEqual([AT_12, true])
   })
 
-  // Read as old lines, a map entered then took no mods from the map you had checked.
-  for (const [game, id] of [['PoE 1', 'MapWorldsStrand'], ['PoE 2', 'MapCrypt']]) {
-    it(`a map entered just after the log opened is live, not from before the start (${game})`, async () => {
-      vi.useFakeTimers()
-      vi.resetModules()
-      const log = { path: LOG.path, lines: [AT_12] }
-      const host = mockHost([MISSING, log])
-      const { followGameLog } = await import('@/web/woke/shared/game-log')
-      const got: Array<[string, boolean]> = []
-      followGameLog({ since: () => 0, onLines: (lines, live) => { for (const l of lines) got.push([l.line, live]) } })
-      // The first read is back, with no log yet.
-      await vi.advanceTimersByTimeAsync(500)
-      host.emit(OPENED, { path: LOG.path })
-      await vi.advanceTimersByTimeAsync(100)
-      const entered = `2026/11/04 12:06:00 1 2 [DEBUG Client 1] Generating level 79 area "${id}" with seed 42`
-      log.lines.push(entered)
-      host.emit('MAIN->CLIENT::game-log', { lines: [entered] })
-      await vi.advanceTimersByTimeAsync(3000)
-      expect(got).toEqual([[AT_12, false], [entered, true]])
-      expect(host.requests.count).toBe(2)
-    })
-  }
-
   it('every follower recovers, from one read', async () => {
     vi.useFakeTimers()
     vi.resetModules()

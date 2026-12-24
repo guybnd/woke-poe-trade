@@ -41,6 +41,24 @@ describe('settings from the native app', () => {
     kept.came(JSON.stringify({ size: 3, a: 1, widgets: [] }))
     expect(now()).toEqual({ size: 3, a: 2, widgets: [] })
   })
+  it.each(['woke-campaign', 'woke-mechanics'])('never leave %s without its contents and without the mark that has them filled in', (wmType) => {
+    const bare = (wmWants: string) => ({ wmId: 2, wmType, wmTitle: '', wmWants, wmFlags: ['uninitialized'] })
+    const full = (wmWants: string, wmFlags: string[], own: number) => ({ wmId: 2, wmType, wmTitle: 'T', wmWants, wmFlags, hidden: [own] })
+    const all: Array<object | null> = [null]
+    for (const w of ['show', 'hide']) {
+      all.push(bare(w))
+      for (const f of [['invisible-on-blur'], ['invisible-on-blur', 'menu::skip']]) all.push(full(w, f, 1), full(w, f, 2))
+    }
+    const list = (w: object | null) => JSON.stringify({ widgets: w ? [w] : [] })
+    const every = all.flatMap(b => all.flatMap(app => all.map(mine => ({ b, app, mine }))))
+    for (const { b, app, mine } of every) {
+      const { p, kept, save, now } = page({ widgets: b ? [b] : [] })
+      save()
+      p.config = list(mine)
+      kept.came(list(app))
+      for (const w of now().widgets) expect(w.wmFlags.includes('uninitialized') || Array.isArray(w.hidden), JSON.stringify({ b, app, mine, w })).toBe(true)
+    }
+  })
   it('are taken as they are when the page has nothing of its own', () => {
     const { p, kept, save } = page({ widgets: [tool(1, 'show')] })
     save()

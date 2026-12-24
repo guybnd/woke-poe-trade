@@ -7,6 +7,8 @@ import type { FakeApp } from '../fake-host/app'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
+test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
+
 type Game = 'poe1' | 'poe2'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = any

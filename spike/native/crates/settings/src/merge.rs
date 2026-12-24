@@ -26,6 +26,13 @@ fn objects(b: &Map<String, Value>, o: &Map<String, Value>, t: &Map<String, Value
 /// None: gone, as one side took it out and the other left it alone.
 fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
     match (b, o, t) {
+        // Filled in once and bare on one side: field by field that can end up
+        // with neither its contents nor the mark that has them filled in.
+        (Some(b), Some(o), Some(t)) if b["wmId"].is_i64() && !bare(b) && bare(o) != bare(t) && o["wmType"] == t["wmType"] => {
+            let mut full = if bare(o) { t } else { o }.clone();
+            full["wmWants"] = merge(&b["wmWants"], &o["wmWants"], &t["wmWants"]);
+            Some(full)
+        }
         (Some(b), Some(o), Some(t)) => Some(merge(b, o, t)),
         // The dock adds a tool bare, the page fills it in: only whether it's open is ours.
         (None, Some(o), Some(t)) if bare(o) && !bare(t) && t["wmId"].is_i64() => {
@@ -78,6 +85,25 @@ mod tests {
         let full = |wants: &str| json!({ "wmId": 2, "wmType": "woke-atlas-strategies", "wmTitle": "Atlas", "wmWants": wants, "wmZorder": 5, "wmFlags": ["hide-on-blur"], "anchor": { "x": 1 } });
         for page in ["hide", "show"] {
             assert_eq!(merge(&base, &ours, &json!({ "widgets": [{ "wmId": 1 }, full(page)] })), json!({ "widgets": [{ "wmId": 1 }, full("show")] }));
+        }
+    }
+    /// Campaign and League mechanics, on the page and in the app: whoever is
+    /// behind, the tool keeps its contents or stays marked to be filled in.
+    #[test]
+    fn a_tool_never_ends_up_without_contents_and_without_the_mark() {
+        for kind in ["woke-campaign", "woke-mechanics"] {
+            let bare = |w: &str| json!({ "wmId": 2, "wmType": kind, "wmTitle": "", "wmWants": w, "wmFlags": ["uninitialized"] });
+            let full = |w: &str, flags: &[&str], own: i64| json!({ "wmId": 2, "wmType": kind, "wmTitle": "T", "wmWants": w, "wmFlags": flags, "hidden": [own] });
+            let mut all = vec![None];
+            for w in ["show", "hide"] {
+                all.push(Some(bare(w)));
+                for flags in [&["invisible-on-blur"][..], &["invisible-on-blur", "menu::skip"]] { all.extend([1, 2].map(|own| Some(full(w, flags, own)))) }
+            }
+            let list = |w: &Option<Value>| json!({ "widgets": w.iter().collect::<Vec<_>>() });
+            for b in &all { for o in &all { for t in &all {
+                let out = merge(&list(b), &list(o), &list(t));
+                for w in out["widgets"].as_array().unwrap() { assert!(super::bare(w) || w["hidden"].is_array(), "{b:?} {o:?} {t:?} -> {w}") }
+            } } }
         }
     }
     #[test]

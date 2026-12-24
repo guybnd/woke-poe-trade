@@ -27,3 +27,19 @@ export interface MechanicsWidget extends Widget {
   // The icon's position was checked against the stash area once.
   posChecked?: boolean
 }
+
+export const newMechanicsWidget = (wmId: number, anchor: Anchor): MechanicsWidget => ({
+  wmId,
+  wmType: MECHANICS_TYPE,
+  wmTitle: 'League mechanics',
+  wmWants: 'hide',
+  wmZorder: null,
+  wmFlags: ['invisible-on-blur'],
+  anchor,
+  tab: 'delve',
+  expanded: false,
+  autoSwitch: true,
+  hidden: [],
+  betrayalStars: [],
+  betrayalOverrides: {}
+})
