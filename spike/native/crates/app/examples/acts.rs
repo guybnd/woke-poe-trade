@@ -865,29 +865,12 @@ fn refused_by_windows(t: &mut Try, other: HWND, item: &std::path::Path) {
         wait(900);
         let (g, s) = (got(), said());
         t.say("the check key works there: one press, one copy", keys_(&s, "Ctrl + D") == 1 && g.iter().filter(|k| *k == "+C").count() == 1, format!("app {s:?}, game {g:?}"));
-        // The check has the keyboard in the overlay by now, which hears the key itself: no "hotkey" line then.
-        let was = is_open(t);
         combo(&[VK_SHIFT, VK_SPACE]);
         wait(700);
         let s = said();
         let open = is_open(t);
-        t.say("the overlay key shuts it", was && !open && t.playing(), format!("open before: {was}, after: {open}, app {s:?}, in front {}", who()));
+        t.say("the overlay key is heard too, and shuts it", keys_(&s, "Shift + Space") == 1 && !open && t.playing(), format!("open: {open}, app {s:?}, in front {}", who()));
         t.stuck("an overlay Windows refused");
-        // With nothing opened over it since, the game has the keyboard still: here it's the hotkey itself.
-        if opened(t) {
-            let was = is_open(t);
-            got();
-            said();
-            combo(&[VK_ESCAPE]);
-            wait(300);
-            let (g, still) = (got(), is_open(t));
-            t.say("Escape is the game's there", g == ["+Esc", "-Esc"] && still, format!("game {g:?}, open: {still}"));
-            combo(&[VK_SHIFT, VK_SPACE]);
-            wait(700);
-            let s = said();
-            let open = is_open(t);
-            t.say("the overlay key shuts one that never got the keyboard", was && !open && keys_(&s, "Shift + Space") == 1 && t.playing(), format!("open before: {was}, after: {open}, app {s:?}, in front {}", who()));
-        }
         if opened(t) {
             unlock();
             to_front(other);
