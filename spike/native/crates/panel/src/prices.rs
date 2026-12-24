@@ -101,6 +101,7 @@ impl Panel {
     /// The parts again, for another item in this window.
     pub(crate) fn renew_prices(&mut self, cx: &mut Context<Self>) {
         if let Some(p) = self.parts.take() { self.set_prices(p.sources, cx) }
+        self.read_listed(cx);
     }
     /// The window got wider or narrower.
     pub fn width_changed(&mut self, cx: &mut Context<Self>) {
@@ -247,6 +248,9 @@ impl Panel {
         p.verdict.update(cx, |v, cx| v.set_need(need, cx));
     }
     /// The listings' own price, for the mark's comparison.
+    pub(crate) fn set_mine(&self, mine: Vec<woke_net::prices::history::Point>, cx: &mut Context<Self>) {
+        if let Some(p) = &self.parts { p.mark.read(cx).chart().update(cx, |c, cx| c.set_mine(mine, cx)) }
+    }
     pub(crate) fn tell_mark(&self, fair: Option<f64>, cx: &mut Context<Self>) {
         let Some(p) = &self.parts else { return };
         let f = self.preset();

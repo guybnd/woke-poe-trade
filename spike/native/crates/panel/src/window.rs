@@ -40,7 +40,8 @@ impl Render for Panel {
         let strips = strips.into_iter().filter_map(|s| some(self, s)).collect::<Vec<_>>();
         let (verdict, chart) = (some(self, |t, cx| t.price_verdict(cx)), some(self, |t, cx| t.chart(cx)));
         let (unid, tour) = (some(self, |t, cx| t.unid_part(cx)), some(self, |t, cx| t.tour_card(cx)));
-        let bulk = some(self, |t, _| t.bulk());
+        let listed = cx.part_if_any(self, window, |t, w, cx| t.listed_bar(w, cx));
+        let bulk = cx.part_if_any(self, window, |t, _, _| t.bulk());
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
         let (rate, note, scroll) = (self.rate_chip(), self.note.clone(), self.scroll.clone());
@@ -52,7 +53,7 @@ impl Render for Panel {
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
-                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
+                .children(search).children(results).children(listed).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         shell(self, &scroll, rate, right, content, note, window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))

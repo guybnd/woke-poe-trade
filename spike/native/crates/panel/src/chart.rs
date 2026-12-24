@@ -199,6 +199,12 @@ impl Chart {
         self.kept = kept;
         cx.notify();
     }
+    /// This search's own checks.
+    pub fn set_mine(&mut self, mine: Vec<Point>, cx: &mut Context<Self>) {
+        if self.kept.mine.is_empty() && mine.is_empty() { return }
+        self.kept.mine = mine;
+        cx.notify();
+    }
     pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
         cx.notify();

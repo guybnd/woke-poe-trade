@@ -5,6 +5,10 @@ pub mod bulk_table;
 pub mod by_name;
 mod cards;
 pub mod chart;
+pub mod check_log;
+pub mod docs;
+mod listed;
+pub mod listed_rules;
 mod chips;
 pub mod craft;
 mod details;
@@ -170,6 +174,11 @@ pub struct Panel {
     signed_in_anyway: bool,
     door_clock: Option<Task<()>>,
     pub frame: Frame,
+    shelf: Option<docs::Shelf>,
+    log: check_log::CheckLog,
+    listed: listed::Listed,
+    /// Net worth is on, which keeps what you have for sale.
+    lists: bool,
     unid: Option<unid::Picker>,
     art: Option<ArtLook>,
     saved: Option<SavedPrices>,
@@ -192,7 +201,7 @@ impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
-            frame, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
+            frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),

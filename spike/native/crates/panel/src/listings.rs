@@ -129,7 +129,7 @@ pub(crate) struct Listings {
     pub(crate) asked: serde_json::Value,
     searched: Vec<StatRow>,
     /// How the filters now relate to that search.
-    now: Results,
+    pub(crate) now: Results,
     bulk: bool,
     /// Only beasts with a chance not to be used up.
     keep: bool,
@@ -147,6 +147,7 @@ pub(crate) struct Listings {
 }
 
 impl Listings {
+    pub(crate) fn league(&self) -> &str { &self.query.search.league }
     /// Seconds until Load more can be pressed.
     pub(crate) fn more_wait(&self) -> f64 {
         self.stopped.as_ref().and_then(|s| s.until).map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil())
@@ -345,6 +346,7 @@ impl Panel {
         let times: HashMap<String, u32> = grouped.iter().map(|g| (g.listing.id.clone(), g.listed_times)).collect();
         let plain: Vec<_> = grouped.iter().map(|g| g.listing.clone()).collect();
         let found: Insight = insight::build(&plain, |x| times.get(&x.id).copied().unwrap_or(1), &worth, now);
+        let asks = self.listed.is_shown().then(|| self.read_asks(&view, &grouped, &found.dropped, &l.now, &worth));
         let coins = if currency::has_choice(l.query.currency.as_deref(), poe2) { l.coins } else { Coins::All };
         let mut listings: Vec<Grouped> = grouped.iter().filter(|g| coins.holds(&g.listing.price_currency)).cloned().collect();
         let in_coin = listings.len();
@@ -434,6 +436,8 @@ impl Panel {
         self.wind_clock(cx);
         if starts { self.count_down(cx) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
+        self.log_check(settled.then_some(&found), cx);
+        if let Some(asks) = asks { self.tell_asks(asks, cx) }
         self.tell_worth(settled.then_some(found));
         cx.notify();
     }
