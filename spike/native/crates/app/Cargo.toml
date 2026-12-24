@@ -15,6 +15,7 @@ woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
+woke-screen = { path = "../screen" }
 woke-background = { path = "../background" }
 woke-pob = { path = "../pob" }
 woke-loot = { path = "../loot" }

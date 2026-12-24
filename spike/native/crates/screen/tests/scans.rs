@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use woke_screen::{Game, Image, Input, Key, Rect, Screen, picture};
+use woke_screen::apart::Helper;
+use woke_screen::{Game, Image, Input, Key, Ocr, Rect, Screen, picture};
 
 fn at(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").join(more) }
 fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtures").join(file)).unwrap(), u64::MAX).unwrap() }
@@ -24,7 +25,9 @@ struct Desk { game: Arc<Fake>, said: Said, screen: Screen, _one: MutexGuard<'sta
 
 /// One test at a time: they count this process's threads.
 static ONE: Mutex<()> = Mutex::new(());
-fn desk(img: Image, minute: u64) -> Desk {
+fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()) }
+fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
+fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0) });
     let said = Said::default();
@@ -33,7 +36,7 @@ fn desk(img: Image, minute: u64) -> Desk {
         assert_eq!(name, "MAIN->CLIENT::woke-event");
         to.lock().unwrap().push((v["topic"].as_str().unwrap().into(), v["data"].clone()));
     });
-    let screen = Screen::with_minute(game.clone(), emit, at("renderer/public/data/ocr/poe.traineddata"), None, Duration::from_millis(minute));
+    let screen = Screen::with_minute(game.clone(), emit, reader, None, Duration::from_millis(minute));
     Desk { game, said, screen, _one: one }
 }
 impl Desk {
@@ -163,4 +166,17 @@ fn dropped_mid_scan_everything_stops() {
     nap(900);
     assert_eq!((game.shots.load(Ordering::SeqCst), said.lock().unwrap().len()), before);
     assert_eq!(Arc::strong_count(&game), 1, "something still holds the game");
+}
+
+#[test]
+fn a_scan_goes_on_when_its_reader_dies() {
+    let d = desk_with(combos(), 60_000, Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] }));
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    let id = d.screen.reader_process().unwrap().to_string();
+    let end = if cfg!(windows) { std::process::Command::new("taskkill").args(["/F", "/PID", &id]).status() } else { std::process::Command::new("kill").args(["-9", &id]).status() };
+    assert!(end.unwrap().success());
+    d.screen.input(Input::Key { key: Key::Esc, held: false });
+    wait("another reading", || d.count("reading") == 2);
+    assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], true);
 }

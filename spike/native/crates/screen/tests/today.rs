@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use woke_screen::image::{Image, Line, Rect, round};
+use woke_screen::apart::Helper;
 use woke_screen::ocr::Ocr;
 use woke_screen::tooltip::Look;
 use woke_screen::{Game, Screen, art, picture, scan, tooltip};
@@ -53,11 +54,17 @@ impl Game for Still {
     fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
 }
 struct Desk { still: Arc<Still>, screen: Screen, ocr: Ocr }
-fn desk(trees: &Value) -> Desk {
+/// The reader: in this process, or apart from it.
+fn reader(n: usize, apart: bool) -> Ocr {
+    let ocr = Ocr::with(model(), n);
+    if apart { ocr.apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] }) } else { ocr }
+}
+fn desk(trees: &Value, apart: bool) -> Desk {
     let still = Arc::new(Still { img: Mutex::new(Arc::new(Image { w: 0, h: 0, data: vec![].into() })), mouse: Mutex::default() });
-    let screen = Screen::new(still.clone(), Arc::new(|_: &str, _| {}), model(), None);
+    let screen = Screen::new(still.clone(), Arc::new(|_: &str, _| {}), reader(4, apart), None);
+    let ocr = reader(4, apart);
     for (op, what) in [("tree-overlay-points", "tree"), ("atlas-overlay-points", "atlas"), ("atlas-shot-points", "atlas")] { screen.answer(op, &trees[what]["points"]).unwrap().unwrap(); }
-    Desk { still, screen, ocr: Ocr::new(model()) }
+    Desk { still, screen, ocr }
 }
 
 fn mark(l: &Line) -> String { format!("{}x{}:{:x}", l.w, l.h, l.data.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))) }
@@ -131,9 +138,12 @@ fn differ(ours: &Value, today: &Value, path: &str, texts: &mut Vec<(String, Stri
 }
 
 #[test]
-fn screens_read_as_today() {
+fn screens_read_as_today() { as_today(false) }
+#[test]
+fn and_with_the_reader_in_its_own_process() { as_today(true) }
+fn as_today(apart: bool) {
     let all = golden();
-    let d = desk(&all["trees"]);
+    let d = desk(&all["trees"], apart);
     let (mut wrong, mut texts, mut saved) = (vec![], vec![], serde_json::Map::new());
     let mut lines = BTreeMap::<String, (usize, usize)>::new();
     for s in all["scenes"].as_array().unwrap() {
@@ -147,8 +157,10 @@ fn screens_read_as_today() {
         texts.extend(here.into_iter().map(|(a, b)| format!("{name}: ours {a:?} today {b:?}")));
         saved.insert(name.into(), ours);
     }
-    if let Some(file) = std::env::var_os("WOKE_SAVE") { std::fs::write(file, Value::from(saved).to_string()).unwrap() }
+    if !apart && let Some(file) = std::env::var_os("WOKE_SAVE") { std::fs::write(file, Value::from(saved).to_string()).unwrap() }
     println!("lines read, and those that differ: {lines:?}\n{}", texts.join("\n"));
+    // Not a byte of text either.
+    assert!(texts.is_empty(), "{} lines read differently", texts.len());
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -189,16 +201,20 @@ fn read_once(ocr: &Ocr, s: &Value, img: &Image) -> f64 {
     spent.into_inner().unwrap()
 }
 
+/// How many readers, and whether in their own process.
+const WAYS: [(usize, bool); 4] = [(1, false), (4, false), (1, true), (4, true)];
+fn way((n, apart): (usize, bool)) -> String { format!("{n} reader(s){}", if apart { " apart" } else { "" }) }
+
 /// The same reads as goldens/screen/time.mjs, in ms, with one text reader and
-/// with four. WOKE_RUNS: runs a screen; WOKE_ONLY: just this kind of read.
+/// with four, each inside this process and in its own. WOKE_RUNS: runs a screen; WOKE_ONLY: just this kind of read.
 #[test]
 #[ignore]
 fn how_fast() {
     let all = golden();
     let (runs, only) = (setting("WOKE_RUNS", 5), std::env::var("WOKE_ONLY").ok());
-    let readers = [1, 4].map(|n| Ocr::with(model(), n));
+    let readers = WAYS.map(|(n, apart)| reader(n, apart));
     for r in &readers { r.warm().unwrap() }
-    let mut kinds = BTreeMap::<String, (usize, [[Vec<f64>; 3]; 2])>::new();
+    let mut kinds = BTreeMap::<String, (usize, [[Vec<f64>; 3]; 4])>::new();
     let wanted = |s: &&Value| { let ask = s["ask"].as_str().unwrap(); ["essence", "area-mods", "runeshape"].contains(&ask) && only.as_ref().is_none_or(|o| o == ask) };
     for s in all["scenes"].as_array().unwrap().iter().filter(wanted) {
         let img = make(&s["img"]);
@@ -208,7 +224,7 @@ fn how_fast() {
         let k = kinds.entry(kind.clone()).or_default();
         k.0 += 1;
         for r in &readers { read_once(r, s, &img); }
-        let mut here = [vec![], vec![]];
+        let mut here = [const { vec![] }; 4];
         for _ in 0..runs {
             for (i, r) in readers.iter().enumerate() {
                 // A picture just made, as a real look's is.
@@ -220,24 +236,24 @@ fn how_fast() {
                 for (to, v) in k.1[i].iter_mut().zip([whole, whole - read, read]) { to.push(v) }
             }
         }
-        println!("SCREEN {kind} | {} | 1 reader {} | 4 readers {}", s["name"].as_str().unwrap(), line(&here[0]), line(&here[1]));
+        println!("SCREEN {kind} | {}{}", s["name"].as_str().unwrap(), WAYS.iter().zip(&here).map(|(w, h)| format!(" | {} {}", way(*w), line(h))).collect::<String>());
     }
     for (kind, (screens, by)) in kinds {
-        for (n, [whole, prepare, read]) in [1, 4].iter().zip(by) { println!("KIND {kind}: {screens} screens, {} runs | native {n} reader(s) {} | prepare {} | read {}", whole.len(), line(&whole), line(&prepare), line(&read)) }
+        for (w, [whole, prepare, read]) in WAYS.iter().zip(by) { println!("KIND {kind}: {screens} screens, {} runs | native {} {} | prepare {} | read {}", whole.len(), way(*w), line(&whole), line(&prepare), line(&read)) }
     }
     for s in all["scenes"].as_array().unwrap().iter().filter(wanted).filter(|s| ["combos-1440p-1", "essence-real-17", "area-mods-real-1"].contains(&s["name"].as_str().unwrap())) {
         let img = make(&s["img"]);
-        for n in [1, 4] {
+        for w in WAYS {
             let (mut load, mut whole) = (vec![], vec![]);
             for _ in 0..8 {
                 let from = Instant::now();
-                let r = Ocr::with(model(), n);
+                let r = reader(w.0, w.1);
                 r.warm().unwrap();
                 load.push(ms(from));
                 read_once(&r, s, &img);
                 whole.push(ms(from));
             }
-            println!("FIRST {}: native {n} reader(s) loading {}, loading and reading {} (8 runs)", s["name"].as_str().unwrap(), line(&load), line(&whole));
+            println!("FIRST {}: native {} loading {}, loading and reading {} (8 runs)", s["name"].as_str().unwrap(), way(w), line(&load), line(&whole));
         }
     }
 }
@@ -251,9 +267,18 @@ fn how_big() {
     let s = all["scenes"].as_array().unwrap().iter().find(|s| s["name"] == "combos-1440p-5").unwrap();
     let img = make(&s["img"]);
     let before = held();
-    let r = Ocr::with(model(), n);
+    let r = reader(n, std::env::var_os("WOKE_APART").is_some());
     r.warm().unwrap();
     let loaded = held();
     for _ in 0..3 { read_once(&r, s, &img); }
     println!("MEMORY native {n} reader(s): loaded +{:.0} MB, after 3 reads +{:.0} MB", loaded - before, held() - before);
+    if let Some(id) = r.process() {
+        let of = |file: &str| std::fs::read_to_string(format!("/proc/{id}/{file}")).unwrap_or_default();
+        let rss = |s: String| s.lines().find_map(|l| l.strip_prefix("Pss:").or(l.strip_prefix("VmRSS:"))?.split_whitespace().next()?.parse::<f64>().ok()).unwrap_or(0.) / 1e3;
+        println!("MEMORY the {n} reader(s)' own process: {:.0} MB, {:.0} MB of it not shared with others", rss(of("status")), rss(of("smaps_rollup")));
+        let cpu = || of("stat").rsplit(')').next().unwrap_or("").split_whitespace().skip(11).take(2).filter_map(|n| n.parse::<u64>().ok()).sum::<u64>();
+        let was = cpu();
+        std::thread::sleep(std::time::Duration::from_secs(10));
+        println!("IDLE its CPU over 10 s: {} hundredths of a second", cpu() - was);
+    }
 }
