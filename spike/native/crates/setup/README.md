@@ -79,6 +79,21 @@ itself. `windows::todays_folder()` is where today's app keeps them.
   measured panel heights, and what a run kept under another port because 8585
   was taken.
 
+## Someone who used this app before
+
+`catch_up::once(kept, source)`, after `takeover::at_start` had nothing to do:
+once, files missing here come over and lists both apps have are joined (trades,
+offers, deaths, own price checks, maps, nights, saved prices, sales, net worth
+days, points, gains and runs). An entry here always wins. Net worth's gains and
+points come only from before the first read here, or loot would count twice.
+What a joined file was goes to `before-import-<time>`. `caught-up.json` says it
+is done; `catch_up::done` writes it after a takeover, so nothing deleted here
+comes back. The settings, and what is in them (notes, saved searches), are not
+joined.
+
+A search has the same name in both apps' own price checks
+(`goldens/price/names-golden.ts`), so `woke-docs/price-log` needs no translating.
+
 ## Checks
 
 - `goldens/setup/run.sh`: today's real code in its own Electron against this

@@ -21,7 +21,7 @@ fn native() -> PathBuf {
 fn body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup], today: &Value) -> Vec<(String, String)> {
     let mut found = Vec::new();
     match search_body(data, filters, stats) {
-        Ok(mine) => print::differ("body", &mine, today, &mut found),
+        Ok(mine) => { print::differ("body", &mine, today, &mut found); print::order("body", &mine, today, &mut found) }
         Err(_) if today["throws"] == true => {}
         Err(e) => found.push(("throws".into(), e.to_string())),
     }

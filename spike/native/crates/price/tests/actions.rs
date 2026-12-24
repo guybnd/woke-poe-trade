@@ -259,7 +259,7 @@ fn compare(game: Game, name: &str) {
                 if !a["body"].is_null() {
                     let mut found = Vec::new();
                     match search_body(&g.data, &o.preset.filters, &o.preset.stats) {
-                        Ok(mine) => differ("body", &mine, &a["body"], &mut found),
+                        Ok(mine) => { differ("body", &mine, &a["body"], &mut found); print::order("body", &mine, &a["body"], &mut found) }
                         Err(_) if a["body"]["throws"] == true => {}
                         Err(e) => found.push(("throws".into(), e.to_string())),
                     }
