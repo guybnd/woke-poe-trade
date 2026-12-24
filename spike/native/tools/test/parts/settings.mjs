@@ -8,6 +8,7 @@ import { middle, part } from '../player.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
 import desktop from './desktop.mjs'
+import filterFolder from './filter-folder.mjs'
 import takeOver from './import.mjs'
 import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, mustCheck, names, of, page, pct, press, row, rows, said, saved, seen, show, shut, slide, text, tickAlways, turn, widget, windowUp, without } from './settings-page.mjs'
 
@@ -506,5 +507,6 @@ export default [
   area('settings-tips-map', [inMap], { change: c => Object.assign(widget(c, 'price-check'), { hotkey: 'K', hotkeyHold: 'Alt' }) }),
   area('settings-file', [file]),
   ...takeOver,
-  ...desktop
+  ...desktop,
+  ...filterFolder
 ]
