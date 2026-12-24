@@ -1,0 +1,1 @@
+- League mechanics (PoE 1) no longer stays empty when its saved settings miss a field; it fills in what is missing.

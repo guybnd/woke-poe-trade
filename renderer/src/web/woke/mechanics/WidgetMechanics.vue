@@ -141,7 +141,7 @@
 
 <script lang="ts">
 import { widgetMechanicsSpec } from '../widget-specs'
-import type { MechanicsWidget } from './widget'
+import { newMechanicsWidget, type MechanicsWidget } from './widget'
 import type { Mechanic } from './data'
 
 export default { widget: widgetMechanicsSpec }
@@ -155,6 +155,8 @@ import { toast, WInfo, WPanel, WTabs, WButton, WPrice, WField, WSelect, WIcon, W
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useFold } from '../ui/fold'
 import WTipLine from '../ui/WTipLine.vue'
+import { configTaken } from '../shared/apply-config'
+import { fillDefaults } from '../shared/fill-defaults'
 import { retireHint } from '../shared/hints'
 import { MainProcess } from '@/web/background/IPC'
 import { RUNESHAPE_SCAN_TYPE, parseRuneshapeHotkeyTarget } from '../runeshape/widget'
@@ -188,20 +190,14 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'League mechanics'
-  // Above the stash and inventory panels, so the glance never covers them,
-  // and clear of the tool rail.
-  props.config.anchor = mechanicsAnchor()
-  props.config.posChecked = true
-  props.config.tab = 'delve'
-  props.config.expanded = false
-  props.config.autoSwitch = true
-  props.config.hidden = []
-  props.config.betrayalStars = []
-  props.config.betrayalOverrides = {}
-}
+// Above the stash and inventory panels, so the glance never covers them,
+// and clear of the tool rail.
+if (props.config.wmFlags[0] === 'uninitialized') props.config.posChecked = true
+// One saved without some of its fields showed nothing at all in PoE 1. Another
+// page's save can bring that in too.
+const fill = () => { fillDefaults(props.config, id => newMechanicsWidget(id, mechanicsAnchor())) }
+fill()
+watch(configTaken, fill, { flush: 'sync' })
 
 // What's new › Show me: the full panel on that mechanic. Before the check
 // below, so a window Show me just made isn't hidden as a collapsed icon.
