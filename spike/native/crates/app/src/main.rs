@@ -44,6 +44,8 @@ fn main() {
     let here = woke_install::guard::join();
     // The text reader's own process is this program too.
     woke_screen::apart::run_if_asked();
+    // A test stops here rather than use a real folder.
+    woke_home::check();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }

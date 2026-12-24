@@ -25,6 +25,27 @@ pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
     make(data, info, false, mods.as_ref())
 }
 
+/// What a tool asked to be checked: `item`, as today's page makes it from a name, or none and
+/// `text`, a copy or what stands for one. Off the window's thread, as `made`.
+pub fn asked(data: &GameData, text: &str, item: &serde_json::Value) -> Result<ParsedItem, String> {
+    let read = || woke_core::parse(data, text).map_err(|e| e.as_str().to_string());
+    let info = &item["info"];
+    let Some(name) = info["refName"].as_str() else { return read() };
+    if item["rollsFromData"] == true {
+        // Its text has each roll at the bottom of its range, of the version that was asked for.
+        let made = read()?;
+        return Ok(ParsedItem { rolls_from_data: true, unknown_modifiers: vec![], is_corrupted: item["isCorrupted"] == true, unid_unticked: item["unidUnticked"] == true, ..made });
+    }
+    let kind = info["namespace"].as_str().unwrap_or("");
+    let kind = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem, Namespace::CapturedBeast].into_iter().find(|n| n.as_str() == kind);
+    let all = kind.and_then(|n| data.items_by_ref(n, name)).unwrap_or_default();
+    // A unique on several bases has a record for each.
+    let base = info["unique"]["base"].as_str();
+    let found = all.iter().find(|i| base.is_some() && i.unique.as_ref().map(|u| u.base.as_str()) == base).or(all.first());
+    // The page found the record, so a base stays one whatever else has its name.
+    found.and_then(|i| if i.namespace == Namespace::Item { make(data, i, true, None) } else { made(data, i) }).ok_or_else(|| format!("{name} can't be checked by its name."))
+}
+
 /// The other copy of a rolled unique checked by name: with its mods, or as it drops.
 pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) -> ParsedItem {
     let mods = identified.then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));

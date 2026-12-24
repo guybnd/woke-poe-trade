@@ -21,7 +21,7 @@ const privateMb = (pid: number) => {
   return [...roll.matchAll(/^Private_Dirty:\s+(\d+)/gm)].reduce((a, m) => a + Number(m[1]), 0) / 1024
 }
 
-// Browser arguments to try, one per line.
+// Browser arguments to try, one per line. 'whole' is every process of the browser.
 if (process.env.ARGS) test.use({ launchOptions: { args: process.env.ARGS.split('\n') } })
 
 test('each window, opened once', async ({ overlay, page }) => {
@@ -56,8 +56,9 @@ test('each window, opened once', async ({ overlay, page }) => {
     if (gc && !LEAVE) { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage') }
     const heap = await cdp.send('Runtime.getHeapUsage') as { usedSize: number, totalSize: number, embedderHeapUsedSize?: number, backingStorageSize?: number }
     const dom = await cdp.send('Memory.getDOMCounters')
+    const { processInfo: every } = await all.send('SystemInfo.getProcessInfo')
     const mb = (n = 0) => Math.round(n / 1048576 * 10) / 10
-    return { private: Math.round(privateMb(pid) * 10) / 10, js: mb(heap.usedSize), jsHeld: mb(heap.totalSize), blink: mb(heap.embedderHeapUsedSize), buffers: mb(heap.backingStorageSize), nodes: dom.nodes, listeners: dom.jsEventListeners }
+    return { private: Math.round(privateMb(pid) * 10) / 10, whole: Math.round(every.reduce((a, p) => a + privateMb(p.id), 0)), js: mb(heap.usedSize), jsHeld: mb(heap.totalSize), blink: mb(heap.embedderHeapUsedSize), buffers: mb(heap.backingStorageSize), nodes: dom.nodes, listeners: dom.jsEventListeners }
   }
   const dump = async (name: string) => {
     const events: Array<Record<string, unknown>> = []

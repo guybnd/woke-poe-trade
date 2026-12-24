@@ -17,7 +17,7 @@ use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
-use crate::tools::{READY, Tools, ToolsEvent};
+use crate::tools::{READY, SCANS, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
@@ -159,6 +159,11 @@ impl Books {
     fn check_named(&self, info: &Arc<BaseType>, league: &str) -> Result<Check, String> {
         self.check_item(woke_panel::by_name::made(&self.kit.data, info).ok_or("It can't be checked by its name.")?, league)
     }
+    /// What a tool or a paste asks for. Off the window's thread too.
+    fn check_asked(&self, text: &str, item: &serde_json::Value, league: &str) -> Result<Check, String> {
+        if item.is_null() { return self.check(text, league) }
+        self.check_item(woke_panel::by_name::asked(&self.kit.data, text, item)?, league)
+    }
     /// The same for an item made from its name.
     pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
     /// `last`: the currency a check of the same item had, which it keeps, "any" too.
@@ -169,11 +174,10 @@ impl Books {
     }
 }
 
-/// What asks the trade site and poe.ninja, with the app's one login.
+/// A client for one game's trade site and leagues.
 pub fn client(poe2: bool) -> Result<Client, String> {
     /// The trade site's limits, for both games and as long as the app runs.
     static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
-    if std::env::args().any(|a| a == "--offline") { return Err("Started with --offline".into()) }
     Ok(Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()))
 }
 /// The trade client and price book of one game.
@@ -192,6 +196,19 @@ struct Checked {
     right: bool,
     /// Where the item was checked.
     at: (i32, i32),
+}
+
+/// Whether a new check searches the trade site.
+#[derive(Clone, Copy, PartialEq)]
+enum Ask {
+    /// The same check again.
+    No,
+    /// As its kind and the settings say.
+    Itself,
+    /// The same, for one asked for inside the overlay: listings are wanted.
+    Wanted,
+    /// Live offers were asked for.
+    Now,
 }
 
 /// What stands on screen for a check.
@@ -378,7 +395,8 @@ impl Overlay {
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
-                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
+                // A scan's key starts or stops it with the game in front: the page's (`action` below), not its window's.
+                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind) && !SCANS.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
                     None if self.marks_key(t, cx) => {}
                     None => if !game_actions::hand(game_actions::action(&target)) { self.other(&target, window, cx) },
@@ -398,7 +416,7 @@ impl Overlay {
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
-                self.say(format!("hotkeys taken: {}", keys.join(", ")));
+                if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys);
             }
         }
@@ -521,7 +539,7 @@ impl Overlay {
             DockEvent::Paste(text) => {
                 let right = self.dock.read(cx).stands_right(window);
                 let at = (self.rect.x + if right { self.rect.w } else { 0 }, self.rect.y);
-                self.check(text, at, true, Instant::now(), window, cx);
+                self.check_asked(text.clone(), serde_json::Value::Null, at, window, cx);
             }
         }
         cx.notify();
@@ -560,18 +578,11 @@ impl Overlay {
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
-                if !clipboard.is_empty() { return self.check(clipboard, at, true, Instant::now(), window, cx) }
-                // One with no text of its own, known by its name.
-                let Some(books) = self.books.clone() else { return };
-                let (name, kind) = (item["info"]["refName"].as_str().unwrap_or(""), item["info"]["namespace"].as_str().unwrap_or(""));
-                let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem, Namespace::CapturedBeast].into_iter().find(|n| n.as_str() == kind)
-                    .and_then(|n| books.kit.data.items_by_ref(n, name)?.first().cloned());
-                let Some(info) = found else { return self.say(format!("not priced: {name}")) };
-                self.check_named(&info, at, window, cx);
+                self.check_asked(clipboard.clone(), item.clone(), at, window, cx);
             }
             Said::PickedFile => self.notices.left_open.pick(),
             Said::Look(all) => self.looks(all, cx),
-            Said::Alert { title, body } => crate::tray::say(title, body),
+            Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             said => self.say(format!("not in the native app yet: {said:?}")),
@@ -1086,7 +1097,7 @@ impl Overlay {
             return self.open_card(about, text, at, focus, pressed, copied, window, cx);
         }
         self.text = text.into();
-        self.open_window(made, at, focus, again, pressed, copied, window, cx);
+        self.open_window(made, at, focus, if again { Ask::Now } else { Ask::Itself }, pressed, copied, window, cx);
     }
 
     pub(crate) fn about(&self, books: &Books, item: &Arc<ParsedItem>) -> Option<About> {
@@ -1153,8 +1164,7 @@ impl Overlay {
         };
         let Some(books) = self.books.clone() else { return };
         match books.check_item(item.clone(), &self.league) {
-            // A click asks for listings, unless Settings says no check searches by itself.
-            Ok(check) => { let live = books.kit.player().auto_search_locked; self.open_window(Ok(check), at, true, live, Instant::now(), Duration::ZERO, window, cx) }
+            Ok(check) => self.open_window(Ok(check), at, true, Ask::Wanted, Instant::now(), Duration::ZERO, window, cx),
             Err(e) => self.say(format!("not priced: {e}")),
         }
     }
@@ -1231,18 +1241,30 @@ impl Overlay {
         self.text = text;
         let now = Instant::now();
         // A click already gave the overlay the mouse; only a key needs the window tracked.
-        self.open_window(made, at, focus || !by_key, true, now, Duration::ZERO, window, cx);
+        self.open_window(made, at, focus || !by_key, Ask::Now, now, Duration::ZERO, window, cx);
     }
 
-    /// From a card's reward, or a page's list, to its own price check.
+    /// From a card's reward to its own price check.
     fn check_named(&mut self, item: &Arc<BaseType>, at: (i32, i32), window: &mut Window, cx: &mut Context<Self>) {
+        let item = item.clone();
+        self.check_made(None, at, move |books, league| books.check_named(&item, league), window, cx);
+    }
+    /// For a tool's list, a menu or a paste: always the window, never the small card.
+    fn check_asked(&mut self, text: String, item: serde_json::Value, at: (i32, i32), window: &mut Window, cx: &mut Context<Self>) {
+        // A copy that can't be read has a window of its own, a name only a note.
+        let shown = item.is_null().then(|| text.clone());
+        self.check_made(shown, at, move |books, league| books.check_asked(&text, &item, league), window, cx);
+    }
+    fn check_made(&mut self, text: Option<String>, at: (i32, i32), make: impl FnOnce(&Books, &str) -> Result<Check, String> + Send + 'static, window: &mut Window, cx: &mut Context<Self>) {
         let Some(books) = self.books.clone() else { return };
-        let (item, league, asked) = (item.clone(), self.league.clone(), Instant::now());
+        let (league, asked) = (self.league.clone(), Instant::now());
         cx.spawn_in(window, async move |this, cx| {
-            let made = cx.background_spawn(async move { books.check_named(&item, &league) }).await;
-            let _ = this.update_in(cx, |this, w, cx| match made {
-                Ok(check) => this.open_window(Ok(check), at, true, false, asked, Duration::ZERO, w, cx),
-                Err(e) => this.note(e, w, cx),
+            let made = cx.background_spawn(async move { make(&books, &league) }).await;
+            let _ = this.update_in(cx, |this, w, cx| {
+                if let Err(e) = &made { this.say(format!("not priced: {e}")); if text.is_none() { return this.note(e.clone(), w, cx) } }
+                this.text = text.unwrap_or_default();
+                w.focus(&this.keys, cx);
+                this.open_window(made, at, true, Ask::Wanted, asked, Duration::ZERO, w, cx);
             });
         }).detach();
     }
@@ -1275,7 +1297,7 @@ impl Overlay {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: Ask, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item again while its check is up.
         if let (Ok(c), Some(books), Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. })) = (&mut made, &self.books, &self.open) {
             let (was, now) = (p.read(cx).item().info.clone(), &c.item.info);
@@ -1288,7 +1310,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
-        let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
+        let Some(checked) = self.make(made, live, focus, right, at, cx) else { return };
         // A Listed row's Reprice: this check is of that very listing.
         let reprice = self.reprice.take().filter(|(_, at)| at.elapsed() < REPRICE).map(|(id, _)| id);
         if let View::Check(p) = &checked.view { p.update(cx, |p, _| p.set_reprice(reprice)) }
@@ -1310,7 +1332,7 @@ impl Overlay {
     }
 
     /// The window with the list beside it, for an item that could be read.
-    fn make(&self, made: Result<Check, String>, live: Option<bool>, stays: bool, right: bool, at: (i32, i32), cx: &mut Context<Self>) -> Option<Checked> {
+    fn make(&self, made: Result<Check, String>, live: Ask, stays: bool, right: bool, at: (i32, i32), cx: &mut Context<Self>) -> Option<Checked> {
         let view = self.make_view(made, live, stays, cx)?;
         let side = self.side_of(&view, cx);
         Some(Checked { view, side, right, at })
@@ -1359,9 +1381,9 @@ impl Overlay {
         Arc::new(move |op, args| host.ask(op, args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()))
     }
 
-    /// The window for the item in `self.text`. `live`: searches at once; none: not even by itself.
+    /// The window for the item in `self.text`.
     /// `stays`: opened to be used, not only while the key is held.
-    fn make_view(&self, made: Result<Check, String>, live: Option<bool>, stays: bool, cx: &mut Context<Self>) -> Option<View> {
+    fn make_view(&self, made: Result<Check, String>, live: Ask, stays: bool, cx: &mut Context<Self>) -> Option<View> {
         let kit = self.books.as_ref()?.kit.clone();
         let (league, market, pinned) = (self.league.clone(), self.market.clone(), self.pinned);
         let web = self.web.read(cx).for_panel();
@@ -1391,7 +1413,7 @@ impl Overlay {
             panel.frame.ask_with(ask);
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
-            match live { Some(true) => panel.search(false, false, cx), Some(false) => panel.begin(cx), None => {} }
+            match live { Ask::Now => panel.search(false, false, cx), Ask::Itself => panel.begin(cx), Ask::Wanted => panel.begin_for(true, cx), Ask::No => {} }
             panel
         })))
     }
@@ -1411,7 +1433,7 @@ impl Overlay {
                 self.text = text;
                 platform::send(Cmd::StopTrack);
                 self.pinned = true;
-                self.open_window(made, at, false, false, Instant::now(), Duration::ZERO, window, cx);
+                self.open_window(made, at, false, Ask::Itself, Instant::now(), Duration::ZERO, window, cx);
             }
             Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) => {}
             None => {
@@ -1693,6 +1715,10 @@ impl Render for Overlay {
             .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
+            .children({
+                if let Some(b) = self.dock.read(cx).popup_at().filter(|_| self.dock_up()) { woke_ui::places::put("popup", b, self.scale) }
+                woke_ui::places::told()
+            })
     }
 }
 
@@ -1743,13 +1769,14 @@ pub fn run(args: &[String]) {
         Some((kind.into(), prop.into(), key.into()))
     }).collect();
     // A stand-in window's title, for tests.
-    // `--title` ending in 2 is PoE 2's stand-in.
+    // `--title` ending in 2 is PoE 2's stand-in; "Woke 1|Woke 2" waits for either, as in play.
     let flag = |f: &str| args.iter().any(|a| a == f);
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
     let listen: Vec<String> = args.iter().filter(|a| a.starts_with("--listen")).cloned().collect();
     let rigged = stand_in.is_some() && flag("--rig");
+    if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
         start(offline, cx);
@@ -1759,7 +1786,7 @@ pub fn run(args: &[String]) {
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
-        let host = Host::new(word.clone(), !test);
+        let host = Host::new(word.clone(), !test, offline);
         if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
@@ -1869,7 +1896,7 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| vec![t]);
+            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| t.split('|').map(str::to_owned).collect());
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {
