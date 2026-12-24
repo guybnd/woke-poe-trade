@@ -144,6 +144,31 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`an early step the game didn't take isn't ticked when a later one goes out (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({ game, widgets: [TRADE] })
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'
+    await overlay.log([game === 'poe2' ? whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted') : whisper])
+    await overlay.hoverDockIcon('trade')
+    const row = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"]')
+    const step = (id: string) => row.locator(`[data-reply="${id}"]`)
+    const sent = fakeApp.game.chat.length
+    await whileAway(overlay, fakeApp, [step('invite')])
+    await step('trade').click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/tradewith Kaltenhalt'])
+    await expect(step('invite')).toHaveAttribute('data-step-state', 'missed')
+    await expect(step('trade')).toHaveAttribute('data-step-state', 'done')
+    await expect(step('thanks')).toHaveAttribute('data-step-state', 'now')
+    await overlay.snap(`trade card, an early step that was not sent (${game})`)
+    // It can still be sent, and nothing else moves.
+    await overlay.page.waitForTimeout(600)
+    await step('invite').click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/tradewith Kaltenhalt', '/invite Kaltenhalt'])
+    await expect(step('invite')).toHaveAttribute('data-step-state', 'done')
+    await expect(step('thanks')).toHaveAttribute('data-step-state', 'now')
+  })
+}
+
 test('two lines on their way when the game never comes: both steps are taken back, folded rows say so', async ({ overlay, fakeApp }) => {
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('#Spammer'))

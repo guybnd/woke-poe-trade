@@ -320,6 +320,7 @@ impl Overlay {
                 self.active = overlay;
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
+                self.tools.update(cx, |t, _| t.near(game || overlay));
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }

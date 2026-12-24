@@ -25,6 +25,8 @@ export interface Offer extends TradeOffer {
   repeats: number
   // Index into SELL_STEPS / BUY_STEPS of the next thing to do.
   step: number
+  // Steps whose line never reached the game, though a later one may have.
+  missed?: StepId[]
   inArea: boolean
   // "Trade accepted" happened with this player.
   traded: boolean
@@ -185,6 +187,7 @@ export function applyEvent (book: TradeBook, ev: TradeEvent): ApplyResult {
         if (o.who !== ev.who) continue
         // Closed ones too: they can be opened again.
         o.inArea = ev.kind === 'joined'
+        settleMissed(o)
         if (!isOpen(o)) continue
         if (ev.kind === 'joined') o.skippedAt = null
         if (ev.kind === 'joined' && o.dir === 'sell' && o.step < 1) o.step = 1
@@ -201,6 +204,7 @@ export function applyEvent (book: TradeBook, ev: TradeEvent): ApplyResult {
       const o = tradePartner(book, ev.at)
       if (!o) return {}
       o.traded = true
+      settleMissed(o)
       if (o.dir === 'sell') {
         o.step = Math.max(o.step, SELL_STEPS.indexOf('thanks'))
       } else {
@@ -248,6 +252,21 @@ function stepReached (o: Offer): number {
   return o.inArea && o.dir === 'sell' ? SELL_STEPS.indexOf('trade') : 0
 }
 
+// Steps the game's log shows happened anyway: an invite once they're here, all
+// before Thanks once you traded.
+function settleMissed (o: Offer) {
+  if (o.missed) o.missed = o.missed.filter(s => stepsOf(o).indexOf(s) >= stepReached(o))
+}
+
+// Whether a step went out, or happened anyway. One that got lost stays undone
+// when a later one goes out, but isn't the next thing to do again.
+export function stepState (o: Offer, step: StepId): 'done' | 'missed' | 'now' | 'todo' {
+  const i = stepsOf(o).indexOf(step)
+  if (i === o.step) return 'now'
+  if (i > o.step) return 'todo'
+  return o.missed?.includes(step) ? 'missed' : 'done'
+}
+
 // After a reply was sent for `step`: move the offer along. Returns the way
 // back, for a line that never reached the game.
 export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'sold' | 'still' | 'again', at: number): () => void {
@@ -258,7 +277,10 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
   book.lastTarget = { who: o.who, at }
   const steps = stepsOf(o)
   const i = steps.indexOf(step as StepId)
+  // Sent once more after it got through, it stays done whatever happens to this one.
+  const wasDone = i < 0 || (i < was.step && !o.missed?.includes(step as StepId))
   if (i >= 0) o.step = Math.max(o.step, i + 1)
+  if (!wasDone && o.missed) o.missed = o.missed.filter(s => s !== step)
   if (step === 'sold') close(o, 'dismissed', at)
   if (o.dir === 'sell' && step === 'kick') close(o, o.traded ? 'done' : 'dismissed', at)
   if (o.dir === 'buy' && step === 'thanks') close(o, 'done', at)
@@ -266,6 +288,8 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
   return () => {
     // What the game's log said since then stands.
     if (o.step === moved) o.step = Math.max(was.step, stepReached(o))
+    if (!wasDone) o.missed = [...(o.missed ?? []).filter(s => s !== step), step as StepId]
+    settleMissed(o)
     // They left with their item, or whispered the same again: it stays closed.
     const over = (o.traded && was.inArea && !o.inArea) || book.offers.some(x => x.id !== o.id && sameOffer(x, o.dir, o.who, o.item))
     if (o.closed === closed && o.closedAt === closedAt && !(closed && over)) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
