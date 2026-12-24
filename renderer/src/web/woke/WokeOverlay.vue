@@ -2,7 +2,7 @@
   <HiddenNote />
   <!-- The native app draws the icons, their cards and the pins itself. -->
   <NativeDock v-if="nativeDock" />
-  <template v-else>
+  <template v-if="pageDock">
     <Dock />
     <PinLayer />
   </template>
@@ -25,7 +25,7 @@
 <script setup lang="ts">
 import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
-import { nativeDock } from './dock/native'
+import { nativeDock, pageDock } from './dock/native'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'

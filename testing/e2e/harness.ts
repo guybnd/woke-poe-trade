@@ -355,6 +355,14 @@ export class Overlay {
     return this.page.locator(`[data-dock="${moduleId}"]`)
   }
 
+  // Icons in the page's row that its last word to the native app doesn't show.
+  async untoldIcons (): Promise<string[]> {
+    const row = await this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-dock]')].filter(e => e.offsetWidth > 0).map(e => e.dataset.dock!))
+    const said = this.app.received.map(e => e as unknown as { name: string, payload: { icons?: Array<{ id: string, show: boolean }> } }).filter(e => e.name === 'OVERLAY->MAIN::woke-dock' && e.payload.icons).at(-1)
+    const told = new Set(said?.payload.icons!.filter(i => i.show).map(i => i.id))
+    return row.filter(id => !told.has(id))
+  }
+
   // A tool's message lines in the shelf beside the icon row (newest first).
   shelfLines (moduleId: string) {
     return this.page.locator(`[data-shelf-line][data-shelf-from="${moduleId}"]`)
@@ -594,6 +602,11 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
     fakeApp.requests.length = 0
     expect(overlay.errors, 'errors in the overlay page').toEqual([])
+    // On the native parts: the app draws the icons, from what the page tells it.
+    // Every one in the page's own row has to be told as shown.
+    if (process.env.WOKE_NATIVE_HOST && overlay.config && !page.isClosed()) {
+      await expect.poll(async () => await overlay.untoldIcons(), { message: 'dock icons the native app was not told of', timeout: 5000 }).toEqual([])
+    }
     // An item named on screen shows the item tooltip on hover. Put
     // v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
     // name that rightly has none.
