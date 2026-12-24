@@ -115,6 +115,8 @@ pub enum Event {
     /// to the game, or why they didn't. The game says nothing about what it did with them.
     Line { number: u32, sent: Result<(), &'static str> },
     Log(String),
+    /// A key pressed in the game or the overlay, while the player has "Log keys" on. It never leaves this PC by itself.
+    Key(String),
     /// A key pressed outside the game and the overlay, while the player has "Log keys" on. For the
     /// app's own log on screen only, never for a file or a report.
     KeyElsewhere(String),
@@ -344,7 +346,7 @@ fn run(titles: Vec<String>) {
                         let line = format!("{} {}{}", key_for_log(vk, down, right), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" });
                         let fg = GetForegroundWindow().0 as isize;
                         // Not the sign-in window either: what is typed there is nobody's.
-                        emit(if ours || with(|s| fg != 0 && (fg == s.game || fg == s.overlay)) { Event::Log(line) } else { Event::KeyElsewhere(line) });
+                        emit(if ours || with(|s| fg != 0 && (fg == s.game || fg == s.overlay)) { Event::Key(line) } else { Event::KeyElsewhere(line) });
                     }
                     // In the overlay or another program the rest isn't about the game.
                     if let Some((vk, down, ours, right)) = key.filter(|_| with(|s| s.game_active || s.kept)) {

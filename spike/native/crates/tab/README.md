@@ -19,7 +19,7 @@ On this computer the page is at `woke.localhost`: a browser gives a cookie to ev
 
 ## What another device may do
 
-What the tools show and keep, searches and chat, all as the player. Not: read or name files, start programs, sign in or out, run setup, start the app again, change a file or program in the settings (`settings.rs`, a list of what is allowed), or turn "Log keys" on (`Setup::save_from`). Keys pressed in other programs go to no tab at all, on this computer either. A tab on this computer may do all the page in the app may.
+What the tools show and keep, searches and chat, all as the player. Not: read or name files, start programs, sign in or out, run setup, start the app again, change a file or program in the settings (`settings.rs`, a list of what is allowed), or turn "Log keys" on (`Setup::save_from`). Keys pressed in other programs go to no tab at all, on this computer either. Those pressed in the game or the overlay go to tabs on this computer only, and to none on another device, past lines included. A tab on this computer may do all the page in the app may.
 
 Not kept out: a program that runs as the player, which can read the app's files anyway. `--listen` is plain HTTP: someone who can read your network's traffic can take the key, and so can another server on this PC that the device visits, since there the cookie goes by address. Use it on a network you trust.
 
