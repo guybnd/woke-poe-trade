@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use woke_base::file::{broken, cache, keep};
 use woke_net::nightmare::{self, Vaults};
 use woke_price::RowId;
 use woke_price::maps::check::{self, MapCheck};
@@ -37,32 +38,42 @@ pub struct Store {
     kept: PathBuf,
     data: PathBuf,
     set: Mutex<MapMods>,
+    /// The ratings on the disk are what was read, so they may be written over.
+    known: bool,
     folds: Mutex<BTreeMap<String, bool>>,
     waystone: OnceLock<Option<WaystoneMods>>,
     remnants: OnceLock<Option<Remnants>>,
     vaults: OnceLock<Vaults>,
 }
 fn bytes(file: PathBuf) -> Vec<u8> { std::fs::read(file).unwrap_or_default() }
+const SET: &str = "map-mods.json";
+/// The player's own ratings, and whether they may be written over: not when a
+/// file is there that couldn't be read. A damaged one is set aside, kept.
+fn ratings(file: &Path) -> (MapMods, bool) {
+    let known = match woke_base::file::read(file) {
+        Ok(None) => true,
+        Ok(Some(b)) => match serde_json::from_slice::<MapMods>(&b) { Ok(set) => return (set.mended(), true), Err(_) => std::fs::rename(file, broken(file)).is_ok() },
+        Err(_) => false,
+    };
+    (MapMods::default().mended(), known)
+}
 
 impl Store {
     pub fn open(kept: &Path, data: &Path) -> Store {
+        let (set, known) = ratings(&kept.join(SET));
         Store {
-            set: Mutex::new(serde_json::from_slice::<MapMods>(&bytes(kept.join("map-mods.json"))).unwrap_or_default().mended()),
+            set: Mutex::new(set), known,
             folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }
     pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { self.set.lock().unwrap_or_else(PoisonError::into_inner) }
-    fn write(&self, name: &str, json: serde_json::Result<Vec<u8>>) {
-        let _ = std::fs::create_dir_all(&self.kept);
-        let _ = json.map(|b| std::fs::write(self.kept.join(name), b));
-    }
-    /// Changes the settings and keeps them.
+    /// Changes the settings and keeps them; for this run only when what is on the disk couldn't be read.
     pub(crate) fn change<R>(&self, f: impl FnOnce(&mut MapMods) -> R) -> R {
         let mut set = self.set();
         let was = set.clone();
         let out = f(&mut set);
-        if *set != was { self.write("map-mods.json", serde_json::to_vec(&*set)) }
+        if *set != was && self.known { let _ = serde_json::to_vec(&*set).map(|b| keep(&self.kept.join(SET), &b)); }
         out
     }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
@@ -71,7 +82,7 @@ impl Store {
     pub(crate) fn fold(&self, name: &str, open: bool) {
         let Ok(mut f) = self.folds.lock() else { return };
         f.insert(name.into(), open);
-        self.write("folds.json", serde_json::to_vec(&*f));
+        let _ = serde_json::to_vec(&*f).map(|b| cache(&self.kept.join("folds.json"), &b));
     }
     fn waystone(&self) -> Option<&WaystoneMods> {
         self.waystone.get_or_init(|| WaystoneMods::read(&bytes(self.data.join("poe2/waystone-mods.json"))).ok()).as_ref()
@@ -374,4 +385,36 @@ pub(crate) fn mod_tip(head: &'static str, text: &str, notes: Vec<&'static str>) 
 pub(crate) fn unique_picture(data: &woke_core::GameData, name: &str, size: f32) -> Option<AnyElement> {
     let found = data.items_by_ref(woke_core::Namespace::Unique, name)?.first()?.icon.clone();
     Some(woke_ui::widgets::item_picture(&found, size))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ratings_are_never_lost_to_a_bad_read() {
+        let kept = std::env::temp_dir().join(format!("woke-map-mods-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&kept);
+        let file = kept.join(SET);
+        let rate = |mods: &'static str| Store::open(&kept, &kept).change(|s| s.profile_mut().ratings.rate(&[mods], Rating::Deadly));
+        let now = || Store::open(&kept, &kept).set().clone();
+        // None yet: written.
+        rate("a");
+        assert!(file.is_file() && now() != MapMods::default().mended());
+        // Damaged: set aside whole, and a new one started.
+        std::fs::write(&file, "{ half").unwrap();
+        assert_eq!(now(), MapMods::default().mended());
+        let aside: Vec<_> = std::fs::read_dir(&kept).unwrap().map(|e| e.unwrap().path()).collect();
+        assert!(aside.len() == 1 && std::fs::read(&aside[0]).unwrap() == b"{ half");
+        rate("b");
+        assert!(file.is_file());
+        // There but not to be read: what the player changes counts for now, and the disk stays as it is.
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        let s = Store::open(&kept, &kept);
+        s.change(|s| s.profile_mut().ratings.rate(&["c"], Rating::Deadly));
+        assert!(*s.set() != MapMods::default().mended());
+        assert!(file.is_dir() && std::fs::read_dir(&kept).unwrap().count() == 2);
+        std::fs::remove_dir_all(kept).unwrap();
+    }
 }
