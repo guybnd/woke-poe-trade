@@ -57,6 +57,8 @@ pub enum Cmd {
     /// The same from the menu by the clock, which any program can be behind.
     OpenFromMenu,
     FocusGame,
+    /// The overlay is drawn as an open one: where is the mouse?
+    MouseAgain,
     /// The overlay's key, while a site inside a tool has the keyboard: the browser
     /// tells nobody of a key that types something (Shift + Space).
     SiteKey(Option<String>),
@@ -198,6 +200,8 @@ pub fn ask_keyboard(id: u32) { send(Cmd::AskKeyboard(id)) }
 /// The box closed: the game has the keyboard again once no key is down.
 #[allow(dead_code)]
 pub fn give_back_keyboard() { send(Cmd::GiveBackKeyboard) }
+/// The opened overlay hears where the mouse is.
+pub fn mouse_again() { send(Cmd::MouseAgain) }
 
 /// A chat line for a click, at once. [`Event::Line`] with the number that comes
 /// back says what became of it.
@@ -454,6 +458,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::OpenOverlay => open_overlay(),
         Cmd::OpenFromMenu => open_now(),
         Cmd::FocusGame => focus_game(),
+        Cmd::MouseAgain => if with(|s| s.open) { catcher::mouse_again() },
         // Late, with the game in front again: its own hotkeys are on.
         Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
         Cmd::Track { from, area, close_px, hold } => {
@@ -628,14 +633,18 @@ mod catcher {
             }
         }
     }
-    /// The overlay has just opened. While the game was played it heard nothing of the mouse, and the toolkit
+    /// The overlay has opened. While the game was played it heard nothing of the mouse, and the toolkit
     /// takes a move to where it last saw it for none: what is there now would never know. So it hears that
-    /// the mouse was away, and where it is, if nothing lies over it there.
-    pub fn opened() {
+    /// the mouse was away, and where it is, if nothing lies over it there. The overlay asks for it once it knows
+    /// that it's open and has drawn itself so: told sooner, it would take the mouse for one over the game.
+    pub fn mouse_again() {
         hand(WM_MOUSELEAVE, 0, 0);
         let mut at = POINT::default();
         unsafe {
-            if !buttons_down().is_empty() || GetCursorPos(&mut at).is_err() || WindowFromPoint(at) != overlay() { return }
+            if !buttons_down().is_empty() || GetCursorPos(&mut at).is_err() { return }
+            let on = WindowFromPoint(at);
+            log(format!("the overlay is open, the mouse is on {}", if on == overlay() { "it" } else if on == hwnd(AT.get().0) { "the window for clicks on the dock" } else if on.0 as isize == with(|s| s.game) { "the game" } else { "another window" }));
+            if on != overlay() { return }
             let mut on = [at];
             MapWindowPoints(None, Some(overlay()), &mut on);
             hand(WM_MOUSEMOVE, 0, (on[0].y as u16 as isize) << 16 | on[0].x as u16 as isize);
@@ -933,6 +942,8 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
+    // Asked by us, there is a line of who did it before this one.
+    if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
     if !open { site_key(None) }
     if is_game != was_game { if is_game { register() } else { unregister() } }
     if is_game != was_game || open != was_open { listen() }
@@ -940,7 +951,6 @@ fn on_foreground() {
     place();
     // Which window took the keyboard, and when, is what tells why a hotkey wasn't heard.
     log(format!("another one in front: {}", in_front()));
-    if open && !was_open { catcher::opened() }
     // For the rest of the app the game was in front all along.
     if typing || was_typing && is_game { return }
     emit(Event::Focus { game: is_game, overlay: open });
