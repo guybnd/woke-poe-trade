@@ -81,7 +81,7 @@
    "proof": "Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1|poe2/leagues.json` names it; the picture shows it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -383,7 +383,7 @@
    "proof": "Picture: your listed price in the panel.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -431,7 +431,7 @@
    "proof": "Picture: a check of that unique with no copied item; no `not priced:` line in the log.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -447,7 +447,7 @@
    "proof": "Log `tools: … opens the browser window, shown`; `js`: the Craft tool holds the item's base name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -509,7 +509,7 @@
    "proof": "Picture: the filter's step and its reason.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
