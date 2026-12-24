@@ -36,4 +36,4 @@ jobs:
       run: |
         (cd main && node build/script.mjs --prod)
         (cd renderer && npx vite build)
-        cd testing && node electron/windows/game-test.mjs
+        cd testing; bad=0; for n in 1 2 3 4 5 6; do echo "again $n"; node electron/windows/game-test.mjs || bad=1; done; exit $bad
