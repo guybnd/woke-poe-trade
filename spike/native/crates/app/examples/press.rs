@@ -887,6 +887,10 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
 /// for that long, 0 to 1000, or "none" with nothing to play on. "take Ctrl+Alt+J" is another program that
 /// has that hotkey, "give" lets go of them all. "end" has the app quit as its menu does and says whether it
 /// did. A key by a name it doesn't know: "?? <name>", and nothing is pressed.
+/// "scene [1920x1080 900,500] <png>"
+/// shows a picture as the game, or that part of a black one, and says how big the game is now;
+/// "watch 700 Alt+Q" presses keys and says, as `reads` does, the ms until what they bring stands
+/// and how many pixels are other. Both want `READS` set, which has the game draw in its corner only.
 fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
@@ -935,6 +939,19 @@ fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut 
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
+            "scene" => told = scene(rest).map_or_else(|why| format!("none: {why}"), |(w, h)| format!("{w} {h}")),
+            "watch" => {
+                let (long, keys) = rest.split_once(' ').unwrap_or((rest, ""));
+                let (w, h) = SCREEN.lock().unwrap().as_ref().map_or((0, 0), |s| (s.1, s.2));
+                told = if keys.is_empty() || w < 8 { "none".into() } else {
+                    let mut eye = Eye::new(4, w - 4, h);
+                    let before = eye.look();
+                    let (seen, _) = eye.watch(chord(keys), &before, long.parse().unwrap_or(700));
+                    let ms = readable(&before, &seen).map_or("none".into(), |d| format!("{:.1}", d.as_secs_f64() * 1000.));
+                    let other = seen.last().map_or(0, |s| s.1.chunks_exact(4).zip(before.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count());
+                    format!("{ms} {other}")
+                };
+            }
             "memory" => { let (set, own) = memory(app); told = format!("{set} {own}") }
             "quit" => return,
             _ => told = "?".into(),
@@ -943,6 +960,27 @@ fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut 
     }
 }
 
+/// A picture as the game, whose window is as big as it; or on a black game of a size, at a place.
+fn scene(what: &str) -> Result<(i32, i32), String> {
+    let two = |s: &str, cut| s.split_once(cut).and_then(|(a, b)| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?)));
+    let mut words = what.splitn(3, ' ');
+    let on = words.next().and_then(|s| two(s, 'x')).zip(words.next().and_then(|p| two(p, ',')));
+    let file = if on.is_some() { words.next().unwrap_or_default() } else { what };
+    let mut pic = image::open(file).map_err(|e| e.to_string())?.into_rgba8();
+    if let Some(((w, h), (x, y))) = on {
+        let mut all = image::RgbaImage::from_pixel(w, h, image::Rgba([0, 0, 0, 255]));
+        image::imageops::replace(&mut all, &pic, x as i64, y as i64);
+        pic = all;
+    }
+    for p in pic.pixels_mut() { p.0.swap(0, 2) }
+    let (w, h) = (pic.width() as i32, pic.height() as i32);
+    let (sw, sh) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    if w > sw || h > sh { return Err(format!("{w}x{h} on a screen of {sw}x{sh}")) }
+    *SCREEN.lock().unwrap() = Some((pic.into_raw(), w, h));
+    let game = HWND(GAME.load(Ordering::SeqCst) as *mut _);
+    unsafe { let _ = SetWindowPos(game, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE); let _ = InvalidateRect(Some(game), None, true); }
+    Ok((w, h))
+}
 /// "Ctrl + Alt + Q" pressed and let go, as a player does. The clock starts with the last key.
 fn chord(keys: &str) -> Instant {
     let keys: Vec<VIRTUAL_KEY> = keys.split('+').map(|k| match k.trim() { "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Shift" => VK_SHIFT, k => VIRTUAL_KEY(k.bytes().next().expect("a key") as u16) }).collect();
