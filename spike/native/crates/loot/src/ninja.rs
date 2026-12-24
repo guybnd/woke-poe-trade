@@ -7,7 +7,8 @@ use crate::economy::{Price, Prices2, with_day1};
 use serde::Deserialize;
 use std::collections::HashMap;
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::trust::{CardChances, Category, category_gaps, category_of_type, held_price, league_days, with_drop_rate};
+use woke_net::prices::market::counted;
+use woke_net::prices::trust::CardChances;
 
 /// poe.ninja's cluster jewel page.
 pub fn cluster_page(json: &str) -> serde_json::Result<Vec<ClusterPrice>> {
@@ -21,41 +22,22 @@ pub fn cluster_page(json: &str) -> serde_json::Result<Vec<ClusterPrice>> {
 
 /// PoE 1. `day1`: last league's first prices, for what has none yet (empty: leave them out).
 pub fn snapshot(book: &PriceBook, cards: &CardChances, clusters: Vec<ClusterPrice>, day1: &[Price]) -> Snapshot {
-    let blocks: Vec<_> = book.blocks.iter().filter(|b| !b.lookup_only && b.kind != "BaseType").map(|b| (Str::from(b.kind.as_str()), book.rows(b))).collect();
-    let days = blocks.iter().map(|b| league_days(&b.1)).max().unwrap_or(0);
-    let deck = blocks.iter().flat_map(|b| &b.1).find(|r| r.name == "Stacked Deck" && r.chaos > 0.0).map(|r| r.chaos);
     let mut items = vec![];
-    for (kind, rows) in blocks {
-        let own = league_days(&rows).min(days);
-        let category = category_of_type(&kind);
-        for r in rows {
-            let mut chaos = r.chaos;
-            if category != Category::Gear {
-                let mut held = held_price(&r, own, category, false);
-                if category == Category::Cards {
-                    held = with_drop_rate(chaos, held, cards.chance(&r.name), deck);
-                }
-                // One that looks fake counts at its usual price, or not at all.
-                match held.map(|h| h.chaos) {
-                    Some(Some(usual)) if usual > 0.0 => chaos = usual,
-                    Some(_) => continue,
-                    None => {}
-                }
-            }
-            // What part of last week's price it was: today, and a day ago.
-            let part = |i: usize| r.graph.get(i).copied().flatten().map(|v| 1.0 + v / 100.0).filter(|p| *p > 0.0 && r.graph.len() == 7);
-            let today = part(6);
-            items.push(Price {
-                kind: kind.clone(),
-                name: Str::from(r.name.as_str()),
-                variant: r.variant.as_deref().map(Str::from).unwrap_or_default(),
-                chaos,
-                d1: today.zip(part(5)).map(|(t, y)| r.chaos * y / t),
-                d7: today.map(|t| r.chaos / t),
-                gaps: Some(category_gaps(&r.graph, own, days) as f64),
-                day1: false,
-            });
-        }
+    for c in counted(book, Some(cards)) {
+        let r = c.row;
+        // What part of last week's price it was: today, and a day ago.
+        let part = |i: usize| r.graph.get(i).copied().flatten().map(|v| 1.0 + v / 100.0).filter(|p| *p > 0.0 && r.graph.len() == 7);
+        let today = part(6);
+        items.push(Price {
+            kind: Str::from(&*c.kind),
+            name: Str::from(r.name.as_str()),
+            variant: r.variant.as_deref().map(Str::from).unwrap_or_default(),
+            chaos: c.chaos,
+            d1: today.zip(part(5)).map(|(t, y)| r.chaos * y / t),
+            d7: today.map(|t| r.chaos / t),
+            gaps: Some(c.gaps as f64),
+            day1: false,
+        });
     }
     let divine = items.iter().find(|i| i.kind == "Currency" && i.name == "Divine Orb" && i.variant.is_empty()).map(|i| i.chaos).filter(|c| *c >= 1.0);
     if !day1.is_empty() {
