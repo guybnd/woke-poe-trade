@@ -1,0 +1,17 @@
+[package]
+name = "woke-screen"
+version = "0.0.0"
+edition = "2024"
+publish = false
+links = "woke_tesseract"
+
+[dependencies]
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde_json = { workspace = true }
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[dev-dependencies]
+brotli-decompressor = "5"
