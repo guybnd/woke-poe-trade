@@ -633,6 +633,27 @@ mod header {
     use std::rc::Rc;
     use woke_core::Namespace;
 
+    /// Letting go of the roll bar leaves you in the box of the end it set.
+    #[gpui::test]
+    fn the_roll_bar_leaves_you_in_its_box(cx: &mut TestAppContext) {
+        use crate::Drag;
+        use crate::numbers::{End2, NumberBox};
+        use woke_price::look::slider::End;
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let row = o.panel.read_with(o.cx, |p, _| p.stats().iter().map(|s| s.head()).find(|f| f.hidden.is_none() && f.roll.as_ref().is_some_and(|r| r.bounds.is_some_and(|b| b.max > b.min))).unwrap().id);
+            o.panel.update(o.cx, |p, cx| p.slide(row, End::Min, 0.5, cx));
+            o.cx.run_until_parked();
+            let focused = |o: &mut Open| o.panel.update_in(o.cx, |p, w, cx| p.boxes.get(&NumberBox::Row(row, End2::Min)).unwrap().0.read(cx).is_focused(w));
+            let mut o = o;
+            for moved in [false, true] {
+                o.panel.update_in(o.cx, |p, w, cx| { p.drag = Some(Drag::Slide { row, end: End::Min, track: Default::default(), moved }); p.drop_drag(w, cx) });
+                o.cx.run_until_parked();
+                assert_eq!(focused(&mut o), moved);
+            }
+        }
+    }
+
     fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
 
     fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {

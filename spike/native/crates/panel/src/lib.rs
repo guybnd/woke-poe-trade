@@ -117,7 +117,7 @@ enum Drag {
     /// Sideways over a number.
     Number { target: NumberBox, from: Point<Pixels>, start: f64, drag: number::Drag },
     /// An end of a roll bar.
-    Slide { row: RowId, end: End, track: Bounds<Pixels> },
+    Slide { row: RowId, end: End, track: Bounds<Pixels>, /** It set a number. */ moved: bool },
     /// Down the rows, ticking or unticking each.
     Paint { first: RowId, on: bool, moved: bool },
 }
