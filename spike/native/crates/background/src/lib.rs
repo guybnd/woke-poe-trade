@@ -4,6 +4,7 @@ mod files;
 mod game;
 mod json;
 pub mod log;
+mod scan;
 mod site;
 mod time;
 
@@ -53,14 +54,23 @@ pub(crate) fn number(v: Option<&Value>) -> f64 {
 /// Each of a long list on a few threads, at least `least` to a thread, in the
 /// list's order.
 pub(crate) fn spread<T: Sync, R: Send>(list: &[T], least: usize, each: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let mut parts = spread_parts(list, least, |part| part.iter().map(&each).collect::<Vec<R>>());
+    if parts.len() == 1 { parts.remove(0) } else { parts.into_iter().flatten().collect() }
+}
+
+/// The list in a few pieces, a thread for each but the last, which this one does.
+pub(crate) fn spread_parts<T: Sync, R: Send>(list: &[T], least: usize, each: impl Fn(&[T]) -> R + Sync) -> Vec<R> {
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(2)).min(4).min(list.len() / least);
     if threads < 2 {
-        return list.iter().map(each).collect();
+        return vec![each(list)];
     }
     std::thread::scope(|s| {
         let each = &each;
-        let parts: Vec<_> = list.chunks(list.len().div_ceil(threads)).map(|c| s.spawn(move || c.iter().map(each).collect::<Vec<R>>())).collect();
-        parts.into_iter().flat_map(|p| p.join().expect("a part")).collect()
+        let mut pieces: Vec<&[T]> = list.chunks(list.len().div_ceil(threads)).collect();
+        let mine = pieces.pop().unwrap_or(&[]);
+        let others: Vec<_> = pieces.into_iter().map(|c| s.spawn(move || each(c))).collect();
+        let last = each(mine);
+        others.into_iter().map(|p| p.join().expect("a part")).chain([last]).collect()
     })
 }
 

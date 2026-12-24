@@ -117,7 +117,8 @@ impl Lists {
             "death-recap-write" if !args["deaths"].is_array() || !args["runs"].is_array() => Err("Deaths history is malformed.".into()),
             "death-recap-write" => {
                 let _one = self.writing_deaths.lock().unwrap();
-                let mut out = b"{\"deaths\":".to_vec();
+                let mut out = Vec::with_capacity(1 << 20);
+                out.extend(b"{\"deaths\":");
                 text_to(&mut out, &args["deaths"]);
                 out.extend(b",\"runs\":");
                 text_to(&mut out, &args["runs"]);
