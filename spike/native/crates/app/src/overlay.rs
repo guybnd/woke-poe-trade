@@ -241,6 +241,8 @@ impl Overlay {
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
+                // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
+                if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
                 if game && self.open.is_none() { platform::send(Cmd::Show(false)) }
@@ -1151,6 +1153,7 @@ pub fn run(args: &[String]) {
                 _ => 0,
             }).unwrap_or(0);
             platform::start(titles, move |e| { let _ = tx.unbounded_send(e); });
+            platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
             let _ = win.update(cx, |this, _, _| this.apply_settings());
             while let Some(e) = heard.next().await {
