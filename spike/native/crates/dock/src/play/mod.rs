@@ -39,7 +39,7 @@ pub type Id = &'static str;
 pub enum PlayEvent {
     /// The settings changed: save them, and set the hotkeys again.
     Changed,
-    /// The pins, as today's app keeps them, to store under `pins::KEY`.
+    /// The pins, as today's app keeps them, to store.
     Pins(String),
     /// Where the mouse matters now, for `set_hit_areas`.
     Areas(Vec<HitArea>),
@@ -149,6 +149,9 @@ pub struct Toast { pub id: Id, pub text: String, until: f64, back: Back }
 #[derive(serde::Deserialize)]
 struct Kept { r: (f32, f32, f32, f32), card: picture::Picture }
 
+#[derive(serde::Deserialize)]
+struct PageTip { id: String, n: u32, card: picture::Picture }
+
 pub struct Core {
     pub world: World,
     tools: Vec<Box<dyn Tool>>,
@@ -157,13 +160,18 @@ pub struct Core {
     cards: HashMap<Id, picture::Picture>,
     /// A window you pinned, as the page last laid it out: to look at while you play.
     kept: Option<Kept>,
+    /// What the page shows for the part of a card the mouse is on: its icon, the part, the tooltip.
+    page_tip: Option<(Id, u32, picture::Picture)>,
     /// How often the page wants its clocks run: its own are slow off screen.
     pub page_clock: Option<f64>,
     shown: Vec<Shown>,
     lines: HashMap<Id, Lines>,
     away: Away,
     pub pins: Pins,
+    /// How big pinned cards are, in percent: a setting of the page's.
     pub pin_scale: f32,
+    /// The app has pins of its own: today's app's are only for the first time.
+    own_pins: bool,
     over: HashSet<Spot>,
     card: Option<Id>,
     menu: Option<Id>,
@@ -198,7 +206,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
-            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
+            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
         };
@@ -213,7 +221,7 @@ impl Core {
         self.tools = tools::all(game);
         self.page.clear();
         self.cards.clear();
-        self.kept = None;
+        (self.kept, self.page_tip) = (None, None);
         self.page_clock = None;
         self.lines.clear();
         self.away = Away::default();
@@ -309,6 +317,9 @@ impl Core {
         self.page_clock = all["every"].as_f64().filter(|ms| *ms >= 100.);
         // Null once it is gone, or the overlay open.
         self.kept = serde_json::from_value(all["kept"].clone()).unwrap_or_default();
+        if let Some(z) = all["pinScale"].as_f64().filter(|z| *z >= 10.) { self.pin_scale = z as f32 }
+        if !self.own_pins && let Some(p) = all["pins"].as_str().map(|p| Pins::read(Some(p))).filter(|p| !p.0.is_empty()) { self.pins = p; self.pins_changed() }
+        self.page_tip = serde_json::from_value::<PageTip>(all["tip"].clone()).ok().and_then(|t| Some((known(&t.id)?, t.n, t.card)));
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         self.page.clear();
         for v in list {
@@ -560,8 +571,8 @@ impl Core {
         self.pins_changed();
     }
     /// The pins kept from the last time.
-    pub fn stored_pins(&mut self, raw: Option<&str>, scale: Option<&str>) { self.pins = Pins::read(raw); self.pin_scale = pins::scale(scale); self.look_again() }
-    pub fn pins_changed(&mut self) { let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.look_again() }
+    pub fn stored_pins(&mut self, raw: Option<&str>) { self.own_pins = raw.is_some(); self.pins = Pins::read(raw); self.look_again() }
+    pub fn pins_changed(&mut self) { self.own_pins = true; let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.look_again() }
 
     // ---- the clock ----
 

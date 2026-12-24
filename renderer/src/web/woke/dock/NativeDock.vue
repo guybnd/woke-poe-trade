@@ -13,7 +13,10 @@ import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
 import { clockEvery, nativeActs, onClocks, runClocks } from './native'
-import { isTextBox, numberOf, pictureOf } from './native-card'
+import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
+import { pinScale, pins } from '../pins/pins'
+import { setAppHover } from '../ui/app-hover'
+import { tip as gameTip } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
 import { uiArt, WOKE_LOOKS } from '../ui/ui-art'
 import { clampUiSize, uiSize } from '../ui/ui-size'
@@ -36,14 +39,14 @@ const hostOf = (id: string) => { const h = byId(id)?.props.into; return h && pin
 const pinHosts = computed(() => [...open].filter(([id]) => pinned.has(id) && hostOf(id) === id).map(([id]) => ({ id, cards: [...open].filter(([o]) => hostOf(o) === id).sort(([o]) => o === id ? -1 : 1) })))
 const single = computed(() => [...open].filter(([id]) => !pinned.has(id)))
 const pictures = shallowReactive(new Map<string, CardPicture>())
-const hits = new Map<string, HTMLElement[]>()
+const hits = new Map<string, Map<number, HTMLElement>>()
 const byId = (id: string) => dockEntries.value.find(e => e.props.id === id)
 
 function setOpen (id: string, on: boolean) {
   const was = open.get(id)
   const now = on ? byId(id) : undefined
   if (was === now) return
-  if (was) { open.delete(id); pictures.delete(id); hits.delete(id); holdOpen(was, false) }
+  if (was) { if (under?.id === id) pointAt(null); open.delete(id); pictures.delete(id); hits.delete(id); holdOpen(was, false) }
   if (now) { holdOpen(now, true); open.set(id, now) }
 }
 // A widget that was made again has another entry under the same name.
@@ -116,10 +119,56 @@ watch(keptWanted, (on) => {
 }, { immediate: true, flush: 'post' })
 onUnmounted(() => { keptChanges.disconnect() })
 
+// ---- What the mouse is on over there ----
+
+// The page shows what it would show here: an item's tooltip, a row's buttons.
+let under: { id: string, n: number, el: HTMLElement } | null = null
+const tipOut = shallowRef<{ id: string, n: number, card: CardPicture } | null>(null)
+function pathOf (el: Element | undefined): Element[] {
+  const out: Element[] = []
+  for (; el && !el.matches('[data-native-card]'); el = el.parentElement ?? undefined) out.unshift(el)
+  return out
+}
+function pointAt (to: typeof under) {
+  const was = under
+  if (was?.el === to?.el) return
+  under = to
+  const [before, now] = [pathOf(was?.el), pathOf(to?.el)]
+  const at = to?.el.getBoundingClientRect()
+  const mouse = (kind: string, bubbles: boolean, other: Element | undefined) => new MouseEvent(kind, { bubbles, relatedTarget: other ?? null, clientX: at?.left, clientY: at?.top })
+  setAppHover(to?.el ?? null)
+  was?.el.dispatchEvent(mouse('mouseout', true, to?.el))
+  for (const el of before.reverse()) if (!now.includes(el)) { el.removeAttribute(HOVER); el.dispatchEvent(mouse('mouseleave', false, to?.el)) }
+  for (const el of now) if (!before.includes(el)) { el.setAttribute(HOVER, ''); el.dispatchEvent(mouse('mouseenter', false, was?.el)) }
+  to?.el.dispatchEvent(mouse('mouseover', true, was?.el))
+  tips.disconnect()
+  if (to) tips.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+  else tipOut.value = null
+}
+let tipDue = false
+const tips = new MutationObserver(() => { if (!tipDue) { tipDue = true; queueMicrotask(lookAtTip) } })
+function lookAtTip () {
+  tipDue = false
+  const el = under && gameTip.value ? document.querySelector<HTMLElement>('[data-tip-game]:not([data-tip-parked], [data-keyword-tip])') : null
+  if (!under || !el) { tipOut.value = null; return }
+  // Hidden until it has its size.
+  if (el.style.visibility === 'hidden') return
+  const { picture } = pictureOf(el)
+  picture.w = Math.round(el.getBoundingClientRect().width * 10) / 10
+  picture.parts = picture.parts.filter(p => p.k !== 'hit')
+  const now = { id: under.id, n: under.n, card: picture }
+  if (JSON.stringify(now) !== JSON.stringify(tipOut.value)) tipOut.value = now
+}
+onUnmounted(() => { pointAt(null); tips.disconnect() })
+
 const all = computed(() => JSON.stringify({
   // The toolbar's own pop-up over there picks them too.
   look: { art: uiArt.value, size: uiSize.value },
   kept: kept.value,
+  tip: tipOut.value,
+  // The app keeps the pins; these are the ones from before it did.
+  pins: JSON.stringify(pins.value),
+  pinScale: pinScale.value * uiSize.value / 100,
   icons: dockEntries.value.map(said),
   problems: [...(hotkeys.summary.value ? [{ key: HOTKEY_PROBLEMS, text: hotkeys.summary.value }] : []), ...[...healthProblems].map(([key, text]) => ({ key, text }))],
   every: every.value
@@ -137,6 +186,8 @@ const root = shallowRef<HTMLElement | null>(null)
 let due = false
 function measure () {
   due = false
+  if (under && !under.el.isConnected) pointAt(null)
+  hoverLooks()
   // Off screen a lazy picture never loads, and its stand-in never comes.
   for (const img of root.value?.querySelectorAll<HTMLImageElement>('img[loading="lazy"]') ?? []) img.loading = 'eager'
   for (const el of root.value?.querySelectorAll<HTMLElement>('[data-native-card]') ?? []) {
@@ -188,11 +239,17 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
     case 'activate': e.onClick(); break
     case 'wheel': p.wheel?.(Number(arg) > 0 ? 1 : -1); break
     case 'click': {
-      const el = hits.get(id)?.[Number(arg)]
+      const el = hits.get(id)?.get(Number(arg))
       if (el && isTextBox(el)) el.focus()
       el?.click()
       // A box that opens takes the keyboard a turn later, and that changes nothing the page would hear of.
       nextTick().then(() => nextTick()).then(measure).catch(() => {})
+      break
+    }
+    case 'hover': {
+      const el = arg ? hits.get(id)?.get(Number(arg)) : undefined
+      if (el) pointAt({ id, n: Number(arg), el })
+      else if (under?.id === id) pointAt(null)
       break
     }
     case 'type': case 'press': case 'blur': typed(id, act, Number(arg), key ?? ''); break
@@ -206,8 +263,8 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
 }
 // A box typed in over there: the same as typing here.
 function typed (id: string, act: string, box: number, what: string) {
-  const el = hits.get(id)?.find(e => isTextBox(e) && numberOf(e) === box) as HTMLInputElement | undefined
-  if (!el) return
+  const el = hits.get(id)?.get(box)
+  if (!el || !isTextBox(el)) return
   if (act === 'type') {
     el.value = what
     el.dispatchEvent(new Event('input', { bubbles: true }))
@@ -254,6 +311,8 @@ onUnmounted(() => { ear.abort() })
 .cards { position: fixed; left: -4000px; top: 0; pointer-events: none; }
 .pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 2px); max-width: calc(40rem - 2px); }
 .card { color: var(--w-fg); font-size: var(--w-fs-md); }
+/* The app passes on no right-click there, and holds no Alt. */
+:global(body:has([data-app-hover]) :is([data-tip="menu-hint"], [data-tip="pin-hint"])) { display: none; }
 /* The app draws at once what was laid out: nothing halfway. */
 .cards * { transition: none !important; animation: none !important; }
 </style>

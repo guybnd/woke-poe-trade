@@ -1,5 +1,6 @@
 // Starts today's code and the native code side by side and speaks to both.
 import { spawn } from 'child_process'
+import { createHash } from 'crypto'
 import fs from 'fs'
 import { createRequire } from 'module'
 import readline from 'readline'
@@ -66,13 +67,19 @@ export class Side {
 }
 
 export class Tally {
-  constructor () { this.rows = []; this.bad = 0 }
+  constructor () { this.rows = []; this.bad = 0; this.kinds = {} }
   // Both as JSON text: same values, same order.
   same (area, what, today, native) {
     // Half an emoji (a text cut in two) is no character to Rust: it keeps "\ufffd",
     // which looks the same on screen. See the README.
     const [a, b] = [today, native].map(v => JSON.stringify(v)?.replace(/\\+u(d[89a-f][0-9a-f]{2}|fffd)/gi, '\ufffd'))
     this.rows.push(area)
+    // The same thing asked (in whatever scene) with the same answer is one kind of case.
+    const game = area.split(' ')[0]
+    const kinds = this.kinds[game] ??= { cases: 0, different: new Set(), asked: new Set() }
+    kinds.cases++
+    kinds.asked.add(what)
+    kinds.different.add(createHash('sha1').update(`${what}\n${a}`).digest('base64'))
     if (a === b) return
     this.bad++
     let i = 0
@@ -84,6 +91,7 @@ export class Tally {
     const by = {}
     for (const r of this.rows) by[r] = (by[r] ?? 0) + 1
     for (const [area, n] of Object.entries(by)) console.log(`  ${area}: ${n} cases`)
+    for (const [game, k] of Object.entries(this.kinds)) console.log(`${game}: ${k.cases} cases, ${k.different.size} distinct (${k.asked.size} things asked)`)
     console.log(`${this.rows.length} cases, ${this.bad} differences`)
   }
 }

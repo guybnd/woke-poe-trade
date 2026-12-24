@@ -3,19 +3,29 @@
 use super::Overlay;
 use crate::platform::{self, Cmd, HitArea, Rect};
 use crate::tools::READY;
-use gpui::{ClipboardItem, Context, Entity, Window, prelude::*};
+use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::{Value, json};
 use woke_dock::play::{Play, PlayEvent};
 use woke_pages::Said;
 
-pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> (Entity<Play>, gpui::Subscription) {
+/// All the overlay keeps for them.
+pub(super) struct Playing {
+    pub icons: Entity<Play>,
+    /// Some of them are to be seen while you play.
+    pub seen: bool,
+    /// Hears how the loot filter stands.
+    pub filter: Option<Subscription>,
+    _heard: Subscription,
+}
+
+pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
-        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), super::place::load::<String>("pin-scale.json").as_deref(), cx);
+        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
         p
     });
-    let said = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
-    (play, said)
+    let _heard = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
+    Playing { icons: play, seen: false, filter: None, _heard }
 }
 
 impl Overlay {
@@ -24,15 +34,15 @@ impl Overlay {
     pub(super) fn playing(&mut self, cx: &mut Context<Self>) {
         let covered = self.hidden || self.active && self.settings.borrow().widget("settings")["wmWants"] == "show";
         let (found, active) = (self.found, self.active);
-        let seen = self.play.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
+        let seen = self.play.icons.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
         self.see_play(seen);
     }
-    fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play_seen, on) != on { self.on_screen() } }
+    fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
     /// Prices and the league, for the bosses' worth.
     pub(super) fn price_play(&self, cx: &mut Context<Self>) {
         let Some((market, _)) = &self.market else { return };
         let (book, league) = (market.prices.book(), self.league.clone());
-        self.play.update(cx, |p, cx| p.prices(Some(book), &league, cx));
+        self.play.icons.update(cx, |p, cx| p.prices(Some(book), &league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {

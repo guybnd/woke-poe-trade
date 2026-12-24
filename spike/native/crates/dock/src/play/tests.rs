@@ -476,3 +476,51 @@ fn the_filter_shows_when_it_needs_you() {
         assert!(has(&c));
     }
 }
+
+/// CSS backgrounds: a tooltip's header, its ends fixed and its middle repeated (GameTooltip.vue `.art`).
+#[test]
+fn a_ground_is_as_big_as_css_says() {
+    use super::picture::ground;
+    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "0% 50%"), ((22., 34.), (0., 0.)));
+    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "100% 50%"), ((22., 34.), (278., 0.)));
+    assert_eq!(ground((300., 60.), (200., 16.), "auto 8px", "50% 0px"), ((100., 8.), (100., 0.)));
+}
+
+/// What the page shows for the part the mouse is on comes with everything else, and goes with it.
+#[test]
+fn a_tooltip_comes_from_the_page() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        let parts = json!([
+            { "k": "back", "r": [0, 0, 300, 34], "src": "/images/item-frame/header-unique-left.png", "size": "auto 100%", "at": "0% 50%", "rep": "no-repeat" },
+            { "k": "fade", "r": [0, 34, 300, 1], "stops": [[0, "#af602500"], [0.5, "#af602599"], [1, "#af602500"]] },
+            { "k": "hit", "r": [0, 0, 10, 10], "n": 7, "over": true, "still": true },
+        ]);
+        c.from_page(&json!({ "icons": [], "tip": { "id": "trade", "n": 7, "card": { "w": 300, "h": 35, "parts": parts } } }));
+        let t = c.page_tip.as_ref().unwrap();
+        assert_eq!((t.0, t.1, t.2.parts.len()), ("trade", 7, 3));
+        c.from_page(&json!({ "icons": [], "tip": null }));
+        assert!(c.page_tip.is_none());
+    }
+}
+
+/// The first start of this app takes over the pins of today's; after that they are its own.
+#[test]
+fn pins_from_before_come_once() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        let said = |id: &str| json!({ "icons": [], "pinScale": 75, "pins": json!([{ "id": format!("dock:{id}"), "kind": "dock", "title": "x", "opacity": 60, "spots": { "field": { "x": 5, "y": 5 } }, "data": { "id": id } }]).to_string() });
+        c.stored_pins(None);
+        c.from_page(&said("trade"));
+        assert_eq!((c.pin_scale, c.pins.0.len()), (75., 1));
+        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Pins(_))), "kept from now on");
+        let first = c.pins.text();
+        c.from_page(&said("lab"));
+        assert_eq!(c.pins.text(), first);
+        // One who took all pins off keeps none.
+        let mut c = core(g);
+        c.stored_pins(Some("[]"));
+        c.from_page(&said("trade"));
+        assert!(c.pins.0.is_empty());
+    }
+}

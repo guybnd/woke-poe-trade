@@ -10,6 +10,7 @@ pub mod imbue;
 pub mod lookup;
 pub mod poe2;
 pub mod search;
+pub(crate) mod shared;
 pub mod special;
 pub mod store;
 pub mod trust;

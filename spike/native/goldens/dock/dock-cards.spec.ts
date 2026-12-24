@@ -27,8 +27,10 @@ const SCENES: Array<{ name: string, game: 'poe1' | 'poe2', widgets?: any[], news
   { name: 'campaign', game: 'poe2', lines: logFixture('client-logs/poe2-lines.txt') },
   { name: 'boss', game: 'poe2', lines: zone2('MapUberBoss_Monolith', 82, 'The Burning Monolith') }
 ]
+// Every tool that has an icon, in both games.
+const TOOLS = ['trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'mechanics', 'stacked-decks', 'boss-runs', 'session-analytics', 'essence-scan', 'runeshape-scan', 'trade-searches', 'atlas-strategies', 'market-tracker', 'scarab-flip', 'pob-builds']
 const start = async (overlay: Overlay, s: typeof SCENES[number]) => {
-  await overlay.boot({ game: s.game, widgets: s.widgets, whatsNew: s.news === true })
+  await overlay.boot({ game: s.game, widgets: [...TOOLS.map(t => ({ wmType: `woke-${t}`, dockIcon: true, ping: false })), ...s.widgets ?? []], whatsNew: s.news === true })
   await overlay.page.addStyleTag({ content: 'html, body { background: #30363c !important }' })
   await overlay.log(s.lines)
   await overlay.page.waitForTimeout(700)
@@ -69,7 +71,24 @@ for (const s of SCENES) {
     for (const id of ids) await page.evaluate(id => { (window as any).__say({ id, do: 'open', on: true }) }, id)
     await page.waitForTimeout(700)
     const said = await page.evaluate(() => (window as any).__dock)
+    // The mouse on every part that has something to say: the tooltips the page lays out for them.
+    const tips = await page.evaluate(async () => {
+      const w = window as any
+      const rest = () => new Promise(resolve => setTimeout(resolve, 400))
+      const out: any[] = []
+      for (const i of w.__dock.icons) {
+        for (const p of (i.card?.parts ?? []).filter((p: any) => p.over).slice(0, 4)) {
+          w.__say({ id: i.id, do: 'hover', arg: String(p.n) })
+          await rest()
+          out.push({ id: i.id, n: p.n, tip: w.__dock.tip, card: w.__dock.icons.find((o: any) => o.id === i.id)?.card })
+          w.__say({ id: i.id, do: 'hover', arg: '' })
+          await rest()
+          if (w.__dock.tip) out.push({ id: i.id, n: p.n, stuck: true })
+        }
+      }
+      return out
+    })
     const config = overlay.config
-    fs.writeFileSync(path.join(out('page'), `${name}.json`), JSON.stringify({ game: s.game, now: Date.now(), lines: s.lines, config, said }, null, 1))
+    fs.writeFileSync(path.join(out('page'), `${name}.json`), JSON.stringify({ game: s.game, now: Date.now(), lines: s.lines, config, said, tips }, null, 1))
   })
 }

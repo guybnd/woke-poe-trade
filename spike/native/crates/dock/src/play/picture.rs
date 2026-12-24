@@ -1,9 +1,10 @@
 //! A card laid out by today's page, drawn here: boxes, texts, signs and
 //! pictures with their places (dock/native-card.ts). A click goes back by its number.
 use super::view::Ink;
-use gpui::{AnyElement, Image, ImageFormat, ImageSource, Rgba, SharedString, div, img, prelude::*, px, relative, rgba};
+use gpui::{AnyElement, Bounds, Image, ImageFormat, ImageSource, Rgba, SharedString, canvas, div, img, linear_color_stop, linear_gradient, point, prelude::*, px, relative, rgba};
 use serde::{Deserialize, Deserializer};
 use std::sync::Arc;
+use woke_ui::art;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture_or, tip};
 
@@ -15,6 +16,26 @@ fn line<'de, D: Deserializer<'de>>(d: D) -> Result<Option<(Rgba, [f32; 4])>, D::
     Ok(Option::<(String, f32, f32, f32, f32)>::deserialize(d)?.and_then(|(c, t, r, b, l)| Some((colour(&c)?, [t, r, b, l]))))
 }
 fn drawing<'de, D: Deserializer<'de>>(d: D) -> Result<Arc<Image>, D::Error> { Ok(Arc::new(Image::from_bytes(ImageFormat::Svg, String::deserialize(d)?.into_bytes()))) }
+
+fn stops<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<(f32, Rgba)>, D::Error> { Ok(Vec::<(f32, String)>::deserialize(d)?.into_iter().filter_map(|(at, c)| Some((at, colour(&c)?))).collect()) }
+
+/// CSS's "0% 50%" or "auto 24px": how much of `whole`; none for "auto".
+fn share(css: Option<&str>, whole: f32) -> Option<f32> {
+    let css = css?;
+    match css.strip_suffix('%') { Some(p) => Some(p.parse::<f32>().ok()? / 100. * whole), None => css.strip_suffix("px")?.parse().ok() }
+}
+/// How big one copy of a ground is, and where the first stands. All before zoom.
+pub(super) fn ground(area: (f32, f32), natural: (f32, f32), size: &str, at: &str) -> ((f32, f32), (f32, f32)) {
+    let (mut s, mut a) = (size.split(' '), at.split(' '));
+    let (w, h) = (share(s.next(), area.0), share(s.next(), area.1));
+    let one = match (w, h) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, w * natural.1 / natural.0),
+        (None, Some(h)) => (h * natural.0 / natural.1, h),
+        (None, None) => natural,
+    };
+    (one, (share(a.next(), area.0 - one.0).unwrap_or(0.), share(a.next(), area.1 - one.1).unwrap_or(0.)))
+}
 
 #[derive(Clone, PartialEq, Debug, Deserialize)]
 #[serde(tag = "k", rename_all = "lowercase")]
@@ -29,7 +50,12 @@ pub enum Part {
     Svg { r: Place, #[serde(deserialize_with = "drawing")] src: Arc<Image> },
     /// A box to type in: `u` is its name, `on` it has the keyboard.
     Field { r: Place, u: u32, n: u32, v: String, #[serde(default)] ph: String, s: f32, #[serde(deserialize_with = "one")] c: Rgba, #[serde(default)] num: bool, #[serde(default)] right: bool, #[serde(default)] on: bool },
-    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] off: bool },
+    /// A picture as a ground, its size, place and repeating as CSS says them.
+    Back { r: Place, src: String, size: String, at: String, rep: String },
+    /// Colours fading into each other, each with its place from 0 to 1.
+    Fade { r: Place, #[serde(deserialize_with = "stops")] stops: Vec<(f32, Rgba)>, #[serde(default)] down: bool, #[serde(default)] round: f32 },
+    /// `over`: the page is told when the mouse comes and goes. `still`: it's no button.
+    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] off: bool, #[serde(default)] over: bool, #[serde(default)] still: bool },
 }
 #[derive(Clone, PartialEq, Debug, Default, Deserialize)]
 pub struct Picture { /** As wide as this in a pin; else as its card. */ #[serde(default)] pub w: Option<f32>, pub h: f32, pub parts: Vec<Part>, /** It has a box to type in: that needs its window. */ #[serde(default)] pub rich: bool }
@@ -67,16 +93,43 @@ impl Picture {
             Part::Sign { r, t, s, c } => at(r).flex().items_center().justify_center().text_color(*c).children(t.chars().next().map(|g| icon(g, ink.px(*s)))).into_any_element(),
             Part::Img { r, src, o } => at(r).flex().items_center().justify_center().opacity(o.unwrap_or(1.)).child(picture_or(src, r.2.min(r.3) * ink.z, || div().into_any_element())).into_any_element(),
             Part::Svg { r, src } => at(r).child(img(ImageSource::Image(src.clone())).size_full()).into_any_element(),
+            Part::Back { r, src, size, at: spot, rep } => {
+                let Some(image) = src.strip_prefix("/images/").and_then(art::image) else { return at(r).into_any_element() };
+                let natural = image.size(0);
+                let (one, from) = ground((r.2, r.3), (natural.width.0 as f32, natural.height.0 as f32), size, spot);
+                let (z, across, down) = (ink.z, !matches!(rep.as_str(), "no-repeat" | "repeat-y"), !matches!(rep.as_str(), "no-repeat" | "repeat-x"));
+                at(r).overflow_hidden().child(canvas(|_, _, _| (), move |b, _, w, _| {
+                    // Not repeated: the area ends where the one copy does.
+                    let line = |go: bool, from: f32, one: f32, whole: gpui::Pixels| if go { (px(0.), whole, from * z) } else { (px(from * z), px(one * z), 0.) };
+                    let ((x, wide, fx), (y, tall, fy)) = (line(across, from.0, one.0, b.size.width), line(down, from.1, one.1, b.size.height));
+                    art::tile(w, &image, Bounds::new(b.origin + point(x, y), gpui::size(wide, tall)), (one.0 * z, one.1 * z), (fx, fy));
+                }).size_full()).into_any_element()
+            }
+            Part::Fade { r, stops, down, round } => {
+                let whole = if *down { r.3 } else { r.2 } * ink.z;
+                let d = at(r).rounded(ink.px(*round)).overflow_hidden();
+                // Whole pixels where two meet, or the seam would show.
+                d.children(stops.windows(2).filter(|s| s[1].0 > s[0].0).map(|s| {
+                    let (from, to) = ((s[0].0 * whole).round(), (s[1].0 * whole).round());
+                    let (from, to) = (if s[0].0 <= 0. { 0. } else { from }, if s[1].0 >= 1. { whole } else { to });
+                    let bg = linear_gradient(if *down { 180. } else { 90. }, linear_color_stop(s[0].1, 0.), linear_color_stop(s[1].1, 1.));
+                    let d = div().absolute().bg(bg);
+                    if *down { d.left_0().w_full().top(px(from)).h(px(to - from)) } else { d.top_0().h_full().left(px(from)).w(px(to - from)) }
+                })).into_any_element()
+            }
             Part::Field { r, u, n, v, ph, s, c, right, .. } => {
                 let d = at(r).px(ink.px(4.)).flex().items_center().overflow_hidden().num(ink.px(*s)).text_color(*c).whitespace_nowrap().when(*right, |d| d.justify_end());
                 if let Some(f) = ink.typing(*u) { return d.child(f).into_any_element() }
                 let words = if v.is_empty() { div().text_color(FAINT).child(ph.clone()) } else { div().child(v.clone()) };
-                ink.does(d.block_mouse_except_scroll().child(words), ("box", *u), "click", &n.to_string()).cursor_text().into_any_element()
+                ink.over(ink.does(d.block_mouse_except_scroll().child(words), ("box", *u), "click", &n.to_string()), None).cursor_text().into_any_element()
             }
-            Part::Hit { r, n, tip: words, off } => {
+            Part::Hit { r, n, tip: words, off, over, still } => {
                 let d = at(r).rounded(px(2.)).block_mouse_except_scroll();
-                if *off { return d.into_any_element() }
-                let d = ink.does(d, ("hit", *n), "click", &n.to_string()).hover(|s| s.bg(ACCENT_SOFT));
+                let d = if *off { d.id(("hit", *n)) } else {
+                    let d = ink.does(d, ("hit", *n), "click", &n.to_string());
+                    if *still { d.cursor_default() } else { d.hover(|s| s.bg(ACCENT_SOFT)) }
+                };
+                let d = ink.over(d, over.then_some(*n));
                 match words { Some(w) => d.tooltip(tip(w.clone())), None => d }.into_any_element()
             }
         })).into_any_element()

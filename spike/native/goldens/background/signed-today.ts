@@ -1,7 +1,7 @@
 // Today's side of the comparison for what pathofexile.com knows: the real code
 // from main/, on our clock and our site. crates/background/examples/signed.rs
 // is the other side.
-import { clock, settled } from './clock'
+import { clock, settled, started } from './clock'
 import readline from 'readline'
 import { replied } from './electron-site'
 import { initPersonal } from '../../../../main/src/woke/personal'
@@ -37,7 +37,8 @@ async function hear (m: any) {
     handlers['personal-flag'] = async () => personal.state()
     handlers['personal-set'] = async (args) => await personal.setOn(args?.on === true)
     handlers['experimental-set'] = async (args) => await personal.setUnlocked(args?.unlocked === true)
-    say({ name: 'ready', payload: null })
+    // It reads the saved account by itself, and says "signed out" until it has.
+    started(() => { say({ name: 'ready', payload: null }) })
   } else if (m.settle) settled(() => { say({ settled: true }) })
   else if (m.hold != null) clock.hold(m.hold)
   else if (m.now) clock.set(m.now)
