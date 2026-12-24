@@ -195,7 +195,8 @@ fn a_reader_turned_on_later_knows() {
         std::thread::sleep(Duration::from_millis(50));
         a.ask("personal-set", json!({ "on": true }));
         until("told", || a.ask("personal-flag", json!({}))["signedIn"] == true);
-        assert_eq!(a.ask("stash-auth-status", json!({}))["signedIn"], true);
+        // The name follows the flag by a moment, on the thread that told it.
+        until("named", || a.ask("stash-auth-status", json!({}))["signedIn"] == true);
     }
 }
 
