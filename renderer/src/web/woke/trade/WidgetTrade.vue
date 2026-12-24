@@ -121,7 +121,9 @@ import { usePriceIndex } from '../market/price-index'
 import { priceResolver } from '../boss-runs/calc'
 import { useLeagues } from '@/web/background/Leagues'
 import type { LogTail } from '../campaign/log-tail'
+import { playAlert } from '../shared/alert-sound'
 import { followGameLog, onGameLog } from '../shared/game-log'
+import { announcing, heard, isNews, wasAnnounced } from '../shared/heard'
 import OfferRow from './OfferRow.vue'
 import OfferHistory from './OfferHistory.vue'
 import { LOG_REPLAY_MS, OPEN_FOR_MS, alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, stepState, stepsOf, takeBack } from './book'
@@ -300,15 +302,19 @@ function handle (line: string, live: boolean) {
     return
   }
   if (res.finished) logTrade(res.finished, lineAt, false)
-  if (res.added && live) announce(res.added)
   now.value = Date.now()
+  if (!res.added) return
+  if (live && !wasAnnounced(line)) announce(res.added, line)
+  return { offer: res.added, at: lineAt }
 }
 
-function announce (o: Offer) {
+function announce (o: Offer, line: string) {
+  announcing(line)
   if (o.dir !== 'sell') return
   // Arriving in the open card or Trades panel, you see it come in.
   if (!cardOpen.value && !panelOnOffers.value) unseen.value = [...unseen.value, o.id]
-  if (props.config.ping !== false) ping()
+  if (props.config.ping !== false) ping(() => { heard([line]) })
+  else heard([line])
   touched()
   showBubble(o)
 }
@@ -412,6 +418,7 @@ onGameLog((lines) => {
 function restoreFromTail (tail: LogTail) {
   const since = Date.now() - LOG_REPLAY_MS
   const until = Date.now() + 60_000
+  const news: Array<{ offer: Offer, line: string }> = []
   for (const line of tail.lines) {
     if (seenLive.has(line)) continue
     const ev = parseTradeLine(line, 0)
@@ -419,9 +426,13 @@ function restoreFromTail (tail: LogTail) {
     // The same line may also arrive live if it was written as the app
     // started: count it once.
     seenAtStart.add(line)
-    handle(line, false)
+    const added = handle(line, false)
+    // Written while no page was there, or the last one ended before you heard
+    // it: news to you, as a live one.
+    if (added && isNews(line, added.at)) news.push({ offer: added.offer, line })
   }
   prune(book, Date.now())
+  for (const { offer, line } of news) if (shown.value.some(x => x.id === offer.id && !x.closed)) announce(offer, line)
   // Offers open since before a restart: no ping, but the bubble shows for them
   // too (until none are open, or for the bubble time). A later read (Client.txt
   // found later, another install) doesn't bring back a bubble that timed out.
@@ -432,6 +443,13 @@ function restoreFromTail (tail: LogTail) {
       // With a bubble time, it ends that long after the restart.
       if (bubbleSeconds.value > 0) touched()
     }
+  }
+  // One that came in live before this read has its line up already: all of them
+  // again, so the newest is on top.
+  if (lineIds.size) {
+    for (const id of lineIds) dockRef.value?.unpeek(id)
+    lineIds = new Set()
+    syncLines()
   }
   if (tail.path) {
     replayed = true
@@ -473,20 +491,8 @@ async function loadHistory () {
   }
 }
 
-function ping () {
-  try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.frequency.value = 660
-    gain.gain.setValueAtTime(0.12, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.4)
-    // Each context holds an audio thread until it's closed.
-    osc.onended = () => { ctx.close().catch(() => {}) }
-  } catch {}
+function ping (onHeard?: () => void) {
+  playAlert('whisper', [{ freq: 660, gain: 0.12, fade: 0.4 }], onHeard)
 }
 
 // --- Replies ---

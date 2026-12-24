@@ -86,6 +86,8 @@ import { dockIconEl, openOverlay, showWithOverlay, tickWhile } from '../dock/doc
 import { dragSpot, spotStyle } from '../ui/drag-spot'
 import type { DockMenuAction } from '../dock/dock'
 import { followGameLog } from '../shared/game-log'
+import { announcing, heard, isNews, keepCards, keptCards, wasAnnounced } from '../shared/heard'
+import type { UnheardCard } from '../shared/heard'
 import { lineTime } from '../campaign/log-tail'
 import DeckSummary from './DeckSummary.vue'
 import DeckHistory from './DeckHistory.vue'
@@ -298,7 +300,7 @@ function placeHit () {
 watch(() => wm.active.value, (on) => {
   if (!on && placing.value) { placing.value = false; hit.value = null }
 })
-function showHit (h: Omit<Hit, 'key'>) {
+function showHit (h: Omit<Hit, 'key'>, lines: string[]) {
   // A real hit ends the sample, shown or not.
   if (placing.value) { placing.value = false; hit.value = null }
   if (props.config.hitPopup) {
@@ -306,7 +308,38 @@ function showHit (h: Omit<Hit, 'key'>) {
     clearTimeout(hitTimer)
     hitTimer = setTimeout(() => { hit.value = null }, 6_000)
   }
-  if (props.config.hitSound) playHitSound()
+  if (props.config.hitSound) playHitSound(() => { heard(lines) })
+  else heard(lines)
+}
+
+// New cards wait for a check until prices are here (the page just started), and
+// stay kept until you heard the sound: the next page checks them if this one
+// ends first. None is checked twice, or once it's no news any more.
+watch(pricesReady, (ready) => { if (ready) checkCards(keptCards()) }, { immediate: true })
+function checkCards (all: UnheardCard[]) {
+  const s = props.config.session
+  // A page that ended before it saved its new session leaves cards of one nobody
+  // knows: the log brings their lines again, under this page's session.
+  const cards = all.filter(c => c.session === s?.id)
+  if (!s || !cards.length) return
+  let best: Omit<Hit, 'key'> | null = null
+  for (const { line, name, deck } of cards) {
+    if (!wasAnnounced(line)) best = bigger(best, name, deck, s.divine ?? divine.value)
+  }
+  const lines = cards.map(c => c.line)
+  lines.forEach(announcing)
+  if (best) announceHit(best, lines)
+  else heard(lines)
+}
+function bigger (best: Omit<Hit, 'key'> | null, name: string, deck: number, div: number | null) {
+  const chaos = price.value(name)
+  return isBigHit(chaos, div, props.config.hitDiv) && (!best || chaos! > best.chaos) ? { name, chaos: chaos!, deck, result: null } : best
+}
+function announceHit (best: Omit<Hit, 'key'>, lines: string[]) {
+  const s = props.config.session
+  if (!s) return
+  best.result = totals(s.draws, price.value, sessionDeck.value, filter.value, undefined, s.edits).result
+  showHit(best, lines)
 }
 
 followGameLog({
@@ -316,7 +349,7 @@ followGameLog({
   onTail: (tail) => { if (tail.path) setTimeout(() => { caughtUp = true }, 0) },
   onLines (lines, live) {
     let changed = false
-    let best: Omit<Hit, 'key'> | null = null
+    const news: UnheardCard[] = []
     for (const { line, at } of lines) {
       const name = parseCardLine(line)
       if (!name) continue
@@ -333,21 +366,15 @@ followGameLog({
       s.draws.push(name)
       s.lastAt = Math.max(s.lastAt, at)
       changed = true
-      if (live) {
-        const chaos = price.value(name)
-        if (isBigHit(chaos, s.divine ?? divine.value, props.config.hitDiv) && (!best || chaos! > best.chaos)) {
-          best = { name, chaos: chaos!, deck: s.draws.length, result: null }
-        }
-      }
+      if (live ? !wasAnnounced(line) : isNews(line, at)) news.push({ line, name, deck: s.draws.length, session: s.id, at: Date.now() })
     }
     if (!changed) return
     now.value = Date.now()
     fetchPrices()
     saveSoon()
-    if (best && props.config.session) {
-      best.result = totals(props.config.session.draws, price.value, sessionDeck.value, filter.value, undefined, props.config.session.edits).result
-      showHit(best)
-    }
+    if (!news.length) return
+    keepCards(news)
+    if (pricesReady.value) checkCards(news)
   }
 })
 </script>
