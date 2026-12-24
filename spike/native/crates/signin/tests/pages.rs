@@ -198,3 +198,30 @@ fn a_reader_turned_on_later_knows() {
         assert_eq!(a.ask("stash-auth-status", json!({}))["signedIn"], true);
     }
 }
+
+/// A page that was still loading when it was said (its words went nowhere)
+/// asks as it starts, and gets what is true by then.
+#[test]
+fn a_page_that_missed_it_asks_and_knows() {
+    for game in GAMES {
+        let r = signed_in("missed");
+        let a = app(&r, game);
+        let knows = |on: bool| {
+            until("told", || a.ask("stash-auth-status", json!({}))["signedIn"] == on);
+            a.deaf();
+        };
+        knows(true);
+        assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], true);
+        r.site.end("good");
+        assert_eq!(r.login.check(), Status::Expired);
+        knows(false);
+        assert_eq!(a.ask("stash-reader-status", json!({}))["error"]["kind"], "signed-out");
+        r.site.session("good", Some("Made#0001"));
+        assert_eq!(r.login.check(), me());
+        knows(true);
+        assert!(a.ask("stash-reader-status", json!({}))["error"].is_null());
+        r.login.sign_out().unwrap();
+        knows(false);
+        assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], false);
+    }
+}

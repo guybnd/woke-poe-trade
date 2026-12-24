@@ -6,7 +6,7 @@ const list = () => (window as { wokeNative?: string[] }).wokeNative
 export function inNativeApp (): boolean {
   return list() != null
 }
-export function drawnNatively (part: 'big-hit'): boolean {
+export function drawnNatively (part: 'big-hit' | 'notices'): boolean {
   return list()?.includes(part) ?? false
 }
 /** The app keeps the page on screen, beside the dock, while it has a notice. */
