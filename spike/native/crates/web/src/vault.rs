@@ -39,7 +39,9 @@ pub fn load(file: &Path) -> Option<String> {
     String::from_utf8(turn(&std::fs::read(file).ok()?, false).ok()?).ok()
 }
 pub fn forget(file: &Path) -> std::io::Result<()> {
-    match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) }
+    // Also one that a save cut short left behind.
+    let gone = |file: &Path| match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) };
+    gone(&file.with_extension("new")).and(gone(file))
 }
 
 #[cfg(test)]

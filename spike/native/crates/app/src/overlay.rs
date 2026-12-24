@@ -37,7 +37,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
-use woke_net::http::{Transport, WinHttp};
+use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
@@ -148,7 +148,7 @@ impl Books {
 
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
-    let client = Client::new(ClientOptions { poe2, ..Default::default() })?;
+    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?);
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -1379,8 +1379,7 @@ impl Render for Overlay {
 /// The internet, or a test's saved answers.
 fn internet(offline: bool) -> Option<Arc<dyn Transport>> {
     if offline { return None }
-    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
-    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+    crate::web::connection().ok()
 }
 
 /// Fonts, art, and where item pictures come from.
@@ -1452,8 +1451,9 @@ pub fn run(args: &[String]) {
             ];
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
-            let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
+            let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
+                WebEvent::Expired(words) => { this.say(words.to_string()); this.note(*words, w, cx) }
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
