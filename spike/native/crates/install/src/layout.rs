@@ -1,0 +1,190 @@
+//! The program's folder and which version is in use.
+//!
+//! ```text
+//! <name>.exe      the starter: shortcuts and pins lead here, and it stays
+//! install.json    which app this is (identity)
+//! state.json      which version is in use, and what comes next
+//! versions/1.2.3  a whole version; its list (native.json) went in last
+//! incoming/1.2.4  one being filled
+//! ```
+//! A version in use is never written to. Switching is one small file swapped
+//! in one step, so a crash or a power cut leaves the old version or the new
+//! one, never a mix.
+use crate::pack::{LIST, Manifest};
+use crate::{Version, patient, said, write_whole};
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// A new version that ends badly this many times in its first minute is left again.
+pub const TRIES: u32 = 3;
+
+/// What the app tells the player once after a switch.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Note {
+    /// Installed by itself.
+    Updated { version: Version },
+    /// The new one didn't start, so this one is back.
+    WentBack { from: Version, to: Version },
+}
+/// Downloaded whole; the next start uses it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ready { pub version: Version, /** The player goes back to it. */ pub back: bool }
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Trying { pub version: Version, pub starts: u32 }
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    pub current: Option<Version>,
+    /// Kept on the disk, to go back to.
+    pub previous: Option<Version>,
+    pub ready: Option<Ready>,
+    /// Went back from this one: updates leave it, and older ones, alone.
+    pub skip: Option<Version>,
+    /// New here, and hasn't run for a minute yet.
+    pub trying: Option<Trying>,
+    pub note: Option<Note>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Root(pub PathBuf);
+
+/// Only one program changes the folder at a time. Let go when dropped, also by a crash.
+pub struct Held(#[allow(dead_code)] std::fs::File);
+
+impl Root {
+    pub fn version(&self, v: Version) -> PathBuf { self.0.join("versions").join(v.to_string()) }
+    pub fn incoming(&self, v: Version) -> PathBuf { self.0.join("incoming").join(v.to_string()) }
+    fn file(&self) -> PathBuf { self.0.join("state.json") }
+
+    fn hold(&self, name: &str, wait: bool) -> Result<Option<Held>, String> {
+        let at = self.0.join(name);
+        std::fs::create_dir_all(&self.0).map_err(|e| said("Couldn't make", &self.0, e))?;
+        let f = patient(|| std::fs::File::options().create(true).truncate(false).write(true).open(&at)).map_err(|e| said("Couldn't open", &at, e))?;
+        if wait { return f.lock().map(|_| Some(Held(f))).map_err(|e| said("Couldn't lock", &at, e)) }
+        match f.try_lock() {
+            Ok(()) => Ok(Some(Held(f))),
+            Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+            Err(std::fs::TryLockError::Error(e)) => Err(said("Couldn't lock", &at, e)),
+        }
+    }
+    /// Held while a version is being filled or removed. None: another program is at it.
+    pub fn hold_files(&self) -> Result<Option<Held>, String> { self.hold("files.lock", false) }
+
+    /// A state that is missing or damaged is worked out from the versions there.
+    pub fn state(&self) -> State {
+        if let Ok(s) = patient(|| std::fs::read(self.file())).map_err(|_| ()).and_then(|t| serde_json::from_slice::<State>(&t).map_err(|_| ())) { return s }
+        let mut all = self.usable();
+        State { current: all.pop(), previous: all.pop(), ..Default::default() }
+    }
+    /// Reads, changes and writes the state; nobody else can in between.
+    pub fn change<T>(&self, f: impl FnOnce(&mut State) -> T) -> Result<T, String> {
+        let _held = self.hold("state.lock", true)?;
+        let mut s = self.state();
+        let before = s.clone();
+        let out = f(&mut s);
+        if s != before || !self.file().exists() { write_whole(&self.file(), &serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?)? }
+        Ok(out)
+    }
+
+    /// Whole, by its list and its program.
+    pub fn is_usable(&self, v: Version) -> bool {
+        let dir = self.version(v);
+        Manifest::at(&dir).is_ok_and(|m| m.version == v && m.files.iter().find(|f| f.path == m.exe).is_some_and(|f| std::fs::metadata(dir.join(&f.path)).is_ok_and(|d| d.len() == f.size)))
+    }
+    /// Oldest first.
+    pub fn usable(&self) -> Vec<Version> {
+        let mut all: Vec<Version> = std::fs::read_dir(self.0.join("versions")).into_iter().flatten().flatten().filter_map(|e| Version::read(e.file_name().to_str()?)).filter(|v| self.is_usable(*v)).collect();
+        all.sort();
+        all
+    }
+
+    /// A filled folder becomes a version. Call with `hold_files`.
+    pub fn settle(&self, m: &Manifest) -> Result<(), String> {
+        let (from, to) = (self.incoming(m.version), self.version(m.version));
+        if !m.is_whole(&from) { return Err("The new version isn't whole".into()) }
+        if to.exists() { self.remove(m.version)?; }
+        let up = to.parent().expect("has a folder");
+        std::fs::create_dir_all(up).map_err(|e| said("Couldn't make", up, e))?;
+        patient(|| std::fs::rename(&from, &to)).map_err(|e| said("Couldn't put in place", &to, e))
+    }
+    /// Its list goes first, so a half removed one is never taken for a whole one.
+    fn remove(&self, v: Version) -> Result<(), String> {
+        let dir = self.version(v);
+        match patient(|| std::fs::remove_file(dir.join(LIST))) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(said("Couldn't remove", &dir, e)),
+            _ => {}
+        }
+        std::fs::remove_dir_all(&dir).map_err(|e| said("Couldn't remove", &dir, e))
+    }
+
+    /// Before a start: takes the version that is ready, and says which one to
+    /// run. `keep`: the one still running, if any.
+    pub fn choose(&self) -> Result<Option<Version>, String> {
+        self.change(|s| {
+            if let Some(r) = s.ready.take().filter(|r| self.is_usable(r.version) && Manifest::at(&self.version(r.version)).is_ok_and(|m| m.is_whole(&self.version(r.version))))
+                && s.current != Some(r.version) {
+                let old = s.current.replace(r.version);
+                if r.back {
+                    // Going back twice must not bring the first bad one back.
+                    s.skip = s.skip.max(old);
+                    (s.previous, s.trying, s.note) = (None, None, None);
+                } else {
+                    s.previous = old.filter(|o| self.is_usable(*o));
+                    s.trying = Some(Trying { version: r.version, starts: 0 });
+                    s.note = Some(Note::Updated { version: r.version });
+                }
+            }
+            // A new one that keeps ending at once.
+            if let Some(t) = s.trying && t.starts >= TRIES && s.current == Some(t.version) && let Some(p) = s.previous.filter(|p| self.is_usable(*p)) {
+                s.skip = s.skip.max(Some(t.version));
+                (s.current, s.previous, s.trying) = (Some(p), None, None);
+                s.note = Some(Note::WentBack { from: t.version, to: p });
+            }
+            // Files gone (antivirus, a cleaner): any whole one beats none.
+            if !s.current.is_some_and(|c| self.is_usable(c)) {
+                let left = s.previous.filter(|p| self.is_usable(*p)).or_else(|| self.usable().pop());
+                if left == s.previous { s.previous = None }
+                (s.current, s.trying) = (left, None);
+            }
+            if s.trying.is_some_and(|t| s.current != Some(t.version)) { s.trying = None }
+            if s.current.is_some() && s.current >= s.skip { s.skip = None }
+            s.current
+        })
+    }
+    /// Counted before a new version starts, so a start that takes the whole PC down counts too.
+    pub fn starting(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts += 1 }) }
+    /// It ended by itself, in order.
+    pub fn ended_well(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts = t.starts.saturating_sub(1) }) }
+    /// It has run for a while.
+    pub fn runs_well(&self, v: Version) -> Result<(), String> { self.change(|s| if s.trying.is_some_and(|t| t.version == v) { s.trying = None }) }
+
+    /// Removes versions nobody goes back to. One still in use stays for the next time.
+    pub fn tidy(&self) {
+        let Ok(Some(_held)) = self.hold_files() else { return };
+        let s = self.state();
+        let keep = [s.current, s.previous, s.ready.map(|r| r.version)];
+        for e in std::fs::read_dir(self.0.join("versions")).into_iter().flatten().flatten() {
+            if let Some(v) = e.file_name().to_str().and_then(Version::read) && !keep.contains(&Some(v)) { let _ = self.remove(v); }
+        }
+        // Another download goes on from what is there; anything older is of no use.
+        for e in std::fs::read_dir(self.0.join("incoming")).into_iter().flatten().flatten() {
+            let v = e.file_name().to_str().and_then(Version::read);
+            if v.is_none_or(|v| Some(v) <= s.current || Some(v) <= s.skip) { let _ = std::fs::remove_dir_all(e.path()); }
+        }
+    }
+    /// Takes the program away, and nothing else that may lie in the folder.
+    /// The starter and the folder itself are the uninstaller's to remove.
+    pub fn clear(&self) -> Result<(), String> {
+        let _held = self.hold_files()?.ok_or("An update is being installed. Try again in a moment.")?;
+        for v in self.usable() { let _ = std::fs::remove_file(self.version(v).join(LIST)); }
+        for dir in ["versions", "incoming"] {
+            let at = self.0.join(dir);
+            if at.exists() { patient(|| std::fs::remove_dir_all(&at)).map_err(|e| said("Couldn't remove", &at, e))? }
+        }
+        drop(_held);
+        for f in ["state.json", "state.half", "install.json", "state.lock", "files.lock"] { let _ = std::fs::remove_file(self.0.join(f)); }
+        Ok(())
+    }
+}
