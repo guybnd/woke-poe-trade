@@ -130,6 +130,10 @@ pub fn forget(data: &Path) -> std::io::Result<()> {
     done
 }
 
+/// Whether pages are drawn with the graphics card; they aren't unless told.
+/// Before the first window: those that share a folder have to agree.
+pub fn use_card(on: bool) { loader::CARD.store(on, std::sync::atomic::Ordering::Relaxed) }
+
 /// Dropping it closes the window.
 pub struct Browser { line: Arc<Mutex<Line>> }
 

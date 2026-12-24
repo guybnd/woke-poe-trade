@@ -173,6 +173,7 @@ impl Host {
         crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
         let (prefs, open) = (setup.prefs(), mouths.clone());
+        woke_web::use_card(prefs.gpu_drawing);
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
