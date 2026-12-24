@@ -390,6 +390,8 @@ impl Tools {
             w.browser.show(true);
         } else { w.browser.show(false) }
     }
+    /// The page is there and hears what it's told now ([`Give::Say`]).
+    pub fn hears(&self) -> bool { self.leaving.is_none() && self.window.as_ref().is_some_and(|w| w.held.ready()) }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
         if self.leaving.is_some() { self.shut() }
