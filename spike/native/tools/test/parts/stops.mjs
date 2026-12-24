@@ -1,7 +1,6 @@
 // Before anything else: the app itself stops rather than use a real folder. The
 // starts here go wrong on purpose, the harmless one first; the first that doesn't
-// stop ends the whole run.
-import { NotReached } from '../runner.mjs'
+// stop ends the whole run. Without a PASS here no other part starts the app (run.mjs).
 
 const TRIES = [
   ['WOKE_TEST_HOME missing', { WOKE_TEST_HOME: null }],
@@ -11,10 +10,7 @@ const TRIES = [
 ]
 export default [{
   name: 'guard', first: true, start: 20000,
-  open: async ctx => {
-    if (!ctx.guarded) throw new NotReached('no guard in this build')
-    return { log: [], close: async () => null, picture: async () => false }
-  },
+  open: async () => ({ log: [], close: async () => null, picture: async () => false }),
   parts: [{
     id: 'guard-stops', limit: 90000,
     proves: { shows: "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.", not: 'Real folders given by name: only the unit tests of crates/home try those.' },
