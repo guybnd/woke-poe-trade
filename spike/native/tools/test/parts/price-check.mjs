@@ -155,7 +155,8 @@ const edit = (kept, f) => { const file = path.join(kept, 'apt-data/config.json')
 const put = (file, what) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(what)) }
 const leagueOf = (c, game, id) => { if (game === 2) c.woke.poe2 = { ...c.woke.poe2, leagueId: id }; else c.leagueId = id }
 const day = back => new Date(Date.now() - back * 86400e3).toISOString().slice(0, 10)
-export const open = more => start(ctx => ({ run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...more?.(ctx) }))
+// The runner keeps a start from searching by itself (WOKE_NO_SEARCH). Here every answer is a saved one, so it may, as a player's does.
+export const open = more => start(ctx => { const o = more?.(ctx) ?? {}; return { run: 'check', title: `Woke check ${ctx.game}`, page: false, saved: true, change: settings, ...o, env: { WOKE_NO_SEARCH: undefined, ...o.env } } })
 
 const window = {
   name: 'price-check', page: true, start: 60000, open: open(),
