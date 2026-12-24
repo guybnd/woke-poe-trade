@@ -22,3 +22,12 @@ pub fn wait_for_last(args: &[String]) {
         let _ = CloseHandle(last);
     }
 }
+
+/// Whether no other copy runs: a second one would fight over the hotkeys.
+/// Windows forgets it with the process.
+pub fn is_first() -> bool {
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::System::Threading::CreateMutexW;
+    // SAFETY: the handle is kept open on purpose until the process ends.
+    unsafe { CreateMutexW(None, false, windows::core::w!("woke-native-overlay")).is_err() || GetLastError() != ERROR_ALREADY_EXISTS }
+}

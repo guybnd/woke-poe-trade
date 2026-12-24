@@ -1,4 +1,18 @@
 //! The window over the game, and what a hotkey press does.
+//!
+//! Each of these was measured or cost a bug; keep them when you change this file:
+//! - `platform::calm` comes right after the window opens. Without it a hidden
+//!   window keeps a whole processor core busy.
+//! - `warm` draws a check nobody sees after launch, or your first real one is slow.
+//! - `show` puts the window on screen only once its content is set: an old
+//!   picture would flash up otherwise.
+//! - On `Event::Focus` the overlay takes the focus when nothing has it. Escape
+//!   does nothing on a fresh dock otherwise.
+//! - The window opens with `focus: false, show: false`, and platform.rs never
+//!   activates it but on `Cmd::OpenOverlay`: the game must keep the keyboard.
+//! - Between the key and `show` this thread works for about 1 ms. Nothing there
+//!   reads a file, waits for a lock someone holds long, or asks another thread.
+//! - `loot::IN_GAME` stays false until Guy says yes: no filter in PoE's own folder.
 use crate::{loot, paths};
 use crate::host::{Host, Word};
 use crate::tools::{READY, Tools, ToolsEvent};
@@ -198,6 +212,8 @@ pub struct Overlay {
     pub(crate) settings: Shared,
     /// Who keeps the settings, and what the browser's pages call.
     host: Arc<Host>,
+    /// The game's window is there.
+    found: bool,
     /// The settings hold a test's own keys: never saved.
     trial: bool,
     /// When the last note came up.
@@ -237,10 +253,11 @@ impl Overlay {
         match e {
             Event::GameFound { title } => {
                 self.say(format!("game: {title}"));
+                self.found = true;
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
+            Event::GameGone => { self.found = false; self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
@@ -298,6 +315,13 @@ impl Overlay {
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
+        drop(s);
+        self.see_tray();
+    }
+    fn see_tray(&self) {
+        let s = self.settings.borrow();
+        let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
+        crate::tray::set(crate::tray::Now { found: self.found, key: text("overlayKey"), icon: text("appIcon") });
     }
     fn pin_key(&self) -> Option<String> { self.settings.borrow().widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
     fn docked(&mut self, e: &DockEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -375,6 +399,7 @@ impl Overlay {
                 this.save_settings();
                 this.host.setup.store_flushed();
                 if again { crate::again::start() }
+                crate::tray::end();
                 cx.quit();
             });
         }).detach();
@@ -397,6 +422,19 @@ impl Overlay {
             }
             Word::Restart => self.end(true, cx),
             Word::Quit => self.end(false, cx),
+            Word::OpenSettings => { platform::send(Cmd::OpenOverlay); self.open_settings("settings", cx) }
+            // It reads files and starts a browser.
+            Word::OpenSetup => { let host = self.host.clone(); cx.background_spawn(async move { host.setup.open_setup() }).detach() }
+            Word::OpenFolder => {
+                use woke_pages::desk::Desk as _;
+                if let Err(e) = woke_pages::desk::Windows.open_folder(&paths::kept().join("apt-data")) { self.say(e) }
+            }
+            Word::ResetKey => {
+                self.settings.borrow_mut().value["overlayKey"] = crate::tray::FIRST_KEY.into();
+                self.save_settings();
+                self.apply_settings(cx);
+                self.tools.read(cx).told();
+            }
             Word::Log(line) => self.say(line),
         }
     }
@@ -1214,6 +1252,7 @@ pub fn run(args: &[String]) {
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay"))]);
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
+        if !test { crate::tray::start(word.clone()) }
         let host = Host::new(word, !test);
         let first = host.clone();
         let opening = cx.open_window(WindowOptions {
@@ -1238,7 +1277,7 @@ pub fn run(args: &[String]) {
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
-                host, tools, _tools, web, _web, signing_in: None,
+                host, found: false, tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }

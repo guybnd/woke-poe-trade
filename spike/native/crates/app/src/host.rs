@@ -29,6 +29,11 @@ pub enum Word {
     /// The app starts again, or ends.
     Restart,
     Quit,
+    /// Picked at the icon by the clock.
+    OpenSettings,
+    OpenSetup,
+    OpenFolder,
+    ResetKey,
     Log(String),
 }
 

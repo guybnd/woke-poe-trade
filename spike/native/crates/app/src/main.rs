@@ -19,6 +19,7 @@ mod paths;
 mod platform;
 mod sign_in;
 mod tools;
+mod tray;
 mod verdict;
 mod web;
 
@@ -31,5 +32,6 @@ fn main() {
     if args.first().is_some_and(|a| a == "loot") { return loot::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
     again::wait_for_last(&args);
+    if !args.iter().any(|a| a == "--title") && !again::is_first() { return }
     overlay::run(&args);
 }
