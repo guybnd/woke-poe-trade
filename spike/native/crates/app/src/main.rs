@@ -18,6 +18,7 @@ mod overlay;
 mod paths;
 #[allow(dead_code)]
 mod platform;
+mod sight;
 mod sign_in;
 mod tools;
 mod tray;
@@ -25,6 +26,8 @@ mod verdict;
 mod web;
 
 fn main() {
+    // The text reader's own process is this program too.
+    woke_screen::apart::run_if_asked();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }

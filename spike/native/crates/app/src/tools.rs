@@ -1,5 +1,5 @@
 //! The tools that aren't native yet: one browser window over the game with
-//! today's own windows in it, there only while one of them is open.
+//! today's own windows in it. Its page stays loaded, unseen, with none open.
 use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -19,9 +19,9 @@ use woke_settings::merge::merge;
 use woke_web::{Browser, Event, Options, Place, page};
 
 /// The windows whose calls are all answered. The rest say they aren't in the native app yet:
-/// - sessions, stacked decks, market, trades, net worth: saved files, stash and sales (crates/background)
-/// - essence scan, Expedition: the screen reader (crates/screen)
-pub const READY: [&str; 26] = ["settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
+/// - trades, net worth: stash and sales need the one login (crates/signin)
+pub const READY: [&str; 31] = ["woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
+    "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
     "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
     "woke-mechanics", "woke-campaign", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
 /// The one a kept browser draws unseen after launch.
@@ -56,12 +56,14 @@ pub enum ToolsEvent {
     Slow(Option<String>),
     Log(String),
 }
-/// What becomes of the browser when no tool is open.
+/// What becomes of the browser when no tool is open. Loaded, as Guy chose for
+/// speed on 24 Dec: the page also writes down maps, deaths, whispers and price
+/// history then, as it does in today's app. The others are for measuring.
 #[derive(Clone, Copy, PartialEq)]
 enum Keep { /** It ends. */ No, /** It ends after a minute. */ Minute, /** Started with the app, and stays. */ Loaded, /** The same, asleep. */ Asleep }
 impl Keep {
     fn chosen() -> Keep {
-        match std::env::var("WOKE_BROWSER").as_deref() { Ok("minute") => Keep::Minute, Ok("loaded") => Keep::Loaded, Ok("asleep") => Keep::Asleep, _ => Keep::No }
+        match std::env::var("WOKE_BROWSER").as_deref() { Ok("off") => Keep::No, Ok("minute") => Keep::Minute, Ok("asleep") => Keep::Asleep, _ => Keep::Loaded }
     }
 }
 enum Heard { Said(Said), Web(Event) }
