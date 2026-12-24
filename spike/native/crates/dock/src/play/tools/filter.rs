@@ -7,6 +7,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use gpui::{AnyElement, Div, Stateful, div, prelude::*, px, relative};
 use serde::Deserialize;
 use serde_json::Value;
+use woke_ui::look::tall;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -99,9 +100,9 @@ impl Tool for LootFilter {
         let key = |k: &str| set.widget(KIND)[k].as_str().filter(|k| !k.is_empty()).map(str::to_owned);
         let small = || div().text_size(ink.px(11.5));
         let faint = || ink.row(4.).text_size(ink.px(11.5)).text_color(FAINT);
-        let ghost = |id: &'static str, act: &str, arg: &str| ink.does(ink.row(6.).flex_none().h(ink.px(22.)).px(ink.px(7.)).rounded(px(2.)).label(ink.px(13.)).text_color(DIM), id, act, arg).hover(|s| s.text_color(FG));
+        let ghost = |id: &'static str, act: &str, arg: &str| ink.does(ink.row(6.).flex_none().h(tall(22. * ink.z)).px(ink.px(7.)).rounded(px(2.)).label(ink.px(13.)).text_color(DIM), id, act, arg).hover(|s| s.text_color(FG));
         let main = |id: &'static str, act: &str, arg: &str, off: bool| {
-            let d = ink.row(6.).flex_none().h(ink.px(24.)).px(ink.px(7.)).label(ink.px(13.)).text_color(GOLD_HI).bg(BEVEL_PRIMARY).border_1().border_color(FRAME_LIT).rounded(px(2.)).shadow(bevel_shadow());
+            let d = ink.row(6.).flex_none().h(tall(24. * ink.z)).px(ink.px(7.)).label(ink.px(13.)).text_color(GOLD_HI).bg(BEVEL_PRIMARY).border_1().border_color(FRAME_LIT).rounded(px(2.)).shadow(bevel_shadow());
             if off { d.id(id).opacity(0.5) } else { ink.does(d, id, act, arg) }
         };
         let row = || ink.row(8.).whitespace_nowrap();

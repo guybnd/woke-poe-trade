@@ -1,7 +1,7 @@
 //! The real sign-in window and Windows' encryption on a made-up site on this
 //! PC. No call leaves it, nobody signs in, and it keeps to a folder of its own.
-//! `cargo run -p woke-signin --example window`, with WebView2Loader.dll beside
-//! it (tools/webview2-loader.sh). Ends with "all good", or says what isn't.
+//! `cargo run -p woke-signin --example window`. Ends with "all good", or says
+//! what isn't.
 #[cfg(windows)]
 #[path = "../tests/site/mod.rs"]
 mod site;
@@ -54,6 +54,27 @@ fn main() {
     assert_eq!(login.sign_in(), Ended::Done("Made#0001".into()));
     step("signed in again after it");
     login.sign_out().expect("all of it deleted");
+
+    // The tools' page asleep, then lean, as with no tool open: it still hears each word, in order.
+    let (tell, heard) = std::sync::mpsc::channel();
+    let page = "<script>const w = chrome.webview; w.addEventListener('message', e => w.postMessage(e.data)); w.postMessage('here')</script>";
+    let desk = move |_| woke_web::page::Answer::new(200, "text/html", page.into());
+    let tools = Browser::open(Options {
+        title: "Tools".into(), url: format!("{}/index.html", woke_web::page::SITE), place: Place::Over { x: 100, y: 100, w: 400, h: 300 }, data: kept.join("tools"),
+        new_windows_here: false, login: None, own: Some(woke_web::Own { desk: std::sync::Arc::new(desk), script: String::new() }),
+    }, move |e| if let woke_web::Event::Said(words) = e { let _ = tell.send(words); }).expect("a window");
+    let next = || heard.recv_timeout(Duration::from_secs(30)).expect("the page's words");
+    assert_eq!(next(), "here");
+    for asleep in [true, false] {
+        tools.rest(asleep);
+        tools.lean();
+        std::thread::sleep(Duration::from_secs(3));
+        for news in ["signed in", "ended", "signed out"] { tools.mouth().say(news) }
+        assert_eq!([next(), next(), next()], ["signed in", "ended", "signed out"]);
+        step(if asleep { "a sleeping page heard of all three" } else { "a resting page did too" });
+    }
+    drop(tools);
+    std::thread::sleep(Duration::from_secs(3));
     let _ = std::fs::remove_dir_all(&kept);
     println!("all good");
 }

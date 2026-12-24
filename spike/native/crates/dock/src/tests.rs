@@ -167,3 +167,42 @@ fn the_old_search_opens_search(game: Game, cx: &mut TestAppContext) {
 fn search_and_news_poe1(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe1, cx) }
 #[gpui::test]
 fn search_and_news_poe2(cx: &mut TestAppContext) { the_old_search_opens_search(Game::Poe2, cx) }
+
+struct Over { play: Entity<crate::play::Play>, zoom: f32 }
+impl Render for Over {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(woke_ui::look::window(self.zoom, self.play.clone())) }
+}
+/// Where the mouse is ours, in the screen's pixels, with an icon and a pin up.
+fn areas(game: Game, zoom: f32, cx: &mut TestAppContext) -> HashMap<u32, Bounds<DevicePixels>> {
+    use crate::play::{Play, PlayEvent, Spot};
+    let settings: Shared = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+    let (over, cx) = cx.add_window_view(|_, cx| Over { play: cx.new(|cx| Play::new(settings, 0., cx)), zoom });
+    let play = over.read_with(cx, |o, _| o.play.clone());
+    let last = Rc::new(RefCell::new(vec![]));
+    let kept = last.clone();
+    cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Areas(a) = e { *kept.borrow_mut() = a.clone() }).detach());
+    play.update(cx, |p, cx| {
+        p.state(true, false, false, cx);
+        p.from_page(json!({ "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "card": { "w": 200, "h": 100, "parts": [] } }] }), cx);
+        p.with(cx, |c| c.pin("campaign", Some(crate::play::pins::Spot { x: 10., y: 10. })));
+    });
+    for _ in 0..4 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+    let all: HashMap<_, _> = last.borrow().iter().map(|a| (a.id, a.rect)).collect();
+    assert!(all.contains_key(&Spot::Icon("campaign").number()) && all.contains_key(&Spot::Pin("campaign").number()), "{all:?}");
+    all
+}
+/// Panel size and UI size: the icons grow with them and are clicked where they're seen; pins have a size of their own.
+fn sizes(game: Game, cx: &mut TestAppContext) {
+    use crate::play::Spot;
+    let (one, big) = (areas(game, 1., cx), areas(game, 1.5, cx));
+    let wide = |m: &HashMap<u32, Bounds<DevicePixels>>, s: Spot| m[&s.number()].size.width.0 as f32;
+    let (icon, pin) = (Spot::Icon("campaign"), Spot::Pin("campaign"));
+    assert!((wide(&big, icon) / wide(&one, icon) - 1.5).abs() < 0.05, "{one:?} {big:?}");
+    assert!((wide(&big, pin) - wide(&one, pin)).abs() <= 2., "{one:?} {big:?}");
+    let left = |m: &HashMap<u32, Bounds<DevicePixels>>| m[&pin.number()].origin.x.0;
+    assert!((left(&one) - left(&big)).abs() <= 1);
+}
+#[gpui::test]
+fn sizes_poe1(cx: &mut TestAppContext) { sizes(Game::Poe1, cx) }
+#[gpui::test]
+fn sizes_poe2(cx: &mut TestAppContext) { sizes(Game::Poe2, cx) }

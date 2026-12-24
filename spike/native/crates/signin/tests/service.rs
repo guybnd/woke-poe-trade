@@ -308,7 +308,8 @@ fn a_sign_out_that_could_not_finish() {
     let r = signed_in("locked");
     let lock = r.dir.join("web/locked");
     std::fs::write(&lock, "").unwrap();
-    assert!(r.login.sign_out().is_err());
+    assert_eq!(r.login.sign_out(), Err(FINISHES_LATER.to_string()));
+    assert!(r.events.lock().unwrap().contains(&Event::Note(FINISHES_LATER)));
     assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
     assert!(r.dir.join("web").exists());
     // The browser would sign the last player in again: no window until that is gone.
@@ -450,4 +451,38 @@ fn a_replaced_login_outlasts_a_busy_site() {
     r.site.set(|w| w.busy_for = None);
     assert_eq!(r.login.check(), me());
     assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("next"), Some("next")));
+}
+
+/// The browser holds two cookies of the name, the player's first or last.
+#[test]
+fn two_login_cookies() {
+    for order in [["visitor", "new"], ["new", "visitor"]] {
+        let r = start(&Site::new(), folder("two"), QUICK);
+        r.site.session("new", Some("Made#0001"));
+        let over = r.asks();
+        r.window(1);
+        for c in order { r.shown.says(Seen::Login(c.into())) }
+        assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()), "{order:?}");
+        assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
+        assert!(r.site.asked("").iter().filter(|a| a.cookie.is_some()).all(|a| a.host == WWW));
+    }
+}
+
+/// The site says nothing of either, though the browser was let in: whichever
+/// was taken, the right one is found once it answers.
+#[test]
+fn two_login_cookies_and_a_busy_site() {
+    for order in [["visitor", "new"], ["new", "visitor"]] {
+        let r = start(&Site::new(), folder("two-busy"), QUICK);
+        r.site.session("new", Some("Made#0001"));
+        r.site.set(|w| w.account_mood = Some(Mood::Down));
+        let over = r.asks();
+        r.window(1);
+        for c in order { r.shown.says(Seen::Login(c.into())) }
+        r.shown.says(Seen::Account);
+        assert_eq!(over.join().unwrap(), Ended::Unsure);
+        r.site.set(|w| w.account_mood = None);
+        assert_eq!(r.login.check(), me(), "{order:?}");
+        assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
+    }
 }

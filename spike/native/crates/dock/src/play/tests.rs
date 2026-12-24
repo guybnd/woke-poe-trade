@@ -541,3 +541,34 @@ fn an_undo_is_seen_without_any_icon() {
         assert!(!c.wanted());
     }
 }
+
+/// Today no tool's window stays up while you play: the run timer and the campaign are an icon, a line and a card, which a pin keeps.
+#[test]
+fn the_run_timer_and_the_campaign_stay_while_you_play() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        let page = |clock: &str| json!({ "every": 1000, "icons": [
+            { "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "progress": 0.5, "readouts": [{ "text": clock, "minCh": 5 }], "steady": { "text": "Enter the caves", "menu": [] }, "card": { "h": 40, "parts": [] } },
+            { "id": "run-timer", "title": "Run timer", "show": true, "wmId": 9, "card": { "h": 60, "parts": [] } },
+        ] });
+        c.from_page(&page("1:00"));
+        assert!(c.wanted());
+        assert_eq!(c.page_clock, Some(1000.));
+        assert!(c.look("campaign").unwrap().steady.is_some());
+        c.said();
+        for id in ["campaign", "run-timer"] {
+            c.pin(id, None);
+            // The page keeps the clock going only for a card it knows is up.
+            let open = json!({ "id": id, "do": "open", "on": true, "arg": "pin" });
+            assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Page(p) if *p == open)));
+        }
+        c.from_page(&page("1:01"));
+        assert_eq!(c.look("campaign").unwrap().readouts[0].text, "1:01");
+        assert_eq!(c.pinned().iter().map(|p| p.1).collect::<Vec<_>>(), ["campaign", "run-timer"]);
+        // The overlay opens and shuts: still there.
+        c.state(true, true, false);
+        c.state(true, false, false);
+        assert_eq!(c.pinned().len(), 2);
+    }
+}

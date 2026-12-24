@@ -36,6 +36,8 @@ pub enum Word {
     OpenSetup,
     OpenFolder,
     ResetKey,
+    /// The page's look settings, by name.
+    Look(Value),
     /// The app's own switches changed (woke-app.json).
     Prefs,
     /// Areas entered, as the game's log has them, while you play.
@@ -164,6 +166,7 @@ impl Host {
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
+        woke_web::use_card(setup.prefs().gpu_drawing);
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
@@ -289,6 +292,7 @@ impl Host {
                     Said::Save { text, temporary, quiet, .. } => this.setup.save(&text, temporary, quiet),
                     Said::Restart => { let _ = this.tell.unbounded_send(Word::Restart); }
                     Said::Quit => { let _ = this.tell.unbounded_send(Word::Quit); }
+                    Said::Look(all) => { let _ = this.tell.unbounded_send(Word::Look(all)); }
                     _ => {}
                 },
                 Event::Link(url) => { let _ = woke_pages::desk::Desk::open_link(&woke_pages::desk::Windows, &url); }
@@ -315,7 +319,7 @@ impl Host {
         };
         // The looks brought over from today's app go in before the page reads them.
         let looks = self.setup.page_script().unwrap_or_default();
-        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &NATIVE)) }
+        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &NATIVE, &woke_ui::look::KEYS)) }
     }
 
     /// Before the app ends: what the pages hold is asked for and written. 2.5 s at most.

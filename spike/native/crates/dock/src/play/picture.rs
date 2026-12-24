@@ -63,7 +63,9 @@ pub struct Picture { /** As wide as this in a pin; else as its card. */ #[serde(
 impl Picture {
     /// The box the page gave the keyboard.
     pub fn asks(&self) -> Option<&Part> { self.parts.iter().find(|p| matches!(p, Part::Field { on: true, .. })) }
-    pub fn draw(&self, ink: &Ink) -> AnyElement {
+    /// The page measured its text with "Text size" already in it.
+    pub fn draw(&self, ink: &Ink) -> AnyElement { gpui::with_text(1., self.drawn(ink)).into_any_element() }
+    fn drawn(&self, ink: &Ink) -> AnyElement {
         let at = |r: &Place| div().absolute().left(ink.px(r.0)).top(ink.px(r.1)).w(ink.px(r.2)).h(ink.px(r.3));
         div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).children(self.parts.iter().map(|p| match p {
             Part::Box { r, bg, line, round } => {

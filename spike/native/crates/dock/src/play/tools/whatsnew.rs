@@ -150,7 +150,7 @@ impl Tool for WhatsNew {
             ink.row(5.).flex_none().label(ink.px(13.)).text_color(ACCENT).child(tool_icon(i.and_then(|i| i.art.as_deref()), i.map_or("fa-window-maximize", |i| &i.fa), 16. * ink.z, 13. * ink.z)).child(name.to_owned())
                 .children(topic.map(|t| div().opacity(0.8).child(format!("· {t}"))))
         };
-        let ghost = |d: Div| d.flex_none().flex().items_center().h(ink.px(22.)).px(ink.px(6.)).rounded(ink.px(2.)).label(ink.px(12.)).text_color(DIM);
+        let ghost = |d: Div| d.flex_none().flex().items_center().h(woke_ui::look::tall(22. * ink.z)).px(ink.px(6.)).rounded(ink.px(2.)).label(ink.px(12.)).text_color(DIM);
         let cross = |id: String, act: &str, arg: &str| ink.does(ghost(ink.row(0.)).child(ink.sign("fa-times", 11.)), gpui::SharedString::from(id), act, arg).hover(|s| s.bg(ACCENT_SOFT).text_color(FG));
         let line = |n: &News, head: Option<Div>, text: AnyElement| ink.row(4.).child(ink.col(1.).flex_1().min_w_0().children(head).child(text))
             .children(n.show.then(|| ink.does(ghost(div()).child("Show me"), gpui::SharedString::from(format!("show-{}", n.id)), "show", &n.id).hover(|s| s.bg(ACCENT_SOFT).text_color(FG))))
