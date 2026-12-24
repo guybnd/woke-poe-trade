@@ -127,6 +127,7 @@ impl Panel {
         match (step, &mut self.parts) {
             ("exchange", _) => self.open_bulk(map, cx),
             ("chart", Some(p)) => p.mark.update(cx, |m, cx| m.toggle(cx)),
+            ("my-checks", Some(p)) => p.mark.update(cx, |m, cx| { m.toggle(cx); m.chart().update(cx, |c, cx| c.pick(woke_net::prices::history::ChartRange::Mine, cx)) }),
             ("online", _) => self.open_online(gpui::point(px(40.), px(300.)), false, cx),
             ("unit", Some(p)) => p.unit_menu = Some(gpui::point(px(40.), px(36.))),
             _ => {}

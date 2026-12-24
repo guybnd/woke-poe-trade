@@ -106,8 +106,13 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe1-listed", Poe1, read("items/rare-ring.txt"), &["search"], 1500);
     add("poe1-listed-set", Poe1, read("items/rare-ring.txt"), &["search", "listed-pick=1", "listed-type=2", "listed-save"], 1500);
     add("poe2-listed", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 1500);
-    add("poe1-magic-menu", Poe1, read("items/magic-ring.txt"), &["magic-menu"], 900);
-    add("poe2-magic-menu", Poe2, read("poe2/MagicRingLifeCast.txt"), &["magic-menu"], 900);
+    // The first of each pair fills the log the second one shows.
+    for (game, first, then, path) in [(Poe1, "poe1-checks-first", "poe1-checks", "items/unique-will-of-uul-netol.txt"), (Poe2, "poe2-checks-first", "poe2-checks", "poe2/UniqueMageblood.txt")] {
+        add(first, game, read(path), &["search"], 4000);
+        add(then, game, read(path), &["search", "my-checks"], 1500);
+    }
+    add("poe1-magic-menu", Poe1, read("items/magic-ring.txt"), &["scope", "magic-menu"], 900);
+    add("poe2-magic-menu", Poe2, read("poe2/MagicRingLifeCast.txt"), &["scope", "magic-menu"], 900);
     add("poe1-magic-pin", Poe1, read("items/magic-ring.txt"), &["scope"], 900);
     add("poe2-magic-pin", Poe2, read("poe2/MagicRingLifeCast.txt"), &["scope"], 900);
     add("poe1-rolled-dropped", Poe1, "NAME::Impresence".into(), &[], 900);
@@ -129,7 +134,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
         if s.name.ends_with("tiers") {
             // `at=x,y` moves it for a new item or look.
             let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
-            (s.mouse, s.size) = (Some(at.unwrap_or((200., 330.))), (980., 900.));
+            (s.mouse, s.size) = (Some(at.unwrap_or(if s.game == Poe1 { (40., 407.) } else { (40., 273.) })), (980., 900.));
         }
     }
     all
@@ -149,6 +154,7 @@ fn saved_day(q: Value) -> Option<Value> {
 }
 
 fn with_files(p: Panel, docs: Option<woke_panel::docs::Shelf>) -> Panel { match docs { Some(d) => p.with_docs(d, true), None => p } }
+static CHECKS: std::sync::Mutex<Value> = std::sync::Mutex::new(Value::Null);
 /// Net worth's files, with this item for sale twice.
 fn for_sale(text: &str, poe2: bool) -> woke_panel::docs::Shelf {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
@@ -162,7 +168,14 @@ fn for_sale(text: &str, poe2: bool) -> woke_panel::docs::Shelf {
     Arc::new(move |op, args| {
         let at = format!("{}/{}", args["collection"].as_str().unwrap_or(""), args["key"].as_str().unwrap_or(""));
         match op {
+            "doc-get" | "doc-get-strict" if at == "price-log/checks" => Some(CHECKS.lock().unwrap().clone()),
             "doc-get" | "doc-get-strict" => Some(files.lock().unwrap().get(&at).cloned().unwrap_or_default()),
+            "doc-put" if at == "price-log/checks" => {
+                // As if this search had been checked five times over the last days.
+                let last = args["value"].as_array().unwrap().last().unwrap().clone();
+                *CHECKS.lock().unwrap() = (0..5).map(|i| { let mut e = last.clone(); e["ts"] = json!(now - (5 - i) * 90_000_000); e["fair"] = json!(last["fair"].as_f64().unwrap() * [0.8, 0.9, 0.86, 1.1, 1.][i as usize]); e }).collect();
+                Some(json!(true))
+            }
             "doc-put" => { files.lock().unwrap().insert(at, args["value"].clone()); Some(json!(true)) }
             "trade-history" => Some(json!({ "sales": [] })),
             _ => Some(json!({ "off": true })),
@@ -174,6 +187,24 @@ fn for_sale(text: &str, poe2: bool) -> woke_panel::docs::Shelf {
 fn look(q: Value) -> Value {
     let names: Vec<&str> = q["candidates"].as_array().unwrap().iter().filter_map(|c| c["name"].as_str()).collect();
     json!({ "ranked": names.iter().rev().enumerate().map(|(i, n)| json!({ "name": n, "score": 0.95 - 0.1 * i as f64 })).collect::<Vec<_>>(), "sure": true })
+}
+
+/// Windows: a hidden window, as the app draws it.
+#[cfg(not(target_os = "linux"))]
+fn run(go: impl FnOnce(&mut App) + 'static) { gpui_platform::application().run(go) }
+/// Linux: no display needed. Drawn by Vulkan (Mesa's software one will do).
+#[cfg(target_os = "linux")]
+fn run(go: impl FnOnce(&mut App) + 'static) {
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+    cx.allow_parking();
+    cx.update(go);
+    loop {
+        cx.run_until_parked();
+        // Threads that ask for prices and pictures don't follow this clock.
+        std::thread::sleep(Duration::from_millis(10));
+        cx.advance_clock(Duration::from_millis(10));
+    }
 }
 
 fn main() {
@@ -196,7 +227,7 @@ fn main() {
     let icons = fixtures.join("icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     let list: Vec<Shot> = shots(&|name| std::fs::read_to_string(fixtures.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))).into_iter().filter(|s| s.name.contains(&only)).collect();
-    gpui_platform::application().run(move |cx| {
+    run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(980.), px(900.))))),
@@ -221,7 +252,7 @@ fn main() {
                     let mine = json!([{ "id": 1, "name": "Life ring, two resistances", "url": "https://www.pathofexile.com/trade/search/Standard/a", "category": "Leveling" }]);
                     json!({ "entries": mine, "poe2": { "entries": mine } })
                 }));
-                let docs = shot.name.contains("listed").then(|| for_sale(&shot.item, poe2));
+                let docs = (shot.name.contains("listed") || shot.name.contains("checks")).then(|| for_sale(&shot.item, poe2));
                 let panel = win.update(cx, |view, w, cx| {
                     w.resize(size(px(shot.size.0), px(shot.size.1)));
                     let stage = view.downcast::<Bare>().unwrap();
@@ -276,7 +307,6 @@ fn main() {
                 println!("{} {}x{}", file.display(), img.width(), img.height());
             }
             let _ = std::fs::remove_dir_all(&kept);
-            cx.update(|cx| cx.quit());
             // A silent site's requests are still asleep.
             std::process::exit(0);
         }).detach();

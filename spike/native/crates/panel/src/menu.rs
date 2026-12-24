@@ -121,7 +121,7 @@ impl Panel {
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),
-            ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
+            ("chart" | "my-checks" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
             ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
