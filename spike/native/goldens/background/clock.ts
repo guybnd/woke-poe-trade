@@ -10,7 +10,8 @@ const timers = new Map<number, { at: number, fn: () => void }>()
 // same moment in both apps.
 export const clock = { asking: 0, held: false, hold (on: boolean) { clock.held = on; if (!on) stir() }, set (t: number) { now = t }, pass (ms: number) { now += ms; stir() } }
 
-const onDisk = () => (process as any).getActiveResourcesInfo().some((r: string) => r.startsWith('FSReq'))
+// Closing a file goes by a name of its own.
+const onDisk = () => (process as any).getActiveResourcesInfo().some((r: string) => r.startsWith('FSReq') || r === 'CloseReq')
 
 // Nothing asked of the site, no file being read or written and nothing going
 // on: the next wait is over.

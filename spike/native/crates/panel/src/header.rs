@@ -98,12 +98,10 @@ impl Panel {
             .child(div().min_w_0().truncate().child(name))
             .when(swap.is_none(), |d| d.tooltip(tip(whole)))
             .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
-                .tooltip(tip(if own { "Searching this base type only.\nClick: search any item of this category." }
-                    else { "Searching any item of this category.\nClick: search this base type only." }))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
-                    this.changed(cx);
-                })));
+                .tooltip(tip(self.scope_help(own)))
+                .on_click(cx.listener(|this, _, _, cx| this.swap_scope(cx)))
+                .on_mouse_down(gpui::MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx))));
+        let pin = self.magic_pin(cx);
         let facts = self.header_facts(cx);
         let switches = self.switches(cx);
         div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
@@ -112,6 +110,7 @@ impl Panel {
                     // The base beside it shows whole or not at all: short of room it wraps out of sight.
                     .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(px(24.)).overflow_hidden().child(title.max_w_full())
                         .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(px(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
+                    .children(pin)
                     .children(self.filter_chip.clone())
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
                 .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
@@ -209,6 +208,7 @@ impl Panel {
             out.push(chip(id, s.disabled == lit_off).child(word).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(s) = get(&mut this.preset_mut().filters) { s.disabled = !s.disabled }
                 this.changed(cx);
+                if id == "unidentified" { this.unid_clicked(cx) }
             })).into_any_element());
         }
         if let Some(v) = &f.veiled {

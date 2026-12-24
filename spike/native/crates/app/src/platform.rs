@@ -30,6 +30,7 @@ use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::PCWSTR;
 pub use woke_settings::{Action, Shortcut};
+use woke_desktop::snip;
 use woke_pages::Said;
 use woke_settings::keys::RESCUE;
 
@@ -118,6 +119,7 @@ const TIMER_UNHOOK: usize = 2;
 const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
+const TIMER_SNIP: usize = 6;
 /// Alt held alone this long, in ms, hides the overlay until it's let go.
 const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
@@ -234,6 +236,11 @@ struct State {
     stash_scroll: bool,
     log_keys: bool,
     wheel_on: bool,
+    /// The overlay stays on screen for a picture of it.
+    snip: snip::Hold,
+    snip_timer: usize,
+    /// The key that went down last, until it's let go.
+    down: u16,
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
     unhook_timer: usize,
@@ -304,7 +311,10 @@ fn run(titles: Vec<String>) {
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
                 WM_INPUT => {
-                    if let Some((vk, down, ours, right)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
+                    let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
+                    if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
+                    // With the overlay open the rest isn't about the game.
+                    if let Some((vk, down, ours, right)) = key.filter(|_| !with(|s| s.open)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
                         if !ours { peek_key(vk, down, right) }
@@ -314,6 +324,7 @@ fn run(titles: Vec<String>) {
                     }
                     DispatchMessageW(&msg);
                 }
+                WM_TIMER if with(|s| s.snip_timer != 0 && s.snip_timer == msg.wParam.0) => snip_tick(),
                 WM_TIMER if msg.wParam.0 == find_timer => {
                     if with(|s| s.game) == 0 { find_game() }
                 }
@@ -680,6 +691,7 @@ fn find_game() {
 fn set_game(w: HWND) {
     if with(|s| std::mem::replace(&mut s.game, w.0 as isize)) == w.0 as isize { return }
     emit(Event::GameFound { title: title_of(w) });
+    crate::admin::game(w.0 as isize);
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(w, Some(&mut pid));
@@ -704,6 +716,8 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
     }
 }
 fn game_gone() {
+    crate::admin::game(0);
+    with(|s| s.snip.back());
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
@@ -721,6 +735,7 @@ fn on_foreground() {
         s.friends.clone()
     });
     let is_overlay = overlay != 0 && fg == overlay || friends.contains(&fg);
+    if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     // The overlay covers the whole game: in front, it would take their clicks.
     if fg == overlay {
         for w in friends { unsafe { let _ = SetWindowPos(hwnd(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
@@ -732,7 +747,8 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
-    if is_game != was_game { if is_game { register() } else { unregister() } listen() }
+    if is_game != was_game { if is_game { register() } else { unregister() } }
+    if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
     // For the rest of the app the game was in front all along.
@@ -773,7 +789,7 @@ fn place() {
         if show && !visible {
             crate::overlay::mark("window shown");
             let _ = SetWindowPos(ov, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | later);
-        } else if !show && visible && !(std::env::var_os("WOKE_STAY").is_some() && with(|s| s.game_active)) {
+        } else if !show && visible {
             if quiet { let _ = ShowWindowAsync(ov, SW_HIDE); } else { let _ = ShowWindow(ov, SW_HIDE); }
         }
     }
@@ -929,11 +945,57 @@ fn peek_over() {
     if timer != 0 { let _ = unsafe { KillTimer(None, timer) }; }
     if was { place() }
 }
+// ---- The overlay stays for a picture of the screen: crates/desktop, snip.rs ----
+
+fn ticks() -> u64 { unsafe { windows::Win32::System::SystemInformation::GetTickCount64() } }
+/// A key of the player's, with the game or the overlay in front.
+fn snip_key(vk: u16, down: bool) {
+    if !down { return with(|s| if s.down == vk { s.down = 0 }) }
+    if with(|s| std::mem::replace(&mut s.down, vk)) == vk || !snip::is_key(vk, snip::held()) || !with(|s| s.game_active || s.open) { return }
+    let (now, front) = (ticks(), snip::in_front());
+    with(|s| { s.snip.arm(now); s.snip.front(now, &front) });
+    snip_later();
+}
+/// Another window is in front. True: nothing changes for now, as a snipping
+/// tool took the keyboard and the overlay is to be in its picture.
+fn snipping(game: bool, overlay: bool, was_game: bool, was_overlay: bool) -> bool {
+    let (watches, waits) = with(|s| (s.snip.watches(), s.snip.waits()));
+    if !watches { return false }
+    if game || overlay {
+        if waits || game && !was_game {
+            with(|s| s.snip.back());
+            snip_later();
+            // Else it's done with the change that follows.
+            if waits && game && was_game { register() }
+        }
+        return false
+    }
+    let (now, front) = (ticks(), snip::in_front());
+    let stays = with(|s| { s.snip.front(now, &front); (was_game || was_overlay) && s.snip.stays(now) });
+    if stays && !waits { unregister(); log(format!("a screen snip: the overlay stays, {front:?} is in front")) }
+    snip_later();
+    stays
+}
+fn snip_later() {
+    let (old, next) = with(|s| (std::mem::take(&mut s.snip_timer), s.snip.next()));
+    if old != 0 { let _ = unsafe { KillTimer(None, old) }; }
+    if let Some(at) = next {
+        let t = unsafe { SetTimer(None, TIMER_SNIP, at.saturating_sub(ticks()).max(10) as u32, None) };
+        with(|s| s.snip_timer = t);
+    }
+}
+fn snip_tick() {
+    // Over: what changed meanwhile happens now.
+    if with(|s| s.snip.tick(ticks())) { log("the screen snip is over"); on_foreground() }
+    snip_later();
+}
+
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
 fn listen() {
     peek_over();
     let on = with(|s| s.game_active);
-    hear(6, on);
+    // Print Screen counts with the overlay open too.
+    hear(6, on || with(|s| s.open));
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
 }
 /// A key: which, whether it went down, whether this app sent it, and whether it's the right one of two.
@@ -1208,7 +1270,8 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
                 s.in_zone = !s.in_zone;
                 emit(Event::InZone(s.in_zone));
             }
-            let Some(t) = s.track.as_ref() else { return vec![] };
+            // The mouse is a snipping tool's while the overlay waits for it.
+            let Some(t) = s.track.as_ref().filter(|_| !s.snip.waits()) else { return vec![] };
             let inside = t.area.has(p.x, p.y);
             if m == WM_MOUSEMOVE {
                 let down = |vk: VIRTUAL_KEY| unsafe { GetAsyncKeyState(vk.0 as i32) } < 0;
@@ -1226,7 +1289,7 @@ unsafe extern "system" fn on_mouse(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
             } else { vec![] }
         });
         for c in next { send(c) }
-        if with(|s| s.touch.live()) {
+        if with(|s| s.touch.live() && !s.snip.waits()) {
             let (at, now) = (in_window(p), clock());
             let side = || Button::Other((unsafe { &*(lp.0 as *const MSLLHOOKSTRUCT) }.mouseData >> 16) as u8);
             touched(with(|s| match m {

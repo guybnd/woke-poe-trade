@@ -18,19 +18,6 @@ use woke_price::actions::scope::{self, HighRoll};
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-
-
-
-/// "Disenchant" on the header: off unless switched on, as today.
-#[derive(Clone, Copy, serde::Deserialize)]
-pub(crate) struct DustLine { pub on: bool, #[serde(default = "usual_line")] pub line: f64 }
-fn usual_line() -> f64 { 5000. }
-impl DustLine {
-    pub fn read(kept: &Path) -> DustLine {
-        std::fs::read(kept.join("disenchant-verdict.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(DustLine { on: false, line: usual_line() })
-    }
-}
-
 struct Base { price: String, coin: &'static str, title: SharedString }
 struct Dust { per_chaos: f64, good: bool, title: SharedString }
 
@@ -44,8 +31,11 @@ pub(crate) struct Extras {
     pub special: Special,
     /// The art of each rune line's chip.
     pub rune_art: HashMap<woke_price::RowId, String>,
-    /// "Given by ..." for a rune line's hover: what gives it on this gear.
-    pub rune_names: HashMap<woke_price::RowId, String>,
+    /// The runes that give a line on this gear.
+    pub rune_names: HashMap<woke_price::RowId, Vec<String>>,
+    /// The left out chip whose runes are shown, and where it stands.
+    pub runes_open: Option<(woke_price::RowId, Rc<Cell<Bounds<Pixels>>>)>,
+    pub runes_shut: Option<gpui::Task<()>>,
     pub strips: super::strips::Strips,
     /// The chip whose card is open, and where each chip was drawn.
     pub hover: Option<&'static str>,
@@ -158,7 +148,7 @@ impl Panel {
         })
     }
     fn dust_verdict(&self) -> Option<Dust> {
-        let DustLine { on: true, line } = self.kit.dust else { return None };
+        let (true, line) = self.kit.player().disenchant else { return None };
         let dust = self.item.dust_equivalent.filter(|d| *d > 0.)?;
         let chaos = self.market.as_ref()?.prices.book().find(&self.own_query()?)?.row.chaos;
         if chaos <= 0. { return None }

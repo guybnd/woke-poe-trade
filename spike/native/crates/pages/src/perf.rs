@@ -45,7 +45,12 @@ impl Perf {
     /// Reads the processes from now on, until `self` goes.
     pub fn watch(self: &Arc<Self>, desk: Arc<dyn Desk>) {
         let (stop, stopped) = channel::<()>();
-        if self.stop.lock().unwrap_or_else(|e| e.into_inner()).replace(stop).is_some() { return }
+        {
+            let mut kept = self.stop.lock().unwrap_or_else(|e| e.into_inner());
+            // Dropping the one that is there would end its reading.
+            if kept.is_some() { return }
+            *kept = Some(stop);
+        }
         let this = Arc::downgrade(self);
         let _ = std::thread::Builder::new().name("performance".into()).spawn(move || {
             let mut last = Instant::now();

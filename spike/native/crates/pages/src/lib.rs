@@ -5,6 +5,7 @@
 pub mod desk;
 #[path = "../../tools/src/docs.rs"]
 mod docs;
+pub use docs::answer as doc_answer;
 pub mod hover;
 pub mod issue;
 mod lab;
@@ -85,6 +86,8 @@ pub struct Options {
     pub ask_about_crashes: Box<dyn Fn() -> bool + Send + Sync>,
     /// The app's own log, so its lines and the pages' are one. None: the pages' alone.
     pub log: Option<Arc<Log>>,
+    /// The app's own times and use of the PC, for Settings › Performance.
+    pub perf: Option<Arc<Perf>>,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -109,10 +112,12 @@ pub enum Said {
     Opened { id: i64, kind: String },
     /// A window the app draws itself, asked for on the page.
     OpenNative(String),
+    /// What's new's Show me on such a window: the spot to show, if the line has one.
+    ShowMe { kind: String, spot: String },
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
-    PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool },
+    PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool, /** The listing of yours it's for. */ listing: Option<String> },
     /// Types this in the stash's search box, with the game in front.
     StashSearch(String),
     /// Sends this in chat: at once, or after a pause in typing. Say
@@ -168,7 +173,8 @@ impl Pages {
         let fetch: Fetch = Arc::new(move |req| http.as_ref().ok_or("No connection".to_string())?.send(req));
         let live = live_data::LiveData::new(&o.kept, fetch.clone());
         let o = Options { ask_about_crashes: Box::new(|| true), ..o };
-        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf: Arc::default(), live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
+        let perf = o.perf.clone().unwrap_or_default();
+        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf, live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
     }
     /// Its calls are asked before this crate's own.
     pub fn join(&self, part: Arc<dyn Part>) { self.parts.write().unwrap_or_else(|e| e.into_inner()).push(part) }
@@ -289,10 +295,11 @@ impl Pages {
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
-            return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true };
+            return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
         if v.get("shown").is_none() { return Said::Nothing }

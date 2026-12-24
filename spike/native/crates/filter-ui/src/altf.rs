@@ -80,6 +80,8 @@ fn digits(s: &str) -> bool { !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit
 pub fn map_band(kind: &str, tier: &str) -> bool { kind == REST && tier.strip_prefix("maps").is_some_and(|t| digits(t.strip_prefix("up").unwrap_or(t))) }
 /// A normal map's own tier rule.
 pub fn plain_map(r: &Rule) -> bool { r.kind == REST && r.tier.strip_prefix("maps").is_some_and(digits) }
+/// "Decent": a Loot step's own name.
+pub fn step_name(kind: &str, tier: &str) -> Option<&'static str> { step_of(kind, tier).map(|n| STEP_NAMES[n]) }
 /// Rules whose item has a row of its own on the Loot tab.
 pub fn has_row(r: &Rule) -> bool { step_of(&r.kind, &r.tier).is_some() || map_band(&r.kind, &r.tier) }
 

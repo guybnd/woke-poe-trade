@@ -6,11 +6,12 @@
 //! and the day rows are found by an index of 12 bytes a row in files the system
 //! reads as they are needed, where today's app
 //! keeps every row of the league in memory once any is asked for.
-use super::{names, now_ms, read_strict, remove, safe_name, stems, write};
+use super::{names, now_ms, read_strict, remove, safe_name, stems, write, write_by};
 use crate::game::Game;
-use crate::spread;
+use crate::{scan, spread, spread_parts};
 use crate::json::{Out, checked, fields, num, rows, shown, string, text, text_to, there};
 use crate::time::{iso, utc_date};
+use foldhash::quality::FixedState;
 use memchr::memmem::Finder;
 use memmap2::Mmap;
 use serde::Deserialize;
@@ -19,10 +20,13 @@ use serde_json::{Map, Value, json};
 use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::fs::File;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::fs::{File, Metadata};
+use std::hash::{BuildHasher, Hash, Hasher};
+use std::io::{self, Read, Write};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::SystemTime;
 
 const HOUR: f64 = 3_600_000.;
 const DAY: f64 = 24. * HOUR;
@@ -35,13 +39,27 @@ pub struct Market {
     game: Game,
     writing: Mutex<()>,
     /// The prices last saved per league, as a hash, and their UTC day.
-    last: Mutex<HashMap<String, (u128, String)>>,
+    last: Mutex<HashMap<String, (Key, String)>>,
+    /// The day last written per league.
+    written: Mutex<HashMap<String, Written>>,
     /// Day rows by item name, per league and day. Read-locked while the files
     /// it points into are read.
     index: RwLock<HashMap<String, BTreeMap<String, Day>>>,
     lines: Mutex<HashMap<String, Prices>>,
     /// Histories lately asked for. Forgotten at every save.
     asked: Mutex<Asked>,
+}
+
+/// Prices as a hash, and how many.
+type Key = (u64, usize);
+
+/// A day as this app wrote it: what is in the file, without looking again.
+struct Written {
+    date: String,
+    /// The file's length and time. Another's file is read.
+    file: (u64, SystemTime),
+    /// In the file's order, no item twice: its hash, its name's, place and length.
+    rows: Vec<(u64, u32, u32, u32)>,
 }
 
 #[derive(Default)]
@@ -97,15 +115,53 @@ fn word<'a>(row: &'a Value, k: &str) -> Cow<'a, str> {
 }
 
 /// A row on its way into a day's file.
-struct Fresh {
-    date: String,
+struct Fresh<'a> {
+    date: Cow<'a, str>,
     id: u64,
     name: u32,
-    text: String,
+    text: RowText<'a>,
 }
 
-impl Fresh {
-    fn new(row: &Value, date: String, text: String) -> Self {
+enum RowText<'a> {
+    Whole(String),
+    /// The same start for every row, and then the item without its d1 and d7.
+    Of(&'a str, Place<'a>),
+}
+
+impl<'a> RowText<'a> {
+    fn each<E>(&self, mut put: impl FnMut(&str) -> Result<(), E>) -> Result<(), E> {
+        match self {
+            RowText::Whole(t) => put(t),
+            RowText::Of(head, item) => {
+                put(head)?;
+                item.1.own(item.0).filter(|t| !t.is_empty()).try_for_each(|t| put(",").and_then(|_| put(t)))?;
+                put("}")
+            }
+        }
+    }
+    fn len(&self) -> usize {
+        let mut n = 0;
+        let _ = self.each(|t| {
+            n += t.len();
+            Ok::<_, ()>(())
+        });
+        n
+    }
+}
+
+impl<'a> Fresh<'a> {
+    /// A usual item's. Its words are in the text beside each other, where those
+    /// of the item itself are all over the memory.
+    fn of(item: &Value, date: &'a str, head: &'a str, place: Place<'a>) -> Self {
+        let plain = |w: &Range<usize>| place.0[w.clone()].strip_prefix('"')?.strip_suffix('"').filter(|t| !t.contains('\\'));
+        let text = RowText::Of(head, place);
+        match place.1.words.each_ref().map(plain) {
+            [Some(kind), Some(name), Some(variant)] => Fresh { date: date.into(), id: hash64(&[kind, name, variant]), name: hash(name), text },
+            _ => Fresh::new(item, date.into(), text),
+        }
+    }
+
+    fn new(row: &Value, date: Cow<'a, str>, text: RowText<'a>) -> Self {
         let name = word(row, "name");
         Fresh { date, id: hash64(&[&word(row, "type"), &name, &word(row, "variant")]), name: hash(&name), text }
     }
@@ -117,32 +173,35 @@ fn table(list: &str) -> Vec<Row<'_>> {
     serde_json::from_str(list).unwrap_or_else(|_| rows(list).unwrap_or_default().into_iter().filter_map(fields).collect())
 }
 
+/// Only for this run: nothing keeps a hash on disk.
 fn hash64(words: &[&str]) -> u64 {
-    let mut h = DefaultHasher::new();
+    let mut h = FixedState::with_seed(1).build_hasher();
     words.hash(&mut h);
     h.finish()
 }
 
 fn hash(s: &str) -> u32 {
-    let mut h = DefaultHasher::new();
+    let mut h = FixedState::with_seed(2).build_hasher();
     s.hash(&mut h);
-    h.finish() as u32
+    (h.finish() >> 32) as u32
 }
 
-fn hash128(s: &[u8]) -> u128 {
-    let half = |seed: u8| {
-        let mut h = DefaultHasher::new();
-        (seed, s).hash(&mut h);
-        u128::from(h.finish())
-    };
-    half(1) << 64 | half(2)
+fn hash_text(text: &[u8]) -> u64 {
+    let mut h = FixedState::with_seed(3).build_hasher();
+    h.write(text);
+    h.finish()
 }
 
-fn prices_key(divine: &str, items: &str) -> u128 {
-    // Megabytes: a few threads take a piece each.
-    let pieces: Vec<&[u8]> = items.as_bytes().chunks(items.len() / 4 + 1).collect();
-    let parts = spread(&pieces, 1, |p| hash128(p));
-    hash128(format!("{divine}\0{parts:?}").as_bytes())
+/// `items`: the hash of each one's text.
+fn prices_key(divine: &str, items: impl Iterator<Item = u64>) -> Key {
+    let mut h = FixedState::with_seed(3).build_hasher();
+    divine.hash(&mut h);
+    let mut n = 0;
+    for i in items {
+        h.write_u64(i);
+        n += 1;
+    }
+    (h.finish(), n)
 }
 
 /// `times`: newest first.
@@ -158,24 +217,28 @@ fn window_start(before: &str, days: f64) -> String {
 
 /// Every row of a day file, by name.
 fn index(text: &str) -> Option<Places> {
-    let base = text.as_ptr() as usize;
-    let mut out: Places = rows(text)?
-        .iter()
-        .map(|r| {
+    #[derive(Deserialize)]
+    struct Named<'a> {
+        #[serde(borrow, default, deserialize_with = "there")]
+        name: Option<&'a RawValue>,
+    }
+    let mut out: Places = Vec::with_capacity(text.len() / 150);
+    let quick = scan::objects(text, |row: Named, at, len| out.push((hash(&shown(row.name)), at as u32, len as u32)));
+    if quick.is_none() {
+        // Something in it is odd, or no JSON at all.
+        let base = text.as_ptr() as usize;
+        let place = |r: &&RawValue| {
             let name = fields::<Row>(r).map_or(0, |row| hash(&shown(row.name)));
             (name, (r.get().as_ptr() as usize - base) as u32, r.get().len() as u32)
-        })
-        .collect();
+        };
+        out = rows(text)?.iter().map(place).collect();
+    }
     // Rows of one name stay in the file's order.
     out.sort_unstable();
     Some(out)
 }
 
 impl Day {
-    fn new(rows: Places, file: &Path) -> Self {
-        Day { rows, map: map(file) }
-    }
-
     /// Hashes are spread evenly: one is close to its share of the way.
     fn guess(&self, name: u32) -> usize {
         (u64::from(name) * self.rows.len() as u64 >> 32) as usize
@@ -217,18 +280,103 @@ impl Day {
     }
 }
 
-/// The text of a long list, by a few threads.
-fn long(v: &Value) -> String {
-    let Some(list) = v.as_array().filter(|l| l.len() > 1000) else { return text(v) };
-    let parts: Vec<&[Value]> = list.chunks(list.len() / 4 + 1).collect();
-    let parts = spread(&parts, 1, |p| text(p));
-    let mut out = String::with_capacity(parts.iter().map(String::len).sum::<usize>() + 2);
-    for p in &parts {
-        out.push(if out.is_empty() { '[' } else { ',' });
-        out.push_str(&p[1..p.len() - 1]);
+/// An item in the text of its part of a snapshot, and there its d1 and d7,
+/// which a day's row goes without.
+struct ItemText {
+    at: Range<usize>,
+    cuts: [Range<usize>; 2],
+    /// Its type, name and variant.
+    words: [Range<usize>; 3],
+    /// Not one that has a league, a date, a divine or a time of its own.
+    usual: bool,
+}
+
+/// Some of a snapshot's items, one after the other with a comma behind each.
+struct Part {
+    text: String,
+    items: Vec<ItemText>,
+    /// Of each item's text.
+    hash: Vec<u64>,
+}
+
+/// An item of a part, and the part's text.
+#[derive(Clone, Copy)]
+struct Place<'a>(&'a str, &'a ItemText);
+
+impl<'a> ItemText {
+    /// What is inside its brackets, in up to three pieces.
+    fn own(&self, part: &'a str) -> impl Iterator<Item = &'a str> {
+        let [a, b] = &self.cuts;
+        let last = self.at.end - 1;
+        let pieces = match (a.is_empty(), b.is_empty()) {
+            (true, _) => [self.at.start + 1..last, last..last, last..last],
+            (false, true) => [self.at.start + 1..a.start, a.end..last, last..last],
+            (false, false) => [self.at.start + 1..a.start, a.end..b.start, b.end..last],
+        };
+        // Without the comma beside what was left out.
+        pieces.into_iter().map(move |p| part[p].trim_matches(','))
     }
-    out.push(']');
-    out
+}
+
+/// The text of a snapshot's items, by a few threads.
+fn items_text(list: &[Value]) -> Vec<Part> {
+    spread_parts(list, 1000, |part| {
+        let mut out = Vec::with_capacity(part.len() * 180);
+        let (mut items, mut hashes) = (Vec::with_capacity(part.len()), Vec::with_capacity(part.len()));
+        for item in part {
+            let from = out.len();
+            let mut cuts = [0..0, 0..0];
+            let mut words = [0..0, 0..0, 0..0];
+            let mut usual = item.is_object();
+            match item.as_object() {
+                None => text_to(&mut out, item),
+                Some(o) => {
+                    out.push(b'{');
+                    for (k, v) in o {
+                        if out.len() > from + 1 {
+                            out.push(b',');
+                        }
+                        let at = out.len();
+                        text_to(&mut out, k);
+                        out.push(b':');
+                        let value = out.len();
+                        text_to(&mut out, v);
+                        match k.as_str() {
+                            "type" => words[0] = value..out.len(),
+                            "name" => words[1] = value..out.len(),
+                            "variant" => words[2] = value..out.len(),
+                            "d1" | "d7" => cuts[usize::from(!cuts[0].is_empty())] = at..out.len(),
+                            k if HEAD.contains(&k) => usual = false,
+                            _ => {}
+                        }
+                    }
+                    out.push(b'}');
+                }
+            }
+            hashes.push(hash_text(&out[from..]));
+            items.push(ItemText { at: from..out.len(), cuts, words, usual });
+            out.push(b',');
+        }
+        Part { text: String::from_utf8(out).expect("JSON is UTF-8"), items, hash: hashes }
+    })
+}
+
+/// An item's hash and its name's, and where its row is.
+type OldRows = Vec<(u64, u32, u32, u32)>;
+
+fn stamp(m: &Metadata) -> Option<(u64, SystemTime)> {
+    Some((m.len(), m.modified().ok()?))
+}
+
+/// A day file's rows, in its order.
+fn old_rows(before: &str) -> OldRows {
+    let list = scan::list(before).unwrap_or_else(|| rows(before).unwrap_or_default().iter().map(|r| r.get()).collect());
+    let base = before.as_ptr() as usize;
+    spread(&list, 2000, |r| {
+        let row = serde_json::from_str::<&RawValue>(r).ok().and_then(fields::<Row>);
+        let (id, name) = row.map_or((0, 0), |row| (row.id(), hash(&shown(row.name))));
+        (id, name, (r.as_ptr() as usize - base) as u32, r.len() as u32)
+    })
 }
 
 fn day_file(dir: &Path, date: &str) -> PathBuf {
@@ -254,7 +402,7 @@ fn map(file: &Path) -> Option<Mmap> {
 
 impl Market {
     pub fn new(root: PathBuf, game: Game) -> Self {
-        Market { root, game, writing: Mutex::default(), last: Mutex::default(), index: RwLock::default(), lines: Mutex::default(), asked: Mutex::default() }
+        Market { root, game, writing: Mutex::default(), last: Mutex::default(), written: Mutex::default(), index: RwLock::default(), lines: Mutex::default(), asked: Mutex::default() }
     }
 
     fn league(&self, league: &Value) -> Result<(String, PathBuf), String> {
@@ -283,9 +431,10 @@ impl Market {
         let (league, dir) = self.league(&snap["league"])?;
         let ts = snap["ts"].as_f64().ok_or("The prices have no time.")?;
         let day = utc_date(ts);
-        // Written once: megabytes.
-        let items = long(&snap["items"]);
-        let key = prices_key(&text(&snap["divine"]), &items);
+        // An odd one is written, and has no rows.
+        let list = snap["items"].as_array();
+        let parts = items_text(list.map_or(&[], |l| l));
+        let key = prices_key(&text(&snap["divine"]), parts.iter().flat_map(|p| p.hash.iter().copied()));
         // Every start sends the prices it has again: those get their snapshot,
         // and the day's rows, which wouldn't change, are left alone.
         let last = self.last.lock().unwrap().get(&league).cloned().or_else(|| {
@@ -294,31 +443,42 @@ impl Market {
             struct Snap<'a> {
                 #[serde(borrow, default)]
                 divine: Option<&'a RawValue>,
-                #[serde(borrow, default)]
-                items: Option<&'a RawValue>,
+                #[serde(borrow)]
+                items: &'a RawValue,
                 ts: f64,
             }
             let s: Snap = serde_json::from_str(&prev).ok()?;
-            let raw = |r: Option<&RawValue>| r.map_or("null".to_string(), |r| r.get().to_string());
-            Some((prices_key(&raw(s.divine), &raw(s.items)), utc_date(s.ts)))
+            let items = scan::list(s.items.get())?;
+            Some((prices_key(s.divine.map_or("null", RawValue::get), items.iter().map(|i| hash_text(i.as_bytes()))), utc_date(s.ts)))
         });
         // Day rows first, so that a snapshot on disk always has its day's.
         if last != Some((key, day.clone())) {
+            let head = row_head(snap, &day);
             let rows = match daily {
-                Some(rows) => rows.iter().map(|r| Fresh::new(r, word(r, "date").into(), text(r))).collect(),
-                None => day_rows(snap, &day),
+                Some(rows) => rows.iter().map(|r| Fresh::new(r, word(r, "date"), RowText::Whole(text(r)))).collect(),
+                None => day_rows(snap, &day, &head, &parts),
             };
             self.save_days(&league, &dir, rows)?;
         }
-        let mut whole = String::with_capacity(items.len() + 200);
-        for (k, v) in snap.as_object().into_iter().flatten() {
-            whole.push(if whole.is_empty() { '{' } else { ',' });
-            whole.push_str(&text(&json!(k)));
-            whole.push(':');
-            if k == "items" { whole.push_str(&items) } else { whole.push_str(&text(v)) }
-        }
-        whole.push('}');
-        write(&Self::snapshot_file(&dir, ts), &whole)?;
+        write_by(&Self::snapshot_file(&dir, ts), |f| {
+            let mut before = "{";
+            for (k, v) in snap.as_object().into_iter().flatten() {
+                write!(f, "{before}{}:", text(k))?;
+                before = ",";
+                if k != "items" || list.is_none() {
+                    f.write_all(text(v).as_bytes())?;
+                    continue;
+                }
+                f.write_all(b"[")?;
+                let last = parts.iter().rposition(|p| !p.text.is_empty());
+                for (i, p) in parts.iter().enumerate() {
+                    let end = p.text.len() - usize::from(Some(i) == last);
+                    f.write_all(&p.text.as_bytes()[..end])?;
+                }
+                f.write_all(b"]")?;
+            }
+            f.write_all(b"}")
+        })?;
         for name in stems(&dir.join("snapshots"), ".json") {
             if woke_core::js::number(&name) < ts - KEEP {
                 remove(&dir.join("snapshots").join(format!("{name}.json")))?;
@@ -331,49 +491,82 @@ impl Market {
     /// Puts rows into their days: the newest of an item counts.
     fn save_days(&self, league: &str, dir: &Path, fresh: Vec<Fresh>) -> Result<(), String> {
         let mut by_date: Vec<(String, Vec<Fresh>)> = vec![];
-        for r in fresh {
-            match by_date.iter_mut().find(|(d, _)| *d == r.date) {
-                Some((_, list)) => list.push(r),
-                None => by_date.push((r.date.clone(), vec![r])),
+        if let Some(first) = fresh.first().filter(|f| fresh.iter().all(|r| r.date == f.date)) {
+            by_date.push((first.date.to_string(), fresh));
+        } else {
+            for r in fresh {
+                match by_date.iter_mut().find(|(d, _)| *d == r.date) {
+                    Some((_, list)) => list.push(r),
+                    None => by_date.push((r.date.to_string(), vec![r])),
+                }
             }
         }
         for (date, fresh) in by_date {
             let file = dir.join("daily").join(format!("{}.json", safe_name(&date)));
-            // A day that can't be read right now is an error, not rewritten
-            // with only these rows.
-            let before = match super::node::read(&file)? {
-                None => String::new(),
-                Some(b) => match checked(b) {
-                    Some(t) => t,
-                    None => {
-                        read_strict(&file)?;
-                        String::new()
-                    }
-                },
+            // Taken: a save that fails leaves nothing known.
+            let known = self.written.lock().unwrap().remove(league).filter(|w| w.date == date);
+            let (before, old, all_new) = match known.and_then(|w| Self::still(&file, w, &fresh)) {
+                Some(known) => known,
+                None => {
+                    // A day that can't be read right now is an error, not
+                    // rewritten with only these rows.
+                    let before = match super::node::read(&file)? {
+                        None => String::new(),
+                        Some(b) => match checked(b) {
+                            Some(t) => t,
+                            None => {
+                                read_strict(&file)?;
+                                String::new()
+                            }
+                        },
+                    };
+                    let old = old_rows(&before);
+                    (before, old, false)
+                }
             };
-            let old = rows(&before).unwrap_or_default();
-            let ids = spread(&old, 2000, |r| fields::<Row>(r).map_or((0, 0), |row| (row.id(), hash(&shown(row.name)))));
-            let new = fresh.iter().map(|r| ((r.id, r.name), &*r.text));
-            let mut out: Vec<(u32, &str)> = Vec::with_capacity(old.len());
-            let mut at: HashMap<u64, usize> = HashMap::with_capacity(old.len());
-            for ((id, name), row) in ids.into_iter().zip(old.iter().map(|r| r.get())).chain(new) {
-                match at.entry(id) {
-                    Entry::Occupied(i) => out[*i.get()] = (name, row),
-                    Entry::Vacant(e) => {
-                        e.insert(out.len());
-                        out.push((name, row));
+            // Each row of the new file: one of `old`, or, behind those, of `fresh`.
+            let mut out: Vec<u32> = Vec::with_capacity(old.len().max(fresh.len()));
+            let id = |i: u32| old.get(i as usize).map_or_else(|| fresh[i as usize - old.len()].id, |r| r.0);
+            if all_new {
+                out.extend(0..fresh.len() as u32);
+            } else {
+                let mut at: HashMap<u64, usize, FixedState> = HashMap::with_capacity_and_hasher(old.len().max(fresh.len()), FixedState::with_seed(4));
+                for i in 0..(old.len() + fresh.len()) as u32 {
+                    match at.entry(id(i)) {
+                        Entry::Occupied(e) => out[*e.get()] = i,
+                        Entry::Vacant(e) => {
+                            e.insert(out.len());
+                            out.push(i);
+                        }
                     }
                 }
             }
-            let mut day = String::with_capacity(out.iter().map(|r| r.1.len() + 1).sum::<usize>() + 2);
-            let mut places: Places = Vec::with_capacity(out.len());
-            for (name, row) in out {
-                day.push(if day.is_empty() { '[' } else { ',' });
-                places.push((name, day.len() as u32, row.len() as u32));
-                day.push_str(row);
+            let mut rows: OldRows = Vec::with_capacity(out.len());
+            let mut end = 0;
+            for &i in &out {
+                let (id, name, len) = match old.get(i as usize) {
+                    Some(r) => (r.0, r.1, r.3),
+                    None => {
+                        let r = &fresh[i as usize - old.len()];
+                        (r.id, r.name, r.text.len() as u32)
+                    }
+                };
+                rows.push((id, name, end + 1, len));
+                end += len + 1;
             }
-            day.push_str(if day.is_empty() { "[]" } else { "]" });
-            places.sort_unstable();
+            let len = u64::from(end.max(1)) + 1;
+            let day = |f: &mut dyn Write| -> io::Result<()> {
+                let mut between: &[u8] = b"[";
+                for &i in &out {
+                    f.write_all(between)?;
+                    between = b",";
+                    match old.get(i as usize) {
+                        Some(&(_, _, from, len)) => f.write_all(&before.as_bytes()[from as usize..(from + len) as usize])?,
+                        None => fresh[i as usize - old.len()].text.each(|t| f.write_all(t.as_bytes()))?,
+                    }
+                }
+                f.write_all(if out.is_empty() { b"[]" } else { b"]" })
+            };
             // Nobody reads rows by their old places meanwhile.
             let mut known = self.index.write().unwrap();
             let mut held = known.get_mut(league).and_then(|l| l.get_mut(&date));
@@ -381,7 +574,7 @@ impl Market {
             if let Some(d) = &mut held {
                 d.map = None;
             }
-            let written = write(&file, &day);
+            let written = write_by(&file, |f| day(f));
             if let Some(d) = &mut held {
                 d.map = map(&file);
             }
@@ -390,10 +583,34 @@ impl Market {
             *asked = Asked { saves: asked.saves + 1, ..Asked::default() };
             drop(asked);
             if let Some(d) = held {
-                d.rows = places;
+                d.rows = rows.iter().map(|r| (r.1, r.2, r.3)).collect();
+                d.rows.sort_unstable();
+            }
+            drop(known);
+            if let Some(stamp) = std::fs::metadata(&file).ok().and_then(|m| stamp(&m)).filter(|s| s.0 == len) {
+                self.written.lock().unwrap().insert(league.into(), Written { date, file: stamp, rows });
             }
         }
         Ok(())
+    }
+
+    /// The rows of the day this app wrote last, when its file is still that one
+    /// and can be read. Its text too, unless (true) `fresh` has all of them anew.
+    fn still(file: &Path, w: Written, fresh: &[Fresh]) -> Option<(String, OldRows, bool)> {
+        let mut open = File::open(file).ok()?;
+        let same = |f: &File| f.metadata().ok().and_then(|m| stamp(&m)) == Some(w.file);
+        if !same(&open) {
+            return None;
+        }
+        let replaced = w.rows.len() == fresh.len() && w.rows.iter().zip(fresh).all(|(a, b)| a.0 == b.id);
+        if replaced {
+            // One byte: a file that is locked says so only when read.
+            open.read_exact(&mut [0]).ok()?;
+            return Some((String::new(), vec![], true));
+        }
+        let mut before = String::with_capacity(w.file.0 as usize + 1);
+        open.read_to_string(&mut before).ok()?;
+        (before.len() as u64 == w.file.0).then_some((before, w.rows, false))
     }
 
     /// Knows where these days' rows are, then looks with that.
@@ -409,8 +626,12 @@ impl Market {
             let _one = self.writing.lock().unwrap();
             let found = spread(&missing, 1, |d| {
                 let file = day_file(dir, d);
-                let rows = index(&checked(std::fs::read(&file).ok()?)?)?;
-                Some(((*d).clone(), Day::new(rows, &file)))
+                let map = map(&file);
+                let rows = match map.as_deref().and_then(|m| std::str::from_utf8(m).ok()) {
+                    Some(text) => index(text)?,
+                    None => index(&checked(std::fs::read(&file).ok()?)?)?,
+                };
+                Some(((*d).clone(), Day { rows, map }))
             });
             self.index.write().unwrap().entry(league.to_string()).or_default().extend(found.into_iter().flatten());
         }
@@ -439,7 +660,7 @@ impl Market {
         let h = hash(name);
         // One text for all, and where each day's row is in it.
         let mut all = String::from("[");
-        let mut found: Vec<(Cow<str>, std::ops::Range<usize>)> = Vec::with_capacity(dates.len());
+        let mut found: Vec<(Cow<str>, Range<usize>)> = Vec::with_capacity(dates.len());
         self.days(&league, &dir, &dates, |days| {
             let days: Vec<(&String, &Day)> = dates.iter().filter_map(|d| Some((d, days.get(d)?))).collect();
             days.iter().for_each(|(_, day)| day.soon(h));
@@ -593,10 +814,10 @@ impl Market {
             let (league, dir) = self.league(league)?;
             // Rows already in files are newer: they stay.
             let mut known: HashMap<String, HashSet<u64>> = HashMap::new();
-            let fresh: Vec<Fresh> = list.into_iter().map(|r| Fresh::new(r, word(r, "date").into(), text(r))).filter(|r| {
-                let date = &r.date;
+            let fresh: Vec<Fresh> = list.into_iter().map(|r| Fresh::new(r, word(r, "date"), RowText::Whole(text(r)))).filter(|r| {
+                let date = r.date.to_string();
                 !known.entry(date.clone()).or_insert_with(|| {
-                    let text = std::fs::read(dir.join("daily").join(format!("{}.json", safe_name(date)))).ok().and_then(checked).unwrap_or_default();
+                    let text = std::fs::read(dir.join("daily").join(format!("{}.json", safe_name(&date)))).ok().and_then(checked).unwrap_or_default();
                     table(&text).iter().map(Row::id).collect()
                 }).contains(&r.id)
             }).collect();
@@ -647,32 +868,35 @@ impl Market {
     }
 }
 
+/// What a day's row starts with.
+const HEAD: [&str; 4] = ["league", "date", "divine", "ts"];
+
+/// The fields that the item, or else the snapshot, has of `HEAD`. One that isn't
+/// there isn't written.
+fn head_fields(snap: &Value, date: &str, item: &Value) -> Vec<String> {
+    let day = json!(date);
+    let of = |k: &&str| item.get(*k).or(if *k == "date" { Some(&day) } else { snap.get(*k) }).map(|v| format!("{}:{}", text(k), text(v)));
+    HEAD.iter().filter_map(of).collect()
+}
+
+/// What the usual item's row starts with.
+fn row_head(snap: &Value, date: &str) -> String {
+    format!("{{{}", head_fields(snap, date, &Value::Null).join(","))
+}
+
 /// A row per item for the snapshot's UTC day: `{ league, date, divine, ts,
-/// ...item }` without d1 and d7.
-fn day_rows(snap: &Value, date: &str) -> Vec<Fresh> {
-    const HEAD: [&str; 4] = ["league", "date", "divine", "ts"];
-    let date = json!(date);
-    let list = snap["items"].as_array().map_or(&[][..], |l| l);
-    spread(list, 2000, |item| {
-        let mut out = Vec::with_capacity(256);
-        let mut put = |k: &str, v: &Value| {
-            out.push(if out.is_empty() { b'{' } else { b',' });
-            text_to(&mut out, &k);
-            out.push(b':');
-            text_to(&mut out, v);
-        };
-        for k in HEAD {
-            // One that isn't there isn't written.
-            if let Some(v) = item.get(k).or(if k == "date" { Some(&date) } else { snap.get(k) }) {
-                put(k, v);
-            }
+/// ...item }` without d1 and d7. Most of it is the item's text as it stands.
+fn day_rows<'a>(snap: &Value, date: &'a str, head: &'a str, parts: &'a [Part]) -> Vec<Fresh<'a>> {
+    let places = parts.iter().flat_map(|p| p.items.iter().map(|i| Place(&p.text, i)));
+    let list: Vec<(&Value, Place)> = snap["items"].as_array().map_or(&[][..], |l| l).iter().zip(places).collect();
+    spread(&list, 2000, |(item, place)| {
+        if place.1.usual {
+            return Fresh::of(item, date, head, *place);
         }
-        for (k, v) in item.as_object().into_iter().flatten().filter(|(k, _)| !HEAD.contains(&k.as_str()) && !matches!(k.as_str(), "d1" | "d7")) {
-            put(k, v);
-        }
-        out.push(b'}');
-        let day = item.get("date").map_or_else(|| woke_net::js::text(&date), |_| word(item, "date").into());
-        Fresh::new(item, day, String::from_utf8(out).expect("JSON is UTF-8"))
+        let own = item.as_object().into_iter().flatten().filter(|(k, _)| !HEAD.contains(&k.as_str()) && !matches!(k.as_str(), "d1" | "d7"));
+        let all: Vec<String> = head_fields(snap, date, item).into_iter().chain(own.map(|(k, v)| format!("{}:{}", text(k), text(v)))).collect();
+        let date = item.get("date").map_or(date.into(), |_| Cow::Owned(word(item, "date").into_owned()));
+        Fresh::new(item, date, RowText::Whole(format!("{{{}}}", all.join(","))))
     })
 }
 
@@ -728,6 +952,14 @@ impl Prices {
         struct Snap<'a> {
             #[serde(borrow, default)]
             items: Option<&'a RawValue>,
+        }
+        #[derive(Deserialize)]
+        struct Usual<'a> {
+            #[serde(borrow)]
+            items: Vec<Row<'a>>,
+        }
+        if let Ok(s) = serde_json::from_str::<Usual>(snapshot) {
+            return Some(s.items);
         }
         serde_json::from_str::<Snap>(snapshot).ok()?.items.map(RawValue::get).filter(|l| l.starts_with('[')).map(table)
     }
@@ -805,6 +1037,61 @@ mod tests {
         left.reverse();
         assert_eq!(left, [times[7], times[10], times[11]].map(|t| t as f64));
         let _ = std::fs::remove_dir_all(kept);
+    }
+
+    /// Saves one after the other write the days that an app started anew for
+    /// each would, also when somebody else changed the file in between.
+    #[test]
+    fn what_it_wrote_last_is_no_shortcut_past_the_file() {
+        let base = std::env::temp_dir().join(format!("woke-market-days-{}", std::process::id()));
+        let day = |k: &Path| k.join("L/daily/2026-11-07.json");
+        let item = |name: &str, chaos: f64| json!({ "type": "T", "name": name, "variant": "", "d1": 1, "chaos": chaos, "d7": 2, "x": "a,b" });
+        let snap = |n: i64, items: Value| json!({ "snapshot": { "league": "L", "ts": 1_794_009_600_000i64 + n, "divine": 100 + n, "items": items } });
+        let odd = json!({ "type": "T", "name": "own", "variant": "", "ts": 5, "chaos": 1 });
+        let steps: Vec<(Value, Option<&str>)> = vec![
+            (json!([item("a", 1.), item("b", 2.), item("c", 3.)]), None),
+            (json!([item("a", 1.5), item("b", 2.5), item("c", 3.5)]), None),
+            (json!([item("c", 4.), item("a", 4.), item("d", 4.), item("d", 5.)]), None),
+            (json!([item("b", 6.), odd, "x"]), None),
+            (json!([item("a", 7.)]), Some(r#"[{"type":"T","name":"theirs","variant":""},{"type":"T","name":"a","variant":""},{"type":"T","name":"a","variant":""}]"#)),
+            (json!([item("a", 8.), item("b", 8.)]), Some("{half")),
+            (json!([]), None),
+            (json!([item("b", 9.)]), Some("[]")),
+        ];
+        let kept = ["one", "anew"].map(|n| base.join(n));
+        let one = Market::new(kept[0].clone(), Game::Poe1);
+        for (n, (items, theirs)) in steps.into_iter().enumerate() {
+            if let Some(t) = theirs {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                kept.iter().for_each(|k| std::fs::write(day(k), t).unwrap());
+            }
+            let args = snap(n as i64, items);
+            assert_eq!(one.answer("market-save", &args).unwrap().map(Out::text), Ok("true".into()));
+            Market::new(kept[1].clone(), Game::Poe1).answer("market-save", &args).unwrap().unwrap();
+            let [a, b] = [&kept[0], &kept[1]].map(|k| std::fs::read_to_string(day(k)).unwrap());
+            assert_eq!(a, b, "save {n}");
+            if n == 2 {
+                let rows: Vec<Value> = serde_json::from_str(&a).unwrap();
+                let shown: Vec<_> = rows.iter().map(|r| format!("{}{}", r["name"].as_str().unwrap(), r["chaos"])).collect();
+                assert_eq!(shown, ["a4", "b2.5", "c4", "d5"]);
+                assert_eq!(rows[0], json!({ "league": "L", "date": "2026-11-07", "divine": 102, "ts": 1_794_009_600_002i64, "type": "T", "name": "a", "variant": "", "chaos": 4, "x": "a,b" }));
+            }
+        }
+        // A day that can't be read is left as it is, also one just written.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let before = std::fs::read(day(&kept[0])).unwrap();
+            let may = |mode| std::fs::set_permissions(day(&kept[0]), std::fs::Permissions::from_mode(mode)).unwrap();
+            may(0);
+            // Root may read anything.
+            if File::open(day(&kept[0])).is_err() {
+                assert!(one.answer("market-save", &snap(50, json!([item("b", 10.)]))).unwrap().is_err());
+                may(0o600);
+                assert_eq!(std::fs::read(day(&kept[0])).unwrap(), before);
+            }
+        }
+        let _ = std::fs::remove_dir_all(base);
     }
 
     #[test]

@@ -63,7 +63,8 @@ pub(super) struct Rares {
 
 impl Rares {
     fn new(p: PageCx, cx: &mut Context<Self>) -> Rares {
-        cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
+        cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
         let mut out = Rares {
             p, key: None, ranks: None, width: Rc::new(Cell::new(0.)), bases: Arc::default(), pile: vec![], now: Now::default(), panel: Panel::Score, open: false, side: Side::Weights, source: Source::Set, seed: 11,
             pasted: vec![], note: "".into(), drops: vec![], order: vec![], decided: None, over: 0, pinned: None, focus: cx.focus_handle(),
@@ -71,6 +72,7 @@ impl Rares {
         out.read(cx);
         out
     }
+    fn heard(&mut self, cx: &mut Context<Self>) { if self.p.nav.read(cx).on_gear(crate::nav::Gear::Rares) { self.read(cx) } }
     fn read(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         let f = self.p.filter.read(cx);

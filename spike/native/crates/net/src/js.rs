@@ -86,6 +86,17 @@ pub fn num(x: f64) -> String {
     format!("{x}")
 }
 
+/// `JSON.stringify(value)`.
+pub fn json(v: &serde_json::Value) -> String {
+    use serde_json::Value::*;
+    match v {
+        Number(n) => n.as_f64().map_or_else(|| n.to_string(), num),
+        Array(a) => format!("[{}]", a.iter().map(json).collect::<Vec<_>>().join(",")),
+        Object(o) => format!("{{{}}}", o.iter().map(|(k, v)| format!("{}:{}", serde_json::Value::from(k.as_str()), json(v))).collect::<Vec<_>>().join(",")),
+        _ => v.to_string(),
+    }
+}
+
 /// `String(value)` for a value from JSON, as a template string shows it.
 pub fn text(v: &serde_json::Value) -> String {
     use serde_json::Value::*;

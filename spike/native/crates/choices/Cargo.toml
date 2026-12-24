@@ -10,4 +10,5 @@ woke-net = { path = "../net" }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+woke-core = { path = "../core" }
 flate2 = "1"

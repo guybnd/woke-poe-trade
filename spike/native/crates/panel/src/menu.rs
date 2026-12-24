@@ -121,7 +121,7 @@ impl Panel {
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),
-            ("chart" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
+            ("chart" | "my-checks" | "exchange" | "unit" | "online", _) => self.price_step(what, cx),
             ("map", _) => self.map_step(text, window, cx),
             ("search", _) => self.search(false, false, cx),
             ("item-menu", _) => self.open_item_menu(text.parse().unwrap_or(0), gpui::point(px(150.), px(300.)), cx),
@@ -130,7 +130,13 @@ impl Panel {
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
             ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
+            ("pick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
+            ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
+            ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),
+            ("scope", _) => self.swap_scope(cx),
+            ("unid-chip", _) => { if let Some(u) = &mut self.preset_mut().filters.unidentified { u.disabled = !u.disabled } self.changed(cx); self.unid_clicked(cx) }
+            ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
             ("details", _) => { self.details = !self.details; cx.notify() }

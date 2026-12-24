@@ -359,6 +359,61 @@ fn use_mageblood(item: &ParsedItem, preset: &mut FilterPreset) {
     preset.stats.retain(|s| !matches!(s, FilterOrGroup::Row(r) if r.stat_ref == LEGACY_REF));
 }
 
+/// By the trade site's option number: each legacy and what it grants (the
+/// game's own keyword text, shortened).
+pub static LEGACIES: [(u32, &str, &str); 14] = [
+    (1, "Amethyst", "+45% to Chaos Resistance"),
+    (2, "Basalt", "150% increased Armour"),
+    (3, "Bismuth", "+45% to all Elemental Resistances"),
+    (4, "Diamond", "75% increased Critical Hit Chance"),
+    (5, "Gold", "45% increased Rarity of Items found"),
+    (6, "Granite", "+2000 to Armour"),
+    (7, "Jade", "+2000 to Evasion Rating"),
+    (8, "Quicksilver", "30% increased Movement Speed"),
+    (9, "Ruby", "+60% to Fire Resistance, +5% to Maximum"),
+    (10, "Sapphire", "+60% to Cold Resistance, +5% to Maximum"),
+    (11, "Silver", "30% increased Skill Speed"),
+    (12, "Stibnite", "150% increased Evasion Rating"),
+    (13, "Sulphur", "60% increased Damage, Consecrated Ground while stationary"),
+    (14, "Topaz", "+60% to Lightning Resistance, +5% to Maximum"),
+];
+
+impl MagebloodFilter {
+    /// More ticks leave less room: the number shown never asks for more than fits.
+    pub fn shown_extra(&self) -> u32 { self.extra.min(max_extra(self)) }
+    /// No ticks search copies of any legacy, so the switch shows that.
+    pub fn is_any(&self) -> bool { !self.copies_of_picks || self.picks.is_empty() }
+    pub fn is_full(&self) -> bool { self.picks.len() as u32 >= LEGACY_SLOTS }
+    pub fn toggle(&mut self, id: u32) {
+        match self.picks.iter().position(|p| *p == id) {
+            Some(i) => { self.picks.remove(i); }
+            None if self.is_full() => {}
+            None => { self.picks.push(id); self.picks.sort_unstable() }
+        }
+        self.disabled = false;
+    }
+    pub fn set_extra(&mut self, n: u32) {
+        self.extra = n.min(max_extra(self));
+        self.disabled = false;
+    }
+    pub fn toggle_any(&mut self) {
+        self.copies_of_picks = self.is_any();
+        self.disabled = false;
+    }
+    /// The search in words.
+    pub fn words(&self) -> String {
+        let names: Vec<&str> = LEGACIES.iter().filter(|l| self.picks.contains(&l.0)).map(|l| l.1).collect();
+        let (names, n) = (names.join(", "), self.shown_extra());
+        let copies = format!("{n} extra {}", if n == 1 { "copy" } else { "copies" });
+        match (names.is_empty(), n) {
+            (true, 0) => "Any legacies: tick the ones you want".into(),
+            (true, _) => format!("Any legacies with {copies}"),
+            (false, 0) => names,
+            (false, _) => format!("{names} + {copies} {}", if self.is_any() { "of any legacy" } else { "of them" }),
+        }
+    }
+}
+
 /// The most extra copies the ticks leave room for.
 pub fn max_extra(filter: &MagebloodFilter) -> u32 {
     LEGACY_SLOTS.saturating_sub((filter.picks.len() as u32).max(1))

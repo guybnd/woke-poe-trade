@@ -10,5 +10,5 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export default {
   ...base,
   root: path.resolve(here, '../../../../renderer'),
-  test: { ...base.test, dir: here, include: ['**/choices.golden.ts'], globals: true, testTimeout: 600_000, hookTimeout: 300_000 }
+  test: { ...base.test, dir: here, include: ['**/*.golden.ts'], globals: true, testTimeout: 600_000, hookTimeout: 300_000 }
 }

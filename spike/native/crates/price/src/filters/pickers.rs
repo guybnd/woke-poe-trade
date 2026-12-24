@@ -9,24 +9,24 @@ use woke_core::data::Stat;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::modifiers::{ModifierMechanic, ModifierType};
 
-const SPLIT_REFS: [&str; 9] = [
+pub(super) const SPLIT_REFS: [&str; 9] = [
     "+# to Strength", "+# to Dexterity", "+# to Intelligence", "+# to maximum Life", "+# to maximum Mana",
     "+# to maximum Energy Shield", "+# to Accuracy Rating", "+# to Armour", "+# to Evasion Rating",
 ];
-const PRISM_REF: &str = "# to Level of all # Skills";
+pub(super) const PRISM_REF: &str = "# to Level of all # Skills";
 
 /// The text between two parts of the line, when there is some.
-fn between<'t>(text: &'t str, start: &str, end: &str) -> Option<&'t str> {
+pub(super) fn between<'t>(text: &'t str, start: &str, end: &str) -> Option<&'t str> {
     text.strip_prefix(start)?.strip_suffix(end).filter(|t| !t.is_empty())
 }
-fn is_ring(ref_: &str) -> bool {
+pub(super) fn is_ring(ref_: &str) -> bool {
     between(ref_, "Only affects Passives in ", " Ring").is_some()
 }
-fn is_keystone(ref_: &str) -> bool {
+pub(super) fn is_keystone(ref_: &str) -> bool {
     let rest = ["Passives in Radius of ", "Passive Skills in Radius of "].iter().find_map(|p| ref_.strip_prefix(p));
     rest.and_then(|r| r.find(" can be Allocated\nwithout being connected to your tree")).is_some_and(|at| at > 0)
 }
-fn is_affinity(ref_: &str) -> bool {
+pub(super) fn is_affinity(ref_: &str) -> bool {
     ["Lesser", "Moderate", "Greater"].iter().any(|t| between(ref_, &format!("Grants {t} "), " Affinity").is_some())
 }
 fn is_forbidden(ref_: &str) -> bool {
@@ -34,7 +34,7 @@ fn is_forbidden(ref_: &str) -> bool {
         between(ref_, "Allocates ", &format!(" if you have the matching modifier on Forbidden {n}")).is_some()
     })
 }
-fn is_start(ref_: &str) -> bool {
+pub(super) fn is_start(ref_: &str) -> bool {
     between(ref_, "Can Allocate Passive Skills from the ", "'s starting point").is_some()
 }
 
@@ -103,15 +103,20 @@ pub fn picker_of(item: &ParsedItem, poe2: bool) -> Option<PickerKind> {
     Some(kind)
 }
 
-/// A stat line's trade filter, with the option its line names.
-fn stat_key(kind: PickerKind, stat: &Stat, option: Option<f64>) -> Option<String> {
+/// The id a stat is searched by.
+pub(super) fn stat_id(kind: PickerKind, stat: &Stat) -> Option<&str> {
     let ids = ["explicit", "enchant", "imbued", "pseudo", "implicit", "skill"];
     let id = ids.iter().find_map(|k| stat.trade.ids.get(k)?.first())?;
     // PoE 2 lists a Megalomaniac's notables as enchants, not explicits.
-    let id = match id.as_str() {
+    Some(match id.as_str() {
         "explicit.stat_2954116742" if kind == PickerKind::Megalo => "enchant.stat_2954116742",
         id => id,
-    };
+    })
+}
+
+/// A stat line's trade filter, with the option its line names.
+pub(super) fn stat_key(kind: PickerKind, stat: &Stat, option: Option<f64>) -> Option<String> {
+    let id = stat_id(kind, stat)?;
     Some(match option.filter(|_| stat.trade.option == Some(true)) {
         Some(option) => format!("{id}#{option}"),
         None => id.to_owned(),

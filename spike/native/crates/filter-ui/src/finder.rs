@@ -128,7 +128,12 @@ impl Finder {
             let f = self.p.filter.read(cx);
             let Some(t) = f.tables() else { return };
             if self.list.is_empty() { self.list = Arc::new(find::catalog(t)) }
-            find::copied(&text, &self.list, t, &self.classes.1, f.area_level())
+            // Its own lines and mods, as the Alt + F card reads them; the box needs its title and base.
+            find::copied(&text, &self.list, t, &self.classes.1, f.area_level()).map(|(title, base, plain)| {
+                let parsed = f.data.as_deref().and_then(|d| woke_core::parse(d, &text).ok());
+                let own = f.ctx().map(|c| crate::item_facts::item_facts(&c, &text, parsed.as_ref())).filter(|x| x.base_type.is_some());
+                (title, base, own.map_or(plain, |x| Facts { area_level: x.area_level.or(Some(f.area_level())), ..x }))
+            })
         };
         let Some(got) = got else { return };
         cx.stop_propagation();

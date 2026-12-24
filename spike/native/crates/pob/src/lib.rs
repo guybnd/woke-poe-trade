@@ -7,9 +7,9 @@
 //! See README.md for the ops by window.
 mod disk;
 mod folder;
-mod item;
+pub mod item;
 pub mod launch;
-mod parse;
+pub mod parse;
 mod share;
 mod text;
 mod timeless;
@@ -63,6 +63,13 @@ impl Pob {
         };
         *own = Some((Instant::now(), dir.clone()));
         dir
+    }
+
+    /// A build's file as it is, for who reads it here. `dir`: the player's own folder, "" for PoB's.
+    pub fn xml(&self, dir: &str, rel: &str) -> Result<String, String> {
+        let root = disk::resolve(&Some(text::trim(dir)).filter(|d| !d.is_empty()).map_or_else(|| self.own_dir(false), PathBuf::from), "");
+        let full = folder::build(&root, Some(rel))?;
+        disk::text(&full).map_err(|e| disk::said(&e, "open", &full))
     }
 
     /// None: not one of these.

@@ -92,9 +92,11 @@ pub type Sample = Rc<dyn Fn(&str, &mut Window, &mut App)>;
 const TOUR: &str = "hint-loot-filter-tour";
 const HELP: &str = "hint-loot-filter-help";
 const FLASH: Duration = Duration::from_millis(2100);
+/// The first opening reads the whole filter.
+const WAIT: Duration = Duration::from_secs(15);
 
 struct Run { at: Option<usize>, passed: Vec<usize>, replay: bool, more: bool }
-pub struct Tour { p: PageCx, run: Option<Run>, help: bool, flash: Option<(&'static str, Instant)>, pub sample: Option<Sample>, looking: bool }
+pub struct Tour { p: PageCx, run: Option<Run>, help: bool, /** What to flash, asked for when, and since when it's seen. */ flash: Option<(&'static str, Instant, Option<Instant>)>, pub sample: Option<Sample>, looking: bool }
 impl Tour {
     pub fn new(p: PageCx) -> Tour { Tour { p, run: Some(Run { at: None, passed: vec![], replay: false, more: true }), help: false, flash: None, sample: None, looking: false } }
     fn new_to(&self, hint: &str, cx: &App) -> bool { let f = self.p.filter.read(cx); f.ready() && f.is_open(hint) }
@@ -128,9 +130,14 @@ impl Tour {
             Show::At(tab, at) => {
                 self.p.nav.update(cx, |n, cx| if tab == Tab::Loot && !matches!(n.loot, Loot::Priced(_)) { n.pick(Loot::Priced(Kind::Currency), cx) } else { n.pick_tab(tab, cx) });
                 if tile.open { self.p.filter.update(cx, |f, cx| if !f.is_open("all-loot") { f.fold("all-loot", cx) }) }
-                self.flash = Some((at, Instant::now()));
+                self.flash = Some((at, Instant::now(), None));
             }
         }
+        cx.notify();
+    }
+    /// What's new brought you here: its spot, with no card of ours over it.
+    pub fn point_at(&mut self, mark: &'static str, cx: &mut Context<Self>) {
+        (self.help, self.run, self.flash) = (false, None, Some((mark, Instant::now(), None)));
         cx.notify();
     }
     /// Draws again while something here follows the window.
@@ -180,11 +187,18 @@ impl Tour {
     }
     /// Show me's gold frame, three slow blinks.
     fn flashing(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (name, since) = self.flash?;
+        let (name, asked, seen) = self.flash?;
+        self.look(40, cx);
+        let (win, b) = (spot("window", cx), spot(name, cx));
+        // Its page may still load; given up when it never comes.
+        let (Some(win), Some(b)) = (win, b) else {
+            if asked.elapsed() > WAIT || seen.is_some_and(|t| t.elapsed() > FLASH) { self.flash = None }
+            return None;
+        };
+        let since = seen.unwrap_or_else(Instant::now);
+        self.flash = Some((name, asked, Some(since)));
         let gone = since.elapsed();
         if gone > FLASH { self.flash = None; return None }
-        self.look(40, cx);
-        let (win, b) = (spot("window", cx)?, spot(name, cx)?);
         let fade = 1. - (gone.as_secs_f32() / 0.7).fract();
         Some(div().absolute().left(b.origin.x - win.origin.x - px(4.)).top(b.origin.y - win.origin.y - px(4.)).w(b.size.width + px(8.)).h(b.size.height + px(8.)).border_2().border_color(ca(0xc8a565, fade)).into_any_element())
     }
@@ -215,7 +229,7 @@ impl Tour {
     /// The "?" of the title bar.
     pub fn button(&self, cx: &mut Context<Self>) -> AnyElement {
         let lit = self.lit(cx);
-        div().id("how").flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().num(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
+        div().id("how").relative().child(mark("help")).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).border_1().num(SM).cursor_pointer().child("?").tooltip(tip("How the filter works"))
             .border_color(if lit || self.help { ACCENT } else { LINE_STRONG }).text_color(if lit || self.help { ACCENT } else { DIM }).hover(|s| s.text_color(FG))
             .when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT_SOFT, false)])).on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))).into_any_element()
     }

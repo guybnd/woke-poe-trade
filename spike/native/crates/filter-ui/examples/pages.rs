@@ -81,9 +81,9 @@ const CURRENCY: Loot = Loot::Priced(Kind::Currency);
 const ONE: &[Shot] = &[
     ("currency", &[Go(Tab::Loot, CURRENCY)]),
     ("state-menu", &[Click(60., 142.), Click(700., 338.)]),
-    ("look-panel", &[Click(700., 338.), Click(334., 338.), Hover(5., 400.)]),
-    ("steps-panel", &[Click(356., 338.), Hover(5., 400.)]),
-    ("step", &[Click(356., 338.), Click(480., 215.)]),
+    ("look-panel", &[Key("escape"), Hover(300., 342.), Click(389., 342.), Hover(5., 400.)]),
+    ("steps-panel", &[Hover(300., 342.), Click(410., 342.), Hover(5., 400.)]),
+    ("step", &[Hover(300., 342.), Click(410., 342.), Click(280., 338.), Click(480., 215.)]),
     ("drag", &[Click(480., 215.), Drag((525., 236.), (570., 236.))]),
     ("tooltip", &[Hover(290., 389.)]),
     ("card", &[Click(290., 389.), Hover(5., 400.)]),
@@ -92,7 +92,8 @@ const ONE: &[Shot] = &[
     ("all-loot", &[Click(341., 445.), Click(280., 338.), Click(60., 142.), Hover(5., 400.)]),
     ("profiles", &[Click(60., 142.), Click(906., 20.)]),
     ("unsaved", &[Click(906., 20.), Click(347., 132.)]),
-    ("offline", &[Click(838., 742.)]),
+    ("maps-auto", &[Click(734., 146.)]),
+    ("offline", &[Key("escape"), Click(838., 742.)]),
     ("search", &[Click(838., 742.), Find("essence of h")]),
     ("found", &[Go(Tab::Loot, CURRENCY), Type("grace")]),
     ("found-none", &[Type("zzzz")]),
@@ -108,7 +109,8 @@ const RULES: &[Shot] = &[
     ("always", &[Key("escape"), Click(5., 400.), Set(some_edits), Go(Tab::Loot, Loot::AlwaysOn)]),
     ("always-menu", &[Right(400., 200.)]),
     ("style", &[Click(5., 400.), Go(Tab::Style, Loot::AlwaysOn)]),
-    ("style-moved", &[Set(some_look)]),
+    ("preview-plain", &[Go(Tab::Preview, Loot::AlwaysOn)]),
+    ("style-moved", &[Go(Tab::Style, Loot::AlwaysOn), Set(some_look)]),
     ("legend", &[Go(Tab::Legend, Loot::AlwaysOn)]),
     ("legend-uniques", &[Click(148., 132.)]),
     ("legend-rares", &[Click(695., 132.)]),
@@ -129,6 +131,11 @@ const OVER: &[Shot] = &[
         s.start(true, w, cx);
         s.paste(&friends_code(), cx);
     }))]),
+    // What's new's Show me: the page, and the gold frame on its spot.
+    ("show-extra", &[Ui(|e, _, cx| { e.back_out(cx); e.show_me("base-extra", cx) })]),
+    ("show-section", &[Ui(|e, _, cx| e.show_me("jewels-no-price", cx))]),
+    ("show-item", &[Ui(|e, _, cx| e.show_me("loot-pin", cx))]),
+    ("show-footer", &[Ui(|e, _, cx| e.show_me("noapp-copy", cx))]),
 ];
 /// Your own ranks and extra scores, a base in Never, a step by hand.
 fn some_ranks(c: &mut Config) {
@@ -298,6 +305,8 @@ fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
     cx.allow_parking();
+    // Pictures of what has landed, not of what falls.
+    cx.update(|cx| cx.set_reduce_motion(true));
     cx.update(|cx| go(cx, |_| DONE.store(true, std::sync::atomic::Ordering::Relaxed)));
     while !DONE.load(std::sync::atomic::Ordering::Relaxed) {
         cx.run_until_parked();
@@ -316,7 +325,18 @@ fn main() {
     let assets = PathBuf::from(std::env::var_os("WOKE_NATIVE_ASSETS").expect("WOKE_NATIVE_ASSETS"));
     let kept = std::env::temp_dir().join(format!("woke-loot-pages-{}", std::process::id()));
     let icons = public.join("../../testing/fixtures/icons");
-    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    // Pictures the fixtures lack: WOKE_NATIVE_ICONS holds more, and lists those it lacks too.
+    let more = std::env::var_os("WOKE_NATIVE_ICONS").map(PathBuf::from);
+    woke_ui::art::set_fetch(move |url| {
+        let at = url.split_once("poecdn.com/")?.1;
+        if let Ok(b) = std::fs::read(icons.join(at)) { return Some(b) }
+        let more = more.as_ref()?;
+        std::fs::read(more.join(at)).ok().or_else(|| {
+            let mut list = std::fs::OpenOptions::new().create(true).append(true).open(more.join("missing.txt")).ok()?;
+            let _ = std::io::Write::write_all(&mut list, format!("{url}\n").as_bytes());
+            None
+        })
+    });
     woke_panel::item_tip::set_data_root(public.clone());
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
@@ -334,10 +354,10 @@ fn main() {
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
-                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
+                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None, build: None };
                 let public = public.clone();
                 let there = kept.join(format!("game-{tag}"));
-                let (disk, reload): (_, Option<Reload>) = if in_game { (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };
+                let (disk, reload): (_, Option<Reload>) = if in_game { let _ = std::fs::create_dir_all(there.join("filters")); (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };
                 let read = data.clone();
                 let (editor, card) = win.update(cx, |_, w, cx| {
                     w.resize(full);

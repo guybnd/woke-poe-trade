@@ -33,8 +33,9 @@ fn main() {
     let mut read = vec![];
     brotli_decompressor::Decompressor::new(std::fs::File::open(repo("spike/native/goldens/screen/today.json.br")).unwrap(), 1 << 16).read_to_end(&mut read).unwrap();
     let read: Value = serde_json::from_slice(&read).unwrap();
-    let scene = move |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
-    let had: Value = serde_json::from_slice(&std::fs::read(today.join("essence.json")).unwrap()).unwrap();
+    let scene = |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
+    let page = |name: &str| std::fs::read(today.join(name)).ok().map(|b| serde_json::from_slice::<Value>(&b).unwrap());
+    let had = page("essence.json").unwrap_or_else(|| json!({ "prices": null, "shots": [] }));
     let saved = Value::Array(vec![had["prices"].clone()]).to_string();
     let icons: HashMap<String, String> = std::fs::read_to_string(repo("renderer/public/data/en/items.ndjson")).unwrap().lines()
         .filter_map(|l| { let v: Value = serde_json::from_str(l).ok()?; Some((v["refName"].as_str()?.into(), v["icon"].as_str()?.into())) }).collect();
@@ -43,22 +44,58 @@ fn main() {
     let sources = move || Sources {
         ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }),
+        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
     };
-    let shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
+    let mut shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
         let (img, w, h) = screen(&name);
         let feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> = if kind == "card" {
             let lines = scene(&name)["is"]["lines"].clone();
             let at = json!({ "x": shot["cursor"]["x"].as_f64().unwrap_or(0.) / w as f64, "y": shot["cursor"]["y"].as_f64().unwrap_or(0.) / h as f64 });
-            Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "lines": lines, "at": at } })] { o.heard(&json!({ "topic": "essence-scan", "data": data }), cx) })
+            Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "lines": lines, "at": at } })] { o.heard(&json!({ "topic": "essence-scan", "data": data }), cx); })
         } else {
             let answer = json!({ "labels": scene(&format!("{name} (all labels)"))["is"] });
             Box::new(move |o, cx| o.labels(&answer, cx))
         };
         Shot { file: format!("{name}-{kind}.png"), img, size: size(px(w as f32), px(h as f32)), feed }
     }).collect();
-    draw(&assets, &out, sources, shots);
+    // What the page tells the native app to draw: a tree, and a big hit.
+    let trees = page("trees.json").unwrap_or_else(|| json!({}));
+    let hit = json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "art": null, "chaos": 900, "deck": 2, "result": 894.5, "chaosText": "5 div", "resultText": "+5 div", "sample": true } });
+    let told = trees.as_object().unwrap().iter().map(|(name, what)| (name.clone(), name.clone(), what.clone())).chain([("popup".into(), "area-mods-real-1".into(), hit)]);
+    shots.extend(told.filter(|(file, ..)| file.contains(&only)).map(|(file, name, what)| {
+        let (img, w, h) = screen(&name);
+        Shot { file: format!("{file}.png"), img, size: size(px(w as f32), px(h as f32)), feed: Box::new(move |o, cx| o.told(&what, cx)) }
+    }));
+    if !shots.is_empty() { draw(&assets, &out, sources, shots) }
+    // Expedition: the same screens, with the player's list and weights of each run.
+    let feed = |t: &str| serde_json::from_slice::<Value>(&std::fs::read(repo("testing/fixtures/poe2-ninja").join(format!("{t}.json"))).unwrap()).unwrap();
+    let blocks: Vec<String> = ["Currency", "Runes"].iter().map(|t| woke_net::prices::poe2::dense_block(t, &woke_net::prices::poe2::exchange_rows(t, &feed(t)).unwrap(), |_| vec![], false)).collect();
+    let text = format!("{{\"currencyOverviews\":[{}],\"itemOverviews\":[]}}", blocks.join(","));
+    let book = Arc::new(woke_net::prices::book::PriceBook::read(text, "Dawn of the Hunt", true, 1.).unwrap());
+    for set in ["plain", "carried"] {
+        let Ok(had) = std::fs::read(today.join(format!("expedition-{set}.json"))) else { continue };
+        let had: Value = serde_json::from_slice(&had).unwrap();
+        let mut value = Book::of(Game::Poe2).default.clone();
+        let mut w = json!({ "wmId": 99, "wmType": "woke-runeshape-scan", "weights": {}, "carried": [], "glyphs": [], "showPrices": true, "showRumours": true });
+        for (k, v) in had[0]["set"].as_object().unwrap() { w[k] = v.clone() }
+        value["widgets"].as_array_mut().unwrap().push(w);
+        let book = book.clone();
+        let from = move || { let book = book.clone(); Sources {
+            ask: Arc::new(|_, _| None), settings: Rc::new(RefCell::new(Settings::new(Game::Poe2, value.clone()))),
+            book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: Arc::default(),
+            file: Arc::new(|f| std::fs::read_to_string(repo("renderer/public/data").join(f)).ok()),
+        } };
+        let shots: Vec<Shot> = had.as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
+            let file = shot["file"].as_str().unwrap();
+            let (img, w, h) = screen(file);
+            let at = if file.contains("island") { format!("{file} 684,961").replace("-1440p", "") } else { file.to_owned() };
+            let data = scene(&at)["is"]["data"].clone();
+            assert!(!data.is_null(), "{at}");
+            Shot { file: format!("{}.png", shot["name"].as_str().unwrap()), img, size: size(px(w as f32), px(h as f32)), feed: Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "data": data } })] { o.heard(&json!({ "topic": "runeshape-scan", "data": data }), cx); }) }
+        }).collect();
+        if !shots.is_empty() { draw(&assets, &out, from, shots) }
+    }
 }
 
 struct Shot { file: String, img: Arc<RenderImage>, size: Size<Pixels>, feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> }
@@ -79,7 +116,8 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
         cx.allow_parking();
         cx.update(|cx| woke_ui::init(assets, cx));
         let from = sources();
-        let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|_| Over::new(from)); cx.new(|_| Stage { game: None, over }) }).unwrap();
+        let marks = from.marks.clone();
+        let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|cx| Over::new(from, cx)); cx.new(|_| Stage { game: None, over }) }).unwrap();
         cx.simulate_window_scale_factor_change(win.into(), std::env::var("WOKE_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.));
         cx.update_window(win.into(), |view, _, cx| view.downcast::<Stage>().unwrap().update(cx, |s, cx| shot.show(s, cx))).unwrap();
         for _ in 0..4 {
@@ -88,6 +126,8 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
         }
         let img = cx.capture_screenshot(win.into()).unwrap();
         img.save(out.join(&shot.file)).unwrap();
+        let places: Vec<[i32; 4]> = marks.places().iter().map(|r| [r.x, r.y, r.w, r.h]).collect();
+        std::fs::write(out.join(&shot.file).with_extension("json"), json!(places).to_string()).unwrap();
         println!("{} {}x{}", shot.file, img.width(), img.height());
     }
 }
@@ -96,7 +136,7 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
     let (assets, out) = (assets.to_owned(), out.to_owned());
     gpui_platform::application().run(move |cx| {
         woke_ui::init(&assets, cx);
-        let over = cx.new(|_| Over::new(sources()));
+        let over = cx.new(|cx| Over::new(sources(), cx));
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1920.), px(1080.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()

@@ -2,6 +2,7 @@
 //! instead of a trade search, and where their parts sit.
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
 use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
+use super::saved_day::SavedPrices;
 use super::rate_chip::{RateChip, RateEvent};
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Entity, Pixels, Point, Subscription, anchored, deferred, div, prelude::*, px};
@@ -57,6 +58,11 @@ impl Panel {
         self.set_prices(sources, cx);
         self
     }
+    /// The prices this app saved itself, for the chart's 24h view. Call it before `with_prices`.
+    pub fn with_saved(mut self, saved: SavedPrices) -> Panel {
+        self.saved = Some(saved);
+        self
+    }
     fn set_prices(&mut self, sources: Sources, cx: &mut Context<Self>) {
         let Some(market) = self.market.clone() else { return };
         let kept = sources.clone();
@@ -71,6 +77,7 @@ impl Panel {
         let need = self.stack_wanted();
         let tagged = self.has_tag();
         let mark = cx.new(|cx| NinjaMark::new(about.clone(), sources.history, Kept::default(), cx));
+        mark.read(cx).chart().update(cx, |c, cx| c.set_saved(self.saved.clone(), cx));
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
@@ -94,6 +101,7 @@ impl Panel {
     /// The parts again, for another item in this window.
     pub(crate) fn renew_prices(&mut self, cx: &mut Context<Self>) {
         if let Some(p) = self.parts.take() { self.set_prices(p.sources, cx) }
+        self.forget_listed();
     }
     /// The window got wider or narrower.
     pub fn width_changed(&mut self, cx: &mut Context<Self>) {
@@ -119,6 +127,7 @@ impl Panel {
         match (step, &mut self.parts) {
             ("exchange", _) => self.open_bulk(map, cx),
             ("chart", Some(p)) => p.mark.update(cx, |m, cx| m.toggle(cx)),
+            ("my-checks", Some(p)) => p.mark.update(cx, |m, cx| { m.toggle(cx); m.chart().update(cx, |c, cx| c.pick(woke_net::prices::history::ChartRange::Mine, cx)) }),
             ("online", _) => self.open_online(gpui::point(px(40.), px(300.)), false, cx),
             ("unit", Some(p)) => p.unit_menu = Some(gpui::point(px(40.), px(36.))),
             _ => {}
@@ -207,13 +216,17 @@ impl Panel {
         let Some(p) = &mut self.parts else { return };
         p.exchange = exchange;
         if p.bulk.as_ref().is_some_and(|(t, _)| t.read(cx).league() != league) { p.bulk = None }
-        if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
+        let who = self.who(true);
+        let Some(p) = &mut self.parts else { return };
+        if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| { t.who = who; t.set_ask(ask, cx) }); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
         let (builtin, by_account) = (self.web.builtin, self.seller == woke_choices::Seller::Account);
-        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t });
+        let save = self.bulk_save(cx);
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t.save = save; t.who = who; t });
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
+            BulkEvent::OnlineHover(on, at) => this.hover_who(*on, true, *at, cx),
             BulkEvent::Back => this.search(false, false, cx),
             BulkEvent::Browse(url) => this.open_link(url, cx),
         });
@@ -236,6 +249,9 @@ impl Panel {
         p.verdict.update(cx, |v, cx| v.set_need(need, cx));
     }
     /// The listings' own price, for the mark's comparison.
+    pub(crate) fn set_mine(&self, mine: Vec<woke_net::prices::history::Point>, cx: &mut Context<Self>) {
+        if let Some(p) = &self.parts { p.mark.read(cx).chart().update(cx, |c, cx| c.set_mine(mine, cx)) }
+    }
     pub(crate) fn tell_mark(&self, fair: Option<f64>, cx: &mut Context<Self>) {
         let Some(p) = &self.parts else { return };
         let f = self.preset();
@@ -273,6 +289,9 @@ impl Panel {
     pub(crate) fn mark(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.mark.clone().into_any_element())
     }
+    #[cfg(test)]
+    pub(crate) fn chart_view<'a>(&self, cx: &'a gpui::App) -> Option<&'a super::chart::Chart> { Some(self.parts.as_ref()?.mark.read(cx).chart().read(cx)) }
+    pub(crate) fn bulk_table(&self) -> Option<gpui::Entity<BulkTable>> { Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone()) }
     pub(crate) fn bulk(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone().into_any_element())
     }
@@ -308,6 +327,7 @@ impl Panel {
     }
     pub fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.kit.set_unit(unit);
+        cx.emit(super::PanelEvent::Unit(unit));
         self.unid_rows();
         let Some(p) = &mut self.parts else { return };
         p.about.unit = unit;

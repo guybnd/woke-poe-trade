@@ -50,6 +50,15 @@ fn said(info: &std::panic::PanicHookInfo) -> String {
     p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default()
 }
 
+/// Held until the overlay is there. A fault before that ends the app: it would
+/// run on with nothing to see, and a new version like that would count as good.
+/// The one that watches starts it again, or goes back a version.
+pub struct Starting;
+impl Drop for Starting {
+    // The report is written: the hook has run.
+    fn drop(&mut self) { if std::thread::panicking() { std::process::exit(101) } }
+}
+
 /// The watched app's own flag, and the one that says how its last process ended.
 const WATCHED: &str = "--watched";
 const AFTER_CRASH: &str = "--after-crash";

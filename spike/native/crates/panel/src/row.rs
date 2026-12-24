@@ -1,6 +1,7 @@
 //! One mod: a tooltip line, and once ticked a framed row with its min and max.
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
+use super::by_name::name_tip;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
 use woke_core::parser::mods::Eldritch;
@@ -75,6 +76,11 @@ fn eldritch(m: &kind::EldritchMark) -> AnyElement {
 }
 
 impl Panel {
+    /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
+    fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
+        let gem = f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone());
+        match gem { Some(gem) => d.tooltip(name_tip(&self.data, gem)), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+    }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);
         let shown = text::row_text(f);
@@ -83,8 +89,8 @@ impl Panel {
     }
 
     /// The tier at the row's left; a total without one says how many mods it adds up.
-    fn tier_mark(f: &StatFilter) -> AnyElement {
-        let d = div().flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
+    fn tier_mark(&self, f: &StatFilter) -> AnyElement {
+        let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let top = kind::is_top_tier(&t);
         if let Some(m) = kind::eldritch_mark(f) { return d.child(eldritch(&m)).into_any_element() }
@@ -147,8 +153,8 @@ impl Panel {
         row.relative().flex().justify_center().items_center().gap(px(6.)).mx(px(6.)).py(px(3.)).px(px(67.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
-            .child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().child(Self::tier_mark(f)))
-            .child(div().flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
+            .child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().child(self.tier_mark(f)))
+            .child(self.words_on_hover(div().id(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
                 .children(Self::lead(&look)).children(gem_icon(f))
                 .when(f.not, |d| d.child(not_tag()))
                 .child(div().min_w_0().child(self.mod_text(f)))
@@ -180,9 +186,9 @@ impl Panel {
         row.mx(px(6.)).my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(FRAME).rounded(px(2.))
             .bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
             .child(div().flex().items_start()
-                .child(div().flex_1().flex().pt(px(3.)).child(Self::tier_mark(f)))
+                .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f)))
                 .child(div().id("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
-                    .text_color(kind_colour(look.kind)).cursor_pointer().tooltip(tip(look.label.clone()))
+                    .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(look.label.clone().into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
                     .children(Self::lead(&look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))

@@ -32,7 +32,7 @@ fn prices(public: &Path, poe2: bool) -> Snapshot {
 /// Kept in a folder of this run: never the game's.
 fn filter(ask: &Ask, cx: &mut App) -> Entity<Filter> {
     let game = if ask.poe2 { Game::Poe2 } else { Game::Poe1 };
-    let market = Market { prices: Some(Arc::new(prices(&ask.public, ask.poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
+    let market = Market { prices: Some(Arc::new(prices(&ask.public, ask.poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, ..Default::default() };
     Filter::open(ask.public.clone(), Disk::new(&ask.kept, game), game, Some(ask.data()), market, cx)
 }
 pub fn editor(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {

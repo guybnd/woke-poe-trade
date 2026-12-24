@@ -62,8 +62,6 @@ impl Overlay {
                 if what["do"] == "press" || what["do"] == "blur" { self.say(format!("dock: {} {} {}", what["id"].as_str().unwrap_or_default(), what["do"].as_str().unwrap_or_default(), what["key"].as_str().unwrap_or_default())) }
                 self.tools.read(cx).to_dock(what)
             }
-            // Not a window of the page's.
-            PlayEvent::ShowNews(id) if self.play.icons.read(cx).news_kind(id) == Some("woke-loot-filter") => self.show_filter_news(id, window, cx),
             // The page knows each line's own place.
             PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),

@@ -16,7 +16,8 @@ pub struct Verdict { pub mark: Mark, pub title: SharedString, /// It has a rule 
 pub struct GoToRule;
 
 #[derive(Default)]
-pub struct FilterChip { verdict: Option<Verdict>, open: bool }
+pub struct FilterChip { verdict: Option<Verdict>, open: bool, /// Open as the mouse went down: the menu shuts before its chip hears the click.
+    was: bool }
 impl EventEmitter<GoToRule> for FilterChip {}
 impl FilterChip {
     pub fn set(&mut self, v: Option<Verdict>, cx: &mut Context<Self>) { if self.verdict != v { self.verdict = v; self.open = false; cx.notify() } }
@@ -24,7 +25,7 @@ impl FilterChip {
 impl Render for FilterChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(v) = self.verdict.clone() else { return div().into_any_element() };
-        let opens = cx.listener(|this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.open = !this.open; cx.stop_propagation(); cx.notify() });
+        let opens = cx.listener(|this: &mut Self, _: &gpui::ClickEvent, _, cx| { this.open = !std::mem::take(&mut this.was); cx.stop_propagation(); cx.notify() });
         let pill = div().flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded_full().whitespace_nowrap().num(XS);
         let chip = if v.mark == Mark::Small {
             pill.id("filter-chip").border_1().border_color(LINE_STRONG).text_color(WARN).bg(ca(0xe3b341, 0.12)).child(icon('\u{f422}', px(9.))).child("Small label in your filter").tooltip(tip(v.title.clone()))
@@ -34,6 +35,7 @@ impl Render for FilterChip {
             pill.id("filter-chip").text_color(if v.mark == Mark::Dear { DOWN } else { DIM }).when(v.mark == Mark::Dear, |d| d.bg(ca(0xe0675a, 0.12))).child("Filter:").child(div().font_weight(gpui::FontWeight::BOLD).text_color(if shown { UP } else { DOWN }).child(if shown { "✓" } else { "✗" })).tooltip(tip(v.title.clone()))
                 .when(v.rule, |d| d.cursor_pointer().hover(|s| s.text_color(FG).bg(CHIP_ON)).on_click(opens))
         };
+        let chip = chip.capture_any_mouse_down(cx.listener(|this, _, _, _| this.was = this.open));
         // Its menu hangs from the chip's own corner.
         let menu = self.open.then(|| div().absolute().left_0().bottom_0().child(deferred(anchored().offset(point(px(0.), px(2.))).snap_to_window_with_margin(px(8.)).child(
             div().id("filter-menu").occlude().min_w(px(150.)).p(px(4.)).bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).body(MD).text_color(FG).on_mouse_down_out(cx.listener(|this, _, _, cx| { this.open = false; cx.notify() }))

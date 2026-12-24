@@ -49,7 +49,7 @@
       </template>
     </WPanel>
     <Teleport to="body">
-      <div v-if="running && current" :class="$style.layer">
+      <div v-if="!marksNative && running && current" :class="$style.layer">
         <div :class="[$style.card, $style[current.rated.verdict], { [$style.big]: current.bigValue }]" :style="cardStyle">
           <div class="flex items-center gap-2">
             <VerdictTag :verdict="current.rated.verdict" />
@@ -103,7 +103,7 @@ export default { widget: widgetEssenceScanSpec }
 
 <script setup lang="ts">
 import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
-import { MainProcess } from '@/web/background/IPC'
+import { Host, MainProcess } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { usePriceText } from '../shared/price'
@@ -112,6 +112,7 @@ import { formatSigned } from '../ui/format'
 import VerdictTag from './VerdictTag.vue'
 import { scanState } from './scan-state'
 import { hostRequest } from '../shared/host'
+import { drawnNatively } from '../shared/native'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconEl, hideWhilePlaying } from '../dock/dock'
@@ -138,6 +139,8 @@ interface Entry {
   bigValue: boolean
 }
 
+// The native app draws the card over the game itself.
+const marksNative = drawnNatively('scan-marks')
 const running = shallowRef(false)
 const message = shallowRef<string | null>(null)
 // Another scan mode has the screen; this one resumes when it stops.
@@ -200,7 +203,8 @@ async function readOnce () {
     const found = res.labels
       .map(l => ({ at: l.at, rated: rate(l.lines) }))
       .filter((l): l is { at: { x: number, y: number }, rated: PricedMonolith } => l.rated != null)
-    onceLabels.value = found
+    if (marksNative) Host.sendEvent({ name: 'OVERLAY->MAIN::woke-dock', payload: { kind: 'essence-labels', labels: res.labels } })
+    else onceLabels.value = found
     onceStatus.value = found.length
       ? `Found ${found.length} monolith${found.length > 1 ? 's' : ''}, ${found.filter(f => f.rated.verdict === 'corrupt').length} worth corrupting.`
       : 'No essence labels found on screen.'
