@@ -1,0 +1,1 @@
+- PoE 2 patch 1.0.1: the app knows the new items, among them Enriched Crimson and Enriched Bloodstone Amulets, Bat Idol, Bloodbound Essence, Essence of the Sanguar, two support gems and four uniques. Essence tooltips show the current rolls and what each essence does on a Trap. The poe.ninja links of Sanguar Resin, Thread and Oil open the right page again.
