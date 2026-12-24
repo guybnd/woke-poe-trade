@@ -287,6 +287,9 @@ impl Sites {
                 stays
             };
             dress(&c, &v, &self.keys, Ways { id, say: self.say.clone(), goes: Box::new(goes), arrived: Box::new(|_, _, _| ()), ready: Box::new(|| ()), told: Box::new(str::to_string) })?;
+            if let Some(script) = sites::starts_with() {
+                v.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))))?;
+            }
         }
         for ask in later { self.act(id, &c, &v, ask)? }
         Ok(())

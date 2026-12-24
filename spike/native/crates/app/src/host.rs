@@ -243,7 +243,11 @@ impl Host {
             match goes { Goes::Anywhere => open.tabs.say(&words), Goes::ThisPc => open.tabs.say_here(&words), Goes::ScreenOnly => {} }
         });
         crate::performance::watch();
-        if bring_over { today(&setup, &tell) }
+        if bring_over {
+            today(&setup, &tell);
+            if let Some(said) = woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
+        }
+        if let Some(script) = woke_setup::poe_re::script(&paths::kept()) { woke_pages::sites::start_with(script) }
         // Until a game's window is there: the one picked, else the last one played. Setup is for it.
         let poe2 = setup.start(&[]) == woke_setup::Game::Poe2;
         let (prefs, open) = (setup.prefs(), mouths.clone());
