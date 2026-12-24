@@ -43,6 +43,8 @@ const SHORT_LIST: usize = 5;
 const FEW_WHITES: f64 = 3.;
 
 const STAT: f32 = 50.;
+/// Wider for a long heading ("SOCKETS"), so it stays clear of the next.
+fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2 + 9.) }
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
@@ -622,7 +624,7 @@ impl Panel {
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 {
         let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality(), self.six_sockets()].into_iter().filter(|on| *on).count();
-        Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + STAT * t.fit as f32
+        Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
             + if t.columns.len() > t.fit { 22. } else { 0. } + 56.
     }
     fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
@@ -640,7 +642,7 @@ impl Panel {
             if on { d = d.child(slot(NUMBER, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
-        d.children(stats.into_iter().map(|s| slot(STAT, s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
+        d.children(stats.into_iter().zip(&t.columns).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
             .child(div().flex_1().min_w(px(54.)).h_full().flex().items_center().justify_end().child(last))
     }
 
