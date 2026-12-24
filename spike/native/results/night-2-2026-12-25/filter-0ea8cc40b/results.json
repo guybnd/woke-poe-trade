@@ -1,0 +1,1449 @@
+{
+ "build": "067230982170",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-034145",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T16:56:14.777Z",
+ "ended": "2026-12-24T17:09:17.348Z",
+ "stopped": null,
+ "left": [],
+ "filters": "Loot filters in the real game folders: 1, unchanged.",
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 421 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 373 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 364 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 367 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 366 ms"
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 366 ms"
+    },
+    {
+     "name": "--test, both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 15.5
+  },
+  {
+   "id": "filter-first-save",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The first Save writes the whole filter to the made-up game's folder; its steps show, and only after \"I've done it\" the line that loads it is typed, once.",
+    "not": "What the real game makes of the file."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "opening the window writes nothing",
+     "ok": true,
+     "saw": "no file"
+    },
+    {
+     "name": "Save writes the whole filter",
+     "ok": true,
+     "saw": "9371869 bytes"
+    },
+    {
+     "name": "at the Strictness of a new player",
+     "ok": true,
+     "saw": "# woke-poe-trade's own loot filter, Regular, with 0 changes."
+    },
+    {
+     "name": "the steps for a new file show",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "nothing is typed before they are done",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "then the line is typed once",
+     "ok": true,
+     "saw": "Enter paste[/itemfilter Loot filter (woke)] Enter Enter Up Up Esc"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-2.txt",
+   "seconds": 16.6,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "auto-strictness",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Not within a map but in town after it the filter goes to the Strictness for that map and is saved so, with a note; its Undo brings the old one back and holds auto. The game gets no key.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "in the map it stays as it was",
+     "ok": true,
+     "saw": "Regular, then Regular"
+    },
+    {
+     "name": "in town it goes stricter, in the file too",
+     "ok": true,
+     "saw": "Regular, then Very strict"
+    },
+    {
+     "name": "a note says so",
+     "ok": true,
+     "saw": "Very strict, for area level 83 maps"
+    },
+    {
+     "name": "its note has an Undo",
+     "ok": true,
+     "saw": "Reload | Very strict | Loot filter: Very strict, for area level 83 maps. Press Alt + L to use it."
+    },
+    {
+     "name": "Undo brings the old Strictness back, in the file too",
+     "ok": true,
+     "saw": "Regular"
+    },
+    {
+     "name": "and auto waits from then on",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got no key",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-3.txt",
+   "seconds": 28.9,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "area-level",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The item card goes by the area you're in: the same rare is the levelling rules' in an act, and not in a map.",
+    "not": "The rules themselves: they're compared with today's elsewhere."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the card opens at area level 40",
+     "ok": true,
+     "saw": "Woe Loop Two-Stone Ring"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the card opens at area level 68",
+     "ok": true,
+     "saw": "Woe Loop Two-Stone Ring"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the card opens at area level 83",
+     "ok": true,
+     "saw": "Woe Loop Two-Stone Ring"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "in an act the levelling rules decide",
+     "ok": true,
+     "saw": "{\"40\":\"The levelling rules show it: rare boots and jewellery.\",\"68\":\"+98 points, shows from +38: Rank 1 base +30, Identified rare +6, Rotund +10, Resplendent +16, of the Rainbow +16, of the Volcano +5, of Tzteosh +15.\",\"83\":\"+98 points, shows from +38: Rank 1 base +30, Identified rare +6, Rotund +10, Resplendent +16, of the Rainbow +16, of the Volcano +5, of Tzteosh +15.\"}"
+    },
+    {
+     "name": "in maps they have no say",
+     "ok": true,
+     "saw": "{\"40\":\"The levelling rules show it: rare boots and jewellery.\",\"68\":\"+98 points, shows from +38: Rank 1 base +30, Identified rare +6, Rotund +10, Resplendent +16, of the Rainbow +16, of the Volcano +5, of Tzteosh +15.\",\"83\":\"+98 points, shows from +38: Rank 1 base +30, Identified rare +6, Rotund +10, Resplendent +16, of the Rainbow +16, of the Volcano +5, of Tzteosh +15.\"}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-4.txt",
+   "seconds": 10.5
+  },
+  {
+   "id": "filter-level-keys",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The keys for stricter and looser go one step each and save it. Out in a map nothing is typed; in town each press types the line once.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "stricter in a map: one step, in the file too (and 8 more)",
+   "checks": [
+    {
+     "name": "stricter in a map: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Regular, the file Regular"
+    },
+    {
+     "name": "stricter in a map: it says so",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "out in a map nothing is typed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "stricter in town: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Semi-strict, the file Semi-strict"
+    },
+    {
+     "name": "stricter in town: it says so",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "in town the line is typed once",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "looser: one step, in the file too",
+     "ok": true,
+     "saw": "Regular, then Semi-strict, the file Semi-strict"
+    },
+    {
+     "name": "looser: it says so",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "and once for looser",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "looser again: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Semi-strict, the file Semi-strict"
+    },
+    {
+     "name": "looser again: it says so",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-level-keys-poe1-1.png",
+    "pictures\\filter-level-keys-poe1-2.png",
+    "pictures\\filter-level-keys-poe1-3.png",
+    "pictures\\filter-level-keys-poe1-4.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-5.txt",
+   "lines": [
+    " 104.77  did front false",
+    " 104.83  did front false",
+    " 104.89  did front false",
+    " 104.95  did front false",
+    " 105.02  did front false",
+    " 105.08  did front false",
+    " 105.14  did front false",
+    " 105.21  did front false",
+    " 105.27  did front false",
+    " 105.33  did front false",
+    " 105.39  did front false",
+    " 105.46  did front false",
+    " 105.52  did front false",
+    " 105.58  did front false",
+    " 105.65  did front false",
+    " 105.71  did front false",
+    " 105.77  did front false",
+    " 105.83  did move ",
+    " 105.83  did got ",
+    " 105.83  did front false"
+   ],
+   "seconds": 106.4,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "alt-f-card",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "it opens on Chaos Orb",
+   "checks": [
+    {
+     "name": "it opens on Chaos Orb",
+     "ok": false,
+     "saw": "no card"
+    }
+   ],
+   "pictures": [
+    "pictures\\alt-f-card-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-6.txt",
+   "lines": [
+    "  28.09  did front false",
+    "  28.15  did front false",
+    "  28.21  did front false",
+    "  28.28  did front false",
+    "  28.34  did front false",
+    "  28.40  did front false",
+    "  28.47  did front false",
+    "  28.53  did front false",
+    "  28.59  did front false",
+    "  28.65  did front false",
+    "  28.72  did front false",
+    "  28.78  did front false",
+    "  28.84  did front false",
+    "  28.90  did front false",
+    "  28.97  did front false",
+    "  29.03  did front false",
+    "  29.09  did front false",
+    "  29.15  did move ",
+    "  29.15  did got ",
+    "  29.15  did front false"
+   ],
+   "seconds": 29.7,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-place",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Dragged by its title and by every edge and corner, the window moves or grows on that side alone; small it is its title, and comes back as it was. After Escape it opens as it was left.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its title drags it",
+     "ok": true,
+     "saw": "547,140,1467,1159, then 457,164,1467,1159"
+    },
+    {
+     "name": "the right edge moves alone",
+     "ok": true,
+     "saw": "457,164,1467,1159, then 457,164,1346,1159, wanted 457,164,1347,1159"
+    },
+    {
+     "name": "the bottom edge moves alone",
+     "ok": true,
+     "saw": "457,164,1346,1159, then 457,164,1346,1069, wanted 457,164,1346,1069"
+    },
+    {
+     "name": "the left edge moves alone",
+     "ok": true,
+     "saw": "457,164,1346,1069, then 506,164,1297,1069, wanted 507,164,1296,1069"
+    },
+    {
+     "name": "the top edge moves alone",
+     "ok": true,
+     "saw": "506,164,1297,1069, then 506,205,1297,1028, wanted 506,204,1297,1029"
+    },
+    {
+     "name": "the bottom right corner moves alone",
+     "ok": true,
+     "saw": "506,205,1297,1028, then 506,205,1357,1069, wanted 506,205,1357,1068"
+    },
+    {
+     "name": "the top left corner moves alone",
+     "ok": true,
+     "saw": "506,205,1357,1069, then 466,175,1397,1099, wanted 466,175,1397,1099"
+    },
+    {
+     "name": "the top right corner moves alone",
+     "ok": true,
+     "saw": "466,175,1397,1099, then 466,194,1367,1079, wanted 466,195,1367,1079"
+    },
+    {
+     "name": "the bottom left corner moves alone",
+     "ok": true,
+     "saw": "466,194,1367,1079, then 496,194,1337,1060, wanted 496,194,1337,1059"
+    },
+    {
+     "name": "small it is its title alone",
+     "ok": true,
+     "saw": "495,193,346,54"
+    },
+    {
+     "name": "and comes back as it was",
+     "ok": true,
+     "saw": "496,194,1337,1060, then 496,194,1337,1060"
+    },
+    {
+     "name": "its title clicked twice does the same",
+     "ok": true,
+     "saw": "495,193,346,54"
+    },
+    {
+     "name": "Escape goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "opened again it is where it was",
+     "ok": true,
+     "saw": "496,194,1337,1060, then 496,194,1337,1060"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-7.txt",
+   "seconds": 17.6
+  },
+  {
+   "id": "filter-window",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Moved and sized, the window stands there after a restart too; Reset size of its title's menu gives the first size back and leaves it in its place.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it moves and takes another size",
+     "ok": true,
+     "saw": "547,140,1467,1159, then 607,120,1357,1088"
+    },
+    {
+     "name": "after a restart it stands there, as big",
+     "ok": true,
+     "saw": "607,120,1357,1088, then 607,120,1357,1088"
+    },
+    {
+     "name": "its title has a menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with Reset size in it",
+     "ok": true,
+     "saw": "how, small, close, window-menu, menu, 0, 1, 2"
+    },
+    {
+     "name": "Reset size gives another size at the same place",
+     "ok": true,
+     "saw": "607,120,1357,1088, then 607,120,1467,1159"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-8.txt",
+   "seconds": 20.3,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-in-the-game-folder",
+   "game": 1,
+   "area": "filter-others-file",
+   "proves": {
+    "shows": "Somebody else's filter by our file's name stays until Save. It's copied first, to the byte, that copy outlives a second save, and the clock in the foot puts it back, where it stays over a restart. The key and the button that load the filter type the line once a press.",
+    "not": "What the real game makes of the file."
+   },
+   "result": "FAIL",
+   "why": "the key that loads it types the line once",
+   "checks": [
+    {
+     "name": "the start left the other's filter alone",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "the window open, the other's filter is as it was",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "and a bar says that it stays till Save",
+     "ok": true,
+     "saw": "The filter in your game stays as it is until you press Save + reload. A copy is kept."
+    },
+    {
+     "name": "Save writes the whole filter",
+     "ok": true,
+     "saw": "9371869 bytes"
+    },
+    {
+     "name": "what lay there was kept, the same to the byte",
+     "ok": true,
+     "saw": "1 kept, of 74 bytes; his has 74"
+    },
+    {
+     "name": "and the game is told to read it, once",
+     "ok": true,
+     "saw": "Enter paste[/itemfilter Loot filter (woke)] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the key that loads it types the line once",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-in-the-game-folder-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-others-file-poe1-9.txt",
+   "lines": [
+    "  14.38  did got ",
+    "  14.54  did got ",
+    "  14.70  did got ",
+    "  14.85  did got ",
+    "  15.01  did got ",
+    "  15.17  did got ",
+    "  15.33  did got ",
+    "  15.49  did got ",
+    "  15.64  did got ",
+    "  15.80  did got ",
+    "  15.96  did got ",
+    "  16.11  did got ",
+    "  16.27  did got ",
+    "  16.43  did got ",
+    "  16.59  did got ",
+    "  16.74  did got ",
+    "  16.90  did got ",
+    "  17.05  did got ",
+    "  17.25  did key ",
+    "  17.26  ## picture taken"
+   ],
+   "seconds": 25.8
+  },
+  {
+   "id": "filter-no-copy-no-write",
+   "game": 1,
+   "area": "filter-no-copy",
+   "proves": {
+    "shows": "Where somebody else's filter can't be copied first, Save doesn't touch it and says so; once it can, Save works.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "nothing is there of a save half made",
+   "checks": [
+    {
+     "name": "the start left the other's filter alone",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "Save leaves the other's filter as it was",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "and a bar says what is wrong",
+     "ok": true,
+     "saw": "Not saved, what is in the file now couldn't be kept first: Cannot create a file when that file already exists. (os error 183)"
+    },
+    {
+     "name": "nothing is there of a save half made",
+     "ok": false,
+     "saw": "7chancing.mp3, Loot filter (woke).filter"
+    },
+    {
+     "name": "and the game is told nothing",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with room for the copy it saves",
+     "ok": true,
+     "saw": "9371869 bytes"
+    },
+    {
+     "name": "and the copy is there, to the byte",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-no-copy-no-write-poe1-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-no-copy-poe1-10.txt",
+   "lines": [
+    "  21.74  did front false",
+    "  21.80  did front false",
+    "  21.87  did front false",
+    "  21.93  did front false",
+    "  21.99  did front false",
+    "  22.05  did front false",
+    "  22.12  did front false",
+    "  22.18  did front false",
+    "  22.24  did front false",
+    "  22.31  did front false",
+    "  22.37  did front false",
+    "  22.43  did front false",
+    "  22.50  did front false",
+    "  22.56  did front false",
+    "  22.62  did front false",
+    "  22.68  did front false",
+    "  22.74  did front false",
+    "  22.80  did move ",
+    "  22.80  did got ",
+    "  22.80  did front false"
+   ],
+   "seconds": 23.3,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-price-refresh",
+   "game": 1,
+   "area": "filter-prices",
+   "proves": {
+    "shows": "New prices reach the saved filter by themselves: an Orb of Annulment worth 8 times as much goes up a step, and nothing is typed. Over somebody else's filter by that name they are never written, until Save.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the dearer orb goes up in the file",
+     "ok": true,
+     "saw": "s3, then s4"
+    },
+    {
+     "name": "which is newer",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and nothing is typed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the log has no error of the filter",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the start left somebody else's filter alone",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "over somebody else's filter they don't go",
+     "ok": true,
+     "saw": "74 bytes after 20 s"
+    },
+    {
+     "name": "and no copy is made of it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a bar says why they wait",
+     "ok": true,
+     "saw": "Your filter file was changed outside this app, so new prices wait. Press Save + reload to replace it; a copy is kept."
+    },
+    {
+     "name": "Save brings them, with the orb back down",
+     "ok": true,
+     "saw": "s3, now s3"
+    },
+    {
+     "name": "and the other's filter was kept, to the byte",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-prices-poe1-11.txt",
+   "seconds": 53.6,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-first-save",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The first Save writes the whole filter to the made-up game's folder; its steps show, and only after \"I've done it\" the line that loads it is typed, once.",
+    "not": "What the real game makes of the file."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "opening the window writes nothing",
+     "ok": true,
+     "saw": "no file"
+    },
+    {
+     "name": "Save writes the whole filter",
+     "ok": true,
+     "saw": "5376458 bytes"
+    },
+    {
+     "name": "at the Strictness of a new player",
+     "ok": true,
+     "saw": "# woke-poe-trade's own loot filter, Regular, with 0 changes."
+    },
+    {
+     "name": "the steps for a new file show",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "nothing is typed before they are done",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "then the line is typed once",
+     "ok": true,
+     "saw": "Enter paste[/itemfilter Loot filter (woke)] Enter Enter Up Up Esc"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-12.txt",
+   "seconds": 16.3,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "auto-strictness",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Not within a map but in town after it the filter goes to the Strictness for that map and is saved so, with a note; its Undo brings the old one back and holds auto. The game gets no key.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "in the map it stays as it was",
+     "ok": true,
+     "saw": "Regular, then Regular"
+    },
+    {
+     "name": "in town it goes stricter, in the file too",
+     "ok": true,
+     "saw": "Regular, then Very strict"
+    },
+    {
+     "name": "a note says so",
+     "ok": true,
+     "saw": "Very strict, for area level 80 maps"
+    },
+    {
+     "name": "its note has an Undo",
+     "ok": true,
+     "saw": "Reload | Very strict | Loot filter: Very strict, for area level 80 maps. Press Alt + L to use it."
+    },
+    {
+     "name": "Undo brings the old Strictness back, in the file too",
+     "ok": true,
+     "saw": "Regular"
+    },
+    {
+     "name": "and auto waits from then on",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got no key",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-13.txt",
+   "seconds": 28.6,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "area-level",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The item card goes by the area you're in: the same rare is the levelling rules' in an act, and not in a map.",
+    "not": "The rules themselves: they're compared with today's elsewhere."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the card opens at area level 40",
+     "ok": true,
+     "saw": "Dragon Core Siege Crossbow"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the card opens at area level 68",
+     "ok": true,
+     "saw": "Dragon Core Siege Crossbow"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the card opens at area level 83",
+     "ok": true,
+     "saw": "Dragon Core Siege Crossbow"
+    },
+    {
+     "name": "and Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "in an act the levelling rules decide",
+     "ok": true,
+     "saw": "{\"40\":\"The levelling rules show it: big rares.\",\"68\":\"Gear doesn't score this rare, so it shows in the plain rare look.\",\"83\":\"Gear doesn't score this rare, so it shows in the plain rare look.\"}"
+    },
+    {
+     "name": "in maps they have no say",
+     "ok": true,
+     "saw": "{\"40\":\"The levelling rules show it: big rares.\",\"68\":\"Gear doesn't score this rare, so it shows in the plain rare look.\",\"83\":\"Gear doesn't score this rare, so it shows in the plain rare look.\"}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-14.txt",
+   "seconds": 10.4
+  },
+  {
+   "id": "filter-level-keys",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The keys for stricter and looser go one step each and save it. Out in a map nothing is typed; in town each press types the line once.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "stricter in a map: one step, in the file too (and 7 more)",
+   "checks": [
+    {
+     "name": "stricter in a map: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Regular, the file Regular"
+    },
+    {
+     "name": "stricter in a map: it says so",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "out in a map nothing is typed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "stricter in town: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Strict, the file undefined"
+    },
+    {
+     "name": "stricter in town: it says so",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "in town the line is typed once",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "looser: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then Strict, the file undefined"
+    },
+    {
+     "name": "looser: it says so",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "and once for looser",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "it took longer than 120 s",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "looser again: one step, in the file too",
+     "ok": false,
+     "saw": "Regular, then undefined, the file undefined"
+    },
+    {
+     "name": "looser again: it says so",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-level-keys-poe2-1.png",
+    "pictures\\filter-level-keys-poe2-2.png",
+    "pictures\\filter-level-keys-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-15.txt",
+   "lines": [
+    "  95.84  did got ",
+    "  95.99  did got ",
+    "  96.15  did got ",
+    "  96.30  did got ",
+    "  96.46  did got ",
+    "  96.62  did got ",
+    "  96.78  did got ",
+    "  96.93  did got ",
+    "  97.09  did got ",
+    "  97.25  did got ",
+    "  97.40  did got ",
+    "  97.56  did got ",
+    "  97.72  did got ",
+    "  97.87  did got ",
+    "  98.03  did got ",
+    "  98.19  did got ",
+    "  98.34  did got ",
+    "  98.50  did got ",
+    "  98.66  did got ",
+    "  98.70  did key "
+   ],
+   "seconds": 122.8
+  },
+  {
+   "id": "alt-f-card",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "it opens on Sanguar Thread",
+   "checks": [
+    {
+     "name": "it opens on Sanguar Thread",
+     "ok": false,
+     "saw": "no card"
+    }
+   ],
+   "pictures": [
+    "pictures\\alt-f-card-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-16.txt",
+   "lines": [
+    "  28.10  did front false",
+    "  28.16  did front false",
+    "  28.22  did front false",
+    "  28.29  did front false",
+    "  28.35  did front false",
+    "  28.41  did front false",
+    "  28.47  did front false",
+    "  28.54  did front false",
+    "  28.60  did front false",
+    "  28.66  did front false",
+    "  28.72  did front false",
+    "  28.79  did front false",
+    "  28.85  did front false",
+    "  28.91  did front false",
+    "  28.97  did front false",
+    "  29.03  did front false",
+    "  29.10  did front false",
+    "  29.16  did move ",
+    "  29.16  did got ",
+    "  29.16  did front false"
+   ],
+   "seconds": 29.7,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-place",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Dragged by its title and by every edge and corner, the window moves or grows on that side alone; small it is its title, and comes back as it was. After Escape it opens as it was left.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its title drags it",
+     "ok": true,
+     "saw": "547,140,1467,1159, then 457,164,1467,1159"
+    },
+    {
+     "name": "the right edge moves alone",
+     "ok": true,
+     "saw": "457,164,1467,1159, then 457,164,1346,1159, wanted 457,164,1347,1159"
+    },
+    {
+     "name": "the bottom edge moves alone",
+     "ok": true,
+     "saw": "457,164,1346,1159, then 457,164,1346,1069, wanted 457,164,1346,1069"
+    },
+    {
+     "name": "the left edge moves alone",
+     "ok": true,
+     "saw": "457,164,1346,1069, then 506,164,1297,1069, wanted 507,164,1296,1069"
+    },
+    {
+     "name": "the top edge moves alone",
+     "ok": true,
+     "saw": "506,164,1297,1069, then 506,205,1297,1028, wanted 506,204,1297,1029"
+    },
+    {
+     "name": "the bottom right corner moves alone",
+     "ok": true,
+     "saw": "506,205,1297,1028, then 506,205,1357,1069, wanted 506,205,1357,1068"
+    },
+    {
+     "name": "the top left corner moves alone",
+     "ok": true,
+     "saw": "506,205,1357,1069, then 466,175,1397,1099, wanted 466,175,1397,1099"
+    },
+    {
+     "name": "the top right corner moves alone",
+     "ok": true,
+     "saw": "466,175,1397,1099, then 466,194,1367,1079, wanted 466,195,1367,1079"
+    },
+    {
+     "name": "the bottom left corner moves alone",
+     "ok": true,
+     "saw": "466,194,1367,1079, then 496,194,1337,1060, wanted 496,194,1337,1059"
+    },
+    {
+     "name": "small it is its title alone",
+     "ok": true,
+     "saw": "495,193,346,54"
+    },
+    {
+     "name": "and comes back as it was",
+     "ok": true,
+     "saw": "496,194,1337,1060, then 496,194,1337,1060"
+    },
+    {
+     "name": "its title clicked twice does the same",
+     "ok": true,
+     "saw": "495,193,346,54"
+    },
+    {
+     "name": "Escape goes back to the game",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "opened again it is where it was",
+     "ok": true,
+     "saw": "496,194,1337,1060, then 496,194,1337,1060"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-17.txt",
+   "seconds": 17.6
+  },
+  {
+   "id": "filter-window",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "Moved and sized, the window stands there after a restart too; Reset size of its title's menu gives the first size back and leaves it in its place.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it moves and takes another size",
+     "ok": true,
+     "saw": "547,140,1467,1159, then 607,120,1357,1088"
+    },
+    {
+     "name": "after a restart it stands there, as big",
+     "ok": true,
+     "saw": "607,120,1357,1088, then 607,120,1357,1088"
+    },
+    {
+     "name": "its title has a menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with Reset size in it",
+     "ok": true,
+     "saw": "how, small, close, window-menu, menu, 0, 1, 2"
+    },
+    {
+     "name": "Reset size gives another size at the same place",
+     "ok": true,
+     "saw": "607,120,1357,1088, then 607,120,1467,1159"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-18.txt",
+   "seconds": 20.4,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-in-the-game-folder",
+   "game": 2,
+   "area": "filter-others-file",
+   "proves": {
+    "shows": "Somebody else's filter by our file's name stays until Save. It's copied first, to the byte, that copy outlives a second save, and the clock in the foot puts it back, where it stays over a restart. The key and the button that load the filter type the line once a press.",
+    "not": "What the real game makes of the file."
+   },
+   "result": "FAIL",
+   "why": "the key that loads it types the line once",
+   "checks": [
+    {
+     "name": "the start left the other's filter alone",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "the window open, the other's filter is as it was",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "and a bar says that it stays till Save",
+     "ok": true,
+     "saw": "The filter in your game stays as it is until you press Save + reload. A copy is kept."
+    },
+    {
+     "name": "Save writes the whole filter",
+     "ok": true,
+     "saw": "5376458 bytes"
+    },
+    {
+     "name": "what lay there was kept, the same to the byte",
+     "ok": true,
+     "saw": "1 kept, of 74 bytes; his has 74"
+    },
+    {
+     "name": "and the game is told to read it, once",
+     "ok": true,
+     "saw": "Enter paste[/itemfilter Loot filter (woke)] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "the key that loads it types the line once",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-in-the-game-folder-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-others-file-poe2-19.txt",
+   "lines": [
+    "  14.37  did got ",
+    "  14.53  did got ",
+    "  14.68  did got ",
+    "  14.84  did got ",
+    "  15.00  did got ",
+    "  15.16  did got ",
+    "  15.31  did got ",
+    "  15.47  did got ",
+    "  15.63  did got ",
+    "  15.78  did got ",
+    "  15.94  did got ",
+    "  16.09  did got ",
+    "  16.25  did got ",
+    "  16.41  did got ",
+    "  16.56  did got ",
+    "  16.72  did got ",
+    "  16.87  did got ",
+    "  17.03  did got ",
+    "  17.23  did key ",
+    "  17.24  ## picture taken"
+   ],
+   "seconds": 25.8
+  },
+  {
+   "id": "filter-no-copy-no-write",
+   "game": 2,
+   "area": "filter-no-copy",
+   "proves": {
+    "shows": "Where somebody else's filter can't be copied first, Save doesn't touch it and says so; once it can, Save works.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "nothing is there of a save half made",
+   "checks": [
+    {
+     "name": "the start left the other's filter alone",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "Save leaves the other's filter as it was",
+     "ok": true,
+     "saw": "74 bytes"
+    },
+    {
+     "name": "and a bar says what is wrong",
+     "ok": true,
+     "saw": "Not saved, what is in the file now couldn't be kept first: Cannot create a file when that file already exists. (os error 183)"
+    },
+    {
+     "name": "nothing is there of a save half made",
+     "ok": false,
+     "saw": "7chancing.mp3, Loot filter (woke).filter"
+    },
+    {
+     "name": "and the game is told nothing",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with room for the copy it saves",
+     "ok": true,
+     "saw": "5376458 bytes"
+    },
+    {
+     "name": "and the copy is there, to the byte",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-no-copy-no-write-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-no-copy-poe2-20.txt",
+   "lines": [
+    "  21.80  did front false",
+    "  21.86  did front false",
+    "  21.93  did front false",
+    "  21.99  did front false",
+    "  22.05  did front false",
+    "  22.11  did front false",
+    "  22.18  did front false",
+    "  22.24  did front false",
+    "  22.30  did front false",
+    "  22.36  did front false",
+    "  22.43  did front false",
+    "  22.49  did front false",
+    "  22.55  did front false",
+    "  22.61  did front false",
+    "  22.68  did front false",
+    "  22.74  did front false",
+    "  22.80  did front false",
+    "  22.86  did move ",
+    "  22.86  did got ",
+    "  22.86  did front false"
+   ],
+   "seconds": 23.4,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "filter-price-refresh",
+   "game": 2,
+   "area": "filter-prices",
+   "proves": {
+    "shows": "New prices reach the saved filter by themselves: an Orb of Annulment worth 8 times as much goes up a step, and nothing is typed. Over somebody else's filter by that name they are never written, until Save.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "the dearer orb goes up in the file",
+   "checks": [
+    {
+     "name": "the dearer orb goes up in the file",
+     "ok": false,
+     "saw": "s4, then s4"
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-price-refresh-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/filter-prices-poe2-21.txt",
+   "lines": [
+    "  92.63  did move ",
+    "  92.63  did up ",
+    "  92.63  did up ",
+    "  92.63  did up ",
+    "  92.63  did front true",
+    "  92.64    app: window kept up by: the open overlay",
+    "  92.64    app: dock over the game: put away",
+    "  92.64    app: hotkey Shift + Space",
+    "  92.65    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  92.67  did key ",
+    "  92.67  did front false",
+    "  92.97  did front false",
+    "  92.98    app: window kept up by: dock",
+    "  92.98    app: dock over the game: whats-new, loot-filter",
+    "  92.98    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  93.02  did key ",
+    "  93.02  did front true",
+    "  93.08  did move ",
+    "  93.08  did got ",
+    "  93.08  did front true"
+   ],
+   "seconds": 106.2
+  }
+ ]
+}

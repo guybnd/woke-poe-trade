@@ -92,6 +92,9 @@ pub struct ItemCard {
     /// Where it was last drawn, and whether it stands at the right.
     drawn: Rc<Cell<Bounds<Pixels>>>,
     pub right: bool,
+    /// It has the keyboard, by itself or one of its buttons, and what happens when that one goes.
+    had: bool,
+    lost: Option<Subscription>,
     _subs: Vec<Subscription>,
 }
 /// How far you moved the card from where it opens, kept with the settings.
@@ -135,9 +138,11 @@ impl ItemCard {
         let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
             p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
-            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, _subs: subs,
+            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
         }
     }
+    /// It was closed: it doesn't take the keyboard back.
+    pub fn put_away(&mut self) { self.had = false }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
@@ -362,7 +367,7 @@ impl ItemCard {
         let text = if s.look.is_some() && stack > 1. { format!("{}x {}", woke_loot::js::num(stack), s.name) } else { s.name.clone() };
         let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
         div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
-            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict)))).child(drawn))
+            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict))).children(places::word(|| format!("card keys: {}", std::iter::once(&s.hide).chain(&s.keys).chain([&s.auto]).filter(|k| k.on).map(|k| k.label.as_ref()).collect::<Vec<_>>().join(", "))))).child(drawn))
             .child(div().num(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
             .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
@@ -429,6 +434,9 @@ fn waiting() -> AnyElement { div().flex().flex_col().gap(px(8.)).p(px(12.)).chil
 
 impl Render for ItemCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.had = self.focus.contains_focused(window, cx);
+        // The button just pressed went away (Got it, the last Undo): the keys stay the card's.
+        self.lost.get_or_insert_with(|| cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) }));
         let f = self.p.filter.read(cx);
         let (poe2, dirty) = (f.poe2(), f.dirty());
         let failed = f.error.clone().filter(|_| !f.ready());
