@@ -125,12 +125,13 @@ export class OverlayWindow {
     })
   }
 
-  loadAppPage (port: number) {
+  // browserLink: for --no-overlay, where the page is a browser tab.
+  loadAppPage (port: number, browserLink: () => string) {
     const url = process.env.VITE_DEV_SERVER_URL ||
       `http://localhost:${port}/index.html`
 
     if (!this.window) {
-      shell.openExternal(url)
+      shell.openExternal(browserLink())
       return
     }
 

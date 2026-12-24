@@ -8,6 +8,7 @@ describe('isOwnPageRequest', () => {
   it.each([
     [{ host: 'localhost:8585', origin: 'http://localhost:8585' }],
     [{ host: '127.0.0.1:8585', origin: 'http://127.0.0.1:8585' }],
+    [{ host: 'woke.localhost:8585', origin: 'http://woke.localhost:8585' }],
     [{ host: 'localhost:8585' }],
     [{ host: 'localhost:8585', 'sec-fetch-site': 'same-origin' }],
     [{ host: 'localhost:8585', 'sec-fetch-site': 'none' }],
@@ -33,10 +34,23 @@ describe('isOwnPageRequest', () => {
 
   it('with --listen, this PC\'s addresses work, but other sites and rebinding still don\'t', () => {
     const extra = new Set(['192.168.1.5'])
-    expect(isOwnPageRequest({ host: '192.168.1.5:8585', origin: 'http://192.168.1.5:8585' }, extra)).toBe(true)
-    expect(isOwnPageRequest({ host: '192.168.1.5:8585', origin: 'https://evil.example' }, extra)).toBe(false)
-    expect(isOwnPageRequest({ host: 'evil.example:8585', origin: 'http://evil.example:8585' }, extra)).toBe(false)
-    expect(isOwnPageRequest({ host: 'localhost:8585', origin: 'http://localhost:8585' }, extra)).toBe(true)
+    expect(isOwnPageRequest({ host: '192.168.1.5:8585', origin: 'http://192.168.1.5:8585' }, { hosts: extra })).toBe(true)
+    expect(isOwnPageRequest({ host: '192.168.1.5:8585', origin: 'https://evil.example' }, { hosts: extra })).toBe(false)
+    expect(isOwnPageRequest({ host: 'evil.example:8585', origin: 'http://evil.example:8585' }, { hosts: extra })).toBe(false)
+    expect(isOwnPageRequest({ host: 'localhost:8585', origin: 'http://localhost:8585' }, { hosts: extra })).toBe(true)
+  })
+
+  it('goes by the port the page is served at', () => {
+    const ports = [8585]
+    expect(isOwnPageRequest({ host: 'localhost:8585' }, { ports })).toBe(true)
+    expect(isOwnPageRequest({ host: 'localhost:3000' }, { ports })).toBe(false)
+    expect(isOwnPageRequest({ host: 'localhost' }, { ports })).toBe(false)
+  })
+
+  it('something that changes needs an Origin', () => {
+    expect(isOwnPageRequest({ host: 'localhost:8585' }, {}, true)).toBe(false)
+    expect(isOwnPageRequest({ host: 'localhost:8585', 'sec-fetch-site': 'same-origin' }, {}, true)).toBe(false)
+    expect(isOwnPageRequest({ host: 'localhost:8585', origin: 'http://localhost:8585' }, {}, true)).toBe(true)
   })
 })
 

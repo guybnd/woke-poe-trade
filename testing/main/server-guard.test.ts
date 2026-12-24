@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import http from 'node:http'
 import WebSocket from '../../main/node_modules/ws'
-import { server, startServer } from '../../main/src/server'
+import { appPageCookie, browserLink, server, startServer } from '../../main/src/server'
 
 let port = 0
 
@@ -30,9 +30,24 @@ function status (urlPath: string, headers: Record<string, string>): Promise<numb
   })
 }
 
-function connects (origin: string): Promise<boolean> {
+const own = () => ({ host: `127.0.0.1:${port}` })
+const app = () => { const { name, value } = appPageCookie(); return `${name}=${value}` }
+
+function answer (urlPath: string, headers: Record<string, string>, method = 'GET'): Promise<{ status: number, headers: http.IncomingHttpHeaders, body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: urlPath, headers, method }, res => {
+      let body = ''
+      res.on('data', d => { body += d })
+      res.on('end', () => { resolve({ status: res.statusCode ?? 0, headers: res.headers, body }) })
+    })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+function connects (origin: string | undefined, cookie = app()): Promise<boolean> {
   return new Promise(resolve => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/events`, { origin })
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/events`, { origin, headers: { cookie } })
     ws.on('open', () => { ws.close(); resolve(true) })
     ws.on('error', () => resolve(false))
   })
@@ -41,22 +56,62 @@ function connects (origin: string): Promise<boolean> {
 describe('the local server', () => {
   it('takes the websocket from its own page only', async () => {
     expect(await connects(`http://127.0.0.1:${port}`)).toBe(true)
+    expect(await connects(`http://127.0.0.1:${port}`, '')).toBe(false)
+    expect(await connects(undefined)).toBe(false)
     expect(await connects('https://evil.example')).toBe(false)
     expect(await connects('http://localhost:3000')).toBe(false)
   })
 
   it('answers its own page and refuses other sites', async () => {
-    const own = { host: `127.0.0.1:${port}` }
-    expect(await status('/config', own)).toBe(200)
-    expect(await status('/config', { ...own, origin: 'https://evil.example' })).toBe(403)
-    expect(await status('/config', { ...own, 'sec-fetch-site': 'cross-site' })).toBe(403)
-    expect(await status('/config', { host: `evil.example:${port}` })).toBe(403)
+    const mine = { ...own(), cookie: app() }
+    expect(await status('/config', mine)).toBe(200)
+    expect(await status('/config', { ...mine, origin: 'https://evil.example' })).toBe(403)
+    expect(await status('/config', { ...mine, 'sec-fetch-site': 'cross-site' })).toBe(403)
+    expect(await status('/config', { ...mine, host: `evil.example:${port}` })).toBe(403)
+    expect(await status('/config', { ...mine, host: '127.0.0.1:1' })).toBe(403)
+    expect((await answer('/config', mine, 'POST')).status).toBe(403)
+  })
+
+  it('answers nobody without a key, and says how to get in', async () => {
+    for (const what of ['/config', '/proxy/www.pathofexile.com/', '/live-data/x.json', '/uploads/a.png', '/assets/a.js']) {
+      expect(await status(what, own()), what).toBe(403)
+    }
+    for (const page of ['/', '/index.html', '/open?code=nope']) {
+      const r = await answer(page, own())
+      expect(r.status, page).toBe(403)
+      expect(r.body).toContain('Open in Browser')
+    }
+    // The app's own art, which main fetches too.
+    expect(await status('/images/no-such.png', own())).toBe(404)
+    expect(await status('/images/../package.json', own())).toBe(403)
+    expect(await status('/images/..%2fpackage.json', own())).toBe(403)
+  })
+
+  it('no other site can frame it or read it', async () => {
+    for (const headers of [own(), { ...own(), cookie: app() }]) {
+      const r = await answer('/config', headers)
+      expect(r.headers).toMatchObject({ 'x-frame-options': 'DENY', 'cross-origin-resource-policy': 'same-origin', 'x-content-type-options': 'nosniff' })
+    }
+  })
+
+  it('a link from the tray lets a browser in', async () => {
+    const link = new URL(browserLink())
+    expect(link.host).toBe(`woke.localhost:${port}`)
+    const r = await answer(link.pathname + link.search, { host: link.host, 'sec-fetch-site': 'none', 'sec-fetch-dest': 'document' })
+    expect(r.status).toBe(200)
+    const cookie = r.headers['set-cookie']![0].split(';')[0]
+    expect(await status('/config', { host: link.host, cookie })).toBe(200)
+    // An old link, in a browser that's in already.
+    expect(await status('/open?code=old', { host: link.host, cookie })).toBe(200)
+    // Another site can't open it as a picture or a script.
+    const again = new URL(browserLink())
+    expect(await status(again.pathname + again.search, { host: link.host, 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'image' })).toBe(403)
   })
 
   it('a missing file is a 404, with or without a query', async () => {
-    const own = { host: `127.0.0.1:${port}` }
-    expect(await status('/no-such-file.js', own)).toBe(404)
-    expect(await status('/no-such-file.js?v=1', own)).toBe(404)
-    expect(await status('/uploads/no-such-file.png', own)).toBe(404)
+    const mine = { ...own(), cookie: app() }
+    expect(await status('/no-such-file.js', mine)).toBe(404)
+    expect(await status('/no-such-file.js?v=1', mine)).toBe(404)
+    expect(await status('/uploads/no-such-file.png', mine)).toBe(404)
   })
 })

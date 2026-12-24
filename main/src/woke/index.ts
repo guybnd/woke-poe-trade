@@ -202,8 +202,9 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     const handler = Object.prototype.hasOwnProperty.call(handlers, op)
       ? handlers[op] as ((args: unknown) => Promise<unknown>) | undefined
       : undefined
+    const answer = server.answerTo()
     const reply = (payload: { ok: boolean, data?: unknown, error?: string }) => {
-      server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-response', payload: { id, ...payload } })
+      answer({ name: 'MAIN->CLIENT::woke-response', payload: { id, ...payload } })
     }
     if (!handler) {
       reply({ ok: false, error: `Unknown op: ${op}` })

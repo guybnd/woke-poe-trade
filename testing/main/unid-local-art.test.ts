@@ -14,6 +14,7 @@ describe('unid art guess: shipped PoE 2 pictures', () => {
   it('takes the overlay page\'s own art paths only', () => {
     expect(LOCAL_ART.test('http://localhost:8585/images/poe2-art/Armours/Helmets/Uniques/Abyssus.png')).toBe(true)
     expect(LOCAL_ART.test('http://127.0.0.1:5173/images/poe2-art/Gems/Foo.png')).toBe(true)
+    expect(LOCAL_ART.test('http://woke.localhost:8585/images/poe2-art/Gems/Foo.png')).toBe(true)
     expect(LOCAL_ART.test('http://localhost:8585/images/poe2-art/../../secret.png')).toBe(false)
     expect(LOCAL_ART.test('http://evil.example/images/poe2-art/a.png')).toBe(false)
     expect(LOCAL_ART.test('https://localhost:8585/images/poe2-art/a.png')).toBe(false)
