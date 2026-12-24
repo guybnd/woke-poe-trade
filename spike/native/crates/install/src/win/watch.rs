@@ -29,7 +29,7 @@ pub const STARTER: &str = "woke-start.exe";
 /// Waits for the copy that started this one to go.
 pub const AFTER: &str = "--woke-after";
 
-enum End { Quit, Restart, Crashed, Failed }
+enum End { Quit, Restart, Crashed, Failed, /** Said once the starter has let go. */ Broken(String) }
 
 /// Shared memory and the bell for one run of the app.
 struct Guard { name: String, _map: Handle, bell: Handle, shared: &'static Shared }
@@ -57,16 +57,16 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
     let (Some(quit), Some(_again)) = (event(&name(&who.id, "-quit"), true), event(&name(&who.id, "-again"), false)) else { return blocked() };
     let _ = unsafe { ResetEvent(quit.0) };
     // An app whose starter was ended still runs: it goes first, or there would be two.
-    if !orphan(&who, &quit) { say(&who.name, "An earlier copy of it still runs and doesn't close. End it in Task Manager and try again.", false); return 2 }
+    if !orphan(&who, &quit) { let _ = unsafe { ReleaseMutex(one.0) }; say(&who.name, "An earlier copy of it still runs and doesn't close. End it in Task Manager and try again.", false); return 2 }
     let _ = unsafe { ResetEvent(quit.0) };
     let mut args: Vec<String> = args.into_iter().filter(|a| a != AFTER).collect();
     let mut crashes: Vec<Instant> = vec![];
-    let (mut code, mut last) = (0, None);
+    let (mut code, mut last, mut words) = (0, None, None::<String>);
     for n in 0.. {
         let v = match root.choose() {
             Ok(Some(v)) => v,
-            Ok(None) => { say(&who.name, "Its files are missing: a cleaner or antivirus may have taken them.\n\nRun setup again. Your settings stay.", false); code = 2; break }
-            Err(e) => { say(&who.name, &format!("It can't start.\n\n{e}"), false); code = 2; break }
+            Ok(None) => { words = Some("Its files are missing: a cleaner or antivirus may have taken them.\n\nRun setup again. Your settings stay.".into()); code = 2; break }
+            Err(e) => { words = Some(format!("It can't start.\n\n{e}")); code = 2; break }
         };
         if last.replace(v) != Some(v) { crashes.clear() }
         if renew(root, &who, v, &args) { break }
@@ -76,6 +76,7 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
         match end {
             End::Quit => break,
             End::Restart => {}
+            End::Broken(w) => { words = Some(w); code = 1; break }
             End::Failed if root.state().trying.is_none_or(|t| t.version != v) => { code = 1; break }
             // A new version that has ended badly often enough is left by `choose`
             // before this count is full; this one also holds when the disk takes no state.
@@ -83,7 +84,7 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
                 crashes.retain(|t| t.elapsed() < AGAIN.1);
                 crashes.push(Instant::now());
                 if crashes.len() > AGAIN.0 {
-                    say(&who.name, "It stopped several times in a few minutes, so it stays closed now. A report was saved on this PC.\n\nStart it again when you like.", false);
+                    words = Some("It stopped several times in a few minutes, so it stays closed now. A report was saved on this PC.\n\nStart it again when you like.".into());
                     code = 1;
                     break;
                 }
@@ -93,6 +94,8 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
         }
     }
     let _ = unsafe { ReleaseMutex(one.0) };
+    // Only now: setup and another start wait for the mutex, and a box can stay open for hours.
+    if let Some(w) = words { say(&who.name, &w, false) }
     code
 }
 
@@ -129,7 +132,8 @@ fn renew(root: &Root, who: &Identity, v: Version, args: &[String]) -> bool {
         let _ = std::fs::remove_file(&bad);
         let _ = crate::patient(|| std::fs::rename(&own, &bad));
         let _ = crate::patient(|| std::fs::rename(&old, &own));
-        let _ = std::fs::remove_file(&bad);
+        // Rather one that may not work than shortcuts that lead nowhere.
+        if own.exists() { let _ = std::fs::remove_file(&bad); } else { let _ = crate::patient(|| std::fs::rename(&bad, &own)); }
     }
     false
 }
@@ -167,7 +171,7 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
     let started = (Instant::now(), now_ms());
     let mut child = match go.spawn() {
         Ok(c) => c,
-        Err(e) => { if root.state().trying.is_none() { say(&who.name, &format!("It can't start: {e}\n\nRun setup again. Your settings stay."), false); } return End::Failed }
+        Err(e) => return if root.state().trying.is_none() { End::Broken(format!("It can't start: {e}\n\nRun setup again. Your settings stay.")) } else { End::Failed },
     };
     let process = HANDLE(child.as_raw_handle());
     // This one only waits from here on.

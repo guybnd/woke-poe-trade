@@ -1,7 +1,7 @@
 //! Stands in for the app in the tests of the starter and setup: opens no
 //! window, writes down what it was given, and does what `do.txt` in its data
 //! folder says: quit, fault, overflow, panic, thread, abort, c-abort, fail, update, back,
-//! begin, wait, helper, helper-panic.
+//! restart-soon, begin, wait, helper, helper-panic.
 use std::sync::Arc;
 use std::time::Duration;
 use woke_install::{fetch, guard, identity::Identity, update::{App, Updater}};
@@ -55,6 +55,7 @@ fn main() {
             while u.rollback_state()["phase"] != "ready" { std::thread::sleep(Duration::from_millis(50)) }
             guard::restart_after_quit();
         }
+        "restart-soon" => { std::thread::sleep(Duration::from_secs(4)); say("restarting"); guard::restart_after_quit(); }
         "begin" => { let u = updater(); u.begin(); wait() }
         "wait" => wait(),
         _ => {}

@@ -300,6 +300,26 @@ mod it {
         pc.check("the starter was ended, the app wasn't: opening it again leaves one app", one);
         pc.close();
         let _ = c.wait();
+        pc.plan("restart-soon\nwait");
+        let mut c = pc.open();
+        until(20, || pc.said().contains(" up "));
+        let _ = c.kill();
+        let _ = c.wait();
+        let again = until(30, || pc.said().matches(" up ").count() == 2) && pc.said().contains("restarting") && pc.runs();
+        pc.check("the starter was ended, then the app asks for a restart: it is opened again", again);
+        pc.close();
+
+        // Everything taken by a cleaner; the box that says so is still up while setup runs.
+        let (all, away) = (pc.root.0.join("versions"), pc.root.0.join("away"));
+        std::fs::rename(&all, &away).unwrap();
+        let mut boxed = pc.open();
+        std::thread::sleep(Duration::from_secs(4));
+        let up = boxed.try_wait().is_ok_and(|e| e.is_none()) && !pc.runs();
+        let back = code(Command::new(pc.setup("1.0.1")).arg("/S").status()) == Some(0) && pc.root.is_whole(v("1.0.1")) && pc.state().current == Some(v("1.0.1"));
+        pc.check("files gone: setup puts them back while the box about it is still open", up && back);
+        let _ = boxed.kill();
+        let _ = boxed.wait();
+        let _ = std::fs::remove_dir_all(&away);
         let mut c = Command::new(pc.setup("1.0.1"));
         std::fs::remove_file(pc.root.version(v("1.0.1")).join("woke-app.exe")).unwrap();
         let fixed = code(c.arg("/S").status()) == Some(0) && pc.root.is_whole(v("1.0.1")) && pc.state().current == Some(v("1.0.1"));

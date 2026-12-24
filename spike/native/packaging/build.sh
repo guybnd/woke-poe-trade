@@ -27,6 +27,9 @@ find "$bin" -maxdepth 1 -iname '*.dll' -exec cp {} "$work/app/" \;
 if [ -n "$data" ]; then
   mkdir -p "$work/app/public"
   cp -rL "$data/data" "$work/app/public/"
+  # What crates/app itself reads: the icon by the clock, and pictures for PoE 2 scans.
+  mkdir -p "$work/app/public/images"
+  cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$work/app/public/images/"
   for l in ru ko cmn-Hant; do rm -rf "$work/app/public/data/$l" "$work/app/public/data/poe2/$l" "$work/app/page/data/$l" "$work/app/page/data/poe2/$l"; done
 fi
 # Symbols and source maps never ship; keep the .pdb of a release beside it instead.

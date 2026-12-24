@@ -155,6 +155,11 @@ pub fn game(poe2: bool) { if let Some(s) = SHARED.get() { s.poe2.store(poe2 as u
 pub fn restart_after_quit() -> bool {
     let Some(s) = SHARED.get() else { return false };
     s.restart.store(1, Release);
+    // Its starter was ended: a new one waits for this copy to go, and opens the app.
+    #[cfg(windows)]
+    if let Some(h) = join() && let Ok(who) = crate::identity::Identity::at(&h.root.0) && !crate::win::is_open(&who.id) {
+        return std::process::Command::new(h.root.0.join(who.starter())).current_dir(&h.root.0).spawn().is_ok();
+    }
     true
 }
 /// `f` runs on a thread of its own.

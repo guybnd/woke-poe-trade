@@ -501,6 +501,15 @@ fn a_disk_that_takes_nothing_still_opens_the_app() {
     std::fs::create_dir_all(pc.root.0.join("state.half")).unwrap();
     assert!(pc.root.change(|s| s.skip = Some(v("0.0.1"))).is_err());
     assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")), "no switch that can't be kept");
+    // Opened on the old one again, unused and just started: it must not restart itself for ever.
+    let app = Arc::new(Fake::default());
+    let u = Updater::with_wait(pc.root.clone(), pc.who.clone(), v("1.0.0"), fetch::web().unwrap(), app.clone(), true, true, Duration::from_millis(1));
+    u.begin();
+    reaches(&u, "update-downloaded");
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(app.restarts.load(Relaxed), 0);
+    assert_eq!(waiting(&u.state()), Some(("1.0.1".into(), "when you quit")));
+    u.end();
     std::fs::remove_dir(pc.root.0.join("state.half")).unwrap();
     assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.1")));
 }

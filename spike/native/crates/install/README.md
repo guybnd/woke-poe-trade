@@ -116,4 +116,9 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   with Windows, and going back from native to today's app.
 - Wider failure tests: a really full disk, antivirus holding files, no rights to
   the folder, opened as administrator once and normally after.
+- From the end review, unlikely or cosmetic: a new starter says it works before it
+  has opened anything; without shared memory (`WOKE_GUARD` missing) a restart opens
+  a copy that doesn't update; `Root::change` starts from a worked-out state when the
+  file can't be read for 3 s, and forgets `skip` and `previous`; setup says "Nothing
+  has changed" also when it fails after the new version is in place.
 - A portable copy, which today's app also has.

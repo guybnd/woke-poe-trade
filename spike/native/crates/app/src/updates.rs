@@ -45,8 +45,9 @@ impl App for Ours {
     fn restart(&self) { let _ = self.tell.unbounded_send(Word::Restart); }
 }
 
-/// Once the settings are read. `auto`, `while_playing`: the player's two switches.
-pub fn start(auto: bool, while_playing: bool, say: impl Fn(&str, Value) + Send + Sync + 'static, tell: UnboundedSender<Word>) {
+/// `auto`, `while_playing`: the player's two switches, as far as they are read. `switches`
+/// has them for certain, and may take seconds: nothing is fetched before.
+pub fn start((auto, while_playing): (bool, bool), switches: impl FnOnce() -> (bool, bool) + Send + 'static, say: impl Fn(&str, Value) + Send + Sync + 'static, tell: UnboundedSender<Word>) {
     let Some(here) = guard::join().filter(|h| h.main) else { return };
     let to = tell.clone();
     guard::on_ask(move |asked| match asked {
@@ -59,7 +60,13 @@ pub fn start(auto: bool, while_playing: bool, say: impl Fn(&str, Value) + Send +
     };
     let updater = Updater::new(here.root.clone(), who.clone(), here.version, web.clone(), Arc::new(Ours { say: Box::new(say), tell }), auto, while_playing);
     if RUNNING.set(Running { updater: updater.clone(), who, here }).is_err() { return }
-    updater.begin();
+    let begin = move || {
+        let (auto, while_playing) = switches();
+        updater.set_auto(auto);
+        updater.set_while_playing(while_playing);
+        updater.begin();
+    };
+    if let Err(e) = std::thread::Builder::new().name("updates begin".into()).spawn(begin) { crate::faults::log().write(&format!("error [Updater] {e}")) }
     // Setup sees to it too: this waits for that, and only a PC where it didn't work hears of it.
     let _ = std::thread::Builder::new().name("web view".into()).spawn(move || if runtime::installed().is_none() {
         match runtime::ensure(&*web) {

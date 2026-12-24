@@ -100,8 +100,11 @@ impl Updater {
     #[doc(hidden)]
     pub fn with_wait(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool, wait: Duration) -> Arc<Updater> {
         let (send, jobs) = channel();
+        // Every start takes the version that is ready. One still there couldn't be taken (nothing
+        // can be written): restarting for it would do so forever.
+        let stuck = root.state().ready.filter(|r| !r.back).map(|r| r.version);
         let now = Now {
-            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: None, phase: Phase::Idle, target: None,
+            auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: stuck, phase: Phase::Idle, target: None,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
         };
         let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), reopened: crate::guard::join().is_some_and(|h| h.reopened), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
@@ -345,7 +348,7 @@ impl Updater {
         let lost = self.root.state().lost;
         let info = {
             let mut n = self.now();
-            n.lost = lost;
+            n.lost = lost.or(n.lost);
             (n.fetching, n.found, n.downloaded) = (false, None, Some(v));
             self.downloaded_info(&n, v)
         };

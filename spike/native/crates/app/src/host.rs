@@ -168,12 +168,14 @@ impl Host {
             if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings(now.clone())); }
         });
         let to = tell.clone();
-        setup.on_prefs(move |_| { let _ = to.unbounded_send(Word::Prefs); });
+        setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
         let (prefs, open) = (setup.prefs(), mouths.clone());
-        updates::start(prefs.auto_update, prefs.update_while_playing, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
+        let read = setup.clone();
+        let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
+        updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
