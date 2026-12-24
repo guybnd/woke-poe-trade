@@ -87,6 +87,9 @@ export class Shortcuts {
     setTimeout(tick, 20)
   }
 
+  // Lines with an id not typed yet, oldest first: they go out in that order.
+  private chatLines: string[] = []
+
   private isKeyRepeat = makeRepeatGuard()
   private actions: ShortcutAction[] = []
   private hotkeysOn = false
@@ -133,9 +136,16 @@ export class Shortcuts {
         // woke: wait for a pause in typing so the command never lands in the
         // middle of a chat message or a key you're holding.
         this.whenKeysIdle(() => {
-          this.typeIntoGame('chat command', () => { typeInChat(e.text, true, this.clipboard) }, () => {
-            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text, id: e.id } } })
-          }, e.id == null ? undefined : () => !this.clipboard.isBusy)
+          const { id } = e
+          if (id != null) this.chatLines.push(id)
+          const settled = () => { this.chatLines = this.chatLines.filter(x => x !== id) }
+          this.typeIntoGame('chat command', () => {
+            settled()
+            typeInChat(e.text, true, this.clipboard)
+          }, () => {
+            settled()
+            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text, id } } })
+          }, id == null ? undefined : () => this.chatLines[0] === id && !this.clipboard.isBusy)
         }, e.immediate ? 0 : undefined)
       }
     })

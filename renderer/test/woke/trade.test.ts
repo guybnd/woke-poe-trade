@@ -219,6 +219,23 @@ describe('offer tracking', () => {
       expect([o.closed, o.inArea, nextStep(o)]).toEqual([null, true, 'trade'])
     })
 
+    it('a skip from before the line is over once they walked in', () => {
+      const { book, o } = start()
+      skip(o, at + 4000)
+      const lines = [sentLine(book, o, 'invite', at + 5000)]
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      takeBack(book, lines)
+      expect(o.skippedAt).toBeNull()
+    })
+
+    it('Reopen goes on at Trade when they walked in while it was closed', () => {
+      const { book, o } = start()
+      dismiss(o, at + 5000)
+      replay(['2026/11/04 21:40:05 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+      reopen(book, o, at + 6000)
+      expect([o.inArea, nextStep(o)]).toEqual([true, 'trade'])
+    })
+
     it('stays closed once they left with the item, or asked for it again', () => {
       const { book, o } = start()
       replay(['2026/11/04 21:40:03 1 2 [INFO Client 1] : Buyer has joined the area.', '2026/11/04 21:40:04 1 2 [INFO Client 1] : Trade accepted.'], book)

@@ -160,6 +160,20 @@ test('two lines on their way when the game never comes: both steps are taken bac
   await overlay.snap('trade card, folded row that was not sent')
 })
 
+test('replies on their way together all go out, in the order clicked', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ widgets: [TRADE] })
+  const sent = fakeApp.game.chat.length
+  // As when their wait for the game ends at the same moment.
+  await overlay.page.evaluate(async () => {
+    const ws = new WebSocket(`ws://${location.host}/events`)
+    await new Promise(resolve => { ws.onopen = resolve })
+    for (const text of ['/invite Kaltenhalt', '/tradewith Kaltenhalt', '/kick Kaltenhalt']) {
+      ws.send(JSON.stringify({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text, immediate: true, id: text } }))
+    }
+  })
+  await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/invite Kaltenhalt', '/tradewith Kaltenhalt', '/kick Kaltenhalt'])
+})
+
 test('offers close on click, show the next step on hover, and a dismissed one can be reopened', async ({ overlay, fakeApp }) => {
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('#Spammer'))

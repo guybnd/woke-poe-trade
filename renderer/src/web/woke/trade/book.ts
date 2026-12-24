@@ -251,7 +251,7 @@ function stepReached (o: Offer): number {
 // After a reply was sent for `step`: move the offer along. Returns the way
 // back, for a line that never reached the game.
 export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'sold' | 'still' | 'again', at: number): () => void {
-  const was = { actedAt: o.actedAt, skippedAt: o.skippedAt, step: o.step, closed: o.closed, closedAt: o.closedAt, inArea: o.inArea }
+  const was = { actedAt: o.actedAt, skippedAt: o.skippedAt, step: o.step, closed: o.closed, closedAt: o.closedAt, inArea: o.inArea, lastAt: o.lastAt }
   const lastTarget = book.lastTarget
   o.actedAt = at
   o.skippedAt = null
@@ -269,7 +269,9 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
     // They left with their item, or whispered the same again: it stays closed.
     const over = (o.traded && was.inArea && !o.inArea) || book.offers.some(x => x.id !== o.id && sameOffer(x, o.dir, o.who, o.item))
     if (o.closed === closed && o.closedAt === closedAt && !(closed && over)) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
-    if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: was.skippedAt })
+    // A skip ends once they do something.
+    const quiet = o.lastAt === was.lastAt && o.inArea === was.inArea
+    if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: quiet ? was.skippedAt : null })
     if (book.lastTarget?.at === at) book.lastTarget = lastTarget
   }
 }
@@ -329,7 +331,8 @@ export function reopen (book: TradeBook, o: Offer, at: number): Offer {
   // Fresh, or the next prune would expire it again.
   open.lastAt = at
   // Kick and Thanks close an offer past its last step; the key needs one to do.
-  open.step = Math.min(open.step, stepsOf(open).length - 1)
+  // They may have walked in since.
+  open.step = Math.min(Math.max(open.step, stepReached(open)), stepsOf(open).length - 1)
   if (!live) book.offers.push(open)
   return open
 }
