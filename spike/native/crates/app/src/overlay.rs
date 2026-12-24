@@ -327,6 +327,8 @@ pub struct Overlay {
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
+    /// One for each time the item data is read, and for a game that closed: what an older one brings is for nobody.
+    loads: u32,
     /// Looks for newer item data while the game runs.
     newer: Option<Task<()>>,
     count: usize,
@@ -352,7 +354,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.forget_filter(); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.loads += 1; self.last = None; self.books = None; self.newer = None; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -806,7 +808,7 @@ impl Overlay {
         let window = Window::window_handle(window);
         self.win = Some(window);
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.marks_clear(cx);
             self.kept_clear(cx);
             // Its page is the other game's; a kept one starts again below.
@@ -819,9 +821,13 @@ impl Overlay {
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
+        self.loads += 1;
+        let load = self.loads;
         let books = cx.background_spawn(async move { let start = Instant::now(); (new_data::read(game), ms(start.elapsed())) });
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
+            // The game closed meanwhile, or the other one started: its own load does all this.
+            if this.update(cx, |this, _| this.loads != load).unwrap_or(true) { return }
             let warm = this.update(cx, |this, cx| match books {
                 Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
@@ -884,7 +890,7 @@ impl Overlay {
         if self.market.is_some() && self.game == game { return }
         self.say(format!("no game yet: the tools start for {}", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.tools.update(cx, |t, cx| t.change_game(cx));
         }
         self.game = game;
@@ -966,8 +972,16 @@ impl Overlay {
             }
         }));
     }
-    fn forget_filter(&mut self) {
+    fn forget_filter(&mut self, cx: &mut Context<Self>) {
         if self.loot_up.take().is_some() { self.loot_open(false) }
+        // Its last save is still being built or written.
+        self.play.filter = None;
+        if let Some(f) = self.filter.take().filter(|f| f.update(cx, |f, _| f.finishes_alone())) {
+            cx.spawn(async move |_, cx| for _ in 0..200 {
+                cx.background_executor().timer(Duration::from_millis(50)).await;
+                if f.update(cx, |f, _| f.settled()) { return }
+            }).detach();
+        }
         (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
         self.areas.clear();
     }
@@ -981,7 +995,9 @@ impl Overlay {
         self.watch_filter(&f, cx);
         self.loot_prices(cx);
         // With its window open they show in there, with their Undo.
-        cx.subscribe(&f, |this, _, e: &FilterEvent, cx| {
+        cx.subscribe(&f, |this, f, e: &FilterEvent, cx| {
+            // One that only finishes its last save, for a game that closed.
+            if this.filter.as_ref() != Some(&f) { return }
             let (words, back) = match e { FilterEvent::Toast(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
             if this.loot_up.is_some() { return }
             this.say(words.to_string());
@@ -1977,7 +1993,7 @@ pub fn run(args: &[String]) {
                 flash: None,
                 pricing: None,
                 newer: None,
-                notices: Default::default(),
+                notices: Default::default(), loads: 0,
                 count: 0,
                 log,
             }
