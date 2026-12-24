@@ -50,11 +50,15 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
   before each start. A build without the guard isn't started at all. No switch
   gets around this.
 - Each start of the app has a folder and a made-up user of its own under
-  `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
+  `out/test/data`, `--title` or `--test`, and is offline or has saved answers. It refuses to start otherwise.
 - It never starts while Path of Exile, today's app (installed, or from its source:
   an `electron.exe` in a woke folder) or a native app runs, and looks again before
   each start of the app. It names the program and closes nothing.
-- The runs `import`, `filter-in-game` and `desktop` are shut by name (`safe.mjs`).
+- The runs `import`, `filter-in-game` and `desktop` start the app as a player does, with
+  `--test` in place of a title. That needs more (`mayOpen` in `safe.mjs`): the guard passed
+  with `--test`, a program that knows it, both folders made by this run, and only the part's
+  own files in the made-up AppData. A start the app makes itself counts as one, and a process
+  of the app without `--test` ends the run.
 - Names, sizes and times are compared after every start in all real folders the
   app can look up (`crates/home/README.md`): the settings of today's app, Awakened
   PoE Trade and the native app, Guy's login folder, both games' documents (also on
