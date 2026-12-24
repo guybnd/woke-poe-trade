@@ -200,7 +200,7 @@ export class Shortcuts {
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
-      const pressed = this.keyLog.keydown(e, this.actions.map(action => action.shortcut))
+      const pressed = this.keyLog.keydown(e, [RESCUE_HOTKEY, ...this.actions.map(action => action.shortcut)])
       this.logger.write(`debug [Shortcuts] Keydown ${pressed}`)
     })
     uIOhook.on('keyup', (e) => {
