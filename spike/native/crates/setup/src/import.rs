@@ -36,7 +36,7 @@ pub(crate) const SHARED: &[&str] = &["woke-docs", "woke-character"];
 /// The page's looks and small state, for `Setup::page_script`.
 pub const LOOKS: &str = "apt-data/page-storage.json";
 /// This app's own that must not stay beside newly brought settings.
-const CLEAR: &[&str] = &["apt-data/config.backup.json", LOOKS];
+const CLEAR: &[&str] = &["apt-data/config.backup.json", "apt-data/config.unsaved.json", LOOKS];
 
 const LIST: &str = "import-running.json";
 

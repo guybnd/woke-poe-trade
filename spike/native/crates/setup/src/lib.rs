@@ -24,6 +24,7 @@ pub use desk::{Ask, Desk, What};
 pub use game::{Choice, Game};
 pub use game_config::{Bind, GameConfig, Places};
 pub use prefs::AppPrefs;
+pub use store::End;
 
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -90,6 +91,9 @@ impl Setup {
     pub fn new(kept: &Path, desk: Arc<dyn Desk>, events: Arc<dyn Events>) -> Arc<Setup> {
         if let Err(e) = import::finish(kept) {
             events.log(&format!("error [import] Couldn't finish bringing over the settings: {e}"));
+        }
+        if let Some(said) = store::settle(kept) {
+            events.log(&said);
         }
         let prefs = prefs::Prefs::new(kept);
         let gpu = prefs.get().gpu_drawing;
@@ -256,9 +260,19 @@ impl Setup {
 
     /// Before the app quits: the pages save what they haven't yet, and the
     /// write finishes. 2.5 s at most.
-    pub fn before_quit(&self) {
+    pub fn before_quit(&self) -> End {
         self.ask_pages(Duration::from_millis(500));
-        self.store.flushed(Some(Duration::from_secs(2)));
+        self.last_try(Duration::from_secs(2))
+    }
+    /// The last saves, tried for as long as `within` while the file can't be written.
+    pub fn last_try(&self, within: Duration) -> End {
+        let end = self.store.last_try(within);
+        match end {
+            End::Saved => {}
+            End::Beside => self.events.log("warn [ConfigStore] The settings file couldn't be written before the end. The next start puts them in."),
+            End::Lost => self.events.log("error [ConfigStore] The last settings couldn't be saved before the end."),
+        }
+        end
     }
 
     // ---- the app's preferences ----
