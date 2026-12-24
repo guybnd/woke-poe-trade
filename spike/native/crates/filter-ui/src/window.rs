@@ -90,6 +90,14 @@ impl Editor {
     pub fn go_to(&mut self, rule: &crate::altf::Rule, row: Option<&woke_loot::rows::Row>, cx: &mut Context<Self>) {
         if let Some(t) = crate::card::land(&self.p.filter, &self.p.nav, rule, row, cx) { self.say(t.into(), None, cx) }
     }
+    /// What's new's Show me: the tab a line is about, and a flash on its spot.
+    pub fn show_me(&mut self, spot: &str, cx: &mut Context<Self>) {
+        let game = self.p.filter.read(cx).game;
+        let Some((to, mark)) = crate::show_me::of(spot, game) else { return };
+        self.p.popups.update(cx, |p, cx| p.close(cx));
+        self.p.nav.update(cx, |n, cx| crate::show_me::go(n, to, mark, cx));
+        self.tour.update(cx, |t, cx| t.point_at(mark, cx));
+    }
     /// Closes what is open over the page. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
@@ -133,7 +141,7 @@ impl Editor {
             (Tab::Prices, "How your filter follows poe.ninja prices: by itself or asking you first, and what moved each day"), (Tab::Preview, "How drops look with your filter as it is now"),
             (Tab::Legend, "Every class from Small to Tink, with its map icon"), (Tab::History, "Your changes, and your earlier saves"),
         ];
-        div().flex().flex_none().px(px(8.)).gap(px(2.)).border_b_1().border_color(LINE).children(all.map(|(t, says)| {
+        div().relative().child(tour::mark("tabs")).flex().flex_none().px(px(8.)).gap(px(2.)).border_b_1().border_color(LINE).children(all.map(|(t, says)| {
             let (lit, nav) = (t == now, self.p.nav.clone());
             let name = rail::name_of(t, Loot::OwnRules, poe2);
             let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };

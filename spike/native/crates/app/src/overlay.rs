@@ -500,7 +500,11 @@ impl Overlay {
         match said {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
-            Said::OpenNative(kind) => self.other(kind, window, cx),
+            Said::ShowMe { kind, spot } if kind == "woke-loot-filter" => {
+                self.open_loot_at(None, window, cx);
+                if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
+            }
+            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);

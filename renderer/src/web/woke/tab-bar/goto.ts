@@ -3,6 +3,7 @@
 import { shallowReactive, watch } from 'vue'
 import type { Widget } from '@/web/overlay/widgets'
 import type { GotoSpot, GotoTool, GotoTarget } from './goto-targets'
+import { showMeNatively } from '../shared/native'
 import { uiTrace } from '../app/ui-trace'
 
 interface GotoRequest { target: string, spot?: string }
@@ -26,6 +27,7 @@ export function useGoto<T extends GotoTool> (widget: Widget, _type: T, go: Handl
     const all = go as unknown as Record<string, (() => void) | undefined> & { spots?: Record<string, (() => void) | undefined> }
     const fn = all[req.target]
     uiTrace(`goto ${widget.wmType} #${widget.wmId}: tab ${req.target}${fn ? '' : ' (no such tab)'}${req.spot ? `, spot ${req.spot}` : ''}`)
+    if (showMeNatively(widget.wmType, req.spot)) return
     fn?.()
     if (req.spot) {
       all.spots?.[req.spot]?.()

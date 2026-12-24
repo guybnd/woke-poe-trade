@@ -37,6 +37,7 @@ pub mod review;
 pub mod rules;
 pub mod scale;
 pub mod share_box;
+pub mod show_me;
 pub mod sound;
 pub mod score_card;
 pub mod store;
