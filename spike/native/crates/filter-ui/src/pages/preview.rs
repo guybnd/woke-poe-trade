@@ -1,5 +1,6 @@
 //! The Preview tab (PreviewTab.vue): a pile of sample drops as your filter
 //! shows them, beside another filter's if you like.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::drops::{self, Drop, Shown};
 use crate::jump::open_rule;
@@ -193,7 +194,7 @@ impl Preview {
             let nav = nav.clone();
             let gear = d.facts.width.is_some() && matches!(d.facts.rarity.as_deref(), Some("Magic" | "Rare"));
             let words = if gear { format!("{} · {}", d.label, d.facts.rarity.as_deref().unwrap_or_default()) } else { d.label.clone() };
-            div().id(("pick", i)).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(words).child(icon('\u{f00d}', XS).text_color(DIM))
+            div().placed(("pick", i)).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(words).child(icon('\u{f00d}', XS).text_color(DIM))
                 .tooltip(name_tip(&self.p.filter, d.facts.name.to_string(), frame(d), Some("Click to take it off the ground".into()))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.take_pick(i, cx)))
         })).into_any_element())
     }
@@ -215,13 +216,13 @@ impl Preview {
             for d in &side.list { of[d.step() as usize] += 1 }
             div().flex().gap(px(8.)).num(XS).text_color(DIM).children(of.into_iter().enumerate().map(|(s, k)| {
                 let name = STEP_NAMES[s];
-                div().id(("on", s)).when(k == 0, |d| d.text_color(FAINT)).child(format!("{name} {k}")).tooltip(tip(if k > 0 { format!("{k} on {name}") } else { format!("Nothing in this pile lands on {name}") }))
+                div().placed(("on", s)).when(k == 0, |d| d.text_color(FAINT)).child(format!("{name} {k}")).tooltip(tip(if k > 0 { format!("{k} on {name}") } else { format!("Nothing in this pile lands on {name}") }))
             }))
         });
         let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(div().font_weight(gpui::FontWeight::BOLD).child(title))
             .child(div().num(XS).text_color(DIM).child(format!("{} of {} shown · {beams} beam{} · {heard} with sound", shown.len(), side.list.len(), if beams == 1 { "" } else { "s" })))
             .when(only > 0, |d| d.child(div().num(XS).text_color(ACCENT).child(format!("· {only} shown here, hidden there"))))
-            .when(kept > 0, |d| d.child(div().id("levelling").flex().items_center().gap(px(4.)).num(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
+            .when(kept > 0, |d| d.child(div().placed("levelling").flex().items_center().gap(px(4.)).num(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
             .children(counts);
         let (w, h) = (side.width.max(1.), side.height);
         let ground = div().relative().w_full().h(px(h)).overflow_hidden().rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c(0x24221d), c(0x191814)))
@@ -245,11 +246,11 @@ impl Preview {
             })));
         let sounds = (!sounds.is_empty()).then(|| div().flex().flex_wrap().items_center().gap(px(6.)).num(XS).child(div().text_color(DIM).child("Sounds")).children(sounds.into_iter().enumerate().map(|(i, (id, volume, k))| {
             let (ok, name, filter) = (can_play(&id), sound_name(&id), self.p.filter.clone());
-            div().id(("sound", i)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2)
+            div().placed(("sound", i)).flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2)
                 .tooltip(tip(if ok { format!("Play {name}") } else { "This sound can't be played here".to_string() })).child(icon(if ok { '\u{f04b}' } else { '\u{f028}' }, XS)).child(name).child(div().text_color(FAINT).child(format!("×{k}")))
                 .map(|d| if ok { d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.play(&id, volume, cx))) } else { d.text_color(DIM) })
         })));
-        div().id(("side", n)).flex().flex_col().flex_none().gap(px(4.)).child(head).child(ground).children(sounds).into_any_element()
+        div().placed(("side", n)).flex().flex_col().flex_none().gap(px(4.)).child(head).child(ground).children(sounds).into_any_element()
     }
     fn drop(&self, n: usize, x: &Placed, cx: &mut Context<Self>) -> AnyElement {
         let d = &self.sides[n].list[x.at];
@@ -257,7 +258,7 @@ impl Preview {
         let r = x.rect;
         let picked = x.at < self.picks;
         let at = x.at;
-        let el = div().id((if n == 0 { "drop" } else { "other" }, at)).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).cursor_pointer().hover(|s| s.opacity(0.8))
+        let el = div().placed((if n == 0 { "drop" } else { "other" }, at)).absolute().left(px(r.x)).top(px(r.y)).w(px(r.w)).h(px(r.h)).cursor_pointer().hover(|s| s.opacity(0.8))
             .child(label(d.drop.label.clone(), &look, x.fit, d.hidden()));
         // Lines round the label: a searched one, and one the other filter treats otherwise.
         let ring = |far: f32, w: f32| div().absolute().left(px(-far)).top(px(-far)).w(px(r.w + 2. * far)).h(px(r.h + 2. * far)).border(px(w)).border_color(ACCENT);
@@ -323,7 +324,7 @@ impl Render for Preview {
         self.place(width - 2., window);
         let sides: Vec<AnyElement> = (0..self.sides.len()).map(|n| self.side(n, cx)).collect();
         let waits = sides.is_empty();
-        div().id("preview").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(12.)).child(self.head(cx)).children(self.searched(cx))
+        div().placed("preview").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(6.)).pb(px(12.)).child(self.head(cx)).children(self.searched(cx))
             .child(div().relative().w_full().h(px(0.)).flex_none().child(sizer)).children(sides)
             .when(waits, |d| d.child(empty("Loading the filter…")))
             .when(self.comparing, |d| d.child(div().num(XS).text_color(FAINT).child(self.name(self.against, cx)).child(" …")))

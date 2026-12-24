@@ -1,5 +1,6 @@
 //! The price history chart under the item's name: a view for each stretch of
 //! time, last league's line on the same league days, and a price at the mouse.
+use woke_ui::places::Placed as _;
 use super::files::PATCHES;
 use super::saved_day::{Ask, SavedPrices};
 use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja_face, segments, stroke};
@@ -371,7 +372,7 @@ impl Chart {
         let labels = super::patch_marks::place(&patches.iter().map(|(x, m)| (*x, m.label.len())).collect::<Vec<_>>(), (s.left, W - RIGHT), (TOP, H - BOTTOM), &s.dots, &line);
         words.extend(patches.iter().zip(labels).filter_map(|((_, m), at)| at.map(|(x, y)| (x, y + 10., false, m.label.clone(), INFO))));
         let marks: Vec<_> = patches.iter().enumerate().map(|(i, (x, m))| {
-            div().id(("patch", i)).absolute().left(px((x - 3.) * k)).top(px(TOP * k)).w(px(6. * k)).h(px((H - TOP - BOTTOM) * k))
+            div().placed(("patch", i)).absolute().left(px((x - 3.) * k)).top(px(TOP * k)).w(px(6. * k)).h(px((H - TOP - BOTTOM) * k))
                 .tooltip(tip(format!("{} · {}", m.title, self.local.day_first(m.at))))
         }).collect();
         let patched: Vec<f32> = patches.iter().map(|p| p.0).collect();
@@ -405,7 +406,7 @@ impl Chart {
             }
         }).absolute().size_full();
         let b = self.at.get();
-        Some(div().relative().w_full().h(px(H * k)).child(div().id("price-chart").absolute().size_full()
+        Some(div().relative().w_full().h(px(H * k)).child(div().placed("price-chart").absolute().size_full()
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
                 let b = this.at.get();
                 this.point_at(Some((e.position.x - b.origin.x) / b.size.width), cx);
@@ -448,7 +449,7 @@ impl Render for Chart {
                         d.child(div().num(px(12.)).text_color(DIM).child(range.label()))
                     })
                     .child(div().flex_1())
-                    .children(url.map(|url| div().id("chart-link").flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(NINJA_BLUE))
+                    .children(url.map(|url| div().placed("chart-link").flex().items_center().gap(px(4.)).text_color(FAINT).cursor_pointer().hover(|s| s.text_color(NINJA_BLUE))
                         .child(ninja_face(15.)).child(icon('\u{f35d}', XS)).tooltip(tip("Open this item on poe.ninja"))
                         .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))))))
                 .map(|d| match drawing {

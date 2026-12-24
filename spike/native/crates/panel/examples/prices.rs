@@ -305,7 +305,7 @@ impl Shop {
     fn about(&self, site: Site, text: &str) -> About {
         About {
             item: Arc::new(parse(&self.data, text).unwrap_or_else(|_| panic!("can't read {text}"))), data: self.data.clone(), market: self.market(site),
-            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()),
+            league: self.league.into(), unit: PriceUnit::default(), league_start: None, chances: Some(self.chances.clone()), own: Default::default(),
         }
     }
     fn market(&self, site: Site) -> Market {
@@ -356,6 +356,15 @@ impl Render for Boxed {
 }
 const FIREBALL: &str = "Item Class: Skill Gems\r\nRarity: Gem\r\nFireball\r\n--------\r\nProjectile, Spell, AoE, Fire\r\nLevel: 20 (Max)\r\nCost: 25 Mana\r\nQuality: +20% (augmented)\r\n--------\r\nRequirements:\r\nLevel: 70\r\nInt: 155\r\n--------\r\nUnleashes a ball of fire towards a target which explodes, damaging nearby foes.\r\n--------\r\nPlace into an item socket of the right colour to gain this skill. Right click to remove from a socket.";
 
+/// The app's own saved prices, all at a tenth of a chaos until yesterday, and one session of opened decks.
+fn own_files(now: f64) -> woke_panel::own::Files {
+    Arc::new(move |op, _| Some(match op {
+        "market-daily-item" => (1..14).map(|d| json!({ "date": woke_net::prices::poe2::utc_day(now - d as f64 * 86_400_000.), "chaos": 0.1 })).collect(),
+        "deck-sessions-list" => json!([{ "decks": 500, "cards": [{ "name": "The Doctor", "qty": 2 }, { "name": "Rain of Chaos", "qty": 498 }] }]),
+        _ => return None,
+    }))
+}
+
 /// What the app lends a tooltip by name and an item's menu.
 fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
     struct Menu;
@@ -366,13 +375,14 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
         fn watched(&self, _: &str, _: &str) -> Option<bool> { Some(false) }
         fn menu_hint(&self) -> bool { std::env::var("WOKE_MENU_HINT").is_ok() }
         fn menu_known(&self, _: &mut App) {}
+        fn wiki(&self, _: &str, _: &mut App) {}
         fn watch(&self, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
     }
     let game = if shop.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
     let kit = Kit::new(shop.data.clone(), Tables::load(&shop.public.join("data"), game).unwrap(), &shop.public.join("data"), &kept.join("lend"));
     let market = shop.market(Site::Listed);
     let sources = Sources { history: History::new(&market.client, kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([]) };
-    cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))) });
+    cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))), files: Some(own_files(shop.now)), bosses: Default::default() });
 }
 
 type Made = (Vec<Part>, bool);
@@ -441,12 +451,14 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("card-currency-stack", false, own("Orb of Annulment", "14/20")), ("card-divine", false, one.item("currency-divine")), ("card-chaos", false, one.item("currency-chaos")),
         ("card-div-card", false, one.item("card-the-doctor")), ("card-scarab", false, one.item("scarab-ambush-containment-329")), ("card-gem", false, one.item("gem-enlighten")),
         ("chips-card-imbue", false, FIREBALL.into()), ("chips-card-deck", false, one.item("currency-stacked-deck")), ("chips-card-gem", false, FIREBALL.into()),
-        ("card-beast", false, one.item("beast-craicic-vassal")), ("card-no-price", false, one.item("card-the-calling")),
+        ("card-beast", false, one.item("beast-craicic-vassal")), ("chips-card-own-decks", false, one.item("currency-stacked-deck")), ("card-own-days", false, own("Orb of Annulment", "14/20")), ("card-no-price", false, one.item("card-the-calling")),
         ("card-poe2-currency", true, own("Orb of Alchemy", "12/20")), ("card-poe2-divine", true, own("Divine Orb", "3/10")), ("card-poe2-exalted", true, own("Exalted Orb", "20/20")), ("card-poe2-rune", true, rune.clone()),
     ];
     for (name, poe2, text) in cards {
         let shop = if poe2 { two.clone() } else { one.clone() };
-        add(name, (820., if name.starts_with("chips") { 700. } else { 420. }), 400, Box::new(move |_, cx| {
+        let kept = kept.clone();
+        add(name, (820., if name.starts_with("chips") { 700. } else { 420. }), 700, Box::new(move |_, cx| {
+            if name.contains("own-") { lend(&shop, &kept, cx) }
             let about = shop.about(Site::Empty, &text);
             println!("{name}: answers {}, {:?}", InstantCard::answers(&about), about.found().map(|f| (f.row.name, f.row.chaos)));
             (vec![Part::View(cx.new(|cx| { let mut c = InstantCard::new(about, Span::Week, vec![]); c.load(cx); c.hover_imbue(name == "chips-card-imbue", cx); c }).into())], false)
@@ -691,6 +703,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-allowance", false, armour.clone(), Site::Half, "Covens", &["search", "allowance"]), ("frame-allowance-poe2", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search", "allowance"]),
         ("frame-sync-half", true, poe2_rare.clone(), Site::Half, "Forbidden Rites", &["search", "allowance"]), ("frame-sync-locked", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search"]),
         ("frame-offer", false, armour.clone(), Site::Listed, "Standard", &["offer"]), ("frame-stale", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["stale"]),
+        ("frame-update", false, armour.clone(), Site::Listed, "Covens", &["update"]), ("frame-update-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["update", "stale"]),
         ("frame-failed", false, armour.clone(), Site::Listed, "", &["failed"]), ("frame-loading", true, poe2_rare.clone(), Site::Listed, "", &["loading"]),
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour.clone(), Site::Listed, "Covens", &["search", "tour", "later:next"]),
         ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),
@@ -708,7 +721,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
         ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
         ("unid-influence", false, format!("{shaped}--------\r\nShaper Item\r\nElder Item\r\n"), Site::Listed, "Covens", &[]),
-        ("warrant", false, WARRANT.into(), Site::Listed, "Covens", &[]),
+        ("warrant", false, WARRANT.into(), Site::Listed, "Covens", &[]), ("ties-row-menu", false, WARRANT.into(), Site::Listed, "Covens", &["later:menu=Determination"]),
     ];
     let (one_rare, poe2_worn) = (one.item("rare-body-armour-es"), poe2_rare.clone());
     for (name, poe2, text, site, league, steps) in framed {
@@ -864,6 +877,15 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         let kept = kept.clone();
         add(name, (1220., 780.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., { lend(&shop, &kept, cx); names }.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
     }
+
+    // A beast, a listed gem version and a temple's room.
+    let (shop, dir) = (one.clone(), kept.clone());
+    add("name-others", (1220., 780.), 2500, Box::new(move |w, cx| {
+        use woke_panel::by_name::{name_tip, room_tip, version_tip};
+        lend(&shop, &dir, cx);
+        let tips = vec![name_tip(&shop.data, "Craicic Vassal")(w, cx), version_tip(&shop.data, "Fireball".into(), "20/20", "Click to search this version (1 trade search)")(w, cx), room_tip("Locus of Corruption (Tier 3)")(w, cx)];
+        (vec![Part::Row(16., tips)], false)
+    }));
 
     // Tooltips dragged off their rows: two compared, one more at the pointer with Alt held.
     for (name, poe2, names) in [("kept", false, ["Headhunter", "Belt of the Deceiver", "The Doctor"]), ("kept-poe2", true, ["Headhunter", "Mageblood", "Fireball"])] {

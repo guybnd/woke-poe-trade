@@ -1,8 +1,13 @@
 //! What a Nightmare Map is worth in each of the five Tier 17 maps it can open,
 //! and the Templar Vault each one spawns. The game publishes no rates: every
-//! share here is an estimate, as in today's Boss runs.
+//! share here is an estimate, as in today's Boss runs, until the player's own
+//! numbers there or their kill log say better.
 use crate::prices::book::{PriceBook, Query, Row};
-use serde::Deserialize;
+use crate::prices::variable::is_variable;
+use crate::prices::trust::{graph_gaps, thin_mark};
+use serde::{Deserialize, Deserializer};
+use serde_json::Value;
+use std::collections::HashMap;
 
 pub const MAP: &str = "Nightmare Map";
 /// poe.ninja's names, without " Fragment".
@@ -13,6 +18,8 @@ const FAVOURED_SHARE: f64 = 0.8;
 const UNIQUE_CHANCE: f64 = 0.05;
 
 struct Map {
+    /// Boss runs' name for it.
+    id: &'static str,
     name: &'static str,
     short: &'static str,
     favoured: &'static [&'static str],
@@ -21,11 +28,11 @@ struct Map {
     boss: &'static str,
 }
 const MAPS: [Map; 5] = [
-    Map { name: "Abomination", short: "Abom", favoured: &["Reality", "Awakening"], unique: "Malachai's Mark", boss: "The Maven" },
-    Map { name: "Citadel", short: "Citadel", favoured: &["Cosmic", "Synthesising"], unique: "Manastorm", boss: "The Shaper" },
-    Map { name: "Fortress", short: "Fortress", favoured: &["Decaying", "Synthesising"], unique: "Yoke of Suffering", boss: "Uber Elder" },
-    Map { name: "Sanctuary", short: "Sanct", favoured: &["Traumatic", "Reverent", "Lonely"], unique: "The Dark Seer", boss: "Incarnation of Fear" },
-    Map { name: "Ziggurat", short: "Zigg", favoured: &["Devouring", "Blazing"], unique: "Wraithlord", boss: "The Eater of Worlds" },
+    Map { id: "nightmare-abomination", name: "Abomination", short: "Abom", favoured: &["Reality", "Awakening"], unique: "Malachai's Mark", boss: "The Maven" },
+    Map { id: "nightmare-citadel", name: "Citadel", short: "Citadel", favoured: &["Cosmic", "Synthesising"], unique: "Manastorm", boss: "The Shaper" },
+    Map { id: "nightmare-fortress", name: "Fortress", short: "Fortress", favoured: &["Decaying", "Synthesising"], unique: "Yoke of Suffering", boss: "Uber Elder" },
+    Map { id: "nightmare-sanctuary", name: "Sanctuary", short: "Sanct", favoured: &["Traumatic", "Reverent", "Lonely"], unique: "The Dark Seer", boss: "Incarnation of Fear" },
+    Map { id: "nightmare-ziggurat", name: "Ziggurat", short: "Zigg", favoured: &["Devouring", "Blazing"], unique: "Wraithlord", boss: "The Eater of Worlds" },
 ];
 
 // ---- vaults ----
@@ -87,15 +94,124 @@ pub fn typical(v: &Vault, price: PriceOf) -> Option<f64> {
 // ---- prices by name alone ----
 
 /// Whatever it is listed under: the variant asked for, else its plain row, else its cheapest variant.
-pub fn price_of(book: &PriceBook, name: &str, variant: Option<&str>) -> Option<f64> {
-    let mut spaces: Vec<&'static str> = vec![];
-    for b in &book.blocks { if !spaces.contains(&b.ns) { spaces.push(b.ns) } }
-    let find = |v: Option<&str>| spaces.iter().find_map(|ns| book.find(&Query::new(ns, name, v))).map(|f| f.row.chaos);
-    if variant.is_some() && let Some(c) = find(variant) { return Some(c) }
-    find(None).or_else(|| {
-        let rows: Vec<Row> = spaces.iter().flat_map(|ns| book.variants(ns, name)).collect();
-        rows.iter().map(|r| r.chaos).min_by(f64::total_cmp)
-    })
+pub fn price_of(book: &PriceBook, name: &str, variant: Option<&str>) -> Option<f64> { row_of(book, name, variant).map(|r| r.chaos) }
+fn spaces(book: &PriceBook) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = vec![];
+    for b in &book.blocks { if !out.contains(&b.ns) { out.push(b.ns) } }
+    out
+}
+fn row_of(book: &PriceBook, name: &str, variant: Option<&str>) -> Option<Row> {
+    let spaces = spaces(book);
+    let find = |v: Option<&str>| spaces.iter().find_map(|ns| book.find(&Query::new(ns, name, v))).map(|f| f.row);
+    if variant.is_some() && let Some(r) = find(variant) { return Some(r) }
+    find(None).or_else(|| spaces.iter().flat_map(|ns| book.variants(ns, name)).min_by(|a, b| a.chaos.total_cmp(&b.chaos)))
+}
+/// Its plain row and its variants.
+fn all_rows(book: &PriceBook, name: &str) -> Vec<Row> {
+    spaces(book).iter().flat_map(|ns| book.find(&Query::new(ns, name, None)).map(|f| f.row).into_iter().chain(book.variants(ns, name))).collect()
+}
+
+// ---- what the player set in Boss runs ----
+
+/// This many logged kills beat the estimates.
+const OWN_KILLS: usize = 5;
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct KillDrop { pub name: String, #[serde(default)] pub variant: Option<String>, #[serde(default)] pub qty: f64 }
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Kill { #[serde(default)] pub drops: Vec<KillDrop> }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PriceMode { Unid, Min, Median, Custom }
+
+/// A part of the settings, or nothing where it isn't as it should be.
+fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(d: D) -> Result<T, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(d)?).unwrap_or_default())
+}
+
+/// Boss runs' settings that change what a map is worth, by the map's id there.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BossRuns {
+    /// Fragments a kill.
+    #[serde(deserialize_with = "lenient")]
+    nightmare_frags: Option<f64>,
+    /// Typed chances (0 to 1), by drop. They win over everything.
+    #[serde(deserialize_with = "lenient")]
+    rates: HashMap<String, HashMap<String, f64>>,
+    /// Drops the player added.
+    #[serde(deserialize_with = "lenient")]
+    extra_drops: HashMap<String, Vec<KillDrop>>,
+    #[serde(deserialize_with = "lenient")]
+    kills: HashMap<String, Vec<Kill>>,
+    /// Switched off or on by hand.
+    #[serde(deserialize_with = "lenient")]
+    drop_toggles: HashMap<String, HashMap<String, bool>>,
+    #[serde(deserialize_with = "lenient")]
+    price_modes: HashMap<String, PriceMode>,
+    #[serde(deserialize_with = "lenient")]
+    custom_prices: HashMap<String, f64>,
+    /// A thin market's price counts as nothing.
+    #[serde(deserialize_with = "lenient")]
+    skip_thin: bool,
+}
+impl BossRuns {
+    /// The window as saved. PoE 1's: PoE 2 has no Nightmare Maps.
+    pub fn read(widget: &Value) -> BossRuns { BossRuns::deserialize(widget).unwrap_or_default() }
+    fn per_kill(&self) -> f64 { self.nightmare_frags.filter(|n| n.is_finite() && *n > 0.).unwrap_or(PER_KILL) }
+
+    /// What a drop counts for.
+    fn price(&self, name: &str, variant: Option<&str>, added: bool, shop: &Shop) -> Option<f64> {
+        let custom = self.custom_prices.get(name).copied();
+        let mode = self.price_modes.get(name).copied().or((added && is_variable(name, false)).then_some(PriceMode::Unid));
+        match mode {
+            None => custom.or_else(|| (shop.price)(name, variant).map(|(c, thin)| if thin && self.skip_thin { 0. } else { c })),
+            Some(PriceMode::Custom) if custom.is_some() => custom,
+            // Nobody has seen its roll: poe.ninja's one price for it would be a guess.
+            Some(PriceMode::Unid) => None,
+            Some(mode) => {
+                let all = (shop.copies)(name);
+                let mut each: Vec<f64> = all.iter().filter(|c| !(self.skip_thin && c.1)).map(|c| c.0).collect();
+                each.sort_by(f64::total_cmp);
+                let half = each.len() / 2;
+                match (each.first(), mode) {
+                    (None, _) => (self.skip_thin && !all.is_empty()).then_some(0.),
+                    (Some(least), PriceMode::Min) => Some(*least),
+                    _ => Some(if each.len() % 2 == 1 { each[half] } else { (each[half - 1] + each[half]) / 2. }),
+                }
+            }
+        }
+    }
+}
+
+/// Where the prices come from, each in chaos and whether its market is thin.
+struct Shop<'a> { price: &'a dyn Fn(&str, Option<&str>) -> Option<(f64, bool)>, copies: &'a dyn Fn(&str) -> Vec<(f64, bool)> }
+
+/// One drop of a map: copies a kill, and what they are worth.
+struct Drop { name: String, copies: f64, estimate: bool, price: Option<f64>, counts: bool }
+
+/// Every drop of a map: the ten fragments, its unique, then what the player added or logged.
+fn drops_of(map: &Map, mine: &BossRuns, shop: &Shop) -> Vec<Drop> {
+    let typed = mine.rates.get(map.id);
+    let toggles = mine.drop_toggles.get(map.id);
+    let kills = mine.kills.get(map.id).map_or(&[][..], |k| k);
+    let logged = |name: &str| kills.iter().flat_map(|k| &k.drops).filter(|d| d.name == name).map(|d| d.qty).fold(0., |all, n| all + n) / kills.len() as f64;
+    let one = |name: String, variant: Option<&str>, estimate: Option<f64>| {
+        let copies = match typed.and_then(|t| t.get(&name)) {
+            Some(n) => Some((*n, false)),
+            None if kills.len() >= OWN_KILLS => Some((logged(&name), false)),
+            // Above one copy today's app rounds what is past the chance.
+            None => estimate.map(|n| (if n > 1. { (n * 100.).round() / 100. } else { n }, true)),
+        };
+        let price = mine.price(&name, variant, estimate.is_none(), shop);
+        let counts = toggles.and_then(|t| t.get(&name)).copied().unwrap_or(true);
+        Drop { copies: copies.map_or(0., |c| c.0), estimate: copies.is_some_and(|c| c.1), price, counts, name }
+    };
+    let mut out: Vec<Drop> = FRAGMENTS.iter().map(|f| one(format!("{f} Fragment"), None, Some(copies(map, f, mine.per_kill())))).collect();
+    out.push(one(map.unique.into(), None, Some(UNIQUE_CHANCE)));
+    let added = mine.extra_drops.get(map.id).into_iter().flatten().chain(kills.iter().flat_map(|k| &k.drops));
+    for d in added { if !out.iter().any(|o| o.name == d.name) { out.push(one(d.name.clone(), d.variant.as_deref(), None)) } }
+    out
 }
 
 // ---- the strip ----
@@ -106,6 +222,8 @@ pub struct Column {
     pub short: &'static str,
     pub unique: &'static str,
     pub unique_price: Option<f64>,
+    /// Copies of it a kill in %, and whether that is an estimate.
+    pub unique_share: (String, bool),
     /// An index into `Facts::vaults`.
     pub vault: Option<usize>,
     pub loot: f64,
@@ -116,14 +234,16 @@ impl Column {
     pub fn worth(&self) -> f64 { self.profit.unwrap_or(self.loot) }
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Fragment { pub short: &'static str, pub price: Option<f64>, /// A cell a map: copies a kill in %, and whether the boss favours it.
-    pub cells: Vec<(String, bool)> }
+pub struct Fragment { pub short: &'static str, pub price: Option<f64>, pub cells: Vec<Cell> }
+/// Copies a kill in %, whether the boss favours it, and whether it is an estimate.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cell { pub share: String, pub favoured: bool, pub estimate: bool }
 #[derive(Clone, Debug)]
 pub struct RewardRow { pub reward: Reward, pub price: Option<f64> }
 #[derive(Clone, Debug)]
 pub struct VaultBlock { pub id: String, pub name: String, pub short: String, pub quadrant: String, pub maps: Vec<&'static str>, pub typical: Option<f64>, pub rewards: Vec<RewardRow> }
 #[derive(Clone, Debug, Default)]
-pub struct Facts { pub map_price: Option<f64>, pub columns: Vec<Column>, pub fragments: Vec<Fragment>, pub vaults: Vec<VaultBlock> }
+pub struct Facts { pub per_kill: f64, /** Any share is an estimate. */ pub estimated: bool, pub map_price: Option<f64>, pub columns: Vec<Column>, pub fragments: Vec<Fragment>, pub vaults: Vec<VaultBlock> }
 
 /// Copies a kill as a percentage: whole, or one decimal under 1%.
 pub fn percent(n: f64) -> String {
@@ -132,25 +252,31 @@ pub fn percent(n: f64) -> String {
     s.strip_suffix(".0").map(String::from).unwrap_or(s)
 }
 
-fn copies(map: &Map, fragment: &str) -> f64 {
+fn copies(map: &Map, fragment: &str, per_kill: f64) -> f64 {
     let n = map.favoured.len();
-    PER_KILL * if map.favoured.contains(&fragment) { FAVOURED_SHARE / n as f64 } else { (1. - FAVOURED_SHARE) / (FRAGMENTS.len() - n) as f64 }
+    per_kill * if map.favoured.contains(&fragment) { FAVOURED_SHARE / n as f64 } else { (1. - FAVOURED_SHARE) / (FRAGMENTS.len() - n) as f64 }
 }
 
 /// Best map first. Empty until there are prices.
-pub fn facts(book: &PriceBook, vaults: &Vaults) -> Facts {
+pub fn facts(book: &PriceBook, vaults: &Vaults, mine: &BossRuns) -> Facts {
     if book.is_empty() { return Facts::default() }
-    facts_by(&|name, variant| price_of(book, name, variant), vaults)
+    let days = book.feed_days();
+    let thin = |r: &Row| thin_mark(graph_gaps(&r.graph, days), None, false).is_some();
+    let shop = Shop {
+        price: &|name, variant| row_of(book, name, variant).map(|r| (r.chaos, thin(&r))),
+        copies: &|name| all_rows(book, name).iter().map(|r| (r.chaos, thin(r))).collect(),
+    };
+    facts_by(&shop, vaults, mine)
 }
 
-fn facts_by(price: PriceOf, table: &Vaults) -> Facts {
+fn facts_by(shop: &Shop, table: &Vaults, mine: &BossRuns) -> Facts {
+    let price: PriceOf = &|name, variant| (shop.price)(name, variant).map(|p| p.0);
     let map_price = price(MAP, None);
-    let prices: Vec<Option<f64>> = FRAGMENTS.iter().map(|f| price(&format!("{f} Fragment"), None)).collect();
-    let mut maps: Vec<(&Map, Option<f64>, f64)> = MAPS.iter().map(|m| {
-        let unique = price(m.unique, None);
-        let loot = FRAGMENTS.iter().zip(&prices).map(|(f, p)| copies(m, f) * p.unwrap_or(0.)).sum::<f64>() + UNIQUE_CHANCE * unique.unwrap_or(0.);
-        (m, unique, loot)
-    }).collect();
+    let mut maps: Vec<(&Map, Vec<Drop>, f64)> = MAPS.iter().map(|m| {
+        let drops = drops_of(m, mine, shop);
+        let loot = drops.iter().filter(|d| d.counts).map(|d| d.copies * d.price.unwrap_or(0.)).sum();
+        (m, drops, loot)
+    }).filter(|(_, drops, _)| drops.iter().any(|d| d.copies > 0.)).collect();
     maps.sort_by(|a, b| b.2.total_cmp(&a.2));
 
     let mut vaults: Vec<VaultBlock> = table.vaults.iter().map(|v| {
@@ -166,15 +292,18 @@ fn facts_by(price: PriceOf, table: &Vaults) -> Facts {
     let rank = |v: &VaultBlock| maps.iter().position(|m| v.maps.contains(&m.0.name)).unwrap_or(99);
     vaults.sort_by(|a, b| rank(a).cmp(&rank(b)).then(b.typical.unwrap_or(-1.).total_cmp(&a.typical.unwrap_or(-1.))));
 
-    let columns = maps.iter().map(|(m, unique_price, loot)| Column {
-        name: m.name, short: m.short, unique: m.unique, unique_price: *unique_price,
+    let drop = |m: &'_ (&Map, Vec<Drop>, f64), name: &str| m.1.iter().find(|d| d.name == name).map(|d| (percent(d.copies), d.estimate, d.price)).unwrap_or_default();
+    let columns = maps.iter().map(|it| { let (m, _, loot) = it; let unique = drop(it, m.unique); Column {
+        name: m.name, short: m.short, unique: m.unique, unique_price: unique.2, unique_share: (unique.0, unique.1),
         vault: vaults.iter().position(|v| v.maps.contains(&m.name)), loot: *loot, profit: map_price.map(|p| loot - p),
-    }).collect();
-    let mut fragments: Vec<Fragment> = FRAGMENTS.iter().zip(prices).map(|(f, price)| Fragment {
-        short: f, price, cells: maps.iter().map(|m| (percent(copies(m.0, f)), m.0.favoured.contains(f))).collect(),
+    } }).collect();
+    let mut fragments: Vec<Fragment> = FRAGMENTS.iter().map(|f| {
+        let name = format!("{f} Fragment");
+        Fragment { short: f, price: price(&name, None), cells: maps.iter().map(|m| { let (share, estimate, _) = drop(m, &name); Cell { share, favoured: m.0.favoured.contains(f), estimate } }).collect() }
     }).collect();
     fragments.sort_by(|a, b| b.price.unwrap_or(-1.).total_cmp(&a.price.unwrap_or(-1.)));
-    Facts { map_price, columns, fragments, vaults }
+    let estimated = maps.iter().any(|m| m.1.iter().any(|d| d.estimate));
+    Facts { per_kill: mine.per_kill(), estimated, map_price, columns, fragments, vaults }
 }
 
 #[cfg(test)]
@@ -183,27 +312,61 @@ mod tests {
 
     fn table() -> Vaults { Vaults::read(include_bytes!("../../../../../renderer/public/data/league/vaults.json")).unwrap() }
 
+    /// Every price sure, and no variants.
+    fn facts_at(price: &dyn Fn(&str, Option<&str>) -> Option<f64>, mine: &BossRuns) -> Facts {
+        facts_by(&Shop { price: &|n, v| price(n, v).map(|c| (c, false)), copies: &|n| price(n, None).map(|c| (c, false)).into_iter().collect() }, &table(), mine)
+    }
+
     #[test]
     fn shares_add_up_to_the_fragments_of_a_kill() {
-        for m in &MAPS { assert!((FRAGMENTS.iter().map(|f| copies(m, f)).sum::<f64>() - PER_KILL).abs() < 1e-9) }
+        for m in &MAPS { assert!((FRAGMENTS.iter().map(|f| copies(m, f, PER_KILL)).sum::<f64>() - PER_KILL).abs() < 1e-9) }
         assert_eq!((percent(0.8), percent(0.05), percent(0.005), percent(0.01)), ("80".into(), "5".into(), "0.5".into(), "1".into()));
     }
 
     #[test]
     fn best_map_first_and_its_vault_with_it() {
-        let f = facts_by(&|name, _| match name { "Decaying Fragment" => Some(100.), "Yoke of Suffering" => Some(200.), MAP => Some(50.), _ => None }, &table());
+        let f = facts_at(&|name, _| match name { "Decaying Fragment" => Some(100.), "Yoke of Suffering" => Some(200.), MAP => Some(50.), _ => None }, &BossRuns::default());
         let first = &f.columns[0];
         assert_eq!((first.name, first.loot, first.profit), ("Fortress", 90., Some(40.)));
         assert_eq!(f.vaults[first.vault.unwrap()].name, "Zealot's Vault");
         assert_eq!(first.vault, Some(0));
         assert_eq!(f.fragments[0].short, "Decaying");
-        assert_eq!(f.fragments[0].cells[0], ("80".into(), true));
+        assert_eq!(f.fragments[0].cells[0], Cell { share: "80".into(), favoured: true, estimate: true });
         assert!(f.columns.iter().all(|c| c.vault.is_some()));
+    }
+
+    /// calc.ts evaluateBoss on Boss runs' own settings.
+    #[test]
+    fn the_players_own_numbers() {
+        let read = |v: Value| BossRuns::read(&v);
+        let price = |name: &str, _: Option<&str>| match name { "Decaying Fragment" => Some(100.), "Yoke of Suffering" => Some(200.), "Mirror Shard" => Some(1000.), _ => None };
+        let loot = |mine: Value| facts_at(&price, &read(mine)).columns.into_iter().find(|c| c.name == "Fortress").unwrap().loot;
+        // 0.8 copies of the fragment and 5% of the unique; twice the fragments.
+        assert_eq!((loot(Value::Null), loot(serde_json::json!({ "nightmareFrags": 4 }))), (90., 170.));
+        assert_eq!(loot(serde_json::json!({ "nightmareFrags": 0, "kills": "broken" })), 90.);
+        // A typed chance, a price of your own, a drop switched off.
+        let id = "nightmare-fortress";
+        assert_eq!(loot(serde_json::json!({ "rates": { id: { "Yoke of Suffering": 0.5 } } })), 180.);
+        assert_eq!(loot(serde_json::json!({ "customPrices": { "Decaying Fragment": 10 } })), 18.);
+        assert_eq!(loot(serde_json::json!({ "dropToggles": { id: { "Decaying Fragment": false } } })), 10.);
+        // Four kills say too little; five replace the estimates, with what they gave beside the list.
+        let kills = |n: usize| serde_json::json!({ "kills": { id: vec![serde_json::json!({ "ts": 1, "drops": [{ "name": "Decaying Fragment", "qty": 3 }, { "name": "Mirror Shard", "qty": 1 }] }); n] } });
+        assert_eq!((loot(kills(4)), loot(kills(5))), (90., 1300.));
+        let f = facts_at(&price, &read(kills(5)));
+        assert_eq!((f.columns[0].name, &f.columns[0].unique_share), ("Fortress", &("0".into(), false)));
+        assert_eq!(f.fragments[0].cells[0], Cell { share: "300".into(), favoured: true, estimate: false });
+        assert!(f.estimated && f.fragments[0].cells[1].estimate);
+        // A thin market counts as nothing when Boss runs skips those.
+        let thin = Shop { price: &|n, v| price(n, v).map(|c| (c, n == "Decaying Fragment")), copies: &|_| vec![(10., true), (30., false), (50., false)] };
+        let of = |mine: Value| facts_by(&thin, &table(), &read(mine)).columns.into_iter().find(|c| c.name == "Fortress").unwrap().loot;
+        assert_eq!((of(Value::Null), of(serde_json::json!({ "skipThin": true }))), (90., 10.));
+        let mode = |m: &str, skip: bool| of(serde_json::json!({ "skipThin": skip, "priceModes": { "Yoke of Suffering": m }, "dropToggles": { id: { "Decaying Fragment": false } } }));
+        assert_eq!([mode("min", false), mode("median", false), mode("median", true), mode("unid", false)], [0.5, 1.5, 2., 0.]);
     }
 
     #[test]
     fn no_map_price_no_profit() {
-        let f = facts_by(&|_, _| None, &table());
+        let f = facts_at(&|_, _| None, &BossRuns::default());
         assert!(f.columns.iter().all(|c| c.profit.is_none() && c.loot == 0.));
         assert!(f.vaults.iter().all(|v| v.typical.is_none()));
     }
@@ -225,8 +388,7 @@ mod tests {
         let today = BufReader::new(flate2::read::GzDecoder::new(file)).lines()
             .map(|l| serde_json::from_str::<serde_json::Value>(&l.unwrap()).unwrap()).find(|g| g["nightmare"].is_array()).expect("a line for it");
         // As in the golden script: one chaos a letter of its name.
-        let table = table();
-        let f = facts_by(&|name, _| Some(name.encode_utf16().count() as f64), &table);
+        let f = facts_at(&|name, _| Some(name.encode_utf16().count() as f64), &BossRuns::default());
         let maps = today["nightmare"].as_array().unwrap();
         assert_eq!(maps.len(), f.columns.len());
         for m in maps {
@@ -234,7 +396,7 @@ mod tests {
             let column = f.columns.iter().find(|c| c.name == map.name).unwrap();
             assert_eq!(m[2], f.vaults[column.vault.unwrap()].name.as_str());
             for part in m[1].as_array().unwrap() {
-                let share = copies(map, part[0].as_str().unwrap().strip_suffix(" Fragment").unwrap());
+                let share = copies(map, part[0].as_str().unwrap().strip_suffix(" Fragment").unwrap(), PER_KILL);
                 assert!((share - part[1].as_f64().unwrap()).abs() < 1e-9, "{} {part}: {share}", map.name);
             }
         }

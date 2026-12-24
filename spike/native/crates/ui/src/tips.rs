@@ -13,6 +13,18 @@ static TIPS: Mutex<Tips> = Mutex::new(Tips { hints: Value::Null, news: vec![] })
 static TELL: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 fn tips() -> MutexGuard<'static, Tips> { TIPS.lock().unwrap_or_else(|e| e.into_inner()) }
+/// Whether a tip may show now, and how often the overlay was opened.
+static HERE: Mutex<(bool, bool, u64)> = Mutex::new((true, false, 0));
+fn here_now() -> MutexGuard<'static, (bool, bool, u64)> { HERE.lock().unwrap_or_else(|e| e.into_inner()) }
+/// `open`: the overlay has the keyboard; `calm`: in a town or hideout, or nobody knows where.
+/// Never over a fight.
+pub fn place(open: bool, calm: bool) {
+    let mut h = here_now();
+    if open && !h.1 { h.2 += 1 }
+    (h.0, h.1) = (open || calm, open);
+}
+pub fn may_show() -> bool { here_now().0 }
+
 /// Told when something is to be written down (`keep`).
 pub fn heard_by(f: impl Fn() + Send + Sync + 'static) { let _ = TELL.set(Box::new(f)); }
 
@@ -63,6 +75,16 @@ pub fn take(id: &str, most: u64) -> bool {
     news(News::Shown(id.into(), n + 1));
     true
 }
+/// The same for a line that stays through many windows: one overlay open counts once.
+pub fn line(id: &str, most: u64) -> bool {
+    static COUNTED: Mutex<Vec<(String, u64)>> = Mutex::new(vec![]);
+    let open = here_now().2;
+    let mut counted = COUNTED.lock().unwrap_or_else(|e| e.into_inner());
+    if counted.iter().any(|c| c.0 == id && c.1 == open) { return !gone(id) }
+    let on = take(id, most);
+    if on { counted.retain(|c| c.0 != id); counted.push((id.into(), open)) }
+    on
+}
 /// The player did what it says, or closed it.
 pub fn retire(id: &str) { if !done(&tips().hints, id) { news(News::Done(id.into())) } }
 
@@ -97,6 +119,16 @@ mod tests {
         assert!(!keep(&mut woke) && gone("new") && !take("new", 3) && count_check() == 8 && !keep(&mut woke));
         woke["hints"]["off"] = false.into();
         assert!(!keep(&mut woke) && !gone("new") && take("new", 3));
+        // Never over a fight; once for each time the overlay opens.
+        place(false, false);
+        assert!(!may_show());
+        place(false, true);
+        assert!(may_show() && line("mods", 2) && line("mods", 2) && shows("mods") == 1);
+        place(true, false);
+        assert!(may_show() && line("mods", 2) && shows("mods") == 2);
+        place(false, false);
+        place(true, false);
+        assert!(!line("mods", 2) && keep(&mut woke));
         // No setup yet: nothing to keep it in.
         let mut none = Value::Null;
         assert!(!keep(&mut none) && none.is_null());

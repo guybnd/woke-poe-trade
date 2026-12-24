@@ -3,3 +3,4 @@ pub mod admin;
 pub mod front;
 pub mod shot;
 pub mod snip;
+pub mod typing;

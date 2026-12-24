@@ -1,5 +1,6 @@
 //! Mods the item doesn't have, searched for on top of its own: the search line
 //! with its list, and the trade site's groups they sit in. Nothing here searches.
+use woke_ui::places::Placed as _;
 use super::numbers::{AddBox, NumberBox};
 use super::row::kind_colour;
 use super::Panel;
@@ -90,7 +91,7 @@ impl Panel {
         let first = groups[0].id;
         out.child(div().relative().children(super::flash::mark("add-mod")).flex().items_start().justify_end().gap(px(6.))
             .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to search for\u{2026}", window, cx))))
-            .child(div().id("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).label(MD).text_color(GOLD).cursor_pointer()
+            .child(div().placed("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).label(MD).text_color(GOLD).cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI)).tooltip(tip("Another group, like the trade site's: Not, Count, Weighted sum\u{2026}")).child("+ group")
                 .on_click(cx.listener(|this, _, _, cx| this.new_group(cx)))))
             .into_any_element()
@@ -107,7 +108,7 @@ impl Panel {
             _ => String::new(),
         };
         let mut head = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(2.)).border_b_1().border_color(LINE).bg(ca(0, 0.25)).label(MD)
-            .child(div().id(("type", id as usize)).flex_none().flex().items_center().gap(px(5.)).px(px(6.)).border_1().cursor_pointer()
+            .child(div().placed(("type", id as usize)).flex_none().flex().items_center().gap(px(5.)).px(px(6.)).border_1().cursor_pointer()
                 .border_color(if not { ca(0xc0584a, 0.8) } else { GOLD_FADE }).text_color(if not { c(0xff9b8a) } else { GOLD_HI })
                 .tooltip(tip(help)).child(name).child(icon('\u{f0d7}', px(9.)))
                 .on_click(cx.listener(move |this, _, _, cx| { this.adding.menu = if this.adding.menu == Some(id) { None } else { Some(id) }; this.shut_group_menu(cx) })))
@@ -127,7 +128,7 @@ impl Panel {
         let mut out = div().my(px(3.)).flex().flex_col().border_1().border_color(if not { ca(0xc0584a, 0.6) } else { LINE }).child(head);
         if self.adding.menu == Some(id) {
             let lines: Vec<AnyElement> = GROUP_TYPES.iter().map(|&(kind, name, hint, help)| {
-                div().id(name).flex().justify_between().gap(px(12.)).px(px(10.)).py(px(2.)).cursor_pointer().tooltip(tip(help))
+                div().placed(name).flex().justify_between().gap(px(12.)).px(px(10.)).py(px(2.)).cursor_pointer().tooltip(tip(help))
                     .when(kind == g.kind, |d| d.bg(ground()).text_color(GOLD_HI)).hover(|s| s.bg(ground()).text_color(GOLD_HI))
                     .child(name).child(div().body(px(12.)).text_color(DIM).child(hint))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -153,22 +154,22 @@ impl Panel {
     fn added_row(&mut self, at: usize, m: &AddedMod, group: AddedGroupType, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let off = m.disabled;
         let mut row = div().flex().items_center().gap(px(6.)).px(px(6.)).py(px(3.))
-            .child(div().id(("tick", at)).flex_none().cursor_pointer().text_color(if off { DIM } else { GOLD_HI })
+            .child(div().placed(("tick", at)).flex_none().cursor_pointer().text_color(if off { DIM } else { GOLD_HI })
                 .tooltip(tip(if off { "Search with this mod" } else { "Leave this mod out of the search" }))
                 .child(tick_box(!off, px(13.)))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(m) = this.preset_mut().filters.added_mods.get_mut(at) { m.disabled = !m.disabled }
                     this.changed(cx);
                 })))
-            .child(div().id(("kind", at)).flex_none().min_w(px(38.)).num(XS).text_color(DIM).tooltip(tip(KINDS[m.kind as usize].2)).child(add::label(m.kind).to_lowercase()));
-        let mut text = div().id(("text", at)).flex_1().min_w_0().text_center().body(LG).text_color(colour(m.kind)).when(off, |d| d.opacity(0.5)).child(m.stat_ref.clone());
+            .child(div().placed(("kind", at)).flex_none().min_w(px(38.)).num(XS).text_color(DIM).tooltip(tip(KINDS[m.kind as usize].2)).child(add::label(m.kind).to_lowercase()));
+        let mut text = div().placed(("text", at)).flex_1().min_w_0().text_center().body(LG).text_color(colour(m.kind)).when(off, |d| d.opacity(0.5)).child(m.stat_ref.clone());
         if m.kind == AddedModKind::Rune {
             let (data, item, line, not) = (self.data.clone(), self.item.clone(), m.stat_ref.clone(), group == AddedGroupType::Not);
             text = text.tooltip(move |w, cx| tip(rune_words(runes::giving(&data, &item, &line), not))(w, cx));
         }
         row = row.child(text);
         if add::is_weighted(group) {
-            row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(div().id(("weight", at)).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx)).tooltip(tip("Weight: this mod's value counts this many times in the sum")));
+            row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(div().placed(("weight", at)).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx)).tooltip(tip("Weight: this mod's value counts this many times in the sum")));
         }
         row.child(self.add_box(AddBox::Min(at), "min", 52., window, cx)).child(self.add_box(AddBox::Max(at), "max", 52., window, cx))
             .child(cross(("remove", at)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| {
@@ -228,14 +229,14 @@ impl Panel {
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).label(LG)
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
-        let mut out = div().id(("add", group as usize)).flex().flex_col()
+        let mut out = div().placed(("add", group as usize)).flex().flex_col()
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, _, cx| this.add_key(group, e, cx)))
             .child(bar);
         if open {
             let all = std::iter::once(None).chain(add::chips(map, poe2).into_iter().map(Some));
             let chips: Vec<AnyElement> = all.enumerate().map(|(i, k)| {
                 let n = k.map_or(counts.iter().sum(), |k| counts[k as usize]);
-                div().id(("chip", i)).px(px(7.)).py(px(1.)).border_1().border_color(LINE).label(px(12.)).text_color(DIM).cursor_pointer()
+                div().placed(("chip", i)).px(px(7.)).py(px(1.)).border_1().border_color(LINE).label(px(12.)).text_color(DIM).cursor_pointer()
                     .when(k == kind, |d| d.border_color(GOLD).text_color(GOLD_HI)).when(n == 0, |d| d.opacity(0.4))
                     .tooltip(tip(k.map_or("Every kind, each on its own line", |k| KINDS[k as usize].2))).child(k.map_or("All", add::label))
                     .on_click(cx.listener(move |this, _, _, cx| { if let Some(l) = this.search_line(group) { l.wanted = k } this.look_up(group, cx) }))
@@ -248,21 +249,21 @@ impl Panel {
                     lines.push(div().when(i > 0, |d| d.mt(px(2.)).border_t_1().border_color(LINE)).pt(px(4.)).pb(px(2.)).px(px(8.)).label(px(12.)).text_color(DIM).child(f.label()).into_any_element());
                 }
                 if h.unusual && !(i > 0 && hits[i - 1].unusual) {
-                    lines.push(div().id("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
+                    lines.push(div().placed("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
                         .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
                         .child("Not usually on this item").into_any_element());
                 }
-                let mut line = div().id(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
+                let mut line = div().placed(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
                     .when(Some(i) == sel, |d| d.bg(ground()))
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = Some(i); cx.notify() }))
                     .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));
                 let text = div().flex_1().min_w_0().when(h.unusual, |d| d.opacity(0.7));
                 line = match &h.rune {
-                    Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(div().id(("rune", i)).text_color(GOLD_HI).tooltip(super::by_name::name_tip(&self.data, r.rune.clone())).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
+                    Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(self.names_item(div().placed(("rune", i)), r.rune.clone()).text_color(GOLD_HI).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
                     None => line.child(text.child(index.entry(h).stat_ref.clone())),
                 };
                 let mine = h.rune.is_none() && !h.unusual && build.contains(&index.entry(h).stat_ref);
-                lines.push(line.when(mine, |d| d.child(div().id(("mine", i)).flex_none().tooltip(tip("In your build")).child(icon('\u{f4fc}', px(11.)).text_color(GOLD))))
+                lines.push(line.when(mine, |d| d.child(div().placed(("mine", i)).flex_none().tooltip(tip("In your build")).child(icon('\u{f4fc}', px(11.)).text_color(GOLD))))
                     .child(div().flex_none().num(XS).text_color(DIM).child(add::label(h.kind).to_lowercase())).into_any_element());
             }
             if typed && hits.is_empty() {
@@ -413,7 +414,7 @@ impl Panel {
 }
 
 fn cross(id: impl Into<gpui::ElementId>) -> gpui::Stateful<gpui::Div> {
-    div().id(id).flex_none().px(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(11.)))
+    div().placed(id).flex_none().px(px(2.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(11.)))
 }
 
 fn rune_words(names: Vec<String>, not: bool) -> String {

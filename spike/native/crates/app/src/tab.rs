@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
+use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said};
 use woke_setup::Keys;
 use woke_tab::settings::{Theirs, may_ask_from_afar, names_new_paths};
@@ -19,11 +20,12 @@ const IDLE: Duration = Duration::from_secs(60);
 static FROM_AFAR: AtomicBool = AtomicBool::new(false);
 pub fn from_afar() -> bool { FROM_AFAR.load(Relaxed) }
 
+struct Open { id: u64, /** On another device. */ afar: bool, say: Say }
 #[derive(Default)]
 pub struct Tabs {
     server: Mutex<Option<Server>>,
     listen: Mutex<Option<Listen>>,
-    lines: Mutex<Vec<(u64, Say)>>,
+    lines: Mutex<Vec<Open>>,
     theirs: Mutex<Theirs>,
     count: AtomicU64,
     /// The tab that was clicked last, if the overlay wasn't since: items go
@@ -36,7 +38,9 @@ pub struct Tabs {
     moved: AtomicBool,
 }
 impl Tabs {
-    pub fn say(&self, words: &str) { for (_, say) in &*lock(&self.lines) { say(words.into()) } }
+    pub fn say(&self, words: &str) { for l in &*lock(&self.lines) { (l.say)(words.into()) } }
+    /// Only to those on this PC.
+    pub fn say_here(&self, words: &str) { for l in lock(&self.lines).iter().filter(|l| !l.afar) { (l.say)(words.into()) } }
     /// The settings changed in the app.
     pub fn changed(&self, now: &Value) {
         if lock(&self.lines).is_empty() { return }
@@ -52,19 +56,21 @@ impl Tabs {
         let front = self.front.load(Relaxed);
         if front == 0 { return false }
         let lines = lock(&self.lines);
-        let Some((_, say)) = lines.iter().find(|l| l.0 == front) else { return false };
-        say(words());
+        let Some(l) = lines.iter().find(|l| l.id == front) else { return false };
+        (l.say)(words());
         true
     }
     /// The game changed. Off the window's thread.
     pub fn renew(&self) { if let Some(s) = &*lock(&self.server) { s.renew() } }
     fn gone(&self, id: u64) {
         let mut lines = lock(&self.lines);
-        lines.retain(|l| l.0 != id);
+        lines.retain(|l| l.id != id);
         let none = lines.is_empty();
         drop(lines);
         if self.front.compare_exchange(id, 0, Relaxed, Relaxed).is_err() { *lock(&self.behind) = Some(Instant::now()) }
-        if none { lock(&self.theirs).forget() }
+        let mut theirs = lock(&self.theirs);
+        theirs.went(id);
+        if none { theirs.forget() }
     }
 }
 
@@ -108,18 +114,18 @@ impl App for Page {
         // Its own calls: two tabs count theirs from the same number.
         let to = say.clone();
         let pages = served(&host, afar, move |words| to(words));
-        say(pages.log.so_far(woke_pages::log::Goes::Anywhere));
-        lock(&host.tabs().lines).push((id, say));
+        say(pages.log.so_far(if afar { Goes::Anywhere } else { Goes::ThisPc }));
+        lock(&host.tabs().theirs).came(id);
+        lock(&host.tabs().lines).push(Open { id, afar, say });
         let behind = lock(&host.tabs().behind).take().is_some_and(|t| t.elapsed() < Duration::from_secs(10));
-        let loads = lock(&host.tabs().theirs).loads();
-        Box::new(Tab { id, host: self.host.clone(), pages, afar, loads, behind })
+        Box::new(Tab { id, host: self.host.clone(), pages, afar, behind })
     }
 }
 /// The last tab went a while ago.
 impl Drop for Page { fn drop(&mut self) { if let Some(h) = self.host.upgrade() { h.tabs_gone() } } }
 struct Nobody;
 impl Line for Nobody { fn hear(&mut self, _: &str) {} }
-struct Tab { id: u64, host: Weak<Host>, pages: Arc<Pages>, /** On another device. */ afar: bool, /** How often settings had been loaded when it connected. */ loads: u64, /** It came back, and wasn't the one used last. */ behind: bool }
+struct Tab { id: u64, host: Weak<Host>, pages: Arc<Pages>, /** On another device. */ afar: bool, /** It came back, and wasn't the one used last. */ behind: bool }
 impl Line for Tab {
     fn hear(&mut self, words: &str) {
         // Only the page inside the app speaks through the script put before it.
@@ -134,10 +140,10 @@ impl Line for Tab {
                     host.tell(Word::Log("tab: another device may not change a file or program in the settings".into()));
                     return host.tabs().say(&woke_pages::tell::changed(&now.to_string()))
                 }
-                // A page loads the settings after it connects. One that hasn't is from before the
-                // app started again: what it holds says nothing about now.
-                let from_before = lock(&host.tabs().theirs).loads() == self.loads;
-                lock(&host.tabs().theirs).have(value);
+                let mut theirs = lock(&host.tabs().theirs);
+                let from_before = !theirs.is_current(self.id);
+                theirs.have(value);
+                drop(theirs);
                 let keys = if self.afar { Keys::Stay("another device may not turn it on") } else if from_before { Keys::Stay("this tab is from before the app started again") } else { Keys::AsSaid };
                 if let Some(saved) = host.setup.save_from(&text, temporary, quiet, keys) {
                     lock(&host.tabs().theirs).have((*saved).clone());

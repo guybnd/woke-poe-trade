@@ -4,7 +4,7 @@
 use crate::areas::Areas;
 use crate::follow::{Back, Follow};
 use crate::level;
-use crate::before::{self, Before, Wrote};
+use crate::before::{self, Before, Waits, Wrote};
 use crate::edit::{self, Do, Scope};
 use crate::move_log::{self, Logged, Who};
 use crate::my_build::{self, Using};
@@ -123,7 +123,7 @@ pub struct Filter {
     /// What our filters took the place of in the game's folder, newest first.
     pub before: Vec<Before>,
     /// The game's folder has a filter in this one's file that stays until you save, and which look said so.
-    untouched: bool,
+    leaves: Option<Waits>,
     looks: u64,
     pub(crate) game_side: crate::in_game::InGame,
     pub(crate) follow: Follow,
@@ -150,7 +150,7 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], untouched: false, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
@@ -579,12 +579,23 @@ impl Filter {
         self.save_next.get_or_insert(false);
         self.rebuild(cx);
     }
-    /// Your filter in the game's folder isn't touched before you save here.
-    pub fn leaves_yours(&self) -> bool { self.untouched }
-    /// Nothing goes into a file you put back, or that never had our filter, before you save.
+    /// Why the file in the game's folder isn't touched before you save.
+    pub fn leaves_yours(&self) -> Option<Waits> { self.leaves }
+    /// The same in words, for the window: why updates wait, and what to press.
+    pub(crate) fn says_it_waits(&self) -> Option<String> {
+        let save = self.save_name();
+        Some(match self.leaves? {
+            Waits::Never => format!("The filter in your game stays as it is until you press {save}. A copy is kept."),
+            Waits::PutBack => format!("You put your old filter back, so new prices wait. Press {save} to replace it; a copy is kept."),
+            Waits::Changed => format!("Your filter file was changed outside this app, so new prices wait. Press {save} to replace it; a copy is kept."),
+        })
+    }
+    /// What Save is called now: it tells the game too where it can.
+    pub(crate) fn save_name(&self) -> &'static str { if self.reload().is_some() { "Save + reload" } else { "Save" } }
+    /// Nothing goes into such a file before you save.
     fn wait_for_save(&mut self, cx: &mut Context<Self>) {
         self.look_before(cx);
-        if !before::waits_for_save(&self.disk, &self.file()) { return }
+        if before::waits_for_save(&self.disk, &self.file()).is_none() { return }
         if self.save_next == Some(false) && !self.picked { self.save_next = None }
         if self.last_save().is_none() { return }
         store::put_last_save(&mut self.cfg.rest, None);
@@ -597,10 +608,10 @@ impl Filter {
     fn look_before(&mut self, cx: &mut Context<Self>) {
         self.looks += 1;
         let (disk, name, n) = (self.disk.clone(), self.file(), self.looks);
-        let job = cx.background_spawn(async move { (before::list(&disk), before::waits_for_save(&disk, &name) && disk.filters().join(&name).exists()) });
+        let job = cx.background_spawn(async move { (before::list(&disk), before::waits_for_save(&disk, &name).filter(|_| disk.filters().join(&name).exists())) });
         cx.spawn(async move |this, cx| {
-            let (list, untouched) = job.await;
-            let _ = this.update(cx, |f, cx| if f.looks == n { (f.before, f.untouched) = (list, untouched); cx.notify() });
+            let (list, leaves) = job.await;
+            let _ = this.update(cx, |f, cx| if f.looks == n { (f.before, f.leaves) = (list, leaves); cx.notify() });
         }).detach();
     }
     /// A filter of before ours goes back into the game's folder, and into the game when it's this
@@ -877,7 +888,7 @@ impl Filter {
                 if asked { (f.saving, f.switching) = (false, false) }
                 if matches!(done, Ok((_, true))) { cx.emit(FilterEvent::Toast("Couldn't copy the sound files into your filter folder, so those rules will be silent.".into())) }
                 let done = done.map(|d| d.0);
-                match &done { Ok(w) if w.kept => f.kept_one(cx), Ok(_) if f.untouched => f.look_before(cx), _ => {} }
+                match &done { Ok(w) if w.kept => f.kept_one(cx), Ok(_) if f.leaves.is_some() => f.look_before(cx), _ => {} }
                 // Another file may be this one's by now: the folder changed.
                 let here = f.profiles.active() == profile && f.folder() == folder;
                 match done {

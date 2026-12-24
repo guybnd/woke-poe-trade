@@ -1,4 +1,5 @@
 //! A row's right-click menu, over everything else in the window.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, Context, KeyDownEvent, Pixels, Point, anchored, deferred, div, prelude::*, px};
 use woke_price::RowId;
@@ -39,14 +40,15 @@ impl Panel {
             MenuItem::TickPref => self.tick_switch(m.row, cx),
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
-        let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.menu = None; cx.notify() };
+        let item = self.item_menu.as_ref().and_then(|i| i.item.as_ref()).map(|e| super::item_menu::strip(e, self.data.is_poe2(), cx).flex_none().border_b_1().border_color(LINE));
+        let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.shut_menu(); cx.notify() };
         Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
-            div().id("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(320.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
+            div().placed("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(if item.is_some() { 420. } else { 320. })).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| shut(this, cx)))
-                .children(lines))).with_priority(10).into_any_element())
+                .children(item).children(lines))).with_priority(10).into_any_element())
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
@@ -57,7 +59,7 @@ impl Panel {
             .border_color(if e.checked || lit { FRAME_HI } else { ca(0x6b5636, 0.55) })
             .text_color(if e.checked || lit { GOLD_HI } else { GOLD });
         let mark = icon(if e.checked { '\u{f00c}' } else { glyph(action) }, px(11.));
-        div().id(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
+        div().placed(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(gpui::transparent_black())
             .when(after_line && !lit, |d| d.border_t_1().border_color(LINE_SOFT))
             .when(lit, |d| d.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6)))
@@ -80,7 +82,7 @@ impl Panel {
         ];
         div().flex().flex_none().mx(px(6.)).mt(px(2.)).mb(px(6.)).border_1().border_color(line).rounded(px(2.)).overflow_hidden()
             .children(options.into_iter().enumerate().map(|(i, (word, choice, mark, help))| {
-                div().id(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(4.)).cursor_pointer().text_color(DIM)
+                div().placed(word).flex_1().flex().items_center().justify_center().gap(px(5.)).py(px(3.)).px(px(4.)).cursor_pointer().text_color(DIM)
                     .when(i > 0, |d| d.border_l_1().border_color(line))
                     .hover(|s| s.text_color(FG).bg(ACCENT_SOFT))
                     .when(now == choice, |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI).shadow(vec![shadow(0., -2., 0., 0., GOLD, true)]))
@@ -94,7 +96,7 @@ impl Panel {
         match e.keystroke.key.as_str() {
             "down" => m.step(1),
             "up" => m.step(-1),
-            "escape" => self.menu = None,
+            "escape" => { self.shut_menu(); return self.menu_done(cx) },
             "enter" | "space" => {
                 let picked = m.lit.and_then(|i| match &m.items[i] { MenuItem::Entry(e) => Some(e.action), _ => None });
                 let row = m.row;
@@ -102,9 +104,9 @@ impl Panel {
             }
             _ => return,
         }
-        cx.stop_propagation();
-        cx.notify();
+        self.menu_done(cx);
     }
+    fn menu_done(&self, cx: &mut Context<Self>) { cx.stop_propagation(); cx.notify() }
 }
 
 impl Panel {
@@ -131,7 +133,7 @@ impl Panel {
             ("colours", _) => self.toggle_colour_tiles(cx),
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
-            ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
+            ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer" | "update", _) => { self.frame.step(what); self.width_changed(cx) }
             ("pick" | "pick-type" | "pick-key" | "pick-class" | "legacies", _) => self.pick_step(what, text, window, cx),
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),

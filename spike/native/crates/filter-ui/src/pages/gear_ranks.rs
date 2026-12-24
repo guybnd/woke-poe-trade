@@ -1,5 +1,6 @@
 //! Base ranks (BaseRanks.vue): a paper doll picks the slot, lanes on the left
 //! filter and take bases, and each row carries its ranks to click.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::base_ranks::{self, Bases, DEFENCES, DOLL, Lane, ORDER, Row, choices, defence_ink, extra_of, groups, kind_label, lane_of_key, lane_tip, needs, put_extra, reset, same_extra, signed, weapons};
 use crate::look::*;
@@ -231,21 +232,21 @@ impl Ranks {
         let word = |k: Wk| match k { Wk::X1 => "X1", Wk::X2 => "X2", Wk::R1 => "Rank 1", Wk::R2 => "Rank 2", Wk::R3 => "Rank 3", Wk::Rj => "Don't care", _ => "Rank –" };
         let chips = self.own.iter().map(|(n, k)| {
             let name = n.clone();
-            div().id(SharedString::from(n.to_string())).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(n.to_string()).child(div().text_color(GOLD_HI).child(word(*k)))
+            div().placed(SharedString::from(n.to_string())).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(n.to_string()).child(div().text_color(GOLD_HI).child(word(*k)))
                 .tooltip(name_tip(&self.p.filter, n.to_string(), "normal", None))
-                .child(div().id("x").px(px(3.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip(format!("Back to the filter's rank for {n}")))
+                .child(div().placed("x").px(px(3.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip(format!("Back to the filter's rank for {n}")))
                     .on_click(cx.listener(move |this, _, _, cx| this.p.filter.update(cx, |f, cx| f.edit(cx, |c| c.presets.weights.ranks.retain(|r| r.0 != name))))))
         }).collect::<Vec<_>>();
         let extras = self.own_extra.iter().map(|(n, p, class)| {
             let name = n.clone();
-            div().id(SharedString::from(format!("x:{n}"))).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(if *class { format!("All {n}") } else { n.to_string() }).child(div().text_color(extra_ink(*p)).child(signed(*p)))
+            div().placed(SharedString::from(format!("x:{n}"))).flex().items_center().gap(px(4.)).pl(px(6.)).pr(px(2.)).py(px(1.)).rounded(px(2.)).bg(PANEL_2).child(if *class { format!("All {n}") } else { n.to_string() }).child(div().text_color(extra_ink(*p)).child(signed(*p)))
                 .when(!class, |d| d.tooltip(name_tip(&self.p.filter, n.to_string(), "normal", None)))
-                .child(div().id("x").px(px(3.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip(format!("No extra score for {n}")))
+                .child(div().placed("x").px(px(3.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip(format!("No extra score for {n}")))
                     .on_click(cx.listener(move |this, _, _, cx| this.extra(std::slice::from_ref(&name), Extra::Set(0.), cx))))
         }).collect::<Vec<_>>();
         Some(div().flex().flex_none().flex_wrap().items_center().gap(px(5.)).num(XS)
-            .child(div().id("yours").flex().items_center().gap(px(4.)).text_color(DIM).child(icon('\u{f007}', px(9.))).child("Your ranks").tooltip(tip("Ranks you set on a test drop in Rare gear, and your extra scores"))).children(chips).children(extras)
-            .child(div().id("all-back").flex().items_center().gap(px(4.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f0e2}', px(9.))).child("All").tooltip(tip("Back to the filter's ranks, no extra scores"))
+            .child(div().placed("yours").flex().items_center().gap(px(4.)).text_color(DIM).child(icon('\u{f007}', px(9.))).child("Your ranks").tooltip(tip("Ranks you set on a test drop in Rare gear, and your extra scores"))).children(chips).children(extras)
+            .child(div().placed("all-back").flex().items_center().gap(px(4.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f0e2}', px(9.))).child("All").tooltip(tip("Back to the filter's ranks, no extra scores"))
                 .on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.edit(cx, |c| {
                     let w = &mut c.presets.weights;
                     w.ranks.retain(|r| r.0.ends_with(" Flask") || r.0.ends_with(" Tincture"));
@@ -254,7 +255,7 @@ impl Ranks {
     }
     fn bar(&self, poe2: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let field = woke_ui::text_input::well(false).flex().items_center().w(px(160.)).h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.find.clone()));
-        let tool = |id: &'static str, title: &'static str| div().id(id).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(woke_ui::look::tall(24.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(DIM).tooltip(tip(title));
+        let tool = |id: &'static str, title: &'static str| div().placed(id).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(woke_ui::look::tall(24.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(DIM).tooltip(tip(title));
         let mut kinds = vec![seg("every", self.defence.is_none(), true).child("All").tooltip(tip("Every armour")).on_click(cx.listener(|this, _, _, cx| { this.defence = None; this.fresh(cx) })).into_any_element()];
         kinds.extend(DEFENCES.map(|d| seg(d, self.defence == Some(d), false).children(d.split('/').map(dot)).child(d).tooltip(tip(format!("{d} armour: needs {}. Weapons and jewellery stay as they are.", needs(d))))
             .on_click(cx.listener(move |this, _, _, cx| { this.defence = (this.defence != Some(d)).then_some(d); this.fresh(cx) })).into_any_element()));
@@ -284,7 +285,7 @@ impl Ranks {
     fn doll(&self, poe2: bool, cx: &mut Context<Self>) -> AnyElement {
         const U: f32 = 30.;
         let Some(b) = &self.bases else { return div().into_any_element() };
-        let cell = |id: SharedString, lit: bool| div().id(id).absolute().flex().items_center().justify_center().border_1().bg(ca(0x080a18, 0.7)).cursor_pointer().overflow_hidden()
+        let cell = |id: SharedString, lit: bool| div().placed(id).absolute().flex().items_center().justify_center().border_1().bg(ca(0x080a18, 0.7)).cursor_pointer().overflow_hidden()
             .border_color(if lit { GOLD_HI } else { c(0x3a3026) }).when(lit, |d| d.shadow(vec![shadow(0., 0., 10., 0., ca(0xe6c88a, 0.45), false), shadow(0., 0., 10., 0., ca(0xe6c88a, 0.25), true)])).when(!lit, |d| d.hover(|s| s.border_color(c(0xc8c8c8))));
         let all = cell("all".into(), self.slot.is_none() && self.kind.is_none()).left(px(6.)).top(px(6.)).w(px(56.)).h(px(26.)).label(SM).text_color(GOLD_HI).child("All").tooltip(tip(format!("All gear · {}", b.list.len())))
             .on_click(cx.listener(|this, _, _, cx| { (this.slot, this.kind) = (None, None); this.fresh(cx) }));
@@ -304,7 +305,7 @@ impl Ranks {
         let Some(b) = &self.bases else { return div().into_any_element() };
         let tiles = weapons(poe2).iter().copied().chain(["Quiver"]).map(|k| {
             let lit = self.kind == Some(k);
-            div().id(k).h(px(30.)).flex().items_center().justify_center().border_1().border_color(if lit { GOLD_HI } else { c(0x2e261c) }).bg(ca(0x080a18, 0.6)).cursor_pointer().overflow_hidden().hover(|s| s.border_color(ACCENT)).children(b.kind_art(k).map(|a| item_picture(a, 25.)))
+            div().placed(k).h(px(30.)).flex().items_center().justify_center().border_1().border_color(if lit { GOLD_HI } else { c(0x2e261c) }).bg(ca(0x080a18, 0.6)).cursor_pointer().overflow_hidden().hover(|s| s.border_color(ACCENT)).children(b.kind_art(k).map(|a| item_picture(a, 25.)))
                 .tooltip(tip(format!("{} · {}", kind_label(poe2, k), b.in_cats(&[k]).len()))).on_click(cx.listener(move |this, _, _, cx| {
                     this.kind = (this.kind != Some(k)).then_some(k);
                     this.slot = if weapons(poe2).contains(&k) { Some("weapon") } else if this.kind.is_some() { None } else { this.slot };
@@ -318,11 +319,11 @@ impl Ranks {
             let (label, ink) = (l.label(), l.ink());
             let n = self.scope.iter().filter(|i| self.lanes[**i] == l).count();
             let (lit, painting) = (self.only == Some(l), self.brush == Some(l));
-            let brush = div().id("brush").flex().flex_none().items_center().justify_center().w(px(22.)).h(woke_ui::look::tall(20.)).border_1().border_color(if painting { ink } else { NONE }).text_color(if painting { ink } else { c(0x6d6458) }).map(|d| {
+            let brush = div().placed("brush").flex().flex_none().items_center().justify_center().w(px(22.)).h(woke_ui::look::tall(20.)).border_1().border_color(if painting { ink } else { NONE }).text_color(if painting { ink } else { c(0x6d6458) }).map(|d| {
                 let says = if self.picked.is_empty() { format!("Paint {label}: click or sweep bases · key {}", l.key()) } else { format!("Rank the {} picked {label}", self.picked.len()) };
                 d.cursor_pointer().hover(|s| s.text_color(ink).border_color(c(0x3a3026))).child(icon('\u{f1fc}', XS)).tooltip(tip(says)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.use_brush(l, cx) }))
             });
-            div().id(label).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(2.)).py(px(1.)).border_1().border_l(px(3.)).border_color(if lit { ink } else { Rgba { a: 0.55, ..ink } }).bg(if lit { Rgba { a: 0.14, ..ink } } else { c(0x100d0a) }).label(SM).text_color(ink).cursor_pointer().hover(|s| s.bg(c(0x18130d)))
+            div().placed(label).flex().items_center().gap(px(6.)).pl(px(7.)).pr(px(2.)).py(px(1.)).border_1().border_l(px(3.)).border_color(if lit { ink } else { Rgba { a: 0.55, ..ink } }).bg(if lit { Rgba { a: 0.14, ..ink } } else { c(0x100d0a) }).label(SM).text_color(ink).cursor_pointer().hover(|s| s.bg(c(0x18130d)))
                 .drag_over::<Dragged>(|s, _, _, _| s.border_color(GOLD_HI)).on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.rank(&d.list, l, false, cx)))
                 .child(rank_glyph(l, ink)).child(label).child(div().flex_1()).child(div().num(XS).text_color(DIM).child(n.to_string())).child(brush)
                 .tooltip(tip(lane_tip(l, &if lit { "Show every rank".to_string() } else { format!("Show only {label}") }, poe2))).on_click(cx.listener(move |this, _, _, cx| { this.only = (this.only != Some(l)).then_some(l); this.fresh(cx) }))
@@ -331,7 +332,7 @@ impl Ranks {
     }
     /// The ranks to click at a row's end.
     fn ranks(&self, exotic: bool, now: Option<Lane>, title: impl Fn(Lane) -> String, act: impl Fn(&mut Self, Lane, &mut Context<Self>) + Clone + 'static, cx: &mut Context<Self>) -> AnyElement {
-        div().flex().flex_none().w(px(self.wide)).justify_end().child(group().id("choices").on_click(|_, _, cx| cx.stop_propagation()).children(choices(exotic).iter().enumerate().map(|(i, l)| {
+        div().flex().flex_none().w(px(self.wide)).justify_end().child(group().placed("choices").on_click(|_, _, cx| cx.stop_propagation()).children(choices(exotic).iter().enumerate().map(|(i, l)| {
             let (l, lit, act) = (*l, now == Some(*l), act.clone());
             seg(l.label(), lit, i == 0).when(lit, |d| d.border_b_2().border_color(l.ink())).child(rank_glyph(l, if lit { l.ink() } else { c(0x8a7a60) })).tooltip(tip(title(l))).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); act(this, l, cx) }))
         }))).into_any_element()
@@ -340,7 +341,7 @@ impl Ranks {
         let Some(b) = &self.bases else { return div().into_any_element() };
         let f = self.p.filter.read(cx);
         let poe2 = f.poe2();
-        let line = |ink: Rgba| div().id(at).reach().flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.04)));
+        let line = |ink: Rgba| div().placed(at).reach().flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.04)));
         let art = |a: Option<&str>| match a { Some(a) => item_picture(a, 26.), None => div().flex_none().size(px(26.)).into_any_element() };
         let name = |open: bool, words: &'static str, n: usize| div().flex().flex_1().min_w_0().items_center().gap(px(6.)).label(MD).text_color(GOLD_HI).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(9.))).child(words).child(div().num(XS).text_color(FAINT).child(n.to_string()));
         let picked = |d: gpui::Stateful<gpui::Div>| d.bg(ca(0xe6c88a, 0.12)).shadow(vec![shadow(0., 0., 0., 1., GOLD_HI, true)]);
@@ -375,7 +376,7 @@ impl Ranks {
                     .child(div().flex_1().min_w_0().truncate().num(SM).text_color(NORMAL).child(x.name.to_string()))
                     .child(div().flex().flex_none().w(px(LEVEL)).justify_end().num(XS).text_color(FAINT).child(if x.drop > 0 { x.drop.to_string() } else { String::new() }))
                     .child(div().flex().flex_none().w(px(DOTS)).children(parts.into_iter().map(dot)))
-                    .child(div().id("extra").flex().flex_none().w(px(EXTRA)).justify_end().num(SM).text_color(extra_ink(own)).when(own == 0. && !lit, |d| d.opacity(0.).group_hover(hover, |s| s.opacity(1.))).children(extra).tooltip(tip("Extra score, on top of the rank")).on_click(|_, _, cx| cx.stop_propagation()))
+                    .child(div().placed("extra").flex().flex_none().w(px(EXTRA)).justify_end().num(SM).text_color(extra_ink(own)).when(own == 0. && !lit, |d| d.opacity(0.).group_hover(hover, |s| s.opacity(1.))).children(extra).tooltip(tip("Extra score, on top of the rank")).on_click(|_, _, cx| cx.stop_propagation()))
                     .child(self.ranks(x.exotic, Some(lane), |l| lane_tip(l, l.label(), poe2), move |this, l, cx| { let list = this.with(i); this.rank(&list, l, false, cx) }, cx))
                     .tooltip(name_tip(&self.p.filter, x.name.to_string(), "normal", Some(note)))
                     .when(self.brush.is_none(), |d| d.on_drag(Dragged { list: drag, words }, |d, _, _, cx| cx.new(|_| d.clone())))
@@ -405,18 +406,18 @@ impl Ranks {
         let last = (first + (f32::from(seen) / ROW) as usize + 8).min(rows.len());
         let made: Vec<_> = (first..last).map(|i| self.row(i, &rows[i], window, cx)).collect();
         let (area, more) = (self.area.clone(), self.rows.len().saturating_sub(self.cap));
-        let body = div().id("rows").size_full().overflow_y_scroll().track_scroll(&self.scroll)
+        let body = div().placed("rows").size_full().overflow_y_scroll().track_scroll(&self.scroll)
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
                 let under = f32::from(e.position.y - this.area.get().top() - this.scroll.offset().y) / ROW;
                 if this.brush.is_none() && under >= this.view_rows().len() as f32 { this.marquee = Some((e.position, e.position)); cx.notify() }
             }))
             .child(div().flex_none().h(px(first as f32 * ROW))).children(made).child(div().flex_none().h(px((rows.len() - last) as f32 * ROW)))
-            .when(more > 0, |d| d.child(div().id("more").mx(px(8.)).my(px(4.)).px(px(10.)).py(px(2.)).border_1().border_dashed().border_color(c(0x3a3026)).num(SM).text_color(GOLD_HI).cursor_pointer().child(format!("+{more}")).on_click(cx.listener(|this, _, _, cx| { this.cap += MOST; cx.notify() }))))
+            .when(more > 0, |d| d.child(div().placed("more").mx(px(8.)).my(px(4.)).px(px(10.)).py(px(2.)).border_1().border_dashed().border_color(c(0x3a3026)).num(SM).text_color(GOLD_HI).cursor_pointer().child(format!("+{more}")).on_click(cx.listener(|this, _, _, cx| { this.cap += MOST; cx.notify() }))))
             .when(self.rows.is_empty(), |d| d.child(div().p(px(8.)).num(XS).text_color(FAINT).child("No bases here.")));
         // The buttons' room, so the heads sit over their columns.
         let ranks = self.wide;
         let cols = rows.iter().any(|r| matches!(r, Row::Base { .. })).then(|| {
-            let col = |id: &'static str, w: f32, words: &'static str, says: &'static str| div().id(id).flex().flex_none().w(px(w)).justify_end().child(words).when(!says.is_empty(), |d| d.tooltip(tip(says)));
+            let col = |id: &'static str, w: f32, words: &'static str, says: &'static str| div().placed(id).flex().flex_none().w(px(w)).justify_end().child(words).when(!says.is_empty(), |d| d.tooltip(tip(says)));
             div().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).pl(px(8.)).pr(px(8.)).bg(c(0x14100c)).num(XS).text_color(DIM).whitespace_nowrap()
                 .child(div().flex_none().w(px(26.))).child(div().flex_1().child("Base")).child(col("level", LEVEL, "Level", "Drop level: the lowest area level it drops in")).child(div().flex_none().w(px(DOTS)))
                 .child(col("extra", EXTRA, if self.scored { "Extra" } else { "" }, if self.scored { "Extra score in points, on top of the rank" } else { "" })).child(col("rank", ranks, "Rank", "Its rank in the filter").justify_center())
@@ -432,7 +433,7 @@ impl Render for Dragged { fn render(&mut self, _: &mut Window, _: &mut Context<S
 fn dot(part: &str) -> gpui::Div { div().flex_none().size(px(7.)).rounded_full().mr(px(2.)).bg(defence_ink(part)) }
 fn group() -> gpui::Div { div().flex().flex_none().items_center().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden() }
 fn seg(id: impl Into<gpui::ElementId>, lit: bool, first: bool) -> gpui::Stateful<gpui::Div> {
-    div().id(id).flex().items_center().justify_center().h(woke_ui::look::tall(22.)).min_w(px(24.)).px(px(5.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(!first, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI))
+    div().placed(id).flex().items_center().justify_center().h(woke_ui::look::tall(22.)).min_w(px(24.)).px(px(5.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(!first, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI))
 }
 
 impl Render for Ranks {
@@ -443,11 +444,11 @@ impl Render for Ranks {
         let left = div().flex().flex_col().flex_none().w(px(252.)).gap(px(6.)).child(self.doll(poe2, cx)).child(self.kinds(poe2, cx)).child(self.legend(poe2, cx));
         let ladder = self.ladder(poe2, window, cx);
         let marquee = self.marquee.map(|(a, b)| gpui::deferred(gpui::anchored().position(gpui::point(a.x.min(b.x), a.y.min(b.y))).child(div().w((a.x - b.x).abs()).h((a.y - b.y).abs()).border_1().border_color(GOLD_HI).bg(ca(0xe6c88a, 0.12)))));
-        div().id("ranks").track_focus(&self.focus).on_key_down(cx.listener(Self::key))
+        div().placed("ranks").track_focus(&self.focus).on_key_down(cx.listener(Self::key))
             .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| if let Some(m) = &mut this.marquee { if e.pressed_button == Some(MouseButton::Left) { m.1 = e.position } else { this.marquee = None } cx.notify() }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, e: &gpui::MouseUpEvent, _, cx| this.box_done(e.modifiers.shift, cx)))
             .flex().flex_col().size_full().min_h_0().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.))
             .when(score, |d| d.child(div().flex_none().px(px(8.)).py(px(4.)).border_l_2().border_color(ACCENT).num(XS).text_color(DIM).child("A move here also sets the base's rank for the score (Gear › Rare gear).")))
-            .children(own).child(bar).child(div().flex().flex_1().min_h_0().gap(px(8.)).child(div().id("doll").h_full().overflow_y_scroll().child(left)).child(ladder)).children(marquee)
+            .children(own).child(bar).child(div().flex().flex_1().min_h_0().gap(px(8.)).child(div().placed("doll").h_full().overflow_y_scroll().child(left)).child(ladder)).children(marquee)
     }
 }

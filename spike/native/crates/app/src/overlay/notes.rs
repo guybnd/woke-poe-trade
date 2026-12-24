@@ -37,7 +37,7 @@ impl Overlay {
     }
     /// The notes of the page that are up: `Core::page_notes`.
     pub(super) fn page_notes(&mut self, notes: &serde_json::Value, cx: &mut Context<Self>) {
-        for n in notes["list"].as_array().into_iter().flatten().filter(|_| notes["there"] != true) { self.say(format!("note: {}", n["text"].as_str().unwrap_or_default())) }
+        for n in notes["list"].as_array().into_iter().flatten().filter(|_| notes["there"] != true) { self.say_note(n["text"].as_str().unwrap_or_default()) }
         self.play.icons.update(cx, |p, cx| p.page_notes(notes, cx));
         self.playing(cx);
     }

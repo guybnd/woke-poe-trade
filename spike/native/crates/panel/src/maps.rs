@@ -1,5 +1,6 @@
 //! The map strips' common parts: Map mods' own settings, what each strip found
 //! out about the open check, a rating chip and the Any / Has / Not switch.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, AnyView, ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, SharedString, Stateful, Subscription, Window, anchored, deferred, div, prelude::*, px};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -251,8 +252,9 @@ impl Panel {
         if !self.is_nightmare() { return }
         let Some(market) = &self.market else { return };
         let (book, kit) = (market.prices.book(), self.kit.clone());
+        let mine = cx.try_global::<super::ties::Ties>().map(|t| t.bosses.clone()).unwrap_or_default();
         if book.is_empty() { return }
-        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults()) });
+        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults(), &mine) });
         cx.spawn(async move |this, cx| {
             let facts = done.await;
             let _ = this.update(cx, |this, cx| { this.maps.nightmare = Some(Rc::new(facts)); cx.notify() });
@@ -276,7 +278,7 @@ impl Panel {
         let colour = rating_colour(now);
         let title = format!("{}. Click for the next: Bad, Care, Want, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
         let (next, menu) = (of.clone(), of);
-        rating_box(div().id(id), now).w(px(37.4)).flex().justify_center().cursor_pointer()
+        rating_box(div().placed(id), now).w(px(37.4)).flex().justify_center().cursor_pointer()
             .hover(move |s| match colour { Some(_) => s, None => s.border_color(LINE_STRONG).text_color(FG) })
             .tooltip(tip(title)).child(now.word())
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.rate(&next, now.next(), cx) }))
@@ -292,7 +294,7 @@ impl Panel {
     pub(crate) fn states(&self, id: (&'static str, usize), now: State, title: fn(State) -> &'static str, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
         segment().children(State::ALL.into_iter().enumerate().map(|(i, s)| {
             let set = set.clone();
-            div().id((id.0, id.1 * 3 + i)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer().when(i > 0, |d| d.border_l_1().border_color(LINE))
+            div().placed((id.0, id.1 * 3 + i)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer().when(i > 0, |d| d.border_l_1().border_color(LINE))
                 .map(|d| if s != now { d.hover(|h| h.bg(CHIP_GROUND)) } else { d.text_color(FG).bg(match s { State::Any => RAISED, State::Has => faint(UP, 0.28), State::Not => faint(DOWN, 0.28) }) })
                 .tooltip(tip(title(s))).child(s.label())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); set(this, s, cx) }))
@@ -301,7 +303,7 @@ impl Panel {
 
     /// The menu open over a strip: a rating to pick, or a profile.
     pub(crate) fn map_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let line = |id: usize, on: bool, text: SharedString| div().id(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
+        let line = |id: usize, on: bool, text: SharedString| div().placed(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT)).child(div().w(px(12.)).when(on, |d| d.child(icon('\u{f00c}', px(11.)).text_color(GOLD)))).child(text);
         let (at, lines): (_, Vec<AnyElement>) = match self.maps.menu.as_ref()? {
             MapMenu::Rate { at, of, now } => (*at, Rating::ALL.into_iter().enumerate().map(|(i, r)| {
@@ -319,7 +321,7 @@ impl Panel {
             }
         };
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().id("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
+            div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
                 .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines))).with_priority(10).into_any_element())
     }
@@ -377,7 +379,7 @@ pub(crate) fn zone() -> gpui::Div {
 }
 /// Today's small framed button, lit while `on`.
 pub(crate) fn tool(id: &'static str, on: bool) -> Stateful<gpui::Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).line_height(px(17.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).text_size(XS).text_color(DIM).bg(RAISED).cursor_pointer()
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).line_height(px(17.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).text_size(XS).text_color(DIM).bg(RAISED).cursor_pointer()
         .hover(|s| s.text_color(FG)).when(on, |d| d.text_color(FG).border_color(ACCENT).bg(ACCENT_SOFT))
 }
 pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } else { '\u{f078}' }, XS).text_color(DIM) }
@@ -385,7 +387,7 @@ pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } els
 /// The "?" with a long explanation: `**bold**` and `[[keys]]` lose their marks.
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
     let plain = text.replace("**", "").replace("[[", "").replace("]]", "").replace("\n- ", "\n\u{2022} ");
-    div().id(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
+    div().placed(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
         .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).tooltip(tip(plain))
         .on_click(|_, _, cx| cx.stop_propagation()).child("?").into_any_element()
 }
