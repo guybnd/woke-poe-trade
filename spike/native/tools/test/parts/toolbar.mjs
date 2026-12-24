@@ -271,7 +271,7 @@ const play = [
 // ---- the cards the tools' page draws ----
 
 const cards = [
-  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy name; Log a kill opens its form.", "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed.", async (p, finds, game, ctx, s) => {
+  part('dock-cards', 150, "The whole Campaign card with Step done and its buttons; a right click on an item's name and Copy; Log a kill opens its form.", "Step done, the character switch and the gems are only looked for and in the picture: they aren't pressed.", async (p, finds, game, ctx, s) => {
     game.enter('start'); await sleep(700); game.enter('next')
     await needIcon(p, 'campaign', 15000)
     await p.overlay(true)
@@ -304,8 +304,8 @@ const cards = [
       await p.act(`right ${x} ${y}`)
       await p.wait(() => p.place('dock', 'item menu'), 3000)
       await sleep(300)
-      const copy = words(p, p.place('dock', 'item menu') ?? [0, 0, 0, 0]).find(a => /^Copy name/.test(a[0]))
-      if (finds.check('it has Copy name', copy, p.places('dock', 'words').map(a => a[0]).slice(-12).join(' | '))) {
+      const copy = words(p, p.place('dock', 'item menu') ?? [0, 0, 0, 0]).find(a => a[0] === 'Copy')
+      if (finds.check('it has Copy, for the name', copy, p.places('dock', 'words').map(a => a[0]).slice(-12).join(' | '))) {
         await p.click(middle(copy[1]))
         await sleep(500)
         await away(p)
@@ -618,13 +618,15 @@ const bar = [
     finds.check('the grip moves the toolbar', there && there[0] - all0[0] > 300, `${show(all0)}, then ${show(there)}`)
     await p.keep('toolbar-moved')
     game.enter('map')
-    const left = rail(p)
     await sleep(4000)
+    // Those pinned: a tool that is only open, as the Run timer on its first day, starts shut and so isn't there.
+    const pinned = config(s)?.widgets.find(w => w.wmType === 'menu')?.pinned?.map(n => `tool-${n}`) ?? [], left = rail(p).filter(n => pinned.includes(n))
+    finds.check('the tools pinned are saved', left.includes(low) && !left.includes(top), left.join(', '))
     const q = await ctx.again()
     await q.overlay(true)
     await sleep(1000)
     finds.check('after a restart it stands there', near(at(q, 'all-tools'), there, 3), `${show(there)}, now ${show(at(q, 'all-tools'))}`)
-    finds.check('with the same tools in the same order', show(rail(q)) === show(left), `${left.join(', ')}; now ${rail(q).join(', ')}`)
+    finds.check('with the same tools in the same order', left.length && show(rail(q)) === show(left), `${left.join(', ')}; now ${rail(q).join(', ')}`)
     finds.check('the Loot filter icon is there, the area known from before', await q.wait(() => icon(q, 'loot-filter'), 5000), icons(q).join(', '))
     await q.keep('toolbar-restarted')
     if (!await q.front()) {
@@ -824,7 +826,7 @@ function folder (kept, ctx) {
   fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
   const own = path.join(kept, 'loot', `poe${ctx.game}`)
   fs.mkdirSync(own, { recursive: true })
-  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, neversink: { on: true, level: 1 } }))
+  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, neversink: { on: true, level: 1 }, presets: { currency: { on: true }, weights: { on: true } } }))
 }
 const area = (name, parts, more = () => {}, { before = folder, own = change, ...o } = {}) => ({
   name, page: true, start: 90000, parts,

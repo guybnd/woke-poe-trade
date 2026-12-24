@@ -330,7 +330,8 @@ const items = part('new-league-items', 200, 'Newer items that were downloaded ar
   await shut(last)
 })
 
-const scan = c => { if (!c.widgets.some(w => w.wmType === 'woke-runeshape-scan')) c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 } }) }
+// The icon is there once the solver was used: `iconOn` is what that leaves.
+const scan = c => { if (!c.widgets.some(w => w.wmType === 'woke-runeshape-scan')) c.widgets.push({ wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1, wmType: 'woke-runeshape-scan', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 }, iconOn: true }) }
 export default [
   area('game', [gameChoice], { page: true, prefs: { experimental: true } }),
   area('title', [ownTitle], { page: true, prefs: { game: 'auto' } }),
