@@ -1,4 +1,5 @@
-//! Starting again, after a setting that needs it. After a fault: faults.rs.
+//! One app at a time: starting again after a setting that needs it, a second
+//! copy, and the app from before native. After a fault: faults.rs.
 use std::process::Command;
 
 /// The app as it was started, once this one has ended: two at a time would
@@ -29,4 +30,25 @@ pub fn is_first() -> bool {
     use windows::Win32::System::Threading::CreateMutexW;
     // SAFETY: the handle is kept open on purpose until the process ends.
     unsafe { CreateMutexW(None, false, windows::core::w!("woke-native-overlay")).is_err() || GetLastError() != ERROR_ALREADY_EXISTS }
+}
+
+/// Today's app runs: it wants the same hotkeys, and only one of two gets them.
+/// Its window for a second start of itself (Chromium's) is named after its folder.
+fn todays_app_runs() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, HWND_MESSAGE};
+    use windows::core::{HSTRING, w};
+    let Some(folder) = woke_setup::windows::todays_folder() else { return false };
+    // SAFETY: only looks.
+    unsafe { FindWindowExW(Some(HWND_MESSAGE), None, w!("Chrome_MessageWindow"), &HSTRING::from(folder.as_os_str())).is_ok_and(|w| !w.is_invalid()) }
+}
+/// Asks to quit it first. False: the player would rather not start this one.
+pub fn alone() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDRETRY, MB_ICONINFORMATION, MB_RETRYCANCEL, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
+    use windows::core::w;
+    while todays_app_runs() {
+        // SAFETY: a box of Windows' own; it returns once it's answered.
+        let answer = unsafe { MessageBoxW(None, w!("The Woke PoE Trade you already had is running, and both use the same keys.\n\nQuit it first: right-click its icon by the clock and pick Quit. Then press Retry."), w!("Woke PoE Trade (native)"), MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) };
+        if answer != IDRETRY { return false }
+    }
+    true
 }

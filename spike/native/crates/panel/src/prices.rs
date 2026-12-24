@@ -148,7 +148,7 @@ impl Panel {
     }
     /// Nothing to search for: a dropped item, or a Chaos Orb, which trades in the game's own exchange.
     pub(crate) fn never_searches(&self) -> bool {
-        self.retired() || (self.item.info.ref_name == "Chaos Orb" && self.parts.as_ref().is_some_and(|p| p.about.found().is_some()))
+        self.retired() || (self.item.info.ref_name == "Chaos Orb" && self.kit.player().ninja_first && self.parts.as_ref().is_some_and(|p| p.about.found().is_some()))
     }
     fn map_exchange(&self) -> Option<MapExchange> {
         self.parts.as_ref()?;
@@ -165,7 +165,7 @@ impl Panel {
             // Prices on their way might make the search unneeded.
             let bulk = self.presets.active == "filters.preset_bulk";
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
-            if loading && hold_search(true, false, bulk, is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
+            if loading && hold_search(self.kit.player().ninja_first, false, bulk, is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
                 p.waiting = true;
                 return;
             }
@@ -216,9 +216,9 @@ impl Panel {
         if p.bulk.as_ref().is_some_and(|(t, _)| t.read(cx).league() != league) { p.bulk = None }
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
-        let builtin = self.web.builtin;
+        let (builtin, by_account) = (self.web.builtin, self.seller == woke_choices::Seller::Account);
         let save = self.bulk_save(cx);
-        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.builtin = builtin; t.save = save; t });
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, by_account, cx); t.builtin = builtin; t.save = save; t });
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
@@ -256,11 +256,11 @@ impl Panel {
     /// The first thing in the window: what poe.ninja or the exchange says.
     /// poe.ninja answers it, so only a click spends a search.
     pub(crate) fn ninja_holds(&self) -> bool {
-        self.parts.as_ref().is_some_and(|p| p.about.found().is_some()) && (self.by_exchange() || is_priced_as_is(&self.item, self.data.is_poe2()))
+        self.kit.player().ninja_first && self.parts.as_ref().is_some_and(|p| p.about.found().is_some()) && (self.by_exchange() || is_priced_as_is(&self.item, self.data.is_poe2()))
     }
     pub(crate) fn price_verdict(&self, _: &Context<Self>) -> Option<AnyElement> {
         let p = self.parts.as_ref()?;
-        if p.bulk.is_some() { return None }
+        if p.bulk.is_some() || !self.kit.player().ninja_first { return None }
         let fixed = is_priced_as_is(&self.item, self.data.is_poe2());
         p.about.found()?;
         let shown = if fixed { self.listings.is_none() } else { self.by_exchange() };

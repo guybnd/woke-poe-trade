@@ -12,13 +12,14 @@ fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtur
 fn combos() -> Image { load("screens/runeshape-combos-1080p.png") }
 fn blank() -> Image { Image { w: 1280, h: 720, data: vec![20; 1280 * 720 * 4].into() } }
 
-struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, shots: AtomicUsize }
+struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
 impl Game for Fake {
     fn bounds(&self) -> Option<Rect> { let i = self.img.lock().unwrap(); Some(Rect { x: 0, y: 0, w: i.w, h: i.h }) }
     fn active(&self) -> bool { *self.active.lock().unwrap() }
     fn focused(&self) -> bool { self.active() }
-    fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); Ok(self.img.lock().unwrap().crop(part)) }
+    fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
     fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
+    fn rest(&self) { self.rests.fetch_add(1, Ordering::SeqCst); }
 }
 type Said = Arc<Mutex<Vec<(String, Value)>>>;
 struct Desk { game: Arc<Fake>, said: Said, screen: Screen, _one: MutexGuard<'static, ()> }
@@ -29,7 +30,7 @@ fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()
 fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
 fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0) });
+    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
     let said = Said::default();
     let to = said.clone();
     let emit = Arc::new(move |name: &str, v: Value| {
@@ -79,9 +80,15 @@ fn a_panel_is_read_once_and_cleared_when_it_goes() {
     let shots = d.shots();
     wait("two more looks", || d.shots() >= shots + 2);
     assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
+    // Only its place was grabbed, the first look too.
+    let whole = |p: &Rect| p.w == 1920;
+    assert!(!d.game.parts.lock().unwrap().iter().any(whole));
     d.show(blank());
     wait("the marks go", || d.count("clear") == 1);
+    assert!(d.game.parts.lock().unwrap().iter().any(|p| p.w == 1280), "gone from its place: the whole window is looked at");
+    assert_eq!(d.game.rests.load(Ordering::SeqCst), 0);
     d.ask("runeshape-scan-stop", json!({}));
+    assert_eq!(d.game.rests.load(Ordering::SeqCst), 1, "what grabs the screen is told to close");
     nap(100);
     let shots = d.shots();
     nap(900);
@@ -160,12 +167,14 @@ fn dropped_mid_scan_everything_stops() {
     wait("looks", || d.shots() > 0);
     let Desk { game, said, screen, _one } = d;
     drop(screen);
+    // Every scan's thread holds the game until its last line.
+    assert_eq!(Arc::strong_count(&game), 1, "something still holds the game");
+    // Joined threads can stay listed for a moment on a busy PC.
     #[cfg(target_os = "linux")]
-    assert_eq!(threads(), 0);
+    wait("no threads", || threads() == 0);
     let before = (game.shots.load(Ordering::SeqCst), said.lock().unwrap().len());
     nap(900);
     assert_eq!((game.shots.load(Ordering::SeqCst), said.lock().unwrap().len()), before);
-    assert_eq!(Arc::strong_count(&game), 1, "something still holds the game");
 }
 
 #[test]

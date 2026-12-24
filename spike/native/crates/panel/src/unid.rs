@@ -9,7 +9,7 @@ use woke_core::{BaseType, make_identified_unique};
 use woke_net::prices::units::{Rates, format_amount};
 use woke_net::prices::variable::is_variable;
 use woke_price::unid::{RuledOut, Unid, resolve};
-use woke_price::{Check, Options, create_presets};
+use woke_price::{Check, create_presets};
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -98,7 +98,7 @@ impl Panel {
     fn take_unique(&mut self, unique: Arc<BaseType>, by_you: bool, cx: &mut Context<Self>) -> bool {
         let Some(from) = self.unid.as_ref().map(|u| u.of.item.clone()) else { return false };
         let item = make_identified_unique(&self.data, unique, &from);
-        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &Options::new(&self.title)) {
+        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, None)) {
             Ok(p) => p,
             Err(e) => { self.say(e.to_string(), cx); return false }
         };
@@ -106,7 +106,7 @@ impl Panel {
         let mut next = Panel::new(self.kit.clone(), Check { item: Arc::new(item), presets }, self.title.clone(), cx);
         std::mem::swap(&mut next.frame, &mut self.frame);
         std::mem::swap(&mut next.tour, &mut self.tour);
-        next.pinned = self.pinned;
+        (next.pinned, next.stays) = (self.pinned, self.stays);
         next.unid = self.unid.take().map(|u| Picker { made: Some(by_you), open: false, ..u });
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }

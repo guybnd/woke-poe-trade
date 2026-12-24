@@ -24,7 +24,11 @@ use woke_ui::widgets::{picture, shaded, tip};
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
 
-pub enum EditorEvent { Close }
+pub enum EditorEvent { Close, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
+/// What a note's Undo puts back.
+#[derive(Clone)]
+enum Undo { Settings(Arc<Part>), Level(crate::follow::Back) }
+
 pub struct Editor {
     p: PageCx,
     pages: HashMap<(Tab, Loot), AnyView>,
@@ -34,7 +38,7 @@ pub struct Editor {
     find: Entity<Field>,
     finder: Entity<Finder>,
     focus: FocusHandle,
-    toast: Option<(SharedString, Option<Arc<Part>>)>,
+    toast: Option<(SharedString, Option<Undo>)>,
     toasts: usize,
     _subs: Vec<Subscription>,
 }
@@ -67,7 +71,8 @@ impl Editor {
             }),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
-                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(part.clone()), cx),
+                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(Undo::Settings(part.clone())), cx),
+                FilterEvent::Switched(t, back) => this.say(t.clone(), Some(Undo::Level(*back)), cx),
                 FilterEvent::Written(_) => {}
             }),
         ];
@@ -97,7 +102,7 @@ impl Editor {
     }
     /// Shows the steps for a new file, as after its first save.
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.show_new_file(cx)) }
-    fn say(&mut self, t: SharedString, undo: Option<Arc<Part>>, cx: &mut Context<Self>) {
+    fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
         self.toast = Some((t, undo));
         self.toasts += 1;
         let mine = self.toasts;
@@ -194,16 +199,17 @@ impl Render for Editor {
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
-            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
+            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
+                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(EditorEvent::Bar(e.clone())))))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
                 div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
-                    .children(undo.map(|part| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+                    .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                         this.toast = None;
-                        this.p.filter.update(cx, |f, cx| f.put_back(&part, cx));
+                        this.p.filter.update(cx, |f, cx| match &undo { Undo::Settings(p) => f.put_back(p, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
                         cx.notify();
                     })))))))
             .children(new_file::steps(&self.p.filter, cx).map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)))

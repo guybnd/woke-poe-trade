@@ -143,6 +143,10 @@ pub struct Panel {
     listings: Option<listings::Listings>,
     parts: Option<prices::Parts>,
     pinned: bool,
+    /// Opened to be used, not only while the key is held: the settings say for each whether it searches.
+    stays: bool,
+    /// Whose name a listing shows.
+    seller: woke_choices::Seller,
     online: Option<online::Online>,
     /// The mouse is on the button that opens it, or on the menu.
     who_hover: online::Hover,
@@ -188,10 +192,11 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
+        panel.seller = panel.kit.player().seller;
         panel.ceilings = panel.start_ceilings();
         panel.lay_out();
         panel.reroll();
@@ -199,6 +204,10 @@ impl Panel {
     }
 
     /// Pinned open while you play.
+    /// Checked with the key that keeps it open, or only while it is held.
+    pub fn stays_open(&mut self, on: bool) { self.stays = on }
+    /// What its search prices in, for the next check of the same item.
+    pub fn currency(&self) -> Option<String> { self.preset().filters.trade.currency.clone() }
     pub fn set_pinned(&mut self, on: bool, cx: &mut Context<Self>) {
         self.pinned = on;
         cx.notify();

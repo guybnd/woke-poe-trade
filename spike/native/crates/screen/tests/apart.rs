@@ -54,7 +54,7 @@ fn a_memory_fault_is_an_error_and_the_next_read_works() {
         r.lines(&lines()).unwrap();
         usual.push(from.elapsed().as_secs_f64() * 1e3);
         let id = r.process().unwrap();
-        assert_eq!(r.fault().unwrap_err(), "The text reader crashed. The next read starts it again.");
+        assert_eq!(r.fault(false).unwrap_err(), "The text reader crashed. The next read starts it again.");
         ends(id);
         let from = Instant::now();
         assert_eq!(r.lines(&lines()).unwrap().len(), 5);
@@ -64,6 +64,20 @@ fn a_memory_fault_is_an_error_and_the_next_read_works() {
     restarts.sort_by(f64::total_cmp);
     usual.sort_by(f64::total_cmp);
     println!("RESTART after a fault, up to the next read's answer: median {:.1} ms, slowest {:.1} ms (8 runs); the same read without a restart {:.1} ms", restarts[4], restarts[7], usual[4]);
+}
+
+#[test]
+fn a_stuck_reader_is_given_up_on_and_the_next_read_works() {
+    unsafe { std::env::set_var("WOKE_READER_FAULT", "1") };
+    let r = reader().late(Duration::from_millis(400));
+    r.lines(&lines()).unwrap();
+    let id = r.process().unwrap();
+    let from = Instant::now();
+    assert_eq!(r.fault(true).unwrap_err(), "The text reader got stuck. The next read starts it again.");
+    let took = from.elapsed();
+    assert!(took >= Duration::from_millis(400) && took < Duration::from_secs(3), "gave up after {took:?}");
+    ends(id);
+    assert_eq!(r.lines(&lines()).unwrap().len(), 5);
 }
 
 #[test]
