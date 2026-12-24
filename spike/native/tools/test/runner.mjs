@@ -6,6 +6,8 @@ import { sleep } from './session.mjs'
 
 /** Thrown by a part that can't get to what it tests. */
 export class NotReached extends Error {}
+/** Thrown when nothing more may be played: something runs that must not be disturbed. */
+export class Halt extends NotReached {}
 export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
 const key = (id, game) => `${id} poe${game}`
 
@@ -92,6 +94,7 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
       first = session.log.length
       rested = await limited('it', part.limit ?? 60000, () => part.run(session, finds, { ...ctx, game }))
     } catch (e) {
+      if (e instanceof Halt) run.stopped = e.message
       if (e instanceof NotReached) { r.result = 'NOT REACHED'; r.why = e.message } else finds.check(e.message, false)
     }
     await finds.shots
