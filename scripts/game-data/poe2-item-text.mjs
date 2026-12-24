@@ -231,7 +231,7 @@ export async function poe2ItemText (game, opts = {}) {
     }
     stackables[b.Name] = outcomes.has(b._index) ? forReleasedApps(row) : row
   }
-  return { gems: sortKeys(gems), stackables: sortKeys(stackables), flasks: await poe2Flasks(game, words), unworded }
+  return { gems: sortKeys(gems), stackables: sortKeys(stackables), flasks: await poe2Flasks(game, words), outcomes: new Set([...outcomes.keys()].map(b => bases[b].Name)), unworded }
 }
 
 // The Flasks table's FlaskType: 1 life, 2 mana, 3 charm.
@@ -337,10 +337,10 @@ export function mergeItemText (game, old, known) {
       const prev = old?.[kind]?.[name]
       if (!prev) { if (!known || known.has(name)) rows[name] = row; continue }
       const merged = { ...prev, ...row }
-      if (row.text && prev.text && prev.text.length > row.text.length) {
+      // A row with the game's outcomes (essences, alloys) is whole: a line it lacks is gone from the game.
+      if (row.text && prev.text && prev.text.length > row.text.length && !game.outcomes?.has(name)) {
         if (prev.text.startsWith(row.text)) merged.text = prev.text
-        // An essence's row has its outcomes: nothing is lost.
-        else if (!/\bEssence\b/.test(name)) reworded.push(`${kind}: ${name}`)
+        else reworded.push(`${kind}: ${name}`)
       }
       if (!row.now) delete merged.now
       // Keep the old file's key order, so a diff shows only real changes.

@@ -2,12 +2,15 @@
 // here from the game's tables, as Ctrl+Alt+C words them), and the essences sit
 // with the other special ones.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
 import * as Data from '@/assets/data'
 import { ITEM_BY_REF, ITEMS_ITERATOR } from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 import { familiesOf, usePoe2FamilyRules } from '@/web/woke/related-family/family'
 import { POE2_FAMILY_RULES } from '@/web/woke/related-family/poe2/family'
+import { POE2_SWAP_ESSENCE } from '@/web/woke/craft/engine'
 import { tradeTag } from '@/web/price-check/trade/common'
 import { parseItem } from '../../helpers/game-data'
 
@@ -77,5 +80,23 @@ describe('PoE 2 patch 1.0.1', () => {
       expect(fam?.label, name).toBe('Special essences')
       expect(fam.members.map(m => m.refName), name).toEqual(expect.arrayContaining(['Bloodbound Essence', 'Essence of the Sanguar', 'Essence of Horror']))
     }
+  })
+
+  // The game's words decide it: "Removes a random modifier and augments a Rare item ...".
+  it('Craft takes each essence and alloy on the rarity its text names', () => {
+    const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2', f), 'utf8'))
+    const tiers = read('mod-tiers.json')
+    const text = read('item-text.json').stackables as Record<string, { text?: string }>
+    const names = [...new Set(Object.values(tiers.classes as Record<string, { essence?: number[][] }>).flatMap(c => (c.essence ?? []).map(e => tiers.words[e[4]] as string)))].filter(n => /Essence|Alloy/.test(n))
+    expect(names).toEqual(expect.arrayContaining(['Bloodbound Essence', 'Essence of the Sanguar', 'Perfect Essence of Flames', 'Essence of Flames']))
+    const wrong = names.filter(n => POE2_SWAP_ESSENCE.test(n) !== /^Removes a random modifier and augments a Rare/.test(text[n]?.text ?? ''))
+    expect(wrong).toEqual([])
+  })
+
+  it('tooltips of uniques the patch turned on say nothing about being out of the game', () => {
+    const uniques = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/uniques.json'), 'utf8')).uniques
+    expect(uniques.Gatecrasher).toBeTruthy()
+    expect(uniques.Gatecrasher.removed ?? uniques.Gatecrasher.noDrop).toBeUndefined()
+    expect(uniques["Zalatl's Ire"].explicit).toHaveLength(6)
   })
 })
