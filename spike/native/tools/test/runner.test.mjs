@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, test as one } from 'node:test'
-import { badFolder, badMoment, changed, look, mayStart, real } from './safe.mjs'
+import { badFolder, badMoment, changed, hostRules, look, mayStart, real, sites } from './safe.mjs'
 import { AREAS, badNames } from './run.mjs'
 import { fileURLToPath } from 'node:url'
 import { cross, grown } from './png.mjs'
@@ -300,6 +300,24 @@ test('a program opened half way ends the run there, and what passed stays', asyn
   const r = results(root)
   assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-scan'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
   assert.deepEqual(alive(root), [])
+})
+test('real sites only by name, never the game\'s or one with a sign-in, and only with --live', async () => {
+  const good = ['poe.re', 'poe2.re', 'craniumviolence.github.io']
+  assert.equal(hostRules([]), 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1')
+  assert.equal(hostRules([...good, 'poe.re']), 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1, EXCLUDE poe.re, EXCLUDE poe2.re, EXCLUDE craniumviolence.github.io')
+  for (const bad of ['*', '*.poe.re', 'poe.re/x', 'https://poe.re', 'poe.re:443', 'poe.re, EXCLUDE a.com', 'poe', 'Poe.re', '', null, '127.0.0.1', 'poe.re"']) assert.throws(() => sites([bad]), /plain host name/, String(bad))
+  for (const bad of ['pathofexile.com', 'www.pathofexile.com', 'pathofexile2.com', 'poe.game.daum.net', 'poe.trade', 'accounts.google.com', 'store.steampowered.com', 'github.com', 'login.poe.re', 'discord.com', 'trade.example.com']) assert.throws(() => sites(['poe.re', bad]), /never reached/, bad)
+  const { play: run } = await import('./runner.mjs'), { player } = await import('./player.mjs')
+  const go = async (live, sites) => {
+    const seen = [], part = (id, more) => ({ id, proves: {}, run: async (s, f) => { f.check('a', true); return true }, ...more })
+    const { results: r } = await run({ areas: [{ name: 'x', games: [1], open: async ctx => { seen.push(ctx.sites); return { log: [], close: async () => null, picture: async () => false } }, parts: [part('real', { sites }), part('own')] }], games: [1], wanted: () => true, dir: path.join(pc(), 'r'), ctx: { live }, say: () => {} })
+    return [r.map(r => r.result), seen]
+  }
+  assert.deepEqual(await go(false, good), [['NOT REACHED', 'PASS'], [[]]])
+  assert.deepEqual(await go(true, good), [['PASS', 'PASS'], [good]])
+  assert.deepEqual((await go(true, ['pathofexile.com']))[0], ['FAIL', 'PASS'])
+  await assert.rejects(player({ live: false, game: 1 }, { run: 'tools', sites: good }), e => e.name === 'Error' && /only with --live/.test(e.message) && e.constructor.name === 'Shut')
+  await assert.rejects(player({ live: true, game: 1 }, { run: 'tools', sites: ['www.pathofexile.com'] }), /never reached/)
 })
 test('the app only starts with a title, and in a folder of the run', () => {
   const home = path.join(pc(), 'data'), kept = path.join(home, 'a')

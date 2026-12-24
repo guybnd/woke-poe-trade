@@ -2,6 +2,7 @@
 // Nothing about Windows or the app in here: see run.mjs, safe.mjs and parts/.
 import fs from 'node:fs'
 import path from 'node:path'
+import { sites } from './safe.mjs'
 import { sleep } from './session.mjs'
 
 /** Thrown by a part that can't get to what it tests. */
@@ -123,10 +124,12 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     }
     try {
       if (bad >= 2 && held === null) throw new NotReached(`the last ${bad} starts of the app failed`)
+      // A mistake in the part is one with and without --live.
+      if (sites(part.sites ?? []).length && !ctx.live) throw new NotReached(`it needs ${part.sites.join(', ')}: only with --live`)
       if (!session) {
         held = `${own}-${++n}`
         const parts = fresh ? [part] : plan.slice(at).filter(p => p.area === area && p.game === game).map(p => p.part)
-        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, opened: s => { session = s } }, parts)); bad = 0 } catch (e) { if (!(e instanceof Shut)) bad++; throw e }
+        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, sites: ctx.live ? parts.flatMap(p => p.sites ?? []) : [], opened: s => { session = s } }, parts)); bad = 0 } catch (e) { if (!(e instanceof Shut)) bad++; throw e }
       }
       first = session.log.length
       let over = false

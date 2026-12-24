@@ -107,7 +107,8 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, F1 to F12, and Up Down Left Right Home End PageUp PageDown Insert Delete Tab Space Enter Escape Back Plus Minus Shift Ctrl Alt; any other name is an error. `type` makes capitals and signs too |
 | `p.take('Ctrl+Alt+J')`, `p.give()` | another program has that hotkey, and lets go. It's `press.exe` itself, so it ends with the part, also when the script is killed |
 | `p.act('leave')`, `p.act('enter <title>')` | the game's window is shut, and one with that title opened: with a title the app doesn't wait for, it's another program's |
-| `p.act('other open')`, `'other got'`, `'other shut'` | another program's window in front while the game runs on, the keys that one was sent, and back to the game |
+| `p.act('other')`, `'other-got'`, `'game'` | another program's window in front, over a corner of the game that runs on; the keys that one was sent; it's shut and the game is in front again. `'true'`, or `'false: why'` where Windows refused: then the part can't go on |
+| `p.act('place 100 50 1280 720')`, `'minimise'`, `'restore'` | the game's window there, minimised, and back: `'true'` or `'false: why'`. Restored, it need not be in front: `game` asks for that |
 | `p.act('over')` | whether the overlay is on the screen, by Windows' word |
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
@@ -181,7 +182,9 @@ size and time, and the results only give their number. A filter that isn't ours,
   neither to write nor to read. Write only under `s.kept`. The run compares the real ones after
   each start, and any change fails all of it.
 - No trade call and no other site. What needs the real internet says `live: true` in the last
-  argument: it's only played with `--live`. Prices, listings and replies come from fixtures.
+  argument: it's only played with `--live`. For a tool that shows another site, name its hosts, in the last argument or
+  as an option of `start`: `sites: ['poe.re']`. Only plain names, never the game's own site or one with a sign-in; without
+  `--live` the part is NOT REACHED. All parts of one start share them. Prices, listings and replies come from fixtures.
 - No sign-in, no admin prompt, nothing installed.
 - No program stopped that the script didn't start. It names what is in the way and ends.
 - No picture but `p.shot`, `p.keep` and those a FAIL takes: all go through `examples/shot`, which

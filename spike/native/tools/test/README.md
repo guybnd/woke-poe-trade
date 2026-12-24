@@ -14,7 +14,7 @@ any moment; what was done so far is written down.
 | `--only tool-sounds --repeat 5` | each of these 5 times, each time with a fresh start; `guard-stops` once |
 | `--game 1` | one game |
 | `--list` | every part, what its PASS shows and what it doesn't |
-| `--live` | also what asks the real internet. No part does yet |
+| `--live` | also what asks the real internet. A part that needs real sites names them (`sites`), and without this is NOT REACHED |
 | `--windows-list <file>` | another list than `windows-list.json` of what is to be proven |
 | `--app <folder>` | the programs from another folder than `target/release` |
 

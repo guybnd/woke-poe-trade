@@ -216,7 +216,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
-    screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
+    live: o.live, screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
     /** A folder of its own for one start of the app, away once that is over. */
     folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); made.add(real(d)); return d },
     /** Whether this program has the word for starts without a title. */ knows,
