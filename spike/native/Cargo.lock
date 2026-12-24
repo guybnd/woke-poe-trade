@@ -7620,6 +7620,7 @@ dependencies = [
  "gpui_platform",
  "gpui_renderer_wgpu",
  "image",
+ "serde_json",
 ]
 
 [[package]]

@@ -813,6 +813,7 @@ impl WindowTextSystem {
             });
         }
 
+        let font_size = font_size * crate::text_scale();
         let layout = self.layout_line(&text, font_size, runs, force_width);
 
         ShapedLine {

@@ -882,7 +882,7 @@ impl Hitbox {
     /// Checks whether this hitbox would be hovered at `position`, regardless of the current input
     /// modality or mouse position.
     pub fn is_hovered_at(&self, position: Point<Pixels>, window: &Window) -> bool {
-        let hit_test = window.rendered_frame.hit_test(position);
+        let hit_test = window.rendered_frame.hit_test(position * window.zoom);
         hit_test
             .ids
             .iter()
@@ -972,7 +972,9 @@ impl TooltipId {
             .as_ref()
             .is_some_and(|tooltip_bounds| {
                 tooltip_bounds.id == *self
-                    && tooltip_bounds.bounds.contains(&window.mouse_position())
+                    && tooltip_bounds
+                        .bounds
+                        .contains(&(window.mouse_position() * window.zoom))
             })
     }
 }
@@ -986,6 +988,7 @@ pub(crate) struct TooltipBounds {
 pub(crate) struct TooltipRequest {
     id: TooltipId,
     tooltip: AnyTooltip,
+    drawn: crate::zoom::Drawn,
 }
 
 /// The ids of the elements being drawn, root first, with the hash of every
@@ -1052,6 +1055,7 @@ pub(crate) struct DeferredDraw {
     rem_size: Pixels,
     element: Option<AnyElement>,
     absolute_offset: Point<Pixels>,
+    drawn: crate::zoom::Drawn,
     prepaint_range: Range<PrepaintStateIndex>,
     paint_range: Range<PaintIndex>,
     /// The entities the deferred element accessed while it was last drawn, in
@@ -1570,11 +1574,14 @@ pub struct Window {
     pub(crate) focus_lost_listeners: SingleSubscriberSet<AnyObserver>,
     focus_lost_path: SmallVec<[FocusId; 8]>,
     default_prevented: bool,
-    mouse_position: Point<Pixels>,
+    pub(crate) mouse_position: Point<Pixels>,
     mouse_hit_test: HitTest,
     modifiers: Modifiers,
     capslock: Capslock,
-    scale_factor: f32,
+    pub(crate) scale_factor: f32,
+    /// See `zoom.rs`: how much of `scale_factor` is a zoomed part's.
+    pub(crate) zoom: f32,
+    pub(crate) palette: Option<Rc<crate::Palette>>,
     pub(crate) bounds_observers: SingleSubscriberSet<AnyObserver>,
     appearance: WindowAppearance,
     pub(crate) appearance_observers: SingleSubscriberSet<AnyObserver>,
@@ -2779,6 +2786,8 @@ impl Window {
             modifiers,
             capslock,
             scale_factor,
+            zoom: 1.,
+            palette: None,
             bounds_observers: SingleSubscriberSet::new(),
             appearance,
             appearance_observers: SingleSubscriberSet::new(),
@@ -3276,8 +3285,14 @@ impl Window {
     /// that are currently on the stack to be returned to the app.
     pub fn defer(&self, cx: &mut App, f: impl FnOnce(&mut Window, &mut App) + 'static) {
         let handle = self.handle;
+        // In the pixels of the listener or drawing that asked.
+        let zoom = self.zoom;
         cx.defer(move |cx| {
-            handle.update(cx, |_, window, cx| f(window, cx)).ok();
+            handle
+                .update(cx, |_, window, cx| {
+                    window.at_zoom(zoom, |window| f(window, cx))
+                })
+                .ok();
         });
     }
 
@@ -3376,7 +3391,10 @@ impl Window {
 
     /// Schedule the given closure to be run directly after the current frame is rendered.
     pub fn on_next_frame(&self, callback: impl FnOnce(&mut Window, &mut App) + 'static) {
-        RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(callback));
+        let zoom = self.zoom;
+        RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(move |window, cx| {
+            window.at_zoom(zoom, |window| callback(window, cx))
+        }));
         self.platform_window.schedule_frame();
         // Next-frame callbacks create frame demand without dirtying the
         // window, so the platform's frame source must be woken explicitly.
@@ -3625,7 +3643,7 @@ impl Window {
 
     /// Returns the size of the drawable area within the window.
     pub fn viewport_size(&self) -> Size<Pixels> {
-        self.viewport_size
+        self.viewport_size / self.zoom
     }
 
     /// Returns the platform's visible viewport in window-local logical pixels.
@@ -4017,9 +4035,8 @@ impl Window {
             pad: 0,
             bounds: self.underline_bounds(origin, width, style),
             content_mask: self.snapped_content_mask(),
-            color: style
-                .color
-                .unwrap_or_default()
+            color: self
+                .painted(style.color.unwrap_or_default())
                 .opacity(self.element_opacity()),
             thickness: self.snap_stroke(style.thickness),
             wavy: style.wavy.into(),
@@ -4524,8 +4541,12 @@ impl Window {
             prompt_element = Some(element);
             self.prompt = Some(prompt);
         } else if let Some(active_drag) = cx.active_drag.take() {
-            let mut element = active_drag.view.clone().into_any_element();
-            let offset = self.mouse_position() - active_drag.cursor_offset;
+            let mut element = crate::zoomed(
+                active_drag.zoom,
+                active_drag.view.clone().into_any_element(),
+            )
+            .into_any_element();
+            let offset = self.mouse_position() - active_drag.cursor_offset * active_drag.zoom;
             element.prepaint_as_root(offset, AvailableSpace::min_size(), self, cx);
             active_drag_element = Some(element);
             cx.active_drag = Some(active_drag);
@@ -4550,8 +4571,8 @@ impl Window {
             prompt_element.paint(self, cx);
         } else if let Some(mut drag_element) = active_drag_element {
             drag_element.paint(self, cx);
-        } else if let Some(mut tooltip_element) = tooltip_element {
-            tooltip_element.paint(self, cx);
+        } else if let Some((mut tooltip_element, drawn)) = tooltip_element {
+            self.as_drawn(&drawn, |window| tooltip_element.paint(window, cx));
         }
 
         #[cfg(any(feature = "inspector", debug_assertions))]
@@ -4593,7 +4614,7 @@ impl Window {
         }
     }
 
-    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<AnyElement> {
+    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
         // Use indexing instead of iteration to avoid borrowing self for the duration of the loop.
         for tooltip_request_index in (0..self.next_frame.tooltip_requests.len()).rev() {
             let Some(Some(tooltip_request)) = self
@@ -4606,60 +4627,77 @@ impl Window {
                 continue;
             };
             let mut element = tooltip_request.tooltip.view.clone().into_any_element();
-            let mouse_position = tooltip_request.tooltip.mouse_position;
-            let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
-
-            let mut tooltip_bounds =
-                Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
-            let window_bounds = Bounds {
-                origin: Point::default(),
-                size: self.viewport_size(),
-            };
-
-            if tooltip_bounds.right() > window_bounds.right() {
-                let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
-                if new_x >= Pixels::ZERO {
-                    tooltip_bounds.origin.x = new_x;
-                } else {
-                    tooltip_bounds.origin.x = cmp::max(
-                        Pixels::ZERO,
-                        tooltip_bounds.origin.x - tooltip_bounds.right() - window_bounds.right(),
-                    );
-                }
-            }
-
-            if tooltip_bounds.bottom() > window_bounds.bottom() {
-                let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
-                if new_y >= Pixels::ZERO {
-                    tooltip_bounds.origin.y = new_y;
-                } else {
-                    tooltip_bounds.origin.y = cmp::max(
-                        Pixels::ZERO,
-                        tooltip_bounds.origin.y - tooltip_bounds.bottom() - window_bounds.bottom(),
-                    );
-                }
-            }
-
-            // It's possible for an element to have an active tooltip while not being painted (e.g.
-            // via the `visible_on_hover` method). Since mouse listeners are not active in this
-            // case, instead update the tooltip's visibility here.
-            let is_visible =
-                (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
-            if !is_visible {
-                continue;
-            }
-
-            self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
-                element.prepaint(window, cx)
+            let drawn = tooltip_request.drawn.clone();
+            let shown = self.as_drawn(&drawn, |window| {
+                window.prepaint_tooltip_element(&mut element, &tooltip_request, cx)
             });
-
+            let Some(tooltip_bounds) = shown else {
+                continue;
+            };
             self.tooltip_bounds = Some(TooltipBounds {
                 id: tooltip_request.id,
-                bounds: tooltip_bounds,
+                bounds: crate::zoom::zoom_bounds(tooltip_bounds, drawn.zoom),
             });
-            return Some(element);
+            return Some((element, drawn));
         }
         None
+    }
+
+    /// Where the tooltip stands, or none when it isn't to be seen.
+    fn prepaint_tooltip_element(
+        &mut self,
+        element: &mut AnyElement,
+        tooltip_request: &TooltipRequest,
+        cx: &mut App,
+    ) -> Option<Bounds<Pixels>> {
+        let mouse_position = tooltip_request.tooltip.mouse_position / self.zoom;
+        let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
+
+        let mut tooltip_bounds =
+            Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
+        let window_bounds = Bounds {
+            origin: Point::default(),
+            size: self.viewport_size(),
+        };
+
+        if tooltip_bounds.right() > window_bounds.right() {
+            let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
+            if new_x >= Pixels::ZERO {
+                tooltip_bounds.origin.x = new_x;
+            } else {
+                tooltip_bounds.origin.x = cmp::max(
+                    Pixels::ZERO,
+                    tooltip_bounds.origin.x - tooltip_bounds.right() - window_bounds.right(),
+                );
+            }
+        }
+
+        if tooltip_bounds.bottom() > window_bounds.bottom() {
+            let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
+            if new_y >= Pixels::ZERO {
+                tooltip_bounds.origin.y = new_y;
+            } else {
+                tooltip_bounds.origin.y = cmp::max(
+                    Pixels::ZERO,
+                    tooltip_bounds.origin.y - tooltip_bounds.bottom() - window_bounds.bottom(),
+                );
+            }
+        }
+
+        // It's possible for an element to have an active tooltip while not being painted (e.g.
+        // via the `visible_on_hover` method). Since mouse listeners are not active in this
+        // case, instead update the tooltip's visibility here.
+        let is_visible =
+            (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
+        if !is_visible {
+            return None;
+        }
+
+        self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
+            element.prepaint(window, cx)
+        });
+
+        Some(tooltip_bounds)
     }
 
     fn prepaint_deferred_draws(&mut self, cx: &mut App) {
@@ -4712,8 +4750,11 @@ impl Window {
                 if let Some(mut element) = element {
                     let content_mask =
                         self.next_frame.deferred_draws[deferred_draw_ix].content_mask;
+                    let drawn = self.next_frame.deferred_draws[deferred_draw_ix]
+                        .drawn
+                        .clone();
                     let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
-                        self.with_rendered_view(current_view, |window| {
+                        self.draw_as(current_view, &drawn, |window| {
                             window.with_rem_size(Some(rem_size), |window| {
                                 window.with_absolute_element_offset(absolute_offset, |window| {
                                     window.with_content_mask(content_mask, |window| {
@@ -4769,7 +4810,7 @@ impl Window {
             let content_mask = deferred_draw.content_mask;
             if let Some(element) = deferred_draw.element.as_mut() {
                 let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
-                    self.with_rendered_view(deferred_draw.current_view, |window| {
+                    self.draw_as(deferred_draw.current_view, &deferred_draw.drawn, |window| {
                         window.with_content_mask(content_mask, |window| {
                             window.with_rem_size(Some(deferred_draw.rem_size), |window| {
                                 element.paint(window, cx);
@@ -4851,6 +4892,7 @@ impl Window {
                     priority: deferred_draw.priority,
                     element: None,
                     absolute_offset: deferred_draw.absolute_offset,
+                    drawn: deferred_draw.drawn.clone(),
                     prepaint_range: deferred_draw.prepaint_range.clone(),
                     paint_range: deferred_draw.paint_range.clone(),
                     accessed_entities: deferred_draw.accessed_entities.clone(),
@@ -4970,7 +5012,11 @@ impl Window {
         let id = TooltipId(post_inc(&mut self.next_tooltip_id.0));
         self.next_frame
             .tooltip_requests
-            .push(Some(TooltipRequest { id, tooltip }));
+            .push(Some(TooltipRequest {
+                id,
+                tooltip,
+                drawn: self.drawn_now(),
+            }));
         id
     }
 
@@ -5135,7 +5181,7 @@ impl Window {
             .unwrap_or_else(|| ContentMask {
                 bounds: Bounds {
                     origin: Point::default(),
-                    size: self.viewport_size,
+                    size: self.viewport_size(),
                 },
             })
     }
@@ -5339,6 +5385,7 @@ impl Window {
             priority,
             element: Some(element),
             absolute_offset,
+            drawn: self.drawn_now(),
             prepaint_range: PrepaintStateIndex::default()..PrepaintStateIndex::default(),
             paint_range: PaintIndex::default()..PaintIndex::default(),
             accessed_entities: FxHashSet::default(),
@@ -5395,7 +5442,7 @@ impl Window {
                 bounds: shape_bounds.dilate(blur_radius * 3.),
                 content_mask,
                 corner_radii: Corners::default(),
-                color: shadow.color.opacity(opacity),
+                color: self.painted(shadow.color).opacity(opacity),
                 shape_bounds,
                 shape_corner_radii: corner_radii.scale(scale_factor),
                 inset: false.into(),
@@ -5440,7 +5487,7 @@ impl Window {
                 bounds: element_bounds,
                 content_mask,
                 corner_radii: element_corner_radii,
-                color: shadow.color.opacity(opacity),
+                color: self.painted(shadow.color).opacity(opacity),
                 shape_bounds: self.cover_bounds(hole),
                 shape_corner_radii: hole_corner_radii.scale(scale_factor),
                 inset: true.into(),
@@ -5510,8 +5557,8 @@ impl Window {
             order: 0,
             bounds: snapped_bounds,
             content_mask: self.snapped_content_mask(),
-            background: quad.background.opacity(opacity),
-            border_color: quad.border_color.opacity(opacity),
+            background: self.painted_ground(quad.background).opacity(opacity),
+            border_color: self.painted(quad.border_color).opacity(opacity),
             corner_radii: quad.corner_radii.scale(self.scale_factor()),
             border_widths: snapped_border_widths,
             border_style: quad.border_style,
@@ -5618,7 +5665,7 @@ impl Window {
         let scale_factor = self.scale_factor();
         let content_mask = self.content_mask();
         let opacity = self.element_opacity();
-        let color: Background = color.into();
+        let color: Background = self.painted_ground(color.into());
         self.next_frame.scene.insert_primitive(PaintedPath::new(
             path,
             scale_factor,
@@ -5666,7 +5713,9 @@ impl Window {
             bounds,
             content_mask: self.snapped_content_mask(),
             thickness: self.snap_stroke(style.thickness),
-            color: style.color.unwrap_or_default().opacity(opacity),
+            color: self
+                .painted(style.color.unwrap_or_default())
+                .opacity(opacity),
             wavy: false.into(),
         });
     }
@@ -5733,7 +5782,7 @@ impl Window {
                     pad: 0,
                     bounds,
                     content_mask,
-                    color: color.opacity(element_opacity),
+                    color: self.painted(color).opacity(element_opacity),
                     tile,
                     transformation: TransformationMatrix::unit(),
                 });
@@ -5743,7 +5792,7 @@ impl Window {
                     animation: SpriteAnimationId::NONE,
                     bounds,
                     content_mask,
-                    color: color.opacity(element_opacity),
+                    color: self.painted(color).opacity(element_opacity),
                     tile,
                     transformation: TransformationMatrix::unit(),
                 });
@@ -5901,7 +5950,7 @@ impl Window {
             animation: SpriteAnimationId::NONE,
             bounds: final_bounds,
             content_mask,
-            color: color.opacity(element_opacity),
+            color: self.painted(color).opacity(element_opacity),
             tile,
             transformation,
         };
@@ -6303,7 +6352,8 @@ impl Window {
             content_mask,
             behavior,
         };
-        self.next_frame.hitboxes.push(hitbox.clone());
+        // The mouse is tested against them in the window's own pixels.
+        self.next_frame.hitboxes.push(self.unzoomed(&hitbox));
         hitbox
     }
 
@@ -6312,7 +6362,9 @@ impl Window {
     /// This method should only be called as part of the paint phase of element drawing.
     pub fn insert_window_control_hitbox(&mut self, area: WindowControlArea, hitbox: Hitbox) {
         self.invalidator.debug_assert_paint();
-        self.next_frame.window_control_hitboxes.push((area, hitbox));
+        self.next_frame
+            .window_control_hitboxes
+            .push((area, self.unzoomed(&hitbox)));
     }
 
     /// Sets the key context for the current element. This context will be used to translate
@@ -6398,7 +6450,9 @@ impl Window {
         if focus_handle.is_focused(self) {
             let cx = self.to_async(cx);
             self.next_frame.input_handlers.push(Some(
-                PlatformInputHandler::new(cx, Box::new(input_handler)).with_focus(focus_handle.id),
+                PlatformInputHandler::new(cx, Box::new(input_handler))
+                    .with_focus(focus_handle.id)
+                    .with_zoom(self.zoom),
             ));
         }
     }
@@ -6456,10 +6510,17 @@ impl Window {
     ) {
         self.invalidator.debug_assert_paint();
 
+        let zoom = self.zoom;
         self.next_frame.mouse_listeners.push(Some(Box::new(
             move |event: &dyn Any, phase: DispatchPhase, window: &mut Window, cx: &mut App| {
-                if let Some(event) = event.downcast_ref() {
+                let Some(event) = event.downcast_ref::<Event>() else {
+                    return;
+                };
+                if zoom == 1. {
                     listener(event, phase, window, cx)
+                } else {
+                    let event = event.zoomed(1. / zoom);
+                    window.with_zoom(zoom, |window| listener(&event, phase, window, cx))
                 }
             },
         )));
@@ -6686,6 +6747,7 @@ impl Window {
                             value: Arc::new(paths.clone()),
                             view: cx.new(|_| paths).into(),
                             cursor_offset: position,
+                            zoom: 1.,
                             cursor_style: None,
                             external_payload_source: None,
                         });

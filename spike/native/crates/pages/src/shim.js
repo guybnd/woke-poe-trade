@@ -77,6 +77,31 @@
     return dispatch.call(this, e)
   }
 
+  // ---- The look ----
+
+  // The native windows wear what Settings › Look keeps in this page's storage:
+  // all of it now, and again whenever one of them changes, here or in the setup window.
+  const looks = /*looks*/[]
+  let looked = ''
+  const tellLook = () => {
+    const all = {}
+    for (const k of looks) { const v = localStorage.getItem(k); if (v !== null) all[k] = v }
+    const text = JSON.stringify(all)
+    if (text !== looked) { looked = text; tellApp({ look: all }) }
+  }
+  if (looks.length) {
+    for (const name of ['setItem', 'removeItem', 'clear']) {
+      const real = Storage.prototype[name]
+      Storage.prototype[name] = function (...args) {
+        const out = real.apply(this, args)
+        if (this === localStorage && (name === 'clear' || looks.includes(String(args[0])))) tellLook()
+        return out
+      }
+    }
+    window.addEventListener('storage', e => { if (e.storageArea === localStorage) tellLook() })
+    tellLook()
+  }
+
   // ---- What is native, or the app's to do ----
 
   const css = new CSSStyleSheet()
