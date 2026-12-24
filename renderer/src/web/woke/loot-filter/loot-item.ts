@@ -50,6 +50,8 @@ export interface CurrencyItem {
   // A gem band: the gem's name (BaseType) and its level, quality and
   // corruption conditions; `name` is the band ("Arc 20/20").
   bt?: string
+  // A Wombgift: the item level poe.ninja's row for it is listed at ("40").
+  level?: string
   // Several BaseTypes (a special map of any tier, "Any unique, 6-link"); `bt` is the one its tooltip shows.
   bts?: string[]
   conds?: FilterCondition[]

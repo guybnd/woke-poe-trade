@@ -19,7 +19,9 @@ import { FLASK_PAGE, FLASK_ROWS } from './flask-classes'
 import { LINEAGE_CAT, LINEAGE_FLOOR, gemBand, gemCategoryOf } from './gem-classes'
 import type { GemBand, GemLine } from './gem-classes'
 import { CLUSTER_ROWS, JEWEL_ROWS, JEWEL_ROWS2, JEWEL_TYPE, clusterEnchantRows, clusterFloor } from './jewel-classes'
-import { CHRONICLE, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, corpseGuess, wombgiftGuess } from './league-classes'
+import { CHRONICLE, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, WOMBGIFT_BANDS, corpseGuess, wombgiftGuess } from './league-classes'
+import { wombgiftRow } from './wombgift-rows'
+import { ASSUMED_LEVEL, wombgiftLevel } from '../shared/price-row'
 import { isPoe2Loot } from './loot-game'
 import { SHARD_OF, pushTo, withEdits } from './loot-item'
 import type { CurrencyItem } from './loot-item'
@@ -180,7 +182,7 @@ function pricedRows (src: Source): CurrencyItem[] {
   // Corpses (M4a) and Wombgifts (they only had our fallback rule, so Alt+F
   // showed the old card).
   nameRows(r, 'Corpses', 'lgcorpse', 'corpses', corpseGuess, [])
-  nameRows(r, 'Wombgifts', 'lgwomb', 'wombgifts', wombgiftGuess, WOMBGIFTS)
+  giftRows(r)
   // Special gear (special-gear.ts): a row per thing a filter can see (a
   // mod's name, fractured, influence...), each at a fixed step you can change.
   for (const s of SPECIAL_ROWS) setRow(r, s, 'special', s.tip)
@@ -571,6 +573,32 @@ function nameRows ({ doc, lookup, lists, seen, add }: Rows, cls: string, cat: st
     const p = lookup?.(page, name) ?? null
     // No price at all: it counts as 1c (shows while 1c clears the line).
     add({ name, cls, type: 'league', tier: null, cat, ...(!(p != null && p.chaos > 0) ? { free: true } : {}), full: 1 }, p, guessOf(name))
+  }
+}
+
+// PoE 1's Wombgifts: poe.ninja prices each by item level and the low ones are
+// the dear ones, so a row per level. A level it doesn't list counts as a map
+// drop; with that one missing too, a guess (never another level's price).
+const GIFT_PAGES = new Map(WOMBGIFT_BANDS.map(b => [b.level, { ...groupOf('wombgifts'), level: b.level }]))
+function giftRows ({ lookup, lists, add }: Rows) {
+  const names = lists?.lists.filter(r => r[1] === 'Wombgifts').map(r => r[0]) ?? []
+  const mapDrop = GIFT_PAGES.get(wombgiftLevel(WOMBGIFTS[0], ASSUMED_LEVEL)!)!
+  for (const name of names.length ? names : WOMBGIFTS) {
+    for (const b of WOMBGIFT_BANDS) {
+      const p = lookup?.(GIFT_PAGES.get(b.level)!, name) ?? lookup?.(mapDrop, name) ?? null
+      add({
+        name: wombgiftRow(name, b.text),
+        cls: 'Wombgifts',
+        type: 'league',
+        tier: null,
+        cat: 'lgwomb',
+        ...(!(p != null && p.chaos > 0) ? { free: true } : {}),
+        full: 1,
+        bt: name,
+        level: b.level,
+        conds: copyConds(b.conds)
+      }, p, wombgiftGuess(name))
+    }
   }
 }
 

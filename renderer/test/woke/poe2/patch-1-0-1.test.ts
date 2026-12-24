@@ -45,7 +45,7 @@ Stack Size: 1/10
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
   usePoe2FamilyRules(POE2_FAMILY_RULES)
 })

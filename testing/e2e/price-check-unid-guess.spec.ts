@@ -1,6 +1,7 @@
-// An unidentified unique jewel: the price check guesses which unique it is
-// from the art under the mouse (main/src/woke/unid-art.ts), shows poe.ninja's
-// price without a trade search, and the pick can be changed.
+// An unidentified unique jewel: the price check lists the uniques it can be, the
+// one the art under the mouse shows (main/src/woke/unid-art.ts) first and
+// highlighted, and never picks one itself. A pick shows poe.ninja's price without
+// a trade search, and can be changed.
 import fs from 'fs'
 import path from 'path'
 import { PNG } from 'pngjs'
@@ -25,6 +26,8 @@ const CRIMSON: Array<{ name: string, icon: string }> = fs.readFileSync(path.join
   .split('\n').filter(l => l.includes('"Crimson Jewel"') && l.includes('"UNIQUE"'))
   .map(l => JSON.parse(l)).filter(d => d.namespace === 'UNIQUE' && d.unique.base === 'Crimson Jewel')
   .map(d => ({ name: d.name, icon: d.icon }))
+
+const ART_ONLY = CRIMSON.map(c => c.name).filter(n => n !== 'Thread of Hope' && n !== 'Split Personality').at(-1)!
 
 // Stand-in art: a few coloured blobs, different for every icon.
 const ICON = 47
@@ -77,7 +80,7 @@ function screenWith (game: { bounds: { width: number, height: number }, screen: 
   game.screen = screen
 }
 
-test('the art names the unique: its unid price on a click, and Change picks another', async ({ overlay, fakeApp }) => {
+test('the art puts its unique first, highlighted: nothing is picked until a click, and Change picks another', async ({ overlay, fakeApp }) => {
   expect(CRIMSON.length).toBeGreaterThan(10)
   fakeApp.site.reply = (url) => {
     const png = iconPng(url)
@@ -88,33 +91,46 @@ test('the art names the unique: its unid price on a click, and Change picks anot
   try {
     await overlay.boot()
     fakeApp.game.cursor = { x: 300, y: 600 }
-    screenWith(fakeApp.game, 'Thread of Hope', { x: 300, y: 600 })
-    await overlay.copyItem(UNID_CRIMSON)
+    screenWith(fakeApp.game, ART_ONLY, { x: 300, y: 600 })
     const panel = overlay.widget('price-check')
     const strip = panel.getByTestId('unid-guess')
-    // One slim line: the name with a *, whose hover says it was guessed.
-    const star = strip.getByTestId('unid-guess-star')
-    await expect(star).toHaveAttribute('title', `Guessed from the art: ${CRIMSON.length} Crimson Jewel uniques compared`)
+    const tiles = panel.getByTestId('unid-picker').locator('button')
+    // A slow test machine can answer after the tiles are up (marked in place, not first): check again then.
+    await expect(async () => {
+      await overlay.copyItem(UNID_CRIMSON)
+      await expect(tiles).toHaveCount(CRIMSON.length, { timeout: 5000 })
+      await expect(tiles.nth(0)).toContainText('best match', { timeout: 1000 })
+    }).toPass({ timeout: 30_000 })
+    // This one has no price in the test data: only the art puts it first.
+    await expect(tiles.nth(0)).toContainText(ART_ONLY)
+    await expect(tiles.nth(0)).toContainText('best match')
+    await expect(panel.getByText('best match')).toHaveCount(1)
+    // The rest are priciest first.
+    await expect(tiles.nth(1)).toContainText('Thread of Hope')
+    await expect(strip).toHaveCount(0)
+    await expect(panel.getByTestId('ninja-verdict')).toHaveCount(0)
+    await overlay.snap('unid jewel best match')
+
+    await tiles.nth(1).click()
+    // One slim line: the name with a check mark, whose hover says it's your pick.
     await expect(strip).toContainText('Thread of Hope')
-    await expect(strip).not.toContainText('Guessed from the art')
-    await expect(panel).toContainText('Thread of Hope')
+    await expect(strip.getByTestId('unid-guess-why')).toHaveAttribute('title', `Your pick of ${CRIMSON.length} Crimson Jewel uniques`)
     // poe.ninja's price struck (the roll sets it), and no trade search until a click.
     const verdict = panel.getByTestId('ninja-verdict')
     await expect(verdict).toContainText('150c')
     await expect(verdict.getByTestId('ninja-verdict-unid-check')).toBeVisible()
     expect(fakeApp.requests.some(r => r.url.includes('/api/trade/search/'))).toBe(false)
-    await overlay.snap('unid jewel guessed')
+    await overlay.snap('unid jewel picked')
 
     // Change: best match first, no poe.ninja price for a rolled jewel; picking one is "your pick".
     await panel.getByTestId('unid-guess-change').click()
     const list = panel.getByTestId('unid-guess-list')
-    await expect(list.locator('button').first()).toContainText('Thread of Hope')
+    await expect(list.locator('button').first()).toContainText(ART_ONLY)
     await expect(list.locator('button').first()).toContainText('match')
     await expect(list.getByRole('button', { name: /Split Personality/ })).not.toContainText('40c')
     await overlay.snap('unid jewel change list')
     await list.getByRole('button', { name: /Split Personality/ }).click()
     await expect(strip).toContainText('Split Personality')
-    await expect(strip.getByTestId('unid-guess-star')).toHaveCount(0)
     await expect(panel.getByTestId('ninja-verdict')).toContainText('40c')
 
     // The live search is for unidentified listings of the picked unique.
@@ -150,7 +166,6 @@ test('no art to read: the picker, priciest first, no poe.ninja price for rolled 
     await overlay.snap('unid jewel picker')
     await tiles.nth(1).click()
     await expect(panel.getByTestId('unid-guess')).toContainText('Split Personality')
-    await expect(panel.getByTestId('unid-guess-star')).toHaveCount(0)
   } finally {
     fakeApp.game.cursor = saved
   }
@@ -175,6 +190,7 @@ test('art that names no unique (a chat link): the picker, no best match', async 
     await expect(picker).not.toContainText('best match')
     await expect(picker.locator('button').nth(0)).toContainText('Thread of Hope')
     await expect(panel.getByTestId('unid-guess')).toHaveCount(0)
+    await overlay.snap('unid jewel no match')
   } finally {
     fakeApp.site.reply = null
     fakeApp.game.screen = saved
@@ -203,7 +219,7 @@ test('the influence names the unique: a Shaper unid Prismatic Jewel is Sublime V
   await expect(panel).not.toContainText('The Anima Stone')
   // Still changeable: the uniques ruled out by influence come last in the list.
   const strip = panel.getByTestId('unid-guess')
-  await expect(strip.getByTestId('unid-guess-star')).toHaveAttribute('title', 'The only Prismatic Jewel unique with this influence')
+  await expect(strip.getByTestId('unid-guess-why')).toHaveAttribute('title', 'The only Prismatic Jewel unique with this influence')
   await strip.getByTestId('unid-guess-change').click()
   const list = panel.getByTestId('unid-guess-list')
   await expect(list.locator('button').first()).toContainText('Sublime Vision')

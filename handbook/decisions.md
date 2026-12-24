@@ -15,6 +15,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 
 ## Data
 
+- **Installed apps read `renderer/public/data` from master**, so a data file goes only when no released app in use asks for it, not when this app stops using it. `renderer/test/woke/released-app-data.test.ts` lists what the last release reads. The Russian, Korean and Chinese `items.ndjson` and `stats.ndjson` are there only for 1.330.47 and older. They can go three months after the first English-only release at the earliest (proposed, Guy to confirm); players who still haven't updated by then keep the data they have.
 - As little third-party dependency as possible. Game files come first, in both games (`scripts/game-data`). Third parties only fill gaps on release day and the days after.
 - Outside data that stays is credited: every new outside source gets an entry in `main/build/notices/sources.mjs` (which writes `THIRD_PARTY_NOTICES.txt`) and a row in Credits (`renderer/src/web/woke/settings/credits.ts`).
 - Never drop data on spawn-weight evidence alone. Zero spawn weight isn't "can't roll" (Delve, fossils, other routes): check live trade listings first.
@@ -41,6 +42,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 
 - One line per mod on the main screen; extra forms fold under the pseudo row.
 - No extra trade searches unless the player clicks for one. poe.ninja's price shows first.
+- An unidentified unique is never named from its art, however clear the match (24 Dec 2026). The price check always lists the uniques it can be with their prices, and the player picks. A clear match comes first, highlighted as "best match"; when none is clear, nothing is highlighted and the list is priciest first. A base with only one possible unique is still named: that isn't a guess. Net worth names one only when the stash gives the item's exact icon and one unique on that base has it.
 - A magic item's search defaults rarity to Magic; base searches (base preset, unidentified, fractured, overquality) stay Any.
 
 ## Net worth

@@ -362,7 +362,7 @@ export const FEATURES = [
   { id: 'base-uniques', name: 'Uniques on this base',
     both: 'A normal, magic or rare base lists the uniques it can become, each with its price.' },
   { id: 'unid-uniques', name: 'Unidentified uniques',
-    both: 'Works out which unique an unidentified item is from its art, then prices it. If several fit, each one is listed with its price.' },
+    both: 'Lists every unique an unidentified item can be, with prices. The one its art looks like comes first, highlighted.' },
   { id: 'item-pickers', name: 'Pickers for special jewels',
     poe1: 'Price the exact version: the ring on Thread of Hope, the keystone on Impossible Escape, the notable on a Forbidden jewel. Mark a Megalomaniac\'s notables as Must or Want.',
     poe2: 'Price the exact version: the skill on Prism of Belief, the keystone on From Nothing, the ring on Controlled Metamorphosis or the Affinities on Pale Sovereign\'s Demand.' },
