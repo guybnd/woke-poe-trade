@@ -98,6 +98,8 @@ pub struct Filter {
     generation: u64,
     /// Save once the build in hand lands: true when you asked for it.
     save_next: Option<bool>,
+    /// Files on their way to the disk, those written by themselves too.
+    writes: u32,
     pub(crate) game_side: crate::in_game::InGame,
     pub(crate) follow: Follow,
     pub(crate) notes: Notes,
@@ -140,7 +142,7 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None, writes: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
@@ -149,6 +151,8 @@ impl Filter {
 
     pub(crate) fn areas(&self) -> Option<&Areas> { Some(&self.tables.as_ref()?.areas) }
     pub fn ready(&self) -> bool { self.tables.is_some() }
+    /// Nothing is being built or saved: it can be let go and read again.
+    pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 }
     /// A card or panel every page shares: open until you fold it, and remembered.
     pub fn is_open(&self, key: &str) -> bool { !self.shut.iter().any(|k| k == key) }
     pub fn fold(&mut self, key: &str, cx: &mut Context<Self>) {
@@ -674,10 +678,12 @@ impl Filter {
         };
         let level = save.level;
         let (profile, keep) = (self.profiles.active(), self.runs_on(asked));
+        self.writes += 1;
         let job = cx.background_spawn(async move { store::write_filter(&disk, &name, &store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?, keep).map_err(|e| e.to_string()) });
         cx.spawn(async move |this, cx| {
             let done = job.await;
             let _ = this.update(cx, |f, cx| {
+                f.writes -= 1;
                 if asked { f.saving = false }
                 match done {
                     Ok(new) if f.profiles.active() == profile => {

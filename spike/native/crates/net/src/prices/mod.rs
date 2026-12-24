@@ -9,6 +9,7 @@ pub mod history;
 pub mod imbue;
 pub mod lookup;
 pub mod poe2;
+pub(crate) mod shared;
 pub mod special;
 pub mod store;
 pub mod trust;

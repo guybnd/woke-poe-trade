@@ -22,6 +22,7 @@ woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }
 woke-pob = { path = "../pob" }
 woke-loot = { path = "../loot" }
+woke-live = { path = "../live" }
 woke-filter-ui = { path = "../filter-ui" }
 woke-over = { path = "../over" }
 serde = { workspace = true }
