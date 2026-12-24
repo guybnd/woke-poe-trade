@@ -541,7 +541,9 @@ impl Overlay {
         self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
-        woke_panel::set_moving(s.value["animations"] != false);
+        let moves = s.value["animations"] != false && platform::windows_moves();
+        woke_panel::set_moving(moves);
+        cx.set_reduce_motion(!moves);
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
@@ -1050,13 +1052,19 @@ impl Overlay {
         }).detach();
         cx.notify();
     }
+    /// Tips stay away from a fight.
+    fn tips_here(&self, cx: &App) {
+        use woke_dock::play::zone::Kind;
+        let zone = self.play.icons.read(cx).core().world.zone.kind;
+        woke_ui::tips::place(self.active, matches!(zone, None | Some(Kind::Town | Kind::Hideout)));
+    }
     fn end_note(&mut self, cx: &mut Context<Self>) {
         if self.aside.take().is_some() { self.on_screen(); cx.notify() }
         if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) }
     }
     fn note_drawn(&self, text: &SharedString, cx: &mut Context<Self>) -> Div {
-        div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.))
-            .body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx)))
+        div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(look::window(self.panel_zoom(), div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.))
+            .body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx))))
     }
     /// Says that it's ready, with its key, for 3 s: the player sees that it runs.
     fn greet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1402,7 +1410,7 @@ impl Overlay {
         let flash = self.flash.take().filter(|f| f.1.elapsed() < SAMPLE);
         // The first checks' tour would cover what a sample shows.
         if let (View::Check(p), Some((spot, _))) = (&checked.view, flash) { p.update(cx, |p, cx| p.flash(spot, cx)) }
-        if let View::Check(p) = &checked.view && flash.is_none() && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
+        if let View::Check(p) = &checked.view && flash.is_none() && { self.tips_here(cx); self.count_check() } { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
         self.show(Shown::Window(checked), events, pressed, copied, window);
@@ -1691,6 +1699,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.see_tools(screen, cx);
+        self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
@@ -1774,7 +1783,7 @@ impl Render for Overlay {
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2))
+                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2)))
                     }
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));

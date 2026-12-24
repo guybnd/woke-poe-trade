@@ -33,6 +33,7 @@ use std::time::Duration;
 use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
+use woke_net::js;
 
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
@@ -254,7 +255,7 @@ impl Pages {
     /// the page by itself, from another thread.
     pub fn hear(self: &Arc<Self>, words: &str) -> Said {
         if let Some(own) = words.strip_prefix('!') { return self.shim_said(&serde_json::from_str(own).unwrap_or_default()) }
-        let Ok(mut v) = serde_json::from_str::<Value>(words) else {
+        let Ok(mut v) = js::parse(words.as_bytes()) else {
             self.log.write("warn [server] Ignored a message it couldn't read.");
             return Said::Nothing;
         };
@@ -277,7 +278,7 @@ impl Pages {
             "OVERLAY->MAIN::woke-panel-keys" => Said::PanelKeys(p["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(Into::into)).collect()),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
-            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
+            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(whole) {
                 Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
                 None => Said::Nothing,
             },
@@ -447,6 +448,13 @@ fn under(root: &Path, path: &str) -> Option<PathBuf> {
     if parts.iter().any(|p| p.contains(['\\', ':', '\0']) || p.chars().all(|c| c == '.')) { return None }
     Some(parts.iter().fold(root.to_path_buf(), |f, p| f.join(p)))
 }
+/// Settings as the page wrote them, and their text. Half an emoji (a name cut
+/// at so many letters) goes out of the text too: others read it more strictly.
+fn whole(text: &str) -> Option<(Value, String)> {
+    if let Ok(v) = serde_json::from_str(text) { return Some((v, text.into())) }
+    let text = js::halves_out(text);
+    Some((serde_json::from_str(&text).ok()?, text))
+}
 fn file(root: &Path, path: &str) -> Answer {
     let kind = match path.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8", "js" => "text/javascript", "css" => "text/css", "json" => "application/json", "svg" => "image/svg+xml",
@@ -554,6 +562,10 @@ mod tests {
         assert_eq!((text.as_str(), at_once, id.as_deref(), version.as_deref()), ("/itemfilter woke", true, Some("filter-reload"), Some("1a")));
         assert!(matches!(said(json!({ "action": "paste-in-chat", "text": "/hideout" })), Said::Chat { at_once: false, id: None, version: None, .. }));
         assert!(matches!(said(json!({ "action": "stash-search", "text": "life" })), Said::StashSearch(t) if t == "life"));
+        // The page cuts a name between the two halves of an emoji.
+        assert!(matches!(pages.hear(r#"{"name":"CLIENT->MAIN::user-action","payload":{"action":"stash-search","text":"a\ud83d"}}"#), Said::StashSearch(t) if t == "a\u{fffd}"));
+        let Said::Save { value, text, .. } = pages.hear(r#"{"name":"CLIENT->MAIN::save-config","payload":{"contents":"{\"a\":\"b\\ud83d\"}"}}"#) else { panic!("not saved") };
+        assert_eq!((value, text.as_str()), (json!({ "a": "b\u{fffd}" }), r#"{"a":"b\ufffd"}"#));
     }
     #[test]
     fn the_games_own_filter() {

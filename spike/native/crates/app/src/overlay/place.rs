@@ -143,7 +143,7 @@ impl Overlay {
         let hints = |checks| Hints { checks, shows: tips::shows(TOUR) as u32, done: tips::gone(TOUR) };
         // Once it can't come any more there's nothing to count for.
         if !hints(u32::MAX).may_tour() { return false }
-        hints(tips::count_check() as u32).may_tour() && tips::take(TOUR, u64::MAX)
+        hints(tips::count_check() as u32).may_tour() && tips::may_show() && tips::take(TOUR, u64::MAX)
     }
     pub(super) fn tour_over(&mut self) {
         tips::retire(TOUR);

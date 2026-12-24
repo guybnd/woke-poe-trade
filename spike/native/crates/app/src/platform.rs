@@ -1160,6 +1160,12 @@ fn snip_tick() {
 }
 
 /// Print Screen counts with the overlay open too. "Log keys" is about every program, as today.
+/// Windows' own "Animation effects", which a browser's pages follow too.
+pub fn windows_moves() -> bool {
+    let mut on = windows::core::BOOL(1);
+    let read = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+    read.is_err() || on.as_bool()
+}
 fn hear_keys() { hear(6, with(|s| s.game_active || s.open || s.log_keys)) }
 /// Which keys are heard. Called as the game or the overlay gets the keyboard.
 fn listen() {
