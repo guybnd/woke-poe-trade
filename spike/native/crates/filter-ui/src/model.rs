@@ -81,6 +81,8 @@ pub struct Filter {
     to_log: Vec<ToLog>,
     logging: bool,
     pub saving: bool,
+    /// Another profile is on its way in.
+    pub switching: bool,
     pub copied: Option<Copied>,
     /// Why the last save or load failed.
     pub error: Option<SharedString>,
@@ -137,7 +139,7 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, once_saved: None, hotkeys: HashMap::new(), writes: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, once_saved: None, hotkeys: HashMap::new(), writes: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
@@ -609,7 +611,7 @@ impl Filter {
     }
     pub(crate) fn switch_saying(&mut self, id: u64, said: Option<String>, cx: &mut Context<Self>) -> bool {
         if !self.ready() || !self.profiles.switch(id) { return false }
-        self.saving = true;
+        (self.saving, self.switching) = (true, true);
         self.save_next = Some(true);
         self.once_saved = said.map(OnceSaved::Switched);
         self.read_profile(cx);
@@ -792,7 +794,7 @@ impl Filter {
             let done = job.await;
             let _ = this.update(cx, |f, cx| {
                 f.writes -= 1;
-                if asked { f.saving = false }
+                if asked { (f.saving, f.switching) = (false, false) }
                 if matches!(done, Ok((_, true))) { cx.emit(FilterEvent::Toast("Couldn't copy the sound files into your filter folder, so those rules will be silent.".into())) }
                 let done = done.map(|d| d.0);
                 match done {

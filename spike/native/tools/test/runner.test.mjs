@@ -1,0 +1,251 @@
+// The runner itself, with a fake app and fake test programs: node --test tools/test/*.test.mjs
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { after, describe, test as one } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { badMoment, mayStart, real } from './safe.mjs'
+import { AREAS } from './run.mjs'
+import { cross, grown } from './png.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const roots = []
+after(() => { for (const r of roots) fs.rmSync(r, { recursive: true, force: true }) })
+function pc () {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-test-')); roots.push(root)
+  fs.mkdirSync(path.join(root, 'bin/examples'), { recursive: true })
+  for (const f of ['guard', 'acts', 'press']) fs.symlinkSync(path.join(here, 'fake', f), path.join(root, 'bin/examples', f))
+  fs.symlinkSync(path.join(here, 'fake/woke-app'), path.join(root, 'bin/woke-app'))
+  fs.mkdirSync(path.join(root, 'real/roaming/woke-poe-trade/apt-data'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'real/roaming/woke-poe-trade/apt-data/config.json'), '{}')
+  fs.mkdirSync(path.join(root, 'real/documents/Path of Exile'), { recursive: true })
+  return root
+}
+function begin (root, args, env = {}, more = {}) {
+  const p = spawn(process.execPath, [path.join(here, 'fake/play.mjs'), ...args], { env: { ...process.env, FAKE_PC: JSON.stringify({ root, ...more }), FAKE_STARTS: path.join(root, 'starts.txt'), FAKE_TOUCH: path.join(root, 'real/documents/Path of Exile/new.filter'), ...env } })
+  p.said = ''
+  for (const s of [p.stdout, p.stderr]) s.on('data', d => { p.said += d })
+  p.done = new Promise(resolve => p.on('close', code => resolve({ code, said: p.said })))
+  return p
+}
+const play = (...a) => begin(...a).done
+const starts = root => (fs.existsSync(path.join(root, 'starts.txt')) ? fs.readFileSync(path.join(root, 'starts.txt'), 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [])
+const results = root => { const d = fs.readdirSync(path.join(root, 'out')).filter(d => /^\d/.test(d)).sort().at(-1), dir = path.join(root, 'out', d); return { dir, ...JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8')) } }
+const of = (r, id, game) => r.results.find(x => x.id === id && x.game === game)
+const alive = root => fs.readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => { try { return fs.readFileSync(`/proc/${p}/cmdline`, 'utf8').includes(path.join(root, 'bin')) } catch { return false } })
+
+// Side by side: they mostly wait for programs to start.
+const all = [], test = (...a) => all.push(a)
+
+test('all well: both games, one start an area, and nothing left', async () => {
+  const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
+  assert.equal(code, 0, said)
+  const r = results(root)
+  assert.equal(r.results.length, 1 + 8 * 2 + 1 + 2 + 3)
+  assert.ok(r.results.every(x => x.result === 'PASS'), said)
+  const s = starts(root)
+  assert.equal(s.length, 2 + 1 + 2 + 2, 'parts of an area share the app')
+  assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
+  assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
+  assert.deepEqual(alive(root), [])
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /23 PASS[\s\S]*doesn't show/)
+  assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
+})
+test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 60000 }, async () => {
+  const root = pc(), what = { 'dock-places poe1': 'fail', 'alt-see-through poe1': 'crash', 'game-lines poe1': 'dirty' }
+  const { code, said } = await play(root, ['--game', '1', '--only', 'dock-places,dock-mouse,alt-see-through,game-typing,game-lines'], { FAKE_DO: JSON.stringify(what) })
+  assert.equal(code, 1)
+  assert.equal(starts(root).length, 5, 'asked for by name, each has its own start')
+  fs.rmSync(path.join(root, 'starts.txt'))
+  const all = await play(root, ['--game', '1'], { FAKE_DO: JSON.stringify(what) })
+  const r = results(root), words = Object.fromEntries(r.results.map(x => [x.id, x.result]))
+  assert.deepEqual([words['dock-places'], words['dock-mouse'], words['alt-see-through'], words['game-typing'], words['game-lines'], words['item-keys']], ['FAIL', 'PASS', 'FAIL', 'PASS', 'PASS', 'PASS'], all.said)
+  assert.equal(starts(root).filter(s => s.args.includes('Woke test 1')).length, 4)
+  const f = of(r, 'dock-places', 1)
+  assert.equal(f.checks.length, 2)
+  assert.match(f.why, /with a colon/)
+  assert.ok(f.pictures.length === 1 && fs.existsSync(path.join(r.dir, f.pictures[0])))
+  assert.ok(f.lines.some(l => l.includes('what dock-places wrote')))
+  assert.match(of(r, 'alt-see-through', 1).why, /ended/)
+  assert.match(said, /FAIL +dock-places poe1/)
+})
+test('only what failed or was not reached is played again, and the rest keeps its result', async () => {
+  const root = pc()
+  await play(root, [], { FAKE_DO: '{"item-keys poe2":"fail"}', FAKE_READS: '{"essence-17":"none"}' })
+  const first = results(root)
+  assert.deepEqual(first.results.filter(x => x.result === 'FAIL').map(x => `${x.id} ${x.game}`), ['essence-marks 1', 'item-keys 2'])
+  fs.rmSync(path.join(root, 'starts.txt'))
+  await new Promise(resolve => setTimeout(resolve, 1100))
+  const { code, said } = await play(root, ['--failed'])
+  assert.equal(code, 0, said)
+  const r = results(root)
+  assert.equal(starts(root).length, 2)
+  assert.equal(r.results.length, first.results.length)
+  assert.ok(r.results.every(x => x.result === 'PASS') && of(r, 'item-keys', 2).from === undefined && of(r, 'item-keys', 1).from === path.basename(first.dir))
+})
+test('a part that hangs has its time, and a script that dies is a failure', async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), log = []
+  const make = () => ({ log: [], close: async () => { log.push('closed') }, picture: async () => false })
+  const parts = [
+    { id: 'hangs', limit: 100, proves: {}, run: () => new Promise(() => {}) }, { id: 'nothing', proves: {}, run: async () => true },
+    { id: 'half', proves: {}, run: async (s, f) => { f.check('a', true); f.unproven('only a picture shows it'); return true } }, { id: 'fine', proves: {}, run: async (s, f) => { f.check('a', true); return true } }
+  ]
+  const out = await run({ areas: [{ name: 'x', games: [1], open: async () => { log.push('open'); return make() }, parts }], games: [1], wanted: () => true, dir: path.join(root, 'r'), ctx: {}, say: () => {} })
+  assert.deepEqual(out.results.map(r => r.result), ['FAIL', 'FAIL', 'UNPROVEN', 'PASS'])
+  assert.match(out.results[0].why, /longer/)
+  assert.deepEqual(log, ['open', 'closed', 'open', 'closed', 'open', 'closed'])
+})
+test("an app that won't start: the rest is not reached, and it says so", async () => {
+  const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
+  const r = results(root).results.filter(x => x.area === 'game')
+  assert.equal(code, 1)
+  assert.deepEqual(r.map(x => x.result), ['FAIL', 'FAIL', ...Array(6).fill('NOT REACHED')])
+})
+test("the app's own guard says no: a mistake of the script, and the run stops there", async () => {
+  const root = pc(), { code, said } = await play(root, [], { FAKE_GUARD: '1' })
+  const r = results(root)
+  assert.equal(code, 1)
+  assert.equal(starts(root).length, 0)
+  assert.equal(of(r, 'dock-places', 1).result, 'REFUSED')
+  assert.ok(r.results.slice(2).every(x => x.result === 'NOT REACHED'))
+  assert.match(said, /THE RUN FAILED: a mistake in this script/)
+})
+test('a guard that lets a start through ends the run there', { timeout: 60000 }, async () => {
+  for (const [loose, tries] of [['home', 1], ['both', 4]]) {
+    const root = pc(), { code } = await play(root, ['--only', 'item-keys', '--game', '2'], { FAKE_LOOSE: loose })
+    const r = results(root), g = of(r, 'guard-stops', 2)
+    assert.equal(code, 1)
+    assert.equal(g.result, 'FAIL')
+    assert.equal(g.checks.length, tries * 3)
+    assert.match(g.why, /the app stops itself/)
+    assert.equal(starts(root).length, 1)
+    assert.equal(of(r, 'item-keys', 2).result, 'NOT REACHED')
+    assert.deepEqual(alive(root), [])
+  }
+})
+test('a build without the guard: said, without a start', async () => {
+  const root = pc(), app = path.join(root, 'bin/woke-app')
+  fs.unlinkSync(app)
+  fs.writeFileSync(app, "#!/usr/bin/env node\nconsole.log('ready'); setInterval(() => {}, 1000)", { mode: 0o755 })
+  await play(root, ['--only', 'item-keys', '--game', '1'])
+  const r = results(root)
+  assert.deepEqual([of(r, 'guard-stops', 1).result, of(r, 'guard-stops', 1).why, of(r, 'item-keys', 1).result], ['NOT REACHED', 'no guard in this build', 'PASS'])
+})
+test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing runs on', { timeout: 60000 }, async () => {
+  for (const how of ['SIGINT', 'SIGKILL']) {
+    const root = pc(), p = begin(root, ['--game', '1'], { FAKE_DO: '{"alt-see-through poe1":"hang"}' })
+    while (!p.said.includes('dock-lines')) await new Promise(resolve => setTimeout(resolve, 50))
+    await new Promise(resolve => setTimeout(resolve, 200))
+    assert.ok(alive(root).length > 0)
+    p.kill(how)
+    await p.done
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    const r = results(root)
+    assert.deepEqual(['dock-places', 'dock-lines', 'item-keys'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED'])
+    assert.deepEqual(alive(root), [], how)
+    if (how === 'SIGINT') assert.match(r.stopped, /by hand/)
+  }
+})
+test('a real folder that changed fails the whole run at once', async () => {
+  const root = pc(), { code, said } = await play(root, ['--game', '1'], { FAKE_DO: '{"dock-places poe1":"touch"}' })
+  assert.equal(code, 1)
+  assert.match(said, /THE RUN FAILED: real folders changed during it\. new: Path of Exile's documents\/new\.filter/)
+  const r = results(root)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /\*\*THE RUN FAILED/)
+  assert.equal(of(r, 'overlay-keys', 1).result, 'NOT REACHED', 'nothing is played after it')
+})
+test('what was left behind is said, and is no clean run', async () => {
+  const root = pc(), { code, said } = await play(root, ['--only', 'dock-mouse', '--game', '1'], { FAKE_LEFT: '## left keys=[160] clipboard=put back' })
+  assert.equal(code, 1)
+  assert.match(said, /left behind: .*160/)
+})
+test('it never starts in a real folder, over the game, or with a bad word', async () => {
+  const root = pc(), mine = path.join(root, 'real/roaming/woke-poe-trade')
+  const none = async (args, more, why) => { const { code, said } = await play(root, args, {}, more); assert.equal(code, 2, said); assert.match(said, why); assert.deepEqual(starts(root), []) }
+  await none([], { out: mine }, /Not started: .*real\/roaming/)
+  await none([], { out: path.join(mine, 'test') }, /Not started/)
+  await none([], { out: path.join(root, 'real') }, /Not started/)
+  fs.symlinkSync(mine, path.join(root, 'link'))
+  await none([], { out: path.join(root, 'link/test') }, /Not started/)
+  await none([], { tasks: [{ name: 'explorer.exe' }, { name: 'PathOfExileSteam.exe', path: 'D:\\PoE\\PathOfExileSteam.exe' }] }, /Path of Exile is running \(D:\\PoE/)
+  await none([], { tasks: [{ name: 'Woke PoE Trade.exe' }] }, /Today's app is running/)
+  await none([], { tasks: [{ name: 'woke-app.exe' }] }, /native app is running/)
+  await none(['--only', 'dock-mice'], {}, /no part "dock-mice"/)
+  await none(['--failed'], {}, /no earlier run/)
+  await none(['--fast'], {}, /What is --fast/)
+  assert.equal(badMoment([{ name: 'explorer.exe' }, { name: 'LogonUI.exe' }]), 'The screen is locked.')
+})
+test("today's app from its source is caught by where it runs, another program isn't", () => {
+  const dev = 'E:\\Git\\woke\\woke-poe-trade-dev\\main\\node_modules\\electron\\dist\\electron.exe', other = 'C:\\Tools\\Notes\\electron.exe'
+  const says = (t, own) => badMoment([{ name: 'explorer.exe', path: 'C:\\Windows\\explorer.exe', pid: 1 }, { pid: 9, parent: 1, ...t }], own)
+  assert.ok(says({ name: 'electron.exe', path: dev }).includes(dev))
+  assert.match(says({ name: 'electron.exe', path: other, cmd: `"${other}" E:\\Git\\woke\\woke-poe-trade-dev\\main` }), /from its source/)
+  assert.equal(says({ name: 'electron.exe', path: other, cmd: `"${other}" --type=renderer` }), null)
+  assert.match(says({ name: 'electron.exe', path: null, cmd: null }), /doesn't say from where \(number 9\)/)
+  assert.match(says({ name: 'node.exe', path: 'C:\\node\\node.exe', cmd: 'node E:\\Git\\woke\\woke-poe-trade-dev\\node_modules\\electron\\cli.js .' }), /run by node/)
+  assert.equal(says({ name: 'node.exe', path: 'C:\\node\\node.exe', cmd: 'node C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\tools\\test\\run.mjs' }), null, 'this script itself')
+  assert.equal(says({ name: 'node.exe', path: 'C:\\node\\node.exe', cmd: 'node C:\\Tools\\Notes\\node_modules\\electron\\cli.js' }), null)
+  assert.match(says({ name: 'woke-app.exe', path: 'C:\\x\\woke-app.exe' }), /native app is running \(C:/)
+  assert.equal(badMoment([{ name: 'node.exe', pid: 5, parent: 1 }, { name: 'guard.exe', pid: 6, parent: 5 }, { name: 'acts.exe', pid: 7, parent: 6 }, { name: 'woke-app.exe', pid: 8, parent: 7 }], 5), null, 'started by this run')
+  assert.match(says({ name: 'Woke PoE Trade.exe', path: 'C:\\Apps\\Woke PoE Trade.exe' }), /Today's app is running \(C:/)
+})
+test('a program opened half way ends the run there, and what passed stays', async () => {
+  const root = pc(), dev = 'E:\\Git\\woke\\woke-poe-trade-dev\\electron.exe'
+  // Looks: the start, the guard's four, then one a start.
+  const { code, said } = await play(root, ['--game', '1'], {}, { later: { from: 7, tasks: [{ name: 'electron.exe', path: dev }] } })
+  assert.equal(code, 1)
+  assert.ok(said.includes('THE RUN FAILED: A copy of today') && said.includes(dev))
+  const r = results(root)
+  assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-marks'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
+  assert.deepEqual(alive(root), [])
+})
+test('the app only starts with a title, in a folder of the run, and never as a run that is shut', () => {
+  const home = path.join(pc(), 'data'), kept = path.join(home, 'a'), made = new Set()
+  fs.mkdirSync(kept, { recursive: true })
+  const ask = (args, more = {}, run = 'game') => mayStart({ run, args, env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept, ...more }, home, made })
+  ask(['--log', '--title', 'Woke test 1'])
+  assert.throws(() => ask(['--log']), /without --title/)
+  assert.throws(() => ask(['--title']), /without --title/)
+  assert.throws(() => ask(['--title', '--log']), /without --title/)
+  assert.throws(() => ask(['--title', 'Path of Exile 2']), /real game/)
+  fs.mkdirSync(path.join(kept, 'apt-data'))
+  assert.throws(() => ask(['--log']), /without --title/, "settings that weren't the run's own")
+  made.add(real(kept))
+  ask(['--log'])
+  fs.rmdirSync(path.join(kept, 'apt-data'))
+  assert.throws(() => ask(['--log']), /without --title/, 'an empty folder takes over the real settings')
+  for (const bad of [undefined, home, path.dirname(home), path.join(home, '../other'), 'data/a']) assert.throws(() => ask(['--title', 'x'], { WOKE_NATIVE_KEPT: bad }), /its folder/, String(bad))
+  for (const bad of [undefined, 'data/a', path.dirname(home), path.join(home, 'missing')]) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_HOME: bad }), /WOKE_TEST_HOME/, String(bad))
+  for (const run of ['import', 'filter-in-game']) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_ROAMING: kept }, run), /real folders/)
+})
+test('the list tells what is not written yet, apart from the rest', async () => {
+  const root = pc(), list = path.join(root, 'list.json')
+  fs.writeFileSync(list, JSON.stringify({ parts: [{ id: 'league-list', who: 'script', games: [1, 2], run: 'check' }, { id: 'first-setup', who: 'script', games: [1], run: 'import' }, { id: 'travel', who: 'guy', games: [1] }, { id: 'item-keys', who: 'script', games: [1, 2], run: 'game' }] }))
+  const listed = await play(root, ['--list'], {}, { list })
+  assert.match((await play(root, ['--list', '--windows-list', list])).said, /league-list/)
+  assert.equal((await play(root, ['--windows-list', path.join(root, 'gone.json')])).code, 2)
+  assert.match(listed.said, /league-list .*Not written yet\.\n/)
+  assert.match(listed.said, /first-setup .*shut/)
+  const { code } = await play(root, [], {}, { list })
+  assert.equal(code, 0)
+  assert.deepEqual(results(root).results.filter(x => x.result === 'NOT WRITTEN').map(x => `${x.id} ${x.game}`), ['league-list 1', 'league-list 2', 'first-setup 1'])
+})
+test('each part has a name of its own and says what it shows, and the pages parts have a time', () => {
+  const parts = AREAS.flatMap(a => a.parts.map(p => [a, p]))
+  assert.equal(new Set(parts.map(([, p]) => p.id)).size, parts.length)
+  for (const [a, p] of parts) assert.ok(p.id && p.proves.shows && (!a.page || p.limit > 0), p.id)
+  assert.ok(AREAS.filter(a => a.page).length >= 4)
+})
+test('a tool may wait for two stand-ins, never for the game', () => {
+  const home = path.join(pc(), 'data'), kept = path.join(home, 'a')
+  fs.mkdirSync(kept, { recursive: true })
+  const ask = title => mayStart({ run: 'tools', args: ['--title', title], env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept }, home, made: new Set() })
+  ask('Woke windows 1|Woke windows 2')
+  assert.throws(() => ask('Woke windows 1|Path of Exile'), /real game/)
+  assert.throws(() => ask('Woke windows 1|'), /titles is empty/)
+  assert.deepEqual([cross([0, 0, 10, 10], [5, 5, 10, 10]), grown([5, 5, 10, 10], -2)], [[5, 5, 5, 5], [7, 7, 6, 6]])
+})
+describe('the runner', { concurrency: 8 }, () => { for (const a of all) one(...a) })

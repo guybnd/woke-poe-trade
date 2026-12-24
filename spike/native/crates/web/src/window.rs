@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_link_out, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -249,10 +249,15 @@ fn wake(view: &ICoreWebView2) {
 fn lean(view: &ICoreWebView2, on: bool) {
     let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
     if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
-    // On trial, for the memory round: that level alone leaves the page's garbage where it is.
-    if on && std::env::var_os("WOKE_WEB_COLLECT").is_some() {
+    if !on { return }
+    // That level alone leaves the pictures and the page's garbage where they are.
+    // Nothing shows, so the next opening pays: pictures come from the disk again.
+    // `WOKE_WEB_LEAN` picks which, to measure: "", "pressure", "collect".
+    let which = std::env::var("WOKE_WEB_LEAN").unwrap_or_else(|_| "pressure,collect".into());
+    for (name, call, with) in [("pressure", w!("Memory.simulatePressureNotification"), w!("{\"level\":\"critical\"}")), ("collect", w!("HeapProfiler.collectGarbage"), w!("{}"))] {
+        if !which.split(',').any(|n| n == name) { continue }
         let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-        unsafe { let _ = view.CallDevToolsProtocolMethod(w!("HeapProfiler.collectGarbage"), w!("{}"), &done); }
+        unsafe { let _ = view.CallDevToolsProtocolMethod(call, with, &done); }
     }
 }
 
@@ -464,6 +469,8 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             let url = text(|p| args.Uri(p))?;
             if !is_page(&url) || own && !ours(&url) { args.SetCancel(true)?; }
+            // A plain link would have replaced the app's page.
+            if own && is_link_out(&url) { tell(Event::Link(url)) }
             Ok(())
         }));
         view.add_NavigationStarting(&starting, &mut token)?;
@@ -471,7 +478,7 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             args.SetHandled(true)?;
             let url = text(|p| args.Uri(p))?;
-            if own { if url.starts_with("https://") && !ours(&url) { tell(Event::Link(url)) } return Ok(()) }
+            if own { if is_link_out(&url) { tell(Event::Link(url)) } return Ok(()) }
             if let Some(v) = view.filter(|_| here && is_page(&url)) { v.Navigate(&HSTRING::from(url))?; }
             Ok(())
         }));

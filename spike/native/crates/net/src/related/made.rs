@@ -38,6 +38,19 @@ pub fn mod_lines(tip: &UniqueTip, variant: Option<&str>) -> Option<ModLines> {
     ModLines { base: tip.b.clone(), implicits: common(|r| &r.i, MOST_IMPLICITS), explicits: common(|r| &r.e, MOST_EXPLICITS) }.some()
 }
 
+/// The same for a tooltip: a version the data has no lines for (Mageblood's "5 Flasks") doesn't leave it empty.
+pub fn shown_mods(data: &GameData, tips: &Tips, info: &BaseType) -> Option<ModLines> {
+    unique_mods(data, tips, info, None).or_else(|| {
+        let tip = tips.uniques.get(&info.ref_name).filter(|_| !data.is_poe2())?;
+        mod_lines(&UniqueTip { b: tip.b.clone(), v: tip.v.iter().filter(|r| !r.i.is_empty() || !r.e.is_empty()).cloned().collect() }, None)
+    })
+}
+/// One Foulborn kind's lines and those only it has; the first kind when none is named.
+pub fn foul_mods(tip: &UniqueTip, kind: Option<&str>) -> Option<(ModLines, Vec<String>)> {
+    let row = tip.v.iter().find(|r| kind.is_some() && r.n.as_deref() == kind).or_else(|| tip.v.iter().find(|r| !r.m.is_empty()))?;
+    Some((ModLines { base: tip.b.clone(), implicits: row.i.clone(), explicits: row.e.clone() }, row.m.clone()))
+}
+
 /// PoE 2: the lines every version on the base has. A random or hidden line isn't on a copy.
 pub fn poe2_mod_lines(u: &Poe2Unique, base: Option<&str>) -> Option<ModLines> {
     let base = base?;

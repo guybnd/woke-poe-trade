@@ -10,12 +10,15 @@ In Git Bash, from `spike/native`:
 
     source env.sh
     cargo build --release -p woke-app --bin woke-app --example acts --example press
-    export WOKE_NATIVE_KEPT="$PWD/out/acts" WOKE_USER_DATA="$PWD/out/acts-profile" WOKE_NO_SEARCH=1
-    mkdir -p out/acts out/acts-poe1 out/acts-poe2 out/acts-shots
+    export WOKE_NATIVE_KEPT="$PWD/out/acts" WOKE_TEST_HOME="$PWD/out/acts-user" WOKE_NO_SEARCH=1
+    mkdir -p out/acts out/acts-user out/acts-poe1 out/acts-poe2 out/acts-shots
     cp ../../testing/fixtures/items/beast-*.txt out/acts-poe1/
     cp ../../testing/fixtures/poe2/{AnointedAmuletAdvanced,ArmourHighValueRareItem,BowThreeAugments}.txt out/acts-poe2/
 
-The two exported folders keep the player's real settings out of it. The script puts
+The two exported folders keep the player's real settings out of it: the app's own
+folder, and a made-up user's. On Windows the paths have to be Windows ones: Git
+Bash turns `$PWD` into those by itself. `node tools/test/run.mjs` does all of
+part 1 in one command, see `tools/test/README.md`. The script puts
 a profile for each game in the first one, with a Client.txt and a settings file made
 from fixtures.
 

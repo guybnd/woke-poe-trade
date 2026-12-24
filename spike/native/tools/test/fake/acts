@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// Stands in for examples/acts.rs. FAKE_DO: {"<part> poe<n>": "fail" | "hang" | "crash" | "dirty" | "touch"}, "start": "fail".
+const { spawn } = require('node:child_process'), fs = require('node:fs')
+const a = process.argv.slice(2), cut = a.indexOf('--'), what = JSON.parse(process.env.FAKE_DO ?? '{}')
+const game = 'poe' + a[cut + 1 + a.slice(cut + 1).indexOf('--title') + 1].at(-1)
+const app = spawn(a[cut + 1], a.slice(cut + 2), { stdio: ['ignore', 'pipe', 'inherit'] })
+if (what.start === 'fail') { console.log("The app never said it's ready."); process.exit(2) }
+app.stdout.on('data', () => console.log('  app: ready\n## ready'))
+const lines = require('node:readline').createInterface({ input: process.stdin })
+lines.on('close', () => process.exit(0))
+lines.on('line', l => {
+  const id = l.slice(5), how = what[`${id} ${game}`]
+  if (how === 'hang') return
+  if (how === 'crash') process.exit(101)
+  if (how === 'touch') fs.writeFileSync(process.env.FAKE_TOUCH, 'x')
+  console.log(`PASS ${id} does one thing: seen`)
+  console.log(`  app: what ${id} wrote`)
+  console.log(`${how === 'fail' ? 'FAIL' : 'PASS'} ${id} with a colon: Shift held: saw {"a": 1}`)
+  console.log(`## end ${id} ${how === 'dirty' ? 'something of ours still shows' : 'rested'}`)
+})

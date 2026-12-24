@@ -3,11 +3,12 @@
 //! Armour, Evasion, Energy Shield, Ward and Physical Damage come together.
 use super::text::*;
 use super::{Look, MIN};
-use gpui::{AnyElement, AvailableSpace, Bounds, MouseMoveEvent, Pixels, Window, canvas, div, point, prelude::*, px};
-use std::cell::RefCell;
+use gpui::{AnyElement, AvailableSpace, Bounds, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Window, canvas, div, point, prelude::*, px};
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::data::ArmourInfo;
+use woke_ui::kept::{self, WordCard, alt};
 use woke_ui::theme::*;
 
 #[derive(Debug, PartialEq)]
@@ -15,7 +16,8 @@ pub enum Say { Keyword { term: String, means: String }, Steps(Vec<Step>) }
 #[derive(Debug, PartialEq)]
 pub struct Step { label: String, value: String, total: bool }
 
-struct Open { say: Arc<Say>, word: Bounds<Pixels>, card: Option<Bounds<Pixels>> }
+/// A word's card in the window; `kept`: the word is in a kept tooltip.
+struct Open { say: Arc<Say>, word: Bounds<Pixels>, card: Option<Bounds<Pixels>>, kept: bool }
 thread_local! { static OPEN: RefCell<Option<Open>> = const { RefCell::new(None) } }
 
 #[cfg(test)]
@@ -23,11 +25,11 @@ pub(crate) fn open() -> Option<Arc<Say>> { OPEN.with_borrow(|o| o.as_ref().map(|
 
 /// A word that says more, where it stands in this frame.
 pub(super) fn word(say: &Arc<Say>, at: Bounds<Pixels>, w: &Window) {
-    if !w.modifiers().alt || !at.contains(&w.mouse_position()) { return }
+    if !alt(w) || !at.contains(&w.mouse_position()) { return }
     OPEN.with_borrow_mut(|o| {
         // Its card may lie over other words.
         if o.as_ref().is_some_and(|o| Arc::ptr_eq(&o.say, say) || o.card.is_some_and(|c| c.contains(&w.mouse_position()))) { return }
-        *o = Some(Open { say: say.clone(), word: at, card: None });
+        *o = Some(Open { say: say.clone(), word: at, card: None, kept: kept::is_kept() });
     });
 }
 /// Whether the pointer is on the word, its card, or the strip between them.
@@ -37,15 +39,36 @@ fn keeps(o: &Open, p: gpui::Point<Pixels>) -> bool {
     o.word.contains(&p) || c.contains(&p) || (p.x >= o.word.left() && p.x <= o.word.right() && p.y >= top - px(1.) && p.y <= bottom + px(1.))
 }
 
-fn card(say: &Say, poe2: bool, w: &Window) -> AnyElement {
+#[derive(IntoElement)]
+struct Drawn { say: Arc<Say>, poe2: bool }
+impl gpui::RenderOnce for Drawn { fn render(self, w: &mut Window, _: &mut gpui::App) -> impl IntoElement { card(&self.say, self.poe2, true, w) } }
+fn key(say: &Arc<Say>) -> usize { Arc::as_ptr(say) as usize }
+/// A tooltip with the room and the words around it that every item's has.
+pub(crate) fn wrap(inner: gpui::AnyView, poe2: bool, cx: &mut gpui::App) -> gpui::AnyView {
+    let menu = MENU.get() && crate::ties::menu(cx).is_some_and(|t| t.menu_hint());
+    kept::wrap(inner, Some(Rc::new(move |over| layer(poe2, over))), menu, cx)
+}
+thread_local! { static MENU: Cell<bool> = const { Cell::new(false) } }
+/// The tooltip `make` builds is of a row with a right-click menu.
+pub(crate) fn with_menu(make: impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    move |w, cx| { MENU.set(true); let view = make(w, cx); MENU.set(false); view }
+}
+
+fn card(say: &Say, poe2: bool, kept: bool, w: &Window) -> AnyElement {
     let look = Look::new(poe2, "");
     match say {
         Say::Keyword { term, means } => {
             let head = Rc::new(lay(&[span(term.as_str(), NAME_FACE, c(0xffffff))], NAME_FACE, 380., false, w));
-            let paras: Vec<_> = means.split("\n\n").map(|p| Rc::new(lay(&super::keywords(poe2).spans(&p.replace('\n', " "), LINE_FACE, NORMAL), LINE_FACE, 402., false, w))).collect();
+            let paras: Vec<_> = means.split("\n\n").map(|p| Rc::new({
+                let mut spans = super::keywords(poe2).spans(&p.replace('\n', " "), LINE_FACE, NORMAL);
+                // Its own word opens nothing.
+                for s in &mut spans { if s.say.as_deref() == Some(say) { s.say = None } }
+                lay(&spans, LINE_FACE, 402., false, w)
+            })).collect();
             let wide = paras.iter().map(|p| p.w + 30.).fold(head.w + 70., f32::max).clamp(200., 432.);
             look.shell(wide).child(div().flex().justify_center().py(px(5.)).border_b_1().border_color(ca(0xc8c8c8, 0.35)).child(head.draw()))
-                .child(div().flex().flex_col().items_center().gap(px(6.)).px(px(14.)).pt(px(6.)).pb(px(8.)).children(paras.iter().map(Rich::draw))).into_any_element()
+                .child(div().flex().flex_col().items_center().gap(px(6.)).px(px(14.)).pt(px(6.)).pb(px(8.)).children(paras.iter().map(Rich::draw)))
+                .when(!kept, |d| d.child(div().pb(px(5.)).flex().justify_center().body(XS).text_color(DIM).child("Alt + click: keep open"))).into_any_element()
         }
         Say::Steps(steps) => look.shell(MIN).px(px(10.)).py(px(6.)).gap(px(2.)).children(steps.iter().map(|s| {
             let part = |t: &str, color| Rc::new(lay(&[span(t, FOOT_FACE, color)], FOOT_FACE, MIN, true, w)).draw();
@@ -54,15 +77,15 @@ fn card(say: &Say, poe2: bool, w: &Window) -> AnyElement {
         })).into_any_element(),
     }
 }
-/// The open word's card: the last child of a tooltip, outside its box.
-pub(crate) fn layer(poe2: bool) -> AnyElement {
+/// The open word's card: the last child of a tooltip, outside its box. `over`: the kept ones.
+pub(crate) fn layer(poe2: bool, over: bool) -> AnyElement {
     canvas(move |_, w, cx| {
         let p = w.mouse_position();
         let (say, word) = OPEN.with_borrow_mut(|o| {
-            if !w.modifiers().alt || !o.as_ref().is_some_and(|o| keeps(o, p)) { *o = None }
-            o.as_ref().map(|o| (o.say.clone(), o.word))
+            if o.as_ref().is_some_and(|o| o.kept == over && (!alt(w) || !keeps(o, p) || kept::word_kept(key(&o.say), cx))) { *o = None }
+            o.as_ref().filter(|o| o.kept == over).map(|o| (o.say.clone(), o.word))
         })?;
-        let mut e = card(&say, poe2, w);
+        let mut e = card(&say, poe2, false, w);
         let size = e.layout_as_root(AvailableSpace::min_size(), w, cx);
         let all = w.viewport_size();
         let (edge, gap) = (px(8.), px(6.));
@@ -73,9 +96,24 @@ pub(crate) fn layer(poe2: bool) -> AnyElement {
         w.with_absolute_element_offset(at, |w| e.prepaint(w, cx));
         OPEN.with_borrow_mut(|o| if let Some(o) = o { o.card = Some(Bounds::new(at, size)) });
         Some(e)
-    }, |_, e: Option<AnyElement>, w, cx| {
+    }, move |_, e: Option<AnyElement>, w, cx| {
         w.on_mouse_event(|e: &MouseMoveEvent, phase, w, _| if phase.capture() && (e.modifiers.alt || OPEN.with_borrow(Option::is_some)) { w.refresh() });
-        if let Some(mut e) = e { e.paint(w, cx) }
+        let Some(mut e) = e else { return };
+        e.paint(w, cx);
+        w.on_mouse_event(move |e: &MouseDownEvent, phase, w, cx| {
+            if !phase.capture() || !alt(w) || e.button != MouseButton::Left { return }
+            let z = w.zoom();
+            let card = OPEN.with_borrow(|o| {
+                let o = o.as_ref().filter(|o| o.kept == over && keeps(o, e.position) && matches!(&*o.say, Say::Keyword { .. }))?;
+                let c = o.card?;
+                Some(WordCard { key: key(&o.say), draw: { let say = o.say.clone(); Rc::new(move || Drawn { say: say.clone(), poe2 }.into_any_element()) }, layer: Rc::new(move |top| layer(poe2, top)), word: o.word.center() * z, at: c.origin * z, size: Rc::new(Cell::new(c.size.map(|n| n * z))), zoom: z })
+            });
+            if let Some(card) = card && kept::keep_word(card, over, cx) {
+                OPEN.set(None);
+                cx.stop_propagation();
+                w.refresh();
+            }
+        });
     }).absolute().size_0().into_any_element()
 }
 

@@ -253,6 +253,9 @@ struct State {
     snip_timer: usize,
     /// The key that went down last, until it's let go.
     down: u16,
+    /// The overlay is open, but Windows refused it the front and the player is still
+    /// in the game: the hotkeys work and the game takes what is typed.
+    kept: bool,
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
     unhook_timer: usize,
@@ -326,12 +329,12 @@ fn run(titles: Vec<String>) {
                 WM_INPUT => {
                     let key = on_input(HRAWINPUT(msg.lParam.0 as *mut _));
                     if let Some((vk, down, false, _)) = key { snip_key(vk, down) }
+                    if let Some((vk, down, ours, _)) = key.filter(|_| with(|s| s.log_keys)) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
                     // With the overlay open the rest isn't about the game.
-                    if let Some((vk, down, ours, right)) = key.filter(|_| !with(|s| s.open)) {
+                    if let Some((vk, down, ours, right)) = key.filter(|_| !with(|s| s.open && !s.kept)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
                         if !ours { peek_key(vk, down, right) }
-                        if with(|s| s.log_keys) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
                     }
                     DispatchMessageW(&msg);
                 }
@@ -341,7 +344,7 @@ fn run(titles: Vec<String>) {
                 }
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
-            if !with(|s| s.game_active) { actions.keys_unseen() }
+            if !with(|s| s.game_active || s.kept) { actions.keys_unseen() }
             let watched = with(|s| s.touch.watch());
             if watched != watch_every {
                 if watch_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut watch_timer)); }
@@ -397,7 +400,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             with(|s| s.hotkeys = picked.keep);
             for k in &picked.reserved { log(format!("hotkey {k} is the game's own, so it stays off")) }
             for k in &picked.clash { log(format!("hotkey {k} is on more than one action; only one works")) }
-            if with(|s| s.game_active) { register() }
+            if with(|s| s.game_active || s.kept) { register() }
         }
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
@@ -729,7 +732,7 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
 fn game_gone() {
     crate::admin::game(0);
     with(|s| s.snip.back());
-    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.typing = false; s.rect = Rect::default() });
+    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
     site_key(None);
@@ -750,7 +753,9 @@ fn on_foreground() {
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     // Nobody has it, or not yet: the game was the last, and stays that until a window
     // has it. Its hotkeys are the way back, see `game_from_nobody`.
-    if fg == 0 && was_game && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
+    let kept = with(|s| s.kept);
+    if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
+    if kept { with(|s| s.kept = false); if !is_game { unregister() } }
     // The overlay covers the whole game: in front, it would take their clicks.
     if fg == overlay {
         for w in friends { unsafe { let _ = SetWindowPos(hwnd(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
@@ -872,16 +877,19 @@ fn force_foreground(target: HWND) -> bool {
 
 fn open_overlay() {
     let (ov, open) = with(|s| (s.overlay, s.open));
-    if ov == 0 || open { return }
+    if ov == 0 || open && !with(|s| s.kept) { return }
     if with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
-    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false });
+    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false });
     click_through(false);
     unregister();
     listen();
     place();
-    force_foreground(hwnd(ov));
-    emit(Event::Focus { game: false, overlay: true });
+    if !force_foreground(hwnd(ov)) && with(|s| s.game) == unsafe { GetForegroundWindow() }.0 as isize {
+        with(|s| s.kept = true);
+        register();
+    }
+    if !open { emit(Event::Focus { game: false, overlay: true }) }
 }
 
 fn focus_game() {
@@ -889,6 +897,8 @@ fn focus_game() {
     if !open || game == 0 { return }
     with(|s| s.asked_front = Some(Instant::now()));
     click_through(true);
+    // It never left the front, so Windows has nothing to say.
+    if with(|s| s.kept) && unsafe { GetForegroundWindow() }.0 as isize == game { return on_foreground() }
     force_foreground(hwnd(game));
     // The rest follows from Windows saying the game has focus (on_foreground).
 }
@@ -921,7 +931,7 @@ impl Pc for Windows {
         // With the Windows key held, keys are Windows' own shortcuts.
         if down(VK_LWIN) || down(VK_RWIN) { return Front::Other }
         // Still open: on_foreground has yet to hear of it, or the overlay is about to come.
-        if game != 0 && fg == game { return if open { Front::Coming } else { Front::Game } }
+        if game != 0 && fg == game { return if open && !with(|s| s.kept) { Front::Coming } else { Front::Game } }
         if fg != 0 && (fg == overlay || friend) { return Front::Overlay }
         if fg == 0 && game != 0 && with(|s| s.game_active) && asked.is_none_or(|t| t.elapsed() >= COMING) { return Front::Nobody }
         if game != 0 && (fg == 0 || asked.is_some_and(|t| t.elapsed() < COMING)) { Front::Coming } else { Front::Other }
@@ -1070,7 +1080,8 @@ fn vk_of(k: &str) -> Option<u32> {
         "PageDown" => 0x22, "End" => 0x23, "Home" => 0x24, "ArrowLeft" => 0x25, "ArrowUp" => 0x26, "ArrowRight" => 0x27,
         "ArrowDown" => 0x28, "Insert" => 0x2D, "Delete" => 0x2E, "Semicolon" => 0xBA, "Equal" => 0xBB, "Comma" => 0xBC,
         "Minus" => 0xBD, "Period" => 0xBE, "Slash" => 0xBF, "Backquote" => 0xC0, "BracketLeft" => 0xDB,
-        "Backslash" => 0xDC, "BracketRight" => 0xDD, "Quote" => 0xDE,
+        "Backslash" => 0xDC, "BracketRight" => 0xDD, "Quote" => 0xDE, "CapsLock" => 0x14,
+        "NumpadMultiply" => 0x6A, "NumpadAdd" => 0x6B, "NumpadSubtract" => 0x6D, "NumpadDecimal" => 0x6E, "NumpadDivide" => 0x6F,
         _ if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => k.as_bytes()[0].to_ascii_uppercase() as u32,
         _ => {
             if let Some(n) = k.strip_prefix("Numpad").and_then(|n| n.parse::<u32>().ok()).filter(|n| *n < 10) { return Some(0x60 + n) }
@@ -1082,8 +1093,8 @@ fn vk_of(k: &str) -> Option<u32> {
 
 /// The other way round, for the log.
 fn name_of(vk: u32) -> String {
-    const NAMED: [&str; 26] = ["Space", "Enter", "Tab", "Backspace", "Escape", "PageUp", "PageDown", "End", "Home", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Insert", "Delete", "Semicolon", "Equal", "Comma",
-        "Minus", "Period", "Slash", "Backquote", "BracketLeft", "Backslash", "BracketRight", "Quote"];
+    const NAMED: [&str; 32] = ["Space", "Enter", "Tab", "Backspace", "Escape", "PageUp", "PageDown", "End", "Home", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Insert", "Delete", "Semicolon", "Equal", "Comma",
+        "Minus", "Period", "Slash", "Backquote", "BracketLeft", "Backslash", "BracketRight", "Quote", "CapsLock", "NumpadMultiply", "NumpadAdd", "NumpadSubtract", "NumpadDecimal", "NumpadDivide"];
     match vk {
         0x10 | 0xA0 | 0xA1 => "Shift".into(),
         0x11 | 0xA2 | 0xA3 => "Ctrl".into(),
@@ -1112,7 +1123,9 @@ fn site_key(key: Option<String>) {
     let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { return };
     if unsafe { RegisterHotKey(None, SITE_ID, m, vk) }.is_err() { log(format!("{} doesn't work on a site: taken", key.unwrap_or_default())) }
 }
+/// Never twice: the second would find every key taken, by ourselves.
 fn register() {
+    unregister();
     let keys: Vec<String> = with(|s| s.hotkeys.iter().map(|h| h.shortcut.clone()).collect());
     let mut failed = vec![];
     for (i, k) in keys.iter().enumerate() {
@@ -1120,7 +1133,8 @@ fn register() {
         if !ok { failed.push(k.clone()) }
     }
     with(|s| s.registered = keys.len());
-    if !failed.is_empty() { emit(Event::HotkeysFailed(failed)) }
+    // None too: the warning about a taken key goes once it is free, or another was picked.
+    emit(Event::HotkeysFailed(failed));
 }
 fn unregister() {
     for i in 0..with(|s| std::mem::take(&mut s.registered)) { unsafe { let _ = UnregisterHotKey(None, FIRST_ID + i as i32); } }
@@ -1362,6 +1376,7 @@ mod tests {
         assert_eq!(parse_keys("Ctrl + Alt + D"), Some((MOD_NOREPEAT | MOD_CONTROL | MOD_ALT, 0x44)));
         assert_eq!(parse_keys("Shift + Space"), Some((MOD_NOREPEAT | MOD_SHIFT, 0x20)));
         assert_eq!(parse_keys("F5"), Some((MOD_NOREPEAT, 0x74)));
+        for k in ["CapsLock", "NumpadAdd", "NumpadSubtract", "NumpadMultiply", "NumpadDivide", "NumpadDecimal", "Numpad5"] { assert_eq!(parse_keys(k).map(|(_, vk)| name_of(vk)).as_deref(), Some(k)) }
         assert_eq!(parse_keys("Ctrl + Nope"), None);
         assert_eq!(parse_keys("Ctrl"), None);
     }

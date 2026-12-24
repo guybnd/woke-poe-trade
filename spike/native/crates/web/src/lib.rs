@@ -199,6 +199,12 @@ pub fn is_page(url: &str) -> bool {
     low.is_empty() || low == "about:blank" || low.starts_with("https://") || low.starts_with("http://")
 }
 
+/// A link in the app's own page to some website: the player's browser opens it.
+fn is_link_out(url: &str) -> bool {
+    let low = url.to_ascii_lowercase();
+    (low.starts_with("https://") || low.starts_with("http://")) && !low.starts_with(page::SITE)
+}
+
 /// `url` is on `site` ("https://host"), and past its sign-in page.
 fn is_signed_in_page(url: &str, site: &str) -> bool {
     url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
@@ -217,6 +223,11 @@ mod tests {
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
         for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn links_that_go_to_the_players_browser() {
+        for yes in ["https://poe.ninja/x", "http://my-guide.example/a?b", "HTTP://a.b"] { assert!(is_link_out(yes), "{yes}") }
+        for no in ["https://woke.invalid/index.html", "file:///C:/x.html", "steam://run/238960", "ms-settings:", "javascript:alert(1)", "data:text/html,x", "about:blank", ""] { assert!(!is_link_out(no), "{no}") }
     }
     #[test]
     fn the_account_page() {

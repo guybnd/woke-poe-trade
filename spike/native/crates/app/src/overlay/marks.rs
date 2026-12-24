@@ -88,7 +88,7 @@ impl Overlay {
     pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         // In the game the mouse is the game's.
         let n = self.page_undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot("button undo")).on_click(cx.listener(move |this, _, _, cx| {
             this.page_undo = None;
             this.close(cx);
             this.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() }));
@@ -101,7 +101,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.notices.left_open.on || self.rig_up() || self.play.seen || self.kept.seen }
     /// To the log, when it changes: everything that keeps the window over the game,
     /// by name. What the dock shows there is a line of its own ("dock over the game").
     pub(super) fn say_holding(&self) {
@@ -113,7 +113,7 @@ impl Overlay {
             Open { shown: Shown::Note(_), .. } => "a note",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }

@@ -69,11 +69,44 @@ pub struct Picture { /** As wide as this in a pin; else as its card. */ #[serde(
 impl Picture {
     /// The box the page gave the keyboard.
     pub fn asks(&self) -> Option<&Part> { self.parts.iter().find(|p| matches!(p, Part::Field { on: true, .. })) }
+    /// To look at only: nothing in it reaches the page any more.
+    pub fn still(&mut self) { self.parts.retain(|p| !matches!(p, Part::Hit { .. } | Part::Wheel { .. })) }
+    /// Without what is lowest in it.
+    pub fn cut(&mut self, foot: f32) {
+        self.h -= foot;
+        let end = self.h;
+        self.parts.retain_mut(|p| match p {
+            Part::Box { r, .. } | Part::Fade { r, .. } | Part::Plate { r, .. } | Part::Back { r, .. } => { r.3 = r.3.min(end - r.1); r.3 > 0. }
+            Part::Text { r, .. } | Part::Sign { r, .. } | Part::Img { r, .. } | Part::Svg { r, .. } => r.1 < end,
+            _ => true,
+        });
+    }
+    /// Its lines of text with where they are: what stands side by side is one.
+    pub fn lines(&self) -> Vec<(String, Place)> {
+        let mut all: Vec<(String, Place)> = vec![];
+        for p in &self.parts {
+            let Part::Text { r, t, .. } = p else { continue };
+            match all.iter_mut().find(|(_, o)| (o.1 + o.3 / 2. - r.1 - r.3 / 2.).abs() < o.3.min(r.3) / 2.) {
+                Some((words, o)) => {
+                    words.push(' ');
+                    words.push_str(t);
+                    let (right, foot) = ((o.0 + o.2).max(r.0 + r.2), (o.1 + o.3).max(r.1 + r.3));
+                    (o.0, o.1) = (o.0.min(r.0), o.1.min(r.1));
+                    (o.2, o.3) = (right - o.0, foot - o.1);
+                }
+                None => all.push((t.to_string(), *r)),
+            }
+        }
+        all
+    }
     /// The page measured its text with "Text size" already in it.
     pub fn draw(&self, ink: &Ink) -> AnyElement { gpui::with_text(1., self.drawn(ink)).into_any_element() }
     fn drawn(&self, ink: &Ink) -> AnyElement {
         let at = |r: &Place| div().absolute().left(ink.px(r.0)).top(ink.px(r.1)).w(ink.px(r.2)).h(ink.px(r.3));
-        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).when(ink.lies == Lies::InCard, |d| d.child(ink.presses())).children(self.parts.iter().map(|p| match p {
+        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).when(ink.lies == Lies::InCard, |d| d.child(ink.presses())).children(ink.words.as_ref().map(|w| w.of(self.parts.iter().filter_map(|p| match p {
+            Part::Text { r, t, .. } => Some((t.clone(), Bounds::new(point(ink.px(r.0), ink.px(r.1)), gpui::size(ink.px(r.2), ink.px(r.3))))),
+            _ => None,
+        }).collect()))).children(self.parts.iter().map(|p| match p {
             Part::Box { r, bg, line, round } => {
                 let mut d = at(r).rounded(ink.px(*round));
                 if let Some(bg) = bg { d = d.bg(*bg) }

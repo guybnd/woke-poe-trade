@@ -11,8 +11,8 @@
 - The page really hidden for over 5 minutes in play: a zone change, a whisper and
   a campaign step each reach the dock at once.
 - Known differences: a line's countdown moves twice a second, not smoothly; a
-  tooltip can't be dragged off to keep it, and Alt + click doesn't hold a
-  keyword's; a slanted fade is drawn straight; a picture half scrolled away in a
+  tooltip of a card that was dragged off is a picture, so words in it no longer
+  open their own; a slanted fade is drawn straight; a picture half scrolled away in a
   pinned Craft window isn't drawn; the tooltip of a price in All tools has no
   price line; outline signs (clock, keyboard, copy) are drawn solid; small
   capitals have no letter-spacing.
@@ -65,6 +65,10 @@ With the game (or the stand-in game) in front and the overlay shut:
     beside the mouse, and Copy name puts it on the clipboard. It goes when the
     mouse leaves it and the card, and on Escape. Hold Alt over the name: the mod
     ranges show, and go when you let go. Over a gem, the wheel turns its level.
+    With Alt still held, drag the tooltip by its name: it stays where you drop
+    it after Alt goes up, a second one dropped on it snaps beside it with its own
+    lines lit, and its pin leaves it over the game. Alt + click a word: its card
+    stays too.
 19. A card taller than its frame scrolls with the wheel. On a touchpad too, and
     the wheel over an icon with levels takes one step at a time.
 20. PoE 1: Log a kill on the Boss runs card opens the form in its window.
@@ -78,3 +82,41 @@ With the game (or the stand-in game) in front and the overlay shut:
 
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.
+
+# The same steps for a script
+
+`tools/drive/drive.mjs` does the keys and clicks. With `--title` and `--log` the
+app also writes `dock where {"areas": [...], "words": [...]}` each time something
+moves: every icon, card, menu and pin by name (`icon trade`, `card trade`,
+`menu trade`, `pin campaign`, `grip`, `item menu`, `button 1` for the lines and
+notes) and every word on a card of the page's, each with `[x, y, width, height]`
+in the screen's own pixels. Click the middle of one. `got` says which keys the
+game had, and with `WOKE_CLICKS=1` its clicks too. Run all of it once a game.
+What's new, Loot filter, Regex library, Challenges and Toolkit are drawn by the
+app, so their words aren't in it: those need a place read off a picture.
+
+| Step | Do | It passes when |
+| --- | --- | --- |
+| 1 | a whisper in the game's log, `move` to `icon trade`, wait 600 ms; then `move` away | `card trade` comes into `dock where` and goes again; `front` stays true |
+| 2 | with that card: `click` the words Busy, then Invite | `got` has the chat line each time and no click |
+| 3 | PoE 1: `click` Boss runs, `move` to a drop's name | a picture shows its tooltip beside the mouse |
+| 4 | right-click an icon, Pin card on screen; `click` through the pin at once; rest 1 s on it, `drag` its head | the first click is in `got`; `pin ...` moves; after a restart it is still there |
+| 5 | Stacked decks: `click` a price, `type` 777, `key` Escape; again with Enter | `dock: stacked-decks press Escape`; the word is the old price, then 777; `front` is true after both |
+| 6 | right-click an icon, dismiss for this map; then a new area in the log | the icon leaves `dock where` and is back after the new area |
+| 7 | `key` the Craft key on an item, pin it, back to the game, `click` on it | "craft pinned" in `dock over the game`; the click is in `got` |
+| 8 | `move` to `icon loot-filter`, `wheel` one notch down, one up | the picture shows the level one step on, then back |
+| 9 | open, `click` What's new, Dismiss all | `icon whats-new` leaves `dock where` |
+| 10 | the hide key, twice | `areas` is empty, then as before |
+| 11 | shut for 5 min, then a new area and a whisper in the log | `card` or `button` for the whisper within 1 s |
+| 12 | nothing for 60 s | no new `dock where` line, apart from a clock that counts |
+| 16 | the first zone in the log, then the next | `icon campaign` or `icon run-timer`; the step's words change |
+| 17 | overlay open, `click` `icon campaign`; shut it and press the card's key twice | the word Step done is there; the card comes with the key and goes with the second press |
+| 18 | overlay open, card with an item: `right` on its name; `down` Alt, `up` Alt | `item menu` comes and goes on Escape; a picture shows the ranges |
+| 18b | `down` Alt over such a name, `drag` the tooltip's name 200 px, `up` Alt | a picture shows it where it was dropped; its X closes it |
+| 19 | a card taller than its frame: `wheel` | its words move up |
+| 20 | PoE 1: Boss runs, `click` Log a kill | the page has the form ("Tick what this kill dropped.") |
+| 21 | start with an area already in the log | `icon loot-filter` in the first `dock where` |
+| 22 | overlay open, rest on `grip` and on an icon | a picture shows the hint with the mouse signs |
+| 23 | another program in front, `click` a Trades reply in the overlay's place | the page says "Not sent" once the game is back |
+
+By hand only: 13 to 15 (typing a search, the layout menu, a first start).

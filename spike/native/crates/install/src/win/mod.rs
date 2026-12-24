@@ -11,7 +11,7 @@ use windows::Win32::Security::Authorization::*;
 use windows::Win32::Security::{GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser};
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_LocalAppData, FOLDERID_Programs, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{GUID, HSTRING, PWSTR, w};
 
@@ -25,6 +25,9 @@ impl Handle {
 }
 
 pub fn known(id: &GUID) -> Option<PathBuf> {
+    if woke_home::is_test() {
+        return woke_home::at(match *id { i if i == FOLDERID_LocalAppData => woke_home::LOCAL, i if i == FOLDERID_Programs => woke_home::PROGRAMS, i if i == FOLDERID_Desktop => woke_home::DESKTOP, _ => woke_home::stop("asked for another folder") });
+    }
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let path = PathBuf::from(p.to_hstring().to_os_string());

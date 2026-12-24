@@ -21,7 +21,7 @@ use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_roundi
 use woke_ui::art;
 use woke_ui::look;
 use woke_ui::theme::*;
-use woke_ui::widgets::{item_picture, picture, tip};
+use woke_ui::widgets::{item_picture, picture, tip, key_cap};
 
 pub(crate) const NINJA_BLUE: Rgba = c(0x7fb2e5);
 /// theme.css --w-panel-3.
@@ -279,10 +279,6 @@ pub(crate) fn segments<T: Copy + PartialEq + 'static>(
                 })
                 .child(label).on_click(move |_, w, cx| pick(value, w, cx))
         }))
-}
-
-pub(crate) fn key_cap(key: &'static str) -> Div {
-    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(key)
 }
 
 // ---- the mark ----

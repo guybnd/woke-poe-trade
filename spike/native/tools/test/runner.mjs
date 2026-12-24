@@ -1,0 +1,177 @@
+// Plays the parts of a test, one after the other, and writes down what came of each.
+// Nothing about Windows or the app in here: see run.mjs, safe.mjs and parts/.
+import fs from 'node:fs'
+import path from 'node:path'
+import { sleep } from './session.mjs'
+
+/** Thrown by a part that can't get to what it tests. */
+export class NotReached extends Error {}
+/** Thrown when nothing more may be played: something runs that must not be disturbed. */
+export class Halt extends NotReached {}
+export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
+const key = (id, game) => `${id} poe${game}`
+
+/** What one part finds out. The first failure takes a picture at once. */
+class Finds {
+  checks = []; why = null; pictures = []
+  constructor (shot) { this.shot = shot; this.shots = Promise.resolve() }
+  check (name, ok, saw = '') {
+    this.checks.push({ name, ok: !!ok, saw: String(saw) })
+    if (!ok && this.pictures.length < 3) this.shots = this.shots.then(this.shot).then(p => { if (p) this.pictures.push(p) }, () => {})
+    return !!ok
+  }
+  /** It ran, but this doesn't show that the thing works. */
+  unproven (why) { this.why = why }
+  /** Nothing may be played after this. */
+  stop (why) { this.end = why }
+}
+
+/**
+ * @param {object} o
+ * @param {Array<object>} o.areas  each `{ name, games, open(ctx, parts), parts: [{ id, games, limit, run(session, finds, ctx) }] }`.
+ *   `open` gives a session with `close()`, `log` and `picture(file)`. A part's `run` answers `rested` (or true) if
+ *   the next one can go on in the same session; anything else says why not.
+ * @param {(part, game) => boolean} o.wanted
+ * @param {boolean} o.fresh    a start of its own for each part
+ * @param {string} o.dir       where the results go
+ * @param {object} o.earlier   results of the last run, for the parts that aren't wanted now
+ * @param {() => string | null} o.trouble  asked after each session: why the whole run has to stop
+ */
+export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
+  fs.mkdirSync(dir, { recursive: true })
+  ctx.results = dir
+  const plan = []
+  for (const game of games) for (const area of areas) for (const part of area.parts) {
+    if ((part.games ?? area.games ?? [1, 2]).includes(game) && wanted(part, game)) plan.push({ area, part, game })
+  }
+  const results = new Map(earlier.filter(r => !plan.some(p => key(p.part.id, p.game) === key(r.id, r.game))).map(r => [key(r.id, r.game), { ...r, from: r.from ?? about.last }]))
+  for (const p of plan) results.set(key(p.part.id, p.game), { id: p.part.id, game: p.game, area: p.area.name, proves: p.part.proves, result: 'NOT REACHED', why: 'the run was stopped before it', checks: [] })
+  for (const u of unwritten) if (!results.has(key(u.id, u.game))) results.set(key(u.id, u.game), { ...u, result: 'NOT WRITTEN', checks: [] })
+  const run = { ...about, started: new Date().toISOString(), ended: null, stopped: null, left: [] }
+  const write = () => {
+    const all = [...results.values()]
+    for (const [name, text] of [['results.json', JSON.stringify({ ...run, results: all }, null, 1)], ['summary.md', summary(run, all)]]) {
+      fs.writeFileSync(path.join(dir, `${name}.tmp`), text)
+      fs.renameSync(path.join(dir, `${name}.tmp`), path.join(dir, name))
+    }
+  }
+  write()
+
+  let session = null, held = null, n = 0, bad = 0
+  const shut = async () => {
+    if (!session) return
+    const [s, h] = [session, held]
+    session = held = null
+    const left = await s.close()
+    if (left && !/^keys=\[\] clipboard=(untouched|put back)$/.test(left)) run.left.push(`${h}: ${left}`)
+    s.save?.(path.join(dir, 'logs', `${h}.txt`))
+    s.after?.()
+    run.stopped ??= trouble()
+  }
+  ctx.stop = async why => { run.stopped ??= why; await shut(); run.ended = new Date().toISOString(); write() }
+
+  for (const [at, { area, part, game }] of plan.entries()) {
+    if (run.stopped) break
+    const own = `${area.name}-poe${game}`
+    if (held && !held.startsWith(`${own}-`)) await shut()
+    if (run.stopped) break
+    const r = results.get(key(part.id, game)), from = Date.now()
+    r.why = null
+    const finds = new Finds(async () => { const file = path.join(dir, 'pictures', `${part.id}-poe${game}-${finds.pictures.length + 1}.png`); fs.mkdirSync(path.dirname(file), { recursive: true }); return await session?.picture(file) ? path.relative(dir, file) : null })
+    let first = 0, rested = null
+    const limited = async (what, ms, f) => {
+      let clock
+      const late = new Promise((resolve, reject) => { clock = setTimeout(() => reject(new Error(`${what} took longer than ${Math.round(ms / 1000)} s`)), ms) })
+      try { return await Promise.race([f(), late]) } finally { clearTimeout(clock) }
+    }
+    try {
+      if (bad >= 2 && held === null) throw new NotReached(`the last ${bad} starts of the app failed`)
+      if (!session) {
+        held = `${own}-${++n}`
+        const parts = fresh ? [part] : plan.slice(at).filter(p => p.area === area && p.game === game).map(p => p.part)
+        try { session = await limited('starting the app', area.start ?? 120000, () => area.open({ ...ctx, game, name: held, opened: s => { session = s } }, parts)); bad = 0 } catch (e) { bad++; throw e }
+      }
+      first = session.log.length
+      rested = await limited('it', part.limit ?? 60000, () => part.run(session, finds, { ...ctx, game }))
+    } catch (e) {
+      if (e instanceof Halt) run.stopped = e.message
+      if (e instanceof NotReached) { r.result = 'NOT REACHED'; r.why = e.message } else finds.check(e.message, false)
+    }
+    await finds.shots
+    r.checks = finds.checks
+    r.pictures = finds.pictures
+    r.log = held ? `logs/${held}.txt` : null
+    const wrong = finds.checks.filter(c => !c.ok)
+    if (wrong.length) {
+      r.result = 'FAIL'
+      r.why = wrong.length === 1 ? wrong[0].name : `${wrong[0].name} (and ${wrong.length - 1} more)`
+      r.lines = around(session?.log.slice(first) ?? [], wrong)
+    } else if (r.why === null) {
+      if (!finds.checks.length) [r.result, r.why] = ['FAIL', 'it ended without checking anything']
+      else if (finds.why) [r.result, r.why] = ['UNPROVEN', finds.why]
+      else r.result = 'PASS'
+    }
+    if (finds.end) run.stopped = finds.end
+    if (session?.refused) {
+      [r.result, r.why] = ['REFUSED', `the app stopped itself: ${session.refused}`]
+      run.stopped = `a mistake in this script, not in the app: it was started without folders of the test's own for ${key(part.id, game)}.`
+    }
+    r.seconds = Math.round((Date.now() - from) / 100) / 10
+    r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
+    say(`${r.result.padEnd(11)} ${key(part.id, game).padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}`)
+    if (r.result === 'FAIL' || !(rested === true || rested === 'rested') || fresh || r.result === 'NOT REACHED') await shut()
+    write()
+  }
+  await shut()
+  run.ended = new Date().toISOString()
+  write()
+  const all = [...results.values()]
+  const count = w => all.filter(r => r.result === w).length
+  if (run.stopped) say(`\n!!! THE RUN FAILED: ${run.stopped}\n`)
+  for (const l of run.left) say(`!!! left behind: ${l}`)
+  say(`\n${WORDS.filter(count).map(w => `${count(w)} ${w}`).join(', ')}. Results: ${dir}`)
+  return { run, results: all, fine: !run.stopped && !run.left.length && !all.some(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)) }
+}
+
+/** The log lines before each failure, as it was written. */
+function around (log, wrong) {
+  const out = new Set()
+  for (const w of wrong) {
+    const i = log.findLastIndex(l => l.includes(w.name))
+    for (let k = Math.max(0, (i < 0 ? log.length : i + 3) - 20); k < Math.min(log.length, i < 0 ? log.length : i + 3); k++) out.add(k)
+  }
+  return [...out].sort((a, b) => a - b).slice(-60).map(k => log[k].slice(0, 600))
+}
+
+export function summary (run, all) {
+  const of = w => all.filter(r => r.result === w)
+  const line = r => `| ${r.id} | PoE ${r.game} | ${r.result} | ${r.seconds ?? ''} | ${r.result === 'NOT WRITTEN' ? '' : `${r.checks.filter(c => c.ok).length} of ${r.checks.length}`} | ${(r.why ?? '').replaceAll('|', '/').slice(0, 300)}${r.from ? ` (from ${r.from})` : ''} |`
+  const out = [`# Test of the native app, ${run.started.slice(0, 16).replace('T', ' ')} UTC`, '']
+  if (run.stopped) out.push(`**THE RUN FAILED: ${run.stopped}**`, '')
+  if (!run.ended) out.push('**It was still going, or stopped half way.**', '')
+  for (const l of run.left) out.push(`**Left behind: ${l}**`, '')
+  out.push(`Build ${run.build ?? '?'}, screen ${run.screen ?? '?'}. ${WORDS.filter(w => of(w).length).map(w => `${of(w).length} ${w}`).join(', ')}.`, '')
+  const done = all.filter(r => r.result !== 'NOT WRITTEN')
+  out.push('| Part | Game | Result | Seconds | Checks | Why |', '|---|---|---|---|---|---|', ...done.map(line), '')
+  for (const r of of('FAIL')) {
+    out.push(`## ${r.id}, PoE ${r.game}`, '', ...r.checks.filter(c => !c.ok).map(c => `- ${c.name}${c.saw ? `: ${c.saw.slice(0, 900)}` : ''}`), '')
+    for (const p of r.pictures ?? []) out.push(`![](${p.replaceAll('\\', '/')})`, '')
+    if (r.lines?.length) out.push('```', ...r.lines, '```', '')
+  }
+  const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
+  if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
+  const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)
+  if (none.length) out.push(`## Not written yet (${none.length})`, '', ...none.map(r => `- ${r.id}${r.why ? `: ${r.why}` : ''}`), '')
+  if (run.byHand?.length) out.push(`## By hand, never by this script (${run.byHand.length})`, '', run.byHand.join(', '), '')
+  return out.join('\n')
+}
+
+/** What a script of its own prints: `PASS what: saw`, one a line. */
+export function checked (line, finds) {
+  const m = /^(PASS|FAIL) (.*)$/.exec(line)
+  if (!m) return
+  const cut = m[2].indexOf(': ')
+  // A colon in the name itself comes with a small letter after it: what was seen starts after the last such.
+  finds.check(cut < 0 ? m[2] : m[2].slice(0, cut), m[1] === 'PASS', cut < 0 ? '' : m[2].slice(cut + 2))
+}
+export { sleep }

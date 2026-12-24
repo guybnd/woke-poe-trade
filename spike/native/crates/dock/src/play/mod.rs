@@ -41,6 +41,8 @@ pub enum PlayEvent {
     Pins(String),
     /// Where the mouse matters now, for `set_hit_areas`.
     Areas(Vec<HitArea>),
+    /// Where the icons, cards and their words are, as JSON (`Play::tell_where`).
+    Where(String),
     /// Something of ours is to be seen while you play, for `set_shown_without_focus`.
     Shown(bool),
     /// The overlay opens, with this window.
@@ -126,6 +128,9 @@ impl Spot {
         let at = |id| row::order(id) as u32;
         match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
     }
+    pub fn name(self) -> String {
+        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
+    }
     pub fn of(n: u32) -> Option<Spot> {
         let id = row::ORDER.get(n as usize % 100).copied();
         Some(match n / 100 { 0 if n == 1 => Spot::Grip, 0 if n == 2 => Spot::Popup, 1 => Spot::Icon(id?), 2 => Spot::Card(id?), 3 => Spot::Menu(id?), 4 => Spot::Pin(id?), n5 if n5 >= 5 => Spot::Button(n - 500), _ => return None })
@@ -151,7 +156,7 @@ struct Kept { r: (f32, f32, f32, f32), card: picture::Picture }
 #[derive(serde::Deserialize)]
 struct PageTip { id: String, n: u32, card: picture::Picture, #[serde(default)] held: bool, #[serde(default)] words: Vec<Word>, level: Option<(f32, f32, f32)> }
 #[derive(serde::Deserialize)]
-struct Word { r: (f32, f32, f32, f32), card: picture::Picture }
+struct Word { r: (f32, f32, f32, f32), card: picture::Picture, /** How high its line about Alt + click is: a kept one has none. */ #[serde(default)] foot: f32 }
 #[derive(serde::Deserialize)]
 struct ItemMenu { id: String, card: picture::Picture }
 

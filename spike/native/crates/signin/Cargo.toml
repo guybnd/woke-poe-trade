@@ -16,6 +16,8 @@ woke-web = { path = "../web" }
 # The background part against the same made-up site.
 woke-core = { path = "../core" }
 woke-pages = { path = "../pages" }
+# tests/folders.rs takes in the app's own paths.rs.
+woke-home = { path = "../home" }
 
 [target.'cfg(windows)'.dev-dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

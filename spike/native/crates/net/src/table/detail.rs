@@ -59,6 +59,8 @@ pub enum LineKind {
     Enchant,
     Scourge,
     Vestigial,
+    /// One a Foulborn copy has and the plain unique doesn't: only in a tooltip by name.
+    Foulborn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -568,6 +570,7 @@ fn build_groups(data: &GameData, item: &Value, catalyst: Option<&Catalyst>) -> V
             "enchant" | "implicit" => return None,
             "fractured" => LineKind::Fractured,
             "crafted" => LineKind::Crafted,
+            "foulborn" => LineKind::Foulborn,
             _ => LineKind::Plain,
         };
         Some((m.clone(), kind))
