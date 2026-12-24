@@ -415,7 +415,7 @@ unsafe fn watch_end(view: &ICoreWebView2, window: HWND) -> Result<()> {
             ends.retain(|e| e.elapsed() < Duration::from_secs(300));
             ends.push(Instant::now());
         }
-        tell(Event::Failed(if page { "the page ended by itself" } else { "the browser ended by itself" }.into()));
+        tell(Event::Failed(format!("the {} {}", if page { "page" } else { "browser" }, crate::BY_ITSELF)));
         if page && ends.len() <= 3 && view.is_some_and(|v| unsafe { v.Reload() }.is_ok()) { return Ok(()) }
         // Not from in here: closing lets go of what is calling.
         unsafe { PostMessageW(Some(HWND(window as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }

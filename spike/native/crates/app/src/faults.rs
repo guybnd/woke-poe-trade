@@ -13,6 +13,7 @@ use woke_pages::reports::Reports;
 static LOG: OnceLock<Arc<Log>> = OnceLock::new();
 type Hears = Box<dyn Fn(String, Goes) + Send + Sync>;
 static HEARS: OnceLock<Hears> = OnceLock::new();
+static REPORTS: OnceLock<Arc<Reports>> = OnceLock::new();
 
 /// The app's one log: its own lines and the pages'. Settings › Debug shows
 /// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
@@ -47,7 +48,8 @@ fn last_was_poe2() -> bool {
 pub fn report(args: &[String]) {
     let reports = Reports::new(&paths::kept(), false, crate::updates::version(), Arc::new(woke_pages::desk::Windows), log(), Box::new(|| true));
     let last = last_was_poe2();
-    let reports = reports.with_game(move || match GAME.load(Relaxed) { 0 => last, g => g == 2 });
+    let reports = Arc::new(reports.with_game(move || match GAME.load(Relaxed) { 0 => last, g => g == 2 }));
+    let _ = REPORTS.set(reports.clone());
     if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
     let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
     std::panic::set_hook(Box::new(move |info| {
@@ -58,6 +60,8 @@ pub fn report(args: &[String]) {
         usual(info);
     }));
 }
+/// The tools' page or its browser stopped: a report, as today's app leaves one.
+pub fn tools_ended(why: &str) { if let Some(r) = REPORTS.get() { r.broke("overlay-gone", &format!("The tools stopped: {why}"), why) } }
 fn said(info: &std::panic::PanicHookInfo) -> String {
     let p = info.payload();
     p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default()
